@@ -2036,14 +2036,43 @@ function WebResultRow({
   );
 }
 
+/**
+ * Map a save error into a human-friendly title + hint. Avoids leaking raw
+ * server / network jargon ("Failed to fetch", "unique_violation") onto the
+ * premium confirmation surface.
+ */
+function humanizeSaveError(e: unknown): { title: string; hint: string } {
+  const msg = ((e as any)?.message ?? "").toString().toLowerCase();
+  if (msg.includes("network") || msg.includes("fetch") || msg.includes("offline"))
+    return { title: "Connection lost", hint: "Check your internet and tap Retry." };
+  if (msg.includes("duplicate") || msg.includes("unique") || msg.includes("already"))
+    return {
+      title: "This venue is already saved",
+      hint: "Tap Change to pick it from your list instead.",
+    };
+  if (msg.includes("coord") || msg.includes("lat") || msg.includes("lng"))
+    return { title: "Location looks off", hint: "Edit the address, then Retry." };
+  if (msg.includes("sport"))
+    return { title: "Pick a sport first", hint: "Go back and choose a sport, then Retry." };
+  return { title: "Couldn't save this venue", hint: "Tap Retry, or edit the details and try again." };
+}
+
 function WebConfirmForm({
   initial,
   saving,
+  saveError,
+  onClearError,
+  similar,
+  onPickSimilar,
   onCancel,
   onConfirm,
 }: {
   initial: WebVenueResultWithDistance;
   saving: boolean;
+  saveError?: unknown | null;
+  onClearError?: () => void;
+  similar?: VenueRow[];
+  onPickSimilar?: (v: VenueRow) => void;
   onCancel: () => void;
   onConfirm: (edited: {
     name: string;
@@ -2060,12 +2089,16 @@ function WebConfirmForm({
   const [city, setCity] = useState(initial.city ?? "");
   const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
   const osmLink = buildOsmLink(initial.lat, initial.lng);
+  const [imgFailed, setImgFailed] = useState(false);
+  const editDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   function submit() {
     if (name.trim().length < 2) {
       toast.error("Venue name is too short");
       return;
     }
+    // Clear any prior inline error so Retry feels fresh.
+    onClearError?.();
     onConfirm({
       name: name.trim(),
       address: address.trim() || null,
@@ -2076,6 +2109,16 @@ function WebConfirmForm({
       maps_link: mapsLink.trim(),
     });
   }
+
+  // Best-effort thumbnail source order. WebVenueResult doesn't yet carry a
+  // photo URL, but the slot + fallback path keep the layout premium and ready
+  // for future enrichment (Foursquare, Mapillary, host-uploaded logos).
+  const imageUrl: string | null =
+    (initial as any).photo_url ??
+    (initial as any).logo_url ??
+    (Array.isArray((initial as any).facility_images) ? (initial as any).facility_images[0] : null) ??
+    null;
+  const showImage = !!imageUrl && !imgFailed;
 
   const dist = formatDistance(initial.distance_km ?? null);
   const drive = formatDriveTime(initial.distance_km ?? null);
