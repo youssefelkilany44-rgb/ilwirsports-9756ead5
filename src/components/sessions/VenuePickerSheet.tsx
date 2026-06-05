@@ -898,6 +898,10 @@ export function VenuePickerSheet({
         rating: (editingWeb as any)?.rating ?? null,
         time_to_confirm_ms: selectedAt ? Date.now() - selectedAt : null,
       });
+      track("venues.web_save_succeeded", {
+        sport_id: sportId ?? null,
+        venue_id: v.id,
+      });
       webSelectedAtRef.current = null;
       setEditingWeb(null);
       commit({
@@ -914,14 +918,17 @@ export function VenuePickerSheet({
       // the confirmation card, anchored above the sticky Confirm bar, so the
       // user keeps the same context and can Retry without losing their edits.
       setWebSaveError(e);
+      const reason = humanizeSaveError(e).title;
       track("venues.web_save_failed", {
         sport_id: sportId ?? null,
         message: (e as any)?.message ?? "unknown",
+        reason,
       });
     } finally {
       setWebSaving(false);
     }
   }
+
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -2090,6 +2097,8 @@ function WebConfirmForm({
   const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
   const osmLink = buildOsmLink(initial.lat, initial.lng);
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
   const editDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   function submit() {
@@ -2190,20 +2199,33 @@ function WebConfirmForm({
                   data-testid="venue-picker-confirm-thumb"
                 >
                   {showImage ? (
-                    <img
-                      src={imageUrl!}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => setImgFailed(true)}
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
+                    <>
+                      {!imgLoaded ? (
+                        <div
+                          aria-hidden
+                          className="absolute inset-0 bg-white/[0.06] animate-pulse"
+                        />
+                      ) : null}
+                      <img
+                        src={imageUrl!}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onLoad={() => setImgLoaded(true)}
+                        onError={() => setImgFailed(true)}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                    </>
                   ) : (
-                    <MapPin className="h-7 w-7 text-emerald-core" />
+                    <MapPin className="h-7 w-7 text-emerald-core" aria-hidden />
                   )}
-                  <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]">
+                  <span
+                    aria-hidden
+                    className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]"
+                  >
                     <CheckCircle2 className="h-3 w-3 text-black" />
                   </span>
+
                 </div>
                 <div className="flex-1 min-w-0">
                   <h2 id={headingId} className="text-base font-semibold text-foreground leading-tight truncate">
@@ -2357,7 +2379,31 @@ function WebConfirmForm({
                   ))}
                 </div>
               </section>
-            ) : null}
+            ) : (
+              <section
+                data-testid="venue-picker-similar-empty"
+                aria-label="No similar venues nearby"
+                className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-[12px] font-medium text-foreground">
+                    No close alternatives nearby
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    Confirm this venue, or keep searching for another.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  data-testid="venue-picker-similar-empty-search"
+                  className="shrink-0 h-8 px-3 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-[11px] font-medium text-foreground"
+                >
+                  Keep searching
+                </button>
+              </section>
+            )}
+
 
 
             <details ref={editDetailsRef} data-testid="venue-picker-confirm-edit-details" className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
@@ -2446,9 +2492,18 @@ function WebConfirmForm({
                 <button
                   type="button"
                   data-testid="venue-picker-confirm-retry"
-                  onClick={submit}
+                  onClick={() => {
+                    track("venues.web_save_retry_clicked", {
+                      reason: humanizeSaveError(saveError).title,
+                    });
+                    onClearError?.();
+                    submit();
+                  }}
                   disabled={saving}
-                  className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60"
+                  aria-busy={saving}
+                  aria-disabled={saving}
+                  aria-label={saving ? "Retrying save" : "Retry saving venue"}
+                  className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
                 >
                   {saving ? "Retrying…" : "Retry"}
                 </button>
@@ -2459,10 +2514,11 @@ function WebConfirmForm({
                     const el = editDetailsRef.current;
                     if (el) el.open = true;
                   }}
-                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100"
+                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
                 >
                   Edit details
                 </button>
+
               </div>
             </div>
           </div>
@@ -2470,32 +2526,42 @@ function WebConfirmForm({
       ) : null}
 
       {/* Sticky confirmation bar */}
-      <div className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10">
+      <div
+        className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10"
+        role="group"
+        aria-label="Confirm venue actions"
+      >
 
         <div className="mb-2 flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground truncate pr-2">
             Selected: <span className="text-foreground font-medium">{name || initial.name}</span>
           </span>
           <button
+            type="button"
             onClick={onCancel}
             disabled={saving}
-            className="text-emerald-glow hover:text-emerald-core disabled:opacity-50"
+            aria-label="Change selected venue"
+            className="text-emerald-glow hover:text-emerald-core disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60 rounded"
           >
             Change
           </button>
         </div>
         <button
           ref={ctaRef}
+          type="button"
           onClick={submit}
           disabled={saving || isLoading}
+          aria-busy={saving}
+          aria-disabled={saving || isLoading}
           data-testid="venue-picker-confirm-cta"
-          aria-label={`Confirm venue ${name || initial.name}`}
-          className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60"
+          aria-label={saving ? "Saving venue" : `Confirm venue ${name || initial.name}`}
+          className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
           {saving ? "Saving venue…" : "Confirm Venue"}
         </button>
       </div>
+
     </motion.div>
   );
 }
