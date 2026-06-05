@@ -1055,8 +1055,18 @@ export function VenuePickerSheet({
           )}
         </div>
 
-        {/* List */}
+        {/* List — replaced by a full takeover when confirming a web venue */}
+        {editingWeb ? (
+          <WebConfirmForm
+            key={editingWeb.place_id}
+            initial={editingWeb}
+            saving={webSaving}
+            onCancel={() => setEditingWeb(null)}
+            onConfirm={confirmSaveWeb}
+          />
+        ) : (
         <div className="flex-1 overflow-y-auto px-3 pb-6">
+
           {!sportId && (
             <EmptyState
               icon={<Sparkles className="h-5 w-5 text-amber-300" />}
