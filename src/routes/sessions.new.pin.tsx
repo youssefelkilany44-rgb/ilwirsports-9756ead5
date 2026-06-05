@@ -485,27 +485,13 @@ function DropPinPage() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))] ilwir-pin-route">
-      {/* Luxury dark-tint for OSM tiles, scoped to this route only */}
+      {/* Luxury dark-tint for OSM tiles, scoped to this route only.
+          Static-premium per ILWIR motion policy: no looping pulses/glows. */}
       <style>{`
         .ilwir-pin-route .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
         }
         .ilwir-pin-route .leaflet-container { background: #05070A; }
-        @keyframes ilwir-beacon-pulse {
-          0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.55), 0 0 16px 4px rgba(16,185,129,0.35); }
-          70%  { box-shadow: 0 0 0 18px rgba(16,185,129,0); 0 0 16px 4px rgba(16,185,129,0.15); }
-          100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); 0 0 16px 4px rgba(16,185,129,0.35); }
-        }
-        @keyframes ilwir-crosshair-pulse {
-          0%,100% { transform: scale(1); opacity: 0.9; }
-          50%     { transform: scale(1.08); opacity: 1; }
-        }
-        .ilwir-crosshair-ring {
-          animation: ilwir-crosshair-pulse 2.4s ease-in-out infinite;
-        }
-        .ilwir-beacon {
-          animation: ilwir-beacon-pulse 2.2s ease-out infinite;
-        }
       `}</style>
 
       {/* ───── Premium GPS Hero ───── */}
