@@ -1552,10 +1552,12 @@ export function VenuePickerSheet({
 
           </>)}
         </div>
+        )}
       </SheetContent>
     </Sheet>
   );
 }
+
 
 /* ───── Subcomponents ───── */
 
