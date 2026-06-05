@@ -489,8 +489,69 @@ function DropPinPage() {
 
   const nearbyCount = nearby.length;
 
+  async function handleMapReady(map: any) {
+    mapInstanceRef.current = map;
+    // Uber/Grab-style pan-to-select: pin tracks map center on user pan.
+    map.on("moveend", () => {
+      if (programmaticMoveRef.current) {
+        programmaticMoveRef.current = false;
+        return;
+      }
+      const c = map.getCenter();
+      setPin((cur) =>
+        cur.lat != null &&
+        cur.lng != null &&
+        Math.abs(cur.lat - c.lat) < 1e-6 &&
+        Math.abs(cur.lng - c.lng) < 1e-6
+          ? cur
+          : { lat: c.lat, lng: c.lng, address: null },
+      );
+    });
+    finishReinitCycle(true);
+    toast.dismiss(MAP_FAILURE_TOAST_ID);
+    toast.dismiss(MAP_RETRY_TOAST_ID);
+    setMapReady(true);
+    setMapFailed(false);
+    setMapFailureMessage(null);
+  }
+
+  function recenterMap() {
+    const m = mapInstanceRef.current;
+    if (!m || userLat == null || userLng == null) {
+      toast.message("Locating you first…");
+      requestGeo();
+      return;
+    }
+    programmaticMoveRef.current = true;
+    try {
+      m.setView([userLat, userLng], Math.max(m.getZoom?.() ?? 14, 15));
+      setPin({ lat: userLat, lng: userLng, address: null });
+    } catch {}
+  }
+
+  async function toggleMapMode() {
+    const m = mapInstanceRef.current;
+    if (!m) return;
+    const L = (await import("leaflet")).default;
+    if (mapMode === "dark") {
+      if (!satelliteLayerRef.current) {
+        satelliteLayerRef.current = L.tileLayer(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          { maxZoom: 19, attribution: "Tiles © Esri" },
+        );
+      }
+      satelliteLayerRef.current.addTo(m);
+      setMapMode("satellite");
+    } else {
+      satelliteLayerRef.current?.remove();
+      setMapMode("dark");
+    }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))] ilwir-pin-route">
+    <div
+      className={`fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode}`}
+    >
       {/* Luxury dark-tint for OSM tiles, scoped to this route only.
           Static-premium per ILWIR motion policy: no looping pulses/glows. */}
       <style>{`
