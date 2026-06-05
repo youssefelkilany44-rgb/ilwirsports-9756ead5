@@ -23,6 +23,7 @@ export function VenueMapPicker({
   retryKey = 0,
   onReady,
   onInitError,
+  chromeless = false,
 }: {
   value: { lat: number | null; lng: number | null; address?: string | null };
   onChange: (v: { lat: number; lng: number; address?: string | null }) => void;
@@ -32,6 +33,8 @@ export function VenueMapPicker({
   retryKey?: number;
   onReady?: (map: LeafletNS.Map) => void;
   onInitError?: (error: unknown) => void;
+  /** Hide built-in search + hint so the parent can render its own chrome. */
+  chromeless?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
