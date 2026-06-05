@@ -2069,6 +2069,59 @@ function humanizeSaveError(e: unknown): { title: string; hint: string } {
   return { title: "Couldn't save this venue", hint: "Tap Retry, or edit the details and try again." };
 }
 
+function pickVenueImage(v: Record<string, unknown>): string | null {
+  const direct = [v.photo_url, v.logo_url, v.image_url].find(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+  if (direct) return direct;
+  const facility = Array.isArray(v.facility_images)
+    ? v.facility_images.find((value): value is string => typeof value === "string" && value.trim().length > 0)
+    : null;
+  return facility ?? null;
+}
+
+function VenueThumb({
+  src,
+  alt,
+  className,
+  fallbackIconClassName = "h-4 w-4",
+  testId,
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+  fallbackIconClassName?: string;
+  testId?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const showImage = !!src && !failed;
+  return (
+    <span
+      data-testid={testId}
+      className={cn("relative grid shrink-0 place-items-center overflow-hidden bg-white/[0.05]", className)}
+      aria-busy={showImage && !loaded}
+    >
+      {showImage ? (
+        <>
+          {!loaded ? <Shimmer tint={16} /> : null}
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+            className={cn("absolute inset-0 h-full w-full object-cover transition-opacity", loaded ? "opacity-100" : "opacity-0")}
+          />
+        </>
+      ) : (
+        <MapPin className={cn("text-emerald-core", fallbackIconClassName)} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
 function WebConfirmForm({
   initial,
   saving,
