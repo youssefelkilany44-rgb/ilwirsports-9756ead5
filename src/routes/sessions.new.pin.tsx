@@ -129,6 +129,8 @@ function DropPinPage() {
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
   const debugPin = (import.meta.env?.DEV ?? false) as boolean;
+  const [showDebugOverlay, setShowDebugOverlay] = useState(debugPin);
+  const [debugCopied, setDebugCopied] = useState(false);
 
   useEffect(() => {
     return () => {
