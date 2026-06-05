@@ -898,6 +898,10 @@ export function VenuePickerSheet({
         rating: (editingWeb as any)?.rating ?? null,
         time_to_confirm_ms: selectedAt ? Date.now() - selectedAt : null,
       });
+      track("venues.web_save_succeeded", {
+        sport_id: sportId ?? null,
+        venue_id: v.id,
+      });
       webSelectedAtRef.current = null;
       setEditingWeb(null);
       commit({
@@ -914,14 +918,17 @@ export function VenuePickerSheet({
       // the confirmation card, anchored above the sticky Confirm bar, so the
       // user keeps the same context and can Retry without losing their edits.
       setWebSaveError(e);
+      const reason = humanizeSaveError(e).title;
       track("venues.web_save_failed", {
         sport_id: sportId ?? null,
         message: (e as any)?.message ?? "unknown",
+        reason,
       });
     } finally {
       setWebSaving(false);
     }
   }
+
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
