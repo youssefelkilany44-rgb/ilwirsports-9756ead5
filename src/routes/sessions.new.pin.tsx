@@ -125,12 +125,50 @@ function DropPinPage() {
     setHandoff(h);
     setName(h?.name ?? "");
     track("venues.pin_route_opened", { sport_id: h?.sportId ?? null });
-    // Ask the platform for a fresh fix when we land here.
     requestGeo();
-    // Refresh the "last update" label every 15s.
     const id = window.setInterval(() => forceTick((n) => n + 1), 15_000);
     return () => window.clearInterval(id);
   }, [requestGeo]);
+
+  // Reverse-geocode the selected pin so the card always shows an address.
+  useEffect(() => {
+    if (pin.lat == null || pin.lng == null) return;
+    if (pin.address) return;
+    let cancelled = false;
+    const lat = pin.lat;
+    const lng = pin.lng;
+    reverseGeocode(lat, lng).then((addr) => {
+      if (cancelled || !addr) return;
+      setPin((cur) =>
+        cur.lat === lat && cur.lng === lng && !cur.address
+          ? { ...cur, address: addr }
+          : cur,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pin.lat, pin.lng, pin.address]);
+
+  // Emit a pin-selected analytics event whenever the user drops/moves the pin.
+  const lastPinTrackRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (pin.lat == null || pin.lng == null) return;
+    const key = `${pin.lat.toFixed(5)},${pin.lng.toFixed(5)}`;
+    if (lastPinTrackRef.current === key) return;
+    lastPinTrackRef.current = key;
+    track("venues.pin_route_pin_selected", {
+      lat: pin.lat,
+      lng: pin.lng,
+      has_address: !!pin.address,
+      distance_km:
+        userLat != null && userLng != null
+          ? haversine(userLat, userLng, pin.lat, pin.lng)
+          : null,
+      gps_accuracy_m: accuracy,
+      gps_confidence: confidence,
+    });
+  }, [pin.lat, pin.lng, pin.address, userLat, userLng, accuracy, confidence]);
 
   function finishReinitCycle(success: boolean, error?: unknown) {
     const cycle = reinitCycleRef.current;
@@ -282,8 +320,14 @@ function DropPinPage() {
   function locateMe() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       toast.error("Location not available on this device");
+      track("venues.pin_route_gps_locate", {
+        outcome: "unavailable",
+        gps_confidence: confidence,
+        gps_accuracy_m: accuracy,
+      });
       return;
     }
+    const startedAt = Date.now();
     track("venues.pin_route_locate_me_tapped", {});
     requestGeo();
     navigator.geolocation.getCurrentPosition(
@@ -291,12 +335,24 @@ function DropPinPage() {
         const lat = p.coords.latitude;
         const lng = p.coords.longitude;
         setGeo(lat, lng);
-        setPin({ lat, lng, address: pin.address });
-        reverseGeocode(lat, lng).then((addr) => {
-          if (addr) setPin((cur) => ({ ...cur, lat, lng, address: addr }));
+        setPin({ lat, lng, address: null });
+        track("venues.pin_route_gps_locate", {
+          outcome: "success",
+          lat,
+          lng,
+          gps_accuracy_m: p.coords.accuracy ?? null,
+          duration_ms: Date.now() - startedAt,
         });
       },
-      () => toast.error("Couldn't read your location"),
+      (err) => {
+        toast.error("Couldn't read your location");
+        track("venues.pin_route_gps_locate", {
+          outcome: "error",
+          error_code: err?.code ?? null,
+          error_message: err?.message ?? null,
+          duration_ms: Date.now() - startedAt,
+        });
+      },
       { enableHighAccuracy: true, timeout: 8_000, maximumAge: 5_000 },
     );
   }
@@ -335,6 +391,16 @@ function DropPinPage() {
   }
 
   async function confirm() {
+    track("venues.pin_route_continue_clicked", {
+      sport_id: handoff?.sportId ?? null,
+      has_pin: pin.lat != null && pin.lng != null,
+      has_address: !!pin.address,
+      lat: pin.lat,
+      lng: pin.lng,
+      distance_km: distanceKm,
+      gps_accuracy_m: accuracy,
+      gps_confidence: confidence,
+    });
     if (!handoff?.sportId) {
       toast.error("Sport context lost — re-open from the venue picker");
       return;
@@ -464,6 +530,26 @@ function DropPinPage() {
           </span>
           <span className="shrink-0">Updated {formatAgo(lastUpdated)}</span>
         </div>
+
+        {(geoStatus === "denied" || geoStatus === "unavailable") && (
+          <p
+            role="status"
+            className="mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-[11px] text-amber-200"
+            data-testid="venue-pin-gps-fallback"
+          >
+            GPS unavailable — drop a pin manually on the map or pick a nearby venue.
+          </p>
+        )}
+
+        {/* SR-only live region announcing GPS + selected address changes. */}
+        <p className="sr-only" role="status" aria-live="polite" data-testid="venue-pin-sr-status">
+          GPS {gpsLabel}
+          {accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}.
+          {pin.lat != null && pin.lng != null
+            ? ` Selected ${pin.address ?? `coordinates ${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`}.`
+            : " No location selected."}
+        </p>
+
 
         {/* Search bar */}
         <div className="mt-3 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 focus-within:border-emerald-core/50">
