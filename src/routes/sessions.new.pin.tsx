@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Crosshair,
@@ -69,16 +70,13 @@ function readHandoff(): Handoff | null {
 }
 
 async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-      { headers: { "Accept-Language": "en" } },
-    );
-    const data = await res.json();
-    return data?.display_name ?? null;
-  } catch {
-    return null;
-  }
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
+    { headers: { "Accept-Language": "en" } },
+  );
+  if (!res.ok) throw new Error(`Reverse geocode failed (${res.status})`);
+  const data = await res.json();
+  return data?.display_name ?? null;
 }
 
 function formatAgo(ts: number | null): string {
@@ -122,11 +120,21 @@ function DropPinPage() {
   const reinitCycleRef = useRef<MapReinitCycle | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const programmaticMoveRef = useRef(false);
+  const centerFrameRef = useRef<number | null>(null);
   const satelliteLayerRef = useRef<any>(null);
   const [mapMode, setMapMode] = useState<"dark" | "satellite">("dark");
   const [geocoding, setGeocoding] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [geocodeRetryKey, setGeocodeRetryKey] = useState(0);
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
   const debugPin = (import.meta.env?.DEV ?? false) as boolean;
+
+  useEffect(() => {
+    return () => {
+      if (centerFrameRef.current != null) window.cancelAnimationFrame(centerFrameRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const h = readHandoff();
@@ -149,17 +157,26 @@ function DropPinPage() {
     const lat = pin.lat;
     const lng = pin.lng;
     setGeocoding(true);
+    setLocationError(null);
     if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
     reverseGeocode(lat, lng)
       .then((addr) => {
         if (cancelled) return;
         if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
-        if (!addr) return;
+        if (!addr) {
+          setLocationError("Address lookup returned no readable result for this pin.");
+          return;
+        }
         setPin((cur) =>
           cur.lat === lat && cur.lng === lng && !cur.address
             ? { ...cur, address: addr }
             : cur,
         );
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        if (debugPin) console.debug("[pin] reverseGeocode failed", { lat, lng, error });
+        setLocationError("Address lookup failed. Your coordinates are still selected.");
       })
       .finally(() => {
         if (!cancelled) setGeocoding(false);
@@ -167,7 +184,7 @@ function DropPinPage() {
     return () => {
       cancelled = true;
     };
-  }, [pin.lat, pin.lng, pin.address, debugPin]);
+  }, [pin.lat, pin.lng, pin.address, geocodeRetryKey, debugPin]);
 
   // Emit a pin-selected analytics event whenever the user drops/moves the pin.
   const lastPinTrackRef = useRef<string | null>(null);
