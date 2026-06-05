@@ -2097,6 +2097,8 @@ function WebConfirmForm({
   const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
   const osmLink = buildOsmLink(initial.lat, initial.lng);
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+
   const editDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   function submit() {
