@@ -2079,7 +2079,23 @@ function WebConfirmForm({
       aria-busy={isLoading}
     >
       {/* Sticky hero — venue identity + selected state, always visible */}
-      <div className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30">
+      <div
+        className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30"
+        data-testid="venue-picker-confirm-hero"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {isLoading ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-start gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-white/10 shrink-0" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="h-3 w-20 rounded bg-white/10" />
+              <div className="h-4 w-3/4 rounded bg-white/10" />
+              <div className="h-3 w-1/2 rounded bg-white/10" />
+              <span className="sr-only">Loading venue details…</span>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-2xl border border-emerald-core/50 bg-emerald-core/[0.08] glow-emerald-sm p-3 flex items-start gap-3">
           <div className="h-11 w-11 rounded-2xl grid place-items-center shrink-0 bg-emerald-core/20 text-emerald-core relative">
             <MapPin className="h-5 w-5" />
@@ -2094,7 +2110,9 @@ function WebConfirmForm({
                 <Globe className="h-2.5 w-2.5" /> Web
               </span>
             </div>
-            <div className="text-sm font-semibold text-foreground truncate mt-0.5">{name || initial.name}</div>
+            <h2 id={headingId} className="text-sm font-semibold text-foreground truncate mt-0.5">
+              {name || initial.name}
+            </h2>
             <div className="text-[11px] text-muted-foreground truncate">
               {[address || initial.address, city || initial.city].filter(Boolean).join(" · ") || "Edit details below"}
             </div>
@@ -2113,6 +2131,7 @@ function WebConfirmForm({
             <X className="h-4 w-4" />
           </button>
         </div>
+        )}
       </div>
 
       {/* Editable details */}
