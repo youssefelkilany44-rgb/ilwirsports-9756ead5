@@ -2420,8 +2420,58 @@ function WebConfirmForm({
         )}
       </div>
 
+      {/* Inline save error — shown only after a Confirm attempt fails. We
+          intentionally do NOT toast: keeping the message anchored above the
+          sticky bar preserves context (edits, hero, social proof) and lets
+          the user Retry without losing their work. */}
+      {saveError ? (
+        <div
+          data-testid="venue-picker-confirm-error"
+          role="alert"
+          aria-live="assertive"
+          className="mx-4 mb-2 rounded-2xl border border-rose-400/40 bg-rose-400/[0.08] px-3 py-2.5 text-[12px]"
+        >
+          <div className="flex items-start gap-2">
+            <div className="h-7 w-7 rounded-full bg-rose-400/15 grid place-items-center shrink-0">
+              <X className="h-3.5 w-3.5 text-rose-300" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-semibold text-rose-200">
+                {humanizeSaveError(saveError).title}
+              </div>
+              <div className="text-[11px] text-rose-200/80 mt-0.5">
+                {humanizeSaveError(saveError).hint}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="venue-picker-confirm-retry"
+                  onClick={submit}
+                  disabled={saving}
+                  className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60"
+                >
+                  {saving ? "Retrying…" : "Retry"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClearError?.();
+                    const el = editDetailsRef.current;
+                    if (el) el.open = true;
+                  }}
+                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100"
+                >
+                  Edit details
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* Sticky confirmation bar */}
       <div className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10">
+
         <div className="mb-2 flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground truncate pr-2">
             Selected: <span className="text-foreground font-medium">{name || initial.name}</span>
