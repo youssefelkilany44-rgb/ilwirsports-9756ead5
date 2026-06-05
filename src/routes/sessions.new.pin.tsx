@@ -320,8 +320,14 @@ function DropPinPage() {
   function locateMe() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       toast.error("Location not available on this device");
+      track("venues.pin_route_gps_locate", {
+        outcome: "unavailable",
+        gps_confidence: confidence,
+        gps_accuracy_m: accuracy,
+      });
       return;
     }
+    const startedAt = Date.now();
     track("venues.pin_route_locate_me_tapped", {});
     requestGeo();
     navigator.geolocation.getCurrentPosition(
@@ -329,12 +335,24 @@ function DropPinPage() {
         const lat = p.coords.latitude;
         const lng = p.coords.longitude;
         setGeo(lat, lng);
-        setPin({ lat, lng, address: pin.address });
-        reverseGeocode(lat, lng).then((addr) => {
-          if (addr) setPin((cur) => ({ ...cur, lat, lng, address: addr }));
+        setPin({ lat, lng, address: null });
+        track("venues.pin_route_gps_locate", {
+          outcome: "success",
+          lat,
+          lng,
+          gps_accuracy_m: p.coords.accuracy ?? null,
+          duration_ms: Date.now() - startedAt,
         });
       },
-      () => toast.error("Couldn't read your location"),
+      (err) => {
+        toast.error("Couldn't read your location");
+        track("venues.pin_route_gps_locate", {
+          outcome: "error",
+          error_code: err?.code ?? null,
+          error_message: err?.message ?? null,
+          duration_ms: Date.now() - startedAt,
+        });
+      },
       { enableHighAccuracy: true, timeout: 8_000, maximumAge: 5_000 },
     );
   }
