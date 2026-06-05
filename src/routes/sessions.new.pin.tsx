@@ -391,6 +391,16 @@ function DropPinPage() {
   }
 
   async function confirm() {
+    track("venues.pin_route_continue_clicked", {
+      sport_id: handoff?.sportId ?? null,
+      has_pin: pin.lat != null && pin.lng != null,
+      has_address: !!pin.address,
+      lat: pin.lat,
+      lng: pin.lng,
+      distance_km: distanceKm,
+      gps_accuracy_m: accuracy,
+      gps_confidence: confidence,
+    });
     if (!handoff?.sportId) {
       toast.error("Sport context lost — re-open from the venue picker");
       return;
