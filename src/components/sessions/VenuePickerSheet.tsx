@@ -2492,9 +2492,18 @@ function WebConfirmForm({
                 <button
                   type="button"
                   data-testid="venue-picker-confirm-retry"
-                  onClick={submit}
+                  onClick={() => {
+                    track("venues.web_save_retry_clicked", {
+                      reason: humanizeSaveError(saveError).title,
+                    });
+                    onClearError?.();
+                    submit();
+                  }}
                   disabled={saving}
-                  className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60"
+                  aria-busy={saving}
+                  aria-disabled={saving}
+                  aria-label={saving ? "Retrying save" : "Retry saving venue"}
+                  className="h-7 px-3 rounded-lg bg-rose-300 text-rose-950 text-[11px] font-semibold disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
                 >
                   {saving ? "Retrying…" : "Retry"}
                 </button>
@@ -2505,10 +2514,11 @@ function WebConfirmForm({
                     const el = editDetailsRef.current;
                     if (el) el.open = true;
                   }}
-                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100"
+                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-rose-200/90 hover:text-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
                 >
                   Edit details
                 </button>
+
               </div>
             </div>
           </div>
