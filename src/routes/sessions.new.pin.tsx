@@ -555,9 +555,10 @@ function DropPinPage() {
       {/* Luxury dark-tint for OSM tiles, scoped to this route only.
           Static-premium per ILWIR motion policy: no looping pulses/glows. */}
       <style>{`
-        .ilwir-pin-route .leaflet-tile {
+        .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
         }
+        .ilwir-pin-route.mode-satellite .leaflet-tile { filter: none; }
         .ilwir-pin-route .leaflet-container { background: #05070A; }
       `}</style>
 
