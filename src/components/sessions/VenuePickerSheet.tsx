@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Shimmer } from "@/components/ui/Shimmer";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
@@ -363,6 +364,9 @@ export function VenuePickerSheet({
       const t = setTimeout(() => inputRef.current?.focus(), 250);
       return () => clearTimeout(t);
     }
+    setWebSaveError(null);
+    setWebSaving(false);
+    setEditingWeb(null);
   }, [open]);
 
   const search = useServerFn(searchVenuesFn);
@@ -849,6 +853,7 @@ export function VenuePickerSheet({
   // Step 1: tapping a web result opens the "edit before saving" panel.
   function startEditWeb(w: WebVenueResultWithDistance) {
     webSelectedAtRef.current = Date.now();
+    setWebSaveError(null);
     setEditingWeb(w);
     track("venues.web_selected", {
       sport_id: sportId ?? null,
