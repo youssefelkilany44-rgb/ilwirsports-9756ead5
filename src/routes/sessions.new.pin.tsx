@@ -694,8 +694,10 @@ function DropPinPage() {
             aria-hidden="true"
             data-testid="venue-pin-crosshair"
           >
-            <div className="relative ilwir-crosshair-ring">
-              <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 ilwir-beacon" />
+            <div className="relative">
+              {/* Static layered rings — premium feel without ambient motion */}
+              <span className="absolute inset-0 -m-5 rounded-full border border-emerald-core/20" />
+              <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 shadow-[0_0_24px_rgba(16,185,129,0.35)]" />
               <Crosshair className="relative h-12 w-12 text-emerald-glow drop-shadow-[0_4px_16px_rgba(16,185,129,0.65)]" />
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-glow shadow-[0_0_12px_rgba(52,211,153,1)]" />
               <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 backdrop-blur-md px-3 py-1 text-[10px] font-medium text-pearl border border-white/10 shadow-lg">
