@@ -2074,7 +2074,12 @@ function humanizeSaveError(e: unknown): { title: string; hint: string } {
   return { title: "Couldn't save this venue", hint: "Tap Retry, or edit the details and try again." };
 }
 
-function pickVenueImage(v: Record<string, unknown>): string | null {
+function pickVenueImage(v: {
+  photo_url?: unknown;
+  logo_url?: unknown;
+  image_url?: unknown;
+  facility_images?: unknown;
+}): string | null {
   const direct = [v.photo_url, v.logo_url, v.image_url].find(
     (value): value is string => typeof value === "string" && value.trim().length > 0,
   );
