@@ -932,26 +932,67 @@ function DropPinPage() {
           </div>
         )}
 
-        {mapReady && (
-          <div
-            className="absolute left-4 top-4 z-[7] max-w-[220px] rounded-2xl border border-white/10 bg-black/75 px-3 py-2 font-mono text-[10px] leading-relaxed text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] backdrop-blur-md"
-            data-testid="venue-pin-debug-overlay"
-            aria-label="Location picker debug overlay"
-          >
-            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
-              Picker debug
-            </p>
-            <p data-testid="venue-pin-debug-center">
-              center {mapCenter ? `${mapCenter.lat.toFixed(5)}, ${mapCenter.lng.toFixed(5)}` : "—"}
-            </p>
-            <p data-testid="venue-pin-debug-selected">
-              selected {hasSelection ? `${pin.lat!.toFixed(5)}, ${pin.lng!.toFixed(5)}` : "—"}
-            </p>
-            <p data-testid="venue-pin-debug-distance">
-              distance {distanceKm != null ? formatDistance(distanceKm) : distanceResult.error ? "error" : "—"}
-            </p>
-            <p data-testid="venue-pin-debug-section">section {activeVenueSection}</p>
-            <p data-testid="venue-pin-debug-status">status {locationStatus}</p>
+        {mapReady && debugPin && (
+          <div className="absolute left-4 top-4 z-[7] flex flex-col items-start gap-1">
+            <button
+              type="button"
+              onClick={() => setShowDebugOverlay((v) => !v)}
+              data-testid="venue-pin-debug-toggle"
+              className="rounded-full border border-white/10 bg-black/75 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-emerald-glow backdrop-blur-md"
+            >
+              {showDebugOverlay ? "Hide debug" : "Show debug"}
+            </button>
+            {showDebugOverlay && (
+              <div
+                className="max-w-[240px] rounded-2xl border border-white/10 bg-black/75 px-3 py-2 font-mono text-[10px] leading-relaxed text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] backdrop-blur-md"
+                data-testid="venue-pin-debug-overlay"
+                aria-label="Location picker debug overlay"
+              >
+                <p className="font-sans text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+                  Picker debug
+                </p>
+                <p data-testid="venue-pin-debug-center">
+                  center {mapCenter ? `${mapCenter.lat.toFixed(5)}, ${mapCenter.lng.toFixed(5)}` : "—"}
+                </p>
+                <p data-testid="venue-pin-debug-selected">
+                  selected {hasSelection ? `${pin.lat!.toFixed(5)}, ${pin.lng!.toFixed(5)}` : "—"}
+                </p>
+                <p data-testid="venue-pin-debug-distance">
+                  distance {distanceKm != null ? formatDistance(distanceKm) : distanceResult.error ? "error" : "—"}
+                </p>
+                <p data-testid="venue-pin-debug-section">section {activeVenueSection}</p>
+                <p data-testid="venue-pin-debug-status">status {locationStatus}</p>
+                <button
+                  type="button"
+                  data-testid="venue-pin-debug-copy"
+                  onClick={async () => {
+                    const payload = JSON.stringify(
+                      {
+                        center: mapCenter,
+                        selected:
+                          pin.lat != null && pin.lng != null
+                            ? { lat: pin.lat, lng: pin.lng, address: pin.address }
+                            : null,
+                        distance_km: distanceKm,
+                        section: activeVenueSection,
+                        status: locationStatus,
+                        error: locationError ?? distanceResult.error ?? null,
+                        ts: new Date().toISOString(),
+                      },
+                      null,
+                      2,
+                    );
+                    const ok = await copyTextWithFallback(payload);
+                    setDebugCopied(ok);
+                    if (ok) window.setTimeout(() => setDebugCopied(false), 1500);
+                    else toast.error("Copy failed — select the overlay text manually.");
+                  }}
+                  className="mt-1.5 w-full rounded-md border border-emerald-glow/40 bg-emerald-glow/10 px-2 py-1 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-glow hover:bg-emerald-glow/20"
+                >
+                  {debugCopied ? "Copied ✓" : "Copy debug info"}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
