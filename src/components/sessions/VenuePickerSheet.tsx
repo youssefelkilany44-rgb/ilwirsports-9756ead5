@@ -2526,32 +2526,42 @@ function WebConfirmForm({
       ) : null}
 
       {/* Sticky confirmation bar */}
-      <div className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10">
+      <div
+        className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10"
+        role="group"
+        aria-label="Confirm venue actions"
+      >
 
         <div className="mb-2 flex items-center justify-between text-[11px]">
           <span className="text-muted-foreground truncate pr-2">
             Selected: <span className="text-foreground font-medium">{name || initial.name}</span>
           </span>
           <button
+            type="button"
             onClick={onCancel}
             disabled={saving}
-            className="text-emerald-glow hover:text-emerald-core disabled:opacity-50"
+            aria-label="Change selected venue"
+            className="text-emerald-glow hover:text-emerald-core disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60 rounded"
           >
             Change
           </button>
         </div>
         <button
           ref={ctaRef}
+          type="button"
           onClick={submit}
           disabled={saving || isLoading}
+          aria-busy={saving}
+          aria-disabled={saving || isLoading}
           data-testid="venue-picker-confirm-cta"
-          aria-label={`Confirm venue ${name || initial.name}`}
-          className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60"
+          aria-label={saving ? "Saving venue" : `Confirm venue ${name || initial.name}`}
+          className="w-full h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CheckCircle2 className="h-4 w-4" aria-hidden />}
           {saving ? "Saving venue…" : "Confirm Venue"}
         </button>
       </div>
+
     </motion.div>
   );
 }
