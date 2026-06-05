@@ -817,7 +817,7 @@ function DropPinPage() {
           hintClassName="sr-only"
           value={{ lat: pin.lat, lng: pin.lng, address: pin.address }}
           onChange={(v) =>
-            setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
+            selectCoordinates(v.lat, v.lng, "map", v.address ?? null)
           }
           onReady={handleMapReady}
           onInitError={(error) => {
@@ -920,6 +920,29 @@ function DropPinPage() {
                 {distanceKm != null && <span> · {formatDistance(distanceKm)} away</span>}
               </p>
             </div>
+          </div>
+        )}
+
+        {mapReady && (
+          <div
+            className="absolute left-4 top-4 z-[7] max-w-[220px] rounded-2xl border border-white/10 bg-black/75 px-3 py-2 font-mono text-[10px] leading-relaxed text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] backdrop-blur-md"
+            data-testid="venue-pin-debug-overlay"
+            aria-label="Location picker debug overlay"
+          >
+            <p className="font-sans text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+              Picker debug
+            </p>
+            <p data-testid="venue-pin-debug-center">
+              center {mapCenter ? `${mapCenter.lat.toFixed(5)}, ${mapCenter.lng.toFixed(5)}` : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-selected">
+              selected {hasSelection ? `${pin.lat!.toFixed(5)}, ${pin.lng!.toFixed(5)}` : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-distance">
+              distance {distanceKm != null ? formatDistance(distanceKm) : distanceResult.error ? "error" : "—"}
+            </p>
+            <p data-testid="venue-pin-debug-section">section {activeVenueSection}</p>
+            <p data-testid="venue-pin-debug-status">status {locationStatus}</p>
           </div>
         )}
 
