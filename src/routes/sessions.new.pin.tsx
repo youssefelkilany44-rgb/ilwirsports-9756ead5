@@ -732,14 +732,7 @@ function DropPinPage() {
           onChange={(v) =>
             setPin({ lat: v.lat, lng: v.lng, address: v.address ?? null })
           }
-          onReady={() => {
-            finishReinitCycle(true);
-            toast.dismiss(MAP_FAILURE_TOAST_ID);
-            toast.dismiss(MAP_RETRY_TOAST_ID);
-            setMapReady(true);
-            setMapFailed(false);
-            setMapFailureMessage(null);
-          }}
+          onReady={handleMapReady}
           onInitError={(error) => {
             markMapFailure(error, "init_error");
           }}
@@ -752,30 +745,29 @@ function DropPinPage() {
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/60 to-transparent z-[4]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent z-[4]"
         />
 
-        {/* Glowing center crosshair — hidden once a pin is set */}
-        {mapReady && !hasSelection && (
+        {/* Fixed center crosshair — always visible. Map moves, pin tracks the center. */}
+        {mapReady && (
           <div
             className="pointer-events-none absolute inset-0 z-[6] grid place-items-center"
             aria-hidden="true"
             data-testid="venue-pin-crosshair"
           >
             <div className="relative">
-              {/* Static layered rings — premium feel without ambient motion */}
               <span className="absolute inset-0 -m-5 rounded-full border border-emerald-core/20" />
               <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 shadow-[0_0_24px_rgba(16,185,129,0.35)]" />
               <Crosshair className="relative h-12 w-12 text-emerald-glow drop-shadow-[0_4px_16px_rgba(16,185,129,0.65)]" />
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-glow shadow-[0_0_12px_rgba(52,211,153,1)]" />
               <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 backdrop-blur-md px-3 py-1 text-[10px] font-medium text-pearl border border-white/10 shadow-lg">
-                Tap map to drop a pin
+                {hasSelection ? "Move map to adjust pin" : "Pan map to position pin"}
               </span>
             </div>
           </div>
         )}
 
-        {/* Floating control cluster — locate me + recenter */}
+        {/* Floating control cluster — Locate Me · Recenter · Layer toggle */}
         {mapReady && (
           <div className="absolute right-4 top-4 z-[7] flex flex-col gap-2">
             <button
@@ -783,20 +775,68 @@ function DropPinPage() {
               onClick={locateMe}
               data-testid="venue-pin-locate-me"
               aria-label="Use my current location"
-              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-xl border border-emerald-core/30 text-emerald-glow shadow-[0_8px_24px_-8px_rgba(16,185,129,0.5)] hover:bg-black/85 active:scale-95 transition"
+              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-emerald-core/30 text-emerald-glow shadow-[0_8px_24px_-8px_rgba(16,185,129,0.5)] hover:bg-black/85 active:scale-95 transition"
             >
               <Navigation className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
               type="button"
-              onClick={() => requestGeo()}
-              aria-label="Refresh GPS"
-              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-xl border border-white/15 text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] hover:bg-black/85 active:scale-95 transition"
+              onClick={recenterMap}
+              data-testid="venue-pin-recenter"
+              aria-label="Recenter map on me"
+              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] hover:bg-black/85 active:scale-95 transition"
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <LocateFixed className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleMapMode}
+              data-testid="venue-pin-layer-toggle"
+              aria-label={mapMode === "dark" ? "Switch to satellite view" : "Switch to dark map"}
+              aria-pressed={mapMode === "satellite"}
+              className={`h-12 w-12 grid place-items-center rounded-full backdrop-blur-md border shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] hover:bg-black/85 active:scale-95 transition ${
+                mapMode === "satellite"
+                  ? "bg-emerald-core/20 border-emerald-core/50 text-emerald-glow"
+                  : "bg-black/70 border-white/15 text-pearl"
+              }`}
+            >
+              {mapMode === "satellite" ? (
+                <Satellite className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Layers className="h-5 w-5" aria-hidden="true" />
+              )}
             </button>
           </div>
         )}
+
+        {/* Always-visible GPS status panel — bottom-left of the map */}
+        {mapReady && (
+          <div
+            className="absolute left-4 bottom-4 z-[7] flex items-center gap-2 rounded-2xl border border-white/10 bg-black/70 backdrop-blur-md px-3 py-2 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)]"
+            data-testid="venue-pin-gps-panel"
+            role="status"
+            aria-label={`GPS ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}${distanceKm != null ? `, ${formatDistance(distanceKm)} from you` : ""}`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                confidence === "precise"
+                  ? "bg-emerald-glow shadow-[0_0_10px_rgba(52,211,153,0.9)]"
+                  : confidence === "approximate" || confidence === "cached"
+                    ? "bg-amber-300"
+                    : "bg-muted-foreground"
+              }`}
+            />
+            <div className="text-[10px] leading-tight text-pearl">
+              <p className="font-semibold uppercase tracking-[0.14em]">{gpsLabel}</p>
+              <p className="text-muted-foreground">
+                {accuracyLabel ?? "—"}
+                {distanceKm != null && <span> · {formatDistance(distanceKm)} away</span>}
+              </p>
+            </div>
+          </div>
+        )}
+
+
 
         {mapFailed && (
           <div
