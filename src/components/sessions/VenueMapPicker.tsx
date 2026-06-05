@@ -23,6 +23,7 @@ export function VenueMapPicker({
   retryKey = 0,
   onReady,
   onInitError,
+  chromeless = false,
 }: {
   value: { lat: number | null; lng: number | null; address?: string | null };
   onChange: (v: { lat: number; lng: number; address?: string | null }) => void;
@@ -32,6 +33,8 @@ export function VenueMapPicker({
   retryKey?: number;
   onReady?: (map: LeafletNS.Map) => void;
   onInitError?: (error: unknown) => void;
+  /** Hide built-in search + hint so the parent can render its own chrome. */
+  chromeless?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
@@ -150,6 +153,18 @@ export function VenueMapPicker({
     const detachLock = installModalLock(() => mapRef.current);
     return () => { detachResize(); detachLock(); };
   }, []);
+
+  // Sync external value → marker (used when parent triggers locate-me, or
+  // re-applies a saved pin). Only re-renders when coordinates actually move.
+  useEffect(() => {
+    if (value.lat == null || value.lng == null) return;
+    const m = mapRef.current;
+    if (!m) return;
+    const cur = markerRef.current?.getLatLng();
+    if (cur && Math.abs(cur.lat - value.lat) < 1e-6 && Math.abs(cur.lng - value.lng) < 1e-6) return;
+    placeMarker(value.lat, value.lng);
+    try { m.setView([value.lat, value.lng], Math.max(m.getZoom(), 14)); } catch {}
+  }, [value.lat, value.lng]);
 
   // Try to capture user location once for distance hints (silently fails)
   useEffect(() => {
@@ -310,6 +325,7 @@ export function VenueMapPicker({
 
   return (
     <div className={className} data-testid="venue-map">
+      {!chromeless && (
       <div ref={wrapRef} className="relative z-[600]">
         <div
           className={
@@ -480,12 +496,13 @@ export function VenueMapPicker({
           )}
         </AnimatePresence>
       </div>
+      )}
 
       <div
         ref={ref}
         className={mapClassName}
       />
-      <p className={hintClassName}>Tap on the map to drop a pin.</p>
+      {!chromeless && <p className={hintClassName}>Tap on the map to drop a pin.</p>}
     </div>
   );
 }
