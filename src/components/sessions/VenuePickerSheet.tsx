@@ -2185,8 +2185,22 @@ function WebConfirmForm({
               data-testid="venue-picker-confirm-hero"
             >
               <div className="flex items-start gap-3">
-                <div className="relative h-16 w-16 rounded-2xl shrink-0 overflow-hidden bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 grid place-items-center">
-                  <MapPin className="h-7 w-7 text-emerald-core" />
+                <div
+                  className="relative h-16 w-16 rounded-2xl shrink-0 overflow-hidden bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 grid place-items-center"
+                  data-testid="venue-picker-confirm-thumb"
+                >
+                  {showImage ? (
+                    <img
+                      src={imageUrl!}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      onError={() => setImgFailed(true)}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  ) : (
+                    <MapPin className="h-7 w-7 text-emerald-core" />
+                  )}
                   <span className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]">
                     <CheckCircle2 className="h-3 w-3 text-black" />
                   </span>
@@ -2204,13 +2218,57 @@ function WebConfirmForm({
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-amber-300/10 text-amber-300">
-                  <Sparkles className="h-2.5 w-2.5" /> New on ILWIR
-                </span>
-                <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-sky-300/10 text-sky-300">
-                  <Globe className="h-2.5 w-2.5" /> Public listing
-                </span>
+              {/* Social proof / trust chips. We derive purely from fields
+                  already on the result; chips with no signal are skipped
+                  rather than rendered as zeros. The two-chip fallback below
+                  guarantees the slot is never empty. */}
+              <div
+                className="mt-3 flex flex-wrap gap-1.5"
+                data-testid="venue-picker-confirm-social"
+              >
+                {(initial as any).verified ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-emerald-core/15 text-emerald-glow">
+                    <BadgeCheck className="h-2.5 w-2.5" /> Verified Venue
+                  </span>
+                ) : null}
+                {Number((initial as any).favorite_count ?? 0) >= 5 ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-rose-400/10 text-rose-300">
+                    <Heart className="h-2.5 w-2.5" /> Community Favourite
+                  </span>
+                ) : null}
+                {Number((initial as any).recent_session_count ?? 0) >= 3 ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-orange-400/10 text-orange-300">
+                    <Flame className="h-2.5 w-2.5" /> Trending This Week
+                  </span>
+                ) : null}
+                {Number((initial as any).session_count ?? 0) > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-white/[0.06] text-foreground">
+                    <Activity className="h-2.5 w-2.5 text-emerald-core" />{" "}
+                    {Number((initial as any).session_count)} hosted
+                  </span>
+                ) : null}
+                {Number((initial as any).attendance_count ?? (initial as any).favorite_count ?? 0) > 0 ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-white/[0.06] text-foreground">
+                    <Users className="h-2.5 w-2.5 text-emerald-core" />{" "}
+                    {Number((initial as any).attendance_count ?? (initial as any).favorite_count)} joined
+                  </span>
+                ) : null}
+                {/* Fallback when no real signals exist yet — keep the slot
+                    populated so the card never looks empty. */}
+                {!(initial as any).verified &&
+                Number((initial as any).favorite_count ?? 0) < 5 &&
+                Number((initial as any).recent_session_count ?? 0) < 3 &&
+                Number((initial as any).session_count ?? 0) <= 0 &&
+                Number((initial as any).attendance_count ?? 0) <= 0 ? (
+                  <>
+                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-amber-300/10 text-amber-300">
+                      <Sparkles className="h-2.5 w-2.5" /> New on ILWIR
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-sky-300/10 text-sky-300">
+                      <Globe className="h-2.5 w-2.5" /> Public listing
+                    </span>
+                  </>
+                ) : null}
               </div>
 
               <div className="mt-3 flex items-center gap-2">
@@ -2231,6 +2289,76 @@ function WebConfirmForm({
                 </button>
               </div>
             </div>
+
+            {/* Nearby similar venues — quick-switch tiles. Hidden when there
+                isn't enough variety to make the rail useful. */}
+            {similar && similar.length >= 2 && onPickSimilar ? (
+              <section
+                data-testid="venue-picker-similar-nearby"
+                aria-label="Nearby similar venues"
+                className="space-y-2"
+              >
+                <header className="flex items-baseline justify-between px-1">
+                  <h3 className="text-[12px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    Similar nearby
+                  </h3>
+                  <span className="text-[10px] text-muted-foreground">Tap to switch</span>
+                </header>
+                <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {similar.slice(0, 3).map((v) => (
+                    <button
+                      key={v.id}
+                      type="button"
+                      data-testid="venue-picker-similar-tile"
+                      onClick={() => onPickSimilar(v)}
+                      className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="h-10 w-10 rounded-xl overflow-hidden bg-white/[0.05] grid place-items-center shrink-0">
+                          {v.photo_url ? (
+                            <img
+                              src={v.photo_url}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <MapPin className="h-4 w-4 text-emerald-core" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[12px] font-medium text-foreground truncate">
+                            {v.name}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            {v.city ?? v.address ?? "Nearby"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-[10px]">
+                        <span className="text-emerald-glow font-medium">
+                          {formatDistance((v as any).distance_km ?? null) ?? "—"}
+                        </span>
+                        {v.verified ? (
+                          <span className="inline-flex items-center gap-0.5 text-emerald-glow">
+                            <BadgeCheck className="h-2.5 w-2.5" /> Verified
+                          </span>
+                        ) : Number((v as any).recent_session_count ?? 0) >= 3 ? (
+                          <span className="inline-flex items-center gap-0.5 text-orange-300">
+                            <Flame className="h-2.5 w-2.5" /> Trending
+                          </span>
+                        ) : null}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
 
             <details className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
               <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between text-[13px] text-foreground">
