@@ -2197,27 +2197,13 @@ function WebConfirmForm({
                   className="relative h-16 w-16 rounded-2xl shrink-0 overflow-hidden bg-gradient-to-br from-emerald-core/30 to-emerald-core/5 grid place-items-center"
                   data-testid="venue-picker-confirm-thumb"
                 >
-                  {showImage ? (
-                    <>
-                      {!imgLoaded ? (
-                        <div
-                          aria-hidden
-                          className="absolute inset-0 bg-white/[0.06] animate-pulse"
-                        />
-                      ) : null}
-                      <img
-                        src={imageUrl!}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onLoad={() => setImgLoaded(true)}
-                        onError={() => setImgFailed(true)}
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                    </>
-                  ) : (
-                    <MapPin className="h-7 w-7 text-emerald-core" aria-hidden />
-                  )}
+                  <VenueThumb
+                    src={imageUrl}
+                    alt={`${name || initial.name} venue image`}
+                    className="h-full w-full rounded-2xl"
+                    fallbackIconClassName="h-7 w-7"
+                    testId="venue-picker-confirm-thumb-media"
+                  />
                   <span
                     aria-hidden
                     className="absolute -bottom-0.5 -right-0.5 h-5 w-5 rounded-full bg-emerald-core grid place-items-center border-2 border-[hsl(var(--background))]"
