@@ -373,6 +373,7 @@ export function VenuePickerSheet({
   const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
+  const webSelectedAtRef = useRef<number | null>(null);
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
 
   const { data: myVenuesData } = useQuery({
