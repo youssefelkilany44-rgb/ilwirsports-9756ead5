@@ -325,6 +325,7 @@ export function VenueMapPicker({
 
   return (
     <div className={className} data-testid="venue-map">
+      {!chromeless && (
       <div ref={wrapRef} className="relative z-[600]">
         <div
           className={
