@@ -23,7 +23,7 @@ import { addHostVenueFn, searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore, haversine } from "@/lib/geo";
 import { formatDistance, formatDriveTime } from "@/lib/venues-utils";
 import { track } from "@/lib/analytics";
-import { copyTextWithFallback } from "@/lib/clipboard";
+// debug overlay removed — consumer build never shows internal coords/state.
 
 /**
  * Premium Drop-Pin flow.
@@ -129,9 +129,8 @@ function DropPinPage() {
   const [geocodeRetryKey, setGeocodeRetryKey] = useState(0);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
-  const debugPin = (import.meta.env?.DEV ?? false) as boolean;
-  const [showDebugOverlay, setShowDebugOverlay] = useState(debugPin);
-  const [debugCopied, setDebugCopied] = useState(false);
+  const debugPin = false; // consumer build — no internal logging or overlays
+
 
   useEffect(() => {
     return () => {
@@ -347,15 +346,42 @@ function DropPinPage() {
 
   const nearestLandmark = nearby[0] ?? null;
   const queryLower = query.trim().toLowerCase();
+
+  // Live venue search across the country/global venue DB. Fires after the
+  // user types ≥2 chars so suggestions appear immediately (Sportizza → all
+  // Sportizza locations) and the search box never feels empty.
+  const { data: searchResultsData, isFetching: searchLoading } = useQuery({
+    enabled: !!handoff?.sportId && queryLower.length >= 2,
+    queryKey: ["pin-search", handoff?.sportId, queryLower],
+    queryFn: async () => {
+      const res = await search({
+        data: {
+          sportId: handoff!.sportId!,
+          q: query.trim(),
+          limit: 12,
+        } as any,
+      });
+      return (res?.venues ?? []) as any[];
+    },
+    staleTime: 30_000,
+  });
+
+  const searchResults = useMemo(() => {
+    const list = (searchResultsData ?? []) as any[];
+    if (!list.length) return [] as any[];
+    const origin =
+      userLat != null && userLng != null ? { lat: userLat, lng: userLng } : null;
+    return list
+      .filter((v) => v.lat != null && v.lng != null)
+      .map((v) => ({
+        ...v,
+        distance_km: origin ? haversine(origin.lat, origin.lng, v.lat, v.lng) : null,
+      }));
+  }, [searchResultsData, userLat, userLng]);
+
   const filteredNearby = useMemo(() => {
-    if (!queryLower) return nearby.slice(0, 5);
-    return nearby
-      .filter((v: any) =>
-        (v.name ?? "").toLowerCase().includes(queryLower) ||
-        (v.address ?? "").toLowerCase().includes(queryLower) ||
-        (v.city ?? "").toLowerCase().includes(queryLower),
-      )
-      .slice(0, 6);
+    if (queryLower) return [] as any[];
+    return nearby.slice(0, 6);
   }, [nearby, queryLower]);
 
   const hasSelection = pin.lat != null && pin.lng != null;
@@ -592,17 +618,13 @@ function DropPinPage() {
     };
     syncMapCenter();
     map.on("move", syncMapCenter);
-    // Uber/Grab-style pan-to-select: pin tracks map center on user pan.
+    // Free exploration: panning the map updates the visible center only.
+    // Selection requires an explicit "Drop pin here" tap so the user
+    // stays in full control (Apple Maps / Airbnb pattern).
     map.on("moveend", () => {
       const c = map.getCenter();
       setMapCenter({ lat: c.lat, lng: c.lng });
-      if (programmaticMoveRef.current) {
-        programmaticMoveRef.current = false;
-        if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
-        return;
-      }
-      if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
-      selectCoordinates(c.lat, c.lng, "pan");
+      programmaticMoveRef.current = false;
     });
     finishReinitCycle(true);
     toast.dismiss(MAP_FAILURE_TOAST_ID);
@@ -622,8 +644,18 @@ function DropPinPage() {
     programmaticMoveRef.current = true;
     try {
       m.setView([userLat, userLng], Math.max(m.getZoom?.() ?? 14, 15));
-      selectCoordinates(userLat, userLng, "recenter");
+      setMapCenter({ lat: userLat, lng: userLng });
     } catch {}
+  }
+
+  function dropPinHere() {
+    const m = mapInstanceRef.current;
+    const c = m?.getCenter ? m.getCenter() : mapCenter;
+    if (!c) return;
+    const lat = (c as any).lat;
+    const lng = (c as any).lng;
+    track("venues.pin_route_drop_pin_clicked", { lat, lng });
+    selectCoordinates(lat, lng, "map");
   }
 
   async function toggleMapMode() {
@@ -761,6 +793,56 @@ function DropPinPage() {
         </div>
       </header>
 
+      {/* ───── Search suggestions (live) ───── */}
+      {queryLower.length >= 2 && (
+        <section
+          aria-label="Search results"
+          className="px-4 pt-2 pb-3 border-b border-white/5"
+          data-testid="venue-pin-search-results"
+        >
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+              {searchLoading ? "Searching…" : `Results for “${query.trim()}”`}
+            </p>
+            {!searchLoading && (
+              <span className="text-[10px] text-muted-foreground">{searchResults.length} match{searchResults.length === 1 ? "" : "es"}</span>
+            )}
+          </div>
+          {searchResults.length === 0 && !searchLoading ? (
+            <p className="text-[12px] text-muted-foreground">
+              No venues match yet. Keep typing, or drop a pin on the map below.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              {searchResults.slice(0, 6).map((v: any) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => pickNearby(v)}
+                  data-testid="venue-pin-search-card"
+                  className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 hover:bg-emerald-core/[0.05] active:scale-[0.99] transition px-3 py-2.5 flex items-center gap-3"
+                >
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
+                    <MapPin className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] font-semibold text-pearl truncate">{v.name}</p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {[v.address, v.city].filter(Boolean).join(" · ") || "Tap to use"}
+                    </p>
+                  </div>
+                  {v.distance_km != null && (
+                    <span className="text-[11px] text-emerald-glow font-semibold shrink-0">
+                      {formatDistance(v.distance_km)}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* ───── Nearby venues strip (priority before the map) ───── */}
       {filteredNearby.length > 0 && (
         <section
@@ -770,9 +852,9 @@ function DropPinPage() {
           <div className="flex items-center justify-between mb-1.5">
             <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground flex items-center gap-1.5">
               <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
-              Recommended nearby
+              Nearby venues
             </p>
-            <span className="text-[10px] text-emerald-glow font-semibold">{nearbyCount} found</span>
+            <span className="text-[10px] text-muted-foreground">{nearbyCount} found</span>
           </div>
           <div className="flex gap-2.5 overflow-x-auto -mx-4 px-4 snap-x snap-mandatory scrollbar-none">
             {filteredNearby.map((v: any) => (
@@ -781,7 +863,7 @@ function DropPinPage() {
                 type="button"
                 onClick={() => pickNearby(v)}
                 data-testid="venue-pin-nearby-card"
-                className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.05] via-white/[0.02] to-transparent hover:border-emerald-core/40 hover:shadow-[0_10px_30px_-12px_rgba(16,185,129,0.35)] active:scale-[0.98] transition p-3"
+                className="snap-start shrink-0 w-[220px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:border-emerald-core/40 active:scale-[0.98] transition p-3"
               >
                 <div className="flex items-start gap-2.5">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-core/15 border border-emerald-core/25 text-emerald-glow shrink-0">
@@ -845,7 +927,7 @@ function DropPinPage() {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent z-[4]"
         />
 
-        {/* Fixed center crosshair — always visible. Map moves, pin tracks the center. */}
+        {/* Fixed center crosshair — purely visual; selection is explicit. */}
         {mapReady && (
           <div
             className="pointer-events-none absolute inset-0 z-[6] grid place-items-center"
@@ -853,18 +935,29 @@ function DropPinPage() {
             data-testid="venue-pin-crosshair"
           >
             <div className="relative">
-              <span className="absolute inset-0 -m-5 rounded-full border border-emerald-core/20" />
-              <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 shadow-[0_0_24px_rgba(16,185,129,0.35)]" />
-              <Crosshair className="relative h-12 w-12 text-emerald-glow drop-shadow-[0_4px_16px_rgba(16,185,129,0.65)]" />
-              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-glow shadow-[0_0_12px_rgba(52,211,153,1)]" />
-              <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 backdrop-blur-md px-3 py-1 text-[10px] font-medium text-pearl border border-white/10 shadow-lg">
-                {hasSelection ? "Move map to adjust pin" : "Pan map to position pin"}
-              </span>
+              <span className="absolute inset-0 -m-3 rounded-full border border-white/30" />
+              <Crosshair className="relative h-9 w-9 text-pearl drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" />
+              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-1.5 w-1.5 rounded-full bg-pearl" />
             </div>
           </div>
         )}
 
-        {/* Floating control cluster — Locate Me · Recenter · Layer toggle */}
+        {/* Explicit "Drop pin here" action — user is always in control. */}
+        {mapReady && (
+          <div className="absolute left-1/2 -translate-x-1/2 bottom-4 z-[7]">
+            <button
+              type="button"
+              onClick={dropPinHere}
+              data-testid="venue-pin-drop-here"
+              className="inline-flex items-center gap-2 rounded-full bg-emerald-core px-5 h-11 text-[13px] font-semibold text-black shadow-[0_8px_24px_-8px_rgba(16,185,129,0.6)] active:scale-[0.98] transition"
+            >
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {hasSelection ? "Move pin here" : "Drop pin here"}
+            </button>
+          </div>
+        )}
+
+        {/* Floating controls — Locate Me + Map layer only. Nothing else. */}
         {mapReady && (
           <div className="absolute right-4 top-4 z-[7] flex flex-col gap-2">
             <button
@@ -872,16 +965,7 @@ function DropPinPage() {
               onClick={locateMe}
               data-testid="venue-pin-locate-me"
               aria-label="Use my current location"
-              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-emerald-core/30 text-emerald-glow shadow-[0_8px_24px_-8px_rgba(16,185,129,0.5)] hover:bg-black/85 active:scale-95 transition"
-            >
-              <Navigation className="h-5 w-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={recenterMap}
-              data-testid="venue-pin-recenter"
-              aria-label="Recenter map on me"
-              className="h-12 w-12 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] hover:bg-black/85 active:scale-95 transition"
+              className="h-11 w-11 grid place-items-center rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-pearl hover:bg-black/85 active:scale-95 transition"
             >
               <LocateFixed className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -889,11 +973,11 @@ function DropPinPage() {
               type="button"
               onClick={toggleMapMode}
               data-testid="venue-pin-layer-toggle"
-              aria-label={mapMode === "dark" ? "Switch to satellite view" : "Switch to dark map"}
+              aria-label={mapMode === "dark" ? "Switch to satellite view" : "Switch to map view"}
               aria-pressed={mapMode === "satellite"}
-              className={`h-12 w-12 grid place-items-center rounded-full backdrop-blur-md border shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] hover:bg-black/85 active:scale-95 transition ${
+              className={`h-11 w-11 grid place-items-center rounded-full backdrop-blur-md border hover:bg-black/85 active:scale-95 transition ${
                 mapMode === "satellite"
-                  ? "bg-emerald-core/20 border-emerald-core/50 text-emerald-glow"
+                  ? "bg-emerald-core/15 border-emerald-core/40 text-emerald-glow"
                   : "bg-black/70 border-white/15 text-pearl"
               }`}
             >
@@ -906,96 +990,7 @@ function DropPinPage() {
           </div>
         )}
 
-        {/* Always-visible GPS status panel — bottom-left of the map */}
-        {mapReady && (
-          <div
-            className="absolute left-4 bottom-4 z-[7] flex items-center gap-2 rounded-2xl border border-white/10 bg-black/70 backdrop-blur-md px-3 py-2 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)]"
-            data-testid="venue-pin-gps-panel"
-            role="status"
-            aria-label={`GPS ${gpsLabel}${accuracyLabel ? `, accuracy ${accuracyLabel}` : ""}${distanceKm != null ? `, ${formatDistance(distanceKm)} from you` : ""}`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                confidence === "precise"
-                  ? "bg-emerald-glow shadow-[0_0_10px_rgba(52,211,153,0.9)]"
-                  : confidence === "approximate" || confidence === "cached"
-                    ? "bg-amber-300"
-                    : "bg-muted-foreground"
-              }`}
-            />
-            <div className="text-[10px] leading-tight text-pearl">
-              <p className="font-semibold uppercase tracking-[0.14em]">{gpsLabel}</p>
-              <p className="text-muted-foreground">
-                {accuracyLabel ?? "—"}
-                {distanceKm != null && <span> · {formatDistance(distanceKm)} away</span>}
-              </p>
-            </div>
-          </div>
-        )}
 
-        {mapReady && debugPin && (
-          <div className="absolute left-4 top-4 z-[7] flex flex-col items-start gap-1">
-            <button
-              type="button"
-              onClick={() => setShowDebugOverlay((v) => !v)}
-              data-testid="venue-pin-debug-toggle"
-              className="rounded-full border border-white/10 bg-black/75 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-emerald-glow backdrop-blur-md"
-            >
-              {showDebugOverlay ? "Hide debug" : "Show debug"}
-            </button>
-            {showDebugOverlay && (
-              <div
-                className="max-w-[240px] rounded-2xl border border-white/10 bg-black/75 px-3 py-2 font-mono text-[10px] leading-relaxed text-pearl shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] backdrop-blur-md"
-                data-testid="venue-pin-debug-overlay"
-                aria-label="Location picker debug overlay"
-              >
-                <p className="font-sans text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
-                  Picker debug
-                </p>
-                <p data-testid="venue-pin-debug-center">
-                  center {mapCenter ? `${mapCenter.lat.toFixed(5)}, ${mapCenter.lng.toFixed(5)}` : "—"}
-                </p>
-                <p data-testid="venue-pin-debug-selected">
-                  selected {hasSelection ? `${pin.lat!.toFixed(5)}, ${pin.lng!.toFixed(5)}` : "—"}
-                </p>
-                <p data-testid="venue-pin-debug-distance">
-                  distance {distanceKm != null ? formatDistance(distanceKm) : distanceResult.error ? "error" : "—"}
-                </p>
-                <p data-testid="venue-pin-debug-section">section {activeVenueSection}</p>
-                <p data-testid="venue-pin-debug-status">status {locationStatus}</p>
-                <button
-                  type="button"
-                  data-testid="venue-pin-debug-copy"
-                  onClick={async () => {
-                    const payload = JSON.stringify(
-                      {
-                        center: mapCenter,
-                        selected:
-                          pin.lat != null && pin.lng != null
-                            ? { lat: pin.lat, lng: pin.lng, address: pin.address }
-                            : null,
-                        distance_km: distanceKm,
-                        section: activeVenueSection,
-                        status: locationStatus,
-                        error: locationError ?? distanceResult.error ?? null,
-                        ts: new Date().toISOString(),
-                      },
-                      null,
-                      2,
-                    );
-                    const ok = await copyTextWithFallback(payload);
-                    setDebugCopied(ok);
-                    if (ok) window.setTimeout(() => setDebugCopied(false), 1500);
-                    else toast.error("Copy failed — select the overlay text manually.");
-                  }}
-                  className="mt-1.5 w-full rounded-md border border-emerald-glow/40 bg-emerald-glow/10 px-2 py-1 font-sans text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-glow hover:bg-emerald-glow/20"
-                >
-                  {debugCopied ? "Copied ✓" : "Copy debug info"}
-                </button>
-              </div>
-            )}
-          </div>
-        )}
 
 
 
