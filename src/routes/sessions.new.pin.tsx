@@ -485,27 +485,13 @@ function DropPinPage() {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[hsl(var(--background))] ilwir-pin-route">
-      {/* Luxury dark-tint for OSM tiles, scoped to this route only */}
+      {/* Luxury dark-tint for OSM tiles, scoped to this route only.
+          Static-premium per ILWIR motion policy: no looping pulses/glows. */}
       <style>{`
         .ilwir-pin-route .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
         }
         .ilwir-pin-route .leaflet-container { background: #05070A; }
-        @keyframes ilwir-beacon-pulse {
-          0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.55), 0 0 16px 4px rgba(16,185,129,0.35); }
-          70%  { box-shadow: 0 0 0 18px rgba(16,185,129,0); 0 0 16px 4px rgba(16,185,129,0.15); }
-          100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); 0 0 16px 4px rgba(16,185,129,0.35); }
-        }
-        @keyframes ilwir-crosshair-pulse {
-          0%,100% { transform: scale(1); opacity: 0.9; }
-          50%     { transform: scale(1.08); opacity: 1; }
-        }
-        .ilwir-crosshair-ring {
-          animation: ilwir-crosshair-pulse 2.4s ease-in-out infinite;
-        }
-        .ilwir-beacon {
-          animation: ilwir-beacon-pulse 2.2s ease-out infinite;
-        }
       `}</style>
 
       {/* ───── Premium GPS Hero ───── */}
@@ -708,8 +694,10 @@ function DropPinPage() {
             aria-hidden="true"
             data-testid="venue-pin-crosshair"
           >
-            <div className="relative ilwir-crosshair-ring">
-              <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 ilwir-beacon" />
+            <div className="relative">
+              {/* Static layered rings — premium feel without ambient motion */}
+              <span className="absolute inset-0 -m-5 rounded-full border border-emerald-core/20" />
+              <span className="absolute inset-0 -m-3 rounded-full border border-emerald-core/40 shadow-[0_0_24px_rgba(16,185,129,0.35)]" />
               <Crosshair className="relative h-12 w-12 text-emerald-glow drop-shadow-[0_4px_16px_rgba(16,185,129,0.65)]" />
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-emerald-glow shadow-[0_0_12px_rgba(52,211,153,1)]" />
               <span className="absolute -bottom-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 backdrop-blur-md px-3 py-1 text-[10px] font-medium text-pearl border border-white/10 shadow-lg">
