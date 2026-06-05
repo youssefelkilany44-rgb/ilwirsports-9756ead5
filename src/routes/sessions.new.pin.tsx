@@ -129,9 +129,8 @@ function DropPinPage() {
   const [geocodeRetryKey, setGeocodeRetryKey] = useState(0);
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [, forceTick] = useState(0);
-  const debugPin = (import.meta.env?.DEV ?? false) as boolean;
-  const [showDebugOverlay, setShowDebugOverlay] = useState(debugPin);
-  const [debugCopied, setDebugCopied] = useState(false);
+  const debugPin = false; // consumer build — no internal logging or overlays
+
 
   useEffect(() => {
     return () => {
