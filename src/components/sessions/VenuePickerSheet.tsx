@@ -2094,19 +2094,18 @@ function WebConfirmForm({
     lat: number;
     lng: number;
     maps_link: string;
-  }) => void;
+  }) => void | Promise<void>;
 }) {
   const [name, setName] = useState(initial.name);
   const [address, setAddress] = useState(initial.address ?? "");
   const [city, setCity] = useState(initial.city ?? "");
   const [mapsLink, setMapsLink] = useState(buildMapsLink(initial.lat, initial.lng, initial.name));
   const osmLink = buildOsmLink(initial.lat, initial.lng);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
 
   const editDetailsRef = useRef<HTMLDetailsElement | null>(null);
 
   function submit() {
+    if (saving) return;
     if (name.trim().length < 2) {
       toast.error("Venue name is too short");
       return;
@@ -2127,12 +2126,7 @@ function WebConfirmForm({
   // Best-effort thumbnail source order. WebVenueResult doesn't yet carry a
   // photo URL, but the slot + fallback path keep the layout premium and ready
   // for future enrichment (Foursquare, Mapillary, host-uploaded logos).
-  const imageUrl: string | null =
-    (initial as any).photo_url ??
-    (initial as any).logo_url ??
-    (Array.isArray((initial as any).facility_images) ? (initial as any).facility_images[0] : null) ??
-    null;
-  const showImage = !!imageUrl && !imgFailed;
+  const imageUrl = pickVenueImage(initial);
 
   const dist = formatDistance(initial.distance_km ?? null);
   const drive = formatDriveTime(initial.distance_km ?? null);
