@@ -141,22 +141,33 @@ function DropPinPage() {
   // Reverse-geocode the selected pin so the card always shows an address.
   useEffect(() => {
     if (pin.lat == null || pin.lng == null) return;
-    if (pin.address) return;
+    if (pin.address) {
+      setGeocoding(false);
+      return;
+    }
     let cancelled = false;
     const lat = pin.lat;
     const lng = pin.lng;
-    reverseGeocode(lat, lng).then((addr) => {
-      if (cancelled || !addr) return;
-      setPin((cur) =>
-        cur.lat === lat && cur.lng === lng && !cur.address
-          ? { ...cur, address: addr }
-          : cur,
-      );
-    });
+    setGeocoding(true);
+    if (debugPin) console.debug("[pin] reverseGeocode →", { lat, lng });
+    reverseGeocode(lat, lng)
+      .then((addr) => {
+        if (cancelled) return;
+        if (debugPin) console.debug("[pin] reverseGeocode ←", { lat, lng, addr });
+        if (!addr) return;
+        setPin((cur) =>
+          cur.lat === lat && cur.lng === lng && !cur.address
+            ? { ...cur, address: addr }
+            : cur,
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setGeocoding(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, [pin.lat, pin.lng, pin.address]);
+  }, [pin.lat, pin.lng, pin.address, debugPin]);
 
   // Emit a pin-selected analytics event whenever the user drops/moves the pin.
   const lastPinTrackRef = useRef<string | null>(null);
