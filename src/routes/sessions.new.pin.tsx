@@ -508,9 +508,11 @@ function DropPinPage() {
     map.on("moveend", () => {
       if (programmaticMoveRef.current) {
         programmaticMoveRef.current = false;
+        if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
         return;
       }
       const c = map.getCenter();
+      if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
       setPin((cur) =>
         cur.lat != null &&
         cur.lng != null &&
