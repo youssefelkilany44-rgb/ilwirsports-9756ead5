@@ -2360,7 +2360,7 @@ function WebConfirmForm({
             ) : null}
 
 
-            <details className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
+            <details ref={editDetailsRef} data-testid="venue-picker-confirm-edit-details" className="group rounded-2xl border border-white/10 bg-white/[0.02] open:bg-white/[0.03]">
               <summary className="list-none cursor-pointer px-4 py-3 flex items-center justify-between text-[13px] text-foreground">
                 <span className="font-medium">Fix venue name or address</span>
                 <span className="text-[11px] text-muted-foreground">Optional</span>
