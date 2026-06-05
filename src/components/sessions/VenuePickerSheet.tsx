@@ -2373,7 +2373,9 @@ function WebConfirmForm({
                       type="button"
                       data-testid="venue-picker-similar-tile"
                       onClick={() => onPickSimilar(v)}
-                      className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition"
+                      disabled={saving}
+                      aria-label={`Switch to ${v.name}`}
+                      className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
                     >
                       <div className="flex items-center gap-2">
                         <VenueThumb
@@ -2481,9 +2483,9 @@ function WebConfirmForm({
             </details>
 
             <details className="group rounded-2xl border border-white/5 bg-transparent">
-              <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground">
+              <summary className="list-none cursor-pointer px-4 py-2.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70">
                 <span>Advanced details</span>
-                <span className="text-[10px] normal-case tracking-normal">{initial.lat.toFixed(4)}, {initial.lng.toFixed(4)}</span>
+                <span className="text-[10px] normal-case tracking-normal">Optional</span>
               </summary>
               <div className="px-4 pb-4 space-y-2">
                 <input
