@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -373,6 +373,7 @@ export function VenuePickerSheet({
   const toggleFavorite = useServerFn(toggleFavoriteVenueFn);
   const [webSaving, setWebSaving] = useState(false);
   const [editingWeb, setEditingWeb] = useState<WebVenueResultWithDistance | null>(null);
+  const webSelectedAtRef = useRef<number | null>(null);
   const [favIds, setFavIds] = useState<Set<string>>(new Set());
 
   const { data: myVenuesData } = useQuery({
@@ -846,7 +847,16 @@ export function VenuePickerSheet({
 
   // Step 1: tapping a web result opens the "edit before saving" panel.
   function startEditWeb(w: WebVenueResultWithDistance) {
+    webSelectedAtRef.current = Date.now();
     setEditingWeb(w);
+    track("venues.web_selected", {
+      sport_id: sportId ?? null,
+      place_id: w.place_id ?? null,
+      name: w.name,
+      distance_km: w.distance_km ?? null,
+      rating: (w as any).rating ?? null,
+      has_address: !!w.address,
+    });
   }
 
   // Step 2: user confirms — save with edited fields + stored maps_link.
@@ -878,6 +888,15 @@ export function VenuePickerSheet({
         },
       });
       const v = res.venue as any;
+      const selectedAt = webSelectedAtRef.current;
+      track("venues.web_confirmed", {
+        sport_id: sportId ?? null,
+        venue_id: v.id,
+        distance_km: (editingWeb as any)?.distance_km ?? null,
+        rating: (editingWeb as any)?.rating ?? null,
+        time_to_confirm_ms: selectedAt ? Date.now() - selectedAt : null,
+      });
+      webSelectedAtRef.current = null;
       setEditingWeb(null);
       commit({
         id: v.id,
@@ -2037,6 +2056,17 @@ function WebConfirmForm({
 
   const dist = formatDistance(initial.distance_km ?? null);
   const drive = formatDriveTime(initial.distance_km ?? null);
+  const headingId = useId();
+  const ctaRef = useRef<HTMLButtonElement | null>(null);
+  const isLoading = !initial?.name;
+
+  // A11y: move keyboard focus to the Confirm CTA the moment selection mounts,
+  // so keyboard / screen-reader users reach it without scrolling.
+  useEffect(() => {
+    if (isLoading) return;
+    const t = window.setTimeout(() => ctaRef.current?.focus(), 50);
+    return () => window.clearTimeout(t);
+  }, [isLoading]);
 
   return (
     <motion.div
@@ -2044,9 +2074,28 @@ function WebConfirmForm({
       animate={{ opacity: 1, y: 0 }}
       className="flex-1 min-h-0 flex flex-col"
       data-testid="venue-picker-confirm-takeover"
+      role="region"
+      aria-labelledby={headingId}
+      aria-busy={isLoading}
     >
       {/* Sticky hero — venue identity + selected state, always visible */}
-      <div className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30">
+      <div
+        className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30"
+        data-testid="venue-picker-confirm-hero"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {isLoading ? (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3 flex items-start gap-3">
+            <div className="h-11 w-11 rounded-2xl bg-white/10 shrink-0" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="h-3 w-20 rounded bg-white/10" />
+              <div className="h-4 w-3/4 rounded bg-white/10" />
+              <div className="h-3 w-1/2 rounded bg-white/10" />
+              <span className="sr-only">Loading venue details…</span>
+            </div>
+          </div>
+        ) : (
         <div className="rounded-2xl border border-emerald-core/50 bg-emerald-core/[0.08] glow-emerald-sm p-3 flex items-start gap-3">
           <div className="h-11 w-11 rounded-2xl grid place-items-center shrink-0 bg-emerald-core/20 text-emerald-core relative">
             <MapPin className="h-5 w-5" />
@@ -2061,7 +2110,9 @@ function WebConfirmForm({
                 <Globe className="h-2.5 w-2.5" /> Web
               </span>
             </div>
-            <div className="text-sm font-semibold text-foreground truncate mt-0.5">{name || initial.name}</div>
+            <h2 id={headingId} className="text-sm font-semibold text-foreground truncate mt-0.5">
+              {name || initial.name}
+            </h2>
             <div className="text-[11px] text-muted-foreground truncate">
               {[address || initial.address, city || initial.city].filter(Boolean).join(" · ") || "Edit details below"}
             </div>
@@ -2080,6 +2131,7 @@ function WebConfirmForm({
             <X className="h-4 w-4" />
           </button>
         </div>
+        )}
       </div>
 
       {/* Editable details */}
@@ -2136,9 +2188,11 @@ function WebConfirmForm({
           Back
         </button>
         <button
+          ref={ctaRef}
           onClick={submit}
-          disabled={saving}
+          disabled={saving || isLoading}
           data-testid="venue-picker-confirm-cta"
+          aria-label={`Confirm and add venue ${name || initial.name}`}
           className="flex-1 h-12 rounded-2xl bg-gradient-emerald text-sm font-semibold text-black flex items-center justify-center gap-2 disabled:opacity-60 glow-emerald-sm"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
