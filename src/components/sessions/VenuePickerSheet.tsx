@@ -2350,8 +2350,8 @@ function WebConfirmForm({
               </div>
             </div>
 
-            {/* Nearby similar venues — quick-switch tiles. Hidden when there
-                isn't enough variety to make the rail useful. */}
+            {/* Nearby similar venues — quick-switch tiles, plus a no-dead-end
+                limited state when the recommendation engine has little nearby. */}
             {similar && similar.length >= 2 && onPickSimilar ? (
               <section
                 data-testid="venue-picker-similar-nearby"
@@ -2374,22 +2374,12 @@ function WebConfirmForm({
                       className="shrink-0 w-[180px] text-left rounded-2xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] active:scale-[0.99] p-2.5 transition"
                     >
                       <div className="flex items-center gap-2">
-                        <div className="h-10 w-10 rounded-xl overflow-hidden bg-white/[0.05] grid place-items-center shrink-0">
-                          {v.photo_url ? (
-                            <img
-                              src={v.photo_url}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              className="h-full w-full object-cover"
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            <MapPin className="h-4 w-4 text-emerald-core" />
-                          )}
-                        </div>
+                        <VenueThumb
+                          src={pickVenueImage(v as unknown as Record<string, unknown>)}
+                          alt={`${v.name} venue image`}
+                          className="h-10 w-10 rounded-xl"
+                          testId="venue-picker-similar-thumb"
+                        />
                         <div className="min-w-0 flex-1">
                           <div className="text-[12px] font-medium text-foreground truncate">
                             {v.name}
@@ -2420,17 +2410,29 @@ function WebConfirmForm({
             ) : (
               <section
                 data-testid="venue-picker-similar-empty"
-                aria-label="No similar venues nearby"
+                aria-label={similar && similar.length === 1 ? "Limited similar venues nearby" : "No similar venues nearby"}
                 className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-3 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <div className="text-[12px] font-medium text-foreground">
-                    No close alternatives nearby
+                    {similar && similar.length === 1 ? "Limited alternatives nearby" : "No close alternatives nearby"}
                   </div>
                   <div className="text-[11px] text-muted-foreground truncate">
-                    Confirm this venue, or keep searching for another.
+                    {similar && similar.length === 1
+                      ? "One nearby option is available, or keep searching."
+                      : "Confirm this venue, or keep searching for another."}
                   </div>
                 </div>
+                {similar && similar.length === 1 && onPickSimilar ? (
+                  <button
+                    type="button"
+                    onClick={() => onPickSimilar(similar[0])}
+                    data-testid="venue-picker-similar-limited-switch"
+                    className="shrink-0 h-8 max-w-[120px] truncate px-3 rounded-lg border border-emerald-core/30 bg-emerald-core/[0.08] text-[11px] font-medium text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/70"
+                  >
+                    Switch
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={onCancel}
