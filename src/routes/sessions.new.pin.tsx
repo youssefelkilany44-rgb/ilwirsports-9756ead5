@@ -348,6 +348,9 @@ function DropPinPage() {
       .slice(0, 6);
   }, [nearby, queryLower]);
 
+  const hasSelection = pin.lat != null && pin.lng != null;
+  const nearbyCount = nearby.length;
+
   const distanceResult = useMemo(() => {
     if (userLat == null || userLng == null || pin.lat == null || pin.lng == null) {
       return { km: null as number | null, error: null as string | null };
@@ -564,31 +567,32 @@ function DropPinPage() {
             : "No GPS";
   const accuracyLabel = accuracy != null ? `±${Math.round(accuracy)} m` : null;
 
-  const hasSelection = pin.lat != null && pin.lng != null;
   const canConfirm =
     hasSelection && name.trim().length >= 2 && !saving && !!handoff?.sportId;
 
-  const nearbyCount = nearby.length;
-
   async function handleMapReady(map: any) {
     mapInstanceRef.current = map;
+    const syncMapCenter = () => {
+      if (centerFrameRef.current != null) return;
+      centerFrameRef.current = window.requestAnimationFrame(() => {
+        centerFrameRef.current = null;
+        const c = map.getCenter();
+        setMapCenter({ lat: c.lat, lng: c.lng });
+      });
+    };
+    syncMapCenter();
+    map.on("move", syncMapCenter);
     // Uber/Grab-style pan-to-select: pin tracks map center on user pan.
     map.on("moveend", () => {
+      const c = map.getCenter();
+      setMapCenter({ lat: c.lat, lng: c.lng });
       if (programmaticMoveRef.current) {
         programmaticMoveRef.current = false;
         if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
         return;
       }
-      const c = map.getCenter();
       if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
-      setPin((cur) =>
-        cur.lat != null &&
-        cur.lng != null &&
-        Math.abs(cur.lat - c.lat) < 1e-6 &&
-        Math.abs(cur.lng - c.lng) < 1e-6
-          ? cur
-          : { lat: c.lat, lng: c.lng, address: null },
-      );
+      selectCoordinates(c.lat, c.lng, "pan");
     });
     finishReinitCycle(true);
     toast.dismiss(MAP_FAILURE_TOAST_ID);
