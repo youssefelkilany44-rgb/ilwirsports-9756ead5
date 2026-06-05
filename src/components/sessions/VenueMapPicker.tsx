@@ -154,6 +154,18 @@ export function VenueMapPicker({
     return () => { detachResize(); detachLock(); };
   }, []);
 
+  // Sync external value → marker (used when parent triggers locate-me, or
+  // re-applies a saved pin). Only re-renders when coordinates actually move.
+  useEffect(() => {
+    if (value.lat == null || value.lng == null) return;
+    const m = mapRef.current;
+    if (!m) return;
+    const cur = markerRef.current?.getLatLng();
+    if (cur && Math.abs(cur.lat - value.lat) < 1e-6 && Math.abs(cur.lng - value.lng) < 1e-6) return;
+    placeMarker(value.lat, value.lng);
+    try { m.setView([value.lat, value.lng], Math.max(m.getZoom(), 14)); } catch {}
+  }, [value.lat, value.lng]);
+
   // Try to capture user location once for distance hints (silently fails)
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
