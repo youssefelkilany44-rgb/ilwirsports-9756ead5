@@ -592,17 +592,13 @@ function DropPinPage() {
     };
     syncMapCenter();
     map.on("move", syncMapCenter);
-    // Uber/Grab-style pan-to-select: pin tracks map center on user pan.
+    // Free exploration: panning the map updates the visible center only.
+    // Selection requires an explicit "Drop pin here" tap so the user
+    // stays in full control (Apple Maps / Airbnb pattern).
     map.on("moveend", () => {
       const c = map.getCenter();
       setMapCenter({ lat: c.lat, lng: c.lng });
-      if (programmaticMoveRef.current) {
-        programmaticMoveRef.current = false;
-        if (debugPin) console.debug("[pin] moveend skipped (programmatic)");
-        return;
-      }
-      if (debugPin) console.debug("[pin] moveend →", { lat: c.lat, lng: c.lng });
-      selectCoordinates(c.lat, c.lng, "pan");
+      programmaticMoveRef.current = false;
     });
     finishReinitCycle(true);
     toast.dismiss(MAP_FAILURE_TOAST_ID);
