@@ -645,8 +645,18 @@ function DropPinPage() {
     programmaticMoveRef.current = true;
     try {
       m.setView([userLat, userLng], Math.max(m.getZoom?.() ?? 14, 15));
-      selectCoordinates(userLat, userLng, "recenter");
+      setMapCenter({ lat: userLat, lng: userLng });
     } catch {}
+  }
+
+  function dropPinHere() {
+    const m = mapInstanceRef.current;
+    const c = m?.getCenter ? m.getCenter() : mapCenter;
+    if (!c) return;
+    const lat = (c as any).lat;
+    const lng = (c as any).lng;
+    track("venues.pin_route_drop_pin_clicked", { lat, lng });
+    selectCoordinates(lat, lng, "map");
   }
 
   async function toggleMapMode() {
