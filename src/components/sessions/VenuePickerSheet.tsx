@@ -2056,6 +2056,17 @@ function WebConfirmForm({
 
   const dist = formatDistance(initial.distance_km ?? null);
   const drive = formatDriveTime(initial.distance_km ?? null);
+  const headingId = useId();
+  const ctaRef = useRef<HTMLButtonElement | null>(null);
+  const isLoading = !initial?.name;
+
+  // A11y: move keyboard focus to the Confirm CTA the moment selection mounts,
+  // so keyboard / screen-reader users reach it without scrolling.
+  useEffect(() => {
+    if (isLoading) return;
+    const t = window.setTimeout(() => ctaRef.current?.focus(), 50);
+    return () => window.clearTimeout(t);
+  }, [isLoading]);
 
   return (
     <motion.div
@@ -2063,6 +2074,9 @@ function WebConfirmForm({
       animate={{ opacity: 1, y: 0 }}
       className="flex-1 min-h-0 flex flex-col"
       data-testid="venue-picker-confirm-takeover"
+      role="region"
+      aria-labelledby={headingId}
+      aria-busy={isLoading}
     >
       {/* Sticky hero — venue identity + selected state, always visible */}
       <div className="sticky top-0 z-10 px-4 pt-3 pb-3 bg-gradient-onyx border-b border-emerald-core/30">
