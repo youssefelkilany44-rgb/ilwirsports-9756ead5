@@ -14,6 +14,7 @@
  * Skips cleanly when web search results / auth are unavailable.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { installAnalyticsCollector, readEvents } from "./_helpers/venue-picker-analytics";
 
 async function gotoOrSkip(page: Page, path: string) {
   await page.goto(path, { waitUntil: "domcontentloaded" });
@@ -62,6 +63,7 @@ async function openPickerAndSelectWebVenue(page: Page) {
 test.describe("Premium venue confirmation", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });
+    await installAnalyticsCollector(page);
   });
 
   test("hero shows thumbnail slot + social-proof chips, no raw URLs/coords", async ({ page }) => {
@@ -102,6 +104,18 @@ test.describe("Premium venue confirmation", () => {
     expect(await tiles.count()).toBeGreaterThanOrEqual(2);
   });
 
+  test("Similar nearby has an empty or limited state with keep searching", async ({ page }) => {
+    const sheet = await openPickerAndSelectWebVenue(page);
+    const rail = sheet.locator('[data-testid="venue-picker-similar-nearby"]');
+    const empty = sheet.locator('[data-testid="venue-picker-similar-empty"]');
+
+    await expect(rail.or(empty)).toBeVisible();
+    if (await empty.count()) {
+      await expect(empty).toContainText(/No close alternatives nearby|Limited alternatives nearby/i);
+      await expect(sheet.locator('[data-testid="venue-picker-similar-empty-search"]')).toBeVisible();
+    }
+  });
+
   test("Save failure shows inline error + Retry only after Confirm tap", async ({ page }) => {
     // Force every addHostVenueFn server-fn call to fail with a network error.
     await page.route("**/_serverFn/**addHostVenueFn**", (route) => route.abort());
@@ -113,7 +127,9 @@ test.describe("Premium venue confirmation", () => {
     await expect(sheet.locator('[data-testid="venue-picker-confirm-error"]')).toHaveCount(0);
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 
-    await sheet.locator('[data-testid="venue-picker-confirm-cta"]').click();
+    const cta = sheet.locator('[data-testid="venue-picker-confirm-cta"]');
+    await cta.click();
+    await expect(cta).toBeDisabled();
 
     // Inline error + Retry surfaced.
     const err = sheet.locator('[data-testid="venue-picker-confirm-error"]');
@@ -126,6 +142,28 @@ test.describe("Premium venue confirmation", () => {
 
     // Retry re-fires the mutation (still aborted) and keeps the error visible.
     await retry.click();
+    await expect(retry).toBeDisabled();
     await expect(err).toBeVisible();
+
+    const events = await readEvents(page);
+    expect(events.some((e) => e.name === "venues.web_save_failed" && typeof e.props.reason === "string")).toBe(true);
+    expect(events.some((e) => e.name === "venues.web_save_retry_clicked")).toBe(true);
+  });
+
+  test("sticky actions and inline retry are keyboard reachable", async ({ page }) => {
+    await page.route("**/_serverFn/**addHostVenueFn**", (route) => route.abort());
+    await page.route("**/api/**addHostVenueFn**", (route) => route.abort());
+    const sheet = await openPickerAndSelectWebVenue(page);
+
+    const cta = sheet.locator('[data-testid="venue-picker-confirm-cta"]');
+    await expect(cta).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const retry = sheet.locator('[data-testid="venue-picker-confirm-retry"]');
+    await expect(retry).toBeVisible({ timeout: 5_000 });
+    await retry.focus();
+    await expect(retry).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(sheet.locator('[data-testid="venue-picker-confirm-error"]')).toBeVisible();
   });
 });
