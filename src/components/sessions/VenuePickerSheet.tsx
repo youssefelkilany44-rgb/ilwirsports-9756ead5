@@ -875,6 +875,7 @@ export function VenuePickerSheet({
       return;
     }
     setWebSaving(true);
+    setWebSaveError(null);
     try {
       const res = await addHost({
         data: {
@@ -908,8 +909,15 @@ export function VenuePickerSheet({
         lng: v.lng,
         sport_slugs: sportSlug ? [sportSlug] : v.sport_slugs ?? [],
       });
-    } catch (e: any) {
-      toast.error(e?.message || "Could not save this venue");
+    } catch (e: unknown) {
+      // Per UX contract: never toast save errors here. Surface them inline on
+      // the confirmation card, anchored above the sticky Confirm bar, so the
+      // user keeps the same context and can Retry without losing their edits.
+      setWebSaveError(e);
+      track("venues.web_save_failed", {
+        sport_id: sportId ?? null,
+        message: (e as any)?.message ?? "unknown",
+      });
     } finally {
       setWebSaving(false);
     }
