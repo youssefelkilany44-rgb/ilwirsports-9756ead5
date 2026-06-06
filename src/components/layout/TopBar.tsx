@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
@@ -30,11 +30,35 @@ export function TopBar() {
     enabled: !!user,
     staleTime: 30_000,
   });
-  const unreadCount = Array.isArray(notifData)
+
+  // Live unread notification count from notification_history. Seeded from the
+  // server on mount, then incremented in realtime as new rows arrive.
+  const [liveUnread, setLiveUnread] = useState(0);
+  useEffect(() => {
+    if (!user?.id) {
+      setLiveUnread(0);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { count } = await supabase
+        .from("notification_history")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .is("opened_at", null);
+      if (!cancelled) setLiveUnread(count ?? 0);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  const accessUnread = Array.isArray(notifData)
     ? (notifData as Array<{ status: string }>).filter(
         (r) => r.status === "approved" || r.status === "rejected" || r.status === "pending",
       ).length
     : 0;
+  const unreadCount = accessUnread + liveUnread;
   const hasUnread = unreadCount > 0;
 
   // Realtime: toast the player when the host approves/declines any of their
@@ -102,6 +126,65 @@ export function TopBar() {
       supabase.removeChannel(ch);
     };
   }, [user?.id, qc]);
+
+  // Realtime: bump the bell badge the moment a new notification_history row
+  // is written for this user (push delivery, in-app campaign, etc.).
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`tb-notif:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notification_history",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const row = payload?.new;
+          if (!row?.id || row.opened_at) return;
+          setLiveUnread((n) => n + 1);
+          if (row.title || row.body) {
+            toast(row.title || "New notification", {
+              description: row.body || undefined,
+              action: row.url
+                ? {
+                    label: "Open",
+                    onClick: () => {
+                      if (typeof window !== "undefined") {
+                        window.location.assign(row.url);
+                      }
+                    },
+                  }
+                : undefined,
+            });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notification_history",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const prev = payload?.old;
+          const next = payload?.new;
+          if (!next) return;
+          // When a notification flips from unread → opened, decrement.
+          if (!prev?.opened_at && next.opened_at) {
+            setLiveUnread((n) => Math.max(0, n - 1));
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id]);
 
   return (
     <header
