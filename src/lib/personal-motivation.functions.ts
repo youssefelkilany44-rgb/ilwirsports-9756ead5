@@ -12,8 +12,10 @@
  * is folded into the prompt so every line connects the dots for the user.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 
 const SURFACES = [
   "profile",
@@ -104,13 +106,40 @@ function fallbackLine(surface: Surface, level: number, tier: string): string {
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { surface: unknown }) =>
     z.object({ surface: z.enum(SURFACES) }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const surface = data.surface as Surface;
-    const { supabase, userId } = context;
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const safeFallback = () => ({
+      message: fallbackLine(surface, 1, "Rookie"),
+      source: "fallback" as const,
+      level: 1,
+      tier: "Rookie",
+      xp: 0,
+      next: REWARDS[0],
+    });
+
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+      console.error("[personal-motivation] missing Supabase env");
+      return safeFallback();
+    }
+
+    const request = getRequest();
+    const authHeader = request?.headers?.get("authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!token) return safeFallback();
+
+    const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+    const userId = claimsData?.claims?.sub;
+    if (claimsError || !userId) return safeFallback();
 
     // Pull user context in parallel. All queries are tolerant — missing
     // tables/rows just collapse to neutral defaults.
