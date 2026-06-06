@@ -80,7 +80,6 @@ export function imgProps(
     height: opts.height,
     loading: opts.loading ?? "lazy",
     decoding: "async",
-    // @ts-expect-error — DOM property is lowercase but React accepts both
-    fetchpriority: opts.fetchPriority,
+    fetchPriority: opts.fetchPriority,
   };
 }
