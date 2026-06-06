@@ -1,7 +1,10 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause, Check, CheckCheck } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause,
+  Check, CheckCheck, Search, MoreVertical, Reply, Volume2, VolumeX, Trash2,
+} from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
@@ -12,6 +15,9 @@ import {
   useDmReadsQueueFlusher,
   markMessageAsSeen,
 } from "@/hooks/use-message-receipts";
+import { useLongPress } from "@/hooks/use-long-press";
+import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
+import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
 
 export const Route = createFileRoute("/dm/$userId")({
   beforeLoad: async () => {
@@ -37,6 +43,7 @@ type Msg = {
   kind: string;
   created_at: string;
   deleted_at: string | null;
+  reply_to_id?: string | null;
   pending?: boolean;
   failed?: boolean;
 };
@@ -66,6 +73,13 @@ function DmPage() {
   const [pickerForMsg, setPickerForMsg] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordMs, setRecordMs] = useState(0);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tooltipMsgId, setTooltipMsgId] = useState<string | null>(null);
+  const [soundMuted, setSoundMutedState] = useState<boolean>(() => isDmSoundMuted());
+  const lastSeenAtRef = useRef<string>("");
   const peerReadAt = useMessageReceipts(threadId, otherId);
   const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
   useDmReadsQueueFlusher();
@@ -79,6 +93,23 @@ function DmPage() {
   const recordChunksRef = useRef<Blob[]>([]);
   const recordStartRef = useRef(0);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // -------- Pop sound when peer's read receipt advances past my latest msg --------
+  useEffect(() => {
+    if (!peerReadAt || !meId) return;
+    let latestOwn = "";
+    for (const m of messages) {
+      if (m.sender_id === meId && !m.pending && !m.failed && m.created_at > latestOwn) {
+        latestOwn = m.created_at;
+      }
+    }
+    if (!latestOwn) return;
+    if (peerReadAt >= latestOwn && lastSeenAtRef.current < latestOwn) {
+      lastSeenAtRef.current = latestOwn;
+      playPop();
+    }
+  }, [peerReadAt, messages, meId]);
+
 
   // -------- Initial load + realtime --------
   useEffect(() => {
@@ -107,7 +138,7 @@ function DmPage() {
 
       const [msgsRes, reactRes] = await Promise.all([
         supabase.from("dm_messages")
-          .select("id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at")
+          .select("id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at, reply_to_id")
           .eq("thread_id", tIdStr).order("created_at", { ascending: true }).limit(200),
         supabase.from("dm_message_reactions").select("id, message_id, user_id, emoji"),
       ]);
@@ -243,20 +274,42 @@ function DmPage() {
     setSending(true);
     sendTyping(false);
     const tempId = `temp-${crypto.randomUUID()}`;
+    const replyId = replyTo?.id ?? null;
     const optimistic: Msg = {
       id: tempId, thread_id: threadId, sender_id: meId, body,
       media_url: null, media_mime: null, media_duration_ms: null, media_width: null, media_height: null,
-      kind: "text", created_at: new Date().toISOString(), deleted_at: null, pending: true,
+      kind: "text", created_at: new Date().toISOString(), deleted_at: null, reply_to_id: replyId, pending: true,
     };
     setMessages(prev => [...prev, optimistic]);
     setText("");
+    setReplyTo(null);
     const { error: insErr } = await supabase.from("dm_messages")
-      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text" });
+      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text", reply_to_id: replyId });
     setSending(false);
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
     }
+  }
+
+  // -------- Clear chat (delete own messages, hide rest locally) --------
+  async function clearChat() {
+    if (!meId || !threadId) return;
+    if (!window.confirm("Clear this conversation? Your own messages will be permanently deleted.")) return;
+    setMenuOpen(false);
+    const ownIds = messages.filter(m => m.sender_id === meId && !m.pending).map(m => m.id);
+    setMessages([]);
+    if (ownIds.length) {
+      const { error } = await supabase.from("dm_messages").delete().in("id", ownIds);
+      if (error) toast.error(error.message);
+    }
+    toast.success("Chat cleared");
+  }
+
+  function toggleSound() {
+    const next = !soundMuted;
+    setSoundMutedState(next);
+    setDmSoundMuted(next);
   }
 
   // -------- Upload + send media --------
@@ -389,7 +442,7 @@ function DmPage() {
   return (
     <div className="fixed inset-0 flex flex-col bg-onyx text-pearl">
       {/* Header */}
-      <header className="flex items-center gap-3 border-b border-gold/15 bg-onyx/95 px-3 py-2.5 pt-[max(env(safe-area-inset-top),0.5rem)]">
+      <header className="flex items-center gap-2 border-b border-gold/15 bg-onyx/95 px-3 py-2.5 pt-[max(env(safe-area-inset-top),0.5rem)]">
         <Link to="/sessions" className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -413,7 +466,80 @@ function DmPage() {
             </div>
           </Link>
         )}
+        <button
+          type="button"
+          onClick={() => { setSearchOpen(v => !v); if (searchOpen) setSearchQuery(""); }}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+          aria-label="Search messages"
+        >
+          <Search className="h-5 w-5" />
+        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(v => !v)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+            aria-label="More options"
+            aria-expanded={menuOpen}
+          >
+            <MoreVertical className="h-5 w-5" />
+          </button>
+          {menuOpen && (
+            <>
+              <button
+                type="button"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="fixed inset-0 z-10 cursor-default"
+                onClick={() => setMenuOpen(false)}
+              />
+              <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-xl border border-gold/20 bg-card text-sm shadow-lg">
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-pearl hover:bg-onyx/60"
+                >
+                  {soundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  {soundMuted ? "Unmute receipts" : "Mute receipts"}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearChat}
+                  className="flex w-full items-center gap-2 border-t border-gold/15 px-3 py-2.5 text-left text-red-300 hover:bg-onyx/60"
+                >
+                  <Trash2 className="h-4 w-4" /> Clear chat
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
+
+      {/* Search bar */}
+      {searchOpen && (
+        <div className="border-b border-gold/15 bg-onyx/95 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-full border border-gold/20 bg-card px-3 py-1.5">
+            <Search className="h-4 w-4 text-mist" />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search messages…"
+              className="flex-1 bg-transparent text-[13px] text-pearl placeholder:text-mist focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-mist hover:text-pearl"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Body */}
       {loading ? (
@@ -436,89 +562,140 @@ function DmPage() {
               for (const mm of messages) {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
               }
-              return messages.map((m) => {
-              const mine = m.sender_id === meId;
-              const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
-              const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
-              const showReceipt = mine && m.id === lastOwnId;
-              
-              const mReacts = reactionsByMsg.get(m.id) ?? [];
-              const grouped = new Map<string, { count: number; mine: boolean }>();
-              for (const r of mReacts) {
-                const cur = grouped.get(r.emoji) ?? { count: 0, mine: false };
-                cur.count += 1;
-                if (r.user_id === meId) cur.mine = true;
-                grouped.set(r.emoji, cur);
+              const messagesById = new Map(messages.map(mm => [mm.id, mm]));
+              const q = searchQuery.trim().toLowerCase();
+              const visible = q
+                ? messages.filter(mm => (mm.body ?? "").toLowerCase().includes(q))
+                : messages;
+              if (q && visible.length === 0) {
+                return (
+                  <p className="mt-8 text-center text-[12px] text-mist">No messages match "{searchQuery}".</p>
+                );
               }
-              return (
-                <div
-                  key={m.id}
-                  ref={(el) => {
-                    if (!mine && !m.pending && !m.failed) registerSeen(el, m);
-                  }}
-                  className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
-                >
+              let lastDay = "";
+              const nodes: React.ReactNode[] = [];
+              for (const m of visible) {
+                const day = dmDayKey(m.created_at);
+                if (day !== lastDay) {
+                  lastDay = day;
+                  nodes.push(
+                    <div key={`day-${day}`} className="sticky top-0 z-[1] my-2 flex justify-center">
+                      <span className="rounded-full border border-gold/15 bg-onyx/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-sm">
+                        {formatDmDateHeader(m.created_at)}
+                      </span>
+                    </div>,
+                  );
+                }
+                const mine = m.sender_id === meId;
+                const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+                const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
+                const showReceipt = mine && m.id === lastOwnId;
+                const parent = m.reply_to_id ? messagesById.get(m.reply_to_id) ?? null : null;
 
-                  <div className="relative flex items-center gap-1.5">
-                    {mine && (
-                      <button
-                        type="button"
-                        onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
-                        className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
-                        aria-label="React"
-                      >
-                        <Smile className="h-4 w-4" />
-                      </button>
-                    )}
-                    <MessageBubble msg={m} mine={mine} signedUrl={signedUrls[m.id]} />
-                    {!mine && (
-                      <button
-                        type="button"
-                        onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
-                        className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
-                        aria-label="React"
-                      >
-                        <Smile className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                  {pickerForMsg === m.id && (
-                    <div className={cn("mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg", mine ? "self-end" : "self-start")}>
-                      {QUICK_EMOJIS.map(e => (
-                        <button key={e} onClick={() => toggleReaction(m.id, e)} className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition">
-                          {e}
-                        </button>
-                      ))}
-                      <button onClick={() => setPickerForMsg(null)} className="text-mist px-1.5" aria-label="Close">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                const mReacts = reactionsByMsg.get(m.id) ?? [];
+                const grouped = new Map<string, { count: number; mine: boolean }>();
+                for (const r of mReacts) {
+                  const cur = grouped.get(r.emoji) ?? { count: 0, mine: false };
+                  cur.count += 1;
+                  if (r.user_id === meId) cur.mine = true;
+                  grouped.set(r.emoji, cur);
+                }
+                nodes.push(
+                  <div
+                    key={m.id}
+                    ref={(el) => {
+                      if (!mine && !m.pending && !m.failed) registerSeen(el, m);
+                    }}
+                    className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
+                  >
+                    <div className="relative flex items-center gap-1.5">
+                      {mine && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTo(m)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="Reply"
+                          >
+                            <Reply className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="React"
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                      <MessageBubble
+                        msg={m}
+                        mine={mine}
+                        signedUrl={signedUrls[m.id]}
+                        parent={parent}
+                        tooltipOpen={tooltipMsgId === m.id}
+                        onLongPress={() => setTooltipMsgId(tooltipMsgId === m.id ? null : m.id)}
+                      />
+                      {!mine && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="React"
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTo(m)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="Reply"
+                          >
+                            <Reply className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
-                  )}
-                  {grouped.size > 0 && (
-                    <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "self-end" : "self-start")}>
-                      {Array.from(grouped.entries()).map(([emoji, info]) => (
-                        <button
-                          key={emoji}
-                          onClick={() => toggleReaction(m.id, emoji)}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition active:scale-95",
-                            info.mine
-                              ? "border-emerald-core/60 bg-emerald-core/15 text-pearl"
-                              : "border-gold/20 bg-card text-mist hover:text-pearl",
-                          )}
-                        >
-                          <span>{emoji}</span>
-                          <span className="tabular-nums">{info.count}</span>
+                    {pickerForMsg === m.id && (
+                      <div className={cn("mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg", mine ? "self-end" : "self-start")}>
+                        {QUICK_EMOJIS.map(e => (
+                          <button key={e} onClick={() => toggleReaction(m.id, e)} className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition">
+                            {e}
+                          </button>
+                        ))}
+                        <button onClick={() => setPickerForMsg(null)} className="text-mist px-1.5" aria-label="Close">
+                          <X className="h-3.5 w-3.5" />
                         </button>
-                      ))}
-                    </div>
-                  )}
-                  {showReceipt && (
-                    <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
-                  )}
-                </div>
-              );
-            });
+                      </div>
+                    )}
+                    {grouped.size > 0 && (
+                      <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "self-end" : "self-start")}>
+                        {Array.from(grouped.entries()).map(([emoji, info]) => (
+                          <button
+                            key={emoji}
+                            onClick={() => toggleReaction(m.id, emoji)}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition active:scale-95",
+                              info.mine
+                                ? "border-emerald-core/60 bg-emerald-core/15 text-pearl"
+                                : "border-gold/20 bg-card text-mist hover:text-pearl",
+                            )}
+                          >
+                            <span>{emoji}</span>
+                            <span className="tabular-nums">{info.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {showReceipt && (
+                      <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
+                    )}
+                  </div>,
+                );
+              }
+              return nodes;
             })()}
             {otherTyping && (
               <div className="flex items-center gap-1.5 pl-1 text-[11px] text-mist">
@@ -537,6 +714,27 @@ function DmPage() {
             onSubmit={(e) => { e.preventDefault(); void sendText(); }}
             className="border-t border-gold/15 bg-onyx/95 px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
           >
+            {replyTo && (
+              <div className="mb-2 flex items-start gap-2 rounded-xl border-l-2 border-emerald-core bg-card/80 px-3 py-2">
+                <Reply className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-glow">
+                    Replying to {replyTo.sender_id === meId ? "yourself" : otherName}
+                  </p>
+                  <p className="truncate text-[12px] text-mist">
+                    {replyTo.body ?? (replyTo.kind === "image" ? "Photo" : replyTo.kind === "audio" ? "Voice message" : "Message")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="text-mist hover:text-pearl"
+                  aria-label="Cancel reply"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {recording ? (
               <div className="flex items-center gap-3 rounded-2xl border border-red-500/40 bg-card px-3 py-2.5">
                 <span className="relative flex h-2.5 w-2.5">
@@ -601,7 +799,13 @@ function DmPage() {
   );
 }
 
-function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; signedUrl?: string }) {
+function MessageBubble({
+  msg, mine, signedUrl, parent, tooltipOpen, onLongPress,
+}: {
+  msg: Msg; mine: boolean; signedUrl?: string;
+  parent?: Msg | null; tooltipOpen?: boolean; onLongPress?: () => void;
+}) {
+  const lp = useLongPress({ onLongPress: () => onLongPress?.() });
   if (msg.deleted_at) {
     return (
       <div className={cn("max-w-[78%] rounded-2xl px-3.5 py-2 text-[13px] italic shadow-sm bg-card text-mist", mine ? "rounded-br-md" : "rounded-bl-md")}>
@@ -610,16 +814,44 @@ function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; sign
     );
   }
   const base = cn(
-    "max-w-[78%] shadow-sm overflow-hidden",
+    "max-w-[78%] shadow-sm overflow-hidden relative select-none",
     mine ? "rounded-2xl rounded-br-md bg-emerald-core text-onyx" : "rounded-2xl rounded-bl-md bg-card text-pearl",
     msg.pending && "opacity-70",
     msg.failed && "border border-red-500/60",
   );
 
+  const tooltip = tooltipOpen ? (
+    <AnimatePresence>
+      <motion.span
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 4 }}
+        transition={{ duration: 0.15 }}
+        className={cn(
+          "pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/20 bg-onyx/95 px-2.5 py-1 text-[10px] text-pearl shadow-lg",
+        )}
+      >
+        {formatDmFullTimestamp(msg.created_at)}
+      </motion.span>
+    </AnimatePresence>
+  ) : null;
+
+  const replyHeader = parent ? (
+    <div className={cn(
+      "mb-1 truncate border-l-2 px-2 py-1 text-[11px]",
+      mine ? "border-onyx/40 bg-onyx/10 text-onyx/80" : "border-emerald-core/60 bg-onyx/40 text-mist",
+    )}>
+      <span className="font-semibold mr-1">↳</span>
+      {parent.body ?? (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
+    </div>
+  ) : null;
+
   if (msg.kind === "image" && signedUrl) {
     const aspect = msg.media_width && msg.media_height ? msg.media_width / msg.media_height : 1;
     return (
-      <div className={cn(base, "p-1")} style={{ width: 240 }}>
+      <div className={cn(base, "p-1")} style={{ width: 240 }} {...lp}>
+        {tooltip}
+        {replyHeader}
         <img
           src={signedUrl}
           alt="Photo"
@@ -634,7 +866,9 @@ function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; sign
 
   if (msg.kind === "audio" && signedUrl) {
     return (
-      <div className={cn(base, "px-2 py-2")}>
+      <div className={cn(base, "px-2 py-2")} {...lp}>
+        {tooltip}
+        {replyHeader}
         <VoicePlayer src={signedUrl} durationMs={msg.media_duration_ms ?? 0} mine={mine} />
         {msg.failed && <p className="mt-1 text-[10px] uppercase tracking-wider">Failed</p>}
       </div>
@@ -644,14 +878,17 @@ function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; sign
   // Loading/pending media
   if ((msg.kind === "image" || msg.kind === "audio") && !signedUrl) {
     return (
-      <div className={cn(base, "px-3.5 py-2 text-[13px] flex items-center gap-2")}>
+      <div className={cn(base, "px-3.5 py-2 text-[13px] flex items-center gap-2")} {...lp}>
+        {tooltip}
         <Loader2 className="h-4 w-4 animate-spin" /> Loading…
       </div>
     );
   }
 
   return (
-    <div className={cn(base, "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words")}>
+    <div className={cn(base, "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words")} {...lp}>
+      {tooltip}
+      {replyHeader}
       {msg.body}
       {msg.failed && <p className="mt-1 text-[10px] uppercase tracking-wider">Failed</p>}
     </div>
