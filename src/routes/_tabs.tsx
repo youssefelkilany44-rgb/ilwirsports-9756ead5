@@ -148,6 +148,13 @@ function TabsLayout() {
       .catch(() => {});
   }, []);
 
+  // Silently refresh the FCM token for the signed-in user when push is
+  // already granted (covers account switch + new-install-on-known-device).
+  useEffect(() => {
+    void bootFcmAfterAuth();
+  }, []);
+
+
   // NOTE: no AnimatePresence + no mode="wait". The previous setup blocked the
   // incoming tab on the outgoing tab's exit animation, which is the single
   // biggest source of "tab switching feels laggy". Keeping a keyed fade-in
