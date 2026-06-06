@@ -714,6 +714,27 @@ function DmPage() {
             onSubmit={(e) => { e.preventDefault(); void sendText(); }}
             className="border-t border-gold/15 bg-onyx/95 px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
           >
+            {replyTo && (
+              <div className="mb-2 flex items-start gap-2 rounded-xl border-l-2 border-emerald-core bg-card/80 px-3 py-2">
+                <Reply className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-glow" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-glow">
+                    Replying to {replyTo.sender_id === meId ? "yourself" : otherName}
+                  </p>
+                  <p className="truncate text-[12px] text-mist">
+                    {replyTo.body ?? (replyTo.kind === "image" ? "Photo" : replyTo.kind === "audio" ? "Voice message" : "Message")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="text-mist hover:text-pearl"
+                  aria-label="Cancel reply"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {recording ? (
               <div className="flex items-center gap-3 rounded-2xl border border-red-500/40 bg-card px-3 py-2.5">
                 <span className="relative flex h-2.5 w-2.5">
