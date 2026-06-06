@@ -16,6 +16,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const SURFACES = [
   "profile",
@@ -116,6 +118,46 @@ const MOTIVATION_ALERT_THRESHOLD = 3;
 let motivationRuntimeIssues: number[] = [];
 let lastMotivationAlertBucket = "";
 
+type MotivationIssueRecord = {
+  at: string;
+  reason: string;
+  requestId: string | null;
+  sessionId: string | null;
+  userId: string | null;
+  path: string | null;
+  method: string | null;
+  userAgent: string | null;
+  surface: string | null;
+  message: string | null;
+};
+const MOTIVATION_ISSUE_BUFFER_MAX = 100;
+const motivationIssueBuffer: MotivationIssueRecord[] = [];
+
+export function __resetPersonalMotivationRuntimeStateForTests() {
+  motivationRuntimeIssues = [];
+  lastMotivationAlertBucket = "";
+  motivationIssueBuffer.length = 0;
+}
+
+function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
+  const rec: MotivationIssueRecord = {
+    at: new Date().toISOString(),
+    reason,
+    requestId: (detail.requestId as string) ?? null,
+    sessionId: (detail.sessionId as string) ?? null,
+    userId: (detail.userId as string) ?? null,
+    path: (detail.path as string) ?? null,
+    method: (detail.method as string) ?? null,
+    userAgent: (detail.userAgent as string) ?? null,
+    surface: (detail.motivationSurface as string) ?? null,
+    message: (detail.message as string) ?? null,
+  };
+  motivationIssueBuffer.unshift(rec);
+  if (motivationIssueBuffer.length > MOTIVATION_ISSUE_BUFFER_MAX) {
+    motivationIssueBuffer.length = MOTIVATION_ISSUE_BUFFER_MAX;
+  }
+}
+
 function requestMeta() {
   let request: Request | undefined;
   try {
@@ -129,6 +171,10 @@ function requestMeta() {
     request?.headers?.get("cf-ray") ??
     crypto.randomUUID();
 
+  const authHeader = request?.headers?.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  const sessionId = token ? token.slice(-12) : null;
+
   return {
     request,
     meta: {
@@ -137,6 +183,7 @@ function requestMeta() {
       path: url?.pathname ?? "unknown",
       hasAuthHeader: !!request?.headers?.get("authorization"),
       userAgent: request?.headers?.get("user-agent")?.slice(0, 120) ?? null,
+      sessionId,
     },
   };
 }
@@ -157,6 +204,8 @@ async function recordMotivationRuntimeIssue(
   const now = Date.now();
   motivationRuntimeIssues = motivationRuntimeIssues.filter((t) => now - t < MOTIVATION_ALERT_WINDOW_MS);
   motivationRuntimeIssues.push(now);
+
+  recordIssueSnapshot(reason, detail);
 
   structuredLog("warn", "runtime_issue", {
     reason,
@@ -375,4 +424,26 @@ End with a period.`;
       });
       return safeFallback(surface, "SERVICE_FAILED", "Personal motivation is in recovery mode.");
     }
+  });
+
+/**
+ * Admin-only: read the most recent in-process personal-motivation runtime
+ * issues for the admin "errors" page. Limited to admins via `user_roles`.
+ */
+export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(MOTIVATION_ISSUE_BUFFER_MAX).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { data: roles, error } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
+    if (!isAdmin) throw new Error("Admin access required");
+    const limit = data.limit ?? 50;
+    return { issues: motivationIssueBuffer.slice(0, limit), bufferMax: MOTIVATION_ISSUE_BUFFER_MAX };
   });
