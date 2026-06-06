@@ -1515,21 +1515,31 @@ export function VenuePickerSheet({
               {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
             </button>
 
-            {dropPinOpen && (
-              <div
-                id="venue-picker-drop-pin-panel"
-                className="rounded-2xl border border-white/10 bg-white/[0.02] p-2"
-              >
-                <DropPinPanel
-                  embedded
-                  sportId={sportId}
-                  sportSlug={sportSlug}
-                  initialName={dropPinPrefill}
-                  onClose={closeDropPin}
-                  onConfirm={handleDropPinConfirmed}
-                />
+            <div
+              id="venue-picker-drop-pin-panel"
+              ref={dropPinPanelRef}
+              role="region"
+              aria-label="Drop pin map"
+              aria-hidden={!dropPinOpen}
+              className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
+                dropPinOpen ? "grid-rows-[1fr] opacity-100 mt-2" : "grid-rows-[0fr] opacity-0 mt-0"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-2 w-full max-w-full sm:max-w-[640px] mx-auto">
+                  {dropPinOpen && (
+                    <DropPinPanel
+                      embedded
+                      sportId={sportId}
+                      sportSlug={sportSlug}
+                      initialName={dropPinPrefill}
+                      onClose={closeDropPin}
+                      onConfirm={handleDropPinConfirmed}
+                    />
+                  )}
+                </div>
               </div>
-            )}
+            </div>
 
 
 
