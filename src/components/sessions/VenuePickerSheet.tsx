@@ -231,9 +231,11 @@ export function VenuePickerSheet({
   // automatically while the overlay is open.
   const [dropPinOpen, setDropPinOpen] = useState(false);
   const [dropPinPrefill, setDropPinPrefill] = useState("");
+  const [dropPinAnnouncement, setDropPinAnnouncement] = useState("");
   const dropPinTriggerRef = useRef<HTMLElement | null>(null);
   const dropPinPanelRef = useRef<HTMLDivElement | null>(null);
   const dropPinScrollState = useRef<{ el: HTMLElement; top: number } | null>(null);
+  const dropPinOpenedAtRef = useRef<number | null>(null);
 
   /** Walk up the DOM to find the nearest scrollable ancestor. */
   function findScrollParent(node: HTMLElement | null): HTMLElement | null {
@@ -255,12 +257,15 @@ export function VenuePickerSheet({
     }
     setDropPinPrefill(prefillName);
     setDropPinOpen(true);
+    setDropPinAnnouncement("Drop pin map opened. Press Escape to close.");
+    const openedAt = Date.now();
+    dropPinOpenedAtRef.current = openedAt;
     track("venues.drop_pin_opened", {
       sport_id: sportId ?? null,
       has_prefill: !!prefillName,
       mode: "inline",
+      opened_at: openedAt,
     });
-    // After the expand animation settles, scroll the panel into view.
     window.setTimeout(() => {
       try {
         dropPinPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -268,10 +273,19 @@ export function VenuePickerSheet({
     }, 320);
   }
 
-  function closeDropPin() {
+  function closeDropPin(reason: "user" | "esc" | "confirmed" = "user") {
     setDropPinOpen(false);
-    track("venues.drop_pin_closed", { sport_id: sportId ?? null });
-    // Restore prior scroll position + focus the trigger.
+    setDropPinAnnouncement("Drop pin map closed.");
+    const closedAt = Date.now();
+    const openedAt = dropPinOpenedAtRef.current;
+    const durationMs = openedAt ? closedAt - openedAt : null;
+    dropPinOpenedAtRef.current = null;
+    track("venues.drop_pin_closed", {
+      sport_id: sportId ?? null,
+      reason,
+      closed_at: closedAt,
+      duration_ms: durationMs,
+    });
     window.setTimeout(() => {
       try {
         const saved = dropPinScrollState.current;
@@ -281,9 +295,22 @@ export function VenuePickerSheet({
     }, 0);
   }
 
+  // Esc closes the inline panel even when focus is outside the embedded overlay.
+  useEffect(() => {
+    if (!dropPinOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDropPin("esc");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropPinOpen]);
+
   function handleDropPinConfirmed(v: DropPinConfirmed) {
-    setDropPinOpen(false);
-    track("venues.drop_pin_closed", { sport_id: sportId ?? null, reason: "confirmed" });
+    closeDropPin("confirmed");
     commit({
       id: v.id,
       name: v.name,
@@ -1499,9 +1526,19 @@ export function VenuePickerSheet({
           )}
 
 
+
           {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
               the picker so the user never leaves Session Creation. */}
           <div className="mt-4 mx-2 space-y-2">
+            <div
+              data-testid="venue-picker-drop-pin-live"
+              role="status"
+              aria-live="polite"
+              className="sr-only"
+            >
+              {dropPinAnnouncement}
+            </div>
+
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
