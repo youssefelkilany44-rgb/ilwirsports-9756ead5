@@ -1474,42 +1474,22 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Drop pin — primary CTA. Opens a dedicated fullscreen route
-              so map interaction never lives inside a sheet-in-sheet. */}
+          {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
+              the picker so the user never leaves Session Creation. */}
           <div className="mt-4 mx-2 space-y-2">
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
-              aria-label="See fullscreen map to drop a pin"
-              aria-busy={pinNavigating || undefined}
-              disabled={pinNavigating}
+              aria-label="Open fullscreen map to drop a pin"
+              aria-haspopup="dialog"
+              aria-expanded={dropPinOpen}
               onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
-              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] disabled:opacity-70 disabled:cursor-wait"
+              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
             >
-              {pinNavigating ? (
-                <Loader2 className="h-4 w-4 text-emerald-glow animate-spin" aria-hidden="true" />
-              ) : (
-                <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-              )}
-              {pinNavigating ? "Opening map…" : "Drop a pin on the map"}
+              <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
+              Drop a pin on the map
             </button>
-            {pinNavError && (
-              <div
-                role="alert"
-                aria-live="assertive"
-                data-testid="venue-picker-drop-pin-fallback"
-                className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-200"
-              >
-                {pinNavError}
-                <button
-                  type="button"
-                  onClick={() => goToPinDrop(pinRetryName)}
-                  className="mt-2 block rounded-full border border-amber-300/30 px-3 py-1 text-[10px] font-semibold text-amber-100"
-                >
-                  Retry map
-                </button>
-              </div>
-            )}
+
 
             {/* Secondary actions tucked under a disclosure — keeps the
                 picker focused on suggestions rather than admin forms. */}
