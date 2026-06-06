@@ -126,6 +126,7 @@ function DmPage() {
   const recordChunksRef = useRef<Blob[]>([]);
   const recordStartRef = useRef(0);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mediaUpload = useMediaUpload();
 
   // -------- Pop sound when peer's read receipt advances past my latest msg --------
   useEffect(() => {
@@ -265,13 +266,17 @@ function DmPage() {
     (async () => {
       const updates: Record<string, string> = {};
       await Promise.all(missing.map(async (m) => {
-        const { data } = await supabase.storage.from("dm-media").createSignedUrl(m.media_url!, 3600);
-        if (data?.signedUrl) updates[m.id] = data.signedUrl;
+        try {
+          const data = await createSignedReadUrl({ data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 } });
+          if (data?.signedUrl) updates[m.id] = data.signedUrl;
+        } catch (e) {
+          await reportDmMediaFailure({ operation: "read", path: m.media_url, userId: meId, threadId, error: e });
+        }
       }));
       if (!cancelled && Object.keys(updates).length) setSignedUrls(prev => ({ ...prev, ...updates }));
     })();
     return () => { cancelled = true; };
-  }, [messages, signedUrls]);
+  }, [messages, signedUrls, meId, threadId]);
 
   // -------- Auto-scroll --------
   useEffect(() => {
@@ -360,12 +365,12 @@ function DmPage() {
       kind, created_at: new Date().toISOString(), deleted_at: null, pending: true,
     }]);
 
-    const { error: upErr } = await supabase.storage.from("dm-media").upload(path, file, {
-      contentType: file.type, upsert: false,
-    });
-    if (upErr) {
+    try {
+      await mediaUpload.upload({ bucket: "dm-media", path, file, upsert: false });
+    } catch (e) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
-      toast.error(upErr.message);
+      await reportDmMediaFailure({ operation: "upload", path, userId: meId, threadId, error: e });
+      toast.error(e instanceof Error ? e.message : "Upload failed");
       return;
     }
     const { error: insErr } = await supabase.from("dm_messages").insert({
