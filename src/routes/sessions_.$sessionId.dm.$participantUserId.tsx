@@ -48,6 +48,7 @@ function DmThreadPage() {
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
   const [peerTypingUntil, setPeerTypingUntil] = useState(0);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const prefersReducedMotion = useReducedMotion();
   const firstUnreadScrolledRef = useRef(false);
   const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
   const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
