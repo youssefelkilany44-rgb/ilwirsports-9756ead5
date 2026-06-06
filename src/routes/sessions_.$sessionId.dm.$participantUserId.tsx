@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Lock } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Lock, CheckCheck } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ function DmThreadPage() {
   const [initialReadAt, setInitialReadAt] = useState<string | null>(null);
   const [peerTypingUntil, setPeerTypingUntil] = useState(0);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const prefersReducedMotion = useReducedMotion();
   const firstUnreadScrolledRef = useRef(false);
   const firstUnreadAnchorRef = useRef<HTMLDivElement | null>(null);
   const dmChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -433,16 +435,26 @@ function DmThreadPage() {
                           <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
                             {formatTime(m.created_at)}
                             {showSeen && (
-                              <span className="ml-1.5 font-semibold text-emerald-glow">
-                                · Seen
-                              </span>
+                              <motion.span
+                                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ duration: 0.25, ease: "easeOut" }}
+                                className="ml-1.5 inline-flex items-center gap-0.5 font-semibold text-emerald-glow"
+                              >
+                                · <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+                              </motion.span>
                             )}
                           </span>
                         )}
                         {!showTime && showSeen && (
-                          <span className="mt-0.5 px-1 text-[10px] font-semibold text-emerald-glow">
-                            Seen
-                          </span>
+                          <motion.span
+                            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: 0.25, ease: "easeOut" }}
+                            className="mt-0.5 inline-flex items-center gap-0.5 px-1 text-[10px] font-semibold text-emerald-glow"
+                          >
+                            <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+                          </motion.span>
                         )}
                       </li>
                     </div>
