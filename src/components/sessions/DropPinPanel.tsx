@@ -86,6 +86,32 @@ function formatAgo(ts: number | null): string {
   return `${Math.round(m / 60)}h ago`;
 }
 
+/**
+ * Map raw save errors (RLS denials, network drops, validation, dupes) to a
+ * short human reason. Avoids leaking "Failed to fetch" / "permission denied
+ * for table venues" / "duplicate key value violates unique constraint" onto
+ * the premium confirmation surface.
+ */
+function humanizeAddHostError(e: unknown): string {
+  const msg = ((e as any)?.message ?? "").toString();
+  const lower = msg.toLowerCase();
+  if (!msg) return "Something went wrong. Tap Retry.";
+  if (lower.includes("network") || lower.includes("fetch") || lower.includes("offline"))
+    return "You're offline. Check your connection and tap Retry.";
+  if (lower.includes("permission") || lower.includes("rls") || lower.includes("not authorized") || lower.includes("401") || lower.includes("403"))
+    return "You don't have permission to save here. Sign in again and retry.";
+  if (lower.includes("duplicate") || lower.includes("unique") || lower.includes("already"))
+    return "A venue with these details already exists. Pick it from the list instead.";
+  if (lower.includes("sport"))
+    return "Pick a sport first, then drop the pin again.";
+  if (lower.includes("lat") || lower.includes("lng") || lower.includes("coord"))
+    return "That location looks off. Move the pin and try again.";
+  // Surface the raw reason, but trimmed.
+  return msg.length > 140 ? `${msg.slice(0, 140)}…` : msg;
+}
+
+
+
 export function DropPinPanel({
   sportId,
   sportSlug,
@@ -115,6 +141,8 @@ export function DropPinPanel({
     address: string | null;
   }>({ lat: null, lng: null, address: null });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const lastPayloadRef = useRef<Record<string, unknown> | null>(null);
   const [mapRetryKey, setMapRetryKey] = useState(0);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -446,18 +474,19 @@ export function DropPinPanel({
       return;
     }
     setSaving(true);
+    setSaveError(null);
+    const payload = {
+      name: name.trim(),
+      address: pin.address ?? null,
+      city: null,
+      lat: pin.lat,
+      lng: pin.lng,
+      maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
+      sportId,
+    };
+    lastPayloadRef.current = payload;
     try {
-      const res = await addHost({
-        data: {
-          name: name.trim(),
-          address: pin.address ?? null,
-          city: null,
-          lat: pin.lat,
-          lng: pin.lng,
-          maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
-          sportId,
-        },
-      });
+      const res = await addHost({ data: payload });
       const venue = res.venue as any;
       track("venues.pin_overlay_confirmed", {
         sport_id: sportId,
@@ -475,10 +504,38 @@ export function DropPinPanel({
         sport_slugs: sportSlug ? [sportSlug] : venue.sport_slugs ?? [],
       });
     } catch (e: any) {
-      toast.error(e?.message || "Could not save venue");
+      const reason = humanizeAddHostError(e);
+      setSaveError(reason);
+      try {
+        // Structured log for debugging — payload + error metadata, no PII secrets.
+        console.error("[drop-pin] addHostVenueFn failed", {
+          endpoint: "addHostVenueFn",
+          route: "/sessions venue picker",
+          sport_id: sportId,
+          payload,
+          error: {
+            name: e?.name,
+            message: e?.message,
+            code: e?.code,
+            status: e?.status ?? e?.response?.status,
+            details: e?.details ?? e?.response?.data,
+          },
+          at: new Date().toISOString(),
+        });
+      } catch {}
+      track("venues.pin_overlay_save_failed", {
+        sport_id: sportId,
+        reason,
+        message: (e?.message ?? "").slice(0, 200),
+      });
+      toast.error("Couldn't save this venue", { description: reason });
     } finally {
       setSaving(false);
     }
+  }
+
+  function retrySave() {
+    void confirm();
   }
 
   const gpsTone =
@@ -1008,6 +1065,34 @@ export function DropPinPanel({
             />
           )}
         </div>
+
+        {saveError && (
+          <div
+            role="alert"
+            data-testid="venue-pin-save-error"
+            className="rounded-2xl border border-rose-400/40 bg-rose-500/[0.08] px-3.5 py-3 text-[12px] text-rose-100"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-rose-300 mt-[2px] shrink-0" aria-hidden="true" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-rose-100">Couldn't save this venue</p>
+                <p className="mt-0.5 text-rose-100/80">{saveError}</p>
+                <button
+                  type="button"
+                  onClick={retrySave}
+                  disabled={saving}
+                  data-testid="venue-pin-save-retry"
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg border border-rose-300/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-rose-50 hover:bg-rose-500/20 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${saving ? "animate-spin" : ""}`} aria-hidden="true" />
+                  Retry
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+
 
         <button
           type="button"
