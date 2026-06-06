@@ -559,13 +559,15 @@ export function DropPinPanel({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Drop a pin"
+      {...(embedded ? {} : { role: "dialog", "aria-modal": true, "aria-label": "Drop a pin" })}
       data-testid="venue-pin-overlay"
-      className={`fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`}
+      className={
+        embedded
+          ? `relative w-full ilwir-pin-route mode-${mapMode}`
+          : `fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
+      }
     >
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain"}>
       <style>{`
         .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
