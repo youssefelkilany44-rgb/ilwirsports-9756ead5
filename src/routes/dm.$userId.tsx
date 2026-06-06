@@ -452,7 +452,7 @@ function DmPage() {
               const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
               const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
               const showReceipt = mine && m.id === lastOwnId;
-              const mReacts0 = mReacts;
+              
               const mReacts = reactionsByMsg.get(m.id) ?? [];
               const grouped = new Map<string, { count: number; mine: boolean }>();
               for (const r of mReacts) {
