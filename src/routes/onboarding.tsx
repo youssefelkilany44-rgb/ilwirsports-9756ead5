@@ -688,6 +688,20 @@ function OnboardingPage() {
     notifyProfileUpdated({ data: {} }).catch(() => {});
     clearResumeState();
     toast.success("Bismillah — welcome to ILWIR.");
+    // Best-effort: prompt for push permission once onboarding completes so the
+    // user starts receiving session/club alerts. Silent no-op when unsupported,
+    // already-granted (just refreshes token), or denied.
+    if (isPushSupported() && getCurrentPermission() === "default") {
+      // Defer so the success toast paints first; never block navigation.
+      window.setTimeout(() => {
+        requestPushPermission()
+          .then((result) => track("push_permission_prompted", { result, source: "onboarding" }))
+          .catch(() => {});
+      }, 400);
+    } else if (isPushSupported() && getCurrentPermission() === "granted") {
+      // Re-register token for the freshly-onboarded account.
+      void requestPushPermission();
+    }
     navigate({ to: "/" });
   };
 
