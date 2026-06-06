@@ -1523,6 +1523,16 @@ export function VenuePickerSheet({
                 Use “{debouncedQ.trim().slice(0, 32)}” as a custom location
               </button>
             </div>
+
+            <div
+              data-testid="venue-picker-drop-pin-live"
+              role="status"
+              aria-live="polite"
+              className="sr-only"
+            >
+              {dropPinAnnouncement}
+            </div>
+
           )}
 
 
