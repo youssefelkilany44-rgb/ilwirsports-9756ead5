@@ -47,6 +47,12 @@ export interface DropPinPanelProps {
   initialName?: string;
   onClose: () => void;
   onConfirm: (venue: DropPinConfirmed) => void;
+  /**
+   * When true the panel renders as an inline block inside its parent
+   * (e.g. the VenuePickerSheet body) instead of a fullscreen overlay.
+   * The map stays compact and the page scrolls naturally.
+   */
+  embedded?: boolean;
 }
 
 const MAP_FAILURE_TOAST_ID = "venue-pin-map-failure";
@@ -86,6 +92,7 @@ export function DropPinPanel({
   initialName = "",
   onClose,
   onConfirm,
+  embedded = false,
 }: DropPinPanelProps) {
   const addHost = useServerFn(addHostVenueFn);
   const search = useServerFn(searchVenuesFn);
@@ -552,13 +559,15 @@ export function DropPinPanel({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Drop a pin"
+      {...(embedded ? {} : { role: "dialog", "aria-modal": true, "aria-label": "Drop a pin" })}
       data-testid="venue-pin-overlay"
-      className={`fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`}
+      className={
+        embedded
+          ? `relative w-full ilwir-pin-route mode-${mapMode}`
+          : `fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
+      }
     >
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+      <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain"}>
       <style>{`
         .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
@@ -755,7 +764,7 @@ export function DropPinPanel({
         </section>
       )}
 
-      <div className="relative mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px] rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]">
+      <div className={`relative ${embedded ? "mx-0 my-3 h-[240px] min-h-[220px] max-h-[260px]" : "mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px]"} rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]`}>
         {!mapReady && !mapFailed && (
           <div
             className="absolute inset-0 z-[5] grid place-items-center bg-background/80"
