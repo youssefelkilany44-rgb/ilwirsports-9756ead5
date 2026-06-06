@@ -265,7 +265,7 @@ function DmPage() {
 
   // -------- Sign URLs for media messages --------
   useEffect(() => {
-    const missing = messages.filter(m => m.media_url && !signedUrls[m.id] && !m.pending);
+    const missing = messages.filter(m => m.media_url && !signedUrls[m.id] && !mediaErrors[m.id] && !m.pending);
     if (!missing.length) return;
     let cancelled = false;
     (async () => {
@@ -275,13 +275,24 @@ function DmPage() {
           const data = await createSignedReadUrl({ data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 } });
           if (data?.signedUrl) updates[m.id] = data.signedUrl;
         } catch (e) {
+          if (!cancelled) {
+            setMediaErrors(prev => ({ ...prev, [m.id]: e instanceof Error ? e.message : "Couldn’t load media" }));
+          }
           await reportDmMediaFailure({ operation: "read", path: m.media_url, userId: meId, threadId, error: e });
         }
       }));
       if (!cancelled && Object.keys(updates).length) setSignedUrls(prev => ({ ...prev, ...updates }));
     })();
     return () => { cancelled = true; };
-  }, [messages, signedUrls, meId, threadId]);
+  }, [messages, signedUrls, mediaErrors, meId, threadId]);
+
+  const retryMedia = useCallback((messageId: string) => {
+    setMediaErrors(prev => {
+      const next = { ...prev };
+      delete next[messageId];
+      return next;
+    });
+  }, []);
 
   // -------- Auto-scroll --------
   useEffect(() => {
