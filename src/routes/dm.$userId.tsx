@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { cn } from "@/lib/utils";
+import {
+  useMessageReceipts,
+  useSeenObserver,
+  useDmReadsQueueFlusher,
+  markMessageAsSeen,
+} from "@/hooks/use-message-receipts";
 
 export const Route = createFileRoute("/dm/$userId")({
   beforeLoad: async () => {
@@ -60,7 +66,9 @@ function DmPage() {
   const [pickerForMsg, setPickerForMsg] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordMs, setRecordMs] = useState(0);
-  const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const peerReadAt = useMessageReceipts(threadId, otherId);
+  const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
+  useDmReadsQueueFlusher();
   const prefersReducedMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -109,10 +117,7 @@ function DmPage() {
       const msgIds = new Set(loaded.map(m => m.id));
       setReactions(((reactRes.data ?? []) as Reaction[]).filter(r => msgIds.has(r.message_id)));
 
-      void supabase.from("dm_reads").upsert(
-        { thread_id: tIdStr, user_id: uid, last_read_at: new Date().toISOString() },
-        { onConflict: "thread_id,user_id" },
-      );
+      void markMessageAsSeen(tIdStr, uid);
       setLoading(false);
 
       // Realtime: messages, reactions, presence, typing
@@ -131,10 +136,7 @@ function DmPage() {
             return [...prev, m];
           });
           if (m.sender_id !== uid) {
-            void supabase.from("dm_reads").upsert(
-              { thread_id: tIdStr, user_id: uid, last_read_at: new Date().toISOString() },
-              { onConflict: "thread_id,user_id" },
-            );
+            void markMessageAsSeen(tIdStr, uid);
           }
         },
       );
@@ -162,21 +164,7 @@ function DmPage() {
         },
       );
 
-      // Peer read receipt: load + subscribe
-      void supabase.from("dm_reads")
-        .select("last_read_at")
-        .eq("thread_id", tIdStr)
-        .eq("user_id", otherId)
-        .maybeSingle()
-        .then(({ data }) => { if (data?.last_read_at) setPeerReadAt(data.last_read_at as string); });
-
-      ch.on("postgres_changes",
-        { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${tIdStr}` },
-        (payload) => {
-          const row = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
-          if (row.user_id === otherId && row.last_read_at) setPeerReadAt(row.last_read_at);
-        },
-      );
+      // Peer read receipts handled by useMessageReceipts hook above.
 
 
       ch.on("presence", { event: "sync" }, () => {
@@ -463,7 +451,14 @@ function DmPage() {
                 grouped.set(r.emoji, cur);
               }
               return (
-                <div key={m.id} className={cn("group flex flex-col", mine ? "items-end" : "items-start")}>
+                <div
+                  key={m.id}
+                  ref={(el) => {
+                    if (!mine && !m.pending && !m.failed) registerSeen(el, m);
+                  }}
+                  className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
+                >
+
                   <div className="relative flex items-center gap-1.5">
                     {mine && (
                       <button
