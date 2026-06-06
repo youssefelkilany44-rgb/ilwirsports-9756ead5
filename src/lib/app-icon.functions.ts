@@ -158,10 +158,25 @@ export const publishAppIcon = createServerFn({ method: "POST" })
     };
   });
 
-export const getRepoInfo = createServerFn({ method: "GET" }).handler(
-  async () => ({
-    owner: REPO_OWNER,
-    repo: REPO_NAME,
-    hasToken: !!process.env.GITHUB_APP_ICON_TOKEN,
-  }),
-);
+// Admin-only: exposes whether the GitHub publishing token is wired and which
+// repo we'd commit to. Gated by requireSupabaseAuth + admin role check so
+// unauthenticated callers can't probe server config.
+export const getRepoInfo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data: roleRow, error: roleErr } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .in("role", ["admin"])
+      .maybeSingle();
+    if (roleErr || !roleRow) {
+      throw new Response("Forbidden: admin role required.", { status: 403 });
+    }
+    return {
+      owner: REPO_OWNER,
+      repo: REPO_NAME,
+      hasToken: !!process.env.GITHUB_APP_ICON_TOKEN,
+    };
+  });
