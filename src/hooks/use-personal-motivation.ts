@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useAuth } from "@/lib/auth";
 import { getPersonalMotivation } from "@/lib/personal-motivation.functions";
 import { navLog } from "@/lib/nav-log";
+import { supabase } from "@/integrations/supabase/client";
 
 export type MotivationSurface =
   | "profile" | "store" | "rewards" | "sessions"
@@ -65,7 +66,7 @@ function classifyError(err: unknown): MotivationError {
  *    spam-401-during-boot loop that originally caused the freeze.
  */
 export function usePersonalMotivation(surface: MotivationSurface) {
-  const { user, session } = useAuth();
+  const { user, session, loading } = useAuth();
   const fn = useServerFn(getPersonalMotivation);
   const qc = useQueryClient();
   const queryKey = ["personal-motivation", user?.id, surface] as const;
@@ -77,13 +78,27 @@ export function usePersonalMotivation(surface: MotivationSurface) {
     // races the session hydration and produces a 401 on every cold load,
     // which Lovable's runtime overlay surfaces as a blank-screen error even
     // though the hook catches it internally.
-    enabled: !!user && !!session?.access_token,
+    enabled: !loading && !!user && !!session?.access_token,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async () => {
       try {
+        const { data: freshUser, error: freshAuthError } = await supabase.auth.getUser();
+        if (freshAuthError || !freshUser.user || freshUser.user.id !== user?.id) {
+          lastErrorRef.current = {
+            kind: "unauthorized",
+            status: 401,
+            message: freshAuthError?.message ?? "Session is not ready",
+          };
+          navLog("personal-motivation", "suppressed stale session before server call", {
+            surface,
+            userId: user?.id ?? null,
+            freshUserId: freshUser.user?.id ?? null,
+          });
+          return null;
+        }
         const res = await fn({ data: { surface } });
         lastErrorRef.current = null;
         return res;

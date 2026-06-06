@@ -13,7 +13,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { createClient } from "@supabase/supabase-js";
+import { getRequest } from "@tanstack/react-start/server";
 
 const SURFACES = [
   "profile",
@@ -104,7 +105,7 @@ function fallbackLine(surface: Surface, level: number, tier: string): string {
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  
   .inputValidator((d: { surface: unknown }) =>
     z.object({ surface: z.enum(SURFACES) }).parse(d),
   )

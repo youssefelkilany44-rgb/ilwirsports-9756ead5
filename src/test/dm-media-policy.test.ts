@@ -11,7 +11,9 @@ const path = `${threadId}/${userA}/media.png`;
 describe("dm-media path contract", () => {
   it("accepts only {threadId}/{senderId}/{fileName}", () => {
     expect(parseDmMediaPath(path)).toEqual({ threadId, senderId: userA, fileName: "media.png" });
-    expect(parseDmMediaPath(`${userA}/${threadId}/media.png`)).toBeNull();
+    const swapped = evaluateDmMediaPolicy({ operation: "read", path: `${userA}/${threadId}/media.png`, userId: userA, thread });
+    expect(swapped.allowed).toBe(false);
+    expect(swapped.rule).toBe("dm_media_thread_exists");
     expect(parseDmMediaPath(`${threadId}/${userA}/nested/media.png`)).toBeNull();
     expect(parseDmMediaPath(`${threadId}/${userA}/../x.png`)).toBeNull();
   });
@@ -29,5 +31,19 @@ describe("dm-media path contract", () => {
     const outsiderRead = evaluateDmMediaPolicy({ operation: "read", path, userId: outsider, thread });
     expect(outsiderRead.allowed).toBe(false);
     expect(outsiderRead.rule).toBe("dm_media_thread_participant");
+  });
+
+  it("matches the admin simulator matrix for sender, recipient, participant, and outsider", () => {
+    const cases = [
+      { role: "sender", userId: userA, upload: true, read: true },
+      { role: "recipient", userId: userB, upload: false, read: true },
+      { role: "thread participant", userId: userB, upload: false, read: true },
+      { role: "outsider", userId: outsider, upload: false, read: false },
+    ];
+
+    for (const c of cases) {
+      expect(evaluateDmMediaPolicy({ operation: "upload", path, userId: c.userId, thread }).allowed, `${c.role} upload`).toBe(c.upload);
+      expect(evaluateDmMediaPolicy({ operation: "read", path, userId: c.userId, thread }).allowed, `${c.role} read`).toBe(c.read);
+    }
   });
 });

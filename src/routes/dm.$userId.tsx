@@ -41,18 +41,22 @@ function DmRouteComponent() {
   return (
     <ReportingErrorBoundary
       source="dm-chat-tab"
-      fallback={({ error, reset }) => (
-        <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
-          <div className="max-w-sm space-y-3">
-            <p className="font-semibold">Chat didn’t load safely.</p>
-            <p className="text-sm text-mist">{error.message}</p>
-            <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
-          </div>
-        </div>
-      )}
+      fallback={({ error, reset }) => <DmChatErrorFallback error={error} reset={reset} />}
     >
       <DmPage />
     </ReportingErrorBoundary>
+  );
+}
+
+export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
+      <div className="max-w-sm space-y-3">
+        <p className="font-semibold">Chat didn’t load safely.</p>
+        <p className="text-sm text-mist">{error.message}</p>
+        <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
+      </div>
+    </div>
   );
 }
 
@@ -91,6 +95,7 @@ function DmPage() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [mediaErrors, setMediaErrors] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -260,7 +265,7 @@ function DmPage() {
 
   // -------- Sign URLs for media messages --------
   useEffect(() => {
-    const missing = messages.filter(m => m.media_url && !signedUrls[m.id] && !m.pending);
+    const missing = messages.filter(m => m.media_url && !signedUrls[m.id] && !mediaErrors[m.id] && !m.pending);
     if (!missing.length) return;
     let cancelled = false;
     (async () => {
@@ -270,13 +275,24 @@ function DmPage() {
           const data = await createSignedReadUrl({ data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 } });
           if (data?.signedUrl) updates[m.id] = data.signedUrl;
         } catch (e) {
+          if (!cancelled) {
+            setMediaErrors(prev => ({ ...prev, [m.id]: e instanceof Error ? e.message : "Couldn’t load media" }));
+          }
           await reportDmMediaFailure({ operation: "read", path: m.media_url, userId: meId, threadId, error: e });
         }
       }));
       if (!cancelled && Object.keys(updates).length) setSignedUrls(prev => ({ ...prev, ...updates }));
     })();
     return () => { cancelled = true; };
-  }, [messages, signedUrls, meId, threadId]);
+  }, [messages, signedUrls, mediaErrors, meId, threadId]);
+
+  const retryMedia = useCallback((messageId: string) => {
+    setMediaErrors(prev => {
+      const next = { ...prev };
+      delete next[messageId];
+      return next;
+    });
+  }, []);
 
   // -------- Auto-scroll --------
   useEffect(() => {
@@ -672,6 +688,8 @@ function DmPage() {
                         msg={m}
                         mine={mine}
                         signedUrl={signedUrls[m.id]}
+                        mediaError={mediaErrors[m.id]}
+                        onRetryMedia={() => retryMedia(m.id)}
                         parent={parent}
                         tooltipOpen={tooltipMsgId === m.id}
                         onLongPress={() => setTooltipMsgId(tooltipMsgId === m.id ? null : m.id)}
@@ -852,9 +870,10 @@ function DmPage() {
 }
 
 function MessageBubble({
-  msg, mine, signedUrl, parent, tooltipOpen, onLongPress,
+  msg, mine, signedUrl, mediaError, onRetryMedia, parent, tooltipOpen, onLongPress,
 }: {
   msg: Msg; mine: boolean; signedUrl?: string;
+  mediaError?: string; onRetryMedia?: () => void;
   parent?: Msg | null; tooltipOpen?: boolean; onLongPress?: () => void;
 }) {
   const lp = useLongPress({ onLongPress: () => onLongPress?.() });
@@ -897,6 +916,24 @@ function MessageBubble({
       {parent.body ?? (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
     </div>
   ) : null;
+
+  if ((msg.kind === "image" || msg.kind === "audio") && mediaError) {
+    return (
+      <div className={cn(base, "px-3.5 py-2 text-[13px]")} {...lp}>
+        {tooltip}
+        {replyHeader}
+        <p className="font-semibold">Media couldn’t load.</p>
+        <p className="mt-0.5 text-[11px] opacity-80">{mediaError}</p>
+        <button
+          type="button"
+          onClick={onRetryMedia}
+          className="mt-2 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold active:scale-95"
+        >
+          Retry media
+        </button>
+      </div>
+    );
+  }
 
   if (msg.kind === "image" && signedUrl) {
     const aspect = msg.media_width && msg.media_height ? msg.media_width / msg.media_height : 1;
