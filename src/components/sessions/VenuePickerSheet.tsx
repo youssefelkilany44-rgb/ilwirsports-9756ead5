@@ -900,6 +900,7 @@ export function VenuePickerSheet({
 
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
