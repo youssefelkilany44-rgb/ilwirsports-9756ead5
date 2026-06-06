@@ -799,7 +799,13 @@ function DmPage() {
   );
 }
 
-function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; signedUrl?: string }) {
+function MessageBubble({
+  msg, mine, signedUrl, parent, tooltipOpen, onLongPress,
+}: {
+  msg: Msg; mine: boolean; signedUrl?: string;
+  parent?: Msg | null; tooltipOpen?: boolean; onLongPress?: () => void;
+}) {
+  const lp = useLongPress({ onLongPress: () => onLongPress?.() });
   if (msg.deleted_at) {
     return (
       <div className={cn("max-w-[78%] rounded-2xl px-3.5 py-2 text-[13px] italic shadow-sm bg-card text-mist", mine ? "rounded-br-md" : "rounded-bl-md")}>
@@ -808,11 +814,37 @@ function MessageBubble({ msg, mine, signedUrl }: { msg: Msg; mine: boolean; sign
     );
   }
   const base = cn(
-    "max-w-[78%] shadow-sm overflow-hidden",
+    "max-w-[78%] shadow-sm overflow-hidden relative select-none",
     mine ? "rounded-2xl rounded-br-md bg-emerald-core text-onyx" : "rounded-2xl rounded-bl-md bg-card text-pearl",
     msg.pending && "opacity-70",
     msg.failed && "border border-red-500/60",
   );
+
+  const tooltip = tooltipOpen ? (
+    <AnimatePresence>
+      <motion.span
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 4 }}
+        transition={{ duration: 0.15 }}
+        className={cn(
+          "pointer-events-none absolute -top-7 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border border-gold/20 bg-onyx/95 px-2.5 py-1 text-[10px] text-pearl shadow-lg",
+        )}
+      >
+        {formatDmFullTimestamp(msg.created_at)}
+      </motion.span>
+    </AnimatePresence>
+  ) : null;
+
+  const replyHeader = parent ? (
+    <div className={cn(
+      "mb-1 truncate border-l-2 px-2 py-1 text-[11px]",
+      mine ? "border-onyx/40 bg-onyx/10 text-onyx/80" : "border-emerald-core/60 bg-onyx/40 text-mist",
+    )}>
+      <span className="font-semibold mr-1">↳</span>
+      {parent.body ?? (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
+    </div>
+  ) : null;
 
   if (msg.kind === "image" && signedUrl) {
     const aspect = msg.media_width && msg.media_height ? msg.media_width / msg.media_height : 1;
