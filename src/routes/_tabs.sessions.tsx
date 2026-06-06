@@ -750,8 +750,11 @@ function SessionsPage() {
             sentinelRef={sentinelRef}
             isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
             hasNextPage={isMineTab ? false : !!hasNextPage}
-            serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+            serverFailed={!isMineTab && ((data?.pages ?? []).some((p: any) => p?.fallback === true) || nearbyIsError)}
+            serverError={!isMineTab && nearbyIsError ? (nearbyError instanceof Error ? nearbyError.message : String(nearbyError ?? "")) : null}
+            onRetry={!isMineTab ? () => { void refetchNearby(); } : undefined}
             emptyTab={isMineTab ? subTab : undefined}
+
           />
         </motion.div>
       </AnimatePresence>
