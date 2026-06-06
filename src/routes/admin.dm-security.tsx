@@ -97,7 +97,8 @@ function DmSecurityPage() {
   const [dmMediaLogs, setDmMediaLogs] = useState<DmMediaLog[]>([]);
   const [simPath, setSimPath] = useState("");
   const [simResults, setSimResults] = useState<SimResult[]>([]);
-  const lastSpikeIdRef = useRef<string | null>(null);
+  const lastAuthSpikeIdRef = useRef<string | null>(null);
+  const lastDmMediaSpikeIdRef = useRef<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -182,8 +183,8 @@ function DmSecurityPage() {
   useEffect(() => {
     if (!spike.active) return;
     const id = `${spike.bucket}`;
-    if (lastSpikeIdRef.current === id) return;
-    lastSpikeIdRef.current = id;
+    if (lastAuthSpikeIdRef.current === id) return;
+    lastAuthSpikeIdRef.current = id;
     const record: AlertRecord = {
       id: `${Date.now()}-${id}`,
       source: "auth_rls",
@@ -221,8 +222,8 @@ function DmSecurityPage() {
   useEffect(() => {
     if (!dmMediaSpike.active) return;
     const id = `dm-media-${dmMediaSpike.bucket}`;
-    if (lastSpikeIdRef.current === id) return;
-    lastSpikeIdRef.current = id;
+    if (lastDmMediaSpikeIdRef.current === id) return;
+    lastDmMediaSpikeIdRef.current = id;
     const record: AlertRecord = {
       id: `${Date.now()}-${id}`,
       source: "dm_media",
