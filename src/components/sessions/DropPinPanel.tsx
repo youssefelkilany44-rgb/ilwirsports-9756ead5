@@ -92,6 +92,7 @@ export function DropPinPanel({
   initialName = "",
   onClose,
   onConfirm,
+  embedded = false,
 }: DropPinPanelProps) {
   const addHost = useServerFn(addHostVenueFn);
   const search = useServerFn(searchVenuesFn);
