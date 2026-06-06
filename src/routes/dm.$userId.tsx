@@ -572,15 +572,21 @@ function DmPage() {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
               }
               const messagesById = new Map(messages.map(mm => [mm.id, mm]));
-              const q = searchQuery.trim().toLowerCase();
-              const visible = q
-                ? messages.filter(mm => (mm.body ?? "").toLowerCase().includes(q))
+              const q = debouncedQuery.trim().toLocaleLowerCase();
+              const allMatches = q
+                ? messages.filter(mm => (mm.body ?? "").toLocaleLowerCase().includes(q))
                 : messages;
-              if (q && visible.length === 0) {
+              if (q && allMatches.length === 0) {
                 return (
                   <p className="mt-8 text-center text-[12px] text-mist">No messages match "{searchQuery}".</p>
                 );
               }
+              // When searching, paginate from most recent backwards so the newest matches render first.
+              const totalMatches = allMatches.length;
+              const visible = q
+                ? allMatches.slice(Math.max(0, totalMatches - SEARCH_PAGE_SIZE * searchPage))
+                : allMatches;
+              const hasMore = q && visible.length < totalMatches;
               let lastDay = "";
               const nodes: React.ReactNode[] = [];
               for (const m of visible) {
