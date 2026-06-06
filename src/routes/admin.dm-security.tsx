@@ -338,6 +338,16 @@ function DmSecurityPage() {
           </div>
         )}
 
+        {dmMediaSpike.active && (
+          <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-[12px] text-red-100">
+            <p className="font-semibold">⚠ dm-media rejection spike</p>
+            <p className="mt-0.5 text-red-200/90">
+              {dmMediaSpike.recent} storage/RLS rejections in the last {cfg.recentWindowMin} min ({dmMediaSpike.recentPerMin.toFixed(1)}/min) —
+              {" "}{dmMediaSpike.ratio.toFixed(1)}× the {cfg.baseWindowMin}-min baseline.
+            </p>
+          </div>
+        )}
+
         {settingsOpen && (
           <section className="space-y-3 rounded-lg border border-gold/20 bg-card p-3 text-[12px]">
             <h2 className="flex items-center gap-2 text-pearl"><Settings2 className="h-3.5 w-3.5" /> Alert thresholds</h2>
@@ -382,7 +392,7 @@ function DmSecurityPage() {
                 )}>
                   <div className="min-w-0 flex-1">
                     <p className={cn("font-semibold", a.ackAt ? "text-mist" : "text-pearl")}>
-                      {a.recent} failures · {a.ratio.toFixed(1)}× baseline
+                      {a.source === "dm_media" ? "dm-media" : "auth/RLS"} · {a.recent} failures · {a.ratio.toFixed(1)}× baseline
                     </p>
                     <p className="text-[10px] text-mist">
                       {new Date(a.detectedAt).toLocaleString()} · threshold ≥{a.threshold} & ≥{a.multiplier}× ·
@@ -412,8 +422,11 @@ function DmSecurityPage() {
             {dmMediaLogs.length === 0 && <li className="text-mist">No dm-media storage/RLS rejections logged.</li>}
             {dmMediaLogs.slice(0, 8).map((row) => (
               <li key={row.id} className="rounded-md border border-red-500/30 bg-red-500/5 px-2 py-1.5">
-                <p className="font-mono text-[10px] text-red-200">{String(row.context?.rule ?? "unknown_rule")} · {String(row.context?.operation ?? "op")}</p>
-                <p className="truncate text-mist">user {String(row.context?.userId ?? row.user_id ?? "—")} · {String(row.context?.path ?? "—")}</p>
+                <p className="font-mono text-[10px] text-red-200">
+                  rule {contextValue(row, "rule", "unknown_rule")} · policy {contextValue(row, "policy", contextValue(row, "failingPolicy", "storage_rls"))} · {contextValue(row, "operation", "op")}
+                </p>
+                <p className="truncate text-mist">user {contextValue(row, "userId", row.user_id ?? "—")} · path {contextValue(row, "path")}</p>
+                <p className="font-mono text-[10px] text-mist">request {contextValue(row, "requestId", contextValue(row, "request_id"))}</p>
                 <p className="text-[10px] text-mist">{new Date(row.last_seen_at).toLocaleString()} · {row.occurrences}× · {row.message}</p>
               </li>
             ))}
@@ -426,7 +439,7 @@ function DmSecurityPage() {
             <input value={simPath} onChange={(e) => setSimPath(e.target.value)} placeholder="{threadId}/{senderId}/{fileName}" className="flex-1 rounded-md border border-gold/20 bg-onyx px-2 py-1.5 font-mono text-[11px] text-pearl placeholder:text-mist/60 focus:outline-none" />
             <button onClick={() => void runSimulation()} className="rounded-full border border-emerald-core/60 bg-emerald-core/15 px-3 py-1 text-pearl">Run</button>
           </div>
-          {simResults.length > 0 && <ul className="grid gap-1 md:grid-cols-2">{simResults.map((r) => <li key={`${r.role}-${r.operation}`} className={cn("rounded-md border px-2 py-1.5", r.allowed ? "border-emerald-core/40 bg-emerald-core/10" : "border-red-500/40 bg-red-500/5")}><span className="font-semibold">{r.role} {r.operation}: {r.allowed ? "PASS" : "BLOCK"}</span><br /><span className="text-mist">{r.rule} — {r.reason}</span></li>)}</ul>}
+          {simResults.length > 0 && <ul className="grid gap-1 md:grid-cols-2">{simResults.map((r) => <li key={`${r.role}-${r.operation}`} className={cn("rounded-md border px-2 py-1.5", r.outcome === "pass" ? "border-emerald-core/40 bg-emerald-core/10" : "border-red-500/40 bg-red-500/5")}><span className="font-semibold">{r.role} {r.operation}: {r.allowed ? "ALLOW" : "BLOCK"} · expected {r.expectedAllowed ? "ALLOW" : "BLOCK"} · {r.outcome.toUpperCase()}</span><br /><span className="text-mist">{r.rule} — {r.reason}</span></li>)}</ul>}
         </section>
 
         <div className="flex flex-wrap gap-2">
