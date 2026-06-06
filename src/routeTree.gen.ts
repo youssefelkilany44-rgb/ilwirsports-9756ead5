@@ -125,6 +125,7 @@ import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
 import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-domains'
+import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
@@ -806,6 +807,11 @@ const AdminEmailDomainsRoute = AdminEmailDomainsRouteImport.update({
   path: '/email-domains',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminDmSecurityRoute = AdminDmSecurityRouteImport.update({
+  id: '/dm-security',
+  path: '/dm-security',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
   id: '/diagnostics',
   path: '/diagnostics',
@@ -1349,6 +1355,7 @@ export interface FileRoutesByFullPath {
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
+  '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
@@ -1554,6 +1561,7 @@ export interface FileRoutesByTo {
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
+  '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
@@ -1763,6 +1771,7 @@ export interface FileRoutesById {
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
+  '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
   '/admin/errors': typeof AdminErrorsRoute
@@ -1974,6 +1983,7 @@ export interface FileRouteTypes {
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
+    | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
     | '/admin/errors'
@@ -2179,6 +2189,7 @@ export interface FileRouteTypes {
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
+    | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
     | '/admin/errors'
@@ -2387,6 +2398,7 @@ export interface FileRouteTypes {
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
+    | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
     | '/admin/errors'
@@ -3456,6 +3468,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEmailDomainsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/dm-security': {
+      id: '/admin/dm-security'
+      path: '/dm-security'
+      fullPath: '/admin/dm-security'
+      preLoaderRoute: typeof AdminDmSecurityRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/diagnostics': {
       id: '/admin/diagnostics'
       path: '/diagnostics'
@@ -4207,6 +4226,7 @@ interface AdminRouteChildren {
   AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
+  AdminDmSecurityRoute: typeof AdminDmSecurityRoute
   AdminEmailDomainsRoute: typeof AdminEmailDomainsRoute
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
@@ -4258,6 +4278,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminControlCenterRoute: AdminControlCenterRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
+  AdminDmSecurityRoute: AdminDmSecurityRoute,
   AdminEmailDomainsRoute: AdminEmailDomainsRoute,
   AdminEmailHealthRoute: AdminEmailHealthRoute,
   AdminErrorsRoute: AdminErrorsRoute,
