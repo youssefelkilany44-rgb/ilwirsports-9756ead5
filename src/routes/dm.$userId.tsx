@@ -117,10 +117,7 @@ function DmPage() {
       const msgIds = new Set(loaded.map(m => m.id));
       setReactions(((reactRes.data ?? []) as Reaction[]).filter(r => msgIds.has(r.message_id)));
 
-      void supabase.from("dm_reads").upsert(
-        { thread_id: tIdStr, user_id: uid, last_read_at: new Date().toISOString() },
-        { onConflict: "thread_id,user_id" },
-      );
+      void markMessageAsSeen(tIdStr, uid);
       setLoading(false);
 
       // Realtime: messages, reactions, presence, typing
