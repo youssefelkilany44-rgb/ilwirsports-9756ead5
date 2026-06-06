@@ -30,6 +30,12 @@ const SURFACES = [
 ] as const;
 type Surface = (typeof SURFACES)[number];
 
+type MotivationFallbackCode =
+  | "AUTH_CONTEXT_MISSING"
+  | "AUTH_CLAIMS_INVALID"
+  | "SERVER_CONFIG_MISSING"
+  | "SERVICE_FAILED";
+
 const REWARDS = [
   { level: 3, percent: 5, label: "Rising Discount" },
   { level: 6, percent: 10, label: "ILWIR+ Welcome" },
@@ -103,6 +109,99 @@ function fallbackLine(surface: Surface, level: number, tier: string): string {
   if (surface === "rewards" && next) return `Lv ${next.level} unlocks ${next.percent}% off ${next.label}. Close the gap.`;
   if (surface === "profile") return `${tier} tier · Lv ${level}. The next chapter is yours to write.`;
   return `Stay ready, ${tier}. The ecosystem is leveling up around you.`;
+}
+
+const MOTIVATION_ALERT_WINDOW_MS = 5 * 60 * 1000;
+const MOTIVATION_ALERT_THRESHOLD = 3;
+let motivationRuntimeIssues: number[] = [];
+let lastMotivationAlertBucket = "";
+
+function requestMeta() {
+  const request = getRequest();
+  const url = request?.url ? new URL(request.url) : null;
+  const requestId =
+    request?.headers?.get("x-request-id") ??
+    request?.headers?.get("cf-ray") ??
+    crypto.randomUUID();
+
+  return {
+    request,
+    meta: {
+      requestId,
+      method: request?.method ?? "UNKNOWN",
+      path: url?.pathname ?? "unknown",
+      hasAuthHeader: !!request?.headers?.get("authorization"),
+      userAgent: request?.headers?.get("user-agent")?.slice(0, 120) ?? null,
+    },
+  };
+}
+
+function structuredLog(
+  level: "info" | "warn" | "error",
+  event: string,
+  detail: Record<string, unknown>,
+) {
+  const payload = { event, surface: "personal-motivation", ...detail };
+  console[level](`[personal-motivation] ${event}`, JSON.stringify(payload));
+}
+
+async function recordMotivationRuntimeIssue(
+  reason: string,
+  detail: Record<string, unknown>,
+) {
+  const now = Date.now();
+  motivationRuntimeIssues = motivationRuntimeIssues.filter((t) => now - t < MOTIVATION_ALERT_WINDOW_MS);
+  motivationRuntimeIssues.push(now);
+
+  structuredLog("warn", "runtime_issue", {
+    reason,
+    windowMs: MOTIVATION_ALERT_WINDOW_MS,
+    count: motivationRuntimeIssues.length,
+    ...detail,
+  });
+
+  if (motivationRuntimeIssues.length < MOTIVATION_ALERT_THRESHOLD) return;
+  const bucket = `${Math.floor(now / MOTIVATION_ALERT_WINDOW_MS)}:${reason}`;
+  if (bucket === lastMotivationAlertBucket) return;
+  lastMotivationAlertBucket = bucket;
+
+  const alert = {
+    type: "personal_motivation.runtime_spike",
+    reason,
+    count: motivationRuntimeIssues.length,
+    threshold: MOTIVATION_ALERT_THRESHOLD,
+    windowMs: MOTIVATION_ALERT_WINDOW_MS,
+    sample: detail,
+  };
+  console.warn("[personal-motivation-alert] runtime spike", JSON.stringify(alert));
+
+  const webhookUrl = process.env.PERSONAL_MOTIVATION_ALERT_WEBHOOK_URL;
+  if (!webhookUrl || !/^https:\/\//i.test(webhookUrl)) return;
+  try {
+    await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(alert),
+    });
+  } catch (error) {
+    structuredLog("warn", "alert_webhook_failed", {
+      reason,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+function safeFallback(surface: Surface, code: MotivationFallbackCode, message: string) {
+  return {
+    message: fallbackLine(surface, 1, "Rookie"),
+    source: "fallback" as const,
+    fallback: true as const,
+    error: { code, message },
+    level: 1,
+    tier: "Rookie",
+    xp: 0,
+    next: REWARDS[0],
+  };
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
