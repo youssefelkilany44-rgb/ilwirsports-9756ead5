@@ -73,6 +73,13 @@ function DmPage() {
   const [pickerForMsg, setPickerForMsg] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordMs, setRecordMs] = useState(0);
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tooltipMsgId, setTooltipMsgId] = useState<string | null>(null);
+  const [soundMuted, setSoundMutedState] = useState<boolean>(() => isDmSoundMuted());
+  const lastSeenAtRef = useRef<string>("");
   const peerReadAt = useMessageReceipts(threadId, otherId);
   const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
   useDmReadsQueueFlusher();
