@@ -212,6 +212,7 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
     const surface = data.surface as Surface;
     const { request, meta } = requestMeta();
     const baseMeta = { ...meta, motivationSurface: surface };
+    let activeUserId: string | null = null;
 
     try {
       const SUPABASE_URL = process.env.SUPABASE_URL;
@@ -243,6 +244,7 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
         });
         return safeFallback(surface, "AUTH_CLAIMS_INVALID", "Your session needs a quick refresh.");
       }
+      activeUserId = userId;
 
     // Pull user context in parallel. All queries are tolerant — missing
     // tables/rows just collapse to neutral defaults.
@@ -359,5 +361,13 @@ End with a period.`;
       surface, source: "fallback", reason: errorReason ?? "unknown",
       level, tier, xp, latency_ms: latencyMs, http_status: httpStatus,
     });
-    return { message: fallbackLine(surface, level, tier), source: "fallback" as const, level, tier, xp, next };
+    return { message: fallbackLine(surface, level, tier), source: "fallback" as const, fallback: true as const, level, tier, xp, next };
+    } catch (error) {
+      await recordMotivationRuntimeIssue("service_failed", {
+        ...baseMeta,
+        userId: activeUserId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return safeFallback(surface, "SERVICE_FAILED", "Personal motivation is in recovery mode.");
+    }
   });
