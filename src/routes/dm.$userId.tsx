@@ -18,6 +18,9 @@ import {
 import { useLongPress } from "@/hooks/use-long-press";
 import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
 import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+
+const SEARCH_PAGE_SIZE = 50;
 
 export const Route = createFileRoute("/dm/$userId")({
   beforeLoad: async () => {
@@ -76,9 +79,15 @@ function DmPage() {
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(searchQuery, 200);
+  const [searchPage, setSearchPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tooltipMsgId, setTooltipMsgId] = useState<string | null>(null);
   const [soundMuted, setSoundMutedState] = useState<boolean>(() => isDmSoundMuted());
+  // Reset pagination whenever the debounced query changes.
+  useEffect(() => { setSearchPage(1); }, [debouncedQuery]);
+  // Re-read per-user mute pref once we know the signed-in user.
+  useEffect(() => { if (meId) setSoundMutedState(isDmSoundMuted(meId)); }, []);
   const lastSeenAtRef = useRef<string>("");
   const peerReadAt = useMessageReceipts(threadId, otherId);
   const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
@@ -106,7 +115,7 @@ function DmPage() {
     if (!latestOwn) return;
     if (peerReadAt >= latestOwn && lastSeenAtRef.current < latestOwn) {
       lastSeenAtRef.current = latestOwn;
-      playPop();
+      playPop(meId);
     }
   }, [peerReadAt, messages, meId]);
 
@@ -309,7 +318,7 @@ function DmPage() {
   function toggleSound() {
     const next = !soundMuted;
     setSoundMutedState(next);
-    setDmSoundMuted(next);
+    setDmSoundMuted(next, meId);
   }
 
   // -------- Upload + send media --------
