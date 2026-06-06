@@ -723,3 +723,39 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
     </div>
   );
 }
+
+function ReadReceipt({ status, reducedMotion }: { status: "sending" | "failed" | "sent" | "seen"; reducedMotion: boolean }) {
+  if (status === "sending") {
+    return (
+      <span className="mt-0.5 inline-flex items-center gap-1 self-end px-1 text-[10px] text-mist">
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Sending
+      </span>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <span className="mt-0.5 inline-flex items-center gap-1 self-end px-1 text-[10px] font-semibold text-red-400">
+        Not delivered
+      </span>
+    );
+  }
+  if (status === "seen") {
+    return (
+      <motion.span
+        key="seen"
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.7 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] font-semibold text-emerald-glow"
+        aria-label="Seen"
+      >
+        <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+      </motion.span>
+    );
+  }
+  return (
+    <span className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] text-mist" aria-label="Sent">
+      <Check className="h-3 w-3" aria-hidden="true" />
+    </span>
+  );
+}
