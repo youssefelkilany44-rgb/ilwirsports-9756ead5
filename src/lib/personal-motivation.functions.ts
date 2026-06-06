@@ -109,7 +109,7 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
   .inputValidator((d: { surface: unknown }) =>
     z.object({ surface: z.enum(SURFACES) }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data }) => {
     const surface = data.surface as Surface;
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
