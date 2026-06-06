@@ -118,6 +118,46 @@ const MOTIVATION_ALERT_THRESHOLD = 3;
 let motivationRuntimeIssues: number[] = [];
 let lastMotivationAlertBucket = "";
 
+type MotivationIssueRecord = {
+  at: string;
+  reason: string;
+  requestId: string | null;
+  sessionId: string | null;
+  userId: string | null;
+  path: string | null;
+  method: string | null;
+  userAgent: string | null;
+  surface: string | null;
+  message: string | null;
+};
+const MOTIVATION_ISSUE_BUFFER_MAX = 100;
+const motivationIssueBuffer: MotivationIssueRecord[] = [];
+
+export function __resetPersonalMotivationRuntimeStateForTests() {
+  motivationRuntimeIssues = [];
+  lastMotivationAlertBucket = "";
+  motivationIssueBuffer.length = 0;
+}
+
+function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
+  const rec: MotivationIssueRecord = {
+    at: new Date().toISOString(),
+    reason,
+    requestId: (detail.requestId as string) ?? null,
+    sessionId: (detail.sessionId as string) ?? null,
+    userId: (detail.userId as string) ?? null,
+    path: (detail.path as string) ?? null,
+    method: (detail.method as string) ?? null,
+    userAgent: (detail.userAgent as string) ?? null,
+    surface: (detail.motivationSurface as string) ?? null,
+    message: (detail.message as string) ?? null,
+  };
+  motivationIssueBuffer.unshift(rec);
+  if (motivationIssueBuffer.length > MOTIVATION_ISSUE_BUFFER_MAX) {
+    motivationIssueBuffer.length = MOTIVATION_ISSUE_BUFFER_MAX;
+  }
+}
+
 function requestMeta() {
   let request: Request | undefined;
   try {
