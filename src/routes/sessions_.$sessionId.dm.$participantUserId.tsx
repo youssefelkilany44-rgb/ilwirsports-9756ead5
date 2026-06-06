@@ -435,16 +435,26 @@ function DmThreadPage() {
                           <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
                             {formatTime(m.created_at)}
                             {showSeen && (
-                              <span className="ml-1.5 font-semibold text-emerald-glow">
-                                · Seen
-                              </span>
+                              <motion.span
+                                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ duration: 0.25, ease: "easeOut" }}
+                                className="ml-1.5 inline-flex items-center gap-0.5 font-semibold text-emerald-glow"
+                              >
+                                · <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+                              </motion.span>
                             )}
                           </span>
                         )}
                         {!showTime && showSeen && (
-                          <span className="mt-0.5 px-1 text-[10px] font-semibold text-emerald-glow">
-                            Seen
-                          </span>
+                          <motion.span
+                            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: 0.25, ease: "easeOut" }}
+                            className="mt-0.5 inline-flex items-center gap-0.5 px-1 text-[10px] font-semibold text-emerald-glow"
+                          >
+                            <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+                          </motion.span>
                         )}
                       </li>
                     </div>
