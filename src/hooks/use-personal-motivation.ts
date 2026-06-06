@@ -18,6 +18,22 @@ export interface MotivationError {
   message: string;
 }
 
+type MotivationServerError = {
+  code?: string;
+  message?: string;
+};
+
+function errorFromFallback(error: MotivationServerError | undefined): MotivationError | null {
+  if (!error) return null;
+  const code = error.code ?? "UNKNOWN";
+  const isAuth = code === "AUTH_CONTEXT_MISSING" || code === "AUTH_CLAIMS_INVALID";
+  return {
+    kind: isAuth ? "unauthorized" : "network",
+    status: isAuth ? 401 : null,
+    message: error.message ?? (isAuth ? "Session is not ready" : "Personal motivation is temporarily unavailable"),
+  };
+}
+
 /**
  * Best-effort: pull a status code out of whatever the serverFn rejected with.
  * TanStack server functions throw a `Response` for HTTP errors (the
@@ -141,6 +157,8 @@ export function usePersonalMotivation(surface: MotivationSurface) {
 
   return {
     ...query,
-    motivationError: query.data == null ? lastErrorRef.current : null,
+    motivationError:
+      errorFromFallback((query.data as { error?: MotivationServerError } | null | undefined)?.error) ??
+      (query.data == null ? lastErrorRef.current : null),
   };
 }

@@ -37,6 +37,7 @@ export function PersonalMotivation({
   const level = data?.level ?? 1;
   const next = data?.next;
   const isUnauthorized = motivationError?.kind === "unauthorized";
+  const isDegraded = !!motivationError && !isUnauthorized;
   const showSkeleton = !mounted || isLoading || (!data && isFetching && !isUnauthorized);
 
   const handleReroll = (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -171,6 +172,18 @@ export function PersonalMotivation({
               <div aria-hidden className="mt-2 h-3 w-[88%] animate-pulse rounded-full bg-pearl/15" />
               <div aria-hidden className="mt-1.5 h-2 w-[55%] animate-pulse rounded-full bg-pearl/10" />
             </>
+          ) : isDegraded ? (
+            <div role="alert" aria-live="polite" data-testid="personal-motivation-fallback">
+              <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
+                For you · recovery mode
+              </p>
+              <p className="mt-0.5 truncate text-[12.5px] leading-snug text-pearl">
+                {message ?? "Your motivation line is reconnecting."}
+              </p>
+              <p className="mt-0.5 truncate text-[10px] text-mist">
+                {motivationError.message}
+              </p>
+            </div>
           ) : (
             <>
               <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
