@@ -117,7 +117,12 @@ let motivationRuntimeIssues: number[] = [];
 let lastMotivationAlertBucket = "";
 
 function requestMeta() {
-  const request = getRequest();
+  let request: Request | undefined;
+  try {
+    request = getRequest();
+  } catch {
+    request = undefined;
+  }
   const url = request?.url ? new URL(request.url) : null;
   const requestId =
     request?.headers?.get("x-request-id") ??
