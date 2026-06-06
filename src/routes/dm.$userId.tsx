@@ -20,6 +20,10 @@ import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
 import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { filterMessagesByQuery, paginateMatchesFromEnd } from "@/lib/dm-search";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { reportDmMediaFailure } from "@/lib/dm-media-logging";
+import { createSignedReadUrl } from "@/lib/storage.functions";
+import { useMediaUpload } from "@/hooks/use-media-upload";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -30,8 +34,27 @@ export const Route = createFileRoute("/dm/$userId")({
     if (!data.session) throw redirect({ to: "/login" });
   },
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
-  component: DmPage,
+  component: DmRouteComponent,
 });
+
+function DmRouteComponent() {
+  return (
+    <ReportingErrorBoundary
+      source="dm-chat-tab"
+      fallback={({ error, reset }) => (
+        <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
+          <div className="max-w-sm space-y-3">
+            <p className="font-semibold">Chat didn’t load safely.</p>
+            <p className="text-sm text-mist">{error.message}</p>
+            <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
+          </div>
+        </div>
+      )}
+    >
+      <DmPage />
+    </ReportingErrorBoundary>
+  );
+}
 
 type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null };
 type Msg = {
