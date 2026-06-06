@@ -274,20 +274,42 @@ function DmPage() {
     setSending(true);
     sendTyping(false);
     const tempId = `temp-${crypto.randomUUID()}`;
+    const replyId = replyTo?.id ?? null;
     const optimistic: Msg = {
       id: tempId, thread_id: threadId, sender_id: meId, body,
       media_url: null, media_mime: null, media_duration_ms: null, media_width: null, media_height: null,
-      kind: "text", created_at: new Date().toISOString(), deleted_at: null, pending: true,
+      kind: "text", created_at: new Date().toISOString(), deleted_at: null, reply_to_id: replyId, pending: true,
     };
     setMessages(prev => [...prev, optimistic]);
     setText("");
+    setReplyTo(null);
     const { error: insErr } = await supabase.from("dm_messages")
-      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text" });
+      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text", reply_to_id: replyId });
     setSending(false);
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
     }
+  }
+
+  // -------- Clear chat (delete own messages, hide rest locally) --------
+  async function clearChat() {
+    if (!meId || !threadId) return;
+    if (!window.confirm("Clear this conversation? Your own messages will be permanently deleted.")) return;
+    setMenuOpen(false);
+    const ownIds = messages.filter(m => m.sender_id === meId && !m.pending).map(m => m.id);
+    setMessages([]);
+    if (ownIds.length) {
+      const { error } = await supabase.from("dm_messages").delete().in("id", ownIds);
+      if (error) toast.error(error.message);
+    }
+    toast.success("Chat cleared");
+  }
+
+  function toggleSound() {
+    const next = !soundMuted;
+    setSoundMutedState(next);
+    setDmSoundMuted(next);
   }
 
   // -------- Upload + send media --------
