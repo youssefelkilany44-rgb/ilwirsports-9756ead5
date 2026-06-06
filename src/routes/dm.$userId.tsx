@@ -849,7 +849,9 @@ function MessageBubble({
   if (msg.kind === "image" && signedUrl) {
     const aspect = msg.media_width && msg.media_height ? msg.media_width / msg.media_height : 1;
     return (
-      <div className={cn(base, "p-1")} style={{ width: 240 }}>
+      <div className={cn(base, "p-1")} style={{ width: 240 }} {...lp}>
+        {tooltip}
+        {replyHeader}
         <img
           src={signedUrl}
           alt="Photo"
@@ -864,7 +866,9 @@ function MessageBubble({
 
   if (msg.kind === "audio" && signedUrl) {
     return (
-      <div className={cn(base, "px-2 py-2")}>
+      <div className={cn(base, "px-2 py-2")} {...lp}>
+        {tooltip}
+        {replyHeader}
         <VoicePlayer src={signedUrl} durationMs={msg.media_duration_ms ?? 0} mine={mine} />
         {msg.failed && <p className="mt-1 text-[10px] uppercase tracking-wider">Failed</p>}
       </div>
@@ -874,14 +878,17 @@ function MessageBubble({
   // Loading/pending media
   if ((msg.kind === "image" || msg.kind === "audio") && !signedUrl) {
     return (
-      <div className={cn(base, "px-3.5 py-2 text-[13px] flex items-center gap-2")}>
+      <div className={cn(base, "px-3.5 py-2 text-[13px] flex items-center gap-2")} {...lp}>
+        {tooltip}
         <Loader2 className="h-4 w-4 animate-spin" /> Loading…
       </div>
     );
   }
 
   return (
-    <div className={cn(base, "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words")}>
+    <div className={cn(base, "px-3.5 py-2 text-[14px] leading-relaxed whitespace-pre-wrap break-words")} {...lp}>
+      {tooltip}
+      {replyHeader}
       {msg.body}
       {msg.failed && <p className="mt-1 text-[10px] uppercase tracking-wider">Failed</p>}
     </div>
