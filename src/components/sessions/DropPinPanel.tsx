@@ -556,8 +556,9 @@ export function DropPinPanel({
       aria-modal="true"
       aria-label="Drop a pin"
       data-testid="venue-pin-overlay"
-      className={`fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode}`}
+      className={`fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`}
     >
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <style>{`
         .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
@@ -754,7 +755,7 @@ export function DropPinPanel({
         </section>
       )}
 
-      <div className="flex-1 min-h-0 relative">
+      <div className="relative mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px] rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]">
         {!mapReady && !mapFailed && (
           <div
             className="absolute inset-0 z-[5] grid place-items-center bg-background/80"
@@ -879,6 +880,7 @@ export function DropPinPanel({
             </div>
           </div>
         )}
+      </div>
       </div>
 
       <div
