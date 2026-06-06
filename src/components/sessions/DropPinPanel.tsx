@@ -764,7 +764,7 @@ export function DropPinPanel({
         </section>
       )}
 
-      <div className="relative mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px] rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]">
+      <div className={`relative ${embedded ? "mx-0 my-3 h-[240px] min-h-[220px] max-h-[260px]" : "mx-4 my-3 h-[42vh] min-h-[280px] max-h-[420px]"} rounded-3xl overflow-hidden border border-white/10 shadow-[0_14px_36px_-14px_rgba(0,0,0,0.75)]`}>
         {!mapReady && !mapFailed && (
           <div
             className="absolute inset-0 z-[5] grid place-items-center bg-background/80"
