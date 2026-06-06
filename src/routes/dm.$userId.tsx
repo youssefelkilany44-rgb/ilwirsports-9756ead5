@@ -441,7 +441,17 @@ function DmPage() {
                 Say salaam — this is the start of your conversation with {otherName}.
               </p>
             )}
-            {messages.map((m) => {
+            {(() => {
+              const peerReadMs = peerReadAt ? new Date(peerReadAt).getTime() : 0;
+              let lastOwnId: string | null = null;
+              for (const mm of messages) {
+                if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
+              }
+              return messages.map((m) => {
+              const mine = m.sender_id === meId;
+              const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+              const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
+              const showReceipt = mine && m.id === lastOwnId;
               const mine = m.sender_id === meId;
               const mReacts = reactionsByMsg.get(m.id) ?? [];
               const grouped = new Map<string, { count: number; mine: boolean }>();
