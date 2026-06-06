@@ -562,89 +562,140 @@ function DmPage() {
               for (const mm of messages) {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
               }
-              return messages.map((m) => {
-              const mine = m.sender_id === meId;
-              const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
-              const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
-              const showReceipt = mine && m.id === lastOwnId;
-              
-              const mReacts = reactionsByMsg.get(m.id) ?? [];
-              const grouped = new Map<string, { count: number; mine: boolean }>();
-              for (const r of mReacts) {
-                const cur = grouped.get(r.emoji) ?? { count: 0, mine: false };
-                cur.count += 1;
-                if (r.user_id === meId) cur.mine = true;
-                grouped.set(r.emoji, cur);
+              const messagesById = new Map(messages.map(mm => [mm.id, mm]));
+              const q = searchQuery.trim().toLowerCase();
+              const visible = q
+                ? messages.filter(mm => (mm.body ?? "").toLowerCase().includes(q))
+                : messages;
+              if (q && visible.length === 0) {
+                return (
+                  <p className="mt-8 text-center text-[12px] text-mist">No messages match "{searchQuery}".</p>
+                );
               }
-              return (
-                <div
-                  key={m.id}
-                  ref={(el) => {
-                    if (!mine && !m.pending && !m.failed) registerSeen(el, m);
-                  }}
-                  className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
-                >
+              let lastDay = "";
+              const nodes: React.ReactNode[] = [];
+              for (const m of visible) {
+                const day = dmDayKey(m.created_at);
+                if (day !== lastDay) {
+                  lastDay = day;
+                  nodes.push(
+                    <div key={`day-${day}`} className="sticky top-0 z-[1] my-2 flex justify-center">
+                      <span className="rounded-full border border-gold/15 bg-onyx/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-sm">
+                        {formatDmDateHeader(m.created_at)}
+                      </span>
+                    </div>,
+                  );
+                }
+                const mine = m.sender_id === meId;
+                const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+                const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
+                const showReceipt = mine && m.id === lastOwnId;
+                const parent = m.reply_to_id ? messagesById.get(m.reply_to_id) ?? null : null;
 
-                  <div className="relative flex items-center gap-1.5">
-                    {mine && (
-                      <button
-                        type="button"
-                        onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
-                        className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
-                        aria-label="React"
-                      >
-                        <Smile className="h-4 w-4" />
-                      </button>
-                    )}
-                    <MessageBubble msg={m} mine={mine} signedUrl={signedUrls[m.id]} />
-                    {!mine && (
-                      <button
-                        type="button"
-                        onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
-                        className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
-                        aria-label="React"
-                      >
-                        <Smile className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                  {pickerForMsg === m.id && (
-                    <div className={cn("mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg", mine ? "self-end" : "self-start")}>
-                      {QUICK_EMOJIS.map(e => (
-                        <button key={e} onClick={() => toggleReaction(m.id, e)} className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition">
-                          {e}
-                        </button>
-                      ))}
-                      <button onClick={() => setPickerForMsg(null)} className="text-mist px-1.5" aria-label="Close">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                const mReacts = reactionsByMsg.get(m.id) ?? [];
+                const grouped = new Map<string, { count: number; mine: boolean }>();
+                for (const r of mReacts) {
+                  const cur = grouped.get(r.emoji) ?? { count: 0, mine: false };
+                  cur.count += 1;
+                  if (r.user_id === meId) cur.mine = true;
+                  grouped.set(r.emoji, cur);
+                }
+                nodes.push(
+                  <div
+                    key={m.id}
+                    ref={(el) => {
+                      if (!mine && !m.pending && !m.failed) registerSeen(el, m);
+                    }}
+                    className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
+                  >
+                    <div className="relative flex items-center gap-1.5">
+                      {mine && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTo(m)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="Reply"
+                          >
+                            <Reply className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="React"
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                      <MessageBubble
+                        msg={m}
+                        mine={mine}
+                        signedUrl={signedUrls[m.id]}
+                        parent={parent}
+                        tooltipOpen={tooltipMsgId === m.id}
+                        onLongPress={() => setTooltipMsgId(tooltipMsgId === m.id ? null : m.id)}
+                      />
+                      {!mine && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setPickerForMsg(pickerForMsg === m.id ? null : m.id)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="React"
+                          >
+                            <Smile className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReplyTo(m)}
+                            className="opacity-0 transition group-hover:opacity-100 h-7 w-7 inline-flex items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+                            aria-label="Reply"
+                          >
+                            <Reply className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
-                  )}
-                  {grouped.size > 0 && (
-                    <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "self-end" : "self-start")}>
-                      {Array.from(grouped.entries()).map(([emoji, info]) => (
-                        <button
-                          key={emoji}
-                          onClick={() => toggleReaction(m.id, emoji)}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition active:scale-95",
-                            info.mine
-                              ? "border-emerald-core/60 bg-emerald-core/15 text-pearl"
-                              : "border-gold/20 bg-card text-mist hover:text-pearl",
-                          )}
-                        >
-                          <span>{emoji}</span>
-                          <span className="tabular-nums">{info.count}</span>
+                    {pickerForMsg === m.id && (
+                      <div className={cn("mt-1 flex gap-1 rounded-full border border-gold/20 bg-card px-2 py-1 shadow-lg", mine ? "self-end" : "self-start")}>
+                        {QUICK_EMOJIS.map(e => (
+                          <button key={e} onClick={() => toggleReaction(m.id, e)} className="text-base leading-none px-1.5 py-0.5 rounded-full hover:bg-onyx/60 active:scale-95 transition">
+                            {e}
+                          </button>
+                        ))}
+                        <button onClick={() => setPickerForMsg(null)} className="text-mist px-1.5" aria-label="Close">
+                          <X className="h-3.5 w-3.5" />
                         </button>
-                      ))}
-                    </div>
-                  )}
-                  {showReceipt && (
-                    <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
-                  )}
-                </div>
-              );
-            });
+                      </div>
+                    )}
+                    {grouped.size > 0 && (
+                      <div className={cn("mt-1 flex flex-wrap gap-1", mine ? "self-end" : "self-start")}>
+                        {Array.from(grouped.entries()).map(([emoji, info]) => (
+                          <button
+                            key={emoji}
+                            onClick={() => toggleReaction(m.id, emoji)}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition active:scale-95",
+                              info.mine
+                                ? "border-emerald-core/60 bg-emerald-core/15 text-pearl"
+                                : "border-gold/20 bg-card text-mist hover:text-pearl",
+                            )}
+                          >
+                            <span>{emoji}</span>
+                            <span className="tabular-nums">{info.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {showReceipt && (
+                      <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
+                    )}
+                  </div>,
+                );
+              }
+              return nodes;
             })()}
             {otherTyping && (
               <div className="flex items-center gap-1.5 pl-1 text-[11px] text-mist">
