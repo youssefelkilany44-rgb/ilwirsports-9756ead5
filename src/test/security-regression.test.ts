@@ -1,0 +1,69 @@
+/**
+ * Security regression — guards against re-introducing known-bad patterns
+ * across the migration history. Runs without a live DB. Pair with the
+ * existing rls-regression.test.ts.
+ */
+import { describe, it, expect, beforeAll } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+
+let allSql = "";
+
+beforeAll(() => {
+  const dir = path.join(process.cwd(), "supabase", "migrations");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  allSql = files.map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n\n");
+});
+
+describe("security regression", () => {
+  it("pwa_user_install has no permissive USING(true)/CHECK(true) policy", () => {
+    // Look for the most recent CREATE POLICY blocks on pwa_user_install
+    const created = [
+      ...allSql.matchAll(/CREATE\s+POLICY[^;]*ON\s+public\.pwa_user_install[^;]*;/gi),
+    ].map((m) => m[0]);
+    for (const p of created) {
+      // Self-scoped policies must reference auth.uid()
+      expect(p).toMatch(/auth\.uid\(\)|service_role/i);
+      // No blanket truth
+      if (/FOR\s+(INSERT|UPDATE|DELETE|ALL)/i.test(p)) {
+        expect(p).not.toMatch(/WITH\s+CHECK\s*\(\s*true\s*\)/i);
+      }
+    }
+  });
+
+  it("sessions.qr_token column SELECT is revoked from anon/authenticated", () => {
+    expect(allSql).toMatch(
+      /REVOKE[\s\S]*SELECT\s*\(\s*qr_token\s*\)[\s\S]*ON\s+public\.sessions[\s\S]*FROM[\s\S]*(anon|authenticated)/i,
+    );
+  });
+
+  it("internal pgmq queue helpers are not EXECUTE-able by anon/authenticated", () => {
+    const fns = ["move_to_dlq", "enqueue_email", "read_email_batch", "delete_email"];
+    for (const fn of fns) {
+      const re = new RegExp(
+        `REVOKE[\\s\\S]*EXECUTE[\\s\\S]*ON\\s+FUNCTION[\\s\\S]*${fn}[\\s\\S]*FROM[\\s\\S]*(PUBLIC|anon|authenticated)`,
+        "i",
+      );
+      expect(allSql, `expected REVOKE EXECUTE on ${fn}`).toMatch(re);
+    }
+  });
+
+  it("no migration grants broad TO anon writes on sensitive tables", () => {
+    const sensitive = [
+      "user_roles",
+      "profiles_private",
+      "admin_audit_log",
+      "auth_event_log",
+      "payment_audit_logs",
+      "fcm_tokens",
+      "push_subscriptions",
+    ];
+    for (const t of sensitive) {
+      const re = new RegExp(
+        `GRANT[\\s\\S]*(INSERT|UPDATE|DELETE|ALL)[\\s\\S]*ON\\s+public\\.${t}[\\s\\S]*TO[\\s\\S]*anon`,
+        "i",
+      );
+      expect(allSql, `unexpected anon write grant on ${t}`).not.toMatch(re);
+    }
+  });
+});
