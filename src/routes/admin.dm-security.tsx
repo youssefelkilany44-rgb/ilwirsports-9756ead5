@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ShieldAlert, RefreshCw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ShieldAlert, RefreshCw, Search, Settings2, Bell, Check } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
@@ -25,8 +26,54 @@ type AuthEvent = {
   user_agent: string | null;
   created_at: string;
 };
-
 type Filter = "all" | "failures" | "dm" | "realtime";
+
+type SpikeConfig = {
+  recentWindowMin: number;
+  baseWindowMin: number;
+  multiplier: number;
+  minFailures: number;
+  webhookUrl: string;
+};
+const DEFAULT_CFG: SpikeConfig = {
+  recentWindowMin: 5,
+  baseWindowMin: 25,
+  multiplier: 3,
+  minFailures: 10,
+  webhookUrl: "",
+};
+const CFG_KEY = "ilwir:dm-sec:cfg:v1";
+const HIST_KEY = "ilwir:dm-sec:history:v1";
+
+type AlertRecord = {
+  id: string;
+  detectedAt: string;
+  recent: number;
+  recentPerMin: number;
+  basePerMin: number;
+  ratio: number;
+  threshold: number;
+  multiplier: number;
+  ackAt: string | null;
+  webhookStatus: "pending" | "sent" | "failed" | "skipped";
+};
+
+function loadCfg(): SpikeConfig {
+  if (typeof window === "undefined") return DEFAULT_CFG;
+  try {
+    const raw = window.localStorage.getItem(CFG_KEY);
+    return raw ? { ...DEFAULT_CFG, ...JSON.parse(raw) } : DEFAULT_CFG;
+  } catch { return DEFAULT_CFG; }
+}
+function saveCfg(cfg: SpikeConfig) { window.localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+function loadHist(): AlertRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(HIST_KEY);
+    return raw ? (JSON.parse(raw) as AlertRecord[]) : [];
+  } catch { return []; }
+}
+function saveHist(h: AlertRecord[]) { window.localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(0, 50))); }
 
 function DmSecurityPage() {
   const [events, setEvents] = useState<AuthEvent[]>([]);
@@ -35,33 +82,29 @@ function DmSecurityPage() {
   const [filter, setFilter] = useState<Filter>("failures");
   const [query, setQuery] = useState("");
   const debounced = useDebouncedValue(query, 200);
+  const [cfg, setCfg] = useState<SpikeConfig>(() => loadCfg());
+  const [draftCfg, setDraftCfg] = useState<SpikeConfig>(cfg);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [history, setHistory] = useState<AlertRecord[]>(() => loadHist());
+  const lastSpikeIdRef = useRef<string | null>(null);
 
   async function load() {
     setLoading(true);
     setError(null);
     const { data, error } = await supabase
-      .from("auth_event_log")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
+      .from("auth_event_log").select("*")
+      .order("created_at", { ascending: false }).limit(500);
     if (error) setError(error.message);
     else setEvents((data ?? []) as AuthEvent[]);
     setLoading(false);
   }
-
   useEffect(() => { void load(); }, []);
 
-  // Realtime subscription: live new auth/RLS events.
   useEffect(() => {
-    const ch = supabase
-      .channel("admin-dm-security")
-      .on(
-        "postgres_changes",
+    const ch = supabase.channel("admin-dm-security")
+      .on("postgres_changes",
         { event: "INSERT", schema: "public", table: "auth_event_log" },
-        (payload) => {
-          setEvents((prev) => [payload.new as AuthEvent, ...prev].slice(0, 200));
-        },
-      )
+        (payload) => setEvents((prev) => [payload.new as AuthEvent, ...prev].slice(0, 500)))
       .subscribe();
     return () => { void supabase.removeChannel(ch); };
   }, []);
@@ -83,29 +126,86 @@ function DmSecurityPage() {
     failures: events.filter(e => !!e.error_code).length,
   }), [events]);
 
-  // Spike detection: compare failures-per-minute in the last 5 min vs the prior 25 min.
-  // Alert when recent rate ≥ 3× baseline AND ≥ 10 failures in the last 5 min.
   const spike = useMemo(() => {
     const now = Date.now();
-    const WIN_RECENT = 5 * 60_000;
-    const WIN_BASE = 25 * 60_000;
-    let recent = 0;
-    let base = 0;
+    const winR = cfg.recentWindowMin * 60_000;
+    const winB = cfg.baseWindowMin * 60_000;
+    let recent = 0, base = 0;
     for (const e of events) {
       if (!e.error_code) continue;
       const age = now - new Date(e.created_at).getTime();
-      if (age <= WIN_RECENT) recent += 1;
-      else if (age <= WIN_RECENT + WIN_BASE) base += 1;
+      if (age <= winR) recent += 1;
+      else if (age <= winR + winB) base += 1;
     }
-    const recentPerMin = recent / 5;
-    const basePerMin = base / 25 || 0.0001;
+    const recentPerMin = recent / cfg.recentWindowMin;
+    const basePerMin = base / cfg.baseWindowMin || 0.0001;
     const ratio = recentPerMin / basePerMin;
-    const threshold = 10;
-    const active = recent >= threshold && ratio >= 3;
-    return { active, recent, basePerMin, recentPerMin, ratio };
-  }, [events]);
+    const active = recent >= cfg.minFailures && ratio >= cfg.multiplier;
+    // Bucket spike events into windows so we record one alert per window, not per render.
+    const bucket = Math.floor(now / winR);
+    return { active, recent, basePerMin, recentPerMin, ratio, bucket };
+  }, [events, cfg]);
 
+  // Record + (optionally) notify on a new spike — debounced to one entry per recent-window bucket.
+  useEffect(() => {
+    if (!spike.active) return;
+    const id = `${spike.bucket}`;
+    if (lastSpikeIdRef.current === id) return;
+    lastSpikeIdRef.current = id;
+    const record: AlertRecord = {
+      id: `${Date.now()}-${id}`,
+      detectedAt: new Date().toISOString(),
+      recent: spike.recent,
+      recentPerMin: spike.recentPerMin,
+      basePerMin: spike.basePerMin,
+      ratio: spike.ratio,
+      threshold: cfg.minFailures,
+      multiplier: cfg.multiplier,
+      ackAt: null,
+      webhookStatus: cfg.webhookUrl ? "pending" : "skipped",
+    };
+    setHistory((prev) => {
+      const next = [record, ...prev].slice(0, 50);
+      saveHist(next);
+      return next;
+    });
+    if (cfg.webhookUrl) {
+      (async () => {
+        try {
+          const res = await fetch(cfg.webhookUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ type: "dm_security.spike", alert: record }),
+          });
+          updateHistory(record.id, { webhookStatus: res.ok ? "sent" : "failed" });
+        } catch {
+          updateHistory(record.id, { webhookStatus: "failed" });
+        }
+      })();
+    }
+  }, [spike.active, spike.bucket]);
 
+  const updateHistory = useCallback((id: string, patch: Partial<AlertRecord>) => {
+    setHistory((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, ...patch } : a));
+      saveHist(next);
+      return next;
+    });
+  }, []);
+
+  function commitCfg() {
+    setCfg(draftCfg);
+    saveCfg(draftCfg);
+    setSettingsOpen(false);
+    toast.success("Alert thresholds saved");
+  }
+  function resetCfg() {
+    setDraftCfg(DEFAULT_CFG);
+  }
+  function clearHistory() {
+    if (!window.confirm("Clear alert history?")) return;
+    setHistory([]); saveHist([]);
+  }
 
   return (
     <div className="min-h-screen bg-onyx text-pearl">
@@ -121,6 +221,9 @@ function DmSecurityPage() {
             Live auth + RLS-rejection feed. {counts.failures}/{counts.total} failing events loaded.
           </p>
         </div>
+        <button onClick={() => setSettingsOpen((v) => !v)} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Alert settings">
+          <Settings2 className="h-4 w-4" />
+        </button>
         <button onClick={() => void load()} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Refresh">
           <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
         </button>
@@ -131,23 +234,86 @@ function DmSecurityPage() {
           <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-[12px] text-red-100">
             <p className="font-semibold">⚠ Spike detected</p>
             <p className="mt-0.5 text-red-200/90">
-              {spike.recent} failing events in the last 5 min ({spike.recentPerMin.toFixed(1)}/min) —
-              {" "}{spike.ratio.toFixed(1)}× the 25-min baseline ({spike.basePerMin.toFixed(2)}/min).
+              {spike.recent} failing events in the last {cfg.recentWindowMin} min ({spike.recentPerMin.toFixed(1)}/min) —
+              {" "}{spike.ratio.toFixed(1)}× the {cfg.baseWindowMin}-min baseline ({spike.basePerMin.toFixed(2)}/min).
             </p>
           </div>
         )}
+
+        {settingsOpen && (
+          <section className="space-y-3 rounded-lg border border-gold/20 bg-card p-3 text-[12px]">
+            <h2 className="flex items-center gap-2 text-pearl"><Settings2 className="h-3.5 w-3.5" /> Alert thresholds</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <NumField label="Recent window (min)" value={draftCfg.recentWindowMin} min={1} max={60}
+                onChange={(v) => setDraftCfg({ ...draftCfg, recentWindowMin: v })} />
+              <NumField label="Baseline window (min)" value={draftCfg.baseWindowMin} min={5} max={240}
+                onChange={(v) => setDraftCfg({ ...draftCfg, baseWindowMin: v })} />
+              <NumField label="Baseline multiplier (×)" value={draftCfg.multiplier} min={1} max={20} step={0.5}
+                onChange={(v) => setDraftCfg({ ...draftCfg, multiplier: v })} />
+              <NumField label="Min failures in window" value={draftCfg.minFailures} min={1} max={1000}
+                onChange={(v) => setDraftCfg({ ...draftCfg, minFailures: v })} />
+            </div>
+            <div className="space-y-1">
+              <label className="flex items-center gap-1 text-mist"><Bell className="h-3 w-3" /> Webhook URL (optional)</label>
+              <input
+                value={draftCfg.webhookUrl}
+                onChange={(e) => setDraftCfg({ ...draftCfg, webhookUrl: e.target.value })}
+                placeholder="https://hooks.example.com/dm-security"
+                className="w-full rounded-md border border-gold/20 bg-onyx px-2 py-1.5 text-pearl placeholder:text-mist/60 focus:outline-none focus:border-emerald-core/60"
+              />
+              <p className="text-[10px] text-mist">POSTs {`{ type: "dm_security.spike", alert }`} once per recent-window when a spike fires.</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={resetCfg} className="rounded-full border border-gold/20 px-3 py-1 text-mist hover:text-pearl">Reset defaults</button>
+              <button onClick={commitCfg} className="rounded-full border border-emerald-core/60 bg-emerald-core/15 px-3 py-1 text-pearl">Save</button>
+            </div>
+          </section>
+        )}
+
+        {history.length > 0 && (
+          <section className="rounded-lg border border-gold/15 bg-card p-3 text-[12px]">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-pearl">Alert history ({history.length})</h2>
+              <button onClick={clearHistory} className="text-[10px] text-mist hover:text-pearl">Clear</button>
+            </div>
+            <ul className="space-y-1.5">
+              {history.map((a) => (
+                <li key={a.id} className={cn(
+                  "flex items-start justify-between gap-3 rounded-md border px-2 py-1.5",
+                  a.ackAt ? "border-gold/15 bg-onyx/60 text-mist" : "border-red-500/40 bg-red-500/5",
+                )}>
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("font-semibold", a.ackAt ? "text-mist" : "text-pearl")}>
+                      {a.recent} failures · {a.ratio.toFixed(1)}× baseline
+                    </p>
+                    <p className="text-[10px] text-mist">
+                      {new Date(a.detectedAt).toLocaleString()} · threshold ≥{a.threshold} & ≥{a.multiplier}× ·
+                      {" "}webhook: {a.webhookStatus}
+                    </p>
+                  </div>
+                  {!a.ackAt && (
+                    <button
+                      onClick={() => updateHistory(a.id, { ackAt: new Date().toISOString() })}
+                      className="inline-flex h-7 items-center gap-1 rounded-full border border-emerald-core/60 bg-emerald-core/15 px-2 text-[10px] text-pearl"
+                    >
+                      <Check className="h-3 w-3" /> Ack
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="flex flex-wrap gap-2">
           {(["all", "failures", "dm", "realtime"] as Filter[]).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
+            <button key={f} onClick={() => setFilter(f)}
               className={cn(
                 "rounded-full border px-3 py-1 text-[11px] capitalize transition",
                 filter === f
                   ? "border-emerald-core/60 bg-emerald-core/15 text-pearl"
                   : "border-gold/20 bg-card text-mist hover:text-pearl",
-              )}
-            >
+              )}>
               {f}
             </button>
           ))}
@@ -155,12 +321,9 @@ function DmSecurityPage() {
 
         <div className="flex items-center gap-2 rounded-full border border-gold/20 bg-card px-3 py-1.5">
           <Search className="h-4 w-4 text-mist" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+          <input value={query} onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by event, email, IP, error…"
-            className="flex-1 bg-transparent text-[13px] text-pearl placeholder:text-mist focus:outline-none"
-          />
+            className="flex-1 bg-transparent text-[13px] text-pearl placeholder:text-mist focus:outline-none" />
         </div>
 
         {error && <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-200">{error}</p>}
@@ -194,5 +357,21 @@ function DmSecurityPage() {
         </ul>
       </div>
     </div>
+  );
+}
+
+function NumField({ label, value, onChange, min, max, step = 1 }: {
+  label: string; value: number; onChange: (v: number) => void;
+  min?: number; max?: number; step?: number;
+}) {
+  return (
+    <label className="space-y-1">
+      <span className="text-mist">{label}</span>
+      <input
+        type="number" value={value} min={min} max={max} step={step}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full rounded-md border border-gold/20 bg-onyx px-2 py-1.5 text-pearl tabular-nums focus:outline-none focus:border-emerald-core/60"
+      />
+    </label>
   );
 }
