@@ -87,7 +87,7 @@ function DmPage() {
   // Reset pagination whenever the debounced query changes.
   useEffect(() => { setSearchPage(1); }, [debouncedQuery]);
   // Re-read per-user mute pref once we know the signed-in user.
-  useEffect(() => { if (meId) setSoundMutedState(isDmSoundMuted(meId)); }, []);
+  useEffect(() => { if (meId) setSoundMutedState(isDmSoundMuted(meId)); }, [meId]);
   const lastSeenAtRef = useRef<string>("");
   const peerReadAt = useMessageReceipts(threadId, otherId);
   const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
