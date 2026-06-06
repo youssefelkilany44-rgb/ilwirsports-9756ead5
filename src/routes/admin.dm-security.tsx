@@ -48,6 +48,7 @@ const HIST_KEY = "ilwir:dm-sec:history:v1";
 
 type AlertRecord = {
   id: string;
+  source?: "auth_rls" | "dm_media";
   detectedAt: string;
   recent: number;
   recentPerMin: number;
@@ -59,7 +60,7 @@ type AlertRecord = {
   webhookStatus: "pending" | "sent" | "failed" | "skipped";
 };
 type DmMediaLog = { id: string; message: string; user_id: string | null; context: Record<string, unknown> | null; last_seen_at: string; occurrences: number };
-type SimResult = { role: string; operation: DmMediaOperation; allowed: boolean; rule: string; reason: string; path: string };
+type SimResult = { role: string; operation: DmMediaOperation; allowed: boolean; expectedAllowed: boolean; outcome: "pass" | "fail"; rule: string; reason: string; path: string };
 
 function loadCfg(): SpikeConfig {
   if (typeof window === "undefined") return DEFAULT_CFG;
@@ -77,6 +78,10 @@ function loadHist(): AlertRecord[] {
   } catch { return []; }
 }
 function saveHist(h: AlertRecord[]) { window.localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(0, 50))); }
+function contextValue(row: DmMediaLog, key: string, fallback = "—") {
+  const value = row.context?.[key];
+  return value == null || value === "" ? fallback : String(value);
+}
 
 function DmSecurityPage() {
   const [events, setEvents] = useState<AuthEvent[]>([]);
