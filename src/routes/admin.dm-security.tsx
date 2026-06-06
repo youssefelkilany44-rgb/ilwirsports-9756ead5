@@ -159,6 +159,25 @@ function DmSecurityPage() {
     return { active, recent, basePerMin, recentPerMin, ratio, bucket };
   }, [events, cfg]);
 
+  const dmMediaSpike = useMemo(() => {
+    const now = Date.now();
+    const winR = cfg.recentWindowMin * 60_000;
+    const winB = cfg.baseWindowMin * 60_000;
+    let recent = 0, base = 0;
+    for (const row of dmMediaLogs) {
+      const occurrences = Math.max(1, Number(row.occurrences) || 1);
+      const age = now - new Date(row.last_seen_at).getTime();
+      if (age <= winR) recent += occurrences;
+      else if (age <= winR + winB) base += occurrences;
+    }
+    const recentPerMin = recent / cfg.recentWindowMin;
+    const basePerMin = base / cfg.baseWindowMin || 0.0001;
+    const ratio = recentPerMin / basePerMin;
+    const active = recent >= cfg.minFailures && ratio >= cfg.multiplier;
+    const bucket = Math.floor(now / winR);
+    return { active, recent, basePerMin, recentPerMin, ratio, bucket };
+  }, [dmMediaLogs, cfg]);
+
   // Record + (optionally) notify on a new spike — debounced to one entry per recent-window bucket.
   useEffect(() => {
     if (!spike.active) return;
@@ -167,6 +186,7 @@ function DmSecurityPage() {
     lastSpikeIdRef.current = id;
     const record: AlertRecord = {
       id: `${Date.now()}-${id}`,
+      source: "auth_rls",
       detectedAt: new Date().toISOString(),
       recent: spike.recent,
       recentPerMin: spike.recentPerMin,
@@ -198,6 +218,46 @@ function DmSecurityPage() {
     }
   }, [spike.active, spike.bucket]);
 
+  useEffect(() => {
+    if (!dmMediaSpike.active) return;
+    const id = `dm-media-${dmMediaSpike.bucket}`;
+    if (lastSpikeIdRef.current === id) return;
+    lastSpikeIdRef.current = id;
+    const record: AlertRecord = {
+      id: `${Date.now()}-${id}`,
+      source: "dm_media",
+      detectedAt: new Date().toISOString(),
+      recent: dmMediaSpike.recent,
+      recentPerMin: dmMediaSpike.recentPerMin,
+      basePerMin: dmMediaSpike.basePerMin,
+      ratio: dmMediaSpike.ratio,
+      threshold: cfg.minFailures,
+      multiplier: cfg.multiplier,
+      ackAt: null,
+      webhookStatus: cfg.webhookUrl ? "pending" : "skipped",
+    };
+    console.warn("[dm-media-alert] rejection spike", record);
+    setHistory((prev) => {
+      const next = [record, ...prev].slice(0, 50);
+      saveHist(next);
+      return next;
+    });
+    if (cfg.webhookUrl) {
+      (async () => {
+        try {
+          const res = await fetch(cfg.webhookUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ type: "dm_media.rejection_spike", alert: record, latest: dmMediaLogs.slice(0, 5) }),
+          });
+          updateHistory(record.id, { webhookStatus: res.ok ? "sent" : "failed" });
+        } catch {
+          updateHistory(record.id, { webhookStatus: "failed" });
+        }
+      })();
+    }
+  }, [dmMediaSpike.active, dmMediaSpike.bucket]);
+
   const updateHistory = useCallback((id: string, patch: Partial<AlertRecord>) => {
     setHistory((prev) => {
       const next = prev.map((a) => (a.id === id ? { ...a, ...patch } : a));
@@ -224,15 +284,25 @@ function DmSecurityPage() {
     if (!parsed) { toast.error("Use {threadId}/{senderId}/{fileName}"); return; }
     const { data: thread, error } = await supabase.from("dm_threads").select("id,user_a,user_b").eq("id", parsed.threadId).maybeSingle();
     if (error) { toast.error(error.message); return; }
+    const participant = thread?.user_a === parsed.senderId ? thread?.user_b : thread?.user_a;
     const actors = [
-      { role: "sender", userId: parsed.senderId },
-      { role: "other participant", userId: thread?.user_a === parsed.senderId ? thread?.user_b : thread?.user_a },
-      { role: "outsider", userId: "00000000-0000-4000-8000-000000000000" },
-    ].filter((a): a is { role: string; userId: string } => !!a.userId);
-    setSimResults(actors.flatMap((actor) => (["upload", "read"] as DmMediaOperation[]).map((operation) => ({
-      role: actor.role, operation, path: simPath,
-      ...evaluateDmMediaPolicy({ operation, path: simPath, userId: actor.userId, thread: thread as any }),
-    }))));
+      { role: "sender", userId: parsed.senderId, expects: { upload: true, read: true } },
+      { role: "recipient", userId: participant, expects: { upload: false, read: true } },
+      { role: "thread participant", userId: participant, expects: { upload: false, read: true } },
+      { role: "outsider", userId: "00000000-0000-4000-8000-000000000000", expects: { upload: false, read: false } },
+    ].filter((a): a is { role: string; userId: string; expects: Record<DmMediaOperation, boolean> } => !!a.userId);
+    setSimResults(actors.flatMap((actor) => (["upload", "read"] as DmMediaOperation[]).map((operation) => {
+      const evaluated = evaluateDmMediaPolicy({ operation, path: simPath, userId: actor.userId, thread: thread as any });
+      const expectedAllowed = actor.expects[operation];
+      return {
+        role: actor.role,
+        operation,
+        path: simPath,
+        expectedAllowed,
+        outcome: evaluated.allowed === expectedAllowed ? "pass" : "fail",
+        ...evaluated,
+      };
+    })));
   }
 
   return (
