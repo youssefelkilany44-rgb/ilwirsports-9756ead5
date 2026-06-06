@@ -41,18 +41,22 @@ function DmRouteComponent() {
   return (
     <ReportingErrorBoundary
       source="dm-chat-tab"
-      fallback={({ error, reset }) => (
-        <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
-          <div className="max-w-sm space-y-3">
-            <p className="font-semibold">Chat didn’t load safely.</p>
-            <p className="text-sm text-mist">{error.message}</p>
-            <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
-          </div>
-        </div>
-      )}
+      fallback={({ error, reset }) => <DmChatErrorFallback error={error} reset={reset} />}
     >
       <DmPage />
     </ReportingErrorBoundary>
+  );
+}
+
+export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () => void }) {
+  return (
+    <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
+      <div className="max-w-sm space-y-3">
+        <p className="font-semibold">Chat didn’t load safely.</p>
+        <p className="text-sm text-mist">{error.message}</p>
+        <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
+      </div>
+    </div>
   );
 }
 
@@ -91,6 +95,7 @@ function DmPage() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [mediaErrors, setMediaErrors] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
