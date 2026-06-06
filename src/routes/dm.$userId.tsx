@@ -43,6 +43,7 @@ type Msg = {
   kind: string;
   created_at: string;
   deleted_at: string | null;
+  reply_to_id?: string | null;
   pending?: boolean;
   failed?: boolean;
 };
