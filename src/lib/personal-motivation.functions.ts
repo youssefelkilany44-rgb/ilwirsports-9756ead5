@@ -13,8 +13,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createClient } from "@supabase/supabase-js";
-import { getRequest } from "@tanstack/react-start/server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const SURFACES = [
   "profile",
@@ -105,13 +104,13 @@ function fallbackLine(surface: Surface, level: number, tier: string): string {
 }
 
 export const getPersonalMotivation = createServerFn({ method: "POST" })
-  
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: { surface: unknown }) =>
     z.object({ surface: z.enum(SURFACES) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const surface = data.surface as Surface;
-    const { supabase, userId } = (context ?? {}) as any;
+    const { supabase, userId } = context;
 
     // Pull user context in parallel. All queries are tolerant — missing
     // tables/rows just collapse to neutral defaults.
