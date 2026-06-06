@@ -109,7 +109,7 @@ describe("personal motivation fallback safety", () => {
     const { PersonalMotivation } = await import("@/components/PersonalMotivation");
     render(<PersonalMotivation surface="home" />);
 
-    expect(await screen.findByTestId("personal-motivation-fallback")).toHaveTextContent("recovery mode");
-    expect(screen.getByRole("alert")).toHaveTextContent("Personal motivation is in recovery mode.");
+    expect((await screen.findByTestId("personal-motivation-fallback")).textContent).toContain("recovery mode");
+    expect(screen.getByRole("alert").textContent).toContain("Personal motivation is in recovery mode.");
   });
 });
