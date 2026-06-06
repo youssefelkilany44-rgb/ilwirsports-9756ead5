@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { useGeoStore } from "@/lib/geo";
 import { withTimeout } from "@/lib/timeout";
+import { bootFcmAfterAuth } from "@/lib/fcm";
 
 export const Route = createFileRoute("/_tabs")({
   // Synchronous, optimistic guard. We do NOT await authBoot here — that
