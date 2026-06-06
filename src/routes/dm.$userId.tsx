@@ -121,7 +121,7 @@ function DmPage() {
 
       const [msgsRes, reactRes] = await Promise.all([
         supabase.from("dm_messages")
-          .select("id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at")
+          .select("id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at, reply_to_id")
           .eq("thread_id", tIdStr).order("created_at", { ascending: true }).limit(200),
         supabase.from("dm_message_reactions").select("id, message_id, user_id, emoji"),
       ]);
