@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { cn } from "@/lib/utils";
+import {
+  useMessageReceipts,
+  useSeenObserver,
+  useDmReadsQueueFlusher,
+  markMessageAsSeen,
+} from "@/hooks/use-message-receipts";
 
 export const Route = createFileRoute("/dm/$userId")({
   beforeLoad: async () => {
