@@ -66,7 +66,9 @@ function DmPage() {
   const [pickerForMsg, setPickerForMsg] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordMs, setRecordMs] = useState(0);
-  const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const peerReadAt = useMessageReceipts(threadId, otherId);
+  const { register: registerSeen } = useSeenObserver(threadId, meId, otherId);
+  useDmReadsQueueFlusher();
   const prefersReducedMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
