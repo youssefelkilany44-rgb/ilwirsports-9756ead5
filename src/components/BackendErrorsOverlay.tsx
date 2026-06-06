@@ -96,6 +96,37 @@ export function BackendErrorsOverlay() {
     (wrapped as any).__ilwirWrapped = true;
     window.fetch = wrapped;
 
+    // Also surface console.error so any uncaught runtime error in the app
+    // shows in the same preview overlay (not just backend 4xx/5xx).
+    const origConsoleError = console.error;
+    if (!(origConsoleError as any).__ilwirWrapped) {
+      const wrappedConsole = (...args: unknown[]) => {
+        try {
+          const msg = args
+            .map((a) => (a instanceof Error ? a.message : typeof a === "string" ? a : ""))
+            .filter(Boolean)
+            .join(" ")
+            .slice(0, 220);
+          // Skip React DevTools / hydration noise that isn't user-actionable.
+          if (msg && !msg.includes("Download the React DevTools")) {
+            push({ status: 0, method: "CONSOLE", url: "console.error", message: msg || "console.error" });
+          }
+        } catch {
+          // ignore
+        }
+        return origConsoleError.apply(console, args as []);
+      };
+      (wrappedConsole as any).__ilwirWrapped = true;
+      console.error = wrappedConsole as typeof console.error;
+    }
+
+    // Catch unhandled promise rejections — almost always a missed await.
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const reason = (e.reason as any)?.message ?? String(e.reason ?? "Unhandled rejection");
+      push({ status: 0, method: "PROMISE", url: "unhandledrejection", message: String(reason).slice(0, 220) });
+    };
+    window.addEventListener("unhandledrejection", onRejection);
+
     function push(f: Omit<Failure, "id" | "ts" | "path" | "tab">) {
       const path = location.pathname;
       const entry: Failure = {
@@ -109,7 +140,8 @@ export function BackendErrorsOverlay() {
     }
 
     return () => {
-      // Don't restore — leaving wrapped is harmless and avoids re-wrap races.
+      window.removeEventListener("unhandledrejection", onRejection);
+      // Don't restore fetch/console — leaving wrapped is harmless and avoids re-wrap races.
     };
   }, []);
 
