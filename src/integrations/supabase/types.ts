@@ -914,6 +914,7 @@ export type Database = {
           media_mime: string | null
           media_url: string | null
           media_width: number | null
+          reply_to_id: string | null
           sender_id: string
           thread_id: string
         }
@@ -928,6 +929,7 @@ export type Database = {
           media_mime?: string | null
           media_url?: string | null
           media_width?: number | null
+          reply_to_id?: string | null
           sender_id: string
           thread_id: string
         }
@@ -942,10 +944,18 @@ export type Database = {
           media_mime?: string | null
           media_url?: string | null
           media_width?: number | null
+          reply_to_id?: string | null
           sender_id?: string
           thread_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "dm_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "dm_messages"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "dm_messages_thread_id_fkey"
             columns: ["thread_id"]
