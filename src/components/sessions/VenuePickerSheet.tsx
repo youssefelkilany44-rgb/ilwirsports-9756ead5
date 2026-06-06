@@ -63,8 +63,12 @@ import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
 import { getSportMeta } from "@/lib/allowed-sports";
+import { DropPinPanel, type DropPinConfirmed } from "@/components/sessions/DropPinPanel";
 // VenueMapPicker intentionally NOT imported here — the picker never
-// renders a map. Drop-pin lives at /sessions/new/pin.
+// renders a map. Drop-pin is rendered as an in-sheet fullscreen overlay
+// (DropPinPanel) so the user never leaves the venue picker / session
+// creation workflow. The /sessions/new/pin route remains as a thin
+// backward-compat wrapper around the same component.
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
