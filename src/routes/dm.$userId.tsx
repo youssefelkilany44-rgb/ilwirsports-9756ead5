@@ -20,6 +20,10 @@ import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
 import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { filterMessagesByQuery, paginateMatchesFromEnd } from "@/lib/dm-search";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { reportDmMediaFailure } from "@/lib/dm-media-logging";
+import { createSignedReadUrl } from "@/lib/storage.functions";
+import { useMediaUpload } from "@/hooks/use-media-upload";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -30,8 +34,27 @@ export const Route = createFileRoute("/dm/$userId")({
     if (!data.session) throw redirect({ to: "/login" });
   },
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
-  component: DmPage,
+  component: DmRouteComponent,
 });
+
+function DmRouteComponent() {
+  return (
+    <ReportingErrorBoundary
+      source="dm-chat-tab"
+      fallback={({ error, reset }) => (
+        <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
+          <div className="max-w-sm space-y-3">
+            <p className="font-semibold">Chat didn’t load safely.</p>
+            <p className="text-sm text-mist">{error.message}</p>
+            <button onClick={reset} className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl">Retry</button>
+          </div>
+        </div>
+      )}
+    >
+      <DmPage />
+    </ReportingErrorBoundary>
+  );
+}
 
 type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null };
 type Msg = {
@@ -103,6 +126,7 @@ function DmPage() {
   const recordChunksRef = useRef<Blob[]>([]);
   const recordStartRef = useRef(0);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mediaUpload = useMediaUpload();
 
   // -------- Pop sound when peer's read receipt advances past my latest msg --------
   useEffect(() => {
@@ -242,13 +266,17 @@ function DmPage() {
     (async () => {
       const updates: Record<string, string> = {};
       await Promise.all(missing.map(async (m) => {
-        const { data } = await supabase.storage.from("dm-media").createSignedUrl(m.media_url!, 3600);
-        if (data?.signedUrl) updates[m.id] = data.signedUrl;
+        try {
+          const data = await createSignedReadUrl({ data: { bucket: "dm-media", path: m.media_url!, expiresIn: 3600 } });
+          if (data?.signedUrl) updates[m.id] = data.signedUrl;
+        } catch (e) {
+          await reportDmMediaFailure({ operation: "read", path: m.media_url, userId: meId, threadId, error: e });
+        }
       }));
       if (!cancelled && Object.keys(updates).length) setSignedUrls(prev => ({ ...prev, ...updates }));
     })();
     return () => { cancelled = true; };
-  }, [messages, signedUrls]);
+  }, [messages, signedUrls, meId, threadId]);
 
   // -------- Auto-scroll --------
   useEffect(() => {
@@ -337,12 +365,12 @@ function DmPage() {
       kind, created_at: new Date().toISOString(), deleted_at: null, pending: true,
     }]);
 
-    const { error: upErr } = await supabase.storage.from("dm-media").upload(path, file, {
-      contentType: file.type, upsert: false,
-    });
-    if (upErr) {
+    try {
+      await mediaUpload.upload({ bucket: "dm-media", path, file, upsert: false });
+    } catch (e) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
-      toast.error(upErr.message);
+      await reportDmMediaFailure({ operation: "upload", path, userId: meId, threadId, error: e });
+      toast.error(e instanceof Error ? e.message : "Upload failed");
       return;
     }
     const { error: insErr } = await supabase.from("dm_messages").insert({
