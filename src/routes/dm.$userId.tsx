@@ -714,7 +714,7 @@ function DmPage() {
                       onClick={() => setSearchPage(p => p + 1)}
                       className="rounded-full border border-gold/20 bg-card px-3 py-1 text-[11px] text-mist hover:text-pearl"
                     >
-                      Load earlier matches ({totalMatches - visible.length} more)
+                      Load earlier matches ({remaining} more)
                     </button>
                   </div>,
                 );
