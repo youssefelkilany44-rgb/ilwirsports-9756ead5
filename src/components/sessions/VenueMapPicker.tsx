@@ -252,12 +252,17 @@ export function VenueMapPicker({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  function placeMarker(lat: number, lng: number) {
+  function placeMarker(lat: number, lng: number, imageUrl?: string | null) {
     const map = mapRef.current;
     const L = LRef.current;
     if (!map || !L) return;
-    if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
-    else markerRef.current = L.marker([lat, lng]).addTo(map);
+    const icon = buildLuxuryVenueIcon(L, imageUrl ?? null);
+    if (markerRef.current) {
+      markerRef.current.setLatLng([lat, lng]);
+      markerRef.current.setIcon(icon);
+    } else {
+      markerRef.current = L.marker([lat, lng], { icon }).addTo(map);
+    }
     map.panTo([lat, lng]);
   }
 
@@ -534,4 +539,62 @@ async function reverseGeocode(lat: number, lng: number): Promise<string | null> 
   } catch {
     return null;
   }
+}
+
+/**
+ * Premium gold-ringed venue marker. Renders the venue photo as a circular
+ * thumbnail when available; otherwise falls back to a luxurious MapPin
+ * glyph so the chosen location always reads as a "marked venue" — never
+ * the broken default Leaflet asset.
+ *
+ * Static by design (no pulse/glow loops) per the ILWIR motion policy.
+ */
+function buildLuxuryVenueIcon(
+  L: typeof LeafletNS,
+  imageUrl: string | null,
+): LeafletNS.DivIcon {
+  const safeUrl = imageUrl
+    ? imageUrl.replace(/"/g, "&quot;").replace(/</g, "&lt;")
+    : null;
+  const inner = safeUrl
+    ? `<div class="ilwir-venue-pin-img" style="background-image:url('${safeUrl}')"></div>`
+    : `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
+  const html = `
+    <div class="ilwir-venue-pin" role="img" aria-label="Selected venue">
+      <div class="ilwir-venue-pin-ring">${inner}</div>
+      <div class="ilwir-venue-pin-stem"></div>
+    </div>
+  `;
+  if (typeof document !== "undefined" && !document.getElementById("ilwir-venue-pin-styles")) {
+    const s = document.createElement("style");
+    s.id = "ilwir-venue-pin-styles";
+    s.textContent = `
+.ilwir-venue-pin { position: relative; width: 44px; height: 52px; display: grid; place-items: start center; pointer-events: auto; }
+.ilwir-venue-pin-ring {
+  width: 40px; height: 40px; border-radius: 9999px;
+  background: linear-gradient(140deg, #1a1a1a 0%, #2a2a2a 100%);
+  border: 2px solid #c9a84c;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45), 0 0 0 1px rgba(201,168,76,0.35) inset;
+  display: grid; place-items: center; overflow: hidden;
+  color: #f0d78c;
+}
+.ilwir-venue-pin-img {
+  width: 100%; height: 100%;
+  background-size: cover; background-position: center;
+}
+.ilwir-venue-pin-stem {
+  width: 2px; height: 10px; margin-top: -2px;
+  background: linear-gradient(180deg, #c9a84c, rgba(201,168,76,0));
+  border-radius: 2px;
+}
+`;
+    document.head.appendChild(s);
+  }
+  return L.divIcon({
+    html,
+    className: "ilwir-venue-pin-wrap",
+    iconSize: [44, 52],
+    iconAnchor: [22, 50],
+    popupAnchor: [0, -44],
+  });
 }
