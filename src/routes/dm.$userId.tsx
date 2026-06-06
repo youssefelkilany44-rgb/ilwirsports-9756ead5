@@ -442,7 +442,7 @@ function DmPage() {
   return (
     <div className="fixed inset-0 flex flex-col bg-onyx text-pearl">
       {/* Header */}
-      <header className="flex items-center gap-3 border-b border-gold/15 bg-onyx/95 px-3 py-2.5 pt-[max(env(safe-area-inset-top),0.5rem)]">
+      <header className="flex items-center gap-2 border-b border-gold/15 bg-onyx/95 px-3 py-2.5 pt-[max(env(safe-area-inset-top),0.5rem)]">
         <Link to="/sessions" className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Link>
@@ -466,7 +466,80 @@ function DmPage() {
             </div>
           </Link>
         )}
+        <button
+          type="button"
+          onClick={() => { setSearchOpen(v => !v); if (searchOpen) setSearchQuery(""); }}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+          aria-label="Search messages"
+        >
+          <Search className="h-5 w-5" />
+        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(v => !v)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-card"
+            aria-label="More options"
+            aria-expanded={menuOpen}
+          >
+            <MoreVertical className="h-5 w-5" />
+          </button>
+          {menuOpen && (
+            <>
+              <button
+                type="button"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="fixed inset-0 z-10 cursor-default"
+                onClick={() => setMenuOpen(false)}
+              />
+              <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-xl border border-gold/20 bg-card text-sm shadow-lg">
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-pearl hover:bg-onyx/60"
+                >
+                  {soundMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  {soundMuted ? "Unmute receipts" : "Mute receipts"}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearChat}
+                  className="flex w-full items-center gap-2 border-t border-gold/15 px-3 py-2.5 text-left text-red-300 hover:bg-onyx/60"
+                >
+                  <Trash2 className="h-4 w-4" /> Clear chat
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
+
+      {/* Search bar */}
+      {searchOpen && (
+        <div className="border-b border-gold/15 bg-onyx/95 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-full border border-gold/20 bg-card px-3 py-1.5">
+            <Search className="h-4 w-4 text-mist" />
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search messages…"
+              className="flex-1 bg-transparent text-[13px] text-pearl placeholder:text-mist focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-mist hover:text-pearl"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Body */}
       {loading ? (
