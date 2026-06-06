@@ -448,18 +448,19 @@ export function DropPinPanel({
       return;
     }
     setSaving(true);
+    setSaveError(null);
+    const payload = {
+      name: name.trim(),
+      address: pin.address ?? null,
+      city: null,
+      lat: pin.lat,
+      lng: pin.lng,
+      maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
+      sportId,
+    };
+    lastPayloadRef.current = payload;
     try {
-      const res = await addHost({
-        data: {
-          name: name.trim(),
-          address: pin.address ?? null,
-          city: null,
-          lat: pin.lat,
-          lng: pin.lng,
-          maps_link: `https://www.google.com/maps/search/?api=1&query=${pin.lat},${pin.lng}`,
-          sportId,
-        },
-      });
+      const res = await addHost({ data: payload });
       const venue = res.venue as any;
       track("venues.pin_overlay_confirmed", {
         sport_id: sportId,
@@ -477,10 +478,38 @@ export function DropPinPanel({
         sport_slugs: sportSlug ? [sportSlug] : venue.sport_slugs ?? [],
       });
     } catch (e: any) {
-      toast.error(e?.message || "Could not save venue");
+      const reason = humanizeAddHostError(e);
+      setSaveError(reason);
+      try {
+        // Structured log for debugging — payload + error metadata, no PII secrets.
+        console.error("[drop-pin] addHostVenueFn failed", {
+          endpoint: "addHostVenueFn",
+          route: "/sessions venue picker",
+          sport_id: sportId,
+          payload,
+          error: {
+            name: e?.name,
+            message: e?.message,
+            code: e?.code,
+            status: e?.status ?? e?.response?.status,
+            details: e?.details ?? e?.response?.data,
+          },
+          at: new Date().toISOString(),
+        });
+      } catch {}
+      track("venues.pin_overlay_save_failed", {
+        sport_id: sportId,
+        reason,
+        message: (e?.message ?? "").slice(0, 200),
+      });
+      toast.error("Couldn't save this venue", { description: reason });
     } finally {
       setSaving(false);
     }
+  }
+
+  function retrySave() {
+    void confirm();
   }
 
   const gpsTone =
