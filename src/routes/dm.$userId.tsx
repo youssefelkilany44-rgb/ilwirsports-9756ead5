@@ -1,8 +1,23 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause, Check, CheckCheck } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause,
+  Check, CheckCheck, Search, MoreVertical, Reply, Volume2, VolumeX, Trash2,
+} from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { cn } from "@/lib/utils";
+import {
+  useMessageReceipts,
+  useSeenObserver,
+  useDmReadsQueueFlusher,
+  markMessageAsSeen,
+} from "@/hooks/use-message-receipts";
+import { useLongPress } from "@/hooks/use-long-press";
+import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
+import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { cn } from "@/lib/utils";
