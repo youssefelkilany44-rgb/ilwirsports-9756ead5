@@ -420,3 +420,25 @@ End with a period.`;
       return safeFallback(surface, "SERVICE_FAILED", "Personal motivation is in recovery mode.");
     }
   });
+
+/**
+ * Admin-only: read the most recent in-process personal-motivation runtime
+ * issues for the admin "errors" page. Limited to admins via `user_roles`.
+ */
+export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(MOTIVATION_ISSUE_BUFFER_MAX).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { data: roles, error } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
+    if (!isAdmin) throw new Error("Admin access required");
+    const limit = data.limit ?? 50;
+    return { issues: motivationIssueBuffer.slice(0, limit), bufferMax: MOTIVATION_ISSUE_BUFFER_MAX };
+  });
