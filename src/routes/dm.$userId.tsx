@@ -688,6 +688,8 @@ function DmPage() {
                         msg={m}
                         mine={mine}
                         signedUrl={signedUrls[m.id]}
+                        mediaError={mediaErrors[m.id]}
+                        onRetryMedia={() => retryMedia(m.id)}
                         parent={parent}
                         tooltipOpen={tooltipMsgId === m.id}
                         onLongPress={() => setTooltipMsgId(tooltipMsgId === m.id ? null : m.id)}
@@ -868,9 +870,10 @@ function DmPage() {
 }
 
 function MessageBubble({
-  msg, mine, signedUrl, parent, tooltipOpen, onLongPress,
+  msg, mine, signedUrl, mediaError, onRetryMedia, parent, tooltipOpen, onLongPress,
 }: {
   msg: Msg; mine: boolean; signedUrl?: string;
+  mediaError?: string; onRetryMedia?: () => void;
   parent?: Msg | null; tooltipOpen?: boolean; onLongPress?: () => void;
 }) {
   const lp = useLongPress({ onLongPress: () => onLongPress?.() });
@@ -913,6 +916,24 @@ function MessageBubble({
       {parent.body ?? (parent.kind === "image" ? "Photo" : parent.kind === "audio" ? "Voice message" : "Message")}
     </div>
   ) : null;
+
+  if ((msg.kind === "image" || msg.kind === "audio") && mediaError) {
+    return (
+      <div className={cn(base, "px-3.5 py-2 text-[13px]")} {...lp}>
+        {tooltip}
+        {replyHeader}
+        <p className="font-semibold">Media couldn’t load.</p>
+        <p className="mt-0.5 text-[11px] opacity-80">{mediaError}</p>
+        <button
+          type="button"
+          onClick={onRetryMedia}
+          className="mt-2 rounded-full border border-current/25 px-3 py-1 text-[11px] font-semibold active:scale-95"
+        >
+          Retry media
+        </button>
+      </div>
+    );
+  }
 
   if (msg.kind === "image" && signedUrl) {
     const aspect = msg.media_width && msg.media_height ? msg.media_width / msg.media_height : 1;
