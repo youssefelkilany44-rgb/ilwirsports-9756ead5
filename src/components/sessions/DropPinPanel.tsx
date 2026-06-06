@@ -1066,6 +1066,34 @@ export function DropPinPanel({
           )}
         </div>
 
+        {saveError && (
+          <div
+            role="alert"
+            data-testid="venue-pin-save-error"
+            className="rounded-2xl border border-rose-400/40 bg-rose-500/[0.08] px-3.5 py-3 text-[12px] text-rose-100"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-rose-300 mt-[2px] shrink-0" aria-hidden="true" />
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold text-rose-100">Couldn't save this venue</p>
+                <p className="mt-0.5 text-rose-100/80">{saveError}</p>
+                <button
+                  type="button"
+                  onClick={retrySave}
+                  disabled={saving}
+                  data-testid="venue-pin-save-retry"
+                  className="mt-2 inline-flex items-center gap-1 rounded-lg border border-rose-300/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-rose-50 hover:bg-rose-500/20 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${saving ? "animate-spin" : ""}`} aria-hidden="true" />
+                  Retry
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+
+
         <button
           type="button"
           disabled={!canConfirm}
