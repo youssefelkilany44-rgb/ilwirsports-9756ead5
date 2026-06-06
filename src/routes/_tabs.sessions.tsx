@@ -297,6 +297,9 @@ function SessionsPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isError: nearbyIsError,
+    error: nearbyError,
+    refetch: refetchNearby,
   } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
@@ -323,6 +326,30 @@ function SessionsPage() {
           markAuthLapse();
           return { items: [], nextCursor: null };
         }
+        // Structured logging for /sessions network failures so we can
+        // diagnose console-load issues (endpoint, filters, cursor, payload).
+        try {
+          console.error("[sessions] nearby fetch failed", {
+            endpoint: "listNearbySessions",
+            route: "/sessions",
+            filters: {
+              sportId,
+              fee,
+              when,
+              query: debouncedQuery || null,
+              radiusKm,
+              lat: geo.lat,
+              lng: geo.lng,
+            },
+            cursor: pageParam,
+            error: err instanceof Error
+              ? { name: err.name, message: err.message, stack: err.stack }
+              : { value: String(err) },
+            at: new Date().toISOString(),
+          });
+        } catch {
+          /* logging must never throw */
+        }
         throw err;
       }
     },
@@ -330,6 +357,7 @@ function SessionsPage() {
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
+
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
