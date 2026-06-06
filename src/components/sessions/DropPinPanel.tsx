@@ -86,6 +86,29 @@ function formatAgo(ts: number | null): string {
   return `${Math.round(m / 60)}h ago`;
 }
 
+/**
+ * Map raw save errors (RLS denials, network drops, validation, dupes) to a
+ * short human reason. Avoids leaking "Failed to fetch" / "permission denied
+ * for table venues" / "duplicate key value violates unique constraint" onto
+ * the premium confirmation surface.
+ */
+function humanizeAddHostError(e: unknown): string {
+  const msg = ((e as any)?.message ?? "").toString();
+  const lower = msg.toLowerCase();
+  if (!msg) return "Something went wrong. Tap Retry.";
+  if (lower.includes("network") || lower.includes("fetch") || lower.includes("offline"))
+    return "You're offline. Check your connection and tap Retry.";
+  if (lower.includes("permission") || lower.includes("rls") || lower.includes("not authorized") || lower.includes("401") || lower.includes("403"))
+    return "You don't have permission to save here. Sign in again and retry.";
+  if (lower.includes("duplicate") || lower.includes("unique") || lower.includes("already"))
+    return "A venue with these details already exists. Pick it from the list instead.";
+  if (lower.includes("sport"))
+    return "Pick a sport first, then drop the pin again.";
+  if (lower.includes("lat") || lower.includes("lng") || lower.includes("coord"))
+    return "That location looks off. Move the pin and try again.";
+  // Surface the raw reason, but trimmed.
+  return msg.length > 140 ? `${msg.slice(0, 140)}…` : msg;
+
 export function DropPinPanel({
   sportId,
   sportSlug,
