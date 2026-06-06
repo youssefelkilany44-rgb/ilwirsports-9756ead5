@@ -18,15 +18,6 @@ import {
 import { useLongPress } from "@/hooks/use-long-press";
 import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
 import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
-import { supabase } from "@/integrations/supabase/client";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
-import { cn } from "@/lib/utils";
-import {
-  useMessageReceipts,
-  useSeenObserver,
-  useDmReadsQueueFlusher,
-  markMessageAsSeen,
-} from "@/hooks/use-message-receipts";
 
 export const Route = createFileRoute("/dm/$userId")({
   beforeLoad: async () => {
