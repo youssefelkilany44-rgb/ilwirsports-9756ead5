@@ -961,6 +961,10 @@ export function VenuePickerSheet({
           "rounded-t-[28px] max-h-[88vh] overflow-hidden flex flex-col",
         )}
       >
+        <VisuallyHidden>
+          <SheetTitle>Choose a venue</SheetTitle>
+          <SheetDescription>Browse nearby, featured, trending, and popular venues, or search for a specific location.</SheetDescription>
+        </VisuallyHidden>
         {/* Header — GPS-aware, premium */}
         <div
           className="relative px-5 pt-5 pb-3 border-b border-white/5"
