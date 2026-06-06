@@ -451,7 +451,14 @@ function DmPage() {
                 grouped.set(r.emoji, cur);
               }
               return (
-                <div key={m.id} className={cn("group flex flex-col", mine ? "items-end" : "items-start")}>
+                <div
+                  key={m.id}
+                  ref={(el) => {
+                    if (!mine && !m.pending && !m.failed) registerSeen(el, m);
+                  }}
+                  className={cn("group flex flex-col", mine ? "items-end" : "items-start")}
+                >
+
                   <div className="relative flex items-center gap-1.5">
                     {mine && (
                       <button
