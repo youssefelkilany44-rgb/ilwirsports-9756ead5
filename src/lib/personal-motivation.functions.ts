@@ -200,6 +200,8 @@ async function recordMotivationRuntimeIssue(
   motivationRuntimeIssues = motivationRuntimeIssues.filter((t) => now - t < MOTIVATION_ALERT_WINDOW_MS);
   motivationRuntimeIssues.push(now);
 
+  recordIssueSnapshot(reason, detail);
+
   structuredLog("warn", "runtime_issue", {
     reason,
     windowMs: MOTIVATION_ALERT_WINDOW_MS,
