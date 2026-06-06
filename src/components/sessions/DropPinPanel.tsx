@@ -115,6 +115,8 @@ export function DropPinPanel({
     address: string | null;
   }>({ lat: null, lng: null, address: null });
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const lastPayloadRef = useRef<Record<string, unknown> | null>(null);
   const [mapRetryKey, setMapRetryKey] = useState(0);
   const [mapFailed, setMapFailed] = useState(false);
   const [mapReady, setMapReady] = useState(false);
