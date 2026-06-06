@@ -210,35 +210,39 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const surface = data.surface as Surface;
-    const SUPABASE_URL = process.env.SUPABASE_URL;
-    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-    const safeFallback = () => ({
-      message: fallbackLine(surface, 1, "Rookie"),
-      source: "fallback" as const,
-      level: 1,
-      tier: "Rookie",
-      xp: 0,
-      next: REWARDS[0],
-    });
+    const { request, meta } = requestMeta();
+    const baseMeta = { ...meta, motivationSurface: surface };
 
-    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-      console.error("[personal-motivation] missing Supabase env");
-      return safeFallback();
-    }
+    try {
+      const SUPABASE_URL = process.env.SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 
-    const request = getRequest();
-    const authHeader = request?.headers?.get("authorization") ?? "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-    if (!token) return safeFallback();
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+        await recordMotivationRuntimeIssue("server_config_missing", baseMeta);
+        return safeFallback(surface, "SERVER_CONFIG_MISSING", "Personal motivation is temporarily unavailable.");
+      }
 
-    const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
-      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-    });
+      const authHeader = request?.headers?.get("authorization") ?? "";
+      const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+      if (!token) {
+        await recordMotivationRuntimeIssue("auth_context_missing", baseMeta);
+        return safeFallback(surface, "AUTH_CONTEXT_MISSING", "Sign in to unlock your personalized line.");
+      }
 
-    const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
-    const userId = claimsData?.claims?.sub;
-    if (claimsError || !userId) return safeFallback();
+      const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
+      const userId = claimsData?.claims?.sub;
+      if (claimsError || !userId) {
+        await recordMotivationRuntimeIssue("auth_claims_invalid", {
+          ...baseMeta,
+          authError: claimsError?.message ?? null,
+        });
+        return safeFallback(surface, "AUTH_CLAIMS_INVALID", "Your session needs a quick refresh.");
+      }
 
     // Pull user context in parallel. All queries are tolerant — missing
     // tables/rows just collapse to neutral defaults.
