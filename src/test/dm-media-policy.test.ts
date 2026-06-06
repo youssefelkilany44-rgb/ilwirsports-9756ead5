@@ -11,7 +11,9 @@ const path = `${threadId}/${userA}/media.png`;
 describe("dm-media path contract", () => {
   it("accepts only {threadId}/{senderId}/{fileName}", () => {
     expect(parseDmMediaPath(path)).toEqual({ threadId, senderId: userA, fileName: "media.png" });
-    expect(parseDmMediaPath(`${userA}/${threadId}/media.png`)).toBeNull();
+    const swapped = evaluateDmMediaPolicy({ operation: "read", path: `${userA}/${threadId}/media.png`, userId: userA, thread });
+    expect(swapped.allowed).toBe(false);
+    expect(swapped.rule).toBe("dm_media_thread_exists");
     expect(parseDmMediaPath(`${threadId}/${userA}/nested/media.png`)).toBeNull();
     expect(parseDmMediaPath(`${threadId}/${userA}/../x.png`)).toBeNull();
   });
