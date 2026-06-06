@@ -252,12 +252,17 @@ export function VenueMapPicker({
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  function placeMarker(lat: number, lng: number) {
+  function placeMarker(lat: number, lng: number, imageUrl?: string | null) {
     const map = mapRef.current;
     const L = LRef.current;
     if (!map || !L) return;
-    if (markerRef.current) markerRef.current.setLatLng([lat, lng]);
-    else markerRef.current = L.marker([lat, lng]).addTo(map);
+    const icon = buildLuxuryVenueIcon(L, imageUrl ?? null);
+    if (markerRef.current) {
+      markerRef.current.setLatLng([lat, lng]);
+      markerRef.current.setIcon(icon);
+    } else {
+      markerRef.current = L.marker([lat, lng], { icon }).addTo(map);
+    }
     map.panTo([lat, lng]);
   }
 
