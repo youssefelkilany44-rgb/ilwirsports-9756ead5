@@ -83,6 +83,30 @@ function DmSecurityPage() {
     failures: events.filter(e => !!e.error_code).length,
   }), [events]);
 
+  // Spike detection: compare failures-per-minute in the last 5 min vs the prior 25 min.
+  // Alert when recent rate ≥ 3× baseline AND ≥ 10 failures in the last 5 min.
+  const spike = useMemo(() => {
+    const now = Date.now();
+    const WIN_RECENT = 5 * 60_000;
+    const WIN_BASE = 25 * 60_000;
+    let recent = 0;
+    let base = 0;
+    for (const e of events) {
+      if (!e.error_code) continue;
+      const age = now - new Date(e.created_at).getTime();
+      if (age <= WIN_RECENT) recent += 1;
+      else if (age <= WIN_RECENT + WIN_BASE) base += 1;
+    }
+    const recentPerMin = recent / 5;
+    const basePerMin = base / 25 || 0.0001;
+    const ratio = recentPerMin / basePerMin;
+    const threshold = 10;
+    const active = recent >= threshold && ratio >= 3;
+    return { active, recent, basePerMin, recentPerMin, ratio };
+  }, [events]);
+
+
+
   return (
     <div className="min-h-screen bg-onyx text-pearl">
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gold/15 bg-onyx/95 px-3 py-3 backdrop-blur-md">
@@ -103,6 +127,15 @@ function DmSecurityPage() {
       </header>
 
       <div className="space-y-3 px-3 py-3">
+        {spike.active && (
+          <div role="alert" className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-[12px] text-red-100">
+            <p className="font-semibold">⚠ Spike detected</p>
+            <p className="mt-0.5 text-red-200/90">
+              {spike.recent} failing events in the last 5 min ({spike.recentPerMin.toFixed(1)}/min) —
+              {" "}{spike.ratio.toFixed(1)}× the 25-min baseline ({spike.basePerMin.toFixed(2)}/min).
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {(["all", "failures", "dm", "realtime"] as Filter[]).map((f) => (
             <button
