@@ -63,8 +63,12 @@ import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { BadgeCheck, Users, Activity } from "lucide-react";
 import { sportIconForVenue } from "@/lib/sport-icons";
 import { getSportMeta } from "@/lib/allowed-sports";
+import { DropPinPanel, type DropPinConfirmed } from "@/components/sessions/DropPinPanel";
 // VenueMapPicker intentionally NOT imported here — the picker never
-// renders a map. Drop-pin lives at /sessions/new/pin.
+// renders a map. Drop-pin is rendered as an in-sheet fullscreen overlay
+// (DropPinPanel) so the user never leaves the venue picker / session
+// creation workflow. The /sessions/new/pin route remains as a thin
+// backward-compat wrapper around the same component.
 
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -220,98 +224,53 @@ export function VenuePickerSheet({
   };
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const [pinNavigating, setPinNavigating] = useState(false);
-  const [pinNavError, setPinNavError] = useState<string | null>(null);
-  const [pinRetryName, setPinRetryName] = useState("");
-  const pinWatchdogRef = useRef<number | null>(null);
+  void router; // retained for other call sites; no longer used for drop-pin
 
-  useEffect(() => {
-    return () => {
-      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
-    };
-  }, []);
+  // Drop-pin is now an in-sheet fullscreen overlay. State lives here so the
+  // entire picker (sport, query, country, GPS, prior selection) is preserved
+  // automatically while the overlay is open.
+  const [dropPinOpen, setDropPinOpen] = useState(false);
+  const [dropPinPrefill, setDropPinPrefill] = useState("");
+  const dropPinTriggerRef = useRef<HTMLElement | null>(null);
 
-  /** Hand off to the fullscreen Drop-Pin route; on confirm it returns via
-   * sessionStorage and SportVenuePicker re-applies the venue. */
-  async function goToPinDrop(prefillName: string) {
-    if (pinNavigating) return; // prevent duplicate clicks
-    ensureDropPinDiagnosticsRecorder();
-    const TARGET = "/sessions/new/pin";
-    const clickedAt = Date.now();
-    const startedAtUrl = typeof window !== "undefined" ? window.location.href : "";
-    const sheetWasOpen = open;
-    const stackTrace = new Error("Drop-pin navigation click stack").stack ?? null;
-    setPinRetryName(prefillName);
-
-    try {
-      sessionStorage.setItem(
-        "ilwir.pinReturnTo",
-        JSON.stringify({
-          path: window.location.pathname + window.location.search,
-          sportId,
-          sportSlug,
-          name: prefillName,
-        }),
-      );
-    } catch {}
-    track("venues.drop_pin_opened", { sport_id: sportId ?? null, has_prefill: !!prefillName });
-    setPinNavigating(true);
-    setPinNavError(null);
-
-    const reportFailure = (err: unknown, phase: string) => {
-      const name = (err as any)?.name ?? "NavigationError";
-      const message = errorMessage(err);
-      track("venues.drop_pin_navigation_failed", {
-        target_route: TARGET,
-        phase,
-        error_name: name,
-        error_message: message,
-        router_error_message: message,
-        stack_trace: errorStack(err) ?? stackTrace,
-        network_failures: collectDropPinNetworkFailures(),
-        sport_id: sportId ?? null,
-        has_prefill: !!prefillName,
-        // Extended diagnostic metadata for alerting/dashboards:
-        duration_ms: Date.now() - clickedAt,
-        clicked_at: clickedAt,
-        current_url: typeof window !== "undefined" ? window.location.href : null,
-        started_at_url: startedAtUrl,
-        sheet_was_open: sheetWasOpen,
-      });
-      setPinNavError("Map is taking longer than expected — opening the fullscreen map now.");
-    };
-
-    if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
-    pinWatchdogRef.current = window.setTimeout(() => {
-      if (window.location.pathname !== TARGET) {
-        reportFailure(new Error("Router navigation timed out"), "watchdog_timeout");
-        setPinNavigating(false);
-        if (!(window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV) {
-          try { window.location.assign(TARGET); } catch {}
-        }
-      }
-    }, 1800);
-
-    try {
-      const forcedChunkFailures = Number((window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES ?? 0);
-      if (forcedChunkFailures > 0) {
-        (window as any).__ILWIR_FORCE_DROP_PIN_ROUTE_CHUNK_FAILURES = forcedChunkFailures - 1;
-        await fetch(`/assets/sessions-new-pin-route-chunk.js?forced=${clickedAt}`).catch(() => {});
-        throw new Error("Forced route chunk/network failure while loading /sessions/new/pin");
-      }
-      await router.navigate({ to: TARGET });
-      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
-      onOpenChange(false);
-      setPinNavigating(false);
-    } catch (err) {
-      if (pinWatchdogRef.current != null) window.clearTimeout(pinWatchdogRef.current);
-      reportFailure(err, "router_navigate");
-      setPinNavigating(false);
-      if (!(window as any).__ILWIR_TEST_DISABLE_DROP_PIN_HARD_NAV) {
-        try { window.location.assign(TARGET); } catch {}
-      }
+  /** Open the Drop-Pin overlay above the picker. No navigation, no route change. */
+  function goToPinDrop(prefillName: string) {
+    if (typeof document !== "undefined") {
+      dropPinTriggerRef.current = (document.activeElement as HTMLElement) ?? null;
     }
+    setDropPinPrefill(prefillName);
+    setDropPinOpen(true);
+    track("venues.drop_pin_opened", {
+      sport_id: sportId ?? null,
+      has_prefill: !!prefillName,
+      mode: "overlay",
+    });
   }
+
+  function closeDropPin() {
+    setDropPinOpen(false);
+    // Restore focus to the element that opened the overlay so keyboard
+    // users land back exactly where they were in the picker.
+    window.setTimeout(() => {
+      try {
+        dropPinTriggerRef.current?.focus();
+      } catch {}
+    }, 0);
+  }
+
+  function handleDropPinConfirmed(v: DropPinConfirmed) {
+    setDropPinOpen(false);
+    commit({
+      id: v.id,
+      name: v.name,
+      address: v.address,
+      city: v.city,
+      lat: v.lat,
+      lng: v.lng,
+      sport_slugs: v.sport_slugs,
+    });
+  }
+
 
 
 
@@ -941,6 +900,7 @@ export function VenuePickerSheet({
 
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
@@ -1515,42 +1475,22 @@ export function VenuePickerSheet({
           )}
 
 
-          {/* Drop pin — primary CTA. Opens a dedicated fullscreen route
-              so map interaction never lives inside a sheet-in-sheet. */}
+          {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
+              the picker so the user never leaves Session Creation. */}
           <div className="mt-4 mx-2 space-y-2">
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
-              aria-label="See fullscreen map to drop a pin"
-              aria-busy={pinNavigating || undefined}
-              disabled={pinNavigating}
+              aria-label="Open fullscreen map to drop a pin"
+              aria-haspopup="dialog"
+              aria-expanded={dropPinOpen}
               onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
-              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] disabled:opacity-70 disabled:cursor-wait"
+              className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
             >
-              {pinNavigating ? (
-                <Loader2 className="h-4 w-4 text-emerald-glow animate-spin" aria-hidden="true" />
-              ) : (
-                <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-              )}
-              {pinNavigating ? "Opening map…" : "Drop a pin on the map"}
+              <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
+              Drop a pin on the map
             </button>
-            {pinNavError && (
-              <div
-                role="alert"
-                aria-live="assertive"
-                data-testid="venue-picker-drop-pin-fallback"
-                className="rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-[11px] text-amber-200"
-              >
-                {pinNavError}
-                <button
-                  type="button"
-                  onClick={() => goToPinDrop(pinRetryName)}
-                  className="mt-2 block rounded-full border border-amber-300/30 px-3 py-1 text-[10px] font-semibold text-amber-100"
-                >
-                  Retry map
-                </button>
-              </div>
-            )}
+
 
             {/* Secondary actions tucked under a disclosure — keeps the
                 picker focused on suggestions rather than admin forms. */}
@@ -1607,8 +1547,19 @@ export function VenuePickerSheet({
         )}
       </SheetContent>
     </Sheet>
+    {dropPinOpen && (
+      <DropPinPanel
+        sportId={sportId}
+        sportSlug={sportSlug}
+        initialName={dropPinPrefill}
+        onClose={closeDropPin}
+        onConfirm={handleDropPinConfirmed}
+      />
+    )}
+    </>
   );
 }
+
 
 
 /* ───── Subcomponents ───── */
