@@ -429,11 +429,39 @@ function RootComponent() {
       <FeatureFlagsProvider>
         <RegionProvider>
         <PlayerIdentityProvider>
+        <ReportingErrorBoundary
+          source="root-react-boundary"
+          fallback={({ error, reset }) => {
+            const { headline, detail } = extractErrorDetails(error);
+            return (
+              <div className="flex min-h-screen items-center justify-center bg-background px-4">
+                <div className="max-w-md text-center">
+                  <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
+                    <span aria-hidden className="text-lg">!</span>
+                  </div>
+                  <h1 className="text-xl font-semibold text-foreground">{headline}</h1>
+                  {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
+                  <div className="mt-6 flex flex-wrap justify-center gap-2">
+                    <button
+                      onClick={() => { router.invalidate(); reset(); }}
+                      className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      Try again
+                    </button>
+                    <a
+                      href="/"
+                      className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                    >
+                      Go home
+                    </a>
+                  </div>
+                </div>
+              </div>
+            );
+          }}
+        >
         <QueryErrorBoundary
           fallback={(reset, error) => {
-            // Friendly "session expired" UI for any auth-related failure that
-            // bubbles past the queryCache (e.g. mutation throws, suspense
-            // boundaries). Non-auth errors fall through to the default UI.
             const msg = (error as any)?.message?.toLowerCase?.() ?? "";
             const isAuth =
               msg.includes("unauthorized") ||
@@ -461,11 +489,13 @@ function RootComponent() {
         >
           <main id="main-content"><Outlet /></main>
         </QueryErrorBoundary>
+        </ReportingErrorBoundary>
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <PerfLoggerOverlay />
         <BackendErrorsOverlay />
+        <SessionExpiredSheet />
         <IntroSplash />
         <RealtimeNotifications />
         <I18nDirEffect />
