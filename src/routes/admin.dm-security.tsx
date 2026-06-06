@@ -291,7 +291,7 @@ function DmSecurityPage() {
       { role: "recipient", userId: participant, expects: { upload: false, read: true } },
       { role: "thread participant", userId: participant, expects: { upload: false, read: true } },
       { role: "outsider", userId: "00000000-0000-4000-8000-000000000000", expects: { upload: false, read: false } },
-    ].filter((a): a is { role: string; userId: string; expects: Record<DmMediaOperation, boolean> } => !!a.userId);
+    ].filter((a): a is { role: string; userId: string; expects: Record<"upload" | "read", boolean> } => !!a.userId);
     setSimResults(actors.flatMap((actor) => (["upload", "read"] as DmMediaOperation[]).map((operation) => {
       const evaluated = evaluateDmMediaPolicy({ operation, path: simPath, userId: actor.userId, thread: thread as any });
       const expectedAllowed = actor.expects[operation];
