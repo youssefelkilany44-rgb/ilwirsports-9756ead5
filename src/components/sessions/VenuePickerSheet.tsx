@@ -1547,8 +1547,19 @@ export function VenuePickerSheet({
         )}
       </SheetContent>
     </Sheet>
+    {dropPinOpen && (
+      <DropPinPanel
+        sportId={sportId}
+        sportSlug={sportSlug}
+        initialName={dropPinPrefill}
+        onClose={closeDropPin}
+        onConfirm={handleDropPinConfirmed}
+      />
+    )}
+    </>
   );
 }
+
 
 
 /* ───── Subcomponents ───── */
