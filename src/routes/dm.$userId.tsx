@@ -136,10 +136,7 @@ function DmPage() {
             return [...prev, m];
           });
           if (m.sender_id !== uid) {
-            void supabase.from("dm_reads").upsert(
-              { thread_id: tIdStr, user_id: uid, last_read_at: new Date().toISOString() },
-              { onConflict: "thread_id,user_id" },
-            );
+            void markMessageAsSeen(tIdStr, uid);
           }
         },
       );
@@ -167,21 +164,7 @@ function DmPage() {
         },
       );
 
-      // Peer read receipt: load + subscribe
-      void supabase.from("dm_reads")
-        .select("last_read_at")
-        .eq("thread_id", tIdStr)
-        .eq("user_id", otherId)
-        .maybeSingle()
-        .then(({ data }) => { if (data?.last_read_at) setPeerReadAt(data.last_read_at as string); });
-
-      ch.on("postgres_changes",
-        { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${tIdStr}` },
-        (payload) => {
-          const row = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
-          if (row.user_id === otherId && row.last_read_at) setPeerReadAt(row.last_read_at);
-        },
-      );
+      // Peer read receipts handled by useMessageReceipts hook above.
 
 
       ch.on("presence", { event: "sync" }, () => {
