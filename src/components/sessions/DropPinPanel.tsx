@@ -108,6 +108,9 @@ function humanizeAddHostError(e: unknown): string {
     return "That location looks off. Move the pin and try again.";
   // Surface the raw reason, but trimmed.
   return msg.length > 140 ? `${msg.slice(0, 140)}…` : msg;
+}
+
+
 
 export function DropPinPanel({
   sportId,
