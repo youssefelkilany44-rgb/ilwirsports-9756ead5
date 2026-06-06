@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
+import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
 
 export const Route = createFileRoute("/admin/dm-security")({
   beforeLoad: async () => {
@@ -57,6 +58,8 @@ type AlertRecord = {
   ackAt: string | null;
   webhookStatus: "pending" | "sent" | "failed" | "skipped";
 };
+type DmMediaLog = { id: string; message: string; user_id: string | null; context: Record<string, unknown> | null; last_seen_at: string; occurrences: number };
+type SimResult = { role: string; operation: DmMediaOperation; allowed: boolean; rule: string; reason: string; path: string };
 
 function loadCfg(): SpikeConfig {
   if (typeof window === "undefined") return DEFAULT_CFG;
@@ -86,16 +89,21 @@ function DmSecurityPage() {
   const [draftCfg, setDraftCfg] = useState<SpikeConfig>(cfg);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [history, setHistory] = useState<AlertRecord[]>(() => loadHist());
+  const [dmMediaLogs, setDmMediaLogs] = useState<DmMediaLog[]>([]);
+  const [simPath, setSimPath] = useState("");
+  const [simResults, setSimResults] = useState<SimResult[]>([]);
   const lastSpikeIdRef = useRef<string | null>(null);
 
   async function load() {
     setLoading(true);
     setError(null);
-    const { data, error } = await supabase
-      .from("auth_event_log").select("*")
-      .order("created_at", { ascending: false }).limit(500);
-    if (error) setError(error.message);
-    else setEvents((data ?? []) as AuthEvent[]);
+    const [eventRes, mediaRes] = await Promise.all([
+      supabase.from("auth_event_log").select("*").order("created_at", { ascending: false }).limit(500),
+      supabase.from("client_errors").select("id,message,user_id,context,last_seen_at,occurrences").eq("source", "dm-media-storage").order("last_seen_at", { ascending: false }).limit(100),
+    ]);
+    if (eventRes.error) setError(eventRes.error.message);
+    else setEvents((eventRes.data ?? []) as AuthEvent[]);
+    if (!mediaRes.error) setDmMediaLogs((mediaRes.data ?? []) as DmMediaLog[]);
     setLoading(false);
   }
   useEffect(() => { void load(); }, []);
@@ -206,6 +214,21 @@ function DmSecurityPage() {
     if (!window.confirm("Clear alert history?")) return;
     setHistory([]); saveHist([]);
   }
+  async function runSimulation() {
+    const parsed = parseDmMediaPath(simPath);
+    if (!parsed) { toast.error("Use {threadId}/{senderId}/{fileName}"); return; }
+    const { data: thread, error } = await supabase.from("dm_threads").select("id,user_a,user_b").eq("id", parsed.threadId).maybeSingle();
+    if (error) { toast.error(error.message); return; }
+    const actors = [
+      { role: "sender", userId: parsed.senderId },
+      { role: "other participant", userId: thread?.user_a === parsed.senderId ? thread?.user_b : thread?.user_a },
+      { role: "outsider", userId: "00000000-0000-4000-8000-000000000000" },
+    ].filter((a): a is { role: string; userId: string } => !!a.userId);
+    setSimResults(actors.flatMap((actor) => (["upload", "read"] as DmMediaOperation[]).map((operation) => ({
+      role: actor.role, operation, path: simPath,
+      ...evaluateDmMediaPolicy({ operation, path: simPath, userId: actor.userId, thread: thread as any }),
+    }))));
+  }
 
   return (
     <div className="min-h-screen bg-onyx text-pearl">
@@ -304,6 +327,32 @@ function DmSecurityPage() {
             </ul>
           </section>
         )}
+
+        <section className="rounded-lg border border-gold/15 bg-card p-3 text-[12px]">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-pearl">dm-media rejection feed ({dmMediaLogs.length})</h2>
+            <button onClick={() => void load()} className="text-[10px] text-mist hover:text-pearl">Refresh</button>
+          </div>
+          <ul className="space-y-1.5">
+            {dmMediaLogs.length === 0 && <li className="text-mist">No dm-media storage/RLS rejections logged.</li>}
+            {dmMediaLogs.slice(0, 8).map((row) => (
+              <li key={row.id} className="rounded-md border border-red-500/30 bg-red-500/5 px-2 py-1.5">
+                <p className="font-mono text-[10px] text-red-200">{String(row.context?.rule ?? "unknown_rule")} · {String(row.context?.operation ?? "op")}</p>
+                <p className="truncate text-mist">user {String(row.context?.userId ?? row.user_id ?? "—")} · {String(row.context?.path ?? "—")}</p>
+                <p className="text-[10px] text-mist">{new Date(row.last_seen_at).toLocaleString()} · {row.occurrences}× · {row.message}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="space-y-2 rounded-lg border border-gold/15 bg-card p-3 text-[12px]">
+          <h2 className="text-pearl">Simulate dm-media upload/read</h2>
+          <div className="flex gap-2">
+            <input value={simPath} onChange={(e) => setSimPath(e.target.value)} placeholder="{threadId}/{senderId}/{fileName}" className="flex-1 rounded-md border border-gold/20 bg-onyx px-2 py-1.5 font-mono text-[11px] text-pearl placeholder:text-mist/60 focus:outline-none" />
+            <button onClick={() => void runSimulation()} className="rounded-full border border-emerald-core/60 bg-emerald-core/15 px-3 py-1 text-pearl">Run</button>
+          </div>
+          {simResults.length > 0 && <ul className="grid gap-1 md:grid-cols-2">{simResults.map((r) => <li key={`${r.role}-${r.operation}`} className={cn("rounded-md border px-2 py-1.5", r.allowed ? "border-emerald-core/40 bg-emerald-core/10" : "border-red-500/40 bg-red-500/5")}><span className="font-semibold">{r.role} {r.operation}: {r.allowed ? "PASS" : "BLOCK"}</span><br /><span className="text-mist">{r.rule} — {r.reason}</span></li>)}</ul>}
+        </section>
 
         <div className="flex flex-wrap gap-2">
           {(["all", "failures", "dm", "realtime"] as Filter[]).map((f) => (
