@@ -1530,6 +1530,15 @@ export function VenuePickerSheet({
           {/* Drop pin — primary CTA. Opens a fullscreen overlay on top of
               the picker so the user never leaves Session Creation. */}
           <div className="mt-4 mx-2 space-y-2">
+            <div
+              data-testid="venue-picker-drop-pin-live"
+              role="status"
+              aria-live="polite"
+              className="sr-only"
+            >
+              {dropPinAnnouncement}
+            </div>
+
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
