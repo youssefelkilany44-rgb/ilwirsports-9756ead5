@@ -34,6 +34,8 @@ import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-import-recovery";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -374,23 +376,28 @@ function RootComponent() {
           path === "/admin/reset-password" ||
           path.startsWith("/auth");
         if (!isPublic) {
-          // Admin surfaces have their own sign-in page — never bounce them to
-          // the user-facing /login (which would create an /admin → /login →
-          // /admin loop).
-          const isAdmin = path.startsWith("/admin");
-          const target = isAdmin ? "/admin/login" : "/login";
-          const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
-          if (!redirectTrace) return;
-          const { traceRedirect } = redirectTrace;
-          traceRedirect("__root.auth-lapse", target, { pathname: path });
-          router.navigate({
-            to: target,
-            search: isAdmin ? undefined : ({ redirect: path + window.location.search } as never),
-          });
+          // Admin surfaces have their own sign-in page — hard redirect there
+          // because the inline sheet doesn't cover admin role gating.
+          if (path.startsWith("/admin")) {
+            const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
+            if (redirectTrace) {
+              redirectTrace.traceRedirect("__root.auth-lapse", "/admin/login", { pathname: path });
+            }
+            router.navigate({ to: "/admin/login" });
+            clearAuthLapse();
+            return;
+          }
+          // Show the friendly modal sheet instead of hard-redirecting — the
+          // user keeps their place and signs in inline.
+          try {
+            window.dispatchEvent(new CustomEvent("ilwir:auth-lapse-prompt"));
+          } catch {
+            // ignore
+          }
+          return;
         }
-        // Once we've navigated (or determined we're already on a public
-        // route) the lapse has done its job — clear the flag so queries
-        // on the login page itself aren't short-circuited.
+        // Already on a public/auth route — clear the flag so queries on the
+        // login page itself aren't short-circuited.
         clearAuthLapse();
       } finally {
         busy = false;
