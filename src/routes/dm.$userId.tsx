@@ -517,9 +517,13 @@ function DmPage() {
                       ))}
                     </div>
                   )}
+                  {showReceipt && (
+                    <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
+                  )}
                 </div>
               );
-            })}
+            });
+            })()}
             {otherTyping && (
               <div className="flex items-center gap-1.5 pl-1 text-[11px] text-mist">
                 <span className="inline-flex gap-0.5">
