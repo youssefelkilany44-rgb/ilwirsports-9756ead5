@@ -19,6 +19,7 @@ import { useLongPress } from "@/hooks/use-long-press";
 import { playPop, isDmSoundMuted, setDmSoundMuted } from "@/lib/pop-sound";
 import { formatDmDateHeader, dmDayKey, formatDmFullTimestamp } from "@/lib/dm-format";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { filterMessagesByQuery, paginateMatchesFromEnd } from "@/lib/dm-search";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -572,21 +573,16 @@ function DmPage() {
                 if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
               }
               const messagesById = new Map(messages.map(mm => [mm.id, mm]));
-              const q = debouncedQuery.trim().toLocaleLowerCase();
-              const allMatches = q
-                ? messages.filter(mm => (mm.body ?? "").toLocaleLowerCase().includes(q))
-                : messages;
+              const q = debouncedQuery.trim();
+              const allMatches = filterMessagesByQuery(messages, q);
               if (q && allMatches.length === 0) {
                 return (
                   <p className="mt-8 text-center text-[12px] text-mist">No messages match "{searchQuery}".</p>
                 );
               }
-              // When searching, paginate from most recent backwards so the newest matches render first.
-              const totalMatches = allMatches.length;
-              const visible = q
-                ? allMatches.slice(Math.max(0, totalMatches - SEARCH_PAGE_SIZE * searchPage))
-                : allMatches;
-              const hasMore = q && visible.length < totalMatches;
+              const { visible, hasMore, remaining } = q
+                ? paginateMatchesFromEnd(allMatches, searchPage, SEARCH_PAGE_SIZE)
+                : { visible: allMatches, hasMore: false, remaining: 0 };
               let lastDay = "";
               const nodes: React.ReactNode[] = [];
               for (const m of visible) {
@@ -718,7 +714,7 @@ function DmPage() {
                       onClick={() => setSearchPage(p => p + 1)}
                       className="rounded-full border border-gold/20 bg-card px-3 py-1 text-[11px] text-mist hover:text-pearl"
                     >
-                      Load earlier matches ({totalMatches - visible.length} more)
+                      Load earlier matches ({remaining} more)
                     </button>
                   </div>,
                 );
