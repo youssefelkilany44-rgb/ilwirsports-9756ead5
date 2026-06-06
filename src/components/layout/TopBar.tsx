@@ -127,6 +127,65 @@ export function TopBar() {
     };
   }, [user?.id, qc]);
 
+  // Realtime: bump the bell badge the moment a new notification_history row
+  // is written for this user (push delivery, in-app campaign, etc.).
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel(`tb-notif:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notification_history",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const row = payload?.new;
+          if (!row?.id || row.opened_at) return;
+          setLiveUnread((n) => n + 1);
+          if (row.title || row.body) {
+            toast(row.title || "New notification", {
+              description: row.body || undefined,
+              action: row.url
+                ? {
+                    label: "Open",
+                    onClick: () => {
+                      if (typeof window !== "undefined") {
+                        window.location.assign(row.url);
+                      }
+                    },
+                  }
+                : undefined,
+            });
+          }
+        },
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notification_history",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          const prev = payload?.old;
+          const next = payload?.new;
+          if (!next) return;
+          // When a notification flips from unread → opened, decrement.
+          if (!prev?.opened_at && next.opened_at) {
+            setLiveUnread((n) => Math.max(0, n - 1));
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id]);
+
   return (
     <header
       className="sticky top-0 z-40 flex items-center justify-between border-b border-border/60 bg-background/92 px-5 py-3 backdrop-blur-md transform-gpu"
