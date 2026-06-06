@@ -1481,15 +1481,32 @@ export function VenuePickerSheet({
             <button
               type="button"
               data-testid="venue-picker-drop-pin"
-              aria-label="Open fullscreen map to drop a pin"
-              aria-haspopup="dialog"
+              aria-label={dropPinOpen ? "Hide drop pin map" : "Open inline map to drop a pin"}
               aria-expanded={dropPinOpen}
-              onClick={() => goToPinDrop(pinPrefillName || debouncedQ.trim())}
+              aria-controls="venue-picker-drop-pin-panel"
+              onClick={() => (dropPinOpen ? closeDropPin() : goToPinDrop(pinPrefillName || debouncedQ.trim()))}
               className="w-full rounded-2xl border border-emerald-core/40 bg-gradient-to-r from-emerald-core/15 via-emerald-core/10 to-amber-300/10 px-4 py-3 text-sm text-foreground hover:from-emerald-core/20 hover:to-amber-300/15 transition flex items-center justify-center gap-2 shadow-[0_0_24px_-12px_rgba(16,185,129,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
             >
               <MapIcon className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
-              Drop a pin on the map
+              {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
             </button>
+
+            {dropPinOpen && (
+              <div
+                id="venue-picker-drop-pin-panel"
+                className="rounded-2xl border border-white/10 bg-white/[0.02] p-2"
+              >
+                <DropPinPanel
+                  embedded
+                  sportId={sportId}
+                  sportSlug={sportSlug}
+                  initialName={dropPinPrefill}
+                  onClose={closeDropPin}
+                  onConfirm={handleDropPinConfirmed}
+                />
+              </div>
+            )}
+
 
 
             {/* Secondary actions tucked under a disclosure — keeps the
