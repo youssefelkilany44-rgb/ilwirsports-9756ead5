@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause } from "lucide-react";
+import { ArrowLeft, Send, Loader2, Paperclip, Mic, Smile, X, Play, Pause, Check, CheckCheck } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
@@ -59,6 +60,8 @@ function DmPage() {
   const [pickerForMsg, setPickerForMsg] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [recordMs, setRecordMs] = useState(0);
+  const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -158,6 +161,23 @@ function DmPage() {
           setReactions((prev) => prev.filter(x => x.id !== r.id));
         },
       );
+
+      // Peer read receipt: load + subscribe
+      void supabase.from("dm_reads")
+        .select("last_read_at")
+        .eq("thread_id", tIdStr)
+        .eq("user_id", otherId)
+        .maybeSingle()
+        .then(({ data }) => { if (data?.last_read_at) setPeerReadAt(data.last_read_at as string); });
+
+      ch.on("postgres_changes",
+        { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${tIdStr}` },
+        (payload) => {
+          const row = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
+          if (row.user_id === otherId && row.last_read_at) setPeerReadAt(row.last_read_at);
+        },
+      );
+
 
       ch.on("presence", { event: "sync" }, () => {
         const state = ch.presenceState() as Record<string, unknown[]>;
@@ -422,8 +442,18 @@ function DmPage() {
                 Say salaam — this is the start of your conversation with {otherName}.
               </p>
             )}
-            {messages.map((m) => {
+            {(() => {
+              const peerReadMs = peerReadAt ? new Date(peerReadAt).getTime() : 0;
+              let lastOwnId: string | null = null;
+              for (const mm of messages) {
+                if (mm.sender_id === meId && !mm.pending && !mm.failed) lastOwnId = mm.id;
+              }
+              return messages.map((m) => {
               const mine = m.sender_id === meId;
+              const seen = mine && !m.pending && !m.failed && peerReadMs >= new Date(m.created_at).getTime();
+              const status: "sending" | "failed" | "sent" | "seen" = m.pending ? "sending" : m.failed ? "failed" : seen ? "seen" : "sent";
+              const showReceipt = mine && m.id === lastOwnId;
+              
               const mReacts = reactionsByMsg.get(m.id) ?? [];
               const grouped = new Map<string, { count: number; mine: boolean }>();
               for (const r of mReacts) {
@@ -488,9 +518,13 @@ function DmPage() {
                       ))}
                     </div>
                   )}
+                  {showReceipt && (
+                    <ReadReceipt status={status} reducedMotion={!!prefersReducedMotion} />
+                  )}
                 </div>
               );
-            })}
+            });
+            })()}
             {otherTyping && (
               <div className="flex items-center gap-1.5 pl-1 text-[11px] text-mist">
                 <span className="inline-flex gap-0.5">
@@ -687,5 +721,41 @@ function VoicePlayer({ src, durationMs, mine }: { src: string; durationMs: numbe
         {fmtDuration(actualMs)}
       </span>
     </div>
+  );
+}
+
+function ReadReceipt({ status, reducedMotion }: { status: "sending" | "failed" | "sent" | "seen"; reducedMotion: boolean }) {
+  if (status === "sending") {
+    return (
+      <span className="mt-0.5 inline-flex items-center gap-1 self-end px-1 text-[10px] text-mist">
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Sending
+      </span>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <span className="mt-0.5 inline-flex items-center gap-1 self-end px-1 text-[10px] font-semibold text-red-400">
+        Not delivered
+      </span>
+    );
+  }
+  if (status === "seen") {
+    return (
+      <motion.span
+        key="seen"
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.7 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.25, ease: "easeOut" }}
+        className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] font-semibold text-emerald-glow"
+        aria-label="Seen"
+      >
+        <CheckCheck className="h-3 w-3" aria-hidden="true" /> Seen
+      </motion.span>
+    );
+  }
+  return (
+    <span className="mt-0.5 inline-flex items-center gap-0.5 self-end px-1 text-[10px] text-mist" aria-label="Sent">
+      <Check className="h-3 w-3" aria-hidden="true" />
+    </span>
   );
 }
