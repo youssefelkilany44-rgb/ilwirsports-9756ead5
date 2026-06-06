@@ -30,4 +30,18 @@ describe("dm-media path contract", () => {
     expect(outsiderRead.allowed).toBe(false);
     expect(outsiderRead.rule).toBe("dm_media_thread_participant");
   });
+
+  it("matches the admin simulator matrix for sender, recipient, participant, and outsider", () => {
+    const cases = [
+      { role: "sender", userId: userA, upload: true, read: true },
+      { role: "recipient", userId: userB, upload: false, read: true },
+      { role: "thread participant", userId: userB, upload: false, read: true },
+      { role: "outsider", userId: outsider, upload: false, read: false },
+    ];
+
+    for (const c of cases) {
+      expect(evaluateDmMediaPolicy({ operation: "upload", path, userId: c.userId, thread }).allowed, `${c.role} upload`).toBe(c.upload);
+      expect(evaluateDmMediaPolicy({ operation: "read", path, userId: c.userId, thread }).allowed, `${c.role} read`).toBe(c.read);
+    }
+  });
 });
