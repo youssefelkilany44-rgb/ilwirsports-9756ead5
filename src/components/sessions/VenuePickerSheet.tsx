@@ -232,27 +232,50 @@ export function VenuePickerSheet({
   const [dropPinOpen, setDropPinOpen] = useState(false);
   const [dropPinPrefill, setDropPinPrefill] = useState("");
   const dropPinTriggerRef = useRef<HTMLElement | null>(null);
+  const dropPinPanelRef = useRef<HTMLDivElement | null>(null);
+  const dropPinScrollState = useRef<{ el: HTMLElement; top: number } | null>(null);
 
-  /** Open the Drop-Pin overlay above the picker. No navigation, no route change. */
+  /** Walk up the DOM to find the nearest scrollable ancestor. */
+  function findScrollParent(node: HTMLElement | null): HTMLElement | null {
+    let el: HTMLElement | null = node?.parentElement ?? null;
+    while (el) {
+      const s = getComputedStyle(el);
+      if (/(auto|scroll|overlay)/.test(s.overflowY) && el.scrollHeight > el.clientHeight) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  /** Open the Drop-Pin inline panel. Preserves scroll position of the sheet. */
   function goToPinDrop(prefillName: string) {
     if (typeof document !== "undefined") {
       dropPinTriggerRef.current = (document.activeElement as HTMLElement) ?? null;
+      const scrollEl = findScrollParent(dropPinTriggerRef.current);
+      if (scrollEl) dropPinScrollState.current = { el: scrollEl, top: scrollEl.scrollTop };
     }
     setDropPinPrefill(prefillName);
     setDropPinOpen(true);
     track("venues.drop_pin_opened", {
       sport_id: sportId ?? null,
       has_prefill: !!prefillName,
-      mode: "overlay",
+      mode: "inline",
     });
+    // After the expand animation settles, scroll the panel into view.
+    window.setTimeout(() => {
+      try {
+        dropPinPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch {}
+    }, 320);
   }
 
   function closeDropPin() {
     setDropPinOpen(false);
-    // Restore focus to the element that opened the overlay so keyboard
-    // users land back exactly where they were in the picker.
+    track("venues.drop_pin_closed", { sport_id: sportId ?? null });
+    // Restore prior scroll position + focus the trigger.
     window.setTimeout(() => {
       try {
+        const saved = dropPinScrollState.current;
+        if (saved) saved.el.scrollTo({ top: saved.top, behavior: "smooth" });
         dropPinTriggerRef.current?.focus();
       } catch {}
     }, 0);
@@ -260,6 +283,7 @@ export function VenuePickerSheet({
 
   function handleDropPinConfirmed(v: DropPinConfirmed) {
     setDropPinOpen(false);
+    track("venues.drop_pin_closed", { sport_id: sportId ?? null, reason: "confirmed" });
     commit({
       id: v.id,
       name: v.name,
@@ -1491,21 +1515,31 @@ export function VenuePickerSheet({
               {dropPinOpen ? "Hide map" : "Drop a pin on the map"}
             </button>
 
-            {dropPinOpen && (
-              <div
-                id="venue-picker-drop-pin-panel"
-                className="rounded-2xl border border-white/10 bg-white/[0.02] p-2"
-              >
-                <DropPinPanel
-                  embedded
-                  sportId={sportId}
-                  sportSlug={sportSlug}
-                  initialName={dropPinPrefill}
-                  onClose={closeDropPin}
-                  onConfirm={handleDropPinConfirmed}
-                />
+            <div
+              id="venue-picker-drop-pin-panel"
+              ref={dropPinPanelRef}
+              role="region"
+              aria-label="Drop pin map"
+              aria-hidden={!dropPinOpen}
+              className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
+                dropPinOpen ? "grid-rows-[1fr] opacity-100 mt-2" : "grid-rows-[0fr] opacity-0 mt-0"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-2 w-full max-w-full sm:max-w-[640px] mx-auto">
+                  {dropPinOpen && (
+                    <DropPinPanel
+                      embedded
+                      sportId={sportId}
+                      sportSlug={sportSlug}
+                      initialName={dropPinPrefill}
+                      onClose={closeDropPin}
+                      onConfirm={handleDropPinConfirmed}
+                    />
+                  )}
+                </div>
               </div>
-            )}
+            </div>
 
 
 
