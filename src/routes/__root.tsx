@@ -34,6 +34,8 @@ import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-import-recovery";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -374,23 +376,28 @@ function RootComponent() {
           path === "/admin/reset-password" ||
           path.startsWith("/auth");
         if (!isPublic) {
-          // Admin surfaces have their own sign-in page — never bounce them to
-          // the user-facing /login (which would create an /admin → /login →
-          // /admin loop).
-          const isAdmin = path.startsWith("/admin");
-          const target = isAdmin ? "/admin/login" : "/login";
-          const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
-          if (!redirectTrace) return;
-          const { traceRedirect } = redirectTrace;
-          traceRedirect("__root.auth-lapse", target, { pathname: path });
-          router.navigate({
-            to: target,
-            search: isAdmin ? undefined : ({ redirect: path + window.location.search } as never),
-          });
+          // Admin surfaces have their own sign-in page — hard redirect there
+          // because the inline sheet doesn't cover admin role gating.
+          if (path.startsWith("/admin")) {
+            const redirectTrace = await safeClientImport(() => import("@/lib/redirect-trace"), "redirect-trace");
+            if (redirectTrace) {
+              redirectTrace.traceRedirect("__root.auth-lapse", "/admin/login", { pathname: path });
+            }
+            router.navigate({ to: "/admin/login" });
+            clearAuthLapse();
+            return;
+          }
+          // Show the friendly modal sheet instead of hard-redirecting — the
+          // user keeps their place and signs in inline.
+          try {
+            window.dispatchEvent(new CustomEvent("ilwir:auth-lapse-prompt"));
+          } catch {
+            // ignore
+          }
+          return;
         }
-        // Once we've navigated (or determined we're already on a public
-        // route) the lapse has done its job — clear the flag so queries
-        // on the login page itself aren't short-circuited.
+        // Already on a public/auth route — clear the flag so queries on the
+        // login page itself aren't short-circuited.
         clearAuthLapse();
       } finally {
         busy = false;
@@ -422,11 +429,39 @@ function RootComponent() {
       <FeatureFlagsProvider>
         <RegionProvider>
         <PlayerIdentityProvider>
+        <ReportingErrorBoundary
+          source="root-react-boundary"
+          fallback={({ error, reset }) => {
+            const { headline, detail } = extractErrorDetails(error);
+            return (
+              <div className="flex min-h-screen items-center justify-center bg-background px-4">
+                <div className="max-w-md text-center">
+                  <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full border border-border bg-card text-mist">
+                    <span aria-hidden className="text-lg">!</span>
+                  </div>
+                  <h1 className="text-xl font-semibold text-foreground">{headline}</h1>
+                  {detail && <p className="mt-2 text-sm text-muted-foreground">{detail}</p>}
+                  <div className="mt-6 flex flex-wrap justify-center gap-2">
+                    <button
+                      onClick={() => { router.invalidate(); reset(); }}
+                      className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                      Try again
+                    </button>
+                    <a
+                      href="/"
+                      className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-accent"
+                    >
+                      Go home
+                    </a>
+                  </div>
+                </div>
+              </div>
+            );
+          }}
+        >
         <QueryErrorBoundary
           fallback={(reset, error) => {
-            // Friendly "session expired" UI for any auth-related failure that
-            // bubbles past the queryCache (e.g. mutation throws, suspense
-            // boundaries). Non-auth errors fall through to the default UI.
             const msg = (error as any)?.message?.toLowerCase?.() ?? "";
             const isAuth =
               msg.includes("unauthorized") ||
@@ -454,11 +489,13 @@ function RootComponent() {
         >
           <main id="main-content"><Outlet /></main>
         </QueryErrorBoundary>
+        </ReportingErrorBoundary>
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
         <PerfLoggerOverlay />
         <BackendErrorsOverlay />
+        <SessionExpiredSheet />
         <IntroSplash />
         <RealtimeNotifications />
         <I18nDirEffect />
