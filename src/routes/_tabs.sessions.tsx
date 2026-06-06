@@ -297,6 +297,9 @@ function SessionsPage() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
+    isError: nearbyIsError,
+    error: nearbyError,
+    refetch: refetchNearby,
   } = useInfiniteQuery({
     queryKey: ["nearby-sessions", { sportId, fee, when, query: debouncedQuery, radiusKm, lat: geo.lat, lng: geo.lng }],
     initialPageParam: null as string | null,
@@ -323,6 +326,30 @@ function SessionsPage() {
           markAuthLapse();
           return { items: [], nextCursor: null };
         }
+        // Structured logging for /sessions network failures so we can
+        // diagnose console-load issues (endpoint, filters, cursor, payload).
+        try {
+          console.error("[sessions] nearby fetch failed", {
+            endpoint: "listNearbySessions",
+            route: "/sessions",
+            filters: {
+              sportId,
+              fee,
+              when,
+              query: debouncedQuery || null,
+              radiusKm,
+              lat: geo.lat,
+              lng: geo.lng,
+            },
+            cursor: pageParam,
+            error: err instanceof Error
+              ? { name: err.name, message: err.message, stack: err.stack }
+              : { value: String(err) },
+            at: new Date().toISOString(),
+          });
+        } catch {
+          /* logging must never throw */
+        }
         throw err;
       }
     },
@@ -330,6 +357,7 @@ function SessionsPage() {
     placeholderData: (prev) => prev,
     staleTime: 30_000,
   });
+
 
   // Grouped "my sessions" query — drives My Sessions tab.
   const fetchGrouped = useServerFn(listMySessionsGrouped);
@@ -722,8 +750,11 @@ function SessionsPage() {
             sentinelRef={sentinelRef}
             isFetchingNextPage={isMineTab ? false : isFetchingNextPage}
             hasNextPage={isMineTab ? false : !!hasNextPage}
-            serverFailed={!isMineTab && (data?.pages ?? []).some((p: any) => p?.fallback === true)}
+            serverFailed={!isMineTab && ((data?.pages ?? []).some((p: any) => p?.fallback === true) || nearbyIsError)}
+            serverError={!isMineTab && nearbyIsError ? (nearbyError instanceof Error ? nearbyError.message : String(nearbyError ?? "")) : null}
+            onRetry={!isMineTab ? () => { void refetchNearby(); } : undefined}
             emptyTab={isMineTab ? subTab : undefined}
+
           />
         </motion.div>
       </AnimatePresence>
@@ -931,6 +962,8 @@ function SessionsList({
   isFetchingNextPage,
   hasNextPage,
   serverFailed,
+  serverError,
+  onRetry,
   emptyTab,
 }: {
   list: any[];
@@ -946,8 +979,11 @@ function SessionsList({
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   serverFailed?: boolean;
+  serverError?: string | null;
+  onRetry?: () => void;
   emptyTab?: string;
 }) {
+
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
 
@@ -1015,16 +1051,23 @@ function SessionsList({
         <section
           className="mt-6 px-5 pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]"
           data-testid="sessions-empty-fallback"
+          role="alert"
+          aria-live="polite"
         >
           <EmptyState
             icon={CalendarOff}
             title="We couldn't load nearby sessions"
-            description="The discovery service is temporarily unavailable. Pull to refresh, or try again in a moment."
+            description={
+              serverError
+                ? `The discovery service didn't respond (${serverError}). Try again in a moment.`
+                : "The discovery service is temporarily unavailable. Try again in a moment."
+            }
             action={
               <button
                 type="button"
                 onClick={() => {
-                  if (typeof window !== "undefined") window.location.reload();
+                  if (onRetry) onRetry();
+                  else if (typeof window !== "undefined") window.location.reload();
                 }}
                 className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
@@ -1035,6 +1078,7 @@ function SessionsList({
         </section>
       );
     }
+
     // Filter-only empty state: nearby sessions exist, but the active gender
     // filter excluded them all. Surface that clearly so the user knows the
     // results are filtered and how to undo it.
