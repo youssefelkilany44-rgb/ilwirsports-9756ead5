@@ -47,6 +47,12 @@ export interface DropPinPanelProps {
   initialName?: string;
   onClose: () => void;
   onConfirm: (venue: DropPinConfirmed) => void;
+  /**
+   * When true the panel renders as an inline block inside its parent
+   * (e.g. the VenuePickerSheet body) instead of a fullscreen overlay.
+   * The map stays compact and the page scrolls naturally.
+   */
+  embedded?: boolean;
 }
 
 const MAP_FAILURE_TOAST_ID = "venue-pin-map-failure";
