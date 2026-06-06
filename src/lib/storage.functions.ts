@@ -35,13 +35,14 @@ const ObjectPathSchema = z
   .refine((p) => !p.includes(".."), "Path traversal not allowed")
   .refine((p) => !p.startsWith("/"), "Path must be relative");
 
-function userOwnsPath(path: string, userId: string): boolean {
-  // For private buckets we require the user id to appear as the first
-  // folder segment. Callers that need deeper layouts (e.g. chat-media uses
-  // <session>/<user>/file) should pass the path with the user id at the
-  // top level OR rely on RLS on storage.objects which already enforces it.
-  const first = path.split("/", 1)[0];
-  return first === userId;
+function userOwnsPath(bucket: Bucket, path: string, userId: string): boolean {
+  const parts = path.split("/");
+  // Contract memory: dm-media paths are {threadId}/{senderId}/{uuid}.{ext}.
+  // chat-media and manual-payments also use second-segment user folders in current storage RLS.
+  if (bucket === "dm-media" || bucket === "chat-media" || bucket === "manual-payments") {
+    return parts[1] === userId;
+  }
+  return parts[0] === userId;
 }
 
 /**
@@ -65,7 +66,7 @@ export const createSignedUploadUrl = createServerFn({ method: "POST" })
 
     // Writes to private buckets must be inside the user's own folder.
     if ((PRIVATE_BUCKETS as readonly string[]).includes(data.bucket)) {
-      if (!userOwnsPath(data.path, userId)) {
+      if (!userOwnsPath(data.bucket, data.path, userId)) {
         throw new Error("Forbidden: writes must live under your own folder");
       }
     }
