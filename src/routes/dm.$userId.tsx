@@ -94,6 +94,23 @@ function DmPage() {
   const recordStartRef = useRef(0);
   const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // -------- Pop sound when peer's read receipt advances past my latest msg --------
+  useEffect(() => {
+    if (!peerReadAt || !meId) return;
+    let latestOwn = "";
+    for (const m of messages) {
+      if (m.sender_id === meId && !m.pending && !m.failed && m.created_at > latestOwn) {
+        latestOwn = m.created_at;
+      }
+    }
+    if (!latestOwn) return;
+    if (peerReadAt >= latestOwn && lastSeenAtRef.current < latestOwn) {
+      lastSeenAtRef.current = latestOwn;
+      playPop();
+    }
+  }, [peerReadAt, messages, meId]);
+
+
   // -------- Initial load + realtime --------
   useEffect(() => {
     let active = true;
