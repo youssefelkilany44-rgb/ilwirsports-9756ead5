@@ -171,6 +171,10 @@ function requestMeta() {
     request?.headers?.get("cf-ray") ??
     crypto.randomUUID();
 
+  const authHeader = request?.headers?.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  const sessionId = token ? token.slice(-12) : null;
+
   return {
     request,
     meta: {
@@ -179,6 +183,7 @@ function requestMeta() {
       path: url?.pathname ?? "unknown",
       hasAuthHeader: !!request?.headers?.get("authorization"),
       userAgent: request?.headers?.get("user-agent")?.slice(0, 120) ?? null,
+      sessionId,
     },
   };
 }
