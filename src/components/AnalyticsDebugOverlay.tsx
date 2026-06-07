@@ -38,7 +38,11 @@ export function AnalyticsDebugOverlay() {
       setEnabled(Boolean((e as CustomEvent<boolean>).detail));
     const onEvent = (e: Event) => {
       const evt = (e as CustomEvent<AnalyticsEvent>).detail;
-      setEvents((prev) => [...prev.slice(-19), evt]);
+      // Defer state update so we don't setState during another component's render
+      // (analytics events are often dispatched synchronously from render paths).
+      queueMicrotask(() => {
+        setEvents((prev) => [...prev.slice(-19), evt]);
+      });
     };
     window.addEventListener("ilwir:analytics-debug-toggle", onToggle);
     window.addEventListener("ilwir:analytics", onEvent);
