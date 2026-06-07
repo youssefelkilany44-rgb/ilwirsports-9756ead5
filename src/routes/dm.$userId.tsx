@@ -474,16 +474,26 @@ function DmPage() {
     if (existing) {
       setReactions(prev => prev.filter(r => r.id !== existing.id));
       const { error: e } = await supabase.from("dm_message_reactions").delete().eq("id", existing.id);
-      if (e) toast.error(e.message);
+      if (e) {
+        console.error("[dm-reactions] delete failed", { messageId, emoji, code: e.code, details: e.details, hint: e.hint, message: e.message });
+        const isRls = e.code === "42501" || /row-level security/i.test(e.message);
+        toast.error(isRls ? "You don't have permission to remove this reaction." : (e.message || "Couldn't remove reaction"));
+        setReactions(prev => prev.some(r => r.id === existing.id) ? prev : [...prev, existing]);
+      }
     } else {
       const tempId = `temp-${crypto.randomUUID()}`;
       setReactions(prev => [...prev, { id: tempId, message_id: messageId, user_id: meId, emoji }]);
+      const payload = { message_id: messageId, user_id: meId, emoji };
       const { data, error: e } = await supabase.from("dm_message_reactions")
-        .insert({ message_id: messageId, user_id: meId, emoji })
+        .insert(payload)
         .select("id, message_id, user_id, emoji").maybeSingle();
       if (e || !data) {
         setReactions(prev => prev.filter(r => r.id !== tempId));
-        if (e) toast.error(e.message);
+        if (e) {
+          console.error("[dm-reactions] insert failed", { payload, code: e.code, details: e.details, hint: e.hint, message: e.message });
+          const isRls = e.code === "42501" || /row-level security/i.test(e.message);
+          toast.error(isRls ? "You don't have permission to react in this conversation." : (e.message || "Couldn't add reaction"));
+        }
       } else {
         setReactions(prev => prev.map(r => r.id === tempId ? (data as Reaction) : r));
       }
