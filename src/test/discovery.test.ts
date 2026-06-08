@@ -108,4 +108,43 @@ describe("buildRails", () => {
     const rails = buildRails(sessions, ctx());
     for (const r of rails) expect(r.sessions.length).toBeGreaterThan(0);
   });
+
+  it("keeps nearby_5 even when its sole session also matches starting_soon", () => {
+    const sessions = [
+      make({ id: "a", start_at: new Date("2026-05-14T19:30:00+08:00").toISOString(), lat: 3.14, lng: 101.69 }),
+    ];
+    const rails = buildRails(sessions, ctx());
+    const ids = rails.map((r) => r.id);
+    expect(ids).toContain("starting_soon");
+    expect(ids).toContain("nearby_5");
+    expect(ids.indexOf("starting_soon")).toBeLessThan(ids.indexOf("nearby_5"));
+  });
+
+  it("keeps weekend rail even when its roster is a subset of beginner/this_week", () => {
+    const sessions: DiscoverySession[] = [
+      make({ id: "a", start_at: new Date("2026-05-14T19:30:00+08:00").toISOString() }),
+      make({ id: "b", start_at: new Date("2026-05-14T21:00:00+08:00").toISOString() }),
+      make({ id: "c", start_at: new Date("2026-05-17T10:00:00+08:00").toISOString() }),
+    ];
+    const rails = buildRails(sessions, ctx());
+    const ids = rails.map((r) => r.id);
+    // weekend roster ({c}) is a STRICT subset of beginner ({a,b,c}); subset-based
+    // dedup would have dropped it — guard against the regression.
+    expect(ids).toContain("weekend");
+    expect(ids).toContain("beginner");
+  });
+
+  it("drops only EXACT-roster duplicates among non-exempt rails", () => {
+    // Two Sunday sessions → beginner == weekend == this_week roster.
+    // beginner is pushed first; weekend and this_week are exact duplicates of it.
+    const sessions: DiscoverySession[] = [
+      make({ id: "x", start_at: new Date("2026-05-17T18:00:00+08:00").toISOString() }),
+      make({ id: "y", start_at: new Date("2026-05-17T19:00:00+08:00").toISOString() }),
+    ];
+    const rails = buildRails(sessions, ctx());
+    const ids = rails.map((r) => r.id);
+    expect(ids).toContain("beginner");
+    expect(ids).not.toContain("weekend");
+    expect(ids).not.toContain("this_week");
+  });
 });
