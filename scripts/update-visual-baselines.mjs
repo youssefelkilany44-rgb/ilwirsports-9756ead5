@@ -18,8 +18,14 @@
 import { spawnSync } from "node:child_process";
 
 const confirm = process.argv.includes("--confirm");
+const dryRun = process.argv.includes("--dry-run");
 const project = process.argv.find((a) => a.startsWith("--project="))?.split("=")[1] ?? "chromium";
 const spec = "e2e/auth-boot-failure.spec.ts";
+
+if (dryRun && confirm) {
+  console.error("✗ --dry-run and --confirm are mutually exclusive.");
+  process.exit(2);
+}
 
 // --- Branch / CI safety ---------------------------------------------------
 // Baseline updates change committed snapshot bytes. Permit them only on a
