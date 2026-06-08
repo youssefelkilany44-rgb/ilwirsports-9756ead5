@@ -138,15 +138,21 @@ function JerseyQrSection() {
     const off = document.createElement("canvas");
     off.width = size;
     off.height = size;
-    import("qrcode").then((QRCode) => {
-      QRCode.toCanvas(off, JERSEY_URL, {
-        errorCorrectionLevel: ecLevel,
-        width: size,
-        margin: 2,
-        color: { dark: fgColor, light: bgColor },
-      }).then(() => {
+    import("qrcode")
+      .then((QRCode) =>
+        QRCode.toCanvas(off, JERSEY_URL, {
+          errorCorrectionLevel: ecLevel,
+          width: size,
+          margin: 2,
+          color: { dark: fgColor, light: bgColor },
+        }),
+      )
+      .then(() => {
         off.toBlob((blob) => {
-          if (!blob) return;
+          if (!blob) {
+            toast.error("PNG export failed");
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
           a.href = url;
@@ -156,18 +162,25 @@ function JerseyQrSection() {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, "image/png");
+      })
+      .catch((err) => {
+        toast.error("PNG export failed");
+        // eslint-disable-next-line no-console
+        console.warn("[jersey-qr] PNG export failed", err);
       });
-    });
   };
 
   const downloadSvg = () => {
-    import("qrcode").then((QRCode) => {
-      QRCode.toString(JERSEY_URL, {
-        errorCorrectionLevel: ecLevel,
-        type: "svg",
-        margin: 2,
-        color: { dark: fgColor, light: bgColor },
-      }).then((svgStr) => {
+    import("qrcode")
+      .then((QRCode) =>
+        QRCode.toString(JERSEY_URL, {
+          errorCorrectionLevel: ecLevel,
+          type: "svg",
+          margin: 2,
+          color: { dark: fgColor, light: bgColor },
+        }),
+      )
+      .then((svgStr) => {
         const blob = new Blob([svgStr], { type: "image/svg+xml" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -177,8 +190,12 @@ function JerseyQrSection() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+      })
+      .catch((err) => {
+        toast.error("SVG export failed");
+        // eslint-disable-next-line no-console
+        console.warn("[jersey-qr] SVG export failed", err);
       });
-    });
   };
 
   return (
