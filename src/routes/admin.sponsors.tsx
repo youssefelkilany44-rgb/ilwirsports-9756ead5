@@ -407,6 +407,22 @@ function SponsorsPage() {
         </button>
       </div>
 
+      {/* Tab nav: All Sponsors / Play Page */}
+      <div className="mt-6 inline-flex rounded-xl border border-emerald-900/40 bg-black/40 p-1">
+        {(["all", "play"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setActiveTab(t)}
+            data-active={activeTab === t}
+            className="rounded-lg px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200/60 transition data-[active=true]:bg-emerald-500 data-[active=true]:text-emerald-950"
+          >
+            {t === "all" ? "All Sponsors" : "Play Page"}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === "all" && (<>
       {/* Toolbar */}
       <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-3 backdrop-blur-sm sm:flex-row sm:items-center">
         <div className="relative flex-1">
