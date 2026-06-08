@@ -181,11 +181,22 @@ function JerseyQrSection() {
         }),
       )
       .then((svgStr) => {
-        const blob = new Blob([svgStr], { type: "image/svg+xml" });
+        // qrcode emits SVG with viewBox only — inject width/height so the
+        // selected pixel size is reflected in the downloaded file.
+        const sized = svgStr.replace(
+          /<svg\b([^>]*)>/,
+          (_m, attrs) => {
+            const stripped = String(attrs)
+              .replace(/\swidth="[^"]*"/i, "")
+              .replace(/\sheight="[^"]*"/i, "");
+            return `<svg${stripped} width="${size}" height="${size}">`;
+          },
+        );
+        const blob = new Blob([sized], { type: "image/svg+xml" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = "ilwir-jersey-qr.svg";
+        a.download = `ilwir-jersey-qr-${size}px.svg`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -330,6 +341,7 @@ function JerseyQrSection() {
         {qrError && (
           <p
             role="alert"
+            aria-live="polite"
             data-testid="jersey-qr-error"
             className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
           >
