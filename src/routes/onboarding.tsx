@@ -111,6 +111,12 @@ function getSportInsight(sport: string, skill: string): string | undefined {
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: () => requireAuthClient(),
+  // Normalize the deferred `?redirect=` so post-onboarding navigation
+  // always lands on a safe internal path (or "/" fallback).
+  validateSearch: (search): { redirect?: string } => {
+    const r = (search as Record<string, unknown>).redirect;
+    return isSafeInternalPath(r) ? { redirect: r } : {};
+  },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
   component: OnboardingPage });
 
