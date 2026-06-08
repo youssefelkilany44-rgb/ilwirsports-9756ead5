@@ -103,7 +103,7 @@ describe("RLS: public.profiles — UPDATE matrix", () => {
     for (const p of authUpdates) {
       if (/has_role\s*\(\s*auth\.uid\(\)\s*,\s*'admin'/i.test(p)) continue;
       // USING and/or WITH CHECK must reference self.
-      expect(p).toMatch(/\b(?:auth\.uid\(\)\s*=\s*id|id\s*=\s*auth\.uid\(\))\b/i);
+      expect(p).toMatch(/(?:auth\.uid\(\)\s*=\s*id|\bid\s*=\s*auth\.uid\(\))/i);
       expect(p).not.toMatch(/USING\s*\(\s*true\s*\)/i);
     }
   });
