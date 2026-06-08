@@ -58,12 +58,20 @@ describe("security regression", () => {
       "fcm_tokens",
       "push_subscriptions",
     ];
+    // Scope match to a SINGLE grant statement to avoid greedy cross-statement
+    // false positives (e.g. matching `GRANT ... ON foo TO authenticated; ... GRANT SELECT ON user_roles TO anon`).
+    const grantStmts = allSql
+      .split(/;/)
+      .map((s) => s.trim())
+      .filter((s) => /^GRANT\b/i.test(s));
     for (const t of sensitive) {
       const re = new RegExp(
-        `GRANT[\\s\\S]*(INSERT|UPDATE|DELETE|ALL)[\\s\\S]*ON\\s+public\\.${t}[\\s\\S]*TO[\\s\\S]*anon`,
+        `^GRANT[^;]*\\b(INSERT|UPDATE|DELETE|ALL)\\b[^;]*\\bON\\s+(?:TABLE\\s+)?public\\.${t}\\b[^;]*\\bTO\\b[^;]*\\banon\\b`,
         "i",
       );
-      expect(allSql, `unexpected anon write grant on ${t}`).not.toMatch(re);
+      for (const stmt of grantStmts) {
+        expect(stmt, `unexpected anon write grant on ${t}`).not.toMatch(re);
+      }
     }
   });
 });
