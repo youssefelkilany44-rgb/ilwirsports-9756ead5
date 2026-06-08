@@ -1,0 +1,77 @@
+name: Play sponsor + Adsterra browser matrix
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/routes/play.tsx"
+      - "src/routes/admin.sponsors.tsx"
+      - "src/components/play/**"
+      - "src/lib/play-page*"
+      - "e2e/play-*.spec.ts"
+      - "e2e/admin-sponsors-play-tab.spec.ts"
+  pull_request:
+    paths:
+      - "src/routes/play.tsx"
+      - "src/routes/admin.sponsors.tsx"
+      - "src/components/play/**"
+      - "src/lib/play-page*"
+      - "e2e/play-*.spec.ts"
+      - "e2e/admin-sponsors-play-tab.spec.ts"
+  workflow_dispatch:
+
+concurrency:
+  group: play-browser-matrix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - run: bun install --frozen-lockfile
+      - name: Unit tests (sponsor filtering + config parsing)
+        run: bunx vitest run src/test/play-page-helpers.test.ts
+
+  e2e:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - run: bun install --frozen-lockfile
+      - name: Install ${{ matrix.browser }}
+        run: bunx playwright install --with-deps ${{ matrix.browser }}
+      - name: Start preview
+        run: |
+          bun run build
+          bun run preview &
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS http://localhost:8080 > /dev/null; then break; fi
+            sleep 2
+          done
+      - name: Run /play + admin sponsor specs on ${{ matrix.browser }}
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: |
+          bunx playwright test \
+            --project=${{ matrix.browser }} \
+            e2e/play-public-landing.spec.ts \
+            e2e/play-sponsors-adsterra.spec.ts \
+            e2e/admin-sponsors-play-tab.spec.ts
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: playwright-report
+          retention-days: 7
