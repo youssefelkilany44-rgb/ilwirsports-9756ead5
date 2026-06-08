@@ -64,14 +64,8 @@ export const Route = createFileRoute("/admin")({
     ]);
     if (ADMIN_PUBLIC.has(location.pathname)) return;
 
-    const { data: sessionRes } = await supabase.auth.getSession();
-    if (!sessionRes.session) {
-      traceRedirect("admin.beforeLoad", "/admin/login", {
-        pathname: location.pathname,
-        reason: "no-session",
-      });
-      throw redirect({ to: "/admin/login" as any });
-    }
+    await requireAdminSession("admin.beforeLoad", location.pathname);
+
 
     try {
       const res = await getStaffRole();
