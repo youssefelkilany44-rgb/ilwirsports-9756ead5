@@ -194,6 +194,7 @@ jobs:
               ['Storage policies',    'storage-policies.txt'],
               ['Storage edge cases',  'storage-edge.txt'],
               ['Mapped-error tests',  'secdef-mapped-errors.txt'],
+              ['Audit report (REPORT.md)', 'audit-REPORT.md'],
             ];
             const diff = (() => { try { return execSync('diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true').toString(); } catch { return '(no diff)'; } })();
             const fileLinks = FILES.map(([label, f]) =>
