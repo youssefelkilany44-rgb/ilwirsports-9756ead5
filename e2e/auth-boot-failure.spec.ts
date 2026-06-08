@@ -185,9 +185,13 @@ test.describe("protected-UI flash guard", () => {
       await page.goto(`${BASE}${route}`, { waitUntil: "commit" });
       await expect(page.getByTestId("auth-boot-loading")).toBeVisible({ timeout: 3_000 });
 
-      // Visual regression with engine-tolerant pixel diff.
+      // Engine-named visual regression captured EXACTLY during the
+      // slow-network resolution window. The filename embeds the project
+      // (chromium / firefox / webkit / mobile-safari) so each engine
+      // keeps an independent baseline and tolerance.
+      const engine = test.info().project.name;
       await expect(page).toHaveScreenshot(
-        `auth-boot-slow-network-${route.replace(/\//g, "_")}.png`,
+        `auth-boot-slow-network-${route.replace(/\//g, "_")}-${engine}.png`,
         {
           fullPage: true,
           maxDiffPixelRatio: visualTolerance(),
@@ -201,4 +205,38 @@ test.describe("protected-UI flash guard", () => {
       await assertNoProtectedFlash(page);
     });
   }
+});
+
+test.describe("AuthBootGate telemetry sequencing", () => {
+  test("multi-retry sequence has no gaps or duplicates", async ({ page }) => {
+    // Capture every dispatched payload so we can validate the entire
+    // sequence with assertRetrySequence() — fails the test if attempts
+    // arrive out-of-order, duplicated, or with version drift.
+    await page.addInitScript(() => {
+      (window as any).__retryEvents = [];
+      window.addEventListener("ilwir:auth-boot-retry", (e: Event) => {
+        (window as any).__retryEvents.push((e as CustomEvent).detail);
+      });
+    });
+
+    await page.goto(`${BASE}/admin?e2e_auth_boot=fail`);
+    const retry = page.getByTestId("auth-boot-retry");
+
+    // Re-arm the failure seam before each click so the gate goes back
+    // into its error state and surfaces the retry button again.
+    for (let i = 0; i < 3; i++) {
+      await expect(retry).toBeVisible();
+      await page.evaluate(() => {
+        (window as any).__ilwirAuthBootFail = true;
+      });
+      await retry.click();
+    }
+
+    const captured = await page.evaluate(
+      () => ((window as any).__retryEvents ?? []) as unknown[],
+    );
+    expect(captured, "expected exactly 3 retry events").toHaveLength(3);
+    // Shared contract helper — throws on gaps, duplicates, version drift.
+    expect(() => assertRetrySequence(captured)).not.toThrow();
+  });
 });
