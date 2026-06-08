@@ -20,6 +20,7 @@ import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
+import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 
 /* ============================================================
