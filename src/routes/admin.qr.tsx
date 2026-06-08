@@ -208,20 +208,24 @@ function JerseyQrSection() {
       </div>
 
       <div>
-        <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">URL</label>
+        <label htmlFor="jersey-qr-url" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+          URL
+        </label>
         <input
+          id="jersey-qr-url"
           type="text"
           value={JERSEY_URL}
-          disabled
+          readOnly
+          aria-readonly="true"
           className="w-full rounded-lg border border-border bg-background/40 px-3 py-2 text-sm text-pearl/80"
         />
       </div>
 
-      <div>
-        <span className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">
+      <fieldset>
+        <legend className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">
           Error Correction Level
-        </span>
-        <div className="flex gap-4">
+        </legend>
+        <div role="radiogroup" aria-label="Error correction level" className="flex gap-4">
           {(["L", "M", "Q", "H"] as EcLevel[]).map((l) => (
             <label key={l} className="flex items-center gap-1.5 text-sm text-pearl">
               <input
@@ -230,58 +234,65 @@ function JerseyQrSection() {
                 value={l}
                 checked={ecLevel === l}
                 onChange={() => setEcLevel(l)}
+                aria-label={`Error correction level ${l}`}
               />
               {l}
             </label>
           ))}
         </div>
         <p className="mt-1 text-xs text-mist">Level H required for sublimation jersey printing</p>
-      </div>
+      </fieldset>
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+          <label htmlFor="jersey-qr-fg" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
             Foreground
           </label>
           <div className="flex gap-2">
             <input
+              id="jersey-qr-fg"
               type="color"
               value={fgColor}
               onChange={(e) => setFgColor(e.target.value)}
+              aria-label="Foreground color picker"
               className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
             />
             <input
               type="text"
               value={fgColor}
               onChange={(e) => setFgColor(e.target.value)}
+              aria-label="Foreground color hex value"
               className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
             />
           </div>
         </div>
         <div>
-          <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+          <label htmlFor="jersey-qr-bg" className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
             Background
           </label>
           <div className="flex gap-2">
             <input
+              id="jersey-qr-bg"
               type="color"
               value={bgColor}
               onChange={(e) => setBgColor(e.target.value)}
+              aria-label="Background color picker"
               className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
             />
             <input
               type="text"
               value={bgColor}
               onChange={(e) => setBgColor(e.target.value)}
+              aria-label="Background color hex value"
               className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
             />
           </div>
         </div>
       </div>
 
-      <div>
-        <span className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">Size</span>
-        <div className="flex gap-4">
+      <fieldset>
+        <legend className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">Size</legend>
+        <div role="radiogroup" aria-label="QR pixel size" className="flex gap-4">
           {([256, 512, 1024] as QrSize[]).map((s) => (
             <label key={s} className="flex items-center gap-1.5 text-sm text-pearl">
               <input
@@ -290,18 +301,22 @@ function JerseyQrSection() {
                 value={s}
                 checked={size === s}
                 onChange={() => setSize(s)}
+                aria-label={`Download size ${s} pixels`}
               />
               {s}px
             </label>
           ))}
         </div>
-      </div>
+      </fieldset>
 
       <div className="rounded-xl bg-background/30 p-3">
         <canvas
           ref={canvasRef}
           width={200}
           height={200}
+          role="img"
+          aria-label="Jersey QR code preview pointing to ilwirsports.app/play"
+          data-testid="jersey-qr-canvas"
           style={{
             borderRadius: 8,
             border: "1px solid rgba(255,255,255,0.15)",
@@ -309,7 +324,18 @@ function JerseyQrSection() {
             display: "block",
             margin: "0 auto",
           }}
-        />
+        >
+          Jersey QR code preview for ilwirsports.app/play
+        </canvas>
+        {qrError && (
+          <p
+            role="alert"
+            data-testid="jersey-qr-error"
+            className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
+          >
+            ⚠️ {qrError}
+          </p>
+        )}
       </div>
 
       <div className="rounded-lg border border-border/60 bg-background/20 p-2.5">
