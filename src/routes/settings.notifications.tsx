@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
@@ -118,7 +119,8 @@ const ROWS: {
 
 function NotificationsSettingsPage() {
   const { t, dir } = useI18n();
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [modes, setModes] = useState<Modes | null>(null);
   const [quietStart, setQuietStart] = useState<string>("");
@@ -146,12 +148,10 @@ function NotificationsSettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
+    const uid = userId;
     let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? null;
-      if (!uid || cancelled) return;
-      setUserId(uid);
       const { data } = await supabase
         .from("profiles_private")
         .select(
@@ -191,7 +191,8 @@ function NotificationsSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
+
 
   function setSaveState(key: string, s: SaveState, autoReset = true) {
     setState((cur) => ({ ...cur, [key]: s }));

@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileText, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import {
   COMPANY,
   CURRENT_GUIDELINES_VERSION,
@@ -65,13 +66,11 @@ async function collectAuditContext() {
 
 export function ConsentManagementSettings() {
   const { t, locale } = useI18n();
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [row, setRow] = useState<Row | null>(null);
   const [busy, setBusy] = useState<DocKey | "all" | null>(null);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
-  }, []);
 
   const refresh = useCallback(async () => {
     if (!userId) return;

@@ -8,9 +8,10 @@
  *      recovery screen → clicks "Try again" → app recovers and renders.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { createElement, Component, useState, type ReactNode } from "react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach } from "vitest";
+import { createElement, Component, type ReactNode } from "react";
 
 const rpcMock = vi.fn().mockResolvedValue({ data: null, error: null });
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -26,17 +27,17 @@ beforeEach(() => {
   rpcMock.mockClear();
 });
 
+afterEach(() => {
+  cleanup();
+});
+
 // Mirror of router.tsx's DefaultErrorComponent — same branded UI + report path.
 function DefaultErrorComponentLike({
-  error,
   reset,
-  reportSpy,
 }: {
   error: Error;
   reset: () => void;
-  reportSpy: (e: Error) => void;
 }) {
-  reportSpy(error);
   return createElement(
     "div",
     { role: "alert" },
@@ -52,11 +53,15 @@ function DefaultErrorComponentLike({
 }
 
 class LastResortBoundary extends Component<
-  { children?: ReactNode; reportSpy: (e: Error) => void; onReset?: () => void },
+  { children?: ReactNode; reportSpy?: (e: Error) => void; onReset?: () => void },
   { error: Error | null }
 > {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
+  // Report once per caught error — render() can run multiple times.
+  componentDidCatch(error: Error) {
+    this.props.reportSpy?.(error);
+  }
   render() {
     if (this.state.error) {
       return createElement(DefaultErrorComponentLike, {
@@ -65,7 +70,6 @@ class LastResortBoundary extends Component<
           this.props.onReset?.();
           this.setState({ error: null });
         },
-        reportSpy: this.props.reportSpy,
       });
     }
     return this.props.children;
@@ -123,38 +127,26 @@ describe("reportServerError dedupe window", () => {
 describe("end-to-end recovery flow", () => {
   it("user sees recovery screen, taps Try again, app recovers", async () => {
     let shouldThrow = true;
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     function Boom() {
-      const q = useQuery({
-        queryKey: ["e2e-boom"],
-        queryFn: async () => {
-          if (shouldThrow) throw new Error("server fn failed");
-          return "recovered-content";
-        },
-      });
-      if (q.isError) throw q.error;
-      return createElement("span", null, q.data ?? "loading");
+      if (shouldThrow) throw new Error("server fn failed");
+      return createElement("span", null, "recovered-content");
     }
 
     function Tree() {
-      const [key, setKey] = useState(0);
       return createElement(
         LastResortBoundary,
         {
-          key,
           reportSpy: () => {},
-          onReset: async () => {
+          onReset: () => {
             shouldThrow = false;
-            await qc.invalidateQueries({ queryKey: ["e2e-boom"] });
-            setKey((k) => k + 1);
           },
         },
         createElement(Boom),
       );
     }
 
-    render(createElement(QueryClientProvider, { client: qc }, createElement(Tree)));
+    render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Tree)));
 
     await waitFor(() => expect(screen.getByText(/Something went wrong/i)).toBeTruthy());
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
@@ -22,24 +23,25 @@ interface Props {
 /** Reusable single-choice settings page that persists to profiles_private. */
 export function PrivacyChoicePage({ column, eyebrow, title, options, defaultValue }: Props) {
   const { t } = useI18n();
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [value, setValue] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? null;
-      if (!uid) return;
-      setUserId(uid);
       const { data } = await supabase
         .from("profiles_private")
         .select(column)
-        .eq("id", uid)
+        .eq("id", userId)
         .maybeSingle();
+      if (cancelled) return;
       setValue(((data as any)?.[column] as string) ?? defaultValue);
     })();
-  }, [column, defaultValue]);
+    return () => { cancelled = true; };
+  }, [column, defaultValue, userId]);
 
   async function choose(next: string) {
     if (!userId || saving || next === value) return;

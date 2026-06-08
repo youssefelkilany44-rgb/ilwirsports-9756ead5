@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendancePass } from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
 
@@ -69,10 +70,9 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   }, []);
 
   // ───── Realtime: receipt approval / venue confirmation / attendance flip
-  const [me, setMe] = useState<string | null>(null);
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
+  const meId = useUserId();
+  const me = meId ?? null;
+
 
   useEffect(() => {
     if (!me) return;
