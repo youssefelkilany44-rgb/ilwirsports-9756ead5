@@ -12,7 +12,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
-import { SponsorDock } from "@/components/sponsors/SponsorDock";
+import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 import { getPlayPageStats } from "@/lib/play-page.functions";
 
 export const Route = createFileRoute("/play")({
