@@ -88,6 +88,8 @@ afterEach(() => {
   pgChangeCb = null;
   subscribeCb = null;
   nextCount = 0;
+  removedChannels = 0;
+  channelsCreated = 0;
 });
 
 const flush = async () => {
