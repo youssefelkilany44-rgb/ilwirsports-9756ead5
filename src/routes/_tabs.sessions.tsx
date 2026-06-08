@@ -24,6 +24,7 @@ import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { withAuthFallbackArray } from "@/lib/query-client";
