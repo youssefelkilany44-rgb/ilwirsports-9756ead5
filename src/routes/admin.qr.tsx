@@ -108,17 +108,30 @@ function JerseyQrSection() {
   const [fgColor, setFgColor] = useState("#000000");
   const [bgColor, setBgColor] = useState("#FFFFFF");
   const [size, setSize] = useState<QrSize>(512);
+  const [qrError, setQrError] = useState<string | null>(null);
 
   useEffect(() => {
-    import("qrcode").then((QRCode) => {
-      if (!canvasRef.current) return;
-      QRCode.toCanvas(canvasRef.current, JERSEY_URL, {
-        errorCorrectionLevel: ecLevel,
-        width: 200,
-        margin: 2,
-        color: { dark: fgColor, light: bgColor },
-      }).catch(() => {});
-    });
+    let cancelled = false;
+    setQrError(null);
+    import("qrcode")
+      .then((QRCode) => {
+        if (cancelled || !canvasRef.current) return;
+        return QRCode.toCanvas(canvasRef.current, JERSEY_URL, {
+          errorCorrectionLevel: ecLevel,
+          width: 200,
+          margin: 2,
+          color: { dark: fgColor, light: bgColor },
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setQrError("Failed to render QR preview. Check colors are valid hex.");
+        // eslint-disable-next-line no-console
+        console.warn("[jersey-qr] preview render failed", err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [ecLevel, fgColor, bgColor]);
 
   const downloadPng = () => {
