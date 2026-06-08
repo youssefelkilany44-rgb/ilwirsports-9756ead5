@@ -80,7 +80,7 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
  * Failure-safe — returns `{}` on any error so /play and admin still render.
  */
 export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(
-  async (): Promise<Record<string, unknown>> => {
+  async () => {
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data, error } = await supabaseAdmin
@@ -89,17 +89,17 @@ export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(
       if (error) {
         // eslint-disable-next-line no-console
         console.error("[play-page] getPlayPageConfig error", error.message);
-        return {};
+        return {} as Record<string, any>;
       }
-      const config: Record<string, unknown> = {};
+      const config: Record<string, any> = {};
       data?.forEach((r) => {
-        config[r.key as string] = (r as { value: unknown }).value;
+        config[r.key as string] = (r as { value: any }).value;
       });
       return config;
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error("[play-page] getPlayPageConfig threw", err);
-      return {};
+      return {} as Record<string, any>;
     }
   },
 );
