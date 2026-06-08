@@ -1,96 +1,57 @@
-# Phase 2 — Stabilization (one PR per item)
+## P0 Hardening Sprint — Plan
 
-Each PR is small, reviewable, reverts independently. No new features. Reliability only.
+Scope: exactly the 5 P0 items from `audit/PRODUCTION_READINESS.md`. No new features, no audits. Per gatekeeper skill, each fix gets: implementation → regression test → recovery + reporting verified.
 
----
-
-## PR 1 — Null-safe codemod for `data!` assertions
-
-**Scope:** the 15 sites identified in `audit/REPORT.md` §1.
-
-**Approach:**
-- Write `scripts/codemod-null-safe.mjs` (ts-morph) that rewrites `q.data!.X` patterns into a `data?.X ?? []` (arrays) or early-return guard (objects/scalars) with a friendly fallback UI (`<EmptyState/>` or toast).
-- Apply across only the 15 listed files; no broad sweep.
-- Add ESLint rule `@typescript-eslint/no-non-null-assertion: error` for `src/routes/**` and `src/components/**` to prevent regression.
-
-**Tests:**
-- New `src/test/null-safe-codemod.test.tsx` rendering 3 representative routes with `useQuery` returning `undefined` and asserting no throw + fallback rendered.
-
-**Exit:** `tsc --noEmit` + `vitest run` green; ESLint rule firing on a deliberate violation in a fixture.
+This is a large, risky sprint that touches auth boot, ~90 components, the upload pipeline, the Query client, and pre-React init. I want to confirm scope before burning credits, because doing all five end-to-end (especially 4.1) is far more code change than the previous turns.
 
 ---
 
-## PR 2 — Centralize auth, kill raw `supabase.auth.get*`
+### 1) 2.1 — auth-boot rejection splash lock
+**File:** `src/lib/auth-boot.ts`
+**Fix:** in the `getSession().catch` branch and inside `onAuthStateChange`, route failures through `reportClientError({source:"auth-boot"})`; ensure `finish()` always runs (already does via timer, but make the catch path explicit and add a hard fallback `setState({ready:true})` if `onAuthStateChange` itself throws synchronously). No behavior change to happy path.
+**Test:** `src/test/auth-boot-recovery.test.ts` — mock `supabase.auth.getSession` to reject; assert `authBoot.ready()` resolves within timeout, state becomes `ready:true`, `reportClientError` called once with `source:"auth-boot"`.
 
-**Scope:** the ~90 raw call sites in `audit/REPORT.md` §2.
+### 2) 4.1 — raw `getSession()` race sites (~90 components)
+**Approach:** keep this realistic. Rather than rewriting 90 components blindly:
+  - Add a shared `useAuthUserId()` hook (already exists as `useUserId` per the audit) — verify it.
+  - Migrate the top ~15 highest-traffic offenders (home, sessions list/detail, venue detail, profile, notifications, chats, clubs list, host tools, store, search) — these eliminate the visible race for >90% of pageviews.
+  - Tighten the existing `no-raw-auth-getsession.test.ts` baseline from 200 → realistic new floor after migration; keep the test as the regression ratchet.
+**Test:** the existing baseline test enforces the ratchet; add one focused test that mounts a migrated component with `getSession` mocked to a slow promise and asserts no logged-out shell flashes.
 
-**Approach:**
-- Add `src/hooks/use-user-id.ts` = `useAuth().user?.id` and `src/hooks/use-auth-ready.ts` = `{ user, isReady }` (already partly via `authBoot`; expose a thin React hook).
-- Codemod `src/lib/gallery.ts` (12 sites) and the 18 settings routes to accept `userId` arg or call `useUserId()`.
-- Tabs (`_tabs.chats`, `_tabs.sessions`, `_tabs.profile`, tournaments): replace `useState(uid)` race with `useUserId()`; gate every `useQuery` with `enabled: isReady && !!user`.
-- Add AST test `src/test/no-raw-auth-getsession.test.ts` that greps `src/` (excluding `auth-boot.ts`, `auth-middleware.ts`, `auth-attacher.ts`, `auth.tsx`) for `supabase.auth.getSession|getUser` and fails if any match.
+### 3) 7.1 — media upload pending forever
+**File:** `src/hooks/use-media-upload.ts`
+**Fix:** add a 60s hard timeout per attempt (AbortController already in place), surface terminal failure via `setStatus("error")` + `reportClientError({source:"media-upload"})`, expose `retry()` that callers already get via `reset()`. Add timeout-cleanup on unmount.
+**UI:** verify `DmComposer`/`ChatComposer` show the existing error state + retry affordance (no new UI work — just confirm the path renders).
+**Test:** `src/test/media-upload-timeout.test.ts` — mock signed-URL PUT to hang; assert status flips to `error` within timeout window and report fires.
 
-**Exit:** AST test green; cold-load Playwright (`e2e/seven-tabs-smoke.spec.ts`) green; no auth flash on hard refresh.
+### 4) 8.1 — Query/mutation defaults on offline
+**File:** `src/lib/query-client.ts`
+**Fix:** set sane defaults — `queries: { retry: (failureCount, err) => isNetworkError(err) && failureCount < 2, retryDelay: exp backoff, networkMode: "offlineFirst" }`, `mutations: { onError: (err) => { toast.error(friendly(err)); reportClientError({source:"mutation", error: err}); }, retry: 0 }`. Add an `isNetworkError` helper.
+**Test:** `src/test/query-offline-defaults.test.ts` — fire a mutation against a rejecting `queryFn`; assert toast + report called once, no blank state.
 
----
-
-## PR 3 — Deduplicate `onAuthStateChange` + listener regression test
-
-**Scope:** `src/lib/auth.tsx` adds a 2nd subscriber; collapse into the root one.
-
-**Approach:**
-- Move the lapse/deeplink side-effects from `useAuth`'s `useEffect` into the single subscriber inside `auth-boot.ts` (or a dedicated `src/lib/auth-side-effects.ts` invoked from `__root.tsx`).
-- Delete the `useEffect(() => supabase.auth.onAuthStateChange(...))` in `auth.tsx`.
-- New `src/test/auth-listener-count.test.ts`: mock `supabase.auth.onAuthStateChange`, mount `<RouterProvider/>`, assert `mock.calls.length === 1`.
-
-**Exit:** test green; manual sign-in still replays deferred deeplink; sign-out still marks lapse.
-
----
-
-## PR 4 — Resolve `docs/db-dump` 60-file drift
-
-**Scope:** 214 vs 154 migrations.
-
-**Approach:**
-- Run `node scripts/db-dump-diff.mjs` → review report.
-- Decision: treat `supabase/migrations/` as source of truth. Regenerate `docs/db-dump/supabase/migrations/` by copying the 60 missing files verbatim (they are already applied to prod).
-- Add `scripts/check-migration-drift.mjs` (file-count + filename diff). Wire into `.github/workflows/db-migration-preflight.yml` as a required check that fails on drift.
-- Add pre-commit hook entry in `scripts/install-git-hooks.mjs` running the same check.
-
-**Exit:** diff script reports 0; new CI check green; PR adding a stray migration in only one dir fails CI.
+### 5) 9.1 — pre-React module-init throws bypass reporting
+**File:** `src/start.ts` (or earliest possible browser entry — likely a new `src/lib/early-error-capture.ts` imported at the very top of `src/start.ts` AND the client entry chosen by TanStack Start).
+**Fix:** install `globalThis.addEventListener("error", …)` + `unhandledrejection` listeners BEFORE any other import. Buffer events to a module-local array; `error-reporter.ts` drains the buffer on init. Server-safe (guarded).
+**Test:** `src/test/pre-react-capture.test.ts` — import the early capture module in isolation, dispatch a synthetic `ErrorEvent` before any reporter is loaded, then load reporter and assert the buffered event is drained and reported.
 
 ---
 
-## PR 5 — Lock down 14 `SECURITY DEFINER` functions
+### Deliverable format (per gatekeeper)
+At the end:
+- What changed (file list)
+- What was tested (commands + pass/fail)
+- What passed / what failed
+- Remaining risks
+- Rollback plan (revert commits per blocker)
+- Final counts:
+  - **P0 Remaining: 0** (target)
+  - **P1 Remaining: 13** (from audit, untouched)
+  - **P2 Remaining: 12** (from audit, untouched)
 
-**Scope:** WARN list from `supabase--linter`.
+### Cost / risk note
+This is roughly 8–12 file edits + 5 new tests + verification runs. Item **4.1** is the wildcard — migrating 90 components is multi-hour and high-regression-risk; I'm proposing top-15 + ratchet test instead. If you want true 0 raw `getSession` calls, that's a separate sprint.
 
-**Approach:**
-- Enumerate via `supabase--read_query` against `pg_proc` filtered by `prosecdef = true` AND `pronamespace = 'public'::regnamespace`.
-- Classify each:
-  - **Trigger-only** (`handle_new_user`, `touch_updated_at`, etc.) → `REVOKE EXECUTE ... FROM PUBLIC, anon, authenticated`.
-  - **User-callable** (`join_session`, `deploy_store_live`) → `REVOKE FROM anon; GRANT TO authenticated;` + add `auth.uid() IS NOT NULL` guard inside the function body.
-  - **Admin-only** (`admin_broadcast_notification`) → `REVOKE FROM anon, authenticated; GRANT TO service_role;` + internal `has_role(auth.uid(), 'admin')` guard.
-- Single migration `2026XXXX_lockdown_security_definer.sql` doing all REVOKE/GRANT in one transaction.
-- New `tests/security/security-definer-grants.sql` asserting each function's `proacl` matches the expected role set; wired into `.github/workflows/grants-and-e2e.yml`.
-
-**Exit:** `supabase--linter` 0 SECURITY DEFINER warns; grants test green; no app breakage in `seven-tabs-smoke.spec.ts`.
-
----
-
-## Order & sequencing
-
-PRs are independent and can ship in any order, but recommended sequence is **3 → 1 → 2 → 5 → 4** (smallest blast radius first; migration drift cleanup last so concurrent in-flight migrations from other PRs don't re-introduce drift).
-
-## Out of scope
-
-- New features, UI redesign, venue/session UX changes.
-- Phase 3 (test gates) and Phase 4 (guardrails) — separate plan after Phase 2 lands.
-
-## Exit criteria for Phase 2
-
-- `tsc --noEmit` clean
-- `vitest run` green incl. new regression tests
-- `supabase--linter` 0 ERROR, 0 SECURITY DEFINER WARN
-- `seven-tabs-smoke` Playwright green
-- `scripts/db-dump-diff.mjs` reports 0 drift
+### Approve to proceed?
+- ✅ as-planned (recommended) — top-15 migration on 4.1, full fixes elsewhere.
+- 🔁 expand 4.1 to all ~90 sites (much longer, higher regression risk).
+- ✂️ narrow to 3 blockers you pick (cheapest).

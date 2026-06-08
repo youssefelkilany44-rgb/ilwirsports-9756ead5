@@ -1,3 +1,7 @@
+// P0 (audit 9.1): arm globalThis error/unhandledrejection listeners BEFORE any
+// other import so pre-React module-init throws are captured. error-capture
+// installs idempotently and is safe on server + client.
+import "./lib/error-capture";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";

@@ -169,9 +169,21 @@ function startBoot(): Promise<void> {
         window.clearTimeout(timer);
         finish();
       })
-      .catch(() => {
+      .catch((err) => {
         window.clearTimeout(timer);
         setState({ session: null, user: null });
+        // P0 (audit 2.1): never let an auth-boot rejection silently lock the
+        // splash. Report so we get a signal, then force-ready the UI so the
+        // app falls through to the public/auth route instead of hanging.
+        void import("@/lib/error-reporter")
+          .then(({ reportClientError }) =>
+            reportClientError({
+              source: "auth-boot",
+              message: err instanceof Error ? err.message : String(err),
+              stack: err instanceof Error ? err.stack ?? null : null,
+            }),
+          )
+          .catch(() => {});
         finish();
       });
 

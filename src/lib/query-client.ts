@@ -192,6 +192,19 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           if (!mutation.options.onError) notify("Please sign in to continue.");
           return;
         }
+        // P0 (audit 8.1): every unhandled mutation error gets a user-visible
+        // toast AND a structured report so offline/network failures don't
+        // leave silent broken UIs. Custom onError still wins for the toast.
+        void import("./error-reporter")
+          .then(({ reportClientError }) =>
+            reportClientError({
+              source: "mutation",
+              message: error instanceof Error ? error.message : String(error),
+              stack: error instanceof Error ? error.stack ?? null : null,
+              context: { mutationKey: mutation.options.mutationKey ?? null },
+            }),
+          )
+          .catch(() => {});
         if (mutation.options.onError) return;
         notify(userMessage(error, "Action failed. Please try again."));
       },
