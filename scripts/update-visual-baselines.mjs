@@ -48,6 +48,9 @@ if ((onPullRequest || offMain) && !allowOverride) {
   );
   process.exit(2);
 }
+
+function run(args, label) {
+  console.log(`\n▸ ${label}`);
   return spawnSync("bunx", ["playwright", "test", spec, `--project=${project}`, ...args], {
     stdio: "inherit",
     env: process.env,
