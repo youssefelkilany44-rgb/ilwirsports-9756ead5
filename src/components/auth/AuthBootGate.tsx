@@ -10,6 +10,11 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { authBoot, type AuthBootState } from "@/lib/auth-boot";
+import {
+  AUTH_BOOT_RETRY_EVENT,
+  AuthBootRetryDetailSchema,
+  type AuthBootRetryDetail,
+} from "@/lib/auth-boot-telemetry";
 import { FullPageLoader } from "@/components/ui/loading";
 
 type Props = {
@@ -83,12 +88,12 @@ export function AuthBootGate({ children, label }: Props) {
     setAttempt((n) => {
       const next = n + 1;
       // Telemetry hook: emit the retry attempt so log/telemetry listeners
-      // (and E2E) can observe recovery activity without coupling to React internals.
+      // (and E2E) can observe recovery activity. Payload is validated against
+      // the shared schema so we cannot accidentally ship a drifted shape.
       if (typeof window !== "undefined") {
         try {
-          window.dispatchEvent(
-            new CustomEvent("ilwir:auth-boot-retry", { detail: { attempt: next } }),
-          );
+          const detail: AuthBootRetryDetail = AuthBootRetryDetailSchema.parse({ attempt: next });
+          window.dispatchEvent(new CustomEvent(AUTH_BOOT_RETRY_EVENT, { detail }));
           (window as any).__ilwirAuthBootRetries =
             ((window as any).__ilwirAuthBootRetries ?? 0) + 1;
         } catch {
