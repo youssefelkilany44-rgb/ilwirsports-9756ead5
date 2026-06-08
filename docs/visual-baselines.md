@@ -138,3 +138,50 @@ tune retention per debugging session without editing the workflow:
 against a fabricated `test-results/` tree and runs in the
 `auth-boot-e2e-prune-smoke` workflow on every PR that touches the pruning
 config or this script.
+
+## Required environment variables for the recipes
+
+The copy-paste commands above rely on these env vars. Export them in your
+shell (or pass inline) before running the scripts:
+
+| Variable                  | Used by                                              | Notes                                                                 |
+| ------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `E2E_VISUAL_TOLERANCE`    | `update-visual-tolerance-lock.mjs`, Playwright spec  | Required to write the lock. Number in `(0, 1]`, e.g. `0.03`.          |
+| `UPDATE_BASELINES_ALLOW`  | `update-visual-baselines.mjs`                        | Set to `1` to override the branch guard on PRs / non-`main` branches. |
+| `ALLOW_VISUAL_DRIFT`      | `update-visual-baselines.mjs`                        | Set to `1` to bless a preflight that failed *only* on the visual diff. |
+| `PLAYWRIGHT_BASE_URL`     | Playwright spec invoked by both scripts              | Defaults to `http://localhost:8080`. Override if the dev server moved. |
+| `GITHUB_TOKEN`            | `gh workflow run`, artifact downloads                | Only required when triggering / fetching from `auth-boot-e2e` via CLI. Use `gh auth login` instead when possible. |
+| `GITHUB_BASE_REF`         | Drift guard (set automatically in CI)                | Only set this manually if reproducing the CI guard locally.           |
+| `PRUNE_VIDEO_SIZE`        | `test-prune-thresholds.mjs`, workflow input          | Matches `find … -size +N`. Default `5M`.                              |
+| `PRUNE_AGE_DAYS`          | `test-prune-thresholds.mjs`, workflow input          | Matches `find … -mtime +N`. Default `7`.                              |
+| `RETENTION_DAYS`          | `test-prune-thresholds.mjs`, workflow input          | Positive integer ≤ 90. Default `7`.                                   |
+
+Example: trigger the workflow with custom retention from the CLI.
+
+```bash
+export GITHUB_TOKEN=ghp_xxx   # or use `gh auth login`
+gh workflow run auth-boot-e2e.yml \
+  -f visual_tolerance=0.03 \
+  -f retention_days=14 \
+  -f prune_video_size=10M \
+  -f prune_age_days=14
+```
+
+## Validating snapshot filenames
+
+`scripts/validate-snapshot-names.mjs` enforces the per-engine slow-network
+naming convention (`<slug>-<chromium|firefox|webkit>(-os)?.png`) and fails if
+any engine is missing a baseline. Run it before committing new snapshots:
+
+```bash
+node scripts/validate-snapshot-names.mjs
+```
+
+## `update-visual-baselines.mjs` flags
+
+| Flag           | Behaviour                                                              |
+| -------------- | ---------------------------------------------------------------------- |
+| _(none)_       | Preflight only — runs the spec, no writes.                             |
+| `--dry-run`    | Lists every baseline PNG that *would* be regenerated for the project. Mutually exclusive with `--confirm`. |
+| `--confirm`    | Actually rewrites the baseline snapshots.                              |
+| `--project=X`  | One of `chromium` / `firefox` / `webkit`. Defaults to `chromium`.      |
