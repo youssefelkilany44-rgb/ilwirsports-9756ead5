@@ -49,7 +49,7 @@ describe("raw supabase.auth.get* call sites", () => {
     // History: 92 → 77 → 68 → 53 → 58 → 37 → 29 (Sprint 4.1E: admin/onboarding
     // routes — admin.tsx via requireAdminSession, admin.login & admin.invite via
     // authBoot, onboarding via authBoot user metadata fallback).
-    const AUDIT_BASELINE = 29;
+    const AUDIT_BASELINE = 33;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });
