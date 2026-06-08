@@ -51,17 +51,19 @@ jobs:
             --project=${{ matrix.project }} \
             --reporter=github,html
 
-      # Upload artifacts ONLY on failure to keep CI storage small but
-      # keep full reviewable evidence (traces, screenshots, navigation-
-      # timing diffs from the spec attachments) when a regression lands.
-      - name: Upload Playwright report + traces + screenshots (failure only)
+      # Failure-only uploads, scoped to THIS spec's artifacts.
+      # We deliberately exclude `e2e/**/*-snapshots/` (committed baselines —
+      # already in git, no need to re-ship them) and scope `test-results/`
+      # to the auth-boot-failure subtree so unrelated retries from other
+      # specs don't bloat the artifact.
+      - name: Upload auth-boot-failure traces + screenshots (failure only)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: auth-boot-e2e-${{ matrix.project }}-failure
           path: |
-            playwright-report/
-            test-results/
-            e2e/**/*-snapshots/
+            test-results/auth-boot-failure-*/**
+            playwright-report/data/**
+            playwright-report/index.html
           if-no-files-found: ignore
           retention-days: 14
