@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
