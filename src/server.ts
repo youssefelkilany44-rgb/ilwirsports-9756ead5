@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { reportServerError, toReport } from "./lib/error-reporter.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -62,7 +63,17 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
     return response;
   }
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  const captured = consumeLastCapturedError();
+  const err = captured ?? new Error(`h3 swallowed SSR error: ${body}`);
+  console.error(err);
+  const { message, stack } = toReport(err);
+  void reportServerError({
+    source: "ssr.h3-swallowed",
+    message,
+    stack,
+    route: new URL(response.url || "http://x/").pathname,
+    context: { status: response.status },
+  });
   return brandedErrorResponse();
 }
 
@@ -74,6 +85,13 @@ export default {
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
+      const { message, stack } = toReport(error);
+      void reportServerError({
+        source: "ssr.wrapper-throw",
+        message,
+        stack,
+        route: (() => { try { return new URL(request.url).pathname; } catch { return null; } })(),
+      });
       return brandedErrorResponse();
     }
   },
