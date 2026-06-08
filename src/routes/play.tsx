@@ -12,7 +12,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
-import { SponsorDock } from "@/components/sponsors/SponsorDock";
+import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 import { getPlayPageStats } from "@/lib/play-page.functions";
 
 export const Route = createFileRoute("/play")({
@@ -771,10 +771,8 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7 — SPONSOR DOCK */}
-      <section style={{ padding: "28px 24px 16px" }}>
-        <SponsorDock label="Powered by" />
-      </section>
+      {/* SECTION 7 — SPONSORS + ADSTERRA */}
+      <PlaySponsorSection />
 
       {/* SECTION 8 — FOOTER */}
       <footer
