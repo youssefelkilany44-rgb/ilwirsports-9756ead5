@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { FileText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import {
   CURRENT_GUIDELINES_VERSION,
   CURRENT_PRIVACY_VERSION,
@@ -54,26 +55,17 @@ async function collectAuditContext() {
 }
 
 export function LegalConsentGate() {
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [pending, setPending] = useState<Pending | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const { locale } = useI18n();
 
+  // Clear pending consent state whenever the user signs out.
   useEffect(() => {
-    let active = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setUserId(data.session?.user.id ?? null);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_evt, session) => {
-      setUserId(session?.user?.id ?? null);
-      if (!session) setPending(null);
-    });
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
+    if (!userId) setPending(null);
+  }, [userId]);
+
 
   useEffect(() => {
     if (!userId) return;

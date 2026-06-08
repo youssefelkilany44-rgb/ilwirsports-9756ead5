@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
   clearDemoPayments,
@@ -48,9 +49,7 @@ import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Payments Console — ILWIR" }] }),
   component: PaymentsConsole,

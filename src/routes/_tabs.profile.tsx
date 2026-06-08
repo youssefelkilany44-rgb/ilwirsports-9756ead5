@@ -12,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -1821,16 +1822,16 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
   const termsAt = profile?.terms_accepted_at as string | null | undefined;
   const privacyAt = profile?.privacy_accepted_at as string | null | undefined;
   const [busy, setBusy] = useState(false);
+  const meId = useUserId();
 
   const acceptNow = async () => {
     setBusy(true);
     const now = new Date().toISOString();
-    const { data: u } = await supabase.auth.getUser();
-    if (!u.user) { setBusy(false); return; }
+    if (!meId) { setBusy(false); return; }
     const { error } = await supabase
       .from("profiles_private")
       .upsert({
-        id: u.user.id,
+        id: meId,
         terms_accepted_at: termsAt ?? now,
         privacy_accepted_at: privacyAt ?? now,
       }, { onConflict: "id" });
@@ -1840,6 +1841,7 @@ function LegalAcceptanceCard({ profile }: { profile: any }) {
     // Soft refresh — the identity query will pick up new values on next focus.
     window.location.reload();
   };
+
 
   const missing = !termsAt || !privacyAt;
   const termsStr = formatAcceptedAt(termsAt);

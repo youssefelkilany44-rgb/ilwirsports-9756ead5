@@ -24,6 +24,7 @@ import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -986,13 +987,14 @@ function SessionsList({
 
   const parentRef = useRef<HTMLDivElement | null>(null);
   const lapsed = useIsAuthLapsed();
+  const meId = useUserId();
 
   // Sessions the current user can chat in: hosting OR joined.
   const { data: joinedIds = [] } = useQuery({
-    queryKey: ["my-joined-session-ids"],
+    queryKey: ["my-joined-session-ids", meId ?? null],
+    enabled: !!meId,
     queryFn: async () => {
-      const { data: u } = await supabase.auth.getUser();
-      const uid = u.user?.id;
+      const uid = meId;
       if (!uid) return [] as string[];
       const { data } = await supabase
         .from("session_participants")

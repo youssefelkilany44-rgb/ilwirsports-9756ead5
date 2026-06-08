@@ -46,9 +46,10 @@ describe("raw supabase.auth.get* call sites", () => {
 
     // Snapshot the audit count. Lower this number as PR2 batches land.
     // The hard target is 0 — at which point this test flips to `toBe(0)`.
-    // History: 92 → 77 (sprint batch 1) → 63 (batch 2: 8 render-context useEffect
-    // → setUserId patterns migrated to useUserId(), plus clubs.new beforeLoad).
-    const AUDIT_BASELINE = 68;
+    // History: 92 → 77 → 68 → 53 (Sprint 4.1C: BarakahAmbience, LegalConsentGate,
+    // SupportChat, _tabs.profile/_tabs.sessions, plus 7 sessions_.$sessionId.*
+    // beforeLoad guards migrated to requireAuthClient()).
+    const AUDIT_BASELINE = 58;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });
