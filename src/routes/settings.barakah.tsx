@@ -67,7 +67,8 @@ function applyAttr(attr: string, on: boolean) {
 
 function BarakahSettingsPage() {
   const { t, dir } = useI18n();
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [state, setState] = useState<Record<Key, SaveState>>({
     barakah_mode: "idle",
@@ -86,12 +87,10 @@ function BarakahSettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? null;
-      if (!uid || cancelled) return;
-      setUserId(uid);
+      const uid = userId;
       const { data } = await supabase
         .from("profiles_private")
         .select(
