@@ -123,17 +123,28 @@ function AcceptInvitePage() {
 
           {status === "error" && (
             <>
-              <p className="text-sm text-rose-300">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setError(null);
-                  setStatus("ready");
-                }}
-                className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
-              >
-                Try again
-              </Button>
+              {errorCode && (
+                <p
+                  className="text-[10px] uppercase tracking-[0.18em] text-rose-400/80"
+                  data-testid="invite-error-code"
+                >
+                  {errorCode.replace(/_/g, " ")}
+                </p>
+              )}
+              <p className="text-sm text-rose-300" data-testid="invite-error-message">{error}</p>
+              {errorCode !== "INVITE_USED" && errorCode !== "INVITE_EXPIRED" && errorCode !== "INVITE_NOT_FOUND" && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setError(null);
+                    setErrorCode(null);
+                    setStatus("ready");
+                  }}
+                  className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+                >
+                  Try again
+                </Button>
+              )}
             </>
           )}
         </div>
