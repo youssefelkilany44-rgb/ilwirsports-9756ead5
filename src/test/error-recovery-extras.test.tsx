@@ -8,9 +8,10 @@
  *      recovery screen → clicks "Try again" → app recovers and renders.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { createElement, Component, useState, type ReactNode } from "react";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach } from "vitest";
+import { createElement, Component, type ReactNode } from "react";
 
 const rpcMock = vi.fn().mockResolvedValue({ data: null, error: null });
 vi.mock("@/integrations/supabase/client.server", () => ({
