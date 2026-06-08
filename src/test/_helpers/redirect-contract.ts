@@ -17,14 +17,18 @@ export type RedirectContract = {
   authSurfaces: string[];
   /** True if the spec mentions the post-onboarding `/onboarding` guard. */
   guardsPostOnboarding: boolean;
+  /** Test files documented in the "Failing-test → spec map" table. */
+  failingTestMap: string[];
+  /** Absolute path of the parsed doc — surfaced in error messages. */
+  docPath: string;
 };
 
 let cached: RedirectContract | null = null;
 
 export function readRedirectContract(): RedirectContract {
   if (cached) return cached;
-  const path = resolve(process.cwd(), "docs/redirect-allowlist.md");
-  const md = readFileSync(path, "utf8");
+  const docPath = resolve(process.cwd(), "docs/redirect-allowlist.md");
+  const md = readFileSync(docPath, "utf8");
 
   // Pull surfaces from the "Land on an auth surface" bullet.
   const surfaceLine = md.match(/Land on an auth surface[^\n]*\(([^)]+)\)/);
@@ -36,6 +40,9 @@ export function readRedirectContract(): RedirectContract {
     md,
   );
 
-  cached = { authSurfaces, guardsPostOnboarding };
+  // Pull every `src/test/...` reference from the "Failing-test → spec map" table.
+  const failingTestMap = Array.from(md.matchAll(/`(src\/test\/[^`]+)`/g)).map((m) => m[1]);
+
+  cached = { authSurfaces, guardsPostOnboarding, failingTestMap, docPath };
   return cached;
 }
