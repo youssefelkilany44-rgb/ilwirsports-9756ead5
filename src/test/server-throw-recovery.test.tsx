@@ -112,7 +112,7 @@ describe("server throw recovery + reporting", () => {
 // Minimal React error boundary (class component) for the recovery test.
 import { Component, type ReactNode } from "react";
 class ErrorCatcher extends Component<
-  { onReset: () => void | Promise<void>; children: ReactNode },
+  { onReset: () => void | Promise<void>; children?: ReactNode },
   { error: Error | null }
 > {
   state = { error: null as Error | null };
