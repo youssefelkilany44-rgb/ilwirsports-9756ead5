@@ -154,6 +154,39 @@ jobs:
             --project=${{ matrix.project }} \
             --reporter=github,html
 
+      # Optional: regenerate baselines in --dry-run mode and FAIL if any
+      # baseline PNG would change. Used to prove a PR keeps visuals stable
+      # without committing new baselines.
+      - name: Baseline dry-run (fail if any would change)
+        if: ${{ inputs.baseline_dry_run == true }}
+        run: |
+          set -e
+          node scripts/update-visual-baselines.mjs --dry-run --project=${{ matrix.project }} | tee /tmp/dry-run.log
+          # Re-run with --update-snapshots into a throwaway worktree copy, then diff.
+          cp -r e2e e2e.before
+          bunx playwright test e2e/auth-boot-failure.spec.ts \
+            --project=${{ matrix.project }} --update-snapshots || true
+          CHANGED=$(diff -rq e2e.before e2e | grep -E '\.png' || true)
+          rm -rf e2e.before
+          {
+            echo "## Baseline dry-run (${{ matrix.project }})"
+            if [ -z "$CHANGED" ]; then
+              echo "✅ no baseline files would change"
+            else
+              echo "❌ baseline files would change:"
+              echo '```'
+              echo "$CHANGED"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::Baseline dry-run detected pending baseline updates. Commit them via scripts/update-visual-baselines.mjs --confirm."
+            # Restore committed baselines so the rest of the job still sees the pristine tree.
+            git checkout -- e2e || true
+            exit 1
+          fi
+          git checkout -- e2e || true
+
       # --- Prune large evidence BEFORE upload. Thresholds come from
       # workflow_dispatch inputs so debugging runs can keep more.
       - name: Prune oversized / stale evidence
