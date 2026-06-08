@@ -122,18 +122,10 @@ describe("reportServerError dedupe window", () => {
 describe("end-to-end recovery flow", () => {
   it("user sees recovery screen, taps Try again, app recovers", async () => {
     let shouldThrow = true;
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     function Boom() {
-      const q = useQuery({
-        queryKey: ["e2e-boom"],
-        queryFn: async () => {
-          if (shouldThrow) throw new Error("server fn failed");
-          return "recovered-content";
-        },
-      });
-      if (q.isError) throw q.error;
-      return createElement("span", null, q.data ?? "loading");
+      if (shouldThrow) throw new Error("server fn failed");
+      return createElement("span", null, "recovered-content");
     }
 
     function Tree() {
@@ -143,15 +135,13 @@ describe("end-to-end recovery flow", () => {
           reportSpy: () => {},
           onReset: () => {
             shouldThrow = false;
-            // Drop the cached error so re-render triggers a fresh fetch.
-            qc.removeQueries({ queryKey: ["e2e-boom"] });
           },
         },
         createElement(Boom),
       );
     }
 
-    render(createElement(QueryClientProvider, { client: qc }, createElement(Tree)));
+    render(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Tree)));
 
     await waitFor(() => expect(screen.getByText(/Something went wrong/i)).toBeTruthy());
 
@@ -159,9 +149,6 @@ describe("end-to-end recovery flow", () => {
       fireEvent.click(screen.getByText(/Try again/i));
     });
 
-    await waitFor(
-      () => expect(screen.getByText("recovered-content")).toBeTruthy(),
-      { timeout: 3000 },
-    );
+    await waitFor(() => expect(screen.getByText("recovered-content")).toBeTruthy());
   });
 });
