@@ -175,7 +175,7 @@ async function runStep(
         if (error) return { key, label, status: "ok", detail: `Blocked: ${error.message}` };
         return (data ?? []).length === 0
           ? { key, label, status: "ok", detail: "Correctly returned 0 rows" }
-          : { key, label, status: "fail", detail: `Leaked ${data!.length} row(s)` };
+          : { key, label, status: "fail", detail: `Leaked ${(data ?? []).length} row(s)` };
       }
     }
   } catch (e: any) {

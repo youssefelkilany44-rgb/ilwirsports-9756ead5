@@ -164,7 +164,7 @@ function CartPage() {
 
           <div className="mt-5 rounded-2xl border border-border bg-card p-4 space-y-2">
             <Row label="Subtotal" value={fmt(data?.subtotal ?? 0)} />
-            <Row label="Shipping" value={data?.shipping ? fmt(data!.shipping) : "Free"} />
+            <Row label="Shipping" value={data?.shipping ? fmt(data.shipping) : "Free"} />
             <div className="my-2 h-px bg-border" />
             <Row label="Total" value={fmt(data?.total ?? 0)} bold />
           </div>

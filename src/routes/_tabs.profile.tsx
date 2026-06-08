@@ -463,7 +463,7 @@ function ProfilePage() {
         <>
           <h2 className="mt-4 px-5 font-display text-lg font-bold text-pearl">Brotherhood</h2>
           <div className="mt-2 flex gap-3 overflow-x-auto px-5 pb-2">
-            {data!.clubs.map((c: any) => (
+            {(data?.clubs ?? []).map((c: any) => (
               <Link
                 to="/clubs/$clubId"
                 params={{ clubId: c.club_id }}
@@ -2117,7 +2117,7 @@ function CommunityBuilderSection({
             </div>
           ) : (
             <ul className="divide-y divide-border/60">
-              {(timelineQ.data!.items as any[]).map((it) => {
+              {((timelineQ.data?.items ?? []) as any[]).map((it) => {
                 const tag = MOOD_TAG[it.mood];
                 return (
                   <li key={`${it.kind}-${it.id}`} className="flex items-center gap-2.5 px-3 py-2.5">

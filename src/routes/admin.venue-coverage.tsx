@@ -190,7 +190,7 @@ function AdminVenueCoveragePage() {
             {(data?.empty_countries ?? []).length === 0 ? (
               <li className="text-mist">All target-market countries have at least one venue.</li>
             ) : (
-              data!.empty_countries.map((c) => (
+              (data?.empty_countries ?? []).map((c) => (
                 <li key={c.country} data-testid="venue-coverage-empty-country-row" className="flex justify-between">
                   <span className="uppercase">{c.country}</span>
                   <span className="text-mist">{c.name ?? ""}</span>
@@ -208,7 +208,7 @@ function AdminVenueCoveragePage() {
             {(data?.empty_cities ?? []).length === 0 ? (
               <li className="text-mist">No configured default cities are missing venues.</li>
             ) : (
-              data!.empty_cities.map((c) => (
+              (data?.empty_cities ?? []).map((c) => (
                 <li key={`${c.country}-${c.city}`} data-testid="venue-coverage-empty-city-row" className="flex justify-between">
                   <span>{c.city}</span>
                   <span className="uppercase text-mist">{c.country}</span>

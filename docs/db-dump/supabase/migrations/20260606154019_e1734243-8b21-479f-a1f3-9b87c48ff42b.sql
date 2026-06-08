@@ -1,0 +1,9 @@
+ALTER PUBLICATION supabase_realtime ADD TABLE public.dm_messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.dm_message_reactions;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.dm_reads;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.session_dm_messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.session_dm_reads;
+ALTER TABLE public.dm_messages REPLICA IDENTITY FULL;
+ALTER TABLE public.dm_reads REPLICA IDENTITY FULL;
+ALTER TABLE public.session_dm_messages REPLICA IDENTITY FULL;
+ALTER TABLE public.session_dm_reads REPLICA IDENTITY FULL;

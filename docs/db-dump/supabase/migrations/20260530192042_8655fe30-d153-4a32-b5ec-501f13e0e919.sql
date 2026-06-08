@@ -1,0 +1,1 @@
+DO $$ DECLARE r record; BEGIN RAISE NOTICE 'user=%, session=%', current_user, session_user; FOR r IN SELECT rolname FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER') LOOP RAISE NOTICE 'member of: %', r.rolname; END LOOP; END $$;

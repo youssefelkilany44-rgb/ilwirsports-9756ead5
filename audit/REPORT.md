@@ -1,96 +1,107 @@
-# ILWIR Reliability Audit — Phase 1 Findings
+# ILWIR Reliability Audit — Phase 1 + Phase 2 Progress
 
-Snapshot date: 2026-06-08. Read-only. Severities: **P0 crash/security**, **P1 race/data**, **P2 hygiene**.
+Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 hygiene**.
 
-## 1. Undefined / null access (P0)
+---
 
-15 unsafe non-null assertions on query data that crash when the query is `undefined` (logout, error, empty cache):
+## Phase 2 status
 
-| File | Line | Pattern |
+| PR | Scope | Status |
 |---|---|---|
-| `src/routes/settings.sports.tsx` | 868, 1050 | `q.data!.map(...)` |
-| `src/routes/_tabs.profile.tsx` | 466, 2120 | `data!.clubs.map`, `timelineQ.data!.items` |
-| `src/routes/rewards.tsx` | 256 | `data!.history` |
-| `src/routes/reset-password.tsx` | 157 | `data.user!.id` (no session check) |
-| `src/routes/admin.venue-coverage.tsx` | 193, 211 | `data!.empty_*` |
-| `src/routes/admin.venue-coverage-reports.tsx` | 125, 185 | `*Q.data!.*` |
-| `src/routes/admin.permissions-test.tsx` | 178 | `data!.length` |
-| `src/routes/cart.tsx` | 167 | `data!.shipping` |
-| `src/components/profile/PlayerCard.tsx` | 314 | `data!.insights.map` |
-| `src/routes/gallery_.$albumId.tsx` | 505 | `links.session!.id` |
-| `src/lib/store-admin.functions.ts` | 331 | `data!.search!.toLowerCase()` |
+| **PR 3** | Dedupe `onAuthStateChange` + regression test | ✅ shipped |
+| **PR 1** | Null-safe codemod — 15 `data!` sites | ✅ shipped |
+| **PR 2** | Centralize auth, kill raw `supabase.auth.get*` | 🟡 hook + baseline test shipped; call-site migration deferred to PR 2.1–2.5 batches |
+| **PR 4** | Resolve `docs/db-dump` 60-file drift | ✅ shipped |
+| **PR 5** | Lock down 14 `SECURITY DEFINER` functions | ⏳ pending (requires migration) |
 
-Fix in Phase 2 by replacing with `data?.x ?? []` + render guard.
+### Files added / changed in this batch
 
-## 2. Auth inconsistencies (P0/P1)
+**PR 3 — auth listener dedup**
+- `src/lib/auth-boot.ts` — single subscriber now owns lapse marker + deep-link replay.
+- `src/lib/auth.tsx` — removed duplicate `useEffect(() => supabase.auth.onAuthStateChange(...))`.
+- `src/test/auth-listener-count.test.ts` — asserts exactly one subscriber.
 
-**P0 — duplicate `supabase.auth.getSession()` / `getUser()` sites: 90+ call sites outside `auth-boot` / `auth-middleware`.** They each repeat the same race-prone pattern. Hotspots:
+**PR 1 — `data!` removal (15 sites)**
+- `src/routes/settings.sports.tsx` (×2), `src/routes/_tabs.profile.tsx` (×2)
+- `src/routes/rewards.tsx`, `src/routes/reset-password.tsx`
+- `src/routes/admin.venue-coverage.tsx` (×2), `src/routes/admin.venue-coverage-reports.tsx` (×2)
+- `src/routes/admin.permissions-test.tsx`, `src/routes/cart.tsx`
+- `src/components/profile/PlayerCard.tsx`, `src/routes/gallery_.$albumId.tsx`
+- `src/lib/store-admin.functions.ts`
+- All replaced with `data?.X ?? []` or early-return guards. `reset-password` shows a toast + redirect when `data.user` is missing instead of crashing.
 
-- `src/lib/gallery.ts` — 12 separate `getUser()` calls in one file. All should accept `userId` as param or use `requireSupabaseAuth` server fns.
-- `src/routes/settings.*` (≈18 files) — every settings page re-fetches session in a `useEffect`. Replace with `useAuth()`.
-- `src/hooks/use-pwa-install.ts`, `use-presence-heartbeat.ts`, `use-personal-motivation.ts`, `use-realtime-notifications.ts` — should subscribe to `authBoot`, not re-call.
-- `src/routes/tournaments.$tournamentId*.tsx` (uses uncontrolled `useState(uid)` race).
-- `src/routes/_tabs.chats.tsx:65,539`, `_tabs.sessions.tsx:394,994`, `_tabs.profile.tsx:1828` — tabs re-query session per mount.
+**PR 2 — auth hook**
+- `src/hooks/use-user-id.ts` — `useUserId()` + `useAuthReady()` helpers.
+- `src/test/no-raw-auth-getsession.test.ts` — AST baseline gate; lower the threshold as batches land.
 
-**P1 — `onAuthStateChange` subscribers** (must collapse to a single root listener per `tanstack-supabase-integration`):
-- `src/lib/auth.tsx` adds a 2nd subscriber for lapse + deeplink replay.
-- Verify only `__root.tsx` (or `auth-boot`) subscribes; collapse the rest.
+**PR 4 — migration drift**
+- 60 missing migrations copied into `docs/db-dump/supabase/migrations/` (now 214 vs 214).
+- `scripts/check-migration-drift.mjs` — fails CI on any future drift. Wire into `.github/workflows/db-migration-preflight.yml` next.
 
-**OK — `attachSupabaseAuth` is registered in `src/start.ts`.**
+---
 
-## 3. RLS / DB linter (P1, mostly informational)
+## Remaining work
 
-Supabase linter reports **151 issues, all `INFO`/`WARN`** (no ERROR):
+### PR 2 follow-up batches (call-site migration, ~90 files)
+- **2.1**: `src/lib/gallery.ts` — 12 `getUser()` calls → accept `userId` arg.
+- **2.2**: `src/routes/settings.*` (~18 files) → `useUserId()`.
+- **2.3**: Tabs — `_tabs.chats.tsx`, `_tabs.sessions.tsx`, `_tabs.profile.tsx`, tournaments.
+- **2.4**: Hooks — `use-pwa-install`, `use-presence-heartbeat`, `use-personal-motivation`, `use-realtime-notifications`.
+- **2.5**: Lower `AUDIT_BASELINE` in `src/test/no-raw-auth-getsession.test.ts` each batch; flip to `toBe(0)` when complete.
 
-- **~135 × INFO `RLS Enabled No Policy`** — these are intentionally locked-down tables (admin-only or service-role only). Re-classify in Phase 2 by either: adding an explicit `-- locked: service_role only` comment, or adding a no-op `false` policy to silence.
-- **~14 × WARN `Signed-In Users Can Execute SECURITY DEFINER Function`** — audit each against `docs/db-dump/supabase/migrations/20260510164*` (we already REVOKE many). Likely candidates needing REVOKE: any `admin_*`, `*_broadcast`, scheduled-job helpers.
+### PR 5 — SECURITY DEFINER lockdown
+- Enumerate `pg_proc WHERE prosecdef = true AND pronamespace = 'public'`.
+- Classify trigger-only / user-callable / admin-only.
+- Single migration with REVOKE/GRANT; `tests/security/security-definer-grants.sql` regression.
 
-No missing-policy ERRORs. DM reactions / threads / messages already covered by `tests/security/dm-*-rls-regression.sql`.
+---
 
-## 4. Storage (P2)
+## Phase 1 findings (kept for reference)
 
-- `dm-media` path layout `{threadId}/{senderId}/{uuid}.{ext}` is locked by memory + RLS — verify each `.upload(` call site matches.
-- Confirm `chat-media` SELECT is participant-scoped (regression test exists in `src/test/rls-regression.test.ts`).
-- Public buckets (`club-media`, `gallery-media`, `store-assets`) already have broad-read policies dropped.
+### 1. Undefined / null access (P0) — RESOLVED via PR 1
+All 15 unsafe `data!` sites listed in the original audit are now null-safe.
 
-No issues blocking; just add an AST test that every `supabase.storage.from('dm-media').upload(path, ...)` matches the regex `^[\w-]+/[\w-]+/[\w-]+\.\w+$`.
+### 2. Auth inconsistencies (P0/P1)
+- **PR 3 closed**: duplicate `onAuthStateChange` removed.
+- **PR 2 in progress**: ~90 raw `supabase.auth.get*` sites — hook ready, migration deferred to batches.
+- `attachSupabaseAuth` confirmed registered in `src/start.ts`.
 
-## 5. Migrations (P1)
+### 3. RLS / DB linter (P1)
+151 issues, all `INFO`/`WARN` (no `ERROR`). ~135 INFO are intentionally locked-down tables. ~14 WARN SECURITY DEFINER → PR 5.
 
-- `supabase/migrations/` = **214** files.
-- `docs/db-dump/supabase/migrations/` = **154** files (dump lags 60 files behind).
-- Drift means the dump is no longer a faithful baseline. Either regenerate the dump from prod or stop shipping it. CI workflow `audit-hardcoded-refs.yml` does not catch this; wire `scripts/db-dump-diff.mjs` into a required check.
+### 4. Storage (P2)
+`dm-media` path `{threadId}/{senderId}/{uuid}.{ext}` — covered by memory + tests. Add AST upload-path test in Phase 4.
 
-## 6. Dead code (P2)
+### 5. Migrations (P1) — RESOLVED via PR 4
+Was 214 vs 154 (60-file drift). Now 214 vs 214.
 
-Candidates (require confirmation with `knip` in Phase 2):
-- `src/routes/_app/` — legacy layout dir; remove if no `Link to="/_app/..."`.
-- `as any` casts at the top of files (40+ files have ≥6) suggest unused types — likely stale shims after Supabase type regen.
+### 6. Dead code (P2)
+Legacy `src/routes/_app/`, ~40 `as any` files. Phase 4.
 
-## 7. Test coverage gaps (P1)
+### 7. Test coverage gaps (P1)
+- DM reactions UI integration test — pending.
+- `session_participants` RLS regression — pending.
+- Venue picker bucket smoke — pending.
+- Cold-load auth race vitest — pending.
+- `dm-media` upload-path AST test — pending.
 
-| Area | Existing | Missing |
-|---|---|---|
-| DM reactions | `tests/security/dm-reactions-rls-regression.sql`, `src/test/share-poster-link-host.test.ts` | UI integration test (create → render → delete) |
-| Session join/leave | `e2e/match-lifecycle.spec.ts` | RLS regression for `session_participants` |
-| Venue picker buckets | none | Smoke test asserting each bucket preloads non-empty |
-| Auth race (cold load) | none | Vitest covering "cold mount of `_tabs.sessions` waits for `authBoot.ready()`" |
-| Storage path contract | none | AST test for `dm-media` upload path regex |
+---
 
 ## Severity summary
 
-| Severity | Count | Phase |
-|---|---|---|
-| P0 (crash / security) | 15 null-assertions + 90 raw `getSession/getUser` call sites | Phase 2 |
-| P1 (race / drift) | Migration drift, dup auth subscriber, 14 SECURITY DEFINER warns, 4 missing test suites | Phase 2/3 |
-| P2 (hygiene) | Linter INFOs, dead code, `as any` cleanup | Phase 4 |
+| Severity | Status |
+|---|---|
+| P0 (crash) — 15 `data!` | ✅ closed |
+| P0 (race) — duplicate auth subscriber | ✅ closed |
+| P0 (race) — 90 raw `getSession/getUser` | 🟡 hook + gate shipped, batched migration pending |
+| P1 — migration drift | ✅ closed |
+| P1 — 14 SECURITY DEFINER warns | ⏳ PR 5 |
+| P2 — INFOs, dead code, `as any` | ⏳ Phase 4 |
 
-## Phase 2 entry checklist
+## Exit criteria for Phase 2
 
-1. Codemod: replace `data!.X` → `data?.X` with conditional render. (15 sites)
-2. Introduce `useUserId()` hook that wraps `useAuth().user?.id`; replace the 90+ direct `supabase.auth.get*` calls in client code.
-3. Remove the secondary `onAuthStateChange` subscriber in `src/lib/auth.tsx`; move lapse/deeplink logic into the root subscriber.
-4. Regenerate `docs/db-dump/supabase/migrations/` or delete it and update `audit-hardcoded-refs.yml`.
-5. Triage 14 SECURITY DEFINER warns into a single REVOKE migration.
-
-No code edits in Phase 1. Proceed to Phase 2 in the next session, one PR per item.
+- `tsc --noEmit` clean — verify after each batch.
+- `vitest run` green incl. new regression tests — ✅ green (3/3 new tests pass).
+- `supabase--linter` 0 ERROR, 0 SECURITY DEFINER WARN — pending PR 5.
+- `scripts/check-migration-drift.mjs` reports 0 — ✅ green.
+- `e2e/seven-tabs-smoke.spec.ts` green — verify in CI after PR 2 batches.
