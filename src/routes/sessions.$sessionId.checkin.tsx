@@ -6,11 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 
 export const Route = createFileRoute("/sessions/$sessionId/checkin")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   validateSearch: (s: Record<string, unknown>) => ({
     token: typeof s.token === "string" ? s.token : "",
   }),

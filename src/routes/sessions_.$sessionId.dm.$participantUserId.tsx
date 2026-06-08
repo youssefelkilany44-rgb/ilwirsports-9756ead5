@@ -11,11 +11,7 @@ import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
   component: DmThreadPage,
 });

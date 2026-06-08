@@ -60,14 +60,7 @@ export const Route = createFileRoute("/gallery")({
   ): { sessionId?: string } => ({
     sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
   }),
-  beforeLoad: async () => {
-    // Gallery is members-only. Redirect logged-out visitors to /login.
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({ to: "/login", search: { redirect: "/gallery" } as any });
-    }
-  },
+  beforeLoad: async () => requireAuthClient({ from: "/gallery" }),
   head: () => ({
     meta: [
       { title: "Memories & Moments — ILWIR" },

@@ -127,13 +127,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       throw redirect({ to: "/sessions" });
     }
     if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: `/sessions/${params.sessionId}` } as never,
-      });
-    }
+    await requireAuthClient({ from: `/sessions/${params.sessionId}` });
   },
   head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
   component: SessionDetailPage,

@@ -65,11 +65,7 @@ const mapSearchSchema = z.object({
  */
 export const Route = createFileRoute("/sessions/map")({
   validateSearch: (s) => mapSearchSchema.parse(s),
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Discovery Map — ILWIR Sessions" }] }),
   component: SessionsMapPage,
 });

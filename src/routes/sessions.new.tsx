@@ -63,11 +63,7 @@ import {
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/sessions/new")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Host a session — ILWIR" }] }),
   component: NewSessionPage,
 });

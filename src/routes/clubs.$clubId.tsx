@@ -17,16 +17,7 @@ import {
 } from "@/lib/clubs.functions";
 
 export const Route = createFileRoute("/clubs/$clubId")({
-  beforeLoad: async ({ location }) => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: location.href } as never,
-      });
-    }
-  },
+  beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
   loader: async ({ params }) => {
     try {
       const res = await getClubPublicPreview({ data: { id: params.clubId } });

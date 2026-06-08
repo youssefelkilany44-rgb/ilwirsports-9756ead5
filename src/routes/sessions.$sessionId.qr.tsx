@@ -5,11 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LuxuryQrPass } from "@/components/sessions/LuxuryQrPass";
 
 export const Route = createFileRoute("/sessions/$sessionId/qr")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Check-in QR — ILWIR" }] }),
   component: QrPage,
 });
