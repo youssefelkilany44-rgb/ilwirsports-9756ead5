@@ -18,6 +18,12 @@ let subscribeCb: ((status: string) => void) | null = null;
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
+  useRouter: () => ({
+    preloadRoute: vi.fn().mockResolvedValue(undefined),
+    navigate: vi.fn(),
+    invalidate: vi.fn(),
+  }),
+  Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
