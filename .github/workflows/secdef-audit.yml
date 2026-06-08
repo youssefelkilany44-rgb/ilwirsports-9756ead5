@@ -155,8 +155,10 @@ jobs:
           # `secdef-audit-<sha>-1`, `-2`, ... so artifacts are clearly
           # distinguished without overwriting historical runs.
           name: secdef-audit-${{ github.sha }}-${{ github.run_attempt }}
-          path: /tmp/secdef-*.txt
-          if-no-files-found: ignore
+          path: |
+            /tmp/secdef-*.txt
+            /tmp/audit-REPORT.md
+          if-no-files-found: warn
           retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
       - name: Upsert SECDEF audit PR comment
