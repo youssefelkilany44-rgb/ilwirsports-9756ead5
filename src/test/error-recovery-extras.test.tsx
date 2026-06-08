@@ -76,6 +76,8 @@ class LastResortBoundary extends Component<
 // must take over.
 function FailingRootErrorComponent() {
   throw new Error("root errorComponent itself crashed");
+  // eslint-disable-next-line @typescript-eslint/no-unreachable
+  return null as unknown as ReactNode;
 }
 
 describe("defaultErrorComponent fallback", () => {
