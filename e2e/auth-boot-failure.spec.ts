@@ -48,19 +48,33 @@ test.describe("AuthBootGate failure injection", () => {
     await assertNoProtectedFlash(page);
 
     // Error UI is on screen with retry affordance.
-    await expect(page.getByTestId("auth-boot-error")).toBeVisible();
+    const errorEl = page.getByTestId("auth-boot-error");
+    await expect(errorEl).toBeVisible();
     await expect(page.getByTestId("auth-boot-error-message")).toContainText(/e2e|session/i);
     const retry = page.getByTestId("auth-boot-retry");
     await expect(retry).toBeVisible();
 
-    // Click retry — the seam is cleared, gate re-runs authBoot.ready().
+    // Initial attempt counter.
+    const attemptBefore = Number(await errorEl.getAttribute("data-auth-boot-attempt"));
+    expect(attemptBefore).toBe(0);
+
+    // Install a sentinel; a full page reload would wipe it.
+    await page.evaluate(() => {
+      (window as unknown as { __noReloadSentinel?: boolean }).__noReloadSentinel = true;
+    });
+
+    // Click retry — the seam is cleared, gate re-runs authBoot.ready()
+    // in-place (no navigation, no reload).
     await retry.click();
 
-    // We don't assert on a specific protected route here (unauth users
-    // get redirected by admin's beforeLoad); the contract is that the
-    // error UI goes away once authBoot resolves, which proves the retry
-    // re-ran the gate instead of staying stuck.
-    await expect(page.getByTestId("auth-boot-error")).toBeHidden({ timeout: 5_000 });
+    // Sentinel still present → no full reload happened.
+    const sentinelStillThere = await page.evaluate(
+      () => (window as unknown as { __noReloadSentinel?: boolean }).__noReloadSentinel === true,
+    );
+    expect(sentinelStillThere, "retry triggered a full page reload — expected in-place re-run").toBe(true);
+
+    // Error UI clears once authBoot resolves, proving retry re-ran the gate.
+    await expect(errorEl).toBeHidden({ timeout: 5_000 });
     await assertNoProtectedFlash(page);
   });
 

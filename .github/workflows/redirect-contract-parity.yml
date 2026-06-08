@@ -1,0 +1,39 @@
+name: redirect-contract-parity
+
+on:
+  pull_request:
+    paths:
+      - "docs/redirect-allowlist.md"
+      - "src/lib/next-step.ts"
+      - "src/lib/redirect-allowlist.ts"
+      - "src/test/redirect-matrix.test.ts"
+      - "src/test/redirect-contract-parity.test.ts"
+      - "src/test/redirect-no-loops.test.ts"
+      - "src/test/_helpers/redirect-contract.ts"
+      - ".github/workflows/redirect-contract-parity.yml"
+  push:
+    branches: [main]
+
+# Fail fast: cancel superseded runs on the same PR.
+concurrency:
+  group: redirect-contract-parity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    name: Redirect contract parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run redirect contract + matrix + no-loop tests
+        run: |
+          bunx vitest run \
+            src/test/redirect-contract-parity.test.ts \
+            src/test/redirect-matrix.test.ts \
+            src/test/redirect-no-loops.test.ts \
+            --reporter=verbose --bail=1
