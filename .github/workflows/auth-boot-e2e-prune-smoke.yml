@@ -1,0 +1,40 @@
+name: auth-boot-e2e-prune-smoke
+
+# Verifies that the pruning thresholds and retention_days inputs in
+# .github/workflows/auth-boot-e2e.yml are interpreted correctly. Runs
+# scripts/test-prune-thresholds.mjs against a fabricated test-results
+# tree using the same `find` invocations the real workflow runs.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/auth-boot-e2e.yml"
+      - ".github/workflows/auth-boot-e2e-prune-smoke.yml"
+      - "scripts/test-prune-thresholds.mjs"
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: "Forwarded to the smoke script"
+        required: false
+        default: "7"
+      prune_video_size:
+        description: "Forwarded to the smoke script"
+        required: false
+        default: "5M"
+      prune_age_days:
+        description: "Forwarded to the smoke script"
+        required: false
+        default: "7"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PRUNE_VIDEO_SIZE: ${{ inputs.prune_video_size || '5M' }}
+      PRUNE_AGE_DAYS: ${{ inputs.prune_age_days || '7' }}
+      RETENTION_DAYS: ${{ inputs.retention_days || '7' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run pruning smoke test
+        run: node scripts/test-prune-thresholds.mjs
