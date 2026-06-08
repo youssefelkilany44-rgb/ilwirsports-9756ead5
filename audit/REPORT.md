@@ -14,6 +14,13 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 4** | Resolve `docs/db-dump` 60-file drift | ✅ shipped |
 | **PR 5** | Lock down SECURITY DEFINER functions (~70 fns across 3 buckets) | ✅ shipped |
 | **PR 6** | Re-audit + storage RLS mirror + friendly error mapping | ✅ shipped |
+| **PR 7** | CI audit workflow + role-matrix E2E + storage edge cases + error-mapping docs | ✅ shipped |
+
+### PR 7 result (this batch)
+- **CI workflow**: `.github/workflows/secdef-audit.yml` runs `audit-secdef-reachability.mjs`, `security-definer-grants.sql`, `storage-policies.sql`, and the new `storage-edge-cases.sql` on every PR; posts a reachability diff vs `base` and tail-of-output for each regression suite into `$GITHUB_STEP_SUMMARY` and uploads the full logs as `secdef-audit` artifact.
+- **Error-mapping docs**: [`docs/security/secdef-error-mappings.md`](../docs/security/secdef-error-mappings.md) documents every `RAISE EXCEPTION` substring → `DataErrorCode` → UI copy mapping and the procedure for adding new SECDEFs. Linked here as the developer source of truth.
+- **Role-matrix E2E**: `e2e/secdef-role-matrix.spec.ts` signs in as host, member, anon, and service-role and asserts (1) anon is rejected on all privileged paths, (2) members hit host-only ops with the friendly `only host / not allowed` copy, (3) hosts succeed (or fail only with domain errors) on their own session, (4) authenticated users are denied service-role-only jobs, (5) service-role can invoke admin jobs.
+- **Storage edge cases**: `tests/security/storage-edge-cases.sql` extends the storage mirror with UPDATE (overwrite), DELETE, directory-listing (every SELECT policy must scope by `bucket_id`), and `storage.objects` RLS-enabled checks. Verifies `dm-media` keeps its `auth.uid()` sender-folder guard for both UPDATE and DELETE.
 
 ### PR 5 result
 - 0 SECURITY DEFINER functions in `public` are now callable by `PUBLIC` or `anon` (down from 49).

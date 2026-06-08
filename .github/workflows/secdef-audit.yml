@@ -1,0 +1,76 @@
+name: SECDEF Reachability & RLS Audit
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "tests/security/**"
+      - "scripts/audit-secdef-reachability.mjs"
+      - ".github/workflows/secdef-audit.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secdef-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PGHOST: ${{ secrets.PGHOST }}
+      PGPORT: ${{ secrets.PGPORT }}
+      PGDATABASE: ${{ secrets.PGDATABASE }}
+      PGUSER: ${{ secrets.PGUSER }}
+      PGPASSWORD: ${{ secrets.PGPASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Reachability snapshot (base)
+        if: github.event_name == 'pull_request'
+        run: |
+          git checkout ${{ github.event.pull_request.base.sha }} -- scripts/audit-secdef-reachability.mjs || true
+          node scripts/audit-secdef-reachability.mjs > /tmp/secdef-base.txt 2>&1 || true
+          git checkout ${{ github.sha }} -- scripts/audit-secdef-reachability.mjs || true
+      - name: Reachability snapshot (head)
+        run: node scripts/audit-secdef-reachability.mjs | tee /tmp/secdef-head.txt
+      - name: SECDEF grants regression
+        run: psql -v ON_ERROR_STOP=1 -f tests/security/security-definer-grants.sql | tee /tmp/secdef-grants.txt
+      - name: Storage policies regression
+        run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-policies.sql | tee /tmp/storage-policies.txt
+      - name: Storage edge-case regression
+        run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql | tee /tmp/storage-edge.txt
+      - name: Build PR summary
+        if: always()
+        run: |
+          {
+            echo "## SECDEF Reachability & RLS Audit"
+            echo ""
+            echo "### Reachability (head)"
+            echo '```'; cat /tmp/secdef-head.txt; echo '```'
+            if [ -f /tmp/secdef-base.txt ]; then
+              echo "### Diff vs base"
+              echo '```diff'
+              diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true
+              echo '```'
+            fi
+            echo "### Grants regression"
+            echo '```'; tail -n 20 /tmp/secdef-grants.txt; echo '```'
+            echo "### Storage policies"
+            echo '```'; tail -n 20 /tmp/storage-policies.txt; echo '```'
+            echo "### Storage edge cases"
+            echo '```'; tail -n 20 /tmp/storage-edge.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: secdef-audit
+          path: /tmp/secdef-*.txt
+          if-no-files-found: ignore
+          retention-days: 14
