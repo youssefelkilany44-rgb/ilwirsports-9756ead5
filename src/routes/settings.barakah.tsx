@@ -129,7 +129,7 @@ function BarakahSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
 
   async function toggle(key: Key, next: boolean) {
     if (!userId || !prefs) return;
