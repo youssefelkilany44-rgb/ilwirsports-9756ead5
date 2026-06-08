@@ -51,12 +51,14 @@ jobs:
             --project=${{ matrix.project }} \
             --reporter=github,html
 
-      # Always upload — failures need evidence, passes need baselines.
-      - name: Upload Playwright report + screenshots + traces
-        if: always()
+      # Upload artifacts ONLY on failure to keep CI storage small but
+      # keep full reviewable evidence (traces, screenshots, navigation-
+      # timing diffs from the spec attachments) when a regression lands.
+      - name: Upload Playwright report + traces + screenshots (failure only)
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: auth-boot-e2e-${{ matrix.project }}
+          name: auth-boot-e2e-${{ matrix.project }}-failure
           path: |
             playwright-report/
             test-results/

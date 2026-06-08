@@ -205,7 +205,7 @@ test.describe("protected-UI flash guard", () => {
         `auth-boot-slow-network-${route.replace(/\//g, "_")}.png`,
         {
           fullPage: true,
-          maxDiffPixelRatio: Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02),
+          maxDiffPixelRatio: visualTolerance(),
           animations: "disabled",
           caret: "hide",
         },
