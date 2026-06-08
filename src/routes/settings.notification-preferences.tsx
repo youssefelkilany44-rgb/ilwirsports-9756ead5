@@ -63,27 +63,31 @@ function NotificationPreferencesPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
 
   useEffect(() => {
+    if (uidMaybe === undefined) return; // still resolving
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setLoading(false);
-        return;
-      }
-      setUserId(session.user.id);
       const { data } = await supabase
         .from("profiles_private")
         .select(
           "notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_silent_prayer,notif_drops,notif_achievements,notif_minimal_mode,notif_digest_mode,notif_quiet_start,notif_quiet_end",
         )
-        .eq("id", session.user.id)
+        .eq("id", userId)
         .maybeSingle();
+      if (cancelled) return;
       if (data) setPrefs({ ...DEFAULTS, ...(data as Partial<Prefs>) });
       setLoading(false);
     })();
-  }, []);
+    return () => { cancelled = true; };
+  }, [uidMaybe, userId]);
+
 
   const set = <K extends keyof Prefs>(key: K, value: Prefs[K]) =>
     setPrefs((p) => ({ ...p, [key]: value }));
