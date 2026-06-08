@@ -341,6 +341,7 @@ function JerseyQrSection() {
         {qrError && (
           <p
             role="alert"
+            aria-live="polite"
             data-testid="jersey-qr-error"
             className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
           >
