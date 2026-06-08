@@ -75,6 +75,7 @@ function SponsorsPage() {
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-sponsors"], queryFn: () => list() });
   const [editing, setEditing] = useState<SponsorForm | null>(null);
+  const [activeTab, setActiveTab] = useState<"all" | "play">("all");
   const modalScrollRef = useRef<HTMLDivElement | null>(null);
   const [uploading, setUploading] = useState<{ logo: boolean; banner: boolean }>({
     logo: false,
