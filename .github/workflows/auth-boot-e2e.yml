@@ -94,6 +94,20 @@ jobs:
           RECORDED=$(tr -d '[:space:]' < "$LOCK_FILE")
           echo "| recorded in lock          | \`${RECORDED}\` |" >> "$GITHUB_STEP_SUMMARY"
 
+          # Field-level diff: computed vs locked tolerance, broken down.
+          R_NUM=$(printf '%s' "$RECORDED" | awk '{printf "%.6f", $1+0}')
+          C_NUM=$(printf '%s' "$E2E_VISUAL_TOLERANCE" | awk '{printf "%.6f", $1+0}')
+          DELTA=$(awk -v a="$C_NUM" -v b="$R_NUM" 'BEGIN{printf "%+.6f", a-b}')
+          {
+            echo ""
+            echo "### Field-level tolerance diff"
+            echo ""
+            echo "| field    | locked       | computed     | delta        | match |"
+            echo "| ---      | ---          | ---          | ---          | ---   |"
+            echo "| raw      | \`${RECORDED}\` | \`${E2E_VISUAL_TOLERANCE}\` | — | $([ "$RECORDED" = "$E2E_VISUAL_TOLERANCE" ] && echo '✅' || echo '❌') |"
+            echo "| numeric  | \`${R_NUM}\`  | \`${C_NUM}\`  | \`${DELTA}\` | $([ "$R_NUM" = "$C_NUM" ] && echo '✅' || echo '❌') |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
           if [ "$RECORDED" = "$E2E_VISUAL_TOLERANCE" ]; then
             echo "| status                    | unchanged ✓ |" >> "$GITHUB_STEP_SUMMARY"
             exit 0
