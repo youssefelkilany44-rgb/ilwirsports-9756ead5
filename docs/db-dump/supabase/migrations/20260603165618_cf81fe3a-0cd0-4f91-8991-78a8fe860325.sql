@@ -1,0 +1,1 @@
+GRANT SELECT ON public.country_sports TO anon;
