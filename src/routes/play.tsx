@@ -771,10 +771,8 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7 — SPONSOR DOCK */}
-      <section style={{ padding: "28px 24px 16px" }}>
-        <SponsorDock label="Powered by" />
-      </section>
+      {/* SECTION 7 — SPONSORS + ADSTERRA */}
+      <PlaySponsorSection />
 
       {/* SECTION 8 — FOOTER */}
       <footer
