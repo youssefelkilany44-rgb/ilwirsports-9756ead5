@@ -25,15 +25,14 @@ import { updateSessionSportSettings } from "@/lib/sessions.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/settings")({
   beforeLoad: async ({ params }) => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
+    const uid = getClientUserId();
     const { data: session } = await supabase
       .from("sessions")
       .select("host_id")
       .eq("id", params.sessionId)
       .maybeSingle();
-    if (!session || session.host_id !== data.session.user.id) {
+    if (!session || session.host_id !== uid) {
       throw redirect({ to: "/sessions/$sessionId", params });
     }
   },
