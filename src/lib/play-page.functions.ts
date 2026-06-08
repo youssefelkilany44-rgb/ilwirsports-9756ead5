@@ -104,6 +104,48 @@ export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(
   },
 );
 
+export type PlayPageSponsor = {
+  id: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  logo_url: string | null;
+  website: string | null;
+  tier: string | null;
+  glow_color: string | null;
+  play_page_order: number;
+};
+
+/**
+ * Public: sponsors that admin has toggled visible on /play, ordered by
+ * `play_page_order`. Failure-safe — returns `[]` on any error.
+ */
+export const listPlayPageSponsors = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PlayPageSponsor[]> => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data, error } = await supabaseAdmin
+        .from("sponsors")
+        .select(
+          "id,name,tagline,description,logo_url,website,tier,glow_color,play_page_order",
+        )
+        .eq("active", true)
+        .eq("show_on_play_page", true)
+        .order("play_page_order", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(24);
+      if (error) {
+        console.error("[play-page] listPlayPageSponsors error", error.message);
+        return [];
+      }
+      return (data ?? []) as PlayPageSponsor[];
+    } catch (err) {
+      console.error("[play-page] listPlayPageSponsors threw", err);
+      return [];
+    }
+  },
+);
+
 /** Admin: upsert a single play_page_config row. */
 export const updatePlayPageConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
