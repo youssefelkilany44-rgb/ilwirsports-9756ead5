@@ -124,4 +124,76 @@ test.describe("/admin/qr — Jersey QR section", () => {
 
     await ctx.close();
   });
+
+  test("variants, modes, crest, print sheet, quiet zone, size matrix", async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: STORAGE });
+    const page = await ctx.newPage();
+    const consoleErrors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+    page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
+    await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
+
+    const canvas = page.locator('[data-testid="jersey-qr-canvas"]');
+    await expect(canvas).toBeVisible({ timeout: 10_000 });
+
+    const tabs = page.locator('[data-testid="qr-variant-tabs"] [role="tab"]');
+    await expect(tabs).toHaveCount(5);
+    for (const label of ["Event QR", "Club QR", "Invite QR", "Store QR", "Jersey QR"]) {
+      await page.getByRole("tab", { name: label }).click();
+      await expect(page.getByRole("tab", { name: label })).toHaveAttribute("aria-selected", "true");
+    }
+
+    await page.getByLabel("Premium mode king").check();
+    await expect(page.locator('[data-testid="qr-king-crown"]')).toBeVisible();
+    await page.getByLabel("Premium mode legend").check();
+    await expect(page.locator('[data-testid="qr-legend-wings"]')).toBeVisible();
+    await page.getByLabel("Premium mode classic").check();
+
+    await page.getByTestId("qr-crest-toggle").check();
+    const centerWhite = await page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('[data-testid="jersey-qr-canvas"]');
+      if (!c) return null;
+      const ctx = c.getContext("2d")!;
+      const p = ctx.getImageData(c.width / 2, c.height / 2, 1, 1).data;
+      return [p[0], p[1], p[2]];
+    });
+    expect(centerWhite).toEqual([255, 255, 255]);
+
+    const quietBg = await page.locator('[data-testid="qr-quiet-zone"]').evaluate(
+      (el) => getComputedStyle(el as HTMLElement).backgroundColor,
+    );
+    expect(quietBg.replace(/\s/g, "")).toMatch(/rgba?\(255,255,255/);
+
+    for (const size of [256, 512, 1024] as const) {
+      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      const [png] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-png-btn").click(),
+      ]);
+      expect(png.suggestedFilename()).toMatch(new RegExp(`-${size}px\\.png$`));
+      const [svg] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator("#download-svg-btn").click(),
+      ]);
+      expect(svg.suggestedFilename()).toMatch(new RegExp(`-${size}px\\.svg$`));
+      const fs = await import("node:fs/promises");
+      const svgText = await fs.readFile((await svg.path())!, "utf8");
+      expect(svgText).toMatch(new RegExp(`<svg[^>]*\\swidth="${size}"`));
+    }
+
+    const [popup] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByTestId("qr-print-sheet").click(),
+    ]);
+    await popup.waitForLoadState("domcontentloaded");
+    await expect(popup.locator(".tile")).toHaveCount(5);
+    await expect(popup.locator(".jersey")).toHaveCount(1);
+    await popup.close();
+
+    const meaningful = consoleErrors.filter(
+      (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT|jersey-qr/i.test(e),
+    );
+    expect(meaningful, `console errors:\n${meaningful.join("\n")}`).toEqual([]);
+    await ctx.close();
+  });
 });
