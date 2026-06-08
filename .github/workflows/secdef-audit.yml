@@ -134,6 +134,9 @@ jobs:
         uses: actions/github-script@v7
         env:
           JOB_STATUS: ${{ job.status }}
+          MATRIX_VERSION: ${{ steps.matrix.outputs.version }}
+          MATRIX_FINGERPRINT: ${{ steps.matrix.outputs.fingerprint }}
+          RETENTION_DAYS: ${{ github.event.inputs.retention_days || '30' }}
         with:
           script: |
             const fs = require('fs');
@@ -143,10 +146,15 @@ jobs:
             const status = (process.env.JOB_STATUS || 'unknown').toLowerCase();
             const icon = status === 'success' ? '✅' : '❌';
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}/attempts/${process.env.GITHUB_RUN_ATTEMPT}`;
-            const artifactName = `secdef-audit-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            // SHA + attempt keying: reruns for the same commit produce
+            // `secdef-audit-<sha>-1`, `-2`, … so the comment is always
+            // unambiguous about which attempt produced it.
+            const artifactName = `secdef-audit-${context.sha}-${process.env.GITHUB_RUN_ATTEMPT}`;
             const artifactsUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}#artifacts`;
-            // Stable HTML marker — find/update guarantees a single comment.
-            const MARKER = '<!-- secdef-audit-comment:v1 -->';
+            // Per-commit sticky marker: one comment per SHA so historical
+            // commits' audit comments are preserved, while reruns of the
+            // current SHA always update the same comment.
+            const MARKER = `<!-- secdef-audit-comment:v2 sha=${context.sha} -->`;
             const FILES = [
               ['Reachability (head)', 'secdef-head.txt'],
               ['Reachability (base)', 'secdef-base.txt'],
@@ -163,7 +171,9 @@ jobs:
               MARKER,
               `## ${icon} SECDEF Audit — ${status}`,
               '',
-              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl}) (30-day retention)`,
+              `**Commit:** \`${context.sha.slice(0,7)}\` · **Attempt:** \`${process.env.GITHUB_RUN_ATTEMPT}\` · **Role-matrix:** v${process.env.MATRIX_VERSION} (\`${process.env.MATRIX_FINGERPRINT}\`) · **Retention:** ${process.env.RETENTION_DAYS}d`,
+              '',
+              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl})`,
               '',
               '### Artifact files',
               fileLinks,

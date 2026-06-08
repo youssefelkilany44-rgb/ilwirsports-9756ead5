@@ -1,6 +1,7 @@
 {
   "$schema": "./role-matrix.schema.json",
-  "description": "Role × SECDEF function callability matrix. Drives e2e/secdef-role-matrix.spec.ts and src/test/secdef-error-mapping.test.ts. Edit this file to add roles or functions — the tests iterate automatically.",
+  "version": "1.0.0",
+  "description": "Role × SECDEF function callability matrix. Drives e2e/secdef-role-matrix.spec.ts and src/test/secdef-error-mapping.test.ts. Edit this file to add roles or functions — the tests iterate automatically. Bump `version` (semver) on every change so audit artifacts/PR comments can be correlated to a specific matrix.",
   "roles": {
     "anon": {
       "kind": "anonymous",
