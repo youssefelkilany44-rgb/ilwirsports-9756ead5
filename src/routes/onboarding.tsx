@@ -121,7 +121,15 @@ export const Route = createFileRoute("/onboarding")({
     return isSafeInternalPath(r) ? { redirect: r } : {};
   },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
-  component: OnboardingPage });
+  component: OnboardingPageGated });
+
+function OnboardingPageGated() {
+  return (
+    <AuthBootGate label="Preparing your journey">
+      <OnboardingPage />
+    </AuthBootGate>
+  );
+}
 
 type SportMeta = {
   name: string;
