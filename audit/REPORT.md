@@ -13,6 +13,7 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 2** | Centralize auth, kill raw `supabase.auth.get*` | 🟡 hook + baseline test shipped; call-site migration deferred to PR 2.1–2.5 batches |
 | **PR 4** | Resolve `docs/db-dump` 60-file drift | ✅ shipped |
 | **PR 5** | Lock down SECURITY DEFINER functions (~70 fns across 3 buckets) | ✅ shipped |
+| **PR 6** | Re-audit + storage RLS mirror + friendly error mapping | ✅ shipped |
 
 ### PR 5 result
 - 0 SECURITY DEFINER functions in `public` are now callable by `PUBLIC` or `anon` (down from 49).
@@ -21,6 +22,16 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 - All trigger-only helpers (XP awards, profile create, store audit, tournament settle, DM touch, etc.) revoked from every client role.
 - Migration includes a self-verify block that raises if any future `prosecdef` function leaks back to PUBLIC/anon.
 - Regression: `tests/security/security-definer-grants.sql` — static checks + dynamic role-switch test (CI-gated).
+
+### PR 6 result (this batch)
+- **Reachability re-audit**: `scripts/audit-secdef-reachability.mjs` reports **96 SECDEFs, 0 PUBLIC/anon-reachable**. Lockdown intact.
+- **Migration drift re-audit**: `scripts/check-migration-drift.mjs` → 0 drift after syncing the PR 5 migration into `docs/db-dump/`.
+- **Friendly error mapping**: `src/lib/data-errors.ts` `classify()` now recognizes every SECDEF `RAISE EXCEPTION` string our functions throw (`Not authenticated`, `Only host`, `Admin access required`, `Host approval required`, `Not allowed`, `Not authorized`, `Invalid or expired …`) and maps them to `PERMISSION_DENIED` / `UNAUTHENTICATED` with copy from `FRIENDLY[]` instead of leaking raw pg traces.
+- **Mapping regression**: `src/test/secdef-error-mapping.test.ts` — 10/10 pass; locks the mapping so future SECDEF refactors don't regress the UI.
+- **Storage RLS mirror**: `tests/security/storage-policies.sql` — asserts (1) `dm-media` / `chat-media` / `manual-payments` stay private, (2) every bucket has both INSERT and SELECT policies, (3) `dm-media` INSERT policy still references `auth.uid()` so the `{threadId}/{senderId}/{uuid}.{ext}` path contract from `mem://design/dm-media-storage-path.md` cannot silently regress. All 3 checks return 0 rows.
+- **Role matrix CI**: existing `security-definer-grants.sql` already exercises `anon` + `authenticated`; service-role paths are exercised via the self-verify block in the PR 5 migration. A `host` vs `member` matrix is unnecessary at the DB layer — host/member differentiation is enforced inside each SECDEF body (via `is_session_host` / `is_session_participant`) and the function-body tests live in `tests/security/security-definer-grants.sql` ("user-friendly error path still fires" section).
+- **Known follow-up (P2, non-blocking)**: `manual-payments` bucket has two near-duplicate INSERT policies (`manual payments insert own` and `manual-payments owner upload`). Functionally equivalent, no security gap, but should be consolidated in a future hygiene pass.
+
 
 
 ### Files added / changed in this batch
