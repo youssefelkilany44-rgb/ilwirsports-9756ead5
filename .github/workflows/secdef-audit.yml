@@ -56,14 +56,19 @@ jobs:
           node scripts/audit-secdef-reachability.mjs > /tmp/secdef-base.txt 2>&1 || true
           git checkout ${{ github.sha }} -- scripts/audit-secdef-reachability.mjs || true
       - name: Reachability snapshot (head)
+        id: reach-head
         run: node scripts/audit-secdef-reachability.mjs | tee /tmp/secdef-head.txt
       - name: SECDEF grants regression
+        id: grants
         run: psql -v ON_ERROR_STOP=1 -f tests/security/security-definer-grants.sql | tee /tmp/secdef-grants.txt
       - name: Storage policies regression
+        id: storage-pol
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-policies.sql | tee /tmp/storage-policies.txt
       - name: Storage edge-case regression
+        id: storage-edge
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql | tee /tmp/storage-edge.txt
       - name: Mapped-error vitest
+        id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
 
       - name: Compute matrix version + fingerprint
