@@ -19,7 +19,11 @@
  * Spec contract: docs/redirect-allowlist.md
  */
 import { test, expect, type Page } from "@playwright/test";
-import { assertRetryPayload, assertRetrySequence } from "../src/lib/auth-boot-telemetry";
+import {
+  assertRetryPayload,
+  assertRetrySequence,
+  AUTH_BOOT_RETRY_SCHEMA_VERSION,
+} from "../src/lib/auth-boot-telemetry";
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
 
