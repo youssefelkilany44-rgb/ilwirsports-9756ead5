@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { LuxuryQrPass } from "@/components/sessions/LuxuryQrPass";
 
 export const Route = createFileRoute("/sessions/$sessionId/qr")({

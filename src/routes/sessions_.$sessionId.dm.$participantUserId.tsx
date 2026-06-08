@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Loader2, Lock, CheckCheck } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";

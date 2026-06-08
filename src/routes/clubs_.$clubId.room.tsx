@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
 import { transitions, tapStrong } from "@/lib/motion";
 import { cn } from "@/lib/utils";

@@ -44,6 +44,7 @@ import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession } from "@/lib/sessions.functions";
 import { searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore } from "@/lib/geo";
