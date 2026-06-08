@@ -1,4 +1,0 @@
-+src/lib/home.functions.ts
-+src/lib/personal-motivation.functions.ts
-+src/lib/sport-prefs.functions.ts
-+src/routes/settings.account.connections.tsx
