@@ -49,13 +49,6 @@ import {
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   beforeLoad: async ({ location }) => {
-    // NOTE: do NOT skip SSR here. Skipping SSR meant unauthenticated
-    // visitors received the admin shell HTML on first load and only got
-    // redirected after client hydration — which Playwright timed out
-    // waiting on, leaving page.url() at /admin. Run the guard on both
-    // server and client so the redirect happens before any HTML ships.
-
-
     // Admin auth surfaces must never be guarded — they ARE how a user signs in.
     // Guarding them here would cause a redirect loop (/admin/login → /admin/login).
     const ADMIN_PUBLIC = new Set([
@@ -64,6 +57,15 @@ export const Route = createFileRoute("/admin")({
       "/admin/reset-password",
     ]);
     if (ADMIN_PUBLIC.has(location.pathname)) return;
+
+    // On the client, wait for Supabase to restore the session from storage
+    // before checking — otherwise a fresh navigation right after OAuth
+    // bounces to /admin/login, whose own effect re-navigates back to
+    // /admin, producing a redirect loop.
+    if (typeof window !== "undefined") {
+      const { authBoot } = await import("@/lib/auth-boot");
+      await authBoot.ready();
+    }
 
     await requireAdminSession("admin.beforeLoad", location.pathname);
 
