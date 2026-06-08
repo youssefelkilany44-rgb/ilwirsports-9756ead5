@@ -12,21 +12,25 @@
  * and reads canonical state. This test simulates a slow Supabase restore and
  * asserts no spurious redirect fires for a signed-in user.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
-// Module mocks must be hoisted; defer the dynamic import until each test.
+let nextSession: any = null;
+let resolveCurrent: ((s: any) => void) | null = null;
+
 vi.mock("@/integrations/supabase/client", () => {
-  let resolveSession: (s: any) => void = () => {};
-  const sessionPromise = new Promise((res) => { resolveSession = res; });
   const sub = { subscription: { unsubscribe: vi.fn() } };
   return {
     supabase: {
       auth: {
-        getSession: vi.fn(() => sessionPromise.then((session) => ({ data: { session } }))),
-        onAuthStateChange: vi.fn(() => sub),
+        getSession: vi.fn(
+          () =>
+            new Promise((res) => {
+              resolveCurrent = (s) => res({ data: { session: s } });
+            }),
+        ),
+        onAuthStateChange: vi.fn(() => ({ data: sub })),
       },
     },
-    __resolveSession: (s: any) => resolveSession(s),
   };
 });
 
@@ -38,43 +42,37 @@ vi.mock("@tanstack/react-router", () => {
       this.opts = opts;
     }
   }
-  return {
-    redirect: (opts: unknown) => new RedirectError(opts),
-  };
+  return { redirect: (opts: unknown) => new RedirectError(opts) };
 });
 
 describe("requireAuthClient — cold start (P0 logged-out flash)", () => {
-  beforeEach(() => {
-    vi.resetModules();
-    (globalThis as any).window = globalThis;
-  });
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
   it("does NOT redirect a signed-in user even when getSession resolves slowly", async () => {
-    const clientMod: any = await import("@/integrations/supabase/client");
+    (globalThis as any).window = globalThis;
+    vi.resetModules();
+    resolveCurrent = null;
+    nextSession = {
+      user: { id: "user-abc", email: "u@x.com" },
+      access_token: "t",
+    };
+
     const { requireAuthClient } = await import("@/lib/require-auth-client");
+    const gatePromise = requireAuthClient();
 
     // Resolve session AFTER requireAuthClient is awaiting — simulating the race.
-    const gatePromise = requireAuthClient();
-    setTimeout(() => {
-      clientMod.__resolveSession({
-        user: { id: "user-abc", email: "u@x.com" },
-        access_token: "t",
-      });
-    }, 25);
+    setTimeout(() => resolveCurrent?.(nextSession), 25);
 
-    // Must not throw a redirect — user is signed in (after boot settles).
     await expect(gatePromise).resolves.toBeUndefined();
   });
 
   it("DOES redirect a signed-out user after boot resolves with null", async () => {
-    const clientMod: any = await import("@/integrations/supabase/client");
-    const { requireAuthClient } = await import("@/lib/require-auth-client");
+    (globalThis as any).window = globalThis;
+    vi.resetModules();
+    resolveCurrent = null;
+    nextSession = null;
 
+    const { requireAuthClient } = await import("@/lib/require-auth-client");
     const gatePromise = requireAuthClient();
-    setTimeout(() => clientMod.__resolveSession(null), 10);
+    setTimeout(() => resolveCurrent?.(null), 10);
 
     await expect(gatePromise).rejects.toMatchObject({ opts: { to: "/login" } });
   });
