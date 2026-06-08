@@ -39,7 +39,8 @@ type Props = {
  */
 export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onTagsUpdated }: Props) {
   const item = items[index];
-  const [me, setMe] = useState<string | null>(null);
+  const meId = useUserId();
+  const me = meId ?? null;
   const [likes, setLikes] = useState({ count: 0, liked: false });
   const [comments, setComments] = useState<Comment[]>([]);
   const [body, setBody] = useState("");
@@ -47,9 +48,6 @@ export function GalleryLightbox({ items, index, onClose, onIndex, onDeleted, onT
   const [tagInput, setTagInput] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
 
   useEffect(() => {
     if (!item) return;
