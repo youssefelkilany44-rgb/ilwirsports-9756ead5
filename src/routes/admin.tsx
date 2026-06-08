@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -82,7 +83,7 @@ export const Route = createFileRoute("/admin")({
       throw new Error(e?.message ?? "Failed to verify admin access");
     }
   },
-  component: AdminShell,
+  component: AdminShellGated,
   errorComponent: ({ error }) => (
     <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
       <div className="max-w-md text-center">
@@ -358,5 +359,13 @@ function AdminShell() {
         </CommandList>
       </CommandDialog>
     </div>
+  );
+}
+
+function AdminShellGated() {
+  return (
+    <AuthBootGate label="Loading admin">
+      <AdminShell />
+    </AuthBootGate>
   );
 }
