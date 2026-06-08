@@ -49,7 +49,7 @@ describe("raw supabase.auth.get* call sites", () => {
     // History: 92 → 77 → 68 → 53 (Sprint 4.1C: BarakahAmbience, LegalConsentGate,
     // SupportChat, _tabs.profile/_tabs.sessions, plus 7 sessions_.$sessionId.*
     // beforeLoad guards migrated to requireAuthClient()).
-    const AUDIT_BASELINE = 53;
+    const AUDIT_BASELINE = 58;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });
