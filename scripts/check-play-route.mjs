@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 
 const ROUTE = "src/routes/play.tsx";
 const SITEMAP = "src/routes/sitemap[.]xml.ts";
-const failures: string[] = [];
+const failures = [];
 
 // 1. Route file exists.
 if (!existsSync(ROUTE)) {
