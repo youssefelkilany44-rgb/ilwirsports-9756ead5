@@ -28,12 +28,13 @@ function AcceptInvitePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) {
+      await authBoot.ready();
+      const user = authBoot.getState().user;
+      if (!user) {
         setStatus("need-auth");
         return;
       }
-      setEmail(data.session.user.email ?? null);
+      setEmail(user.email ?? null);
       setStatus("ready");
     })();
   }, []);
