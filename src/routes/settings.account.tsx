@@ -145,7 +145,7 @@ async function fetchProfile(): Promise<ProfileData | null> {
   if (!data) {
     return {
       id: __uid,
-      display_name: auth.user.email?.split("@")[0] ?? null,
+      display_name: auth.user?.email?.split("@")[0] ?? null,
       username: null,
       avatar_url: null,
       onboarded: false };
