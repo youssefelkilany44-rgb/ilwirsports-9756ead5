@@ -1,0 +1,53 @@
+{
+  "$schema": "./role-matrix.schema.json",
+  "description": "Role × SECDEF function callability matrix. Drives e2e/secdef-role-matrix.spec.ts and src/test/secdef-error-mapping.test.ts. Edit this file to add roles or functions — the tests iterate automatically.",
+  "roles": {
+    "anon": {
+      "kind": "anonymous",
+      "expectedDenialPatterns": [
+        "permission denied",
+        "not authenticated",
+        "jwt",
+        "unauthorized"
+      ]
+    },
+    "member": {
+      "kind": "authenticated",
+      "credentialsEnv": { "email": "E2E_MEMBER_EMAIL", "password": "E2E_MEMBER_PASSWORD" },
+      "expectedDenialPatterns": ["only host", "only the host", "not allowed", "not authorized", "admin access required"]
+    },
+    "host": {
+      "kind": "authenticated",
+      "credentialsEnv": { "email": "E2E_HOST_EMAIL", "password": "E2E_HOST_PASSWORD" },
+      "expectedDenialPatterns": ["already", "archived", "locked", "not allowed"]
+    },
+    "service": {
+      "kind": "service_role",
+      "keyEnv": "E2E_SUPABASE_SERVICE_ROLE_KEY"
+    }
+  },
+  "functions": {
+    "host_lock_chat":              { "callableBy": ["host", "service"], "args": { "p_session_id": "{{SESSION_ID}}" } },
+    "host_end_chat":               { "callableBy": ["host", "service"], "args": { "p_session_id": "{{SESSION_ID}}" } },
+    "host_unlock_chat":            { "callableBy": ["host", "service"], "args": { "p_session_id": "{{SESSION_ID}}" } },
+    "host_revoke_qr":              { "callableBy": ["host", "service"], "args": { "p_session_id": "{{SESSION_ID}}" } },
+    "join_session":                { "callableBy": ["host", "member", "service"], "args": { "p_session_id": "{{SESSION_ID}}" } },
+    "admin_broadcast_notification":{ "callableBy": ["service"], "args": {} },
+    "deploy_store_live":           { "callableBy": ["service"], "args": {} },
+    "storage_collect_orphans":     { "callableBy": ["service"], "args": {} },
+    "send_weekly_plan_reminders":  { "callableBy": ["service"], "args": {} },
+    "verification_stats":          { "callableBy": ["service"], "args": {} }
+  },
+  "errorMappings": [
+    { "raw": "Not authenticated", "code": "UNAUTHENTICATED" },
+    { "raw": "Only host", "code": "PERMISSION_DENIED" },
+    { "raw": "Only the host can moderate participants", "code": "PERMISSION_DENIED" },
+    { "raw": "Admin access required", "code": "PERMISSION_DENIED" },
+    { "raw": "Host approval required to join this private session", "code": "PERMISSION_DENIED" },
+    { "raw": "Not allowed", "code": "PERMISSION_DENIED" },
+    { "raw": "Not authorized", "code": "PERMISSION_DENIED" },
+    { "raw": "Invalid or expired invite", "code": "PERMISSION_DENIED" },
+    { "raw": "new row violates row-level security policy for table sessions", "code": "RLS_VIOLATION" },
+    { "raw": "permission denied for function admin_broadcast_notification", "code": "PERMISSION_DENIED" }
+  ]
+}

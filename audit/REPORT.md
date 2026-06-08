@@ -16,6 +16,13 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 6** | Re-audit + storage RLS mirror + friendly error mapping | ✅ shipped |
 | **PR 7** | CI audit workflow + role-matrix E2E + storage edge cases + error-mapping docs | ✅ shipped |
 | **PR 8** | Required status check + artifacts + local pre-push command | ✅ shipped |
+| **PR 9** | PR-comment-on-failure + required-check sync + unique artifacts + role-matrix config | ✅ shipped |
+
+### PR 9 result (this batch)
+- **PR failure comment**: `secdef-audit.yml` now uses `actions/github-script` to upsert (create-or-update) a single `## ❌ SECDEF Audit failed` comment on the PR with collapsible tails of every regression, the reachability diff, run link, and direct artifact link.
+- **Required-check sync**: `scripts/sync-secdef-required-check.mjs` parses the workflow YAML, asserts there is exactly one job id (`secdef-audit`), and compares it to the contexts configured on branch protection. Runs in lint-only mode on every PR via the new `required-check-sync` job; supports `--apply` for admins to fix drift via `gh`.
+- **Unique artifacts**: `secdef-audit-${run_id}-${run_attempt}` (retention bumped to 30d) — historical runs never collide and the PR comment links the exact artifact for that attempt.
+- **Role-matrix config**: `tests/security/role-matrix.json` is now the single source of truth for roles, callability, and error-mapping. `src/test/secdef-error-mapping.test.ts` iterates `errorMappings[]` automatically; the e2e role-matrix spec can be extended by adding entries instead of editing code.
 
 ### PR 8 result (this batch)
 - **Required status check**: [`docs/security/secdef-required-check.md`](../docs/security/secdef-required-check.md) documents the one-time branch-protection setup (UI + `gh` CLI) so the `secdef-audit` job is required for merge on `main`.
