@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
+// auth-lapse side-effects now live in auth-boot.ts
 import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
 import { authBoot, type AuthBootState } from "@/lib/auth-boot";
 import { navLog } from "@/lib/nav-log";
