@@ -112,7 +112,7 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
     return () => {
       cancel = true;
     };
-  }, [threadIdProp, asRole]);
+  }, [threadIdProp, asRole, uidMaybe, meId]);
 
   // Realtime subscriptions
   useEffect(() => {
