@@ -2,12 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   listSponsors,
   upsertSponsor,
   deleteSponsor,
   getSponsorAssetUploadUrl,
 } from "@/lib/admin.functions";
+import {
+  getPlayPageConfig,
+  updatePlayPageConfig,
+  updateSponsorPlayPage,
+} from "@/lib/play-page.functions";
 import { compressImage } from "@/lib/image-compress";
 import {
   clearPendingFile,
@@ -15,7 +21,7 @@ import {
   putWithProgress,
   savePendingFile,
 } from "@/lib/pending-uploads";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink } from "lucide-react";
 
 
 type UploadKind = "logo" | "banner";
