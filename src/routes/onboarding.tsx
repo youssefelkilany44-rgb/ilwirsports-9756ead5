@@ -564,7 +564,7 @@ function OnboardingPage() {
     // Belt-and-braces: if the trigger missed it (e.g. legacy users predating
     // the Google-metadata fix), fill display_name + avatar_url from auth
     // metadata so edit-profile shows the Google name + photo on first visit.
-    const meta = (u.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>;
     const metaName =
       (typeof meta.display_name === "string" && meta.display_name) ||
       (typeof meta.full_name === "string" && meta.full_name) ||
