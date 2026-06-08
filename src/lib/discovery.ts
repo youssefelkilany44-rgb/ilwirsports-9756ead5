@@ -333,21 +333,29 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
     });
   }
 
-  // de-duplicate trailing rails: drop only rails that are an EXACT roster
-  // duplicate of an earlier rail. Subset-based dedup hides legitimately
-  // distinct framings (e.g. "weekend" being a subset of "this_week" or
-  // "beginner") and was producing empty home feeds in tests.
+  // De-duplicate trailing rails. Only drop a rail when an EARLIER rail has
+  // the exact same roster (same set of session ids). Subset-based dedup
+  // hides legitimately distinct framings (e.g. "weekend" being a subset of
+  // "this_week"). Geo and social rails carry a distinct perspective
+  // (distance, friends) and are always preserved even on exact overlap.
+  const dedupExempt = new Set([
+    "nearby_5",
+    "nearby_10",
+    "popular_area",
+    "friends_playing",
+    "your_sport",
+  ]);
   const seenSets: Set<string>[] = [];
   const filtered: Rail[] = [];
   const sig = (ids: Set<string>) => [...ids].sort().join("|");
   for (const r of rails) {
     const ids = new Set(r.sessions.map((s) => s.id));
-    const key = sig(ids);
-    const dupe = seenSets.some((prev) => sig(prev) === key);
-    if (!dupe) {
-      filtered.push(r);
-      seenSets.push(ids);
+    if (!dedupExempt.has(r.id)) {
+      const key = sig(ids);
+      if (seenSets.some((prev) => sig(prev) === key)) continue;
     }
+    filtered.push(r);
+    seenSets.push(ids);
   }
 
   return filtered;
