@@ -17,6 +17,35 @@
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { withTimeout } from "@/lib/timeout";
+import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
+import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
+import { navLog } from "@/lib/nav-log";
+
+/**
+ * Replay any stashed premium deep link after a successful sign-in.
+ * Only fires on /auth/* callback pages — /login owns its own ?redirect= flow.
+ */
+function replayDeferredDeepLinkOnAuth(): void {
+  if (typeof window === "undefined") return;
+  const path = window.location.pathname;
+  if (!path.startsWith("/auth")) {
+    navLog("deeplink", "replay skipped (not /auth/*)", { path, peek: peekDeepLink() });
+    return;
+  }
+  const intent = consumeDeepLink();
+  if (!intent?.href) {
+    navLog("deeplink", "replay skipped (no intent)");
+    return;
+  }
+  if (path + window.location.search === intent.href) {
+    navLog("deeplink", "replay skipped (already at href)", { href: intent.href });
+    return;
+  }
+  navLog("deeplink", "replaying", intent);
+  window.location.assign(intent.href);
+}
+
+
 
 const SNAPSHOT_KEY = "ilwir.auth.snapshot.v1";
 const BOOT_TIMEOUT_MS = 900;
@@ -147,13 +176,23 @@ function startBoot(): Promise<void> {
       });
 
     // Keep state in sync with subsequent auth changes.
-    supabase.auth.onAuthStateChange((_event, session) => {
+    // Single source of truth for ALL auth side-effects:
+    // session/user state, snapshot persistence, lapse marker, deeplink replay.
+    supabase.auth.onAuthStateChange((event, session) => {
       const user = session?.user ?? null;
       setState({ session: session ?? null, user });
       writeSnapshot(user);
+      navLog("auth", `event=${event}`, { hasUser: !!user });
+      if (user) {
+        clearAuthLapse();
+        if (event === "SIGNED_IN") setTimeout(() => replayDeferredDeepLinkOnAuth(), 0);
+      } else if (event === "SIGNED_OUT") {
+        markAuthLapse();
+      }
       // Any auth event also implies "we know the answer now".
       if (!state.ready) finish();
     });
+
   });
 
   return readyPromise;

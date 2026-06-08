@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { clearAuthLapse, markAuthLapse } from "@/lib/auth-lapse";
+// auth-lapse side-effects now live in auth-boot.ts
 import { consumeDeepLink, peekDeepLink } from "@/lib/deferred-deeplink";
 import { authBoot, type AuthBootState } from "@/lib/auth-boot";
 import { navLog } from "@/lib/nav-log";
@@ -66,23 +66,11 @@ export function useAuth() {
     };
   }, []);
 
-  // Side effects tied to real auth events (sign-in/out). The boot module
-  // already updates session/user; we just layer lapse + deeplink replay.
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-      navLog("auth", `event=${event}`, { hasUser: !!s?.user });
-      if (s?.user) {
-        clearAuthLapse();
-        if (event === "SIGNED_IN") setTimeout(() => {
-          const result = replayDeferredDeepLink();
-          navLog("auth", "post-SIGNED_IN deeplink replay", { result });
-        }, 0);
-      } else if (event === "SIGNED_OUT") {
-        markAuthLapse();
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
+  // NOTE: auth side-effects (lapse marker, deep-link replay) live in the
+  // single subscriber inside `auth-boot.ts`. Do NOT add a second
+  // `supabase.auth.onAuthStateChange` listener here — the regression test
+  // `src/test/auth-listener-count.test.ts` enforces exactly one subscriber.
+
 
   const user: User | null = snapshot.user;
   const session: Session | null = snapshot.session;
