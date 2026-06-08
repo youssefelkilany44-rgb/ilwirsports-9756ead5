@@ -65,11 +65,47 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql | tee /tmp/storage-edge.txt
       - name: Mapped-error vitest
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
-      - name: Build PR summary
+
+      - name: Compute matrix version + fingerprint
         if: always()
+        id: matrix
         run: |
+          MATRIX=tests/security/role-matrix.json
+          VERSION=$(node -e "const m=require('./'+process.env.MATRIX);console.log(m.version||'unversioned')" )
+          SHA=$(sha256sum "$MATRIX" | cut -c1-12)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$SHA" >> "$GITHUB_OUTPUT"
+          echo "→ role-matrix version=$VERSION fingerprint=$SHA"
+        env:
+          MATRIX: tests/security/role-matrix.json
+
+      - name: Status table (job summary)
+        if: always()
+        env:
+          REACH_STATUS: ${{ steps.reach-head.outcome || 'unknown' }}
+          GRANTS_STATUS: ${{ steps.grants.outcome || 'unknown' }}
+          STORAGE_STATUS: ${{ steps.storage-pol.outcome || 'unknown' }}
+          STORAGE_EDGE_STATUS: ${{ steps.storage-edge.outcome || 'unknown' }}
+          MAPPED_STATUS: ${{ steps.mapped.outcome || 'unknown' }}
+        run: |
+          ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
+          RUN="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}"
+          ART_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts"
           {
             echo "## SECDEF Reachability & RLS Audit"
+            echo ""
+            echo "**Commit:** \`${{ github.sha }}\` · **Attempt:** \`${{ github.run_attempt }}\` · **Role-matrix:** v${{ steps.matrix.outputs.version }} (\`${{ steps.matrix.outputs.fingerprint }}\`)"
+            echo ""
+            echo "| Check | Status | Output file (in \`$ART\`) |"
+            echo "|---|---|---|"
+            echo "| Reachability (head) | ${REACH_STATUS} | \`secdef-head.txt\` |"
+            echo "| Reachability (base) | n/a | \`secdef-base.txt\` |"
+            echo "| SECDEF grants | ${GRANTS_STATUS} | \`secdef-grants.txt\` |"
+            echo "| Storage policies | ${STORAGE_STATUS} | \`storage-policies.txt\` |"
+            echo "| Storage edge cases | ${STORAGE_EDGE_STATUS} | \`storage-edge.txt\` |"
+            echo "| Mapped-error tests | ${MAPPED_STATUS} | \`secdef-mapped-errors.txt\` |"
+            echo ""
+            echo "**Artifact:** [\`$ART\`]($ART_URL) · [Open run]($RUN)"
             echo ""
             echo "### Reachability (head)"
             echo '```'; cat /tmp/secdef-head.txt; echo '```'
@@ -79,23 +115,19 @@ jobs:
               diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true
               echo '```'
             fi
-            echo "### Grants regression"
-            echo '```'; tail -n 20 /tmp/secdef-grants.txt; echo '```'
-            echo "### Storage policies"
-            echo '```'; tail -n 20 /tmp/storage-policies.txt; echo '```'
-            echo "### Storage edge cases"
-            echo '```'; tail -n 20 /tmp/storage-edge.txt; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload audit artifacts
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          # Unique per run + attempt so historical artifacts never collide
-          # and can be downloaded for any past failure.
-          name: secdef-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          # Name keyed on SHA + attempt: reruns for the same commit produce
+          # `secdef-audit-<sha>-1`, `-2`, ... so artifacts are clearly
+          # distinguished without overwriting historical runs.
+          name: secdef-audit-${{ github.sha }}-${{ github.run_attempt }}
           path: /tmp/secdef-*.txt
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
       - name: Upsert SECDEF audit PR comment
         if: always() && github.event_name == 'pull_request'
