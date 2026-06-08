@@ -68,25 +68,59 @@ jobs:
         id: tolerance
         run: echo "value=${E2E_VISUAL_TOLERANCE}" >> "$GITHUB_OUTPUT"
 
-      # Fail the job if the tolerance changed vs. the value recorded in
-      # the repo (.github/visual-tolerance.lock) without baselines being
-      # updated in the same commit. Prevents silent loosening.
+      # Fail the job if the computed visual_tolerance differs from
+      # .github/visual-tolerance.lock unless the same PR also touches
+      # baseline snapshots. Prints a structured ::error:: + step summary.
       - name: Guard visual tolerance drift
         run: |
           set -e
           LOCK_FILE=".github/visual-tolerance.lock"
-          if [ -f "$LOCK_FILE" ]; then
-            RECORDED=$(cat "$LOCK_FILE" | tr -d '[:space:]')
-            if [ "$RECORDED" != "$E2E_VISUAL_TOLERANCE" ]; then
-              if ! git diff --name-only origin/main...HEAD 2>/dev/null \
-                | grep -qE '(-snapshots/|\.png$)'; then
-                echo "::error::Visual tolerance changed ($RECORDED -> $E2E_VISUAL_TOLERANCE) without baseline updates in this PR."
-                exit 1
-              fi
-            fi
-          else
+          {
+            echo "## Visual tolerance drift guard"
+            echo ""
+            echo "| key | value |"
+            echo "| --- | --- |"
+            echo "| computed visual_tolerance | \`${E2E_VISUAL_TOLERANCE}\` |"
+            echo "| lock file path            | \`${LOCK_FILE}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ ! -f "$LOCK_FILE" ]; then
+            echo "::warning::Lock file missing — seeding with current tolerance."
             echo "$E2E_VISUAL_TOLERANCE" > "$LOCK_FILE"
+            echo "| status                    | seeded |" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+
+          RECORDED=$(tr -d '[:space:]' < "$LOCK_FILE")
+          echo "| recorded in lock          | \`${RECORDED}\` |" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$RECORDED" = "$E2E_VISUAL_TOLERANCE" ]; then
+            echo "| status                    | unchanged ✓ |" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Tolerance differs — require a baseline update in the same PR.
+          BASE_REF="${GITHUB_BASE_REF:-main}"
+          git fetch --no-tags --depth=50 origin "$BASE_REF" 2>/dev/null || true
+          CHANGED=$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null \
+                    | grep -E '(-snapshots/|\.png$)' || true)
+
+          if [ -z "$CHANGED" ]; then
+            echo "| status                    | **FAIL** — tolerance drifted without baseline update |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error file=${LOCK_FILE}::visual_tolerance changed (${RECORDED} -> ${E2E_VISUAL_TOLERANCE}) but no *-snapshots/*.png files were updated in this PR. Run scripts/update-visual-baselines.mjs --confirm and scripts/update-visual-tolerance-lock.mjs --confirm together, then commit both."
+            exit 1
+          fi
+
+          {
+            echo "| status                    | allowed (baselines updated) |"
+            echo ""
+            echo "### Updated baseline files"
+            echo '```'
+            echo "$CHANGED"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
 
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps ${{ matrix.project }}

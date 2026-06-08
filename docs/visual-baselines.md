@@ -13,6 +13,60 @@ The `auth-boot-e2e` workflow fails the job if the `E2E_VISUAL_TOLERANCE` env
 from the value in `visual-tolerance.lock` **unless** the same PR also updates
 baseline snapshots. That guard exists so tolerance can never silently loosen.
 
+## Quick recipes (copy-paste)
+
+### Loosen the tolerance from 0.02 → 0.03 on `main`
+
+```bash
+# 1. Regenerate baselines for every engine that ships.
+node scripts/update-visual-baselines.mjs --confirm --project=chromium
+node scripts/update-visual-baselines.mjs --confirm --project=firefox
+node scripts/update-visual-baselines.mjs --confirm --project=webkit
+
+# 2. Update the lock so CI's drift guard accepts the new value.
+E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs           # dry-run
+E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs --confirm # apply
+
+# 3. Commit baselines + lock in the SAME PR (both required by CI).
+git add e2e/**/*-snapshots/*.png .github/visual-tolerance.lock
+```
+
+### Refresh baselines on a feature branch (intentional UI change)
+
+```bash
+# Override the branch guard — only after the team agrees the change is intended.
+UPDATE_BASELINES_ALLOW=1 node scripts/update-visual-baselines.mjs --confirm --project=chromium
+UPDATE_BASELINES_ALLOW=1 node scripts/update-visual-baselines.mjs --confirm --project=firefox
+UPDATE_BASELINES_ALLOW=1 node scripts/update-visual-baselines.mjs --confirm --project=webkit
+```
+
+### Bless an existing visual drift without touching the tolerance
+
+```bash
+# Preflight failed ONLY on the visual assertion → re-run with both flags.
+ALLOW_VISUAL_DRIFT=1 node scripts/update-visual-baselines.mjs --confirm
+```
+
+### Dry-run before any change (always safe)
+
+```bash
+node scripts/update-visual-baselines.mjs                    # preflight, no writes
+E2E_VISUAL_TOLERANCE=0.03 \
+  node scripts/update-visual-tolerance-lock.mjs             # prints current → next
+```
+
+### Exit-code reference for `update-visual-tolerance-lock.mjs`
+
+| Exit | Meaning                                                              |
+| ---- | -------------------------------------------------------------------- |
+| `0`  | Success, or no change needed (lock already matches).                 |
+| `10` | `E2E_VISUAL_TOLERANCE` is unset or empty.                            |
+| `11` | Value is not a valid pixel-diff ratio in `(0, 1]`.                   |
+| `12` | A change would be applied but `--confirm` is missing.                |
+| `13` | Filesystem write failed.                                             |
+
+
+
 ## When to update the tolerance lock
 
 Update the lock only when you have a deliberate reason to change the

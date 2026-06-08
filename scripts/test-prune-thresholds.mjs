@@ -58,28 +58,70 @@ function assert(cond, msg) {
 setup();
 runPrune();
 
-assert(existsSync(join(ROOT, "auth-boot-failure-1", "small.webm")), "small video was pruned");
-assert(!existsSync(join(ROOT, "auth-boot-failure-1", "big.webm")), "oversized video survived");
-assert(!existsSync(join(ROOT, "auth-boot-failure-1", "old.log")), "stale file survived");
-assert(existsSync(join(ROOT, "auth-boot-failure-1", "fresh.log")), "fresh file was pruned");
-assert(
-  !existsSync(join(ROOT, "auth-boot-failure-1", "fixture-snapshots")),
-  "*-snapshots directory survived",
-);
+// Build an expected-vs-actual table per artifact type so CI summary
+// shows exactly what survived pruning.
+
+const fixtures = [
+  { type: "small video (.webm)", path: "small.webm", expectKept: true },
+  { type: "oversized video (.webm)", path: "big.webm", expectKept: false },
+  { type: "stale log (mtime > age)", path: "old.log", expectKept: false },
+  { type: "fresh log", path: "fresh.log", expectKept: true },
+  { type: "*-snapshots dir", path: "fixture-snapshots", expectKept: false },
+];
+
+const rows = fixtures.map((f) => {
+  const present = existsSync(join(ROOT, "auth-boot-failure-1", f.path));
+  const expected = f.expectKept ? "kept" : "deleted";
+  const actual = present ? "kept" : "deleted";
+  const ok = expected === actual;
+  if (!ok) failures.push(`${f.type}: expected ${expected}, got ${actual}`);
+  return { ...f, expected, actual, ok };
+});
 
 const r = Number(RETENTION_DAYS);
-assert(
-  Number.isInteger(r) && r > 0 && r <= 90,
-  `retention_days=${RETENTION_DAYS} must be a positive integer ≤90`,
-);
+const retentionOk = Number.isInteger(r) && r > 0 && r <= 90;
+if (!retentionOk) failures.push(`retention_days=${RETENTION_DAYS} must be a positive integer ≤90`);
 
-// Report.
+// --- Human-readable table -------------------------------------------------
+const w1 = Math.max(...rows.map((r) => r.type.length), 9);
+const pad = (s, n) => s + " ".repeat(Math.max(0, n - s.length));
+console.log("");
+console.log(`Prune smoke summary  (video>${VIDEO_SIZE}, mtime>${AGE_DAYS}d, retention=${RETENTION_DAYS}d)`);
+console.log(`  ${pad("artifact", w1)} | expected | actual   | status`);
+console.log(`  ${"-".repeat(w1)} | -------- | -------- | ------`);
+for (const row of rows) {
+  console.log(
+    `  ${pad(row.type, w1)} | ${pad(row.expected, 8)} | ${pad(row.actual, 8)} | ${row.ok ? "✓" : "✗"}`,
+  );
+}
+console.log(`  ${pad("retention_days", w1)} | 1..90    | ${pad(String(r), 8)} | ${retentionOk ? "✓" : "✗"}`);
+
+// --- GitHub Actions step summary (markdown) -------------------------------
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const md = [
+    `## Prune smoke summary`,
+    ``,
+    `\`PRUNE_VIDEO_SIZE=${VIDEO_SIZE}\`  \`PRUNE_AGE_DAYS=${AGE_DAYS}\`  \`RETENTION_DAYS=${RETENTION_DAYS}\``,
+    ``,
+    `| artifact | expected | actual | status |`,
+    `| --- | --- | --- | --- |`,
+    ...rows.map((r) => `| ${r.type} | ${r.expected} | ${r.actual} | ${r.ok ? "✅" : "❌"} |`),
+    `| retention_days | 1..90 | ${r} | ${retentionOk ? "✅" : "❌"} |`,
+    ``,
+  ].join("\n");
+  try {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+  } catch {
+    /* summary is best-effort */
+  }
+}
+
 if (failures.length) {
-  console.error(`✗ prune-thresholds smoke test FAILED (${failures.length}):`);
+  console.error(`\n✗ prune-thresholds smoke test FAILED (${failures.length}):`);
   for (const f of failures) console.error(`   - ${f}`);
   process.exit(1);
 }
 const surv = statSync(join(ROOT, "auth-boot-failure-1", "small.webm")).size;
-console.log(
-  `✓ prune-thresholds smoke OK  (video>${VIDEO_SIZE} deleted, mtime>${AGE_DAYS}d deleted, snapshots pruned, retention=${RETENTION_DAYS}d, kept=${surv}B)`,
-);
+console.log(`\n✓ prune-thresholds smoke OK (kept small video = ${surv}B)`);
+
