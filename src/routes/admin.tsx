@@ -361,3 +361,11 @@ function AdminShell() {
     </div>
   );
 }
+
+function AdminShellGated() {
+  return (
+    <AuthBootGate label="Loading admin">
+      <AdminShell />
+    </AuthBootGate>
+  );
+}
