@@ -122,7 +122,7 @@ function AdminCoverageReportsPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                reportsQ.data!.reports.map((r) => (
+                (reportsQ.data?.reports ?? []).map((r) => (
                   <TableRow key={r.id} data-testid="coverage-report-row">
                     <TableCell className="capitalize">{r.kind}</TableCell>
                     <TableCell><StatusPill s={r.status} /></TableCell>
@@ -182,7 +182,7 @@ function AdminCoverageReportsPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                runsQ.data!.runs.map((r) => (
+                (runsQ.data?.runs ?? []).map((r) => (
                   <TableRow key={r.id} data-testid="seeding-run-row">
                     <TableCell>{r.ecosystem ?? "—"}</TableCell>
                     <TableCell className="uppercase">{r.country ?? "—"}</TableCell>

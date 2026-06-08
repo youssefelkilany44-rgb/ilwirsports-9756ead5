@@ -311,7 +311,7 @@ export function PlayerCard({
               <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
                 AI Insights
               </p>
-              {data!.insights.map((it, i) => {
+              {(data?.insights ?? []).map((it, i) => {
                 const Icon = ICONS[it.icon] ?? Zap;
                 return (
                   <motion.div

@@ -328,7 +328,7 @@ export const listAuditLog = createServerFn({ method: "POST" })
     let result = rows ?? [];
     let total = count ?? result.length;
     if (hasSearch) {
-      const s = data!.search!.toLowerCase();
+      const s = (data?.search ?? "").toLowerCase();
       result = result.filter((r: any) => {
         const blob = JSON.stringify({
           a: r.action,

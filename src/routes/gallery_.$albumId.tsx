@@ -502,7 +502,7 @@ function AlbumPage() {
               to="/sessions/$sessionId"
               params={{ sessionId: links.session.id }}
               onClick={() =>
-                track("gallery_linked_session_tap", { album_id: album.id, session_id: links.session!.id })
+                track("gallery_linked_session_tap", { album_id: album.id, session_id: links.session?.id })
               }
               className="inline-flex max-w-[60%] items-center gap-1 rounded-full border border-border/50 bg-card/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-pearl"
             >

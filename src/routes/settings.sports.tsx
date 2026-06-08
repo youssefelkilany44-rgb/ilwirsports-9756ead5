@@ -865,7 +865,7 @@ function ClubBadgesSection() {
         </p>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {q.data!.map((b) => (
+          {(q.data ?? []).map((b) => (
             <ClubBadgeTile key={b.club_id} badge={b} />
           ))}
         </div>
@@ -1047,7 +1047,7 @@ function AchievementHistorySection() {
             aria-hidden
             className="absolute left-1.5 top-2 bottom-2 w-px bg-gradient-to-b from-emerald-glow/50 via-border to-transparent"
           />
-          {q.data!.map((a) => (
+          {(q.data ?? []).map((a) => (
             <TimelineItem key={a.id} ach={a} onDelete={() => removeAch.mutate(a.id)} />
           ))}
         </ol>

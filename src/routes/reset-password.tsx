@@ -151,10 +151,16 @@ function ResetPage() {
       await supabase.auth.signOut();
       return;
     }
+    const userId = data.user?.id;
+    if (!userId) {
+      toast.error("Could not load your profile. Please sign in again.");
+      navigate({ to: "/login" });
+      return;
+    }
     const { data: profileRow } = await supabase
       .from("profiles")
       .select("onboarded")
-      .eq("id", data.user!.id)
+      .eq("id", userId)
       .maybeSingle();
     navigate({ to: profileRow?.onboarded ? "/" : "/onboarding" });
   };

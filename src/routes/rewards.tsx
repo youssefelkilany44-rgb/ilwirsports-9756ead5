@@ -253,7 +253,7 @@ function RewardsPage() {
             No tiers unlocked yet — earn XP to activate your first discount.
           </div>
         ) : (
-          <HistoryList items={data!.history} highlightCode={highlightCode} now={now} reducedMotion={!!reducedMotion} />
+          <HistoryList items={data?.history ?? []} highlightCode={highlightCode} now={now} reducedMotion={!!reducedMotion} />
         )}
       </div>
 
