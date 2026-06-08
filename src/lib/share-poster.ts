@@ -84,7 +84,7 @@ export type SessionLite = {
   end_at?: string | null;
   capacity?: number | null;
   sports?: { name?: string | null } | null;
-  host?: { display_name?: string | null } | null;
+  host?: { display_name?: string | null; username?: string | null } | null;
   skill_level?: string | null;
   min_skill?: string | null;
   tags?: string[] | null;
