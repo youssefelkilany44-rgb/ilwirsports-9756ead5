@@ -11,11 +11,14 @@ src/lib/email/send.ts
 src/lib/error-reporter.ts
 src/lib/fcm.ts
 src/lib/gallery.ts
+src/lib/home.functions.ts
 src/lib/native-bridge.ts
+src/lib/personal-motivation.functions.ts
 src/lib/prefetch.ts
 src/lib/require-auth-client.ts
 src/lib/session-unread.ts
 src/lib/sessions.functions.ts
+src/lib/sport-prefs.functions.ts
 src/lib/use-is-admin.ts
 src/routes/_tabs.chats.tsx
 src/routes/_tabs.sessions.tsx
@@ -26,6 +29,7 @@ src/routes/reset-password.tsx
 src/routes/sessions.$sessionId.qr.tsx
 src/routes/sessions_.$sessionId.dm.$participantUserId.tsx
 src/routes/settings.account.change-password.tsx
+src/routes/settings.account.connections.tsx
 src/routes/settings.account.sessions.tsx
 src/routes/settings.account.tsx
 src/test/cold-start-flash.test.ts

@@ -1,0 +1,62 @@
+═══ Auth ratchet categorized report ═══
+Baseline (files):        33
+Current files affected:  37
+Raw getUser/getSession:  49
+Other auth.get* calls:   4
+
+── Category A: getUser / getSession (HIGH PRIORITY) ──
+  src/lib/gallery.ts:110:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:155:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:270:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:307:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:385:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:413:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:430:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:548:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:655:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:687:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:707:  const { data: u } = await supabase.auth.getUser();
+  src/lib/gallery.ts:719:  const { data: u } = await supabase.auth.getUser();
+  src/hooks/use-user-id.ts:3: * in React components. Always prefer this over `supabase.auth.getUser()`
+  src/hooks/use-user-id.ts:4: * or `supabase.auth.getSession()`, which race the auth-boot hydration on
+  src/lib/fcm.ts:163:    const { data: sess } = await supabase.auth.getSession();
+  src/test/cold-start-flash.test.ts:5: * `supabase.auth.getSession()` `beforeLoad` guard.
+  src/test/no-raw-auth-getsession.test.ts:3: * `supabase.auth.getSession()` or `supabase.auth.getUser()`.
+  src/hooks/use-realtime-notifications.ts:31:      const { data } = await supabase.auth.getUser();
+  src/hooks/use-pwa-install.ts:144:    const { data: u } = await supabase.auth.getUser();
+  src/hooks/use-pwa-install.ts:235:        const { data: u } = await supabase.auth.getUser();
+  src/hooks/use-pwa-install.ts:263:        const { data: u } = await supabase.auth.getUser();
+  src/hooks/use-presence-heartbeat.ts:28:      const { data } = await supabase.auth.getSession();
+  src/lib/error-reporter.ts:53:    const { data: sess } = await supabase.auth.getSession();
+  src/hooks/use-personal-motivation.ts:104:        const { data: freshUser, error: freshAuthError } = await supabase.auth.getUser();
+  src/lib/analytics.ts:134:    const { data } = await supabase.auth.getUser();
+  src/lib/email/send.ts:15:  const { data: { session } } = await supabase.auth.getSession();
+  src/lib/use-is-admin.ts:20:        const { data } = await supabase.auth.getSession();
+  src/test/hydration-telemetry.test.ts:19:const getSession = supabase.auth.getSession as unknown as ReturnType<typeof vi.fn>;
+  src/lib/native-bridge.ts:154:      await supabase.auth.getSession();
+  src/lib/require-auth-client.ts:7: * instead of calling `supabase.auth.getSession()` directly. That eliminates
+  src/lib/sessions.functions.ts:41:    const { data, error } = await supabase.auth.getUser();
+  src/lib/sessions.functions.ts:734:          const { data: viewerData, error: viewerError } = await supabase.auth.getUser();
+  src/lib/prefetch.ts:28:    supabase.auth.getSession().then(({ data }) => {
+  src/lib/session-unread.ts:24:      const { data: u } = await supabase.auth.getUser();
+  src/routes/admin.email-health.tsx:174:      const { data: sess } = await supabase.auth.getSession();
+  src/routes/_tabs.sessions.tsx:395:      const { data } = await supabase.auth.getUser();
+  src/components/sessions/PaymentSelector.tsx:250:      const { data: u } = await supabase.auth.getUser();
+  src/routes/_tabs.chats.tsx:66:      const { data } = await supabase.auth.getUser();
+  src/components/sessions/SessionInvitesSection.tsx:368:      const { data: u } = await supabase.auth.getUser();
+  src/components/sessions/SessionInvitesSection.tsx:756:            const { data: u } = await supabase.auth.getUser();
+  src/components/sessions/CinematicPaymentStage.tsx:201:      const { data: auth } = await supabase.auth.getUser();
+  src/routes/settings.account.tsx:139:  const { data: auth } = await supabase.auth.getUser();
+  src/routes/settings.account.sessions.tsx:38:      const { data } = await supabase.auth.getSession();
+  src/routes/settings.account.change-password.tsx:55:    const { data: sess } = await supabase.auth.getSession();
+  src/routes/reset-password.tsx:99:      const { data } = await supabase.auth.getSession();
+  src/routes/auth.callback.tsx:31:      const { data } = await supabase.auth.getSession();
+  src/routes/sessions.$sessionId.qr.tsx:34:        Promise.resolve({ data: { user: { id: getClientUserId() } } } as Awaited<ReturnType<typeof supabase.auth.getUser>>),
+  src/routes/sessions_.$sessionId.dm.$participantUserId.tsx:73:      const { data: u } = await supabase.auth.getUser();
+  src/routes/lovable/email/transactional/send.ts:56:        const { data: { user }, error: authError } = await supabase.auth.getUser(token)
+
+── Category B: other supabase.auth.get* (LOW PRIORITY) ──
+  src/lib/sport-prefs.functions.ts:61:        const { data } = await supabase.auth.getClaims(token);
+  src/routes/settings.account.connections.tsx:23:    const { data } = await supabase.auth.getUserIdentities();
+  src/lib/home.functions.ts:54:    const { data: claimsData } = await supabase.auth.getClaims(token);
+  src/lib/personal-motivation.functions.ts:292:      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims(token);
