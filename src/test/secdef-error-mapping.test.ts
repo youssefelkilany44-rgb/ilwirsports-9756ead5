@@ -1,11 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { getFriendlyDataError } from "@/lib/data-errors";
 
-/**
- * Regression: every SECURITY DEFINER friendly throw used by the
- * host_*/join_session/admin_* functions must map to a non-UNKNOWN code
- * so the UI never surfaces a raw pg error string to the user.
- */
+// Regression: every SECURITY DEFINER friendly throw used by the
+// host_* / join_session / admin_* functions must map to a non-UNKNOWN code
+// so the UI never surfaces a raw pg error string to the user.
 const SECDEF_MESSAGES = [
   "Not authenticated",
   "Only host",
