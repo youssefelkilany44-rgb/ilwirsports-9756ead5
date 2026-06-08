@@ -314,6 +314,14 @@ jobs:
             ).join('\n');
             const reportExcerpt = read('/tmp/audit-REPORT.head.txt');
             const manifestUrl = process.env.ARTIFACT_MANIFEST_URL || artifactsUrl;
+            let manifestTable = '_(manifest unavailable)_';
+            try {
+              const m = JSON.parse(read('/tmp/secdef-audit-manifest.json'));
+              const rows = (m.files || []).map((f) =>
+                `| \`${f.name}\` | ${f.bytes} | \`${f.sha256}\` |`
+              ).join('\n');
+              manifestTable = `| File | Bytes | sha256 |\n|---|---:|---|\n${rows}`;
+            } catch (e) { core.warning(`manifest parse failed: ${e.message}`); }
             const body = [
               MARKER,
               `## ${icon} SECDEF Audit — ${status}`,
@@ -326,6 +334,9 @@ jobs:
               '',
               '### Artifact files',
               fileLinks,
+              '',
+              '### Manifest (per-file sha256)',
+              manifestTable,
               '',
               '<details open><summary>audit/REPORT.md (first 20 lines)</summary>', '', '```markdown', reportExcerpt, '```', '</details>',
               '<details><summary>Reachability (head)</summary>', '', '```', tail(read('/tmp/secdef-head.txt')), '```', '</details>',
