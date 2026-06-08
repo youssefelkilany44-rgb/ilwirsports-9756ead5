@@ -70,10 +70,9 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
   }, []);
 
   // ───── Realtime: receipt approval / venue confirmation / attendance flip
-  const [me, setMe] = useState<string | null>(null);
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
+  const meId = useUserId();
+  const me = meId ?? null;
+
 
   useEffect(() => {
     if (!me) return;
