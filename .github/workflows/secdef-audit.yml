@@ -27,6 +27,13 @@ concurrency:
 
 jobs:
   secdef-audit:
+    outputs:
+      report_sha256: ${{ steps.report-check.outputs.sha256 }}
+      report_bytes: ${{ steps.report-check.outputs.bytes }}
+      report_excerpt_sha256: ${{ steps.report-check.outputs.excerpt_sha256 }}
+      artifact_name: ${{ steps.upload.outputs.artifact-id && format('secdef-audit-{0}-{1}', github.sha, github.run_attempt) }}
+      artifact_manifest_url: ${{ steps.upload.outputs.artifact-url }}
+      manifest_json_url: ${{ steps.manifest-upload.outputs.artifact-url }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
