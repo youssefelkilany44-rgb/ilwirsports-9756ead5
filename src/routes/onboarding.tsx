@@ -683,7 +683,7 @@ function OnboardingPage() {
       // Re-register token for the freshly-onboarded account.
       void requestPushPermission();
     }
-    navigate({ to: "/" });
+    navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
   };
 
   return (
