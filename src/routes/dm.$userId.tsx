@@ -28,11 +28,7 @@ import { useMediaUpload } from "@/hooks/use-media-upload";
 const SEARCH_PAGE_SIZE = 50;
 
 export const Route = createFileRoute("/dm/$userId")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
   component: DmRouteComponent,
 });

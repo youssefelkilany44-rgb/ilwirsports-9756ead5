@@ -17,6 +17,7 @@ import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 import { CompletionScene } from "@/components/ui/ilwir";
+import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -28,15 +29,12 @@ type Tab = "overview" | "teams" | "bracket" | "standings" | "leaderboard";
 function TournamentDetail() {
   const { tournamentId } = Route.useParams();
   const qc = useQueryClient();
-  const [uid, setUid] = useState<string | null>(null);
+  const uid = useUserId() ?? null;
   const [tab, setTab] = useState<Tab>("overview");
   const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
   const [registeredName, setRegisteredName] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
-  }, []);
 
   const reg = useServerFn(registerTeam);
   const withdraw = useServerFn(withdrawTeam);

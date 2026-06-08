@@ -90,9 +90,8 @@ function SessionInfoPage() {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
+  const _me = useUserId();
+
 
   // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
   async function reloadParticipants(hostId: string | null) {

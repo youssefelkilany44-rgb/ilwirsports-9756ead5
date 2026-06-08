@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, Minus, Plus, Trophy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { updateMatchScore, castMvpVote } from "@/lib/tournaments.functions";
+import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/tournaments/$tournamentId/matches/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
@@ -15,13 +16,10 @@ export const Route = createFileRoute("/tournaments/$tournamentId/matches/$matchI
 function MatchPage() {
   const { tournamentId, matchId } = Route.useParams();
   const qc = useQueryClient();
-  const [uid, setUid] = useState<string | null>(null);
+  const uid = useUserId() ?? null;
   const updateScore = useServerFn(updateMatchScore);
   const vote = useServerFn(castMvpVote);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
-  }, []);
 
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
