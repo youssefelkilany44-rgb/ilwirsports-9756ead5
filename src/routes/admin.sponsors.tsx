@@ -579,6 +579,11 @@ function SponsorsPage() {
           Showing {rows.length} of {(data ?? []).length} sponsors
         </p>
       )}
+      </>)}
+
+      {activeTab === "play" && (
+        <PlayPageTab sponsors={(data ?? []) as any[]} />
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
