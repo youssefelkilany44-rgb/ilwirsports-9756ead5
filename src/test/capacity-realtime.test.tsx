@@ -42,7 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return ch;
     },
-    removeChannel: () => {},
+    removeChannel: (_ch: any) => { removedChannels++; },
     from: () => ({
       select: () => ({
         eq: () => ({
