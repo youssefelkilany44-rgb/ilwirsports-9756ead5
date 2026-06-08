@@ -16,6 +16,10 @@ on:
         description: "Why are you rerunning the audit? (shown in summary)"
         required: false
         default: "manual rerun"
+      retention_days:
+        description: "Artifact retention window in days (1–90)"
+        required: false
+        default: "30"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
