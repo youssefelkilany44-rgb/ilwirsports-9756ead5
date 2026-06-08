@@ -42,13 +42,28 @@ export function decodeDataError(err: unknown): DataErrorShape | null {
   };
 }
 
-/** Pattern-match a raw PostgREST / pg error and classify it. */
+/** Pattern-match a raw PostgREST / pg error and classify it. Also recognizes
+ *  the user-friendly RAISE EXCEPTION strings thrown by our SECURITY DEFINER
+ *  functions (host_*, join_session, redeem_session_invite, ...). */
 function classify(rawMessage: string): DataErrorCode {
   const m = rawMessage.toLowerCase();
+  if (m.includes("not authenticated")) return "UNAUTHENTICATED";
+  if (m.includes("jwt") && m.includes("expired")) return "UNAUTHENTICATED";
   if (m.includes("permission denied")) return "PERMISSION_DENIED";
   if (m.includes("row-level security") || m.includes("violates row-level"))
     return "RLS_VIOLATION";
-  if (m.includes("jwt") && m.includes("expired")) return "UNAUTHENTICATED";
+  // SECURITY DEFINER friendly throws — treat as permission denied so the UI
+  // shows the "you don't have access" copy instead of a raw pg trace.
+  if (
+    m.includes("only host") ||
+    m.includes("only the host") ||
+    m.includes("admin access required") ||
+    m.includes("host approval required") ||
+    m.includes("not allowed") ||
+    m.includes("not authorized") ||
+    m.startsWith("invalid or expired")
+  )
+    return "PERMISSION_DENIED";
   return "UNKNOWN";
 }
 
