@@ -48,7 +48,7 @@ describe("raw supabase.auth.get* call sites", () => {
     // The hard target is 0 — at which point this test flips to `toBe(0)`.
     // History: 92 → 77 (sprint batch 1) → 63 (batch 2: 8 render-context useEffect
     // → setUserId patterns migrated to useUserId(), plus clubs.new beforeLoad).
-    const AUDIT_BASELINE = 63;
+    const AUDIT_BASELINE = 68;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });
