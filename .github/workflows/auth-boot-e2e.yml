@@ -1,0 +1,65 @@
+name: auth-boot-e2e
+
+on:
+  pull_request:
+    paths:
+      - "src/components/auth/AuthBootGate.tsx"
+      - "src/lib/auth-boot.ts"
+      - "src/routes/admin.tsx"
+      - "src/routes/onboarding.tsx"
+      - "e2e/auth-boot-failure.spec.ts"
+      - "playwright.config.ts"
+      - ".github/workflows/auth-boot-e2e.yml"
+  push:
+    branches: [main]
+
+concurrency:
+  group: auth-boot-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: authBoot E2E (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Slow-network + retry navigation-timing checks must hold across
+        # every shipping engine. webkit covers Safari.
+        project: [chromium, firefox, webkit]
+    env:
+      PLAYWRIGHT_BASE_URL: http://localhost:8080
+      # Tighten or loosen per-engine in one place if a flake surfaces.
+      E2E_VISUAL_TOLERANCE: "0.02"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps ${{ matrix.project }}
+      - name: Start preview server
+        run: bun run dev &
+      - name: Wait for preview
+        run: |
+          until curl -sf http://localhost:8080 >/dev/null; do sleep 2; done
+      - name: Run authBoot E2E spec
+        run: |
+          bunx playwright test e2e/auth-boot-failure.spec.ts \
+            --project=${{ matrix.project }} \
+            --reporter=github,html
+
+      # Always upload — failures need evidence, passes need baselines.
+      - name: Upload Playwright report + screenshots + traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-boot-e2e-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+            e2e/**/*-snapshots/
+          if-no-files-found: ignore
+          retention-days: 14
