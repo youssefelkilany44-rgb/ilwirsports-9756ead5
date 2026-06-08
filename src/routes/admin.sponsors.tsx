@@ -993,3 +993,262 @@ function ImageUploader({
     </div>
   );
 }
+
+// ============================================================================
+// PlayPageTab — admin controls for /play sponsor visibility + Adsterra ad slot
+// ============================================================================
+type PlaySponsor = {
+  id: string;
+  name: string;
+  logo_url: string | null;
+  show_on_play_page: boolean;
+  play_page_order: number;
+};
+
+function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
+  const qc = useQueryClient();
+  const updateSponsor = useServerFn(updateSponsorPlayPage);
+  const getConfig = useServerFn(getPlayPageConfig);
+  const saveConfig = useServerFn(updatePlayPageConfig);
+
+  const [savedRows, setSavedRows] = useState<Record<string, number>>({});
+  const flashSaved = (id: string) => {
+    const stamp = Date.now();
+    setSavedRows((s) => ({ ...s, [id]: stamp }));
+    window.setTimeout(() => {
+      setSavedRows((s) => (s[id] === stamp ? { ...s, [id]: 0 } : s));
+    }, 2000);
+  };
+
+  const sponsorMutation = useMutation({
+    mutationFn: (vars: { id: string; show_on_play_page?: boolean; play_page_order?: number }) =>
+      updateSponsor({ data: vars }),
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: ["admin-sponsors"] });
+      const prev = qc.getQueryData<PlaySponsor[]>(["admin-sponsors"]);
+      qc.setQueryData<PlaySponsor[]>(["admin-sponsors"], (old) =>
+        (old ?? []).map((s) =>
+          s.id === vars.id
+            ? {
+                ...s,
+                ...(vars.show_on_play_page !== undefined ? { show_on_play_page: vars.show_on_play_page } : {}),
+                ...(vars.play_page_order !== undefined ? { play_page_order: vars.play_page_order } : {}),
+              }
+            : s,
+        ),
+      );
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["admin-sponsors"], ctx.prev);
+      toast.error("Couldn't save sponsor. Please try again.");
+    },
+    onSuccess: (_d, vars) => {
+      flashSaved(vars.id);
+      qc.invalidateQueries({ queryKey: ["admin-sponsors"] });
+    },
+  });
+
+  const sortedSponsors = useMemo(
+    () =>
+      [...sponsors].sort(
+        (a, b) => (a.play_page_order ?? 99) - (b.play_page_order ?? 99) || a.name.localeCompare(b.name),
+      ),
+    [sponsors],
+  );
+
+  // --- Adsterra config -----------------------------------------------------
+  const cfg = useQuery({
+    queryKey: ["play-page-config"],
+    queryFn: () => getConfig(),
+  });
+
+  const config = (cfg.data ?? {}) as Record<string, unknown>;
+  const adEnabled = config.ad_enabled === true;
+  const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
+  const adPosition = typeof config.ad_position === "number" ? (config.ad_position as number) : 2;
+
+  const [scriptDraft, setScriptDraft] = useState<string>("");
+  useEffect(() => {
+    setScriptDraft(adScriptId);
+  }, [adScriptId]);
+
+  const configMutation = useMutation({
+    mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
+    onSuccess: () => {
+      toast.success("Saved");
+      qc.invalidateQueries({ queryKey: ["play-page-config"] });
+    },
+    onError: () => toast.error("Couldn't save. Please try again."),
+  });
+
+  const saveKey = (key: string, value: unknown) => configMutation.mutate({ key, value });
+
+  return (
+    <div className="mt-6 space-y-6">
+      {/* SECTION A — Sponsors on /play */}
+      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 backdrop-blur-sm">
+        <h2 className="font-display text-lg font-bold text-emerald-50">Sponsors on /play</h2>
+        <p className="mt-1 text-xs text-emerald-200/50">
+          Toggle visibility and order of sponsors shown on the public /play landing page.
+        </p>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-sm text-emerald-100">
+            <thead>
+              <tr className="border-b border-emerald-900/40 text-left text-[11px] uppercase tracking-wider text-emerald-200/50">
+                <th className="py-2 pr-3">Logo</th>
+                <th className="py-2 pr-3">Name</th>
+                <th className="py-2 pr-3">Show on /play</th>
+                <th className="py-2 pr-3">Order</th>
+                <th className="py-2 pr-3">Saved</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedSponsors.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-xs text-emerald-200/40">
+                    No sponsors yet. Add one from the “All Sponsors” tab.
+                  </td>
+                </tr>
+              ) : (
+                sortedSponsors.map((s) => (
+                  <tr key={s.id} className="border-b border-emerald-900/20">
+                    <td className="py-2 pr-3">
+                      {s.logo_url ? (
+                        <img
+                          src={s.logo_url}
+                          alt={s.name}
+                          className="h-8 w-8 object-contain"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="grid h-8 w-8 place-items-center rounded bg-emerald-900/30 text-[10px] text-emerald-200/60">
+                          —
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2 pr-3 font-medium">{s.name}</td>
+                    <td className="py-2 pr-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Show ${s.name} on /play`}
+                        checked={!!s.show_on_play_page}
+                        onChange={(e) =>
+                          sponsorMutation.mutate({
+                            id: s.id,
+                            show_on_play_page: e.target.checked,
+                          })
+                        }
+                        className="h-4 w-4 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        defaultValue={s.play_page_order ?? 99}
+                        aria-label={`Order for ${s.name}`}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v !== s.play_page_order) {
+                            sponsorMutation.mutate({ id: s.id, play_page_order: v });
+                          }
+                        }}
+                        className="h-8 w-16 rounded border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-50 focus:border-emerald-400/40 focus:outline-none"
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      {savedRows[s.id] ? (
+                        <CheckCircle className="h-4 w-4 text-emerald-400" aria-label="Saved" />
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* SECTION B — Adsterra Ad Slot */}
+      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-emerald-50">Adsterra Native Banner</h2>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Appears as a sponsor card — non-intrusive
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="ad-enabled-toggle" className="text-sm text-emerald-100">
+            Enable Ad Slot
+          </label>
+          <input
+            id="ad-enabled-toggle"
+            type="checkbox"
+            checked={adEnabled}
+            disabled={cfg.isLoading}
+            onChange={(e) => saveKey("ad_enabled", e.target.checked)}
+            className="h-5 w-5 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+          />
+        </div>
+
+        {adEnabled && (
+          <div>
+            <label
+              htmlFor="ad-script-id-input"
+              className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
+            >
+              Adsterra Script ID
+            </label>
+            <input
+              id="ad-script-id-input"
+              type="text"
+              value={scriptDraft}
+              placeholder="e.g. abc123def456"
+              onChange={(e) => setScriptDraft(e.target.value)}
+              onBlur={(e) => {
+                if (e.target.value !== adScriptId) saveKey("ad_script_id", e.target.value);
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+          </div>
+        )}
+
+        <div>
+          <label
+            htmlFor="ad-position-select"
+            className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
+          >
+            Position in carousel
+          </label>
+          <select
+            id="ad-position-select"
+            value={adPosition}
+            onChange={(e) => saveKey("ad_position", Number(e.target.value))}
+            className="mt-1 h-9 w-32 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-sm text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+          >
+            {[1, 2, 3, 4].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+          <p className="mt-2 text-[11px] text-emerald-200/50">
+            The ad appears at position {adPosition} in the sponsor carousel, styled exactly like a sponsor card.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => window.open("/play", "_blank")}
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+        >
+          <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
+        </button>
+      </div>
+    </div>
+  );
+}
