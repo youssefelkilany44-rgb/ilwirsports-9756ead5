@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 
 /**
  * Reads Barakah preferences from profiles_private and applies them as
@@ -37,13 +38,16 @@ function apply(attr: string, on: boolean) {
 }
 
 export function BarakahAmbience() {
+  // Centralized auth — re-runs whenever sign-in/out flips userId.
+  const uid = useUserId();
+
   useEffect(() => {
+    // Still resolving auth — keep current attributes.
+    if (uid === undefined) return;
     let cancelled = false;
 
     async function load() {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
-      if (!uid || cancelled) {
+      if (!uid) {
         // Signed-out defaults: barakah on, no glow, no ramadan.
         apply("data-barakah", true);
         apply("data-glow", false);
@@ -68,19 +72,15 @@ export function BarakahAmbience() {
     }
 
     load();
-    const { data: sub } = supabase.auth.onAuthStateChange(() => {
-      load();
-    });
 
     // Re-evaluate Ramadan / Friday flags every hour without a page reload.
     const id = window.setInterval(load, 60 * 60 * 1000);
 
     return () => {
       cancelled = true;
-      sub.subscription.unsubscribe();
       window.clearInterval(id);
     };
-  }, []);
+  }, [uid]);
 
   return null;
 }
