@@ -156,4 +156,37 @@ describe("PremiumSessionCard › realtime capacity", () => {
     });
     expectCount(6, 8);
   });
+
+  it("removes its realtime channel on unmount (no leaked subscriptions)", async () => {
+    nextCount = 2;
+    const { unmount } = render(<PremiumSessionCard s={base} />);
+    await flush();
+    expect(channelsCreated).toBeGreaterThan(0);
+    const before = removedChannels;
+    unmount();
+    // The card must release every channel it opened — leaking subscriptions
+    // accumulates listeners and produces "stale capacity" bugs after navigation.
+    expect(removedChannels).toBe(channelsCreated);
+    expect(removedChannels).toBeGreaterThan(before);
+  });
+
+  it("does not leak channels across CHANNEL_ERROR recovery cycles", async () => {
+    nextCount = 3;
+    const { unmount } = render(<PremiumSessionCard s={base} />);
+    await flush();
+
+    // Two error→recovery cycles must not accumulate orphan channels beyond
+    // what was created. The component is allowed to swap channels but must
+    // remove each one it abandons.
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        subscribeCb && subscribeCb("CHANNEL_ERROR");
+        await Promise.resolve();
+        subscribeCb && subscribeCb("SUBSCRIBED");
+        await Promise.resolve();
+      });
+    }
+    unmount();
+    expect(removedChannels).toBe(channelsCreated);
+  });
 });
