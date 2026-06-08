@@ -46,9 +46,9 @@ test.describe("AuthBootGate failure injection", () => {
   test("admin shell shows error UI when boot fails, retry recovers", async ({ page }) => {
     // Capture telemetry emissions from the gate's retry hook.
     await page.addInitScript(() => {
-      (window as any).__retryEvents = [] as number[];
+      (window as any).__retryEvents = [] as Array<Record<string, unknown>>;
       window.addEventListener("ilwir:auth-boot-retry", (e: Event) => {
-        (window as any).__retryEvents.push((e as CustomEvent).detail.attempt);
+        (window as any).__retryEvents.push({ ...(e as CustomEvent).detail });
       });
     });
 
@@ -67,13 +67,15 @@ test.describe("AuthBootGate failure injection", () => {
     expect(attemptBefore).toBe(0);
     const urlBefore = page.url();
 
-    // Install sentinels; a full page reload would wipe both.
-    await page.evaluate(() => {
+    // Install sentinels and snapshot navigation timing — a full reload
+    // would wipe all of them AND bump performance.getEntriesByType.length.
+    const navBefore = await page.evaluate(() => {
       (window as unknown as { __noReloadSentinel?: boolean }).__noReloadSentinel = true;
       const input = document.createElement("input");
       input.id = "__state_persist_probe";
       input.value = "persisted";
       document.body.appendChild(input);
+      return performance.getEntriesByType("navigation").length;
     });
 
     // Click retry — the seam is cleared, gate re-runs authBoot.ready()
@@ -85,21 +87,47 @@ test.describe("AuthBootGate failure injection", () => {
       sentinel: (window as any).__noReloadSentinel === true,
       probe:
         (document.getElementById("__state_persist_probe") as HTMLInputElement | null)?.value ?? null,
-      retries: ((window as any).__retryEvents ?? []) as number[],
+      retries: ((window as any).__retryEvents ?? []) as Array<Record<string, unknown>>,
       retryCount: (window as any).__ilwirAuthBootRetries ?? 0,
+      navEntries: performance.getEntriesByType("navigation").length,
     }));
     expect(persisted.sentinel, "retry triggered a full page reload — expected in-place re-run").toBe(true);
     expect(persisted.probe, "DOM state was wiped — retry should not reload").toBe("persisted");
-    // URL should be identical (seam is stripped by replaceState, query param was the seam itself —
-    // so the URL changes only by removal of `?e2e_auth_boot=fail`, not via navigation).
+    // Navigation timing entry count must be unchanged — a reload or hard
+    // navigation would append a new PerformanceNavigationTiming entry.
+    expect(
+      persisted.navEntries,
+      "navigation entry count changed — retry should not trigger a full navigation",
+    ).toBe(navBefore);
+
+    // URL should be identical apart from the seam param being stripped.
     const urlAfter = page.url();
     expect(urlAfter.replace(/[?&]e2e_auth_boot=fail/, ""), "navigation occurred on retry").toBe(
       urlBefore.replace(/[?&]e2e_auth_boot=fail/, ""),
     );
 
-    // Telemetry hook fired with the incremented attempt counter.
-    expect(persisted.retries, "retry telemetry event was not emitted").toEqual([1]);
+    // Telemetry: exactly one event fired with the required payload shape.
+    expect(persisted.retries, "retry telemetry event was not emitted").toHaveLength(1);
+    expect(persisted.retries[0], "telemetry detail must include attempt counter").toMatchObject({
+      attempt: 1,
+    });
+    expect(typeof (persisted.retries[0] as any).attempt, "attempt must be a number").toBe("number");
     expect(persisted.retryCount).toBe(1);
+
+    // Visual regression: snapshot mid-recovery and confirm no protected
+    // chrome is rendered in the captured pixels. We assert structurally
+    // (no [data-protected-shell] in DOM) AND save a snapshot artifact so
+    // a reviewer can eyeball the gate state when CI fails.
+    const midRecoveryShot = await page.screenshot({ fullPage: true });
+    test.info().attachments.push({
+      name: "auth-boot-retry-mid-recovery.png",
+      contentType: "image/png",
+      body: midRecoveryShot,
+    });
+    expect(
+      await page.locator("[data-protected-shell]").count(),
+      "protected shell visible during retry recovery — visual regression",
+    ).toBe(0);
 
     // Error UI clears once authBoot resolves, proving retry re-ran the gate.
     await expect(errorEl).toBeHidden({ timeout: 5_000 });
@@ -125,7 +153,8 @@ test.describe("protected-UI flash guard", () => {
   // Slow-network variant: artificially delay every Supabase auth round-trip
   // so authBoot.ready() resolves visibly later than first paint. The flash
   // guard must still hold — no [data-protected-shell] may appear while
-  // auth-boot-loading is on screen.
+  // auth-boot-loading is on screen. We capture a screenshot during the
+  // loading window for visual confirmation.
   for (const route of ["/admin", "/onboarding"] as const) {
     test(`no protected chrome under slow network: ${route}`, async ({ page }) => {
       await page.route(/supabase\.co\/auth\//, async (route) => {
@@ -133,11 +162,18 @@ test.describe("protected-UI flash guard", () => {
         await route.continue();
       });
       await page.goto(`${BASE}${route}`, { waitUntil: "commit" });
-      // Loading sentinel should be visible thanks to the injected latency.
       await expect(page.getByTestId("auth-boot-loading")).toBeVisible({ timeout: 3_000 });
-      // And during that window, no protected shell may render.
+
+      // Visual + structural assertion while the gate is busy.
+      const shot = await page.screenshot({ fullPage: true });
+      test.info().attachments.push({
+        name: `auth-boot-slow-network-${route.replace(/\//g, "_")}.png`,
+        contentType: "image/png",
+        body: shot,
+      });
       const flashed = await page.locator("[data-protected-shell]").count();
       expect(flashed, "protected shell painted before authBoot resolved under slow network").toBe(0);
+
       await assertNoProtectedFlash(page);
     });
   }

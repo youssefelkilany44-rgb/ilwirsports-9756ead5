@@ -9,12 +9,12 @@ on:
       - "src/test/redirect-matrix.test.ts"
       - "src/test/redirect-contract-parity.test.ts"
       - "src/test/redirect-no-loops.test.ts"
+      - "src/test/redirect-allowlist.test.ts"
       - "src/test/_helpers/redirect-contract.ts"
       - ".github/workflows/redirect-contract-parity.yml"
   push:
     branches: [main]
 
-# Fail fast: cancel superseded runs on the same PR.
 concurrency:
   group: redirect-contract-parity-${{ github.ref }}
   cancel-in-progress: true
@@ -30,10 +30,36 @@ jobs:
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+
+      # Preflight: walk every `src/test/...` reference in the spec and
+      # fail with a diff-style report if any file is missing/renamed.
+      # Runs BEFORE vitest so the error surfaces clearly in CI logs.
+      - name: Failing-test → spec-map preflight (rename detection)
+        run: |
+          set -e
+          node -e "
+            const fs = require('fs');
+            const md = fs.readFileSync('docs/redirect-allowlist.md', 'utf8');
+            const refs = [...md.matchAll(/\`(src\/test\/[^\`]+)\`/g)].map(m => m[1]);
+            const missing = refs.filter(p => !fs.existsSync(p));
+            if (missing.length) {
+              console.error('::error file=docs/redirect-allowlist.md::Spec map drift — linked test files no longer exist');
+              console.error('');
+              console.error('  docs/redirect-allowlist.md references files that are missing on disk:');
+              for (const m of missing) console.error('  - ' + m);
+              console.error('');
+              console.error('  Fix: either restore the renamed/deleted file, or update the');
+              console.error('       \"Failing-test → spec map\" table in docs/redirect-allowlist.md.');
+              process.exit(1);
+            }
+            console.log('OK — all ' + refs.length + ' spec-linked test files exist.');
+          "
+
       - name: Run redirect contract + matrix + no-loop tests
         run: |
           bunx vitest run \
             src/test/redirect-contract-parity.test.ts \
             src/test/redirect-matrix.test.ts \
             src/test/redirect-no-loops.test.ts \
+            src/test/redirect-allowlist.test.ts \
             --reporter=verbose --bail=1
