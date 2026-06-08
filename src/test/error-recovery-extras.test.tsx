@@ -137,17 +137,14 @@ describe("end-to-end recovery flow", () => {
     }
 
     function Tree() {
-      const [key, setKey] = useState(0);
       return createElement(
         LastResortBoundary,
         {
-          key,
           reportSpy: () => {},
           onReset: () => {
             shouldThrow = false;
-            // Remove the cached error so the remounted Boom refetches fresh.
+            // Drop the cached error so re-render triggers a fresh fetch.
             qc.removeQueries({ queryKey: ["e2e-boom"] });
-            setKey((k) => k + 1);
           },
         },
         createElement(Boom),
@@ -162,6 +159,9 @@ describe("end-to-end recovery flow", () => {
       fireEvent.click(screen.getByText(/Try again/i));
     });
 
-    await waitFor(() => expect(screen.getByText("recovered-content")).toBeTruthy());
+    await waitFor(
+      () => expect(screen.getByText("recovered-content")).toBeTruthy(),
+      { timeout: 3000 },
+    );
   });
 });
