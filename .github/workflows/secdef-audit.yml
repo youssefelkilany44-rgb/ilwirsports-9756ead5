@@ -213,6 +213,9 @@ jobs:
           MATRIX_VERSION: ${{ steps.matrix.outputs.version }}
           MATRIX_FINGERPRINT: ${{ steps.matrix.outputs.fingerprint }}
           RETENTION_DAYS: ${{ github.event.inputs.retention_days || '30' }}
+          REPORT_SHA256: ${{ steps.report-check.outputs.sha256 }}
+          REPORT_BYTES: ${{ steps.report-check.outputs.bytes }}
+          ARTIFACT_MANIFEST_URL: ${{ steps.upload.outputs.artifact-url }}
         with:
           script: |
             const fs = require('fs');
