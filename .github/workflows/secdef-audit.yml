@@ -71,6 +71,27 @@ jobs:
         id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
 
+      - name: Verify audit/REPORT.md exists & is non-empty
+        id: report-check
+        run: |
+          REPORT="$(pwd)/audit/REPORT.md"
+          echo "→ resolved path: $REPORT"
+          echo "→ audit/ directory listing:"
+          ls -la audit/ || true
+          if [ ! -f "$REPORT" ]; then
+            echo "::error file=audit/REPORT.md::audit/REPORT.md is missing"
+            exit 1
+          fi
+          if [ ! -s "$REPORT" ]; then
+            echo "::error file=audit/REPORT.md::audit/REPORT.md is empty"
+            exit 1
+          fi
+          BYTES=$(wc -c < "$REPORT")
+          echo "→ size: ${BYTES} bytes"
+          cp "$REPORT" /tmp/audit-REPORT.md
+          echo "path=$REPORT"  >> "$GITHUB_OUTPUT"
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+
       - name: Compute matrix version + fingerprint
         if: always()
         id: matrix
