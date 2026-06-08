@@ -546,7 +546,7 @@ function OnboardingPage() {
         already_onboarded: true });
       clearResumeState();
       setBusy(false);
-      navigate({ to: "/" });
+      navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
       return;
     }
 
