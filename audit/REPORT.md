@@ -12,7 +12,16 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 1** | Null-safe codemod — 15 `data!` sites | ✅ shipped |
 | **PR 2** | Centralize auth, kill raw `supabase.auth.get*` | 🟡 hook + baseline test shipped; call-site migration deferred to PR 2.1–2.5 batches |
 | **PR 4** | Resolve `docs/db-dump` 60-file drift | ✅ shipped |
-| **PR 5** | Lock down 14 `SECURITY DEFINER` functions | ⏳ pending (requires migration) |
+| **PR 5** | Lock down SECURITY DEFINER functions (~70 fns across 3 buckets) | ✅ shipped |
+
+### PR 5 result
+- 0 SECURITY DEFINER functions in `public` are now callable by `PUBLIC` or `anon` (down from 49).
+- 47 user-callable functions remain executable by `authenticated`; each still enforces its own `auth.uid()` / host / participant check internally.
+- 22 service-role-only functions (admin broadcast, email queue, store publish, storage cleanup, weekly reminders, venue signals refresh, verification stats, notification enqueue) restricted to `service_role`.
+- All trigger-only helpers (XP awards, profile create, store audit, tournament settle, DM touch, etc.) revoked from every client role.
+- Migration includes a self-verify block that raises if any future `prosecdef` function leaks back to PUBLIC/anon.
+- Regression: `tests/security/security-definer-grants.sql` — static checks + dynamic role-switch test (CI-gated).
+
 
 ### Files added / changed in this batch
 
