@@ -13,7 +13,10 @@ OUT="${OUT:-/tmp/secdef-local}"
 mkdir -p "$OUT"
 echo "→ writing reports to $OUT"
 
-echo "[1/4] Reachability (SECDEF in public, PUBLIC/anon callable)"
+echo "[0/5] Validate tests/security/role-matrix.json"
+node scripts/validate-role-matrix.mjs | tee "$OUT/role-matrix.txt"
+
+echo "[1/5] Reachability (SECDEF in public, PUBLIC/anon callable)"
 node scripts/audit-secdef-reachability.mjs | tee "$OUT/reachability.txt"
 
 echo "[2/4] SECDEF grants regression"

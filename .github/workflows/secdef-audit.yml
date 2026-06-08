@@ -93,43 +93,70 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Comment on PR with failure summary
-        if: failure() && github.event_name == 'pull_request'
+      - name: Upsert SECDEF audit PR comment
+        if: always() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
+        env:
+          JOB_STATUS: ${{ job.status }}
         with:
           script: |
             const fs = require('fs');
+            const { execSync } = require('child_process');
             const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return '(missing)'; } };
             const tail = (s, n=25) => s.split('\n').slice(-n).join('\n');
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const status = (process.env.JOB_STATUS || 'unknown').toLowerCase();
+            const icon = status === 'success' ? '✅' : '❌';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}/attempts/${process.env.GITHUB_RUN_ATTEMPT}`;
             const artifactName = `secdef-audit-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            const artifactsUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}#artifacts`;
+            // Stable HTML marker — find/update guarantees a single comment.
+            const MARKER = '<!-- secdef-audit-comment:v1 -->';
+            const FILES = [
+              ['Reachability (head)', 'secdef-head.txt'],
+              ['Reachability (base)', 'secdef-base.txt'],
+              ['SECDEF grants',       'secdef-grants.txt'],
+              ['Storage policies',    'storage-policies.txt'],
+              ['Storage edge cases',  'storage-edge.txt'],
+              ['Mapped-error tests',  'secdef-mapped-errors.txt'],
+            ];
+            const diff = (() => { try { return execSync('diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true').toString(); } catch { return '(no diff)'; } })();
+            const fileLinks = FILES.map(([label, f]) =>
+              `- **${label}** → \`${f}\` (in [\`${artifactName}\`](${artifactsUrl}))`
+            ).join('\n');
             const body = [
-              '## ❌ SECDEF Audit failed',
+              MARKER,
+              `## ${icon} SECDEF Audit — ${status}`,
               '',
-              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: \`${artifactName}\` ([download](${runUrl}#artifacts))`,
+              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl}) (30-day retention)`,
               '',
-              '<details><summary>Reachability (head)</summary>',
-              '', '```', tail(read('/tmp/secdef-head.txt')), '```', '</details>',
-              '<details><summary>Reachability diff vs base</summary>',
-              '', '```diff',
-              (() => { try { return require('child_process').execSync('diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true').toString(); } catch { return '(no diff)'; } })(),
-              '```', '</details>',
+              '### Artifact files',
+              fileLinks,
+              '',
+              '<details><summary>Reachability (head)</summary>', '', '```', tail(read('/tmp/secdef-head.txt')), '```', '</details>',
+              '<details><summary>Reachability diff vs base</summary>', '', '```diff', diff, '```', '</details>',
               '<details><summary>SECDEF grants</summary>', '', '```', tail(read('/tmp/secdef-grants.txt')), '```', '</details>',
               '<details><summary>Storage policies</summary>', '', '```', tail(read('/tmp/storage-policies.txt')), '```', '</details>',
               '<details><summary>Storage edge cases</summary>', '', '```', tail(read('/tmp/storage-edge.txt')), '```', '</details>',
+              '<details><summary>Mapped-error tests</summary>', '', '```', tail(read('/tmp/secdef-mapped-errors.txt')), '```', '</details>',
               '',
               `Run locally before pushing: \`npm run audit:secdef\``,
             ].join('\n');
             const { data: comments } = await github.rest.issues.listComments({
               ...context.repo, issue_number: context.issue.number, per_page: 100,
             });
-            const marker = '## ❌ SECDEF Audit failed';
-            const existing = comments.find((c) => c.body && c.body.startsWith(marker) && c.user.type === 'Bot');
+            const existing = comments.find((c) => c.body && c.body.includes(MARKER));
             if (existing) {
               await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+              core.info(`updated comment #${existing.id}`);
             } else {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+              const created = await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+              core.info(`created comment #${created.data.id}`);
             }
+            core.summary
+              .addHeading(`${icon} SECDEF Audit — ${status}`)
+              .addLink('Download artifact', artifactsUrl)
+              .addRaw(`\nArtifact: \`${artifactName}\`\n`)
+              .write();
 
   required-check-sync:
     # Lint-only: fails if the workflow's job id no longer matches the name
