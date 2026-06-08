@@ -75,8 +75,8 @@ function AdminLoginPage() {
     if (typeof window === "undefined") return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) return;
+      await authBoot.ready();
+      if (!authBoot.getState().user) return;
       try {
         const res = await checkStaff();
         if (cancelled) return;
