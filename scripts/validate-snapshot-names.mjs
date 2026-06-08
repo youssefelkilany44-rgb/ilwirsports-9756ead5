@@ -16,9 +16,10 @@
  */
 import { spawnSync } from "node:child_process";
 
+const ROOT = process.env.E2E_SNAPSHOT_ROOT ?? "e2e";
 const find = spawnSync(
   "bash",
-  ["-c", "find e2e -type f -path '*-snapshots/*.png' 2>/dev/null | sort"],
+  ["-c", `find ${ROOT} -type f -path '*-snapshots/*.png' 2>/dev/null | sort`],
   { encoding: "utf8" },
 );
 const files = (find.stdout ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
