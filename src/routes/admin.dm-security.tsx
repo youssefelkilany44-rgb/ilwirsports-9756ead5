@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
+import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/admin/dm-security")({
   beforeLoad: async () => requireAuthClient(),
