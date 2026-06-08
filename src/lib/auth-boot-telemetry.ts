@@ -77,15 +77,37 @@ export function assertRetryPayload(detail: unknown, expectedAttempt: number): vo
  * (1,3) or duplicate (1,1) is impossible to confuse for either side.
  */
 export function assertRetrySequence(details: readonly unknown[]): void {
+  const expected = details.map((_, i) => ({ v: AUTH_BOOT_RETRY_SCHEMA_VERSION, attempt: i + 1 }));
+
+  /** Build a side-by-side diff table for the failure message. */
+  const renderDiff = (failingIdx: number, reason: string): string => {
+    const rows = details.map((d, i) => {
+      const exp = JSON.stringify(expected[i]);
+      const got = (() => {
+        try {
+          return JSON.stringify(d);
+        } catch {
+          return String(d);
+        }
+      })();
+      const marker = i === failingIdx ? " <-- FAIL" : "";
+      return `  [${i}] expected=${exp}  received=${got}${marker}`;
+    });
+    return `auth-boot-retry sequence invalid (${reason})\n${rows.join("\n")}`;
+  };
+
   const seen = new Set<number>();
-  details.forEach((d, i) => {
-    assertRetryPayload(d, i + 1); // also checks version + shape
+  for (let i = 0; i < details.length; i++) {
+    const d = details[i];
+    try {
+      assertRetryPayload(d, i + 1);
+    } catch (e) {
+      throw new Error(renderDiff(i, (e as Error).message));
+    }
     const attempt = (d as AuthBootRetryDetail).attempt;
     if (seen.has(attempt)) {
-      throw new Error(
-        `auth-boot-retry duplicate attempt at index ${i}: attempt=${attempt} already seen`,
-      );
+      throw new Error(renderDiff(i, `duplicate attempt=${attempt} already seen`));
     }
     seen.add(attempt);
-  });
+  }
 }
