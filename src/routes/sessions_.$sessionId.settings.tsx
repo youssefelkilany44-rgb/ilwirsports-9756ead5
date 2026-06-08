@@ -10,6 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
