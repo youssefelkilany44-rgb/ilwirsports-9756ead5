@@ -235,8 +235,22 @@ function PlayPage() {
   const fetchStats = useServerFn(getPlayPageStats);
   const stats = useQuery({
     queryKey: ["play-stats"],
-    queryFn: () => fetchStats(),
+    // Wrap so any unexpected throw resolves to null instead of bubbling
+    // to React's error boundary and blanking /play.
+    queryFn: async () => {
+      try {
+        return await fetchStats();
+      } catch (e) {
+        console.warn("[play-stats] fetch failed, falling back to null", e);
+        return null;
+      }
+    },
     staleTime: 60_000,
+    // Silent retry: 2 background retries with exponential backoff,
+    // no error surfaced to the user.
+    retry: 2,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    refetchOnWindowFocus: false,
   });
 
   // Install button logic
