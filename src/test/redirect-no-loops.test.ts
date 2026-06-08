@@ -14,9 +14,10 @@ import { resolveNextStep } from "@/lib/next-step";
 const AUTH_SURFACES = ["/login", "/auth/callback", "/auth", "/admin/login"];
 
 function nextFor(redirect: string | null, onboardingComplete: boolean) {
-  // Mirror what /login, /auth/callback, and /onboarding completion do:
-  // first normalize via the shared allowlist, then resolve.
-  const safe = redirect ? safeRedirectOr(redirect, "/") : null;
+  // Mirror the real call sites: /login + /onboarding `validateSearch`
+  // and /auth/callback's `safeRedirectOr` both DROP unsafe values to
+  // null before invoking the resolver. The resolver never sees raw junk.
+  const safe = redirect && isSafeInternalPath(redirect) ? redirect : null;
   return resolveNextStep({ redirect: safe, onboardingComplete });
 }
 
