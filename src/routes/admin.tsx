@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
