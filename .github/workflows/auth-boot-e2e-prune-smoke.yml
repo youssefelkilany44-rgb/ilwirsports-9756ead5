@@ -38,3 +38,41 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run pruning smoke test
         run: node scripts/test-prune-thresholds.mjs
+
+      # Upload the fabricated tree as evidence. The artifact uploader is
+      # known to flake on transient GH storage 5xx; retry up to 3 times.
+      - name: Upload smoke evidence (with retry)
+        if: always()
+        run: |
+          set -e
+          mkdir -p smoke-evidence
+          cp -r /tmp/prune-smoke smoke-evidence/ 2>/dev/null || true
+        shell: bash
+      - name: Upload artifact (attempt 1)
+        id: up1
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: prune-smoke-evidence
+          path: smoke-evidence/**
+          if-no-files-found: ignore
+          retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
+      - name: Upload artifact (attempt 2)
+        id: up2
+        if: always() && steps.up1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: prune-smoke-evidence
+          path: smoke-evidence/**
+          if-no-files-found: ignore
+          retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
+      - name: Upload artifact (attempt 3 — final)
+        if: always() && steps.up1.outcome == 'failure' && steps.up2.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prune-smoke-evidence
+          path: smoke-evidence/**
+          if-no-files-found: ignore
+          retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
