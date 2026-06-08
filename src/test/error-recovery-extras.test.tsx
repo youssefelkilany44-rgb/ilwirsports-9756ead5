@@ -27,6 +27,10 @@ beforeEach(() => {
   rpcMock.mockClear();
 });
 
+afterEach(() => {
+  cleanup();
+});
+
 // Mirror of router.tsx's DefaultErrorComponent — same branded UI + report path.
 function DefaultErrorComponentLike({
   reset,
