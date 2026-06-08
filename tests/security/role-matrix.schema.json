@@ -2,9 +2,10 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SECDEF Role Matrix",
   "type": "object",
-  "required": ["roles", "functions", "errorMappings"],
+  "required": ["version", "roles", "functions", "errorMappings"],
   "additionalProperties": true,
   "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
     "description": { "type": "string" },
     "roles": {
       "type": "object",

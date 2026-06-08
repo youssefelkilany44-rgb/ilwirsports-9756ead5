@@ -16,6 +16,10 @@ on:
         description: "Why are you rerunning the audit? (shown in summary)"
         required: false
         default: "manual rerun"
+      retention_days:
+        description: "Artifact retention window in days (1–90)"
+        required: false
+        default: "30"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -52,20 +56,61 @@ jobs:
           node scripts/audit-secdef-reachability.mjs > /tmp/secdef-base.txt 2>&1 || true
           git checkout ${{ github.sha }} -- scripts/audit-secdef-reachability.mjs || true
       - name: Reachability snapshot (head)
+        id: reach-head
         run: node scripts/audit-secdef-reachability.mjs | tee /tmp/secdef-head.txt
       - name: SECDEF grants regression
+        id: grants
         run: psql -v ON_ERROR_STOP=1 -f tests/security/security-definer-grants.sql | tee /tmp/secdef-grants.txt
       - name: Storage policies regression
+        id: storage-pol
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-policies.sql | tee /tmp/storage-policies.txt
       - name: Storage edge-case regression
+        id: storage-edge
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql | tee /tmp/storage-edge.txt
       - name: Mapped-error vitest
+        id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
-      - name: Build PR summary
+
+      - name: Compute matrix version + fingerprint
         if: always()
+        id: matrix
         run: |
+          MATRIX=tests/security/role-matrix.json
+          VERSION=$(node -e "const m=require('./'+process.env.MATRIX);console.log(m.version||'unversioned')" )
+          SHA=$(sha256sum "$MATRIX" | cut -c1-12)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "fingerprint=$SHA" >> "$GITHUB_OUTPUT"
+          echo "→ role-matrix version=$VERSION fingerprint=$SHA"
+        env:
+          MATRIX: tests/security/role-matrix.json
+
+      - name: Status table (job summary)
+        if: always()
+        env:
+          REACH_STATUS: ${{ steps.reach-head.outcome || 'unknown' }}
+          GRANTS_STATUS: ${{ steps.grants.outcome || 'unknown' }}
+          STORAGE_STATUS: ${{ steps.storage-pol.outcome || 'unknown' }}
+          STORAGE_EDGE_STATUS: ${{ steps.storage-edge.outcome || 'unknown' }}
+          MAPPED_STATUS: ${{ steps.mapped.outcome || 'unknown' }}
+        run: |
+          ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
+          RUN="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}"
+          ART_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts"
           {
             echo "## SECDEF Reachability & RLS Audit"
+            echo ""
+            echo "**Commit:** \`${{ github.sha }}\` · **Attempt:** \`${{ github.run_attempt }}\` · **Role-matrix:** v${{ steps.matrix.outputs.version }} (\`${{ steps.matrix.outputs.fingerprint }}\`)"
+            echo ""
+            echo "| Check | Status | Output file (in \`$ART\`) |"
+            echo "|---|---|---|"
+            echo "| Reachability (head) | ${REACH_STATUS} | \`secdef-head.txt\` |"
+            echo "| Reachability (base) | n/a | \`secdef-base.txt\` |"
+            echo "| SECDEF grants | ${GRANTS_STATUS} | \`secdef-grants.txt\` |"
+            echo "| Storage policies | ${STORAGE_STATUS} | \`storage-policies.txt\` |"
+            echo "| Storage edge cases | ${STORAGE_EDGE_STATUS} | \`storage-edge.txt\` |"
+            echo "| Mapped-error tests | ${MAPPED_STATUS} | \`secdef-mapped-errors.txt\` |"
+            echo ""
+            echo "**Artifact:** [\`$ART\`]($ART_URL) · [Open run]($RUN)"
             echo ""
             echo "### Reachability (head)"
             echo '```'; cat /tmp/secdef-head.txt; echo '```'
@@ -75,29 +120,28 @@ jobs:
               diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true
               echo '```'
             fi
-            echo "### Grants regression"
-            echo '```'; tail -n 20 /tmp/secdef-grants.txt; echo '```'
-            echo "### Storage policies"
-            echo '```'; tail -n 20 /tmp/storage-policies.txt; echo '```'
-            echo "### Storage edge cases"
-            echo '```'; tail -n 20 /tmp/storage-edge.txt; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload audit artifacts
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          # Unique per run + attempt so historical artifacts never collide
-          # and can be downloaded for any past failure.
-          name: secdef-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          # Name keyed on SHA + attempt: reruns for the same commit produce
+          # `secdef-audit-<sha>-1`, `-2`, ... so artifacts are clearly
+          # distinguished without overwriting historical runs.
+          name: secdef-audit-${{ github.sha }}-${{ github.run_attempt }}
           path: /tmp/secdef-*.txt
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
       - name: Upsert SECDEF audit PR comment
         if: always() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         env:
           JOB_STATUS: ${{ job.status }}
+          MATRIX_VERSION: ${{ steps.matrix.outputs.version }}
+          MATRIX_FINGERPRINT: ${{ steps.matrix.outputs.fingerprint }}
+          RETENTION_DAYS: ${{ github.event.inputs.retention_days || '30' }}
         with:
           script: |
             const fs = require('fs');
@@ -107,10 +151,15 @@ jobs:
             const status = (process.env.JOB_STATUS || 'unknown').toLowerCase();
             const icon = status === 'success' ? '✅' : '❌';
             const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}/attempts/${process.env.GITHUB_RUN_ATTEMPT}`;
-            const artifactName = `secdef-audit-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+            // SHA + attempt keying: reruns for the same commit produce
+            // `secdef-audit-<sha>-1`, `-2`, … so the comment is always
+            // unambiguous about which attempt produced it.
+            const artifactName = `secdef-audit-${context.sha}-${process.env.GITHUB_RUN_ATTEMPT}`;
             const artifactsUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}#artifacts`;
-            // Stable HTML marker — find/update guarantees a single comment.
-            const MARKER = '<!-- secdef-audit-comment:v1 -->';
+            // Per-commit sticky marker: one comment per SHA so historical
+            // commits' audit comments are preserved, while reruns of the
+            // current SHA always update the same comment.
+            const MARKER = `<!-- secdef-audit-comment:v2 sha=${context.sha} -->`;
             const FILES = [
               ['Reachability (head)', 'secdef-head.txt'],
               ['Reachability (base)', 'secdef-base.txt'],
@@ -127,7 +176,9 @@ jobs:
               MARKER,
               `## ${icon} SECDEF Audit — ${status}`,
               '',
-              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl}) (30-day retention)`,
+              `**Commit:** \`${context.sha.slice(0,7)}\` · **Attempt:** \`${process.env.GITHUB_RUN_ATTEMPT}\` · **Role-matrix:** v${process.env.MATRIX_VERSION} (\`${process.env.MATRIX_FINGERPRINT}\`) · **Retention:** ${process.env.RETENTION_DAYS}d`,
+              '',
+              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl})`,
               '',
               '### Artifact files',
               fileLinks,
