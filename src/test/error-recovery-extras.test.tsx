@@ -52,7 +52,7 @@ function DefaultErrorComponentLike({
 }
 
 class LastResortBoundary extends Component<
-  { children: ReactNode; reportSpy: (e: Error) => void; onReset?: () => void },
+  { children?: ReactNode; reportSpy: (e: Error) => void; onReset?: () => void },
   { error: Error | null }
 > {
   state = { error: null as Error | null };
@@ -74,7 +74,7 @@ class LastResortBoundary extends Component<
 
 // Simulates a root errorComponent that itself throws — defaultErrorComponent
 // must take over.
-function FailingRootErrorComponent(): JSX.Element {
+function FailingRootErrorComponent() {
   throw new Error("root errorComponent itself crashed");
 }
 
