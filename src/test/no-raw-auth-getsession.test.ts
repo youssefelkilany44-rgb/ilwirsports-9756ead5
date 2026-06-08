@@ -46,10 +46,9 @@ describe("raw supabase.auth.get* call sites", () => {
 
     // Snapshot the audit count. Lower this number as PR2 batches land.
     // The hard target is 0 — at which point this test flips to `toBe(0)`.
-    // History: 92 (audit baseline) → 77 (after Sprint 4.1 batch 1: 23 settings
-    // beforeLoad guards migrated to requireAuthClient(), plus u.$handle,
-    // admin.reset-password, settings.sports useCurrentUserId).
-    const AUDIT_BASELINE = 77;
+    // History: 92 → 77 (sprint batch 1) → 63 (batch 2: 8 render-context useEffect
+    // → setUserId patterns migrated to useUserId(), plus clubs.new beforeLoad).
+    const AUDIT_BASELINE = 63;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });
