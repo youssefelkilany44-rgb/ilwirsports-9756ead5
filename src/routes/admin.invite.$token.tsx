@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { authBoot } from "@/lib/auth-boot";
 import { acceptAdminInvite } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 import { Shield } from "lucide-react";
