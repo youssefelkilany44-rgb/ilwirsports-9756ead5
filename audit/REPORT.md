@@ -15,6 +15,12 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 5** | Lock down SECURITY DEFINER functions (~70 fns across 3 buckets) | ✅ shipped |
 | **PR 6** | Re-audit + storage RLS mirror + friendly error mapping | ✅ shipped |
 | **PR 7** | CI audit workflow + role-matrix E2E + storage edge cases + error-mapping docs | ✅ shipped |
+| **PR 8** | Required status check + artifacts + local pre-push command | ✅ shipped |
+
+### PR 8 result (this batch)
+- **Required status check**: [`docs/security/secdef-required-check.md`](../docs/security/secdef-required-check.md) documents the one-time branch-protection setup (UI + `gh` CLI) so the `secdef-audit` job is required for merge on `main`.
+- **Artifacts**: `.github/workflows/secdef-audit.yml` already uploads `secdef-audit` (reachability head/base, grants, storage-policies, storage-edge) with 14-day retention — downloadable from every PR's Checks tab. PR summary also renders the reachability diff and regression tails inline.
+- **Local command**: `npm run audit:secdef` → `scripts/audit-secdef-local.sh` runs reachability + SECDEF grants + storage RLS + storage edge cases + the mapped-error vitest, writes reports to `/tmp/secdef-local/`.
 
 ### PR 7 result (this batch)
 - **CI workflow**: `.github/workflows/secdef-audit.yml` runs `audit-secdef-reachability.mjs`, `security-definer-grants.sql`, `storage-policies.sql`, and the new `storage-edge-cases.sql` on every PR; posts a reachability diff vs `base` and tail-of-output for each regression suite into `$GITHUB_STEP_SUMMARY` and uploads the full logs as `secdef-audit` artifact.
