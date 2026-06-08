@@ -1019,16 +1019,14 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.src = src;
   });
 }
-export function brandedLinkLabel(url: string, title: string): string {
+export function brandedLinkLabel(url: string, _title?: string): string {
   try {
-    new URL(url);
-    const slug =
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 28) || "session";
-    return `ilwir.app/${slug}`;
+    const u = new URL(url);
+    // Show the real, shareable link exactly as users will type/paste it —
+    // host + path (no protocol, no query/hash), e.g. "ilwirsports.app/join/padel-doubles".
+    const host = u.host.replace(/^www\./, "");
+    const path = u.pathname.replace(/\/+$/, "");
+    return `${host}${path}`;
   } catch {
     return url;
   }
