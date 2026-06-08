@@ -33,6 +33,11 @@ on:
         description: "Slow-network screenshot maxDiffPixelRatio"
         required: false
         default: "0.02"
+      baseline_dry_run:
+        description: "Run baseline regeneration in --dry-run mode and fail if any baseline files would change"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: auth-boot-e2e-${{ github.ref }}
