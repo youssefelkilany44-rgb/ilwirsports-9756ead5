@@ -30,6 +30,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: () => {
+      channelsCreated++;
       const ch: any = {
         on: (_evt: string, _cfg: any, cb: () => void) => {
           pgChangeCb = cb;
