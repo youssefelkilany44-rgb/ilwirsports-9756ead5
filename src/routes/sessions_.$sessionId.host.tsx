@@ -47,9 +47,9 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
+    const uid = getClientUserId();
+    if (!uid) throw redirect({ to: "/login" });
     const { data: session, error } = await supabase
       .from("sessions")
       .select("host_id")
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/host")({
     if (error || !session) {
       return { hostAccessError: "This session could not be found or is no longer available." };
     }
-    if (session.host_id !== data.session.user.id) {
+    if (session.host_id !== uid) {
       return { hostAccessError: "Only the session host can open Host Operations." };
     }
     return { hostAccessError: null };
