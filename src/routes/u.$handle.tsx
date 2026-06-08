@@ -177,24 +177,15 @@ function ErrorView({ error }: { error: Error }) {
 
 function PublicProfilePage() {
   const { handle, userId, displayName } = Route.useLoaderData();
-  const [authed, setAuthed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
-      if (!cancelled) setAuthed(!!data.session);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setAuthed(!!s));
-    return () => {
-      cancelled = true;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
+  const { user, isReady } = useAuthReady();
+  const authed = isReady && !!user;
 
   if (!authed) {
     return <PublicShell name={displayName ?? handle} handle={handle} />;
   }
   return <AuthedProfile handle={handle} userId={userId} fallbackName={displayName ?? handle} />;
 }
+
 
 function PublicShell({ name, handle }: { name: string; handle: string }) {
   return (

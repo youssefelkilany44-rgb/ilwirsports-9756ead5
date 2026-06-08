@@ -215,12 +215,10 @@ function GhostButton({
 /* ============================== Auth helper ============================== */
 
 function useCurrentUserId() {
-  const { data } = useQuery({
-    queryKey: ["auth", "uid"],
-    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
-    staleTime: 5 * 60_000 });
-  return data ?? null;
+  // Centralized — see src/hooks/use-user-id.ts. Avoids racing auth-boot.
+  return useUserId() ?? null;
 }
+
 
 function useSaveState() {
   const [state, setState] = React.useState<SaveState>("idle");
