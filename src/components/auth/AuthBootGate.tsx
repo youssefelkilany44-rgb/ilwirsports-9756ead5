@@ -18,17 +18,70 @@ type Props = {
   label?: string;
 };
 
+/**
+ * E2E failure-injection seam.
+ *
+ * Tests can flip authBoot into a failed state two ways:
+ *   1. URL param  → `?e2e_auth_boot=fail`
+ *   2. Window flag → `window.__ilwirAuthBootFail = true`
+ *
+ * After the user clicks "Try again" the seam is consumed (cleared) so the
+ * retry can complete and render the real protected UI. Production code
+ * paths are untouched — the check is a cheap string compare gated to
+ * `typeof window`.
+ */
+function readFailureSeam(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if ((window as any).__ilwirAuthBootFail === true) return true;
+    const params = new URLSearchParams(window.location.search);
+    return params.get("e2e_auth_boot") === "fail";
+  } catch {
+    return false;
+  }
+}
+
+function clearFailureSeam() {
+  if (typeof window === "undefined") return;
+  try {
+    (window as any).__ilwirAuthBootFail = false;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("e2e_auth_boot")) {
+      url.searchParams.delete("e2e_auth_boot");
+      window.history.replaceState(null, "", url.toString());
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 export function AuthBootGate({ children, label }: Props) {
   const [state, setState] = useState<AuthBootState>(() => authBoot.getState());
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const unsub = authBoot.subscribe(setState);
+    if (readFailureSeam()) {
+      setError("Simulated authBoot failure (e2e)");
+      return unsub;
+    }
+    let cancelled = false;
     authBoot.ready().catch((err) => {
+      if (cancelled) return;
       setError(err instanceof Error ? err.message : "Failed to initialize session");
     });
-    return unsub;
-  }, []);
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [attempt]);
+
+  const retry = () => {
+    clearFailureSeam();
+    setError(null);
+    setAttempt((n) => n + 1);
+  };
 
   if (error) {
     return (
@@ -41,10 +94,13 @@ export function AuthBootGate({ children, label }: Props) {
           <h1 className="font-display text-xl font-semibold text-pearl">
             We couldn't restore your session
           </h1>
-          <p className="text-sm text-mist">{error}</p>
+          <p className="text-sm text-mist" data-testid="auth-boot-error-message">
+            {error}
+          </p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={retry}
+            data-testid="auth-boot-retry"
             className="inline-flex items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.25em] text-primary-foreground shadow-emerald-soft"
           >
             Try again
@@ -64,3 +120,4 @@ export function AuthBootGate({ children, label }: Props) {
 
   return <>{children}</>;
 }
+
