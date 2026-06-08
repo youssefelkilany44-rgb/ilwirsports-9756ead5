@@ -35,7 +35,8 @@ function fmtTime(iso: string) {
 }
 
 export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
-  const [meId, setMeId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const meId = uidMaybe ?? null;
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,19 +48,18 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
 
   // Bootstrap: ensure thread + load messages
   useEffect(() => {
+    if (uidMaybe === undefined) return; // auth still hydrating
     let cancel = false;
     (async () => {
       setLoading(true);
       setError(null);
-      const { data: u } = await supabase.auth.getUser();
-      const uid = u.user?.id ?? null;
+      const uid = meId;
       if (!uid) {
         setError("Please sign in to contact support.");
         setLoading(false);
         return;
       }
-      if (cancel) return;
-      setMeId(uid);
+
 
       let tid = threadIdProp ?? null;
       let t: Thread | null = null;
