@@ -17,6 +17,13 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 7** | CI audit workflow + role-matrix E2E + storage edge cases + error-mapping docs | ✅ shipped |
 | **PR 8** | Required status check + artifacts + local pre-push command | ✅ shipped |
 | **PR 9** | PR-comment-on-failure + required-check sync + unique artifacts + role-matrix config | ✅ shipped |
+| **PR 10** | Sticky PR comment + workflow_dispatch rerun + schema-validated role matrix + stable artifact links | ✅ shipped |
+
+### PR 10 result (this batch)
+- **Sticky comment**: hidden HTML marker `<!-- secdef-audit-comment:v1 -->` is the lookup key — the `Upsert SECDEF audit PR comment` step now runs on `always() && pull_request` (success or failure) and updates the same comment on every rerun. Comment id is logged via `core.info` for traceability.
+- **Manual rerun**: workflow now exposes `workflow_dispatch.inputs.reason` so you can trigger a fresh audit from the Actions tab; the reason is echoed into `$GITHUB_STEP_SUMMARY` and fresh `secdef-audit-${run_id}-${run_attempt}` artifacts are produced.
+- **Role-matrix validation**: `tests/security/role-matrix.schema.json` (JSON Schema draft-07) + `scripts/validate-role-matrix.mjs` (uses ajv, also enforces cross-field rules: every `callableBy` role exists, no duplicate `raw` strings). Runs as the first audit step so misconfigured roles or mappings fail fast with line-pointing errors instead of cryptic CI failures. Locally: `node scripts/validate-role-matrix.mjs`.
+- **Stable artifact links**: PR comment now lists each output file with the exact artifact name (`secdef-head.txt`, `secdef-base.txt`, `secdef-grants.txt`, `storage-policies.txt`, `storage-edge.txt`, `secdef-mapped-errors.txt`) and a direct link to the run's `#artifacts` anchor. New `Mapped-error vitest` step writes `secdef-mapped-errors.txt` so the test result is co-located with the SQL outputs.
 
 ### PR 9 result (this batch)
 - **PR failure comment**: `secdef-audit.yml` now uses `actions/github-script` to upsert (create-or-update) a single `## ❌ SECDEF Audit failed` comment on the PR with collapsible tails of every regression, the reachability diff, run link, and direct artifact link.
