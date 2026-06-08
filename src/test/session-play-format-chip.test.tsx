@@ -10,7 +10,16 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
 import React from "react";
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useRouter: () => ({
+    preloadRoute: vi.fn().mockResolvedValue(undefined),
+    navigate: vi.fn(),
+    invalidate: vi.fn(),
+  }),
+  Link: ({ children, to, ...rest }: any) =>
+    React.createElement("a", { href: typeof to === "string" ? to : "#", ...rest }, children),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/sessions.functions", () => ({
   joinSession: vi.fn(async () => ({ status: "joined" })),

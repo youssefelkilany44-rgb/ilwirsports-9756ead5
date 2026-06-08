@@ -15,6 +15,8 @@ import React from "react";
 let nextCount = 0;
 let pgChangeCb: (() => void) | null = null;
 let subscribeCb: ((status: string) => void) | null = null;
+let removedChannels = 0;
+let channelsCreated = 0;
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
@@ -28,6 +30,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: () => {
+      channelsCreated++;
       const ch: any = {
         on: (_evt: string, _cfg: any, cb: () => void) => {
           pgChangeCb = cb;
@@ -42,7 +45,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return ch;
     },
-    removeChannel: () => {},
+    removeChannel: (_ch: any) => { removedChannels++; },
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -85,6 +88,8 @@ afterEach(() => {
   pgChangeCb = null;
   subscribeCb = null;
   nextCount = 0;
+  removedChannels = 0;
+  channelsCreated = 0;
 });
 
 const flush = async () => {
@@ -150,5 +155,38 @@ describe("PremiumSessionCard › realtime capacity", () => {
       await Promise.resolve();
     });
     expectCount(6, 8);
+  });
+
+  it("removes its realtime channel on unmount (no leaked subscriptions)", async () => {
+    nextCount = 2;
+    const { unmount } = render(<PremiumSessionCard s={base} />);
+    await flush();
+    expect(channelsCreated).toBeGreaterThan(0);
+    const before = removedChannels;
+    unmount();
+    // The card must release every channel it opened — leaking subscriptions
+    // accumulates listeners and produces "stale capacity" bugs after navigation.
+    expect(removedChannels).toBe(channelsCreated);
+    expect(removedChannels).toBeGreaterThan(before);
+  });
+
+  it("does not leak channels across CHANNEL_ERROR recovery cycles", async () => {
+    nextCount = 3;
+    const { unmount } = render(<PremiumSessionCard s={base} />);
+    await flush();
+
+    // Two error→recovery cycles must not accumulate orphan channels beyond
+    // what was created. The component is allowed to swap channels but must
+    // remove each one it abandons.
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        subscribeCb && subscribeCb("CHANNEL_ERROR");
+        await Promise.resolve();
+        subscribeCb && subscribeCb("SUBSCRIBED");
+        await Promise.resolve();
+      });
+    }
+    unmount();
+    expect(removedChannels).toBe(channelsCreated);
   });
 });
