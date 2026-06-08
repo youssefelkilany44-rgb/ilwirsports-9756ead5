@@ -26,13 +26,31 @@ export type NextStepContext = {
 
 export function resolveNextStep(ctx: NextStepContext): string {
   const redirect = ctx.redirect?.trim();
-  if (redirect && isSafeInternalPath(redirect)) return redirect;
+  const safeRedirect =
+    redirect && isSafeInternalPath(redirect) ? redirect : null;
+
+  // Loop guards: never honor a redirect that points back at a step the
+  // user has just cleared, or at an auth surface they came from.
+  const AUTH_SURFACES = ["/login", "/auth", "/auth/callback", "/admin/login"];
+  const isAuthSurface = (p: string) =>
+    AUTH_SURFACES.some((s) => p === s || p.startsWith(`${s}?`) || p.startsWith(`${s}#`));
+  const isOnboarding = (p: string) =>
+    p === "/onboarding" || p.startsWith("/onboarding?") || p.startsWith("/onboarding#");
+
+  if (
+    safeRedirect &&
+    !isAuthSurface(safeRedirect) &&
+    !(ctx.onboardingComplete === true && isOnboarding(safeRedirect))
+  ) {
+    return safeRedirect;
+  }
 
   if (ctx.pendingInviteToken) {
     return `/admin/invite/${encodeURIComponent(ctx.pendingInviteToken)}`;
   }
 
   if (ctx.onboardingComplete === false) return "/onboarding";
+
 
   if (ctx.isStaff) return "/admin";
 
