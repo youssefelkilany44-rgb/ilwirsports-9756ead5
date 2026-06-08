@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getDuitnowQrUrl, getDuitnowQrUploadUrl } from "@/lib/admin.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -92,6 +92,218 @@ function AdminQrPage() {
       >
         Refresh preview
       </Button>
+
+      <JerseyQrSection />
+    </div>
+  );
+}
+
+type EcLevel = "L" | "M" | "Q" | "H";
+type QrSize = 256 | 512 | 1024;
+const JERSEY_URL = "https://ilwirsports.app/play";
+
+function JerseyQrSection() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [ecLevel, setEcLevel] = useState<EcLevel>("H");
+  const [fgColor, setFgColor] = useState("#000000");
+  const [bgColor, setBgColor] = useState("#FFFFFF");
+  const [size, setSize] = useState<QrSize>(512);
+
+  useEffect(() => {
+    import("qrcode").then((QRCode) => {
+      if (!canvasRef.current) return;
+      QRCode.toCanvas(canvasRef.current, JERSEY_URL, {
+        errorCorrectionLevel: ecLevel,
+        width: 200,
+        margin: 2,
+        color: { dark: fgColor, light: bgColor },
+      }).catch(() => {});
+    });
+  }, [ecLevel, fgColor, bgColor]);
+
+  const downloadPng = () => {
+    const off = document.createElement("canvas");
+    off.width = size;
+    off.height = size;
+    import("qrcode").then((QRCode) => {
+      QRCode.toCanvas(off, JERSEY_URL, {
+        errorCorrectionLevel: ecLevel,
+        width: size,
+        margin: 2,
+        color: { dark: fgColor, light: bgColor },
+      }).then(() => {
+        off.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `ilwir-jersey-qr-${size}px.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, "image/png");
+      });
+    });
+  };
+
+  const downloadSvg = () => {
+    import("qrcode").then((QRCode) => {
+      QRCode.toString(JERSEY_URL, {
+        errorCorrectionLevel: ecLevel,
+        type: "svg",
+        margin: 2,
+        color: { dark: fgColor, light: bgColor },
+      }).then((svgStr) => {
+        const blob = new Blob([svgStr], { type: "image/svg+xml" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ilwir-jersey-qr.svg";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+    });
+  };
+
+  return (
+    <div className="mt-6 rounded-2xl border border-border bg-card p-4 space-y-4">
+      <div>
+        <h2 className="font-display text-xl font-bold text-pearl">Jersey QR Code</h2>
+        <p className="mt-1 text-sm text-mist">
+          Print-ready QR code for the back of the kit. URL is locked to ilwirsports.app/play.
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">URL</label>
+        <input
+          type="text"
+          value={JERSEY_URL}
+          disabled
+          className="w-full rounded-lg border border-border bg-background/40 px-3 py-2 text-sm text-pearl/80"
+        />
+      </div>
+
+      <div>
+        <span className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">
+          Error Correction Level
+        </span>
+        <div className="flex gap-4">
+          {(["L", "M", "Q", "H"] as EcLevel[]).map((l) => (
+            <label key={l} className="flex items-center gap-1.5 text-sm text-pearl">
+              <input
+                type="radio"
+                name="ecLevel"
+                value={l}
+                checked={ecLevel === l}
+                onChange={() => setEcLevel(l)}
+              />
+              {l}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-mist">Level H required for sublimation jersey printing</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+            Foreground
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="color"
+              value={fgColor}
+              onChange={(e) => setFgColor(e.target.value)}
+              className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
+            />
+            <input
+              type="text"
+              value={fgColor}
+              onChange={(e) => setFgColor(e.target.value)}
+              className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="block text-xs uppercase tracking-[0.18em] text-mist mb-1">
+            Background
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="color"
+              value={bgColor}
+              onChange={(e) => setBgColor(e.target.value)}
+              className="h-9 w-12 cursor-pointer rounded border border-border bg-transparent"
+            />
+            <input
+              type="text"
+              value={bgColor}
+              onChange={(e) => setBgColor(e.target.value)}
+              className="flex-1 rounded-lg border border-border bg-background/40 px-2 text-sm text-pearl"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <span className="block text-xs uppercase tracking-[0.18em] text-mist mb-2">Size</span>
+        <div className="flex gap-4">
+          {([256, 512, 1024] as QrSize[]).map((s) => (
+            <label key={s} className="flex items-center gap-1.5 text-sm text-pearl">
+              <input
+                type="radio"
+                name="qrSize"
+                value={s}
+                checked={size === s}
+                onChange={() => setSize(s)}
+              />
+              {s}px
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-background/30 p-3">
+        <canvas
+          ref={canvasRef}
+          width={200}
+          height={200}
+          style={{
+            borderRadius: 8,
+            border: "1px solid rgba(255,255,255,0.15)",
+            background: "#fff",
+            display: "block",
+            margin: "0 auto",
+          }}
+        />
+      </div>
+
+      <div className="rounded-lg border border-border/60 bg-background/20 p-2.5">
+        <p className="text-[11px] leading-relaxed text-mist">
+          Placement: Lower back center · Size: 2.5cm × 2.5cm · Method: Sublimation print only ·
+          Error correction: H (recommended) · Quiet zone: 4 modules minimum
+        </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Button id="download-png-btn" onClick={downloadPng}>
+          Download PNG
+        </Button>
+        <Button id="download-svg-btn" variant="outline" onClick={downloadSvg}>
+          Download SVG
+        </Button>
+        <Button
+          id="test-link-btn"
+          variant="outline"
+          onClick={() => window.open(JERSEY_URL, "_blank")}
+        >
+          Test Link
+        </Button>
+      </div>
     </div>
   );
 }
