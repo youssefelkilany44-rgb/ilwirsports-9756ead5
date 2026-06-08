@@ -108,7 +108,7 @@ type SessionLite = {
   /** Short signed invite code for non-public sessions. */
   inviteCode?: string | null;
   sports?: { name?: string | null } | null;
-  host?: { display_name?: string | null } | null;
+  host?: { display_name?: string | null; username?: string | null } | null;
   skill_level?: string | null;
   min_skill?: string | null;
   tags?: string[] | null;
