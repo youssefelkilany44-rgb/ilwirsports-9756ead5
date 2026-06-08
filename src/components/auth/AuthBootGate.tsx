@@ -80,7 +80,23 @@ export function AuthBootGate({ children, label }: Props) {
   const retry = () => {
     clearFailureSeam();
     setError(null);
-    setAttempt((n) => n + 1);
+    setAttempt((n) => {
+      const next = n + 1;
+      // Telemetry hook: emit the retry attempt so log/telemetry listeners
+      // (and E2E) can observe recovery activity without coupling to React internals.
+      if (typeof window !== "undefined") {
+        try {
+          window.dispatchEvent(
+            new CustomEvent("ilwir:auth-boot-retry", { detail: { attempt: next } }),
+          );
+          (window as any).__ilwirAuthBootRetries =
+            ((window as any).__ilwirAuthBootRetries ?? 0) + 1;
+        } catch {
+          /* ignore */
+        }
+      }
+      return next;
+    });
   };
 
   if (error) {
