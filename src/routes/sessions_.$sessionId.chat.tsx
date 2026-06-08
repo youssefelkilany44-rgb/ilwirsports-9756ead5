@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
 import { RecorderButton } from "@/components/chat/RecorderButton";
@@ -41,9 +42,7 @@ import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Session Chat — ILWIR" }] }),
   component: ChatPage,

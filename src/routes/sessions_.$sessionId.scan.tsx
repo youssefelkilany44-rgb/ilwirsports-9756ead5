@@ -16,6 +16,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   scanAttendance,
   lookupParticipantForScan,
@@ -24,9 +25,7 @@ import { XpCelebration } from "@/components/sessions/XpCelebration";
 
 export const Route = createFileRoute("/sessions_/$sessionId/scan")({
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Attendance Scanner — ILWIR" }] }),
   component: ScannerPage,

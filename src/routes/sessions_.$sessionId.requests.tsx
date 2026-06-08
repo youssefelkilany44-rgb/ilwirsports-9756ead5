@@ -2,13 +2,12 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { ArrowLeft, ShieldQuestion } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 
 export const Route = createFileRoute("/sessions_/$sessionId/requests")({
   beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Join Requests Console — ILWIR" }] }),
   component: RequestsConsole,

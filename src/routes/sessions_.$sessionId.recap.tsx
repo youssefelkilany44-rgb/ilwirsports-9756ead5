@@ -16,6 +16,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { getSessionDetail } from "@/lib/sessions.functions";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -76,9 +77,7 @@ export const Route = createFileRoute("/sessions_/$sessionId/recap")({
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
     }
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
+    await requireAuthClient();
   },
   head: () => ({ meta: [{ title: "Session Recap — ILWIR" }] }),
   component: RecapPage,
