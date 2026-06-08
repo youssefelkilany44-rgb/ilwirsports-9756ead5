@@ -507,6 +507,7 @@ function OnboardingPage() {
         duration_ms: 0 });
     }
 
+    const { data: u } = await supabase.auth.getUser();
     const userId = getClientUserId();
     if (!userId) {
       completing.current = false;

@@ -120,7 +120,7 @@ function AdminFeaturesPage() {
     if (!draft) return;
     const f = draft[k];
     setSavingKey(k);
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const { error } = await supabase.from("feature_flags").upsert({
       key: k,
       enabled: f.enabled,
@@ -140,7 +140,7 @@ function AdminFeaturesPage() {
   async function quickToggle(k: FeatureKey, enabled: boolean) {
     update(k, { enabled });
     setSavingKey(k);
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const { error } = await supabase
       .from("feature_flags")
       .upsert({
@@ -158,7 +158,7 @@ function AdminFeaturesPage() {
 
   async function bulkSet(enabled: boolean) {
     if (!draft) return;
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const rows = FEATURE_KEYS.map((k) => ({
       key: k,
       enabled,

@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { formatSessionRange } from "@/lib/format-datetime";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { useEffect, useMemo, useState } from "react";
+import { useUserId } from "@/hooks/use-user-id";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,

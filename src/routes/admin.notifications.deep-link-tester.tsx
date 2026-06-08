@@ -47,7 +47,7 @@ function DeepLinkTester() {
       const { data } = await supabase
         .from("fcm_tokens")
         .select("token,last_seen_at")
-        .eq("user_id", u.user.id)
+        .eq("user_id", __uid)
         .order("last_seen_at", { ascending: false })
         .limit(1)
         .maybeSingle();
