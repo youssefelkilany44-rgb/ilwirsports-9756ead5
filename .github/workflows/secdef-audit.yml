@@ -279,6 +279,8 @@ jobs:
           REPORT_SHA256: ${{ steps.report-check.outputs.sha256 }}
           REPORT_BYTES: ${{ steps.report-check.outputs.bytes }}
           ARTIFACT_MANIFEST_URL: ${{ steps.upload.outputs.artifact-url }}
+          MANIFEST_JSON_URL: ${{ steps.manifest-upload.outputs.artifact-url }}
+          REPORT_EXCERPT_SHA256: ${{ steps.report-check.outputs.excerpt_sha256 }}
         with:
           script: |
             const fs = require('fs');
