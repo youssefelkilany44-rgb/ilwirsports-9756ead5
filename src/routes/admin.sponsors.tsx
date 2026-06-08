@@ -1214,6 +1214,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               }}
               className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
             />
+            {(() => {
+              const trimmed = scriptDraft.trim();
+              const invalid = adEnabled && (!trimmed || !/^[A-Za-z0-9_-]{4,}$/.test(trimmed));
+              if (!invalid) return null;
+              return (
+                <p
+                  role="alert"
+                  data-testid="ad-script-id-warning"
+                  className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+                >
+                  ⚠️ Ad slot is enabled but the script ID is{" "}
+                  {trimmed ? "invalid" : "missing"}. The Adsterra slot will
+                  stay hidden on /play until a valid ID is saved — the public
+                  page will not break.
+                </p>
+              );
+            })()}
           </div>
         )}
 

@@ -17,25 +17,12 @@ import {
   getPlayPageConfig,
   type PlayPageSponsor,
 } from "@/lib/play-page.functions";
+import {
+  parsePlayPageConfig,
+  computeAdInsertIndex,
+  filterAndSortPlaySponsors,
+} from "@/lib/play-page-helpers";
 
-type ParsedConfig = {
-  adEnabled: boolean;
-  adScriptId: string | null;
-  adPosition: number; // 1-based slot index, clamped 1..max+1
-};
-
-function parseConfig(raw: Record<string, any> | undefined): ParsedConfig {
-  const r = raw ?? {};
-  const enabled = r.ad_enabled === true || r.ad_enabled === "true";
-  const scriptIdRaw = r.ad_script_id;
-  const scriptId =
-    typeof scriptIdRaw === "string" && scriptIdRaw.trim().length > 0
-      ? scriptIdRaw.trim()
-      : null;
-  const posRaw = Number(r.ad_position);
-  const position = Number.isFinite(posRaw) && posRaw >= 1 ? Math.floor(posRaw) : 1;
-  return { adEnabled: enabled && !!scriptId, adScriptId: scriptId, adPosition: position };
-}
 
 function AdsterraSlot({ scriptId }: { scriptId: string }) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -158,8 +145,10 @@ export function PlaySponsorSection() {
     retry: 1,
   });
 
-  const sponsors = Array.isArray(sponsorsQ.data) ? sponsorsQ.data : [];
-  const cfg = parseConfig(configQ.data ?? undefined);
+  const sponsors = filterAndSortPlaySponsors(
+    Array.isArray(sponsorsQ.data) ? sponsorsQ.data : [],
+  );
+  const cfg = parsePlayPageConfig(configQ.data ?? undefined);
 
   // Nothing to render and no ad → hide section.
   if (sponsors.length === 0 && !cfg.adEnabled) return null;
@@ -168,8 +157,7 @@ export function PlaySponsorSection() {
   type Item = { kind: "sponsor"; s: PlayPageSponsor } | { kind: "ad" };
   const items: Item[] = sponsors.map((s) => ({ kind: "sponsor", s } as Item));
   if (cfg.adEnabled && cfg.adScriptId) {
-    const idx = Math.min(Math.max(cfg.adPosition - 1, 0), items.length);
-    items.splice(idx, 0, { kind: "ad" });
+    items.splice(computeAdInsertIndex(items.length, cfg.adPosition), 0, { kind: "ad" });
   }
 
   return (
