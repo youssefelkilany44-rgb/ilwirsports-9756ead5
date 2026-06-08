@@ -415,6 +415,7 @@ function RootComponent() {
     pathname === "/forgot-password" ||
     pathname === "/reset-password" ||
     pathname === "/onboarding" ||
+    pathname === "/play" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/admin") ||
     // Full-screen messaging surfaces — composer sits at the bottom edge,
