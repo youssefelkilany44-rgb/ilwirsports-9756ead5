@@ -119,7 +119,8 @@ const ROWS: {
 
 function NotificationsSettingsPage() {
   const { t, dir } = useI18n();
-  const [userId, setUserId] = useState<string | null>(null);
+  const uidMaybe = useUserId();
+  const userId = uidMaybe ?? null;
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [modes, setModes] = useState<Modes | null>(null);
   const [quietStart, setQuietStart] = useState<string>("");
