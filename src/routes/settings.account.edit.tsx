@@ -1,5 +1,6 @@
 import * as React from "react";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User } from "lucide-react";
@@ -14,14 +15,9 @@ import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings/account/edit")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Edit profile · Settings — ILWIR" }] }),
-  component: EditProfilePage,
-});
+  component: EditProfilePage });
 
 interface ProfileRow {
   id: string;
@@ -51,8 +47,7 @@ function EditProfilePage() {
   const { data: profile, isLoading } = useQuery({
     queryKey: ["settings", "account", "edit-profile"],
     queryFn: fetchMyProfile,
-    staleTime: 30_000,
-  });
+    staleTime: 30_000 });
 
   const [displayName, setDisplayName] = React.useState("");
   const [username, setUsername] = React.useState("");
@@ -95,8 +90,7 @@ function EditProfilePage() {
       qc.invalidateQueries({
         predicate: (q) =>
           Array.isArray(q.queryKey) &&
-          q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session|comment|message/i.test(k)),
-      }),
+          q.queryKey.some((k) => typeof k === "string" && /profile|identity|me|chat|club|session|comment|message/i.test(k)) }),
     ]);
     try { await notifyProfileUpdated({ data: {} }); } catch { /* best-effort */ }
   }, [qc]);
@@ -198,8 +192,7 @@ function EditProfilePage() {
         .update({
           display_name: displayName.trim(),
           username,
-          bio: bio.trim() || null,
-        })
+          bio: bio.trim() || null })
         .eq("id", uid);
       if (error) {
         if (/duplicate|unique/i.test(error.message)) {
@@ -231,8 +224,7 @@ function EditProfilePage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)" }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -274,8 +266,7 @@ function EditProfilePage() {
                     className="absolute -inset-1 rounded-full opacity-70 blur-md"
                     style={{
                       background:
-                        "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))",
-                    }}
+                        "conic-gradient(from 90deg, oklch(0.78 0.18 160 / 0.7), oklch(0.42 0.12 160 / 0.2), oklch(0.78 0.18 160 / 0.7))" }}
                   />
                   <Avatar className="relative h-28 w-28 border-2 border-emerald-glow/40">
                     {avatarUrl && <AvatarImage src={avatarUrl} alt={displayName} className="object-cover" />}
@@ -404,8 +395,7 @@ function Field({
   label,
   hint,
   error,
-  children,
-}: {
+  children }: {
   label: string;
   hint?: string;
   error?: string | null;

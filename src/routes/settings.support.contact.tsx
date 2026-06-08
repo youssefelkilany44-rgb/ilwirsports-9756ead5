@@ -1,17 +1,13 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SupportChat } from "@/components/support/SupportChat";
 
 export const Route = createFileRoute("/settings/support/contact")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Contact Support — ILWIR" }] }),
-  component: ContactSupportPage,
-});
+  component: ContactSupportPage });
 
 function ContactSupportPage() {
   return (
@@ -21,8 +17,7 @@ function ContactSupportPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link

@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuthReady } from "@/hooks/use-user-id";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -25,17 +26,18 @@ function AdminResetPassword() {
 
   // Supabase fires PASSWORD_RECOVERY once the recovery token in the URL hash
   // has been exchanged for a session. Until then the updateUser call below
-  // would fail.
+  // would fail. We also seed `ready` from the centralized auth-boot snapshot
+  // so a hot reload (already signed-in) doesn't sit on the disabled state.
+  const { user, isReady: authReady } = useAuthReady();
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (authReady && user) setReady(true);
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN") setReady(true);
     });
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setReady(true);
-    });
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [authReady, user]);
+
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

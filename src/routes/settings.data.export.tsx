@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Download, FileJson, Loader2, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,14 +9,9 @@ import { useI18n } from "@/lib/i18n";
 import { exportMyData } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/settings/data/export")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Export my data · Settings — ILWIR" }] }),
-  component: ExportPage,
-});
+  component: ExportPage });
 
 function ExportPage() {
   const { t } = useI18n();
@@ -27,8 +23,7 @@ function ExportPage() {
     try {
       const data = await exportFn();
       const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
+        type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -52,8 +47,7 @@ function ExportPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link

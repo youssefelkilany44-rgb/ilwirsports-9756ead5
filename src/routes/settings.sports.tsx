@@ -1,5 +1,6 @@
 import * as React from "react";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -19,21 +20,16 @@ import {
   Trash2,
   Trophy,
   TriangleAlert,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/settings/sports")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Sports Identity · Settings — ILWIR" }] }),
-  component: SportsIdentityPage,
-});
+  component: SportsIdentityPage });
 
 /* =============================== Constants =============================== */
 
@@ -43,8 +39,7 @@ const SKILL_LABEL: Record<SkillLevel, string> = {
   beginner: "Beginner",
   intermediate: "Intermediate",
   advanced: "Advanced",
-  pro: "Elite",
-};
+  pro: "Elite" };
 
 const FOOT_OPTIONS = [
   { value: "left", label: "Left" },
@@ -66,8 +61,7 @@ const POSITIONS_BY_SLUG: Record<string, string[]> = {
   cricket: ["Batter", "Bowler", "All-rounder", "Wicket-keeper"],
   pickleball: ["Singles", "Doubles"],
   "table-tennis": ["Singles", "Doubles"],
-  "sepak-takraw": ["Tekong", "Feeder", "Striker"],
-};
+  "sepak-takraw": ["Tekong", "Feeder", "Striker"] };
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -81,8 +75,7 @@ function SportsIdentityPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.32), transparent 70%)" }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
@@ -121,8 +114,7 @@ function SectionCard({
   subtitle,
   save,
   rightSlot,
-  children,
-}: {
+  children }: {
   icon: LucideIcon;
   title: string;
   subtitle: string;
@@ -138,8 +130,7 @@ function SectionCard({
       className="relative overflow-hidden rounded-3xl border border-border bg-card/50 backdrop-blur-2xl"
       style={{
         boxShadow:
-          "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.35)",
-      }}
+          "0 1px 0 0 oklch(1 0 0 / 0.05) inset, 0 30px 60px -40px oklch(0.42 0.12 160 / 0.35)" }}
     >
       <header className="flex items-start justify-between gap-3 px-5 pt-5">
         <div className="flex min-w-0 items-start gap-3">
@@ -204,8 +195,7 @@ function SaveBadge({ state }: { state: SaveState }) {
 function GhostButton({
   onClick,
   children,
-  disabled,
-}: {
+  disabled }: {
   onClick: () => void;
   children: React.ReactNode;
   disabled?: boolean;
@@ -226,13 +216,10 @@ function GhostButton({
 /* ============================== Auth helper ============================== */
 
 function useCurrentUserId() {
-  const { data } = useQuery({
-    queryKey: ["auth", "uid"],
-    queryFn: async () => (await supabase.auth.getUser()).data.user?.id ?? null,
-    staleTime: 5 * 60_000,
-  });
-  return data ?? null;
+  // Centralized — see src/hooks/use-user-id.ts. Avoids racing auth-boot.
+  return useUserId() ?? null;
 }
+
 
 function useSaveState() {
   const [state, setState] = React.useState<SaveState>("idle");
@@ -279,8 +266,7 @@ function useSports() {
       if (error) throw error;
       return data ?? [];
     },
-    staleTime: 10 * 60_000,
-  });
+    staleTime: 10 * 60_000 });
 }
 
 function useUserSports(uid: string | null) {
@@ -294,8 +280,7 @@ function useUserSports(uid: string | null) {
         .eq("user_id", uid!);
       if (error) throw error;
       return (data ?? []) as UserSportRow[];
-    },
-  });
+    } });
 }
 
 function SkillLevelsSection() {
@@ -331,8 +316,7 @@ function SkillLevelsSection() {
           {
             user_id: uid,
             sport_id: vars.sportId,
-            skill_level: vars.level,
-          },
+            skill_level: vars.level },
           { onConflict: "user_id,sport_id" },
         );
       if (error) throw error;
@@ -352,8 +336,7 @@ function SkillLevelsSection() {
     onSuccess: () => {
       flash("saved");
       qc.invalidateQueries({ queryKey: ["user_sports", uid] });
-    },
-  });
+    } });
 
   const removeSport = useMutation({
     mutationFn: async (sportId: string) => {
@@ -373,8 +356,7 @@ function SkillLevelsSection() {
     onSuccess: () => {
       flash("saved");
       qc.invalidateQueries({ queryKey: ["user_sports", uid] });
-    },
-  });
+    } });
 
   const [expanded, setExpanded] = React.useState(false);
   const visibleSports = React.useMemo(() => {
@@ -456,8 +438,7 @@ function SkillRow({
   selected,
   level,
   onToggle,
-  onLevel,
-}: {
+  onLevel }: {
   sport: SportRow;
   selected: boolean;
   level: SkillLevel;
@@ -472,8 +453,7 @@ function SkillRow({
         borderColor: selected ? "oklch(0.78 0.18 160 / 0.55)" : "var(--border)",
         boxShadow: selected
           ? "0 0 0 1px oklch(0.78 0.18 160 / 0.35), 0 0 22px oklch(0.78 0.18 160 / 0.18)"
-          : "0 0 0 0 transparent",
-      }}
+          : "0 0 0 0 transparent" }}
       transition={{ type: "spring", stiffness: 280, damping: 26 }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -582,8 +562,7 @@ function PositionsSection() {
     onSuccess: () => {
       flash("saved");
       qc.invalidateQueries({ queryKey: ["user_sports", uid] });
-    },
-  });
+    } });
 
   return (
     <SectionCard
@@ -673,8 +652,7 @@ function PositionPicker({
   options,
   value,
   disabled,
-  onChange,
-}: {
+  onChange }: {
   label: string;
   options: string[];
   value: string | null;
@@ -729,8 +707,7 @@ function useDominantFoot(uid: string | null) {
         .maybeSingle();
       if (error) throw error;
       return (data?.dominant_foot as Foot | null) ?? null;
-    },
-  });
+    } });
 }
 
 function DominantFootSection() {
@@ -755,8 +732,7 @@ function DominantFootSection() {
     onSuccess: () => {
       flash("saved");
       qc.invalidateQueries({ queryKey: ["dominant_foot", uid] });
-    },
-  });
+    } });
 
   return (
     <SectionCard
@@ -786,8 +762,7 @@ function DominantFootSection() {
                   active
                     ? {
                         boxShadow:
-                          "0 0 0 1px oklch(0.78 0.18 160 / 0.4), 0 0 18px oklch(0.78 0.18 160 / 0.25)",
-                      }
+                          "0 0 0 1px oklch(0.78 0.18 160 / 0.4), 0 0 18px oklch(0.78 0.18 160 / 0.25)" }
                     : undefined
                 }
               >
@@ -834,10 +809,8 @@ function ClubBadgesSection() {
         club_id: r.club_id,
         role: r.role,
         joined_at: r.joined_at,
-        club: r.clubs,
-      }));
-    },
-  });
+        club: r.clubs }));
+    } });
 
   return (
     <SectionCard
@@ -951,8 +924,7 @@ function AchievementHistorySection() {
         .order("achieved_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as CustomAch[];
-    },
-  });
+    } });
 
   const addAch = useMutation({
     mutationFn: async (payload: {
@@ -969,8 +941,7 @@ function AchievementHistorySection() {
         title: payload.title.trim(),
         description: payload.description.trim() || null,
         stat_value: payload.stat_value.trim() || null,
-        achieved_at: payload.achieved_at,
-      });
+        achieved_at: payload.achieved_at });
       if (error) throw error;
     },
     onMutate: () => flash("saving"),
@@ -982,8 +953,7 @@ function AchievementHistorySection() {
       flash("saved");
       setAdding(false);
       qc.invalidateQueries({ queryKey: ["custom_achievements", uid] });
-    },
-  });
+    } });
 
   const removeAch = useMutation({
     mutationFn: async (id: string) => {
@@ -1001,8 +971,7 @@ function AchievementHistorySection() {
     onSuccess: () => {
       flash("saved");
       qc.invalidateQueries({ queryKey: ["custom_achievements", uid] });
-    },
-  });
+    } });
 
   return (
     <SectionCard
@@ -1060,8 +1029,7 @@ function TimelineItem({ ach, onDelete }: { ach: CustomAch; onDelete: () => void 
   const kindMeta = {
     trophy: { icon: Trophy, label: "Trophy", color: "text-gold" },
     award: { icon: Medal, label: "Award", color: "text-emerald-glow" },
-    stat: { icon: Sparkles, label: "Stat", color: "text-emerald-glow" },
-  }[ach.kind];
+    stat: { icon: Sparkles, label: "Stat", color: "text-emerald-glow" } }[ach.kind];
   const Icon = kindMeta.icon;
   return (
     <motion.li
@@ -1109,8 +1077,7 @@ function TimelineItem({ ach, onDelete }: { ach: CustomAch; onDelete: () => void 
 
 function AddAchievementForm({
   onSubmit,
-  pending,
-}: {
+  pending }: {
   onSubmit: (p: {
     kind: CustomAch["kind"];
     title: string;
@@ -1223,8 +1190,7 @@ function AttendanceReputationSection() {
       const noShows = joined - attended;
       const pct = joined > 0 ? Math.round((attended / joined) * 100) : 0;
       return { joined, attended, noShows: Math.max(0, noShows), pct, total: rows.length };
-    },
-  });
+    } });
 
   const tier =
     !q.data || q.data.joined === 0

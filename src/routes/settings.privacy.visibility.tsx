@@ -1,13 +1,10 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { supabase } from "@/integrations/supabase/client";
 import { PrivacyChoicePage } from "@/components/settings/PrivacyChoicePage";
 
 export const Route = createFileRoute("/settings/privacy/visibility")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Session visibility · Settings — ILWIR" }] }),
   component: () => (
     <PrivacyChoicePage
@@ -22,5 +19,4 @@ export const Route = createFileRoute("/settings/privacy/visibility")({
         { value: "private", label: "Private", hint: "Hidden from discovery — share link manually." },
       ]}
     />
-  ),
-});
+  ) });

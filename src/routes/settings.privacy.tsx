@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -12,21 +13,15 @@ import {
   ChevronRight,
   Loader2,
   Check,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings/privacy")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Privacy & Safety · Settings — ILWIR" }] }),
-  component: PrivacySettingsPage,
-});
+  component: PrivacySettingsPage });
 
 type Snapshot = {
   blockedCount: number;
@@ -40,19 +35,16 @@ type Snapshot = {
 const VISIBILITY_LABELS: Record<string, string> = {
   public: "Public",
   friends: "Friends only",
-  private: "Private",
-};
+  private: "Private" };
 const ONLINE_LABELS: Record<string, string> = {
   everyone: "Everyone",
   friends: "Friends only",
-  nobody: "Hidden",
-};
+  nobody: "Hidden" };
 const INVITE_LABELS: Record<string, string> = {
   open: "Anyone",
   friends: "Friends",
   clubs: "Clubs",
-  none: "Nobody",
-};
+  none: "Nobody" };
 
 function PrivacySettingsPage() {
   const { t, dir } = useI18n();
@@ -94,8 +86,7 @@ function PrivacySettingsPage() {
         online: (p.online_status_visibility as string) ?? "everyone",
         invites: (p.invite_permission as string) ?? "open",
         reportsCount: reportsRes.count ?? 0,
-        reportsOpen: openReportsRes.count ?? 0,
-      });
+        reportsOpen: openReportsRes.count ?? 0 });
     })();
 
     // Realtime: refresh on block/report change
@@ -141,8 +132,7 @@ function PrivacySettingsPage() {
               visibility: (p.session_visibility as string) ?? prev.visibility,
               online: (p.online_status_visibility as string) ?? prev.online,
               invites: (p.invite_permission as string) ?? prev.invites,
-              blockedCount: blockedRes.count ?? prev.blockedCount,
-            }
+              blockedCount: blockedRes.count ?? prev.blockedCount }
           : prev,
       );
     }
@@ -163,8 +153,7 @@ function PrivacySettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.14), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.14), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
@@ -283,8 +272,7 @@ function PrivacyRow({
   to,
   badge,
   tone = "emerald",
-  loading,
-}: {
+  loading }: {
   icon: LucideIcon;
   label: string;
   hint?: string;

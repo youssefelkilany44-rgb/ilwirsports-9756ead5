@@ -1,19 +1,15 @@
 import { useState, useMemo } from "react";
-import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings/account/change-password")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Change password · Settings — ILWIR" }] }),
-  component: ChangePasswordPage,
-});
+  component: ChangePasswordPage });
 
 function strengthScore(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string; tone: string } {
   let s = 0;
@@ -87,8 +83,7 @@ function ChangePasswordPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
@@ -178,8 +173,7 @@ function Field({
   show,
   onToggle,
   autoComplete,
-  error,
-}: {
+  error }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
