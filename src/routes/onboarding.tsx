@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
+import { authBoot } from "@/lib/auth-boot";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
