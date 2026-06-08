@@ -507,6 +507,7 @@ function OnboardingPage() {
         duration_ms: 0 });
     }
 
+    const authUser = authBoot.getState().user;
     const userId = getClientUserId();
     if (!userId) {
       completing.current = false;
