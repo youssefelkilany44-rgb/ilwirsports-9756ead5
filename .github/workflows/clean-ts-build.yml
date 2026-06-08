@@ -1,0 +1,41 @@
+name: Clean TS + Build
+
+# Always runs a no-cache typecheck and production build so stale
+# .tsbuildinfo / incremental cache cannot mask errors like TS2304.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: clean-ts-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clean-typecheck-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies (frozen lockfile)
+        run: bun install --frozen-lockfile
+
+      - name: Purge incremental caches
+        run: |
+          rm -rf node_modules/.cache .tsbuildinfo .turbo .next .vite dist build
+          find . -maxdepth 4 -name '*.tsbuildinfo' -not -path './node_modules/*' -print -delete || true
+
+      - name: Clean TypeScript typecheck (no incremental)
+        run: bunx tsc --noEmit --incremental false --pretty false
+
+      - name: Clean production build (no cache)
+        env:
+          VITE_DISABLE_BUILD_CACHE: "1"
+        run: bun run build
