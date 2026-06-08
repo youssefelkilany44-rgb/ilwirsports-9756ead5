@@ -114,15 +114,23 @@ test.describe("AuthBootGate failure injection", () => {
     expect(typeof (persisted.retries[0] as any).attempt, "attempt must be a number").toBe("number");
     expect(persisted.retryCount).toBe(1);
 
-    // Visual regression: snapshot mid-recovery and confirm no protected
-    // chrome is rendered in the captured pixels. We assert structurally
-    // (no [data-protected-shell] in DOM) AND save a snapshot artifact so
-    // a reviewer can eyeball the gate state when CI fails.
-    const midRecoveryShot = await page.screenshot({ fullPage: true });
-    test.info().attachments.push({
-      name: "auth-boot-retry-mid-recovery.png",
-      contentType: "image/png",
-      body: midRecoveryShot,
+    // Duplicate-guard: wait a beat and re-read to confirm no extra
+    // events are emitted during the retry transition (e.g. due to
+    // re-render or strict-mode double-invoke).
+    await page.waitForTimeout(500);
+    const settled = await page.evaluate(
+      () => ((window as any).__retryEvents ?? []).length as number,
+    );
+    expect(settled, "duplicate ilwir:auth-boot-retry events emitted during transition").toBe(1);
+
+    // Visual regression with configurable pixel tolerance — so minor
+    // antialiasing / font-shaping differences across engines don't
+    // flake, but a genuine protected-shell flash will still fail.
+    await expect(page).toHaveScreenshot("auth-boot-retry-mid-recovery.png", {
+      fullPage: true,
+      maxDiffPixelRatio: Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02),
+      animations: "disabled",
+      caret: "hide",
     });
     expect(
       await page.locator("[data-protected-shell]").count(),
@@ -164,13 +172,16 @@ test.describe("protected-UI flash guard", () => {
       await page.goto(`${BASE}${route}`, { waitUntil: "commit" });
       await expect(page.getByTestId("auth-boot-loading")).toBeVisible({ timeout: 3_000 });
 
-      // Visual + structural assertion while the gate is busy.
-      const shot = await page.screenshot({ fullPage: true });
-      test.info().attachments.push({
-        name: `auth-boot-slow-network-${route.replace(/\//g, "_")}.png`,
-        contentType: "image/png",
-        body: shot,
-      });
+      // Visual regression with engine-tolerant pixel diff.
+      await expect(page).toHaveScreenshot(
+        `auth-boot-slow-network-${route.replace(/\//g, "_")}.png`,
+        {
+          fullPage: true,
+          maxDiffPixelRatio: Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02),
+          animations: "disabled",
+          caret: "hide",
+        },
+      );
       const flashed = await page.locator("[data-protected-shell]").count();
       expect(flashed, "protected shell painted before authBoot resolved under slow network").toBe(0);
 
