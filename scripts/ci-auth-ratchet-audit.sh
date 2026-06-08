@@ -39,7 +39,12 @@ if [ ! -f "$SNAPSHOT" ]; then
 fi
 
 # Diff vs snapshot — surfaces both removals (good) and new offenders (bad).
-diff -u "$SNAPSHOT" "$CURRENT" > "$DIFF" || true
+if command -v diff >/dev/null 2>&1; then
+  diff -u "$SNAPSHOT" "$CURRENT" > "$DIFF" || true
+else
+  # Fallback: comm-based diff (POSIX) — same +/- prefix shape.
+  { comm -23 "$SNAPSHOT" "$CURRENT" | sed 's/^/-/'; comm -13 "$SNAPSHOT" "$CURRENT" | sed 's/^/+/'; } > "$DIFF"
+fi
 
 ADDED=$(grep -E '^\+[^+]' "$DIFF" | wc -l | tr -d ' ')
 REMOVED=$(grep -E '^-[^-]' "$DIFF" | wc -l | tr -d ' ')
