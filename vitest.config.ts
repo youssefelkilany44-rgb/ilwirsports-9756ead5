@@ -7,6 +7,7 @@ export default defineConfig({
     include: ["src/test/**/*.test.ts", "src/test/**/*.test.tsx"],
     setupFiles: ["src/test/setup.ts"],
     globals: false,
+    env: { TZ: "Asia/Kuala_Lumpur" },
   },
   resolve: {
     alias: {
