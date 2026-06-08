@@ -58,6 +58,16 @@ jobs:
           path: smoke-evidence/**
           if-no-files-found: ignore
           retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
+      - name: Log upload attempt 1
+        if: always() && steps.up1.outcome == 'failure'
+        run: |
+          {
+            echo "## Upload retry log"
+            echo ""
+            echo "| attempt | artifact | outcome | reason |"
+            echo "| --- | --- | --- | --- |"
+            echo "| 1 | prune-smoke-evidence | ❌ ${{ steps.up1.outcome }} | upload-artifact@v4 returned non-success — likely transient GH storage 5xx (see step log) |"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload artifact (attempt 2)
         id: up2
         if: always() && steps.up1.outcome == 'failure'
@@ -68,11 +78,27 @@ jobs:
           path: smoke-evidence/**
           if-no-files-found: ignore
           retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
+      - name: Log upload attempt 2
+        if: always() && steps.up2.outcome == 'failure'
+        run: |
+          echo "| 2 | prune-smoke-evidence | ❌ ${{ steps.up2.outcome }} | second attempt failed — see step log for HTTP status |" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload artifact (attempt 3 — final)
+        id: up3
         if: always() && steps.up1.outcome == 'failure' && steps.up2.outcome == 'failure'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: prune-smoke-evidence
           path: smoke-evidence/**
           if-no-files-found: ignore
           retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
+      - name: Log upload attempt 3 + final status
+        if: always() && steps.up1.outcome == 'failure' && steps.up2.outcome == 'failure'
+        run: |
+          OUTCOME="${{ steps.up3.outcome }}"
+          ICON="✅"; [ "$OUTCOME" != "success" ] && ICON="❌"
+          echo "| 3 | prune-smoke-evidence | ${ICON} ${OUTCOME} | final attempt |" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" != "success" ]; then
+            echo "::error::prune-smoke-evidence failed to upload after 3 attempts."
+            exit 1
+          fi
