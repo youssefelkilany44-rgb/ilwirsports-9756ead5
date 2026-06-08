@@ -37,6 +37,14 @@ jobs:
           fetch-depth: 2
       - name: Install psql
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - uses: oven-sh/setup-bun@v2
+      - name: Validate role-matrix.json (fail fast)
+        run: |
+          bun add -d ajv >/dev/null
+          node scripts/validate-role-matrix.mjs
+      - name: Note manual rerun reason
+        if: github.event_name == 'workflow_dispatch'
+        run: echo "🔁 Manual rerun — ${{ github.event.inputs.reason }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Reachability snapshot (base)
         if: github.event_name == 'pull_request'
         run: |
@@ -51,6 +59,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-policies.sql | tee /tmp/storage-policies.txt
       - name: Storage edge-case regression
         run: psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql | tee /tmp/storage-edge.txt
+      - name: Mapped-error vitest
+        run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
       - name: Build PR summary
         if: always()
         run: |
