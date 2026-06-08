@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { LuxuryQrPass } from "@/components/sessions/LuxuryQrPass";
 
@@ -30,7 +31,7 @@ function QrPage() {
           .select("title, venue_name, start_at")
           .eq("id", sessionId)
           .single(),
-        supabase.auth.getUser(),
+        Promise.resolve({ data: { user: { id: getClientUserId() } } } as Awaited<ReturnType<typeof supabase.auth.getUser>>),
         supabase.rpc("get_session_qr_token", { _session_id: sessionId }),
       ]);
       const userId = u.data.user?.id;

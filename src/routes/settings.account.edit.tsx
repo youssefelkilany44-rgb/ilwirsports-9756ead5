@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Camera, Image as ImageIcon, Loader2, Check, User } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,14 +32,14 @@ const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 async function fetchMyProfile(): Promise<ProfileRow | null> {
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
+  const __uid = getClientUserId();
+  if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
     .select("id, display_name, username, avatar_url, bio")
-    .eq("id", auth.user.id)
+    .eq("id", __uid)
     .maybeSingle();
-  return (data as ProfileRow) ?? { id: auth.user.id, display_name: null, username: null, avatar_url: null, bio: null };
+  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null };
 }
 
 function EditProfilePage() {
@@ -121,9 +122,9 @@ function EditProfilePage() {
     setUploadingAvatar(true);
     const previous = avatarUrl;
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Session expired");
-      const uid = auth.user.id;
+      const __uid = getClientUserId();
+      if (!__uid) throw new Error("Session expired");
+      const uid = __uid;
       const path = `${uid}/avatar-${Date.now()}.jpg`;
       const { error: upErr } = await supabase.storage
         .from("avatars")
@@ -164,13 +165,13 @@ function EditProfilePage() {
     if (!canSave) return;
     setSaving(true);
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) {
+      const __uid = getClientUserId();
+      if (!__uid) {
         toast.error("Session expired");
         navigate({ to: "/login" });
         return;
       }
-      const uid = auth.user.id;
+      const uid = __uid;
 
       if (username !== (profile?.username ?? "")) {
         const { data: clash } = await supabase

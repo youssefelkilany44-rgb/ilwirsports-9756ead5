@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, Sparkles, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -536,8 +537,7 @@ function RequestsEmpty() {
 /* --------------------------------- data --------------------------------- */
 
 async function fetchChats(): Promise<ChatRow[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const uid = u.user?.id;
+  const uid = getClientUserId();
   if (!uid) return [];
 
   const sessionCols =

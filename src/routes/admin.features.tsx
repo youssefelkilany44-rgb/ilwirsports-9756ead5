@@ -21,6 +21,7 @@ import {
   Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -126,7 +127,7 @@ function AdminFeaturesPage() {
       status: f.status,
       title: f.title,
       message: f.message,
-      updated_by: u.user?.id ?? null,
+      updated_by: __uid ?? null,
     });
     setSavingKey(null);
     if (error) {
@@ -148,7 +149,7 @@ function AdminFeaturesPage() {
         status: draft?.[k].status ?? "coming_soon",
         title: draft?.[k].title ?? null,
         message: draft?.[k].message ?? null,
-        updated_by: u.user?.id ?? null,
+        updated_by: __uid ?? null,
       });
     setSavingKey(null);
     if (error) toast.error(error.message);
@@ -164,7 +165,7 @@ function AdminFeaturesPage() {
       status: draft[k].status,
       title: draft[k].title,
       message: draft[k].message,
-      updated_by: u.user?.id ?? null,
+      updated_by: __uid ?? null,
     }));
     const { error } = await supabase.from("feature_flags").upsert(rows);
     if (error) toast.error(error.message);

@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { Input } from "@/components/ui/input";
 import {
   ALL_DEEP_LINK_TYPES,
@@ -41,8 +42,8 @@ function DeepLinkTester() {
   // Load existing FCM token for current device
   useEffect(() => {
     (async () => {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return;
+      const __uid = getClientUserId();
+      if (!__uid) return;
       const { data } = await supabase
         .from("fcm_tokens")
         .select("token,last_seen_at")

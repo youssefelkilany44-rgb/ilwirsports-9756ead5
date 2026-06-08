@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { authBoot } from "@/lib/auth-boot";
 import { getStaffRole } from "@/lib/admin.functions";
 import { getAdminDebugSnapshot } from "@/lib/admin/login-audit.functions";
 import { Bug, RefreshCw } from "lucide-react";
@@ -17,9 +18,7 @@ function AdminDebugPage() {
   const staffFn = useServerFn(getStaffRole);
   const [clientSession, setClientSession] = useState<any>(null);
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setClientSession(data.session ?? null));
-  }, []);
+  useEffect(() => { setClientSession(authBoot.getState().user ? { user: authBoot.getState().user } : null); }, []);
 
   const snap = useQuery({
     queryKey: ["admin-debug-snapshot"],

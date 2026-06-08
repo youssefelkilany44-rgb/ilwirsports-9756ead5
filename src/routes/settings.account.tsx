@@ -13,6 +13,7 @@ import {
   User,
   type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
@@ -133,16 +134,16 @@ interface ProfileData {
 }
 
 async function fetchProfile(): Promise<ProfileData | null> {
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
+  const __uid = getClientUserId();
+  if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
     .select("id, display_name, username, avatar_url, onboarded")
-    .eq("id", auth.user.id)
+    .eq("id", __uid)
     .maybeSingle();
   if (!data) {
     return {
-      id: auth.user.id,
+      id: __uid,
       display_name: auth.user.email?.split("@")[0] ?? null,
       username: null,
       avatar_url: null,

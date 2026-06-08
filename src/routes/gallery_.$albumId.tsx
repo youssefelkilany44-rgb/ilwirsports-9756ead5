@@ -28,6 +28,7 @@ import { useLongPress } from "@/hooks/use-long-press";
 import { haptic } from "@/lib/haptics";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { track } from "@/lib/analytics";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -59,7 +60,7 @@ function AlbumPage() {
   const videoCaptureRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
+    setMe(getClientUserId());
     Promise.all([getAlbum(albumId), listItems(albumId)])
       .then(([a, i]) => {
         setAlbum(a);
