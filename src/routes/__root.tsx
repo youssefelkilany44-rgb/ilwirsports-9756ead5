@@ -36,6 +36,7 @@ import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-import-recovery";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
+import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -498,6 +499,7 @@ function RootComponent() {
         <SessionExpiredSheet />
         <IntroSplash />
         <RealtimeNotifications />
+        <AuthIdentityBridge />
         <I18nDirEffect />
         <LegalConsentGate />
         <BarakahAmbience />
