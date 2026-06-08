@@ -161,6 +161,7 @@ jobs:
 
       - name: Upload audit artifacts
         if: always()
+        id: upload
         uses: actions/upload-artifact@v5
         with:
           # Name keyed on SHA + attempt: reruns for the same commit produce
@@ -172,6 +173,37 @@ jobs:
             /tmp/audit-REPORT.md
           if-no-files-found: warn
           retention-days: ${{ github.event.inputs.retention_days || '30' }}
+
+      - name: Artifact manifest + REPORT.md hash verify
+        if: always()
+        run: |
+          ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
+          MANIFEST_URL="${{ steps.upload.outputs.artifact-url }}"
+          echo "→ artifact: $ART"
+          echo "→ manifest URL: $MANIFEST_URL"
+          echo "→ included files:"
+          ls -la /tmp/secdef-*.txt /tmp/audit-REPORT.md 2>/dev/null || true
+          # Re-hash the staged file and compare to the pre-upload hash.
+          EXPECTED="${{ steps.report-check.outputs.sha256 }}"
+          ACTUAL=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
+          echo "→ REPORT.md expected sha256: $EXPECTED"
+          echo "→ REPORT.md uploaded sha256: $ACTUAL"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Uploaded audit-REPORT.md sha256 ($ACTUAL) does not match generated file ($EXPECTED)"
+            exit 1
+          fi
+          {
+            echo ""
+            echo "### Artifact manifest — \`$ART\`"
+            echo ""
+            echo "Manifest URL: ${MANIFEST_URL:-(not provided by uploader)}"
+            echo ""
+            echo '```'
+            (cd /tmp && ls -la secdef-*.txt audit-REPORT.md 2>/dev/null) || true
+            echo '```'
+            echo ""
+            echo "**audit/REPORT.md sha256:** \`$EXPECTED\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upsert SECDEF audit PR comment
         if: always() && github.event_name == 'pull_request'
