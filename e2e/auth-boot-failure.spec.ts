@@ -23,6 +23,37 @@ import { test, expect, type Page } from "@playwright/test";
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
 
 /**
+ * Per-engine visual tolerance — set in playwright.config.ts via
+ * `metadata.visualTolerance`. Falls back to a single global env
+ * (E2E_VISUAL_TOLERANCE) and finally to 0.02 (2% pixels).
+ */
+function visualTolerance(): number {
+  const fromProject = (test.info().project.metadata as { visualTolerance?: number } | undefined)
+    ?.visualTolerance;
+  if (typeof fromProject === "number" && Number.isFinite(fromProject)) return fromProject;
+  return Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02);
+}
+
+/**
+ * Strict schema check for the `ilwir:auth-boot-retry` telemetry payload.
+ * Fails with a clear message if a required field is missing, has the
+ * wrong type, or unexpected extra keys appear (catches silent payload drift).
+ */
+const REQUIRED_RETRY_FIELDS = { attempt: "number" } as const;
+function assertRetryPayload(detail: unknown, expectedAttempt: number) {
+  expect(detail, "telemetry detail is not an object").toBeTruthy();
+  expect(typeof detail).toBe("object");
+  const obj = detail as Record<string, unknown>;
+  for (const [field, type] of Object.entries(REQUIRED_RETRY_FIELDS)) {
+    expect(field in obj, `telemetry payload missing required field: ${field}`).toBe(true);
+    expect(typeof obj[field], `telemetry field ${field} expected ${type}`).toBe(type);
+  }
+  expect(obj.attempt, "telemetry attempt counter mismatch").toBe(expectedAttempt);
+  const extras = Object.keys(obj).filter((k) => !(k in REQUIRED_RETRY_FIELDS));
+  expect(extras, `unexpected telemetry payload keys: ${extras.join(", ")}`).toEqual([]);
+}
+
+/**
  * Assert the page never shows protected chrome while AuthBootGate is
  * still in its loading or error state. Polls a handful of times to
  * cover the redirect/transition window.
@@ -106,29 +137,26 @@ test.describe("AuthBootGate failure injection", () => {
       urlBefore.replace(/[?&]e2e_auth_boot=fail/, ""),
     );
 
-    // Telemetry: exactly one event fired with the required payload shape.
+    // Telemetry: exactly one event fired, payload strictly typed.
     expect(persisted.retries, "retry telemetry event was not emitted").toHaveLength(1);
-    expect(persisted.retries[0], "telemetry detail must include attempt counter").toMatchObject({
-      attempt: 1,
-    });
-    expect(typeof (persisted.retries[0] as any).attempt, "attempt must be a number").toBe("number");
+    assertRetryPayload(persisted.retries[0], 1);
     expect(persisted.retryCount).toBe(1);
 
     // Duplicate-guard: wait a beat and re-read to confirm no extra
-    // events are emitted during the retry transition (e.g. due to
-    // re-render or strict-mode double-invoke).
+    // events are emitted during the retry transition.
     await page.waitForTimeout(500);
     const settled = await page.evaluate(
-      () => ((window as any).__retryEvents ?? []).length as number,
+      () => ((window as any).__retryEvents ?? []) as Array<Record<string, unknown>>,
     );
-    expect(settled, "duplicate ilwir:auth-boot-retry events emitted during transition").toBe(1);
+    expect(settled, "duplicate ilwir:auth-boot-retry events emitted during transition").toHaveLength(
+      1,
+    );
+    assertRetryPayload(settled[0], 1);
 
-    // Visual regression with configurable pixel tolerance — so minor
-    // antialiasing / font-shaping differences across engines don't
-    // flake, but a genuine protected-shell flash will still fail.
+    // Visual regression with engine-tuned tolerance.
     await expect(page).toHaveScreenshot("auth-boot-retry-mid-recovery.png", {
       fullPage: true,
-      maxDiffPixelRatio: Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02),
+      maxDiffPixelRatio: visualTolerance(),
       animations: "disabled",
       caret: "hide",
     });
