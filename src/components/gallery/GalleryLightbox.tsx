@@ -14,6 +14,7 @@ import {
 } from "@/lib/gallery";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { PremiumButton } from "@/components/ui/ilwir";
