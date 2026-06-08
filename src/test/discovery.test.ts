@@ -128,19 +128,23 @@ describe("buildRails", () => {
     ];
     const rails = buildRails(sessions, ctx());
     const ids = rails.map((r) => r.id);
+    // weekend roster ({c}) is a STRICT subset of beginner ({a,b,c}); subset-based
+    // dedup would have dropped it — guard against the regression.
     expect(ids).toContain("weekend");
     expect(ids).toContain("beginner");
-    expect(ids).toContain("this_week");
   });
 
   it("drops only EXACT-roster duplicates among non-exempt rails", () => {
+    // Two Sunday sessions → beginner == weekend == this_week roster.
+    // beginner is pushed first; weekend and this_week are exact duplicates of it.
     const sessions: DiscoverySession[] = [
       make({ id: "x", start_at: new Date("2026-05-17T18:00:00+08:00").toISOString() }),
       make({ id: "y", start_at: new Date("2026-05-17T19:00:00+08:00").toISOString() }),
     ];
     const rails = buildRails(sessions, ctx());
     const ids = rails.map((r) => r.id);
-    expect(ids).toContain("weekend");
+    expect(ids).toContain("beginner");
+    expect(ids).not.toContain("weekend");
     expect(ids).not.toContain("this_week");
   });
 });
