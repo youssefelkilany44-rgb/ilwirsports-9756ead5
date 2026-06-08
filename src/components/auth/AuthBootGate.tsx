@@ -12,8 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { authBoot, type AuthBootState } from "@/lib/auth-boot";
 import {
   AUTH_BOOT_RETRY_EVENT,
-  AuthBootRetryDetailSchema,
-  type AuthBootRetryDetail,
+  buildRetryDetail,
 } from "@/lib/auth-boot-telemetry";
 import { FullPageLoader } from "@/components/ui/loading";
 
@@ -92,7 +91,7 @@ export function AuthBootGate({ children, label }: Props) {
       // the shared schema so we cannot accidentally ship a drifted shape.
       if (typeof window !== "undefined") {
         try {
-          const detail: AuthBootRetryDetail = AuthBootRetryDetailSchema.parse({ attempt: next });
+          const detail = buildRetryDetail(next);
           window.dispatchEvent(new CustomEvent(AUTH_BOOT_RETRY_EVENT, { detail }));
           (window as any).__ilwirAuthBootRetries =
             ((window as any).__ilwirAuthBootRetries ?? 0) + 1;
