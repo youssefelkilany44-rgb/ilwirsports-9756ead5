@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -56,8 +56,7 @@ function DataSettingsPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
+      const uid = getClientUserId();
       if (!uid) return;
 
       const [prefRes, statusRes] = await Promise.all([
@@ -91,8 +90,7 @@ function DataSettingsPage() {
         { event: "*", schema: "public", table: "profiles_private" },
         async () => {
           if (cancelled) return;
-          const { data: sess } = await supabase.auth.getSession();
-          const uid = sess.session?.user.id;
+          const uid = getClientUserId();
           if (!uid) return;
           const { data } = await supabase
             .from("profiles_private")
@@ -134,8 +132,7 @@ function DataSettingsPage() {
       a.remove();
       URL.revokeObjectURL(url);
 
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
+      const uid = getClientUserId();
       const ts = new Date().toISOString();
       if (uid && typeof window !== "undefined") {
         window.localStorage.setItem(`ilwir.lastExport.${uid}`, ts);
