@@ -29,9 +29,14 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 describe("auth listener count", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    const mod = await import("@/integrations/supabase/client");
+    (mod as unknown as {
+      supabase: { auth: { onAuthStateChange: { mockClear: () => void } } };
+    }).supabase.auth.onAuthStateChange.mockClear();
   });
+
 
   it("registers exactly one onAuthStateChange subscriber when auth-boot loads", async () => {
     const mod = await import("@/integrations/supabase/client");
