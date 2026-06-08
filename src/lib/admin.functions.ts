@@ -1829,37 +1829,48 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
 
+    // Typed error codes so the UI can render category-specific messaging
+    // and the E2E spec can assert on the exact failure mode rather than a
+    // brittle substring of the human message.
+    const fail = (code: string, message: string): never => {
+      const err = new Error(message) as Error & { code: string };
+      err.code = code;
+      throw err;
+    };
+
     const { data: invite, error } = await supabaseAdmin
       .from("admin_invites")
       .select("*")
       .eq("token", data.token)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!invite) throw new Error("Invite not found");
-    if (invite.used_at) throw new Error("Invite already used");
-    if (new Date(invite.expires_at).getTime() < Date.now())
-      throw new Error("Invite has expired");
+    if (!invite) fail("INVITE_NOT_FOUND", "Invite not found or revoked.");
+    if (invite!.used_at)
+      fail("INVITE_USED", "This invite has already been used.");
+    if (new Date(invite!.expires_at).getTime() < Date.now())
+      fail("INVITE_EXPIRED", "This invite has expired. Ask an admin to reissue it.");
 
     const { data: u } = await supabaseAdmin.auth.admin.getUserById(userId);
     const userEmail = u?.user?.email?.toLowerCase() ?? "";
-    if (userEmail !== invite.email.toLowerCase()) {
-      throw new Error(
-        `This invite is for ${invite.email}. Please sign in with that email.`,
+    if (userEmail !== invite!.email.toLowerCase()) {
+      fail(
+        "INVITE_EMAIL_MISMATCH",
+        `This invite is for ${invite!.email}. Please sign in with that email.`,
       );
     }
 
     await supabaseAdmin
       .from("user_roles")
-      .insert({ user_id: userId, role: invite.role as any })
+      .insert({ user_id: userId, role: invite!.role as any })
       .select()
       .maybeSingle();
 
     await supabaseAdmin
       .from("admin_invites")
       .update({ used_at: new Date().toISOString(), used_by: userId })
-      .eq("id", invite.id);
+      .eq("id", invite!.id);
 
-    return { ok: true, role: invite.role };
+    return { ok: true, role: invite!.role };
   });
 
 export const revokeAdminRole = createServerFn({ method: "POST" })
