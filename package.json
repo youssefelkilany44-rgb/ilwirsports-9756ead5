@@ -20,6 +20,7 @@
     "verify:db-roles": "node scripts/verify-db-role-access.mjs",
     "provision:e2e-accounts": "node scripts/provision-e2e-accounts.mjs",
     "e2e:seven-tabs": "RESET_E2E_DATA=1 node scripts/provision-e2e-accounts.mjs && SEVEN_TABS_ARTIFACT_DIR=test-results/seven-tabs bunx playwright test e2e/seven-tabs-smoke.spec.ts --retries=1 --trace=on --video=on --screenshot=on --reporter=line,html",
+    "e2e:auth-boot:update-baselines": "node scripts/update-visual-baselines.mjs",
     "e2e:seven-tabs:ci-check": "node scripts/seven-tabs-local-ci-check.mjs",
     "e2e:seven-tabs:trend": "node scripts/seven-tabs-retry-trend.mjs",
     "e2e:seven-tabs:trend:validate": "node scripts/validate-trend-json.mjs",
