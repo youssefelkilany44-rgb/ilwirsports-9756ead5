@@ -30,6 +30,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   closePoll,
   createSessionPoll,
