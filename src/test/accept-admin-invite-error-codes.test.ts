@@ -35,6 +35,12 @@ function makeInvitesQuery() {
   let updates: any = null;
   let whereToken: string | null = null;
   let whereId: string | null = null;
+  const applyUpdate = () => {
+    const row = whereId ? invitesById[whereId] : null;
+    if (row && updates) Object.assign(row, updates);
+    inviteUpdates.push({ id: whereId, ...updates });
+    return { data: row ?? null, error: null };
+  };
   const q: any = {
     select: () => q,
     update: (vals: any) => { mode = "update"; updates = vals; return q; },
@@ -44,16 +50,15 @@ function makeInvitesQuery() {
       return q;
     },
     maybeSingle: async () => {
-      if (mode === "update") {
-        const row = whereId ? invitesById[whereId] : null;
-        if (row) Object.assign(row, updates);
-        inviteUpdates.push({ id: whereId, ...updates });
-        return { data: row ?? null, error: null };
-      }
+      if (mode === "update") return applyUpdate();
       const row = whereToken ? invitesByToken[whereToken] : null;
       return { data: row ?? null, error: null };
     },
-    then: undefined,
+    // The update path awaits `.eq(...)` directly without `.maybeSingle()`.
+    then: (resolve: any, reject: any) => {
+      if (mode === "update") return Promise.resolve(applyUpdate()).then(resolve, reject);
+      return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+    },
   };
   return q;
 }
