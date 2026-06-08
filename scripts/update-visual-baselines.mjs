@@ -97,9 +97,26 @@ const dry = run([], "Preflight against current baselines");
 const onlyVisual =
   dry.status !== 0 && process.env.ALLOW_VISUAL_DRIFT === "1";
 
+if (dryRun) {
+  // Show which baseline PNGs would be (re)written without touching disk.
+  const list = spawnSync(
+    "bash",
+    [
+      "-c",
+      `find e2e -type d -name '*-${project}*' -path '*-snapshots*' 2>/dev/null | xargs -I{} find {} -type f -name '*.png' 2>/dev/null | sort`,
+    ],
+    { encoding: "utf8" },
+  );
+  const files = (list.stdout ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+  console.log(`\n— dry-run: ${files.length} baseline file(s) would be regenerated for project=${project}:`);
+  for (const f of files) console.log(`   ${f}`);
+  console.log("\n(no files written — re-run with --confirm to apply)");
+  process.exit(dry.status);
+}
+
 if (!confirm) {
   console.log(
-    `\nDry-run complete (exit ${dry.status}). Re-run with --confirm to update baselines.`,
+    `\nDry-run complete (exit ${dry.status}). Re-run with --confirm to update baselines, or --dry-run to list affected files.`,
   );
   process.exit(dry.status);
 }
