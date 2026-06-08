@@ -18,6 +18,16 @@ Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 
 | **PR 8** | Required status check + artifacts + local pre-push command | ✅ shipped |
 | **PR 9** | PR-comment-on-failure + required-check sync + unique artifacts + role-matrix config | ✅ shipped |
 | **PR 10** | Sticky PR comment + workflow_dispatch rerun + schema-validated role matrix + stable artifact links | ✅ shipped |
+| **PR 11** | Job-summary status table + per-commit dedup + matrix version/fingerprint + configurable retention | ✅ shipped |
+
+### PR 11 result (this batch)
+- **Job summary status table**: workflow writes a markdown table to `$GITHUB_STEP_SUMMARY` listing each check (`Reachability head/base`, `SECDEF grants`, `Storage policies`, `Storage edge cases`, `Mapped-error tests`) with its `steps.X.outcome`, the artifact name it landed in, the head reachability output, and the reachability diff. Same artifact links as the PR comment.
+- **Per-commit dedup**: artifact + comment now keyed on `${{ github.sha }}-${{ github.run_attempt }}` instead of `run_id-attempt`. Reruns for the same SHA produce `secdef-audit-<sha>-1`, `-2`, … so it's obvious which attempt is which. The PR comment marker is also per-SHA (`<!-- secdef-audit-comment:v2 sha=… -->`), so the comment on commit A is preserved when commit B lands while reruns of B keep updating B's single comment.
+- **Matrix version + fingerprint**: `tests/security/role-matrix.json` now requires a semver `version` (schema-enforced). The new `Compute matrix version + fingerprint` step exports both into the job summary, the PR comment header (`Role-matrix: v1.0.0 (a1b2c3…)`), and the CI logs so each artifact is traceable to the exact mapping config that produced it.
+- **Configurable retention**: `workflow_dispatch.inputs.retention_days` (default `30`) is forwarded to `actions/upload-artifact.retention-days` and rendered into the PR comment header (`Retention: 30d`). Pick `1` for throwaway debugging or `90` for long-term forensics straight from the Actions tab.
+
+> Source of truth for this stabilization audit is **`audit/REPORT.md`** (this file).
+
 
 ### PR 10 result (this batch)
 - **Sticky comment**: hidden HTML marker `<!-- secdef-audit-comment:v1 -->` is the lookup key — the `Upsert SECDEF audit PR comment` step now runs on `always() && pull_request` (success or failure) and updates the same comment on every rerun. Comment id is logged via `core.info` for traceability.
