@@ -2400,6 +2400,24 @@ export type Database = {
         }
         Relationships: []
       }
+      play_page_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       player_shares: {
         Row: {
           caption: string | null
@@ -4651,6 +4669,8 @@ export type Database = {
           id: string
           logo_url: string | null
           name: string
+          play_page_order: number
+          show_on_play_page: boolean
           sort_order: number
           tagline: string | null
           tier: string | null
@@ -4667,6 +4687,8 @@ export type Database = {
           id?: string
           logo_url?: string | null
           name: string
+          play_page_order?: number
+          show_on_play_page?: boolean
           sort_order?: number
           tagline?: string | null
           tier?: string | null
@@ -4683,6 +4705,8 @@ export type Database = {
           id?: string
           logo_url?: string | null
           name?: string
+          play_page_order?: number
+          show_on_play_page?: boolean
           sort_order?: number
           tagline?: string | null
           tier?: string | null

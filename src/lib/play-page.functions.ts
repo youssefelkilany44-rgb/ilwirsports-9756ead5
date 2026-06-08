@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type PlayPageStats = {
   playerCount: number | null;
@@ -72,3 +74,77 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
     }
   },
 );
+
+/**
+ * Public: read all play_page_config rows as a plain key→value map.
+ * Failure-safe — returns `{}` on any error so /play and admin still render.
+ */
+export const getPlayPageConfig = createServerFn({ method: "GET" }).handler(
+  async () => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data, error } = await supabaseAdmin
+        .from("play_page_config")
+        .select("key, value");
+      if (error) {
+        // eslint-disable-next-line no-console
+        console.error("[play-page] getPlayPageConfig error", error.message);
+        return {} as Record<string, any>;
+      }
+      const config: Record<string, any> = {};
+      data?.forEach((r) => {
+        config[r.key as string] = (r as { value: any }).value;
+      });
+      return config;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error("[play-page] getPlayPageConfig threw", err);
+      return {} as Record<string, any>;
+    }
+  },
+);
+
+/** Admin: upsert a single play_page_config row. */
+export const updatePlayPageConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ key: z.string().min(1).max(64), value: z.unknown() }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("play_page_config")
+      .upsert({
+        key: data.key,
+        value: data.value as never,
+        updated_at: new Date().toISOString(),
+      });
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
+
+/** Admin: update a sponsor's /play-page visibility and order. */
+export const updateSponsorPlayPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        show_on_play_page: z.boolean().optional(),
+        play_page_order: z.number().int().min(1).max(99).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const patch: { show_on_play_page?: boolean; play_page_order?: number } = {};
+    if (data.show_on_play_page !== undefined) patch.show_on_play_page = data.show_on_play_page;
+    if (data.play_page_order !== undefined) patch.play_page_order = data.play_page_order;
+    if (Object.keys(patch).length === 0) return { ok: true as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("sponsors")
+      .update(patch)
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
+  });
