@@ -176,13 +176,23 @@ function startBoot(): Promise<void> {
       });
 
     // Keep state in sync with subsequent auth changes.
-    supabase.auth.onAuthStateChange((_event, session) => {
+    // Single source of truth for ALL auth side-effects:
+    // session/user state, snapshot persistence, lapse marker, deeplink replay.
+    supabase.auth.onAuthStateChange((event, session) => {
       const user = session?.user ?? null;
       setState({ session: session ?? null, user });
       writeSnapshot(user);
+      navLog("auth", `event=${event}`, { hasUser: !!user });
+      if (user) {
+        clearAuthLapse();
+        if (event === "SIGNED_IN") setTimeout(() => replayDeferredDeepLinkOnAuth(), 0);
+      } else if (event === "SIGNED_OUT") {
+        markAuthLapse();
+      }
       // Any auth event also implies "we know the answer now".
       if (!state.ready) finish();
     });
+
   });
 
   return readyPromise;
