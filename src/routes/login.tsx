@@ -37,6 +37,7 @@ import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 
 
+import { resolveNextStep } from "@/lib/next-step";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
