@@ -5,20 +5,25 @@
  *   - app code: src/components/auth/AuthBootGate.tsx (event dispatcher)
  *   - E2E:      e2e/auth-boot-failure.spec.ts (consumer assertion)
  *
- * Changing the payload shape here forces both call sites and the
- * dedicated unit tests (src/test/auth-boot-retry-schema.test.ts) to
- * stay in sync — no silent drift.
+ * Versioning: bump `AUTH_BOOT_RETRY_SCHEMA_VERSION` whenever the payload
+ * shape changes in a breaking way. Both producer and consumer assert the
+ * version they see, so a stale listener (or a stale app shipped against a
+ * new spec) fails loudly instead of silently mis-parsing.
  */
 import { z } from "zod";
 
 export const AUTH_BOOT_RETRY_EVENT = "ilwir:auth-boot-retry" as const;
+export const AUTH_BOOT_RETRY_SCHEMA_VERSION = 1 as const;
 
 /**
- * Strict schema: `.strict()` rejects unknown keys so we catch silent
- * payload drift (extra fields added without bumping the contract).
+ * Strict schema (`.strict()` rejects unknown keys) — catches silent
+ * payload drift. `v` carries the schema version this payload was
+ * produced against; consumers MUST verify it matches the version they
+ * were compiled with.
  */
 export const AuthBootRetryDetailSchema = z
   .object({
+    v: z.literal(AUTH_BOOT_RETRY_SCHEMA_VERSION),
     attempt: z.number().int().positive(),
   })
   .strict();
@@ -26,10 +31,32 @@ export const AuthBootRetryDetailSchema = z
 export type AuthBootRetryDetail = z.infer<typeof AuthBootRetryDetailSchema>;
 
 /**
+ * Build a fully-formed payload — the only sanctioned way for app code
+ * to emit the event, so the version stamp is never forgotten.
+ */
+export function buildRetryDetail(attempt: number): AuthBootRetryDetail {
+  return AuthBootRetryDetailSchema.parse({ v: AUTH_BOOT_RETRY_SCHEMA_VERSION, attempt });
+}
+
+/**
  * Validate a single payload. Throws a readable `Error` on failure so
  * the assertion in E2E and the unit-test cases share one message format.
+ *
+ * Version-mismatch errors are surfaced explicitly (instead of as a
+ * generic "invalid literal") so reviewers immediately see which side
+ * is out of date.
  */
 export function assertRetryPayload(detail: unknown, expectedAttempt: number): void {
+  if (detail && typeof detail === "object" && "v" in detail) {
+    const seenVersion = (detail as { v: unknown }).v;
+    if (seenVersion !== AUTH_BOOT_RETRY_SCHEMA_VERSION) {
+      throw new Error(
+        `auth-boot-retry schema version mismatch: consumer expects v${AUTH_BOOT_RETRY_SCHEMA_VERSION}, payload is v${String(
+          seenVersion,
+        )} — bump consumer or producer to match`,
+      );
+    }
+  }
   const parsed = AuthBootRetryDetailSchema.safeParse(detail);
   if (!parsed.success) {
     const issues = parsed.error.issues
@@ -46,8 +73,19 @@ export function assertRetryPayload(detail: unknown, expectedAttempt: number): vo
 
 /**
  * Validate a strictly-monotonic sequence of attempts (1, 2, 3, …).
- * Used by both the unit tests and any future multi-retry E2E coverage.
+ * Fails with a precise message naming the offending index so a gap
+ * (1,3) or duplicate (1,1) is impossible to confuse for either side.
  */
 export function assertRetrySequence(details: readonly unknown[]): void {
-  details.forEach((d, i) => assertRetryPayload(d, i + 1));
+  const seen = new Set<number>();
+  details.forEach((d, i) => {
+    assertRetryPayload(d, i + 1); // also checks version + shape
+    const attempt = (d as AuthBootRetryDetail).attempt;
+    if (seen.has(attempt)) {
+      throw new Error(
+        `auth-boot-retry duplicate attempt at index ${i}: attempt=${attempt} already seen`,
+      );
+    }
+    seen.add(attempt);
+  });
 }

@@ -38,14 +38,44 @@ const onPullRequest =
 const offMain = branch && branch !== "main";
 
 if ((onPullRequest || offMain) && !allowOverride) {
-  console.error(
-    "\n✗ Refusing to update visual baselines.\n" +
-      `  Branch:          ${branch || "(unknown)"}\n` +
-      `  CI:              ${process.env.CI ?? "false"}\n` +
-      `  Pull request:    ${onPullRequest ? "yes" : "no"}\n\n` +
-      "  Baseline updates are only allowed on main. To override locally,\n" +
-      "  re-run with UPDATE_BASELINES_ALLOW=1 — and have a reviewer eyeball the diff.",
+  // Discover committed snapshot directories so reviewers see exactly
+  // which baselines would have been overwritten if the guard let us by.
+  const findSnaps = spawnSync(
+    "bash",
+    ["-c", "find e2e -type d -name '*-snapshots' 2>/dev/null | sort"],
+    { encoding: "utf8" },
   );
+  const snapshotDirs = (findSnaps.stdout ?? "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const lines = [
+    "",
+    "✗ Refusing to update visual baselines.",
+    "  ┌─────────────────────────────────────────────────────────────",
+    `  │ branch                    │ ${branch || "(unknown)"}`,
+    `  │ CI                        │ ${process.env.CI ?? "false"}`,
+    `  │ GITHUB_EVENT_NAME         │ ${process.env.GITHUB_EVENT_NAME ?? "(unset)"}`,
+    `  │ GITHUB_HEAD_REF           │ ${process.env.GITHUB_HEAD_REF ?? "(unset)"}`,
+    `  │ pull request detected     │ ${onPullRequest ? "yes" : "no"}`,
+    `  │ off main                  │ ${offMain ? "yes" : "no"}`,
+    `  │ UPDATE_BASELINES_ALLOW    │ ${process.env.UPDATE_BASELINES_ALLOW ?? "(unset)"}  (need "1")`,
+    `  │ project                   │ ${project}`,
+    `  │ E2E_VISUAL_TOLERANCE      │ ${process.env.E2E_VISUAL_TOLERANCE ?? "(default)"}`,
+    "  ├─────────────────────────────────────────────────────────────",
+    `  │ snapshot dirs that would be touched (${snapshotDirs.length}):`,
+    ...(snapshotDirs.length
+      ? snapshotDirs.map((d) => `  │   - ${d}`)
+      : ["  │   (none found under e2e/**/*-snapshots/)"]),
+    "  └─────────────────────────────────────────────────────────────",
+    "",
+    "  Baseline updates are only allowed on a local main checkout.",
+    "  To override, re-run with UPDATE_BASELINES_ALLOW=1 and ensure a",
+    "  reviewer eyeballs the diff before committing.",
+    "",
+  ];
+  console.error(lines.join("\n"));
   process.exit(2);
 }
 
