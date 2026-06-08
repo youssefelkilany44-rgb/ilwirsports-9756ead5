@@ -60,7 +60,7 @@ runPrune();
 
 // Build an expected-vs-actual table per artifact type so CI summary
 // shows exactly what survived pruning.
-type undefined; // (no-op, keeps eslint quiet in mixed JS context)
+
 const fixtures = [
   { type: "small video (.webm)", path: "small.webm", expectKept: true },
   { type: "oversized video (.webm)", path: "big.webm", expectKept: false },
