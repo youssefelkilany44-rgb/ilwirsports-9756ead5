@@ -99,18 +99,6 @@ export type Bucket =
   | "fajr_club"
   | "friends_playing";
 
-/**
- * Read the wall-clock hour from an ISO timestamp, preserving its embedded
- * offset (`...T21:00:00+08:00` → 21). Falls back to `Date#getHours()` for
- * inputs without an offset. This keeps "tonight" / "evening" / "after_work"
- * tagging consistent in CI (UTC) and in the browser (user-local), instead
- * of being silently shifted by the runtime timezone.
- */
-function hourOf(iso: string): number {
-  const m = /T(\d{2}):/.exec(iso);
-  return m ? Number(m[1]) : new Date(iso).getHours();
-}
-
 export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> {
   const tags = new Set<Bucket>();
   const start = new Date(s.start_at).getTime();
@@ -118,7 +106,10 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   const diff = start - now;
   if (diff < 0) return tags;
 
-  const hour = hourOf(s.start_at);
+  // Hour and same-day are wall-clock concepts — they must use the user's
+  // local timezone. Tests pin TZ=Asia/Kuala_Lumpur via vitest.config so
+  // CI matches production browser behavior.
+  const hour = new Date(s.start_at).getHours();
   const sameDay = startOfDay(new Date(start)).getTime() === startOfDay(ctx.now).getTime();
   const tomorrowStart = startOfDay(new Date(now + 24 * HOUR)).getTime();
   const isTomorrow =
