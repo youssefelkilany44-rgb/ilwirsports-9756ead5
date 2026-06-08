@@ -23,6 +23,7 @@ import {
   type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/settings/sports")({
