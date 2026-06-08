@@ -80,7 +80,7 @@ function SessionInfoPage() {
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
-  const [me, setMe] = useState<string | null>(null);
+  const me = useUserId() ?? null;
   const [busy, setBusy] = useState(false);
   const [showAllParticipants, setShowAllParticipants] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
@@ -90,7 +90,7 @@ function SessionInfoPage() {
     return () => clearInterval(id);
   }, []);
 
-  const _me = useUserId();
+  
 
 
   // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
