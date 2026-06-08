@@ -143,9 +143,10 @@ describe("end-to-end recovery flow", () => {
         {
           key,
           reportSpy: () => {},
-          onReset: async () => {
+          onReset: () => {
             shouldThrow = false;
-            await qc.invalidateQueries({ queryKey: ["e2e-boom"] });
+            // Remove the cached error so the remounted Boom refetches fresh.
+            qc.removeQueries({ queryKey: ["e2e-boom"] });
             setKey((k) => k + 1);
           },
         },
