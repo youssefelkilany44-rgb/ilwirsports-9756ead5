@@ -8,7 +8,7 @@
  * and /onboarding → /onboarding loops).
  */
 import { describe, it, expect } from "vitest";
-import { safeRedirectOr, isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 
 const AUTH_SURFACES = ["/login", "/auth/callback", "/auth", "/admin/login"];
