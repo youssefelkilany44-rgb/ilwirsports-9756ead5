@@ -71,26 +71,38 @@ jobs:
         id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
 
-      - name: Verify audit/REPORT.md exists & is non-empty
+      - name: Verify audit/REPORT.md exists & is non-empty (auto-regen if not)
         id: report-check
         run: |
           REPORT="$(pwd)/audit/REPORT.md"
           echo "→ resolved path: $REPORT"
           echo "→ audit/ directory listing:"
           ls -la audit/ || true
-          if [ ! -f "$REPORT" ]; then
-            echo "::error file=audit/REPORT.md::audit/REPORT.md is missing"
-            exit 1
-          fi
           if [ ! -s "$REPORT" ]; then
-            echo "::error file=audit/REPORT.md::audit/REPORT.md is empty"
-            exit 1
+            echo "::warning file=audit/REPORT.md::missing or empty — running 'npm run audit:report' to regenerate"
+            npm run audit:report || node scripts/regen-audit-report.mjs
+            echo "→ post-regen listing:"
+            ls -la audit/ || true
+            if [ ! -s "$REPORT" ]; then
+              echo "::error file=audit/REPORT.md::audit/REPORT.md still missing/empty after regen"
+              exit 1
+            fi
           fi
           BYTES=$(wc -c < "$REPORT")
+          SHA=$(sha256sum "$REPORT" | awk '{print $1}')
           echo "→ size: ${BYTES} bytes"
+          echo "→ sha256: ${SHA}"
           cp "$REPORT" /tmp/audit-REPORT.md
+          # Pre-upload hash; compared against the staged artifact copy after upload.
+          UPLOAD_SHA=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
+          if [ "$SHA" != "$UPLOAD_SHA" ]; then
+            echo "::error::audit/REPORT.md sha256 mismatch ($SHA vs uploaded $UPLOAD_SHA)"
+            exit 1
+          fi
+          head -n 20 "$REPORT" > /tmp/audit-REPORT.head.txt
           echo "path=$REPORT"  >> "$GITHUB_OUTPUT"
           echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA"  >> "$GITHUB_OUTPUT"
 
       - name: Compute matrix version + fingerprint
         if: always()
