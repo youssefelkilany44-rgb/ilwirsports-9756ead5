@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { FullPageLoader } from "@/components/ui/loading";
 import { safeRedirectOr } from "@/lib/redirect-allowlist";
+import { resolveNextStep } from "@/lib/next-step";
 
 export const Route = createFileRoute("/auth/callback")({
   head: () => ({ meta: [{ title: "Signing you in — ILWIR" }] }),
@@ -14,7 +15,7 @@ function CallbackPage() {
   useEffect(() => {
     let cancelled = false;
     const go = async () => {
-      let next = "/";
+      let next: string | null = null;
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
         // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
@@ -36,7 +37,10 @@ function CallbackPage() {
         .select("onboarded")
         .eq("id", data.session.user.id)
         .maybeSingle();
-      const dest = profile?.onboarded ? next : "/onboarding";
+      const dest = resolveNextStep({
+        redirect: next,
+        onboardingComplete: Boolean(profile?.onboarded),
+      });
       navigate({ to: dest });
     };
     go();

@@ -18,6 +18,8 @@ import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/lib/fcm";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { resolveNextStep } from "@/lib/next-step";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 
 /* ============================================================
@@ -111,6 +113,12 @@ function getSportInsight(sport: string, skill: string): string | undefined {
 
 export const Route = createFileRoute("/onboarding")({
   beforeLoad: () => requireAuthClient(),
+  // Normalize the deferred `?redirect=` so post-onboarding navigation
+  // always lands on a safe internal path (or "/" fallback).
+  validateSearch: (search): { redirect?: string } => {
+    const r = (search as Record<string, unknown>).redirect;
+    return isSafeInternalPath(r) ? { redirect: r } : {};
+  },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
   component: OnboardingPage });
 
@@ -288,6 +296,7 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const qc = useQueryClient();
   // SSR-safe init: always start with defaults so the server-rendered HTML
   // matches the client's first render. Restore from localStorage in a
@@ -537,7 +546,7 @@ function OnboardingPage() {
         already_onboarded: true });
       clearResumeState();
       setBusy(false);
-      navigate({ to: "/" });
+      navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
       return;
     }
 
@@ -674,7 +683,7 @@ function OnboardingPage() {
       // Re-register token for the freshly-onboarded account.
       void requestPushPermission();
     }
-    navigate({ to: "/" });
+    navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
   };
 
   return (

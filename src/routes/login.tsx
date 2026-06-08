@@ -37,6 +37,7 @@ import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 
 
+import { resolveNextStep } from "@/lib/next-step";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 
 type Consents = { terms: boolean; privacy: boolean; guidelines: boolean };
@@ -552,9 +553,26 @@ function LoginPage() {
         title={successScene ? `Let's go, ${successScene.name}.` : ""}
         subtitle="Your elite journey starts now."
         autoCloseMs={2200}
-        onDone={() => {
+        onDone={async () => {
           setSuccessScene(null);
-          navigate({ to: redirectTo as never });
+          // Resolve the real next step (onboarding gate + safe redirect)
+          // instead of trusting ?redirect= blindly — prevents redirect
+          // loops where a not-yet-onboarded user is dumped on a deep link.
+          const { data: { user } } = await supabase.auth.getUser();
+          let onboarded: boolean | null = null;
+          if (user) {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("onboarded")
+              .eq("id", user.id)
+              .maybeSingle();
+            onboarded = Boolean(profile?.onboarded);
+          }
+          const dest = resolveNextStep({
+            redirect: search.redirect ?? null,
+            onboardingComplete: onboarded,
+          });
+          navigate({ to: dest as never });
         }}
       />
     </AuthShell>
