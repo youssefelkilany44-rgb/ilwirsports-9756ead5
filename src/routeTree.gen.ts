@@ -19,6 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PosterQaRouteImport } from './routes/poster-qa'
 import { Route as PosterDiffRouteImport } from './routes/poster-diff'
+import { Route as PlayRouteImport } from './routes/play'
 import { Route as PickleballMalaysiaRouteImport } from './routes/pickleball-malaysia'
 import { Route as PadelSubangRouteImport } from './routes/padel-subang'
 import { Route as PadelMalaysiaRouteImport } from './routes/padel-malaysia'
@@ -267,6 +268,11 @@ const PosterQaRoute = PosterQaRouteImport.update({
 const PosterDiffRoute = PosterDiffRouteImport.update({
   id: '/poster-diff',
   path: '/poster-diff',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayRoute = PlayRouteImport.update({
+  id: '/play',
+  path: '/play',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PickleballMalaysiaRoute = PickleballMalaysiaRouteImport.update({
@@ -1334,6 +1340,7 @@ export interface FileRoutesByFullPath {
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
+  '/play': typeof PlayRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -1541,6 +1548,7 @@ export interface FileRoutesByTo {
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
+  '/play': typeof PlayRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -1752,6 +1760,7 @@ export interface FileRoutesById {
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
   '/pickleball-malaysia': typeof PickleballMalaysiaRoute
+  '/play': typeof PlayRoute
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
@@ -1965,6 +1974,7 @@ export interface FileRouteTypes {
     | '/padel-malaysia'
     | '/padel-subang'
     | '/pickleball-malaysia'
+    | '/play'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -2172,6 +2182,7 @@ export interface FileRouteTypes {
     | '/padel-malaysia'
     | '/padel-subang'
     | '/pickleball-malaysia'
+    | '/play'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -2382,6 +2393,7 @@ export interface FileRouteTypes {
     | '/padel-malaysia'
     | '/padel-subang'
     | '/pickleball-malaysia'
+    | '/play'
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
@@ -2594,6 +2606,7 @@ export interface RootRouteChildren {
   PadelMalaysiaRoute: typeof PadelMalaysiaRoute
   PadelSubangRoute: typeof PadelSubangRoute
   PickleballMalaysiaRoute: typeof PickleballMalaysiaRoute
+  PlayRoute: typeof PlayRoute
   PosterDiffRoute: typeof PosterDiffRoute
   PosterQaRoute: typeof PosterQaRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -2737,6 +2750,13 @@ declare module '@tanstack/react-router' {
       path: '/poster-diff'
       fullPath: '/poster-diff'
       preLoaderRoute: typeof PosterDiffRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/play': {
+      id: '/play'
+      path: '/play'
+      fullPath: '/play'
+      preLoaderRoute: typeof PlayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pickleball-malaysia': {
@@ -4549,6 +4569,7 @@ const rootRouteChildren: RootRouteChildren = {
   PadelMalaysiaRoute: PadelMalaysiaRoute,
   PadelSubangRoute: PadelSubangRoute,
   PickleballMalaysiaRoute: PickleballMalaysiaRoute,
+  PlayRoute: PlayRoute,
   PosterDiffRoute: PosterDiffRoute,
   PosterQaRoute: PosterQaRoute,
   PrivacyRoute: PrivacyRoute,
