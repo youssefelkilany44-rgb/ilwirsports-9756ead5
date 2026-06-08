@@ -148,12 +148,10 @@ function NotificationsSettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
+    const uid = userId;
     let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id ?? null;
-      if (!uid || cancelled) return;
-      setUserId(uid);
       const { data } = await supabase
         .from("profiles_private")
         .select(
@@ -193,7 +191,8 @@ function NotificationsSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [userId]);
+
 
   function setSaveState(key: string, s: SaveState, autoReset = true) {
     setState((cur) => ({ ...cur, [key]: s }));
