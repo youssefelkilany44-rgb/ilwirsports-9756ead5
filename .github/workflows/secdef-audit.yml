@@ -103,13 +103,16 @@ jobs:
           # Pre-upload hash; compared against the staged artifact copy after upload.
           UPLOAD_SHA=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
           if [ "$SHA" != "$UPLOAD_SHA" ]; then
-            echo "::error::audit/REPORT.md sha256 mismatch ($SHA vs uploaded $UPLOAD_SHA)"
+            echo "::error file=audit/REPORT.md,title=REPORT.md sha256 mismatch (verify)::generated=${SHA} staged=/tmp/audit-REPORT.md=${UPLOAD_SHA}"
             exit 1
           fi
           head -n 20 "$REPORT" > /tmp/audit-REPORT.head.txt
+          EXCERPT_SHA=$(sha256sum /tmp/audit-REPORT.head.txt | awk '{print $1}')
+          echo "→ excerpt sha256: ${EXCERPT_SHA}"
           echo "path=$REPORT"  >> "$GITHUB_OUTPUT"
           echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA"  >> "$GITHUB_OUTPUT"
+          echo "excerpt_sha256=$EXCERPT_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Compute matrix version + fingerprint
         if: always()
