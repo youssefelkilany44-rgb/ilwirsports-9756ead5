@@ -145,8 +145,10 @@ export function PlaySponsorSection() {
     retry: 1,
   });
 
-  const sponsors = Array.isArray(sponsorsQ.data) ? sponsorsQ.data : [];
-  const cfg = parseConfig(configQ.data ?? undefined);
+  const sponsors = filterAndSortPlaySponsors(
+    Array.isArray(sponsorsQ.data) ? sponsorsQ.data : [],
+  );
+  const cfg = parsePlayPageConfig(configQ.data ?? undefined);
 
   // Nothing to render and no ad → hide section.
   if (sponsors.length === 0 && !cfg.adEnabled) return null;
@@ -155,8 +157,7 @@ export function PlaySponsorSection() {
   type Item = { kind: "sponsor"; s: PlayPageSponsor } | { kind: "ad" };
   const items: Item[] = sponsors.map((s) => ({ kind: "sponsor", s } as Item));
   if (cfg.adEnabled && cfg.adScriptId) {
-    const idx = Math.min(Math.max(cfg.adPosition - 1, 0), items.length);
-    items.splice(idx, 0, { kind: "ad" });
+    items.splice(computeAdInsertIndex(items.length, cfg.adPosition), 0, { kind: "ad" });
   }
 
   return (
