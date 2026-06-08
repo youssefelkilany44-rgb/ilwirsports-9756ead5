@@ -509,7 +509,20 @@ function PlayPage() {
             justifyContent: "center",
             flexWrap: "wrap",
             marginTop: 20,
+            minHeight: 28,
           }}
+          data-testid="play-stats"
+          data-stats-state={
+            stats.isLoading
+              ? stats.failureCount > 0
+                ? "retrying"
+                : "loading"
+              : stats.data
+                ? stats.data.degraded
+                  ? "partial"
+                  : "ready"
+                : "unavailable"
+          }
         >
           {stats.isLoading ? (
             <>
@@ -524,28 +537,49 @@ function PlayPage() {
                   }}
                 />
               ))}
+              {stats.failureCount > 0 ? (
+                <span
+                  style={{
+                    width: "100%",
+                    textAlign: "center",
+                    fontSize: "0.62rem",
+                    color: "var(--muted-foreground)",
+                    letterSpacing: "0.15em",
+                    textTransform: "uppercase",
+                    marginTop: 6,
+                  }}
+                >
+                  Retrying… ({stats.failureCount})
+                </span>
+              ) : null}
             </>
           ) : stats.data ? (
             <>
               {[
-                `${stats.data.playerCount}+ Players`,
-                `${stats.data.sessionCount} Sessions`,
+                stats.data.playerCount != null
+                  ? `${stats.data.playerCount}+ Players`
+                  : null,
+                stats.data.sessionCount != null
+                  ? `${stats.data.sessionCount} Sessions`
+                  : null,
                 "Kuala Lumpur",
-              ].map((label) => (
-                <span
-                  key={label}
-                  style={{
-                    border: "1px solid var(--primary)",
-                    color: "var(--primary)",
-                    fontSize: "0.68rem",
-                    fontWeight: 600,
-                    padding: "5px 12px",
-                    borderRadius: 999,
-                  }}
-                >
-                  {label}
-                </span>
-              ))}
+              ]
+                .filter((v): v is string => Boolean(v))
+                .map((label) => (
+                  <span
+                    key={label}
+                    style={{
+                      border: "1px solid var(--primary)",
+                      color: "var(--primary)",
+                      fontSize: "0.68rem",
+                      fontWeight: 600,
+                      padding: "5px 12px",
+                      borderRadius: 999,
+                    }}
+                  >
+                    {label}
+                  </span>
+                ))}
             </>
           ) : null}
         </div>
