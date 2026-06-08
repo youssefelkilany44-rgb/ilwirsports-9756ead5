@@ -138,10 +138,31 @@ export function useMediaUpload() {
         };
       };
 
+      // P0 (audit 7.1): hard timeout per attempt so an upload can never sit
+      // "pending forever". 60s covers slow mobile uplinks for our size caps.
+      const ATTEMPT_TIMEOUT_MS = 60_000;
+      const withAttemptTimeout = (n: number) =>
+        new Promise<UploadResult>((resolve, reject) => {
+          const t = setTimeout(() => {
+            abortRef.current?.abort();
+            reject(new Error("Upload timed out — please try again"));
+          }, ATTEMPT_TIMEOUT_MS);
+          tryOnce(n).then(
+            (v) => {
+              clearTimeout(t);
+              resolve(v);
+            },
+            (e) => {
+              clearTimeout(t);
+              reject(e);
+            },
+          );
+        });
+
       let lastErr: unknown;
       for (let i = 0; i <= MAX_RETRIES; i++) {
         try {
-          return await tryOnce(i);
+          return await withAttemptTimeout(i);
         } catch (e) {
           lastErr = e;
           if (i === MAX_RETRIES) break;
@@ -152,6 +173,17 @@ export function useMediaUpload() {
       const msg = lastErr instanceof Error ? lastErr.message : "Upload failed";
       setStatus("error");
       setError(msg);
+      // Report so we get visibility on terminal upload failures.
+      void import("@/lib/error-reporter")
+        .then(({ reportClientError }) =>
+          reportClientError({
+            source: "media-upload",
+            message: msg,
+            stack: lastErr instanceof Error ? lastErr.stack ?? null : null,
+            context: { bucket: args.bucket, path: args.path },
+          }),
+        )
+        .catch(() => {});
       throw new Error(msg);
     },
     [],
