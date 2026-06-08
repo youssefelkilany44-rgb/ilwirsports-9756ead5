@@ -23,6 +23,7 @@ function AcceptInvitePage() {
   const acceptFn = useServerFn(acceptAdminInvite);
   const [status, setStatus] = useState<"checking" | "need-auth" | "ready" | "accepting" | "done" | "error">("checking");
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,7 +48,16 @@ function AcceptInvitePage() {
       setStatus("done");
       setTimeout(() => navigate({ to: "/admin" as any }), 800);
     } catch (e: any) {
-      setError(e.message ?? "Failed to accept invite");
+      // Map typed server-fn codes to human-friendly copy.
+      const code: string | undefined = e?.code ?? e?.cause?.code;
+      const friendly: Record<string, string> = {
+        INVITE_NOT_FOUND: "This invite link is invalid or has been revoked.",
+        INVITE_USED: "This invite has already been used. Ask an admin to issue a new one.",
+        INVITE_EXPIRED: "This invite has expired. Ask an admin to reissue it.",
+        INVITE_EMAIL_MISMATCH: e?.message ?? "This invite is for a different email.",
+      };
+      setErrorCode(code ?? null);
+      setError(friendly[code ?? ""] ?? e?.message ?? "Failed to accept invite");
       setStatus("error");
     }
   }
@@ -113,17 +123,28 @@ function AcceptInvitePage() {
 
           {status === "error" && (
             <>
-              <p className="text-sm text-rose-300">{error}</p>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setError(null);
-                  setStatus("ready");
-                }}
-                className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
-              >
-                Try again
-              </Button>
+              {errorCode && (
+                <p
+                  className="text-[10px] uppercase tracking-[0.18em] text-rose-400/80"
+                  data-testid="invite-error-code"
+                >
+                  {errorCode.replace(/_/g, " ")}
+                </p>
+              )}
+              <p className="text-sm text-rose-300" data-testid="invite-error-message">{error}</p>
+              {errorCode !== "INVITE_USED" && errorCode !== "INVITE_EXPIRED" && errorCode !== "INVITE_NOT_FOUND" && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setError(null);
+                    setErrorCode(null);
+                    setStatus("ready");
+                  }}
+                  className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+                >
+                  Try again
+                </Button>
+              )}
             </>
           )}
         </div>
