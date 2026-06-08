@@ -6,10 +6,16 @@ on:
       - "supabase/migrations/**"
       - "tests/security/**"
       - "scripts/audit-secdef-reachability.mjs"
+      - "scripts/validate-role-matrix.mjs"
       - ".github/workflows/secdef-audit.yml"
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why are you rerunning the audit? (shown in summary)"
+        required: false
+        default: "manual rerun"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
