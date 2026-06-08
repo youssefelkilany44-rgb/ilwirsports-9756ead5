@@ -247,17 +247,22 @@ jobs:
             const fileLinks = FILES.map(([label, f]) =>
               `- **${label}** → \`${f}\` (in [\`${artifactName}\`](${artifactsUrl}))`
             ).join('\n');
+            const reportExcerpt = read('/tmp/audit-REPORT.head.txt');
+            const manifestUrl = process.env.ARTIFACT_MANIFEST_URL || artifactsUrl;
             const body = [
               MARKER,
               `## ${icon} SECDEF Audit — ${status}`,
               '',
               `**Commit:** \`${context.sha.slice(0,7)}\` · **Attempt:** \`${process.env.GITHUB_RUN_ATTEMPT}\` · **Role-matrix:** v${process.env.MATRIX_VERSION} (\`${process.env.MATRIX_FINGERPRINT}\`) · **Retention:** ${process.env.RETENTION_DAYS}d`,
               '',
-              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl})`,
+              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${manifestUrl})`,
+              '',
+              `**audit/REPORT.md** — \`${process.env.REPORT_BYTES}\` bytes · sha256 \`${process.env.REPORT_SHA256}\``,
               '',
               '### Artifact files',
               fileLinks,
               '',
+              '<details open><summary>audit/REPORT.md (first 20 lines)</summary>', '', '```markdown', reportExcerpt, '```', '</details>',
               '<details><summary>Reachability (head)</summary>', '', '```', tail(read('/tmp/secdef-head.txt')), '```', '</details>',
               '<details><summary>Reachability diff vs base</summary>', '', '```diff', diff, '```', '</details>',
               '<details><summary>SECDEF grants</summary>', '', '```', tail(read('/tmp/secdef-grants.txt')), '```', '</details>',
