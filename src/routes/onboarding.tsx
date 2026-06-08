@@ -696,7 +696,7 @@ function OnboardingPage() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col bg-background">
+    <div data-protected-shell="onboarding" className="relative flex min-h-dvh flex-col bg-background">
       {step === 4 && <FinaleAtmosphere />}
 
       <div
