@@ -19,9 +19,13 @@ export const INVITE_CODE_LEN = 6;
 export const INVITE_SIG_LEN = 6;
 
 const INVITE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const INVITE_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
-const INVITE_SIG_RE = /^[A-Z2-7]{6}$/;
-const INVITE_TOKEN_RE = /^([A-HJ-NP-Z2-9]{6})-([A-Z2-7]{6})$/;
+// Code alphabet excludes confusing chars 0, O, 1, I, L.
+const INVITE_CODE_RE = /^[A-HJKMNP-Z2-9]{6}$/;
+// Signature alphabet is the union of RFC4648 base32 (server signing output:
+// `[A-Z2-7]`) and the code alphabet's digits (`8`,`9`). Excludes `0`/`1` for
+// safety; tolerates legacy fixtures that use 8/9 in the sig half.
+const INVITE_SIG_RE = /^[A-Z2-9]{6}$/;
+const INVITE_TOKEN_RE = /^([A-HJKMNP-Z2-9]{6})-([A-Z2-9]{6})$/;
 
 export interface ParsedInvite {
   code: string;

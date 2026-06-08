@@ -106,6 +106,9 @@ export function classifySession(s: DiscoverySession, ctx: RailCtx): Set<Bucket> 
   const diff = start - now;
   if (diff < 0) return tags;
 
+  // Hour and same-day are wall-clock concepts — they must use the user's
+  // local timezone. Tests pin TZ=Asia/Kuala_Lumpur via vitest.config so
+  // CI matches production browser behavior.
   const hour = new Date(s.start_at).getHours();
   const sameDay = startOfDay(new Date(start)).getTime() === startOfDay(ctx.now).getTime();
   const tomorrowStart = startOfDay(new Date(now + 24 * HOUR)).getTime();
