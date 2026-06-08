@@ -136,7 +136,7 @@ export const updateSponsorPlayPage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const patch: Record<string, unknown> = {};
+    const patch: { show_on_play_page?: boolean; play_page_order?: number } = {};
     if (data.show_on_play_page !== undefined) patch.show_on_play_page = data.show_on_play_page;
     if (data.play_page_order !== undefined) patch.play_page_order = data.play_page_order;
     if (Object.keys(patch).length === 0) return { ok: true as const };
