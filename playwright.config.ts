@@ -29,9 +29,28 @@ export default defineConfig({
       : undefined,
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    { name: "mobile-safari", use: { ...devices["iPhone 13"] } },
+    // Per-engine visual tolerance (maxDiffPixelRatio) — read in specs via
+    // testInfo.project.metadata.visualTolerance. Override the default
+    // (E2E_VISUAL_TOLERANCE) per-engine for known font/AA rendering deltas.
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      metadata: { visualTolerance: Number(process.env.E2E_VISUAL_TOLERANCE_CHROMIUM ?? 0.01) },
+    },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+      metadata: { visualTolerance: Number(process.env.E2E_VISUAL_TOLERANCE_FIREFOX ?? 0.025) },
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      metadata: { visualTolerance: Number(process.env.E2E_VISUAL_TOLERANCE_WEBKIT ?? 0.03) },
+    },
+    {
+      name: "mobile-safari",
+      use: { ...devices["iPhone 13"] },
+      metadata: { visualTolerance: Number(process.env.E2E_VISUAL_TOLERANCE_WEBKIT ?? 0.03) },
+    },
   ],
 });
