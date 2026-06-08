@@ -158,7 +158,12 @@ export function validateForPoster(session: SessionLite, joinedCount: number) {
   const capacity = Math.max(0, session.capacity ?? 0);
   const joined = Math.max(0, joinedCount);
   const slotsLeft = capacity > 0 ? Math.max(0, capacity - joined) : 0;
-  const hostName = session.host?.display_name?.trim() || "ILWIR Host";
+  const hostDisplay = session.host?.display_name?.trim() || "";
+  const hostUsername = session.host?.username?.trim() || "";
+  const hostName =
+    hostDisplay && hostUsername
+      ? `${hostDisplay} @${hostUsername}`
+      : hostDisplay || (hostUsername ? `@${hostUsername}` : "ILWIR Host");
   const skill = (session.skill_level ?? session.min_skill)?.toString().trim() || null;
   const tags = (session.tags ?? [])
     .filter((t): t is string => !!t && typeof t === "string")
