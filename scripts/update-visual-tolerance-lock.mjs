@@ -1,36 +1,52 @@
 #!/usr/bin/env node
 /**
- * Update .github/visual-tolerance.lock from the env that CI uses
- * (E2E_VISUAL_TOLERANCE, mirrored from the workflow's `visual_tolerance`
- * input). Refuses to write unless `--confirm` is passed so the change
- * is never accidental — the lock file is what the drift guard step in
- * .github/workflows/auth-boot-e2e.yml compares against.
+ * Update .github/visual-tolerance.lock from E2E_VISUAL_TOLERANCE.
+ *
+ * Exit codes (stable contract — CI and humans rely on these):
+ *    0  success, or no change needed (dry-run, or value already matches)
+ *   10  E2E_VISUAL_TOLERANCE is unset or empty
+ *   11  E2E_VISUAL_TOLERANCE is not a valid numeric ratio in (0, 1]
+ *   12  --confirm missing while a change would be applied
+ *   13  filesystem write failed
  *
  * Usage:
- *   E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs            # dry-run
- *   E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs --confirm  # write
+ *   E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs
+ *   E2E_VISUAL_TOLERANCE=0.03 node scripts/update-visual-tolerance-lock.mjs --confirm
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const LOCK = ".github/visual-tolerance.lock";
 const confirm = process.argv.includes("--confirm");
-const next = (process.env.E2E_VISUAL_TOLERANCE ?? "").trim();
+const raw = process.env.E2E_VISUAL_TOLERANCE;
+const next = (raw ?? "").trim();
 
-if (!next) {
-  console.error("✗ E2E_VISUAL_TOLERANCE is not set — nothing to write.");
-  process.exit(2);
+function fail(code, msg) {
+  console.error(`✗ ${msg}  (exit ${code})`);
+  process.exit(code);
 }
-if (!/^0?\.\d+$|^\d+(\.\d+)?$/.test(next)) {
-  console.error(`✗ E2E_VISUAL_TOLERANCE=${next} is not a valid numeric tolerance.`);
-  process.exit(2);
+
+// --- Validation -----------------------------------------------------------
+if (!next) {
+  fail(10, "E2E_VISUAL_TOLERANCE is not set. Export it to the value you want recorded, e.g. `E2E_VISUAL_TOLERANCE=0.03`.");
+}
+// Accept "0", "0.02", ".02", "1" — reject "abc", "1.5", "-0.1", "0.02foo".
+if (!/^(?:0(?:\.\d+)?|\.\d+|1(?:\.0+)?)$/.test(next)) {
+  fail(11, `E2E_VISUAL_TOLERANCE=${JSON.stringify(raw)} is not a valid pixel-diff ratio. Must be a number in (0, 1], e.g. 0.02.`);
+}
+const num = Number(next);
+if (!(num > 0 && num <= 1)) {
+  fail(11, `E2E_VISUAL_TOLERANCE=${num} is out of range. Must be > 0 and <= 1.`);
 }
 
 const current = existsSync(LOCK) ? readFileSync(LOCK, "utf8").trim() : "(missing)";
+
+// --- No-op fast path ------------------------------------------------------
 if (current === next) {
   console.log(`✓ ${LOCK} already at ${next} — nothing to do.`);
   process.exit(0);
 }
 
+// --- Dry-run requires --confirm to mutate ---------------------------------
 if (!confirm) {
   console.log(
     [
@@ -39,14 +55,19 @@ if (!confirm) {
       `  current : ${current}`,
       `  next    : ${next}`,
       "",
-      "Re-run with --confirm AND commit the lock change together with any",
-      "updated baseline snapshots in the same PR — otherwise the CI drift",
-      "guard will fail the next run.",
+      "This is a dry-run. Re-run with --confirm to apply, AND commit",
+      "the lock change together with any updated baseline snapshots in",
+      "the same PR (otherwise the CI drift guard will fail the next run).",
       "",
     ].join("\n"),
   );
-  process.exit(0);
+  // Exit 12 only when --confirm is required to apply a real change.
+  fail(12, "Refusing to write without --confirm.");
 }
 
-writeFileSync(LOCK, `${next}\n`);
+try {
+  writeFileSync(LOCK, `${next}\n`);
+} catch (e) {
+  fail(13, `Failed to write ${LOCK}: ${(e instanceof Error ? e.message : String(e))}`);
+}
 console.log(`✓ Wrote ${LOCK}: ${current} -> ${next}`);
