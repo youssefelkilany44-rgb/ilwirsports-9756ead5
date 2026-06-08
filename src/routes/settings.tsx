@@ -1,8 +1,8 @@
-import { createFileRoute, Link, Outlet, useNavigate, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
-  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert,
-} from "lucide-react";
+  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -18,14 +18,9 @@ import { ResetAllSettings } from "@/components/settings/ResetAllSettings";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Settings — ILWIR" }] }),
-  component: SettingsPage,
-});
+  component: SettingsPage });
 
 function SettingsPage() {
   const navigate = useNavigate();
@@ -55,8 +50,7 @@ function SettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">

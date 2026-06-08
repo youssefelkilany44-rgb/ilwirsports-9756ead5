@@ -4,19 +4,15 @@
  * Tapping a row stamps `opened_at`, then routes via the stored `url`.
  */
 import { useEffect, useState } from "react";
-import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/notifications")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Notifications — ILWIR Sports" }] }),
-  component: NotificationsPage,
-});
+  component: NotificationsPage });
 
 type Row = {
   id: string;
@@ -92,10 +88,8 @@ function NotificationsPage() {
           body: JSON.stringify({
             campaignId: row.campaign_id,
             notificationId: row.id,
-            type: "clicked",
-          }),
-          keepalive: true,
-        });
+            type: "clicked" }),
+          keepalive: true });
       }
     }
     if (row.url) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -20,8 +21,7 @@ import {
   Loader2,
   AlertTriangle,
   ShieldAlert,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
@@ -31,14 +31,9 @@ import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 
 export const Route = createFileRoute("/settings/notifications")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Notifications · Settings — ILWIR" }] }),
-  component: NotificationsSettingsPage,
-});
+  component: NotificationsSettingsPage });
 
 type NotifKey =
   | "notif_sessions"
@@ -70,64 +65,55 @@ const ROWS: {
     icon: Bell,
     label: "Sessions",
     hint: "Joins, updates, cancellations — deep link to the session.",
-    to: "/sessions",
-  },
+    to: "/sessions" },
   {
     key: "notif_session_emails",
     icon: Send,
     label: "Session emails from hosts",
-    hint: "Email alerts from organizers (respects email prefs).",
-  },
+    hint: "Email alerts from organizers (respects email prefs)." },
   {
     key: "notif_clubs",
     icon: Users,
     label: "Clubs",
     hint: "Updates from clubs you've joined.",
-    to: "/clubs",
-  },
+    to: "/clubs" },
   {
     key: "notif_messages",
     icon: MessageCircle,
     label: "Messages",
     hint: "Chat notifications with unread badge sync.",
-    to: "/chats",
-  },
+    to: "/chats" },
   {
     key: "notif_mentions",
     icon: AtSign,
     label: "Mentions",
     hint: "When you're tagged — deep link to the comment.",
-    to: "/notifications",
-  },
+    to: "/notifications" },
   {
     key: "notif_nearby",
     icon: MapPin,
     label: "Nearby matches",
     hint: "Location-aware alerts. Needs location permission.",
     to: "/discover",
-    needsPermission: "geolocation",
-  },
+    needsPermission: "geolocation" },
   {
     key: "notif_silent_prayer",
     icon: Moon,
     label: "Prayer-aware silent hours",
     hint: "Auto-mute during salah windows. Tune in Barakah settings.",
-    to: "/settings/barakah",
-  },
+    to: "/settings/barakah" },
   {
     key: "notif_drops",
     icon: ShoppingBag,
     label: "Store drops",
     hint: "Launches & restocks with smart frequency.",
-    to: "/store",
-  },
+    to: "/store" },
   {
     key: "notif_achievements",
     icon: Award,
     label: "Achievement alerts",
     hint: "Trophies, streaks, and milestones — realtime.",
-    to: "/profile",
-  },
+    to: "/profile" },
 ];
 
 function NotificationsSettingsPage() {
@@ -184,12 +170,10 @@ function NotificationsSettingsPage() {
         notif_nearby: (d.notif_nearby as boolean) ?? true,
         notif_silent_prayer: (d.notif_silent_prayer as boolean) ?? true,
         notif_drops: (d.notif_drops as boolean) ?? false,
-        notif_achievements: (d.notif_achievements as boolean) ?? true,
-      });
+        notif_achievements: (d.notif_achievements as boolean) ?? true });
       setModes({
         notif_minimal_mode: !!d.notif_minimal_mode,
-        notif_digest_mode: !!d.notif_digest_mode,
-      });
+        notif_digest_mode: !!d.notif_digest_mode });
       setQuietStart(((d.notif_quiet_start as string) ?? "").toString().slice(0, 5));
       setQuietEnd(((d.notif_quiet_end as string) ?? "").toString().slice(0, 5));
       setDigestTime(((d.reminder_time as string) ?? "09:00").toString().slice(0, 5));
@@ -267,8 +251,7 @@ function NotificationsSettingsPage() {
   async function saveQuietHours(start: string, end: string) {
     const ok = await patch("quiet_hours", {
       notif_quiet_start: start || null,
-      notif_quiet_end: end || null,
-    });
+      notif_quiet_end: end || null });
     if (ok) {
       toast.success("Quiet hours saved");
       track("settings.quiet_hours_saved", { start, end });
@@ -297,8 +280,7 @@ function NotificationsSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.15), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.15), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
@@ -506,8 +488,7 @@ function CategoryRow({
   loading,
   dimmed,
   warning,
-  onChange,
-}: {
+  onChange }: {
   icon: LucideIcon;
   label: string;
   hint: string;
@@ -541,8 +522,7 @@ function CategoryRow({
         boxShadow: checked
           ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.55)"
           : "0 0 0 0 transparent",
-        opacity: dimmed ? 0.55 : 1,
-      }}
+        opacity: dimmed ? 0.55 : 1 }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
       className="relative flex items-center justify-between gap-3 px-5 py-3.5"
     >
@@ -612,8 +592,7 @@ function ToggleRow({
   checked,
   loading,
   state,
-  onChange,
-}: {
+  onChange }: {
   icon: LucideIcon;
   label: string;
   hint?: string;
@@ -643,8 +622,7 @@ function ToggleRow({
       animate={{
         boxShadow: checked
           ? "0 0 28px -10px oklch(0.42 0.12 160 / 0.6)"
-          : "0 0 0 0 transparent",
-      }}
+          : "0 0 0 0 transparent" }}
       transition={{ type: "spring", stiffness: 220, damping: 24 }}
       className="relative flex items-center justify-between gap-3 px-5 py-3.5"
     >
@@ -757,8 +735,7 @@ function TestPushRow() {
       new Notification("ILWIR", {
         body: "No Ego. Just ILWIR. — This is how your alerts will look.",
         icon: "/favicon.ico",
-        tag: "ilwir-test",
-      });
+        tag: "ilwir-test" });
       toast.success("Test notification sent");
       track("settings.test_notification_sent", {});
     } catch (e) {

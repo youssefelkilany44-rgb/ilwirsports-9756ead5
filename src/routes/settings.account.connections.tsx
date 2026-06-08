@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Link2, Loader2, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
@@ -7,14 +8,9 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/settings/account/connections")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Connected accounts · Settings — ILWIR" }] }),
-  component: ConnectionsPage,
-});
+  component: ConnectionsPage });
 
 type Identity = { id: string; provider: string; identity_data?: any; created_at?: string };
 
@@ -36,8 +32,7 @@ function ConnectionsPage() {
     setBusy("google");
     try {
       const res = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin + "/settings/account/connections",
-      });
+        redirect_uri: window.location.origin + "/settings/account/connections" });
       if ((res as any).error) toast.error("Couldn't connect Google.");
     } finally {
       setBusy(null);
@@ -70,8 +65,7 @@ function ConnectionsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[36vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
@@ -132,8 +126,7 @@ function ProviderRow({
   connected,
   busy,
   onConnect,
-  onDisconnect,
-}: {
+  onDisconnect }: {
   name: string;
   connected: boolean;
   busy: boolean;

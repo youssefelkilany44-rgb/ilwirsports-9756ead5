@@ -1,4 +1,5 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award } from "lucide-react";
@@ -7,30 +8,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyAchievements } from "@/lib/achievements.functions";
 
 export const Route = createFileRoute("/rewards/achievements")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({
     meta: [
       { title: "Achievements & Rewards — ILWIR" },
       {
         name: "description",
         content:
-          "Track unlocked achievements and your reward points balance across the ILWIR ecosystem.",
-      },
-    ],
-  }),
-  component: AchievementsPage,
-});
+          "Track unlocked achievements and your reward points balance across the ILWIR ecosystem." },
+    ] }),
+  component: AchievementsPage });
 
 function AchievementsPage() {
   const fn = useServerFn(getMyAchievements);
   const { data, isLoading } = useQuery({
     queryKey: ["achievements-rewards"],
-    queryFn: () => fn(),
-  });
+    queryFn: () => fn() });
 
   const grouped: Record<string, any[]> = (data?.achievements ?? []).reduce(
     (acc: Record<string, any[]>, a: any) => {
@@ -143,8 +136,7 @@ function AchievementsPage() {
               <p className="text-[11px] text-mist">
                 {new Date(l.created_at).toLocaleDateString([], {
                   day: "numeric",
-                  month: "short",
-                })}
+                  month: "short" })}
               </p>
             </div>
           ))}
@@ -207,8 +199,7 @@ function AchievementTile({ a }: { a: any }) {
           <Award className="h-3 w-3" />
           {new Date(a.unlocked_at).toLocaleDateString([], {
             day: "numeric",
-            month: "short",
-          })}
+            month: "short" })}
         </p>
       )}
     </motion.div>

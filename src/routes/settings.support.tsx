@@ -1,18 +1,14 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { LifeBuoy, MessageSquare, HelpCircle, BookOpen, FileText, ShieldCheck, FileWarning, UserX, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsCategoryShell } from "@/components/settings/SettingsCategoryShell";
 import { useIsAdmin } from "@/lib/use-is-admin";
 
 export const Route = createFileRoute("/settings/support")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Support & Legal · Settings — ILWIR" }] }),
-  component: SupportSettingsPage,
-});
+  component: SupportSettingsPage });
 
 function SupportSettingsPage() {
   const isAdmin = useIsAdmin();

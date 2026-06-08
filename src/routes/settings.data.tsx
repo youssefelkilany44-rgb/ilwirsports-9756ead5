@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -17,8 +18,7 @@ import {
   Sparkles,
   Trash2,
   UserX,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
@@ -26,14 +26,9 @@ import { useI18n } from "@/lib/i18n";
 import { exportMyData, getDeletionStatus } from "@/lib/account.functions";
 
 export const Route = createFileRoute("/settings/data")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Data & Security · Settings — ILWIR" }] }),
-  component: DataSettingsPage,
-});
+  component: DataSettingsPage });
 
 type Snapshot = {
   visibility: string;
@@ -45,13 +40,11 @@ type Snapshot = {
 const VISIBILITY_LABELS: Record<string, string> = {
   public: "Public",
   friends: "Friends only",
-  private: "Private",
-};
+  private: "Private" };
 const ONLINE_LABELS: Record<string, string> = {
   everyone: "Everyone",
   friends: "Friends only",
-  nobody: "Hidden",
-};
+  nobody: "Hidden" };
 
 function DataSettingsPage() {
   const { t, dir } = useI18n();
@@ -88,8 +81,7 @@ function DataSettingsPage() {
         deletion: statusRes?.requested
           ? { requested: true, daysRemaining: statusRes.days_remaining }
           : { requested: false },
-        lastExportAt: lastExport,
-      });
+        lastExportAt: lastExport });
     })();
 
     const channel = supabase
@@ -114,8 +106,7 @@ function DataSettingsPage() {
               ? {
                   ...prev,
                   visibility: (p.session_visibility as string) ?? prev.visibility,
-                  online: (p.online_status_visibility as string) ?? prev.online,
-                }
+                  online: (p.online_status_visibility as string) ?? prev.online }
               : prev,
           );
         },
@@ -133,8 +124,7 @@ function DataSettingsPage() {
     try {
       const data = await exportFn();
       const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
+        type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -172,8 +162,7 @@ function DataSettingsPage() {
         className="pointer-events-none absolute inset-x-0 top-0 h-[42vh]"
         style={{
           background:
-            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.62 0.18 25 / 0.14), transparent 70%)",
-        }}
+            "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.62 0.18 25 / 0.14), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
         <Link
@@ -385,8 +374,7 @@ function DataRow({
   to,
   badge,
   tone = "emerald",
-  loading,
-}: {
+  loading }: {
   icon: LucideIcon;
   label: string;
   hint?: string;
