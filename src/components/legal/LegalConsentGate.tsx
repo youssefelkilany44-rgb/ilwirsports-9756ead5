@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "@tanstack/react-router";
 import { FileText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import {
   CURRENT_GUIDELINES_VERSION,
   CURRENT_PRIVACY_VERSION,
