@@ -19,6 +19,7 @@
  * Spec contract: docs/redirect-allowlist.md
  */
 import { test, expect, type Page } from "@playwright/test";
+import { assertRetryPayload, assertRetrySequence } from "../src/lib/auth-boot-telemetry";
 
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
 
@@ -34,24 +35,8 @@ function visualTolerance(): number {
   return Number(process.env.E2E_VISUAL_TOLERANCE ?? 0.02);
 }
 
-/**
- * Strict schema check for the `ilwir:auth-boot-retry` telemetry payload.
- * Fails with a clear message if a required field is missing, has the
- * wrong type, or unexpected extra keys appear (catches silent payload drift).
- */
-const REQUIRED_RETRY_FIELDS = { attempt: "number" } as const;
-function assertRetryPayload(detail: unknown, expectedAttempt: number) {
-  expect(detail, "telemetry detail is not an object").toBeTruthy();
-  expect(typeof detail).toBe("object");
-  const obj = detail as Record<string, unknown>;
-  for (const [field, type] of Object.entries(REQUIRED_RETRY_FIELDS)) {
-    expect(field in obj, `telemetry payload missing required field: ${field}`).toBe(true);
-    expect(typeof obj[field], `telemetry field ${field} expected ${type}`).toBe(type);
-  }
-  expect(obj.attempt, "telemetry attempt counter mismatch").toBe(expectedAttempt);
-  const extras = Object.keys(obj).filter((k) => !(k in REQUIRED_RETRY_FIELDS));
-  expect(extras, `unexpected telemetry payload keys: ${extras.join(", ")}`).toEqual([]);
-}
+// `assertRetryPayload` and `assertRetrySequence` are imported from the
+// shared contract module so app code and E2E never drift.
 
 /**
  * Assert the page never shows protected chrome while AuthBootGate is
