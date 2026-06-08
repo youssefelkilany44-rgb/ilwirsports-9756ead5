@@ -23,6 +23,7 @@ function AcceptInvitePage() {
   const acceptFn = useServerFn(acceptAdminInvite);
   const [status, setStatus] = useState<"checking" | "need-auth" | "ready" | "accepting" | "done" | "error">("checking");
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,7 +48,16 @@ function AcceptInvitePage() {
       setStatus("done");
       setTimeout(() => navigate({ to: "/admin" as any }), 800);
     } catch (e: any) {
-      setError(e.message ?? "Failed to accept invite");
+      // Map typed server-fn codes to human-friendly copy.
+      const code: string | undefined = e?.code ?? e?.cause?.code;
+      const friendly: Record<string, string> = {
+        INVITE_NOT_FOUND: "This invite link is invalid or has been revoked.",
+        INVITE_USED: "This invite has already been used. Ask an admin to issue a new one.",
+        INVITE_EXPIRED: "This invite has expired. Ask an admin to reissue it.",
+        INVITE_EMAIL_MISMATCH: e?.message ?? "This invite is for a different email.",
+      };
+      setErrorCode(code ?? null);
+      setError(friendly[code ?? ""] ?? e?.message ?? "Failed to accept invite");
       setStatus("error");
     }
   }
