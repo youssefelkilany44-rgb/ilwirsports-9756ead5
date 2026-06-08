@@ -16,21 +16,28 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 }));
 
 vi.mock("@tanstack/react-start", () => {
-  const chain: any = {
-    middleware: () => chain,
-    inputValidator: (v: any) => {
-      chain._validator = v;
-      return chain;
-    },
-    handler: (fn: any) => {
-      const wrapped = (args: any) => {
-        const parsed = chain._validator ? chain._validator(args?.data ?? {}) : args?.data;
+  // Each createServerFn() call MUST get its own chain instance. A shared
+  // singleton causes every wrapped fn to use whichever validator was
+  // registered last during module load (the venues file registers dozens),
+  // which corrupts unrelated calls in this suite.
+  const createServerFn = () => {
+    const chain: any = {
+      _validator: null,
+      middleware: () => chain,
+      inputValidator: (v: any) => {
+        chain._validator = v;
+        return chain;
+      },
+      handler: (fn: any) => (args: any) => {
+        const parsed = chain._validator
+          ? chain._validator(args?.data ?? {})
+          : args?.data;
         return fn({ ...args, data: parsed });
-      };
-      return wrapped;
-    },
+      },
+    };
+    return chain;
   };
-  return { createServerFn: () => ({ ...chain }) };
+  return { createServerFn };
 });
 
 const hasRoleMock = vi.fn();
