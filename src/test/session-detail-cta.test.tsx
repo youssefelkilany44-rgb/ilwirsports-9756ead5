@@ -16,6 +16,11 @@ vi.mock("@tanstack/react-router", () => ({
   redirect: vi.fn(),
   Link: ({ children, ...rest }: any) => <a {...rest}>{children}</a>,
   useNavigate: () => vi.fn(),
+  useRouter: () => ({
+    preloadRoute: vi.fn().mockResolvedValue(undefined),
+    navigate: vi.fn(),
+    invalidate: vi.fn(),
+  }),
 }));
 
 vi.mock("@tanstack/react-start", () => ({
