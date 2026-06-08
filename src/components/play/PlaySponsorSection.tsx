@@ -17,25 +17,12 @@ import {
   getPlayPageConfig,
   type PlayPageSponsor,
 } from "@/lib/play-page.functions";
+import {
+  parsePlayPageConfig,
+  computeAdInsertIndex,
+  filterAndSortPlaySponsors,
+} from "@/lib/play-page-helpers";
 
-type ParsedConfig = {
-  adEnabled: boolean;
-  adScriptId: string | null;
-  adPosition: number; // 1-based slot index, clamped 1..max+1
-};
-
-function parseConfig(raw: Record<string, any> | undefined): ParsedConfig {
-  const r = raw ?? {};
-  const enabled = r.ad_enabled === true || r.ad_enabled === "true";
-  const scriptIdRaw = r.ad_script_id;
-  const scriptId =
-    typeof scriptIdRaw === "string" && scriptIdRaw.trim().length > 0
-      ? scriptIdRaw.trim()
-      : null;
-  const posRaw = Number(r.ad_position);
-  const position = Number.isFinite(posRaw) && posRaw >= 1 ? Math.floor(posRaw) : 1;
-  return { adEnabled: enabled && !!scriptId, adScriptId: scriptId, adPosition: position };
-}
 
 function AdsterraSlot({ scriptId }: { scriptId: string }) {
   const ref = useRef<HTMLDivElement | null>(null);
