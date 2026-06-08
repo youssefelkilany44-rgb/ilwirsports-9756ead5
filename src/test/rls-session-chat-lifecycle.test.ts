@@ -44,9 +44,8 @@ describe("RLS: session_chat_messages", () => {
     }
   });
 
-  // H-2 — chat read-only on closed sessions. Will pass once the
-  // chat_no_write_when_closed / is_session_chat_open policy ships.
-  it.fails("denies writes when session is cancelled or ended (H-2)", () => {
+  // H-2 — chat read-only on closed sessions. Migration has shipped; ratchet flipped.
+  it("denies writes when session is cancelled or ended (H-2)", () => {
     expect(allSql).toMatch(
       /chat_no_write_when_closed|is_session_chat_open|sessions[^;]*status[^;]*('cancelled'|'ended'|'completed')/i,
     );

@@ -22,6 +22,7 @@ export function extractStatus(err: unknown): number | undefined {
   // prefix or a leading boundary plus the word "status"/"http".
   const m =
     /(?:^|\b)(?:status|http|code|http\/\d\.\d)\s*[:= ]?\s*(\d{3})\b/i.exec(msg) ??
+    /\b(?:failed|error|errored|rejected|responded|returned)\s+(?:with\s+)?(?:status\s+)?(\d{3})\b/i.exec(msg) ??
     /^\s*(\d{3})\b/.exec(msg);
   return m ? Number(m[1]) : undefined;
 }
