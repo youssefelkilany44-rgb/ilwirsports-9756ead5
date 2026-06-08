@@ -71,6 +71,27 @@ jobs:
         id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
 
+      - name: Verify audit/REPORT.md exists & is non-empty
+        id: report-check
+        run: |
+          REPORT="$(pwd)/audit/REPORT.md"
+          echo "→ resolved path: $REPORT"
+          echo "→ audit/ directory listing:"
+          ls -la audit/ || true
+          if [ ! -f "$REPORT" ]; then
+            echo "::error file=audit/REPORT.md::audit/REPORT.md is missing"
+            exit 1
+          fi
+          if [ ! -s "$REPORT" ]; then
+            echo "::error file=audit/REPORT.md::audit/REPORT.md is empty"
+            exit 1
+          fi
+          BYTES=$(wc -c < "$REPORT")
+          echo "→ size: ${BYTES} bytes"
+          cp "$REPORT" /tmp/audit-REPORT.md
+          echo "path=$REPORT"  >> "$GITHUB_OUTPUT"
+          echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+
       - name: Compute matrix version + fingerprint
         if: always()
         id: matrix
@@ -109,6 +130,10 @@ jobs:
             echo "| Storage policies | ${STORAGE_STATUS} | \`storage-policies.txt\` |"
             echo "| Storage edge cases | ${STORAGE_EDGE_STATUS} | \`storage-edge.txt\` |"
             echo "| Mapped-error tests | ${MAPPED_STATUS} | \`secdef-mapped-errors.txt\` |"
+            echo "| audit/REPORT.md | ${{ steps.report-check.outcome || 'unknown' }} | \`audit-REPORT.md\` |"
+            echo ""
+            echo "**Artifact:** [\`$ART\`]($ART_URL) · [Open run]($RUN)"
+            echo "**Audit report:** [\`audit-REPORT.md\`]($ART_URL) (in \`$ART\`)"
             echo ""
             echo "**Artifact:** [\`$ART\`]($ART_URL) · [Open run]($RUN)"
             echo ""
@@ -130,8 +155,10 @@ jobs:
           # `secdef-audit-<sha>-1`, `-2`, ... so artifacts are clearly
           # distinguished without overwriting historical runs.
           name: secdef-audit-${{ github.sha }}-${{ github.run_attempt }}
-          path: /tmp/secdef-*.txt
-          if-no-files-found: ignore
+          path: |
+            /tmp/secdef-*.txt
+            /tmp/audit-REPORT.md
+          if-no-files-found: warn
           retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
       - name: Upsert SECDEF audit PR comment
@@ -167,6 +194,7 @@ jobs:
               ['Storage policies',    'storage-policies.txt'],
               ['Storage edge cases',  'storage-edge.txt'],
               ['Mapped-error tests',  'secdef-mapped-errors.txt'],
+              ['Audit report (REPORT.md)', 'audit-REPORT.md'],
             ];
             const diff = (() => { try { return execSync('diff -u /tmp/secdef-base.txt /tmp/secdef-head.txt || true').toString(); } catch { return '(no diff)'; } })();
             const fileLinks = FILES.map(([label, f]) =>

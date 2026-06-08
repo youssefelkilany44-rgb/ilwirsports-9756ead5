@@ -1,3 +1,6 @@
+<!-- auto-stamped by scripts/regen-audit-report.mjs -->
+_Last regenerated: **2026-06-08T18:12:30.564Z** · role-matrix v1.0.0 (`c1b130f5fd99`)_
+
 # ILWIR Reliability Audit — Phase 1 + Phase 2 Progress
 
 Snapshot: 2026-06-08. Severities: **P0 crash/security**, **P1 race/data**, **P2 hygiene**.

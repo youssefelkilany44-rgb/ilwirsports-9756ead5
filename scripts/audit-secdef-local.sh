@@ -29,10 +29,15 @@ psql -v ON_ERROR_STOP=1 -f tests/security/storage-policies.sql \
 psql -v ON_ERROR_STOP=1 -f tests/security/storage-edge-cases.sql \
   | tee "$OUT/storage-edge.txt"
 
-echo "[4/4] Mapped error regression (vitest)"
+echo "[4/5] Mapped error regression (vitest)"
 bunx vitest run src/test/secdef-error-mapping.test.ts \
   | tee "$OUT/mapped-errors.txt"
 
+echo "[5/5] Regenerate audit/REPORT.md"
+node scripts/regen-audit-report.mjs | tee "$OUT/report.txt"
+
 echo
+echo "✅ all SECDEF audits passed — safe to push"
+echo "   reports: $OUT"
 echo "✅ all SECDEF audits passed — safe to push"
 echo "   reports: $OUT"
