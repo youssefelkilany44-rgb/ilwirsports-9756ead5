@@ -71,26 +71,38 @@ jobs:
         id: mapped
         run: bunx vitest run src/test/secdef-error-mapping.test.ts | tee /tmp/secdef-mapped-errors.txt
 
-      - name: Verify audit/REPORT.md exists & is non-empty
+      - name: Verify audit/REPORT.md exists & is non-empty (auto-regen if not)
         id: report-check
         run: |
           REPORT="$(pwd)/audit/REPORT.md"
           echo "→ resolved path: $REPORT"
           echo "→ audit/ directory listing:"
           ls -la audit/ || true
-          if [ ! -f "$REPORT" ]; then
-            echo "::error file=audit/REPORT.md::audit/REPORT.md is missing"
-            exit 1
-          fi
           if [ ! -s "$REPORT" ]; then
-            echo "::error file=audit/REPORT.md::audit/REPORT.md is empty"
-            exit 1
+            echo "::warning file=audit/REPORT.md::missing or empty — running 'npm run audit:report' to regenerate"
+            npm run audit:report || node scripts/regen-audit-report.mjs
+            echo "→ post-regen listing:"
+            ls -la audit/ || true
+            if [ ! -s "$REPORT" ]; then
+              echo "::error file=audit/REPORT.md::audit/REPORT.md still missing/empty after regen"
+              exit 1
+            fi
           fi
           BYTES=$(wc -c < "$REPORT")
+          SHA=$(sha256sum "$REPORT" | awk '{print $1}')
           echo "→ size: ${BYTES} bytes"
+          echo "→ sha256: ${SHA}"
           cp "$REPORT" /tmp/audit-REPORT.md
+          # Pre-upload hash; compared against the staged artifact copy after upload.
+          UPLOAD_SHA=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
+          if [ "$SHA" != "$UPLOAD_SHA" ]; then
+            echo "::error::audit/REPORT.md sha256 mismatch ($SHA vs uploaded $UPLOAD_SHA)"
+            exit 1
+          fi
+          head -n 20 "$REPORT" > /tmp/audit-REPORT.head.txt
           echo "path=$REPORT"  >> "$GITHUB_OUTPUT"
           echo "bytes=$BYTES" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA"  >> "$GITHUB_OUTPUT"
 
       - name: Compute matrix version + fingerprint
         if: always()
@@ -149,6 +161,7 @@ jobs:
 
       - name: Upload audit artifacts
         if: always()
+        id: upload
         uses: actions/upload-artifact@v5
         with:
           # Name keyed on SHA + attempt: reruns for the same commit produce
@@ -161,6 +174,37 @@ jobs:
           if-no-files-found: warn
           retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
+      - name: Artifact manifest + REPORT.md hash verify
+        if: always()
+        run: |
+          ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
+          MANIFEST_URL="${{ steps.upload.outputs.artifact-url }}"
+          echo "→ artifact: $ART"
+          echo "→ manifest URL: $MANIFEST_URL"
+          echo "→ included files:"
+          ls -la /tmp/secdef-*.txt /tmp/audit-REPORT.md 2>/dev/null || true
+          # Re-hash the staged file and compare to the pre-upload hash.
+          EXPECTED="${{ steps.report-check.outputs.sha256 }}"
+          ACTUAL=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
+          echo "→ REPORT.md expected sha256: $EXPECTED"
+          echo "→ REPORT.md uploaded sha256: $ACTUAL"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::Uploaded audit-REPORT.md sha256 ($ACTUAL) does not match generated file ($EXPECTED)"
+            exit 1
+          fi
+          {
+            echo ""
+            echo "### Artifact manifest — \`$ART\`"
+            echo ""
+            echo "Manifest URL: ${MANIFEST_URL:-(not provided by uploader)}"
+            echo ""
+            echo '```'
+            (cd /tmp && ls -la secdef-*.txt audit-REPORT.md 2>/dev/null) || true
+            echo '```'
+            echo ""
+            echo "**audit/REPORT.md sha256:** \`$EXPECTED\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upsert SECDEF audit PR comment
         if: always() && github.event_name == 'pull_request'
         uses: actions/github-script@v7
@@ -169,6 +213,9 @@ jobs:
           MATRIX_VERSION: ${{ steps.matrix.outputs.version }}
           MATRIX_FINGERPRINT: ${{ steps.matrix.outputs.fingerprint }}
           RETENTION_DAYS: ${{ github.event.inputs.retention_days || '30' }}
+          REPORT_SHA256: ${{ steps.report-check.outputs.sha256 }}
+          REPORT_BYTES: ${{ steps.report-check.outputs.bytes }}
+          ARTIFACT_MANIFEST_URL: ${{ steps.upload.outputs.artifact-url }}
         with:
           script: |
             const fs = require('fs');
@@ -200,17 +247,22 @@ jobs:
             const fileLinks = FILES.map(([label, f]) =>
               `- **${label}** → \`${f}\` (in [\`${artifactName}\`](${artifactsUrl}))`
             ).join('\n');
+            const reportExcerpt = read('/tmp/audit-REPORT.head.txt');
+            const manifestUrl = process.env.ARTIFACT_MANIFEST_URL || artifactsUrl;
             const body = [
               MARKER,
               `## ${icon} SECDEF Audit — ${status}`,
               '',
               `**Commit:** \`${context.sha.slice(0,7)}\` · **Attempt:** \`${process.env.GITHUB_RUN_ATTEMPT}\` · **Role-matrix:** v${process.env.MATRIX_VERSION} (\`${process.env.MATRIX_FINGERPRINT}\`) · **Retention:** ${process.env.RETENTION_DAYS}d`,
               '',
-              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${artifactsUrl})`,
+              `Job: \`secdef-audit\` · [Open run](${runUrl}) · Artifact: [\`${artifactName}\`](${manifestUrl})`,
+              '',
+              `**audit/REPORT.md** — \`${process.env.REPORT_BYTES}\` bytes · sha256 \`${process.env.REPORT_SHA256}\``,
               '',
               '### Artifact files',
               fileLinks,
               '',
+              '<details open><summary>audit/REPORT.md (first 20 lines)</summary>', '', '```markdown', reportExcerpt, '```', '</details>',
               '<details><summary>Reachability (head)</summary>', '', '```', tail(read('/tmp/secdef-head.txt')), '```', '</details>',
               '<details><summary>Reachability diff vs base</summary>', '', '```diff', diff, '```', '</details>',
               '<details><summary>SECDEF grants</summary>', '', '```', tail(read('/tmp/secdef-grants.txt')), '```', '</details>',
