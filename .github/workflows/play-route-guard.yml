@@ -1,0 +1,21 @@
+name: play-route-guard
+
+on:
+  pull_request:
+    paths:
+      - "src/routes/play.tsx"
+      - "src/routes/sitemap[.]xml.ts"
+      - "src/lib/play-page.functions.ts"
+      - "scripts/check-play-route.mjs"
+      - ".github/workflows/play-route-guard.yml"
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify /play route + sitemap entry
+        run: node scripts/check-play-route.mjs
