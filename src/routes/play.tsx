@@ -1,0 +1,860 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  ShoppingBag,
+  Calendar,
+  MessageCircle,
+  Camera,
+  Youtube,
+  Facebook,
+  ChevronRight,
+} from "lucide-react";
+import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
+import { SponsorDock } from "@/components/sponsors/SponsorDock";
+import { getPlayPageStats } from "@/lib/play-page.functions";
+
+export const Route = createFileRoute("/play")({
+  head: () => ({
+    meta: [
+      { title: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia | Free" },
+      {
+        name: "description",
+        content:
+          "Join 1000+ Muslim athletes on ILWIR SPORTS — Malaysia's prayer-aware sports community. Find futsal, badminton & padel sessions in KL. Free to join.",
+      },
+      {
+        name: "keywords",
+        content:
+          "sports app malaysia, futsal malaysia, badminton malaysia, padel malaysia, muslim sports, islamic sports community, sports near me KL, prayer aware sports",
+      },
+      { name: "robots", content: "index, follow" },
+      { name: "author", content: "ILWIR SPORTS — KILANY (M) SDN BHD" },
+      { property: "og:title", content: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia" },
+      {
+        property: "og:description",
+        content:
+          "Malaysia's prayer-aware sports community. Find futsal, badminton & padel. Free to join.",
+      },
+      { property: "og:type", content: "website" },
+      { property: "og:url", content: "https://ilwirsports.app/play" },
+      {
+        property: "og:image",
+        content:
+          "https://storage.googleapis.com/gpt-engineer-file-uploads/gG6O6m9PaBam13lJ7c7dG0ozGqN2/social-images/social-1779252337000-ChatGPT_Image_May_12,_2026,_05_53_43_PM.webp",
+      },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia" },
+      {
+        name: "twitter:description",
+        content: "Malaysia's prayer-aware sports community. Free to join.",
+      },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/play" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "MobileApplication",
+          name: "ILWIR SPORTS",
+          description:
+            "Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and more. Prayer-aware scheduling, clubs, tournaments.",
+          url: "https://ilwirsports.app/play",
+          applicationCategory: "SportsApplication",
+          operatingSystem: "iOS, Android, Web",
+          offers: { "@type": "Offer", price: "0", priceCurrency: "MYR" },
+          author: {
+            "@type": "Organization",
+            name: "KILANY (M) SDN BHD",
+            url: "https://ilwirsports.app",
+          },
+          featureList: [
+            "Find sports sessions near you",
+            "Host your own games",
+            "Prayer-aware scheduling",
+            "Clubs and tournaments",
+            "Community chat",
+            "Sports shop",
+          ],
+        }),
+      },
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "What is ILWIR SPORTS?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "ILWIR SPORTS is Malaysia's premium faith-first sports community app. Find futsal, badminton, padel and pickleball sessions near you in Kuala Lumpur. Prayer-aware scheduling, real community, no ego.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "How do I download ILWIR SPORTS?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "ILWIR SPORTS is a free Progressive Web App. Visit ilwirsports.app/play on your phone and tap Install — no app store needed. Works on iPhone and Android.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Is ILWIR SPORTS only for Muslims?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "No — everyone is welcome. Sessions are prayer-aware by default, but all players of any background can join any session.",
+              },
+            },
+            {
+              "@type": "Question",
+              name: "Which sports are available on ILWIR?",
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: "Futsal, football, badminton, padel, pickleball, basketball, volleyball, running and more.",
+              },
+            },
+          ],
+        }),
+      },
+    ],
+  }),
+  component: PlayPage,
+});
+
+const PILLAR_PILL: React.CSSProperties = {
+  display: "inline-flex",
+  whiteSpace: "nowrap",
+  borderRadius: 999,
+  border: "1px solid rgba(212,175,55,0.3)",
+  padding: "5px 14px",
+  fontFamily: '"Space Grotesk", sans-serif',
+  fontSize: "0.62rem",
+  fontWeight: 600,
+  letterSpacing: "0.22em",
+  textTransform: "uppercase",
+  color: "rgba(212,175,55,0.85)",
+  background: "rgba(212,175,55,0.06)",
+};
+
+const CARD_BASE: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "space-between",
+  background: "rgba(255,255,255,0.04)",
+  border: "1px solid rgba(255,255,255,0.08)",
+  borderRadius: 16,
+  padding: "18px 16px",
+  minHeight: 120,
+  textDecoration: "none",
+  position: "relative",
+  overflow: "hidden",
+  transition: "all 0.2s ease",
+};
+
+const CARD_TITLE: React.CSSProperties = {
+  fontFamily: '"Space Grotesk", sans-serif',
+  fontSize: "0.82rem",
+  fontWeight: 700,
+  textTransform: "uppercase",
+  letterSpacing: "0.12em",
+  color: "var(--foreground)",
+  marginTop: 10,
+};
+
+const CARD_SUB: React.CSSProperties = {
+  fontFamily: '"DM Sans", sans-serif',
+  fontSize: "0.68rem",
+  color: "var(--muted-foreground)",
+  marginTop: 2,
+};
+
+function Stripe({ background }: { background: string }) {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: 3,
+        borderTopLeftRadius: 16,
+        borderTopRightRadius: 16,
+        background,
+      }}
+    />
+  );
+}
+
+type ActionCardProps = {
+  id: string;
+  href: string;
+  external?: boolean;
+  stripeBackground: string;
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  chevronColor: string;
+};
+
+function ActionCard({
+  id,
+  href,
+  external,
+  stripeBackground,
+  icon,
+  title,
+  subtitle,
+  chevronColor,
+}: ActionCardProps) {
+  return (
+    <a
+      id={id}
+      href={href}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      style={CARD_BASE}
+      className="play-card"
+    >
+      <Stripe background={stripeBackground} />
+      <div>
+        {icon}
+        <div style={CARD_TITLE}>{title}</div>
+        <div style={CARD_SUB}>{subtitle}</div>
+      </div>
+      <ChevronRight size={16} color={chevronColor} style={{ alignSelf: "flex-end" }} />
+    </a>
+  );
+}
+
+function PlayPage() {
+  const [showIosModal, setShowIosModal] = useState(false);
+  const fetchStats = useServerFn(getPlayPageStats);
+  const stats = useQuery({
+    queryKey: ["play-stats"],
+    queryFn: () => fetchStats(),
+    staleTime: 60_000,
+  });
+
+  // Install button logic
+  const standalone = typeof window !== "undefined" ? isStandalone() : false;
+  const platform = typeof window !== "undefined" ? detectPlatform() : "other";
+  let installLabel = "📲 Install App — Free";
+  let installOnClick: () => void = () => window.open("https://ilwirsports.app", "_blank");
+  if (standalone) {
+    installLabel = "Open ILWIR →";
+    installOnClick = () => {
+      window.location.href = "https://ilwirsports.app";
+    };
+  } else if (platform === "android") {
+    installOnClick = () => {
+      const bip = (window as unknown as { __ilwir_bip?: { prompt: () => void } }).__ilwir_bip;
+      if (bip) bip.prompt();
+      else window.open("https://ilwirsports.app", "_blank");
+    };
+  } else if (platform === "ios") {
+    installOnClick = () => setShowIosModal(true);
+  }
+
+  return (
+    <div
+      style={{
+        background: "var(--background)",
+        color: "var(--foreground)",
+        minHeight: "100vh",
+        maxWidth: 480,
+        margin: "0 auto",
+        fontFamily: '"DM Sans", sans-serif',
+      }}
+    >
+      <style>{`
+        @keyframes ilwir-play-shimmer { from { left: -60%; } to { left: 130%; } }
+        .play-shimmer::before {
+          content: "";
+          position: absolute;
+          top: 0; bottom: 0;
+          width: 50%;
+          left: -60%;
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+          animation: ilwir-play-shimmer 3s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .play-card:hover, .play-card:focus-visible {
+          transform: translateY(-2px);
+          box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+          border-color: rgba(255,255,255,0.18) !important;
+        }
+        .play-pillars::-webkit-scrollbar { display: none; }
+        .play-pillars { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .play-faq summary { list-style: none; }
+        .play-faq summary::-webkit-details-marker { display: none; }
+        .play-faq .faq-icon::before { content: "+"; }
+        .play-faq details[open] .faq-icon::before { content: "−"; }
+      `}</style>
+
+      {/* SECTION 1 — WORDMARK */}
+      <header
+        style={{
+          paddingTop: "calc(28px + env(safe-area-inset-top))",
+          padding: "calc(28px + env(safe-area-inset-top)) 24px 20px",
+          textAlign: "center",
+        }}
+      >
+        <h1
+          style={{
+            fontFamily: '"Space Grotesk", sans-serif',
+            fontSize: "clamp(1.8rem, 8vw, 2.8rem)",
+            fontWeight: 800,
+            color: "var(--accent)",
+            letterSpacing: "0.22em",
+            textTransform: "uppercase",
+            margin: 0,
+          }}
+        >
+          ILWIR SPORTS
+        </h1>
+        <span
+          style={{
+            display: "block",
+            fontFamily: '"Space Grotesk", sans-serif',
+            fontSize: "0.6rem",
+            color: "var(--primary)",
+            letterSpacing: "0.35em",
+            textTransform: "uppercase",
+            marginTop: 6,
+          }}
+        >
+          NO EGO. JUST ILWIR.
+        </span>
+        <hr
+          style={{
+            height: 1,
+            background: "var(--accent)",
+            opacity: 0.25,
+            marginTop: 20,
+            border: "none",
+          }}
+        />
+      </header>
+
+      {/* SECTION 2 — HERO */}
+      <section
+        style={{
+          minHeight: 200,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          padding: "40px 24px",
+          background: "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
+          position: "relative",
+        }}
+      >
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            width: 300,
+            height: 300,
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            background:
+              "radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%)",
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        />
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <span
+            style={{
+              fontFamily: '"Space Grotesk", sans-serif',
+              fontSize: "clamp(1.8rem, 8vw, 3rem)",
+              fontWeight: 300,
+              color: "var(--foreground)",
+              display: "block",
+              lineHeight: 1.1,
+            }}
+          >
+            BUILT ON
+          </span>
+          <div
+            aria-hidden
+            style={{
+              width: 60,
+              height: 1,
+              background: "var(--accent)",
+              opacity: 0.5,
+              margin: "8px auto",
+            }}
+          />
+          <span
+            style={{
+              fontFamily: '"Space Grotesk", sans-serif',
+              fontSize: "clamp(3.5rem, 16vw, 6rem)",
+              fontWeight: 900,
+              color: "var(--accent)",
+              display: "block",
+              lineHeight: 0.85,
+              marginTop: 4,
+              textShadow:
+                "0 0 80px rgba(212,175,55,0.4), 0 0 20px rgba(212,175,55,0.2)",
+            }}
+          >
+            IMAN.
+          </span>
+          <span
+            style={{
+              display: "block",
+              fontSize: "0.7rem",
+              color: "var(--muted-foreground)",
+              letterSpacing: "0.15em",
+              textTransform: "uppercase",
+              marginTop: 20,
+            }}
+          >
+            Kuala Lumpur · Est. 2026 · Muhammad FC
+          </span>
+        </div>
+      </section>
+
+      {/* SECTION 3 — PILLARS */}
+      <div
+        className="play-pillars"
+        style={{
+          padding: "14px 24px",
+          background: "rgba(0,0,0,0.5)",
+          borderTop: "1px solid rgba(255,255,255,0.05)",
+          borderBottom: "1px solid rgba(255,255,255,0.05)",
+          display: "flex",
+          gap: 8,
+          justifyContent: "center",
+          overflowX: "auto",
+        }}
+      >
+        {["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"].map((p) => (
+          <span key={p} style={PILLAR_PILL}>
+            {p}
+          </span>
+        ))}
+      </div>
+
+      {/* SECTION 4 — INSTALL + STATS */}
+      <section
+        style={{
+          padding: "28px 24px",
+          background: "color-mix(in srgb, var(--primary) 6%, transparent)",
+        }}
+      >
+        <button
+          id="play-install-btn"
+          type="button"
+          onClick={installOnClick}
+          className="play-shimmer"
+          style={{
+            width: "100%",
+            height: 56,
+            borderRadius: 28,
+            background: "var(--primary)",
+            color: "#000",
+            fontFamily: '"Space Grotesk", sans-serif',
+            fontSize: "0.95rem",
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            border: "none",
+            cursor: "pointer",
+            boxShadow:
+              "0 0 30px rgba(16,185,129,0.35), 0 4px 20px rgba(0,0,0,0.3)",
+            overflow: "hidden",
+            position: "relative",
+          }}
+        >
+          {installLabel}
+        </button>
+        <p
+          style={{
+            fontFamily: '"DM Sans", sans-serif',
+            fontSize: "0.72rem",
+            color: "var(--muted-foreground)",
+            textAlign: "center",
+            marginTop: 10,
+          }}
+        >
+          Works on iPhone &amp; Android — no app store needed
+        </p>
+
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            justifyContent: "center",
+            flexWrap: "wrap",
+            marginTop: 20,
+          }}
+        >
+          {stats.isLoading ? (
+            <>
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  style={{
+                    width: 80,
+                    height: 28,
+                    borderRadius: 999,
+                    background: "rgba(255,255,255,0.08)",
+                  }}
+                />
+              ))}
+            </>
+          ) : stats.data ? (
+            <>
+              {[
+                `${stats.data.playerCount}+ Players`,
+                `${stats.data.sessionCount} Sessions`,
+                "Kuala Lumpur",
+              ].map((label) => (
+                <span
+                  key={label}
+                  style={{
+                    border: "1px solid var(--primary)",
+                    color: "var(--primary)",
+                    fontSize: "0.68rem",
+                    fontWeight: 600,
+                    padding: "5px 12px",
+                    borderRadius: 999,
+                  }}
+                >
+                  {label}
+                </span>
+              ))}
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      {/* SECTION 5 — ACTION GRID */}
+      <section style={{ padding: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+          <ActionCard
+            id="card-shop"
+            href="/store"
+            stripeBackground="var(--accent)"
+            icon={<ShoppingBag size={22} color="var(--accent)" />}
+            title="SHOP THE KIT"
+            subtitle="Members only"
+            chevronColor="var(--accent)"
+          />
+          <ActionCard
+            id="card-sessions"
+            href="/sessions"
+            stripeBackground="var(--primary)"
+            icon={<Calendar size={22} color="var(--primary)" />}
+            title="FIND A SESSION"
+            subtitle="Near you in KL"
+            chevronColor="var(--primary)"
+          />
+          <ActionCard
+            id="card-whatsapp"
+            href="https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3"
+            external
+            stripeBackground="#25D366"
+            icon={<MessageCircle size={22} color="#25D366" />}
+            title="WHATSAPP"
+            subtitle="Join the group"
+            chevronColor="#25D366"
+          />
+          <ActionCard
+            id="card-instagram"
+            href="https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo"
+            external
+            stripeBackground="linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)"
+            icon={<Camera size={22} color="#E1306C" />}
+            title="INSTAGRAM"
+            subtitle="@ilwirsports"
+            chevronColor="#E1306C"
+          />
+          <ActionCard
+            id="card-youtube"
+            href="https://youtube.com/@ilwirsports"
+            external
+            stripeBackground="#FF0000"
+            icon={<Youtube size={22} color="#FF0000" />}
+            title="YOUTUBE"
+            subtitle="Watch & subscribe"
+            chevronColor="#FF0000"
+          />
+          <ActionCard
+            id="card-facebook"
+            href="https://facebook.com/ilwirsports"
+            external
+            stripeBackground="#1877F2"
+            icon={<Facebook size={22} color="#1877F2" />}
+            title="FACEBOOK"
+            subtitle="Follow our page"
+            chevronColor="#1877F2"
+          />
+        </div>
+
+        {/* TikTok full-width */}
+        <a
+          id="card-tiktok"
+          href="https://tiktok.com/@ilwirsports"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="play-card"
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 16,
+            padding: "14px 18px",
+            background: "rgba(255,255,255,0.04)",
+            border: "1px solid rgba(255,255,255,0.08)",
+            borderRadius: 16,
+            textDecoration: "none",
+            marginTop: 12,
+            position: "relative",
+            overflow: "hidden",
+            transition: "all 0.2s ease",
+          }}
+        >
+          <Stripe background="linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)" />
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="white" aria-hidden>
+            <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.52V6.77a4.85 4.85 0 01-1.02-.08z" />
+          </svg>
+          <div>
+            <div
+              style={{
+                fontFamily: '"Space Grotesk", sans-serif',
+                fontSize: "0.85rem",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.12em",
+                color: "var(--foreground)",
+              }}
+            >
+              TIKTOK
+            </div>
+            <div style={CARD_SUB}>@ilwirsports</div>
+          </div>
+          <ChevronRight size={16} color="white" style={{ marginLeft: "auto" }} />
+        </a>
+      </section>
+
+      {/* SECTION 6 — FAQ */}
+      <section className="play-faq" style={{ padding: "28px 24px 8px" }}>
+        <div
+          style={{
+            fontFamily: '"Space Grotesk", sans-serif',
+            fontSize: "0.65rem",
+            textTransform: "uppercase",
+            letterSpacing: "0.28em",
+            color: "var(--muted-foreground)",
+            textAlign: "center",
+            marginBottom: 16,
+          }}
+        >
+          GOT QUESTIONS?
+        </div>
+        {[
+          {
+            q: "What is ILWIR SPORTS?",
+            a: "Malaysia's premier faith-first sports community. Find futsal, badminton, padel and more. Prayer times respected by default. Built for Muslim athletes and everyone who plays with them.",
+          },
+          {
+            q: "How do I download the app?",
+            a: "Tap the Install button above. ILWIR is a free Progressive Web App — no app store, no waiting. Works instantly on iPhone and Android.",
+          },
+          {
+            q: "Is it only for Muslims?",
+            a: "Everyone is welcome. Sessions are prayer-aware by default, but any player of any background can join. No ego, just sport.",
+          },
+          {
+            q: "How much does it cost?",
+            a: "Free to join. Hosts set a small session fee to split court rental between players. The app itself is always free.",
+          },
+        ].map((item) => (
+          <details
+            key={item.q}
+            style={{
+              borderBottom: "1px solid rgba(255,255,255,0.06)",
+              padding: "14px 0",
+            }}
+          >
+            <summary
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                cursor: "pointer",
+                fontFamily: '"Space Grotesk", sans-serif',
+                fontSize: "0.88rem",
+                fontWeight: 600,
+                color: "var(--foreground)",
+              }}
+            >
+              <span>{item.q}</span>
+              <span
+                className="faq-icon"
+                style={{
+                  color: "var(--primary)",
+                  fontSize: "1.1rem",
+                  fontWeight: 300,
+                }}
+              />
+            </summary>
+            <div
+              style={{
+                fontFamily: '"DM Sans", sans-serif',
+                fontSize: "0.82rem",
+                color: "var(--muted-foreground)",
+                lineHeight: 1.6,
+                paddingTop: 10,
+              }}
+            >
+              {item.a}
+            </div>
+          </details>
+        ))}
+      </section>
+
+      {/* SECTION 7 — SPONSOR DOCK */}
+      <section style={{ padding: "28px 24px 16px" }}>
+        <SponsorDock label="Powered by" />
+      </section>
+
+      {/* SECTION 8 — FOOTER */}
+      <footer
+        style={{
+          padding: "20px 24px calc(28px + env(safe-area-inset-bottom))",
+          textAlign: "center",
+          borderTop: "1px solid rgba(255,255,255,0.05)",
+        }}
+      >
+        <span
+          style={{
+            fontFamily: '"DM Sans", sans-serif',
+            fontSize: "0.62rem",
+            color: "var(--muted-foreground)",
+            display: "block",
+            marginBottom: 8,
+          }}
+        >
+          © 2026 KILANY (M) SDN BHD
+        </span>
+        <div
+          style={{
+            fontFamily: '"DM Sans", sans-serif',
+            fontSize: "0.62rem",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          <a
+            href="/privacy"
+            style={{ color: "var(--muted-foreground)", textDecoration: "none" }}
+          >
+            Privacy
+          </a>{" "}
+          ·{" "}
+          <a
+            href="/terms"
+            style={{ color: "var(--muted-foreground)", textDecoration: "none" }}
+          >
+            Terms
+          </a>
+        </div>
+      </footer>
+
+      {/* iOS Install Modal */}
+      {showIosModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 50,
+            background: "rgba(0,0,0,0.85)",
+          }}
+          onClick={() => setShowIosModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "fixed",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              maxWidth: 448,
+              margin: "0 auto",
+              background: "var(--background)",
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: "24px 24px calc(24px + env(safe-area-inset-bottom))",
+              borderTop: "1px solid rgba(255,255,255,0.08)",
+            }}
+          >
+            <h2
+              style={{
+                fontFamily: '"Space Grotesk", sans-serif',
+                fontSize: "1.1rem",
+                fontWeight: 700,
+                color: "var(--foreground)",
+                marginBottom: 16,
+              }}
+            >
+              Add to Home Screen
+            </h2>
+            {[
+              "Tap the Share icon 📤 at the bottom of Safari",
+              "Scroll down and tap 'Add to Home Screen'",
+              "Tap 'Add' in the top right corner",
+            ].map((step, i) => (
+              <div
+                key={i}
+                style={{
+                  display: "flex",
+                  flexDirection: "row",
+                  gap: 12,
+                  alignItems: "flex-start",
+                  marginBottom: 12,
+                  fontFamily: '"DM Sans", sans-serif',
+                  fontSize: "0.88rem",
+                  color: "var(--foreground)",
+                }}
+              >
+                <span style={{ color: "var(--primary)", fontWeight: 700 }}>
+                  {i + 1}.
+                </span>
+                <span>{step}</span>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setShowIosModal(false)}
+              style={{
+                width: "100%",
+                height: 48,
+                background: "var(--primary)",
+                color: "#000",
+                borderRadius: 24,
+                fontFamily: '"Space Grotesk", sans-serif',
+                fontWeight: 700,
+                border: "none",
+                cursor: "pointer",
+                marginTop: 20,
+              }}
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
