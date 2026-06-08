@@ -17,7 +17,8 @@ vi.mock("@tanstack/react-router", () => ({
     navigate: vi.fn(),
     invalidate: vi.fn(),
   }),
-  Link: ({ children, ...rest }: any) => Object.assign(rest, { children }),
+  Link: ({ children, to, ...rest }: any) =>
+    React.createElement("a", { href: typeof to === "string" ? to : "#", ...rest }, children),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/sessions.functions", () => ({
