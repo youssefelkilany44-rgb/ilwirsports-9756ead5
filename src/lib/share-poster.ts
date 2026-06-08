@@ -84,7 +84,7 @@ export type SessionLite = {
   end_at?: string | null;
   capacity?: number | null;
   sports?: { name?: string | null } | null;
-  host?: { display_name?: string | null } | null;
+  host?: { display_name?: string | null; username?: string | null } | null;
   skill_level?: string | null;
   min_skill?: string | null;
   tags?: string[] | null;
@@ -158,7 +158,12 @@ export function validateForPoster(session: SessionLite, joinedCount: number) {
   const capacity = Math.max(0, session.capacity ?? 0);
   const joined = Math.max(0, joinedCount);
   const slotsLeft = capacity > 0 ? Math.max(0, capacity - joined) : 0;
-  const hostName = session.host?.display_name?.trim() || "ILWIR Host";
+  const hostDisplay = session.host?.display_name?.trim() || "";
+  const hostUsername = session.host?.username?.trim() || "";
+  const hostName =
+    hostDisplay && hostUsername
+      ? `${hostDisplay} @${hostUsername}`
+      : hostDisplay || (hostUsername ? `@${hostUsername}` : "ILWIR Host");
   const skill = (session.skill_level ?? session.min_skill)?.toString().trim() || null;
   const tags = (session.tags ?? [])
     .filter((t): t is string => !!t && typeof t === "string")
@@ -1014,16 +1019,14 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     img.src = src;
   });
 }
-export function brandedLinkLabel(url: string, title: string): string {
+export function brandedLinkLabel(url: string, _title?: string): string {
   try {
-    new URL(url);
-    const slug =
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 28) || "session";
-    return `ilwir.app/${slug}`;
+    const u = new URL(url);
+    // Show the real, shareable link exactly as users will type/paste it —
+    // host + path (no protocol, no query/hash), e.g. "ilwirsports.app/join/padel-doubles".
+    const host = u.host.replace(/^www\./, "");
+    const path = u.pathname.replace(/\/+$/, "");
+    return `${host}${path}`;
   } catch {
     return url;
   }
