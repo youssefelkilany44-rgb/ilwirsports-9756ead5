@@ -51,11 +51,23 @@ jobs:
             --project=${{ matrix.project }} \
             --reporter=github,html
 
+      # --- Prune large evidence BEFORE upload so we keep recent diffs
+      # without bloating storage:
+      #   • Drop videos > 5MB (traces already cover the failure window).
+      #   • Drop files older than 7 days that may linger on self-hosted runners.
+      #   • Drop committed baseline snapshots (already in git).
+      - name: Prune oversized / stale evidence
+        if: failure()
+        run: |
+          set +e
+          find test-results -type f -name '*.webm' -size +5M -print -delete 2>/dev/null
+          find test-results -type f -mtime +7 -print -delete 2>/dev/null
+          find test-results -type d -name '*-snapshots' -print -exec rm -rf {} + 2>/dev/null
+          exit 0
+
       # Failure-only uploads, scoped to THIS spec's artifacts.
-      # We deliberately exclude `e2e/**/*-snapshots/` (committed baselines —
-      # already in git, no need to re-ship them) and scope `test-results/`
-      # to the auth-boot-failure subtree so unrelated retries from other
-      # specs don't bloat the artifact.
+      # retention-days: 7 — short enough to control storage cost, long
+      # enough to review evidence on the next business day.
       - name: Upload auth-boot-failure traces + screenshots (failure only)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -66,4 +78,5 @@ jobs:
             playwright-report/data/**
             playwright-report/index.html
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7
+          compression-level: 9
