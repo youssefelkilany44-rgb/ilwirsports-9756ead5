@@ -120,21 +120,26 @@ test.describe("identity smoke — authenticated journey", () => {
     await assertNotBlank(page);
   });
 
-  test("invalid invite while signed in shows error, not silent success", async ({
+  test("invalid invite while signed in surfaces a categorized error code", async ({
     page,
   }) => {
     await signIn(page);
     await withE2eFlag(page, `/admin/invite/${INVALID_INVITE}`);
     await assertNotBlank(page);
-    // Wait for the "Accept invite" CTA to appear (auth ready + status=ready).
     const accept = page.getByRole("button", { name: /accept invite/i });
     await accept.waitFor({ timeout: 10_000 });
     await accept.click();
-    // Server fn should reject — error text appears, status NOT "done".
+    // Server fn should reject. Success copy must NOT appear.
     await expect(page.getByText(/admin access granted/i)).toHaveCount(0);
-    await expect(
-      page.locator("text=/invalid|expired|not found|forbidden|failed/i").first(),
-    ).toBeVisible({ timeout: 10_000 });
+    // Typed error code surfaces in the data-testid block (categorized UI).
+    const codeEl = page.getByTestId("invite-error-code");
+    await expect(codeEl).toBeVisible({ timeout: 10_000 });
+    const code = (await codeEl.innerText()).trim().toUpperCase();
+    expect(
+      ["INVITE NOT FOUND", "INVITE EXPIRED", "INVITE USED", "INVITE EMAIL MISMATCH"],
+      `unexpected invite error code: ${code}`,
+    ).toContain(code);
+    await expect(page.getByTestId("invite-error-message")).toBeVisible();
     // Identity must remain consistent through the failed attempt.
     const id = await readIdentity(page);
     expect(id?.hookUserId).toBe(id?.clientUserId);
