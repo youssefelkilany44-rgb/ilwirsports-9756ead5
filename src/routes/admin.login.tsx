@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { authBoot } from "@/lib/auth-boot";
 import { getStaffRole } from "@/lib/admin.functions";
 import { recordAdminLoginAttempt } from "@/lib/admin/login-audit.functions";
 import { Button } from "@/components/ui/button";
