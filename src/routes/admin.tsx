@@ -82,7 +82,7 @@ export const Route = createFileRoute("/admin")({
       throw new Error(e?.message ?? "Failed to verify admin access");
     }
   },
-  component: AdminShell,
+  component: AdminShellGated,
   errorComponent: ({ error }) => (
     <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
       <div className="max-w-md text-center">
