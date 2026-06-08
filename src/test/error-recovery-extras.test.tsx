@@ -28,15 +28,11 @@ beforeEach(() => {
 
 // Mirror of router.tsx's DefaultErrorComponent — same branded UI + report path.
 function DefaultErrorComponentLike({
-  error,
   reset,
-  reportSpy,
 }: {
   error: Error;
   reset: () => void;
-  reportSpy: (e: Error) => void;
 }) {
-  reportSpy(error);
   return createElement(
     "div",
     { role: "alert" },
@@ -52,11 +48,15 @@ function DefaultErrorComponentLike({
 }
 
 class LastResortBoundary extends Component<
-  { children?: ReactNode; reportSpy: (e: Error) => void; onReset?: () => void },
+  { children?: ReactNode; reportSpy?: (e: Error) => void; onReset?: () => void },
   { error: Error | null }
 > {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
+  // Report once per caught error — render() can run multiple times.
+  componentDidCatch(error: Error) {
+    this.props.reportSpy?.(error);
+  }
   render() {
     if (this.state.error) {
       return createElement(DefaultErrorComponentLike, {
@@ -65,7 +65,6 @@ class LastResortBoundary extends Component<
           this.props.onReset?.();
           this.setState({ error: null });
         },
-        reportSpy: this.props.reportSpy,
       });
     }
     return this.props.children;
