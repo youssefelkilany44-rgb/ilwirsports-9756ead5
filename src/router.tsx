@@ -1,7 +1,62 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createRouter } from "@tanstack/react-router";
+import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { createAppQueryClient } from "./lib/query-client";
+import { reportClientError } from "./lib/error-reporter";
+
+function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+  // Belt-and-braces: this only renders if the root errorComponent itself fails.
+  // Always reports — never relies on a higher boundary catching it.
+  if (typeof window !== "undefined") {
+    void reportClientError({
+      source: "router.defaultErrorComponent",
+      message: error?.message ?? String(error),
+      stack: error?.stack ?? null,
+      route: window.location.pathname,
+    });
+  }
+  // Lazily grab router so we can fully recover (re-run loaders), not just reset boundary.
+  let invalidate: (() => void) | undefined;
+  try { invalidate = useRouter().invalidate; } catch { /* outside router */ }
+
+  return (
+    <div
+      role="alert"
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "24px",
+        fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+        background: "#0b0b0d",
+        color: "#f5f5f7",
+        textAlign: "center",
+        gap: "16px",
+      }}
+    >
+      <h1 style={{ fontSize: 22, margin: 0 }}>Something went wrong</h1>
+      <p style={{ opacity: 0.75, maxWidth: 420, margin: 0 }}>
+        We've logged the error and our team has been notified. You can try again or head home.
+      </p>
+      <div style={{ display: "flex", gap: 12 }}>
+        <button
+          onClick={() => { invalidate?.(); reset(); }}
+          style={{ padding: "10px 18px", borderRadius: 999, border: 0, background: "#f5f5f7", color: "#0b0b0d", fontWeight: 600 }}
+        >
+          Try again
+        </button>
+        <button
+          onClick={() => { if (typeof window !== "undefined") window.location.href = "/"; }}
+          style={{ padding: "10px 18px", borderRadius: 999, border: "1px solid #2a2a2e", background: "transparent", color: "#f5f5f7", fontWeight: 600 }}
+        >
+          Go home
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export const getRouter = () => {
   const queryClient: QueryClient = createAppQueryClient();
@@ -26,6 +81,9 @@ export const getRouter = () => {
     // Avoid pending flashes on near-instant transitions.
     defaultPendingMs: 200,
     defaultPendingMinMs: 150,
+    // Last-resort fallback: fires when a route has no errorComponent AND the
+    // root errorComponent itself throws. Always reports + offers recovery.
+    defaultErrorComponent: DefaultErrorComponent,
   });
 
   return router;
