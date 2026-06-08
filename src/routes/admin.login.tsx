@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { authBoot } from "@/lib/auth-boot";
 import { getStaffRole } from "@/lib/admin.functions";
 import { recordAdminLoginAttempt } from "@/lib/admin/login-audit.functions";
 import { Button } from "@/components/ui/button";
@@ -75,8 +76,8 @@ function AdminLoginPage() {
     if (typeof window === "undefined") return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) return;
+      await authBoot.ready();
+      if (!authBoot.getState().user) return;
       try {
         const res = await checkStaff();
         if (cancelled) return;

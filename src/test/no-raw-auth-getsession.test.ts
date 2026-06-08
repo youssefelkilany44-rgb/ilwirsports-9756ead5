@@ -46,10 +46,10 @@ describe("raw supabase.auth.get* call sites", () => {
 
     // Snapshot the audit count. Lower this number as PR2 batches land.
     // The hard target is 0 — at which point this test flips to `toBe(0)`.
-    // History: 92 → 77 → 68 → 53 → 58 → 37 (Sprint 4.1D: tournaments/clubs/dm/
-    // gallery/sessions beforeLoad → requireAuthClient, plus 14 component/queryFn
-    // sites migrated to getClientUserId() / useUserId()).
-    const AUDIT_BASELINE = 40;
+    // History: 92 → 77 → 68 → 53 → 58 → 37 → 29 (Sprint 4.1E: admin/onboarding
+    // routes — admin.tsx via requireAdminSession, admin.login & admin.invite via
+    // authBoot, onboarding via authBoot user metadata fallback).
+    const AUDIT_BASELINE = 33;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
 
   });

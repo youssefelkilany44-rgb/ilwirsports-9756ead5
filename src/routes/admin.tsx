@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRo
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { traceRedirect } from "@/lib/redirect-trace";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
@@ -63,14 +64,8 @@ export const Route = createFileRoute("/admin")({
     ]);
     if (ADMIN_PUBLIC.has(location.pathname)) return;
 
-    const { data: sessionRes } = await supabase.auth.getSession();
-    if (!sessionRes.session) {
-      traceRedirect("admin.beforeLoad", "/admin/login", {
-        pathname: location.pathname,
-        reason: "no-session",
-      });
-      throw redirect({ to: "/admin/login" as any });
-    }
+    await requireAdminSession("admin.beforeLoad", location.pathname);
+
 
     try {
       const res = await getStaffRole();

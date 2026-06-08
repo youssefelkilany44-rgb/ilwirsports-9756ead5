@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
+import { authBoot } from "@/lib/auth-boot";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
@@ -507,7 +508,7 @@ function OnboardingPage() {
         duration_ms: 0 });
     }
 
-    const { data: u } = await supabase.auth.getUser();
+    const authUser = authBoot.getState().user;
     const userId = getClientUserId();
     if (!userId) {
       completing.current = false;
@@ -563,7 +564,7 @@ function OnboardingPage() {
     // Belt-and-braces: if the trigger missed it (e.g. legacy users predating
     // the Google-metadata fix), fill display_name + avatar_url from auth
     // metadata so edit-profile shows the Google name + photo on first visit.
-    const meta = (u.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const meta = (authUser?.user_metadata ?? {}) as Record<string, unknown>;
     const metaName =
       (typeof meta.display_name === "string" && meta.display_name) ||
       (typeof meta.full_name === "string" && meta.full_name) ||
