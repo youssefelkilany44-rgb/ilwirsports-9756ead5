@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileText, ScrollText, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import {
   COMPANY,
   CURRENT_GUIDELINES_VERSION,
