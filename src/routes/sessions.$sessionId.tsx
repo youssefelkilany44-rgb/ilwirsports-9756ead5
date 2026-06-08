@@ -210,7 +210,19 @@ function SessionDetailPageInner() {
     queryFn: async () => (await supabase.auth.getUser()).data.user,
   });
 
-  const s = data?.session as any | undefined;
+  const sBase = data?.session as any | undefined;
+  const hostProfile = (data as any)?.host ?? null;
+  const s = sBase
+    ? {
+        ...sBase,
+        host: hostProfile
+          ? {
+              display_name: hostProfile.display_name ?? null,
+              username: hostProfile.username ?? null,
+            }
+          : sBase.host ?? null,
+      }
+    : undefined;
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
   const joinedCount = participants.filter((p) => p.status === "joined").length;
