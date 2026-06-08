@@ -12,6 +12,27 @@ on:
       - ".github/workflows/auth-boot-e2e.yml"
   push:
     branches: [main]
+  # Manual runs (and reusable callers) can tune evidence retention &
+  # pruning thresholds per branch / per debugging session without
+  # editing the workflow file.
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: "Artifact retention (days)"
+        required: false
+        default: "7"
+      prune_video_size:
+        description: "Drop videos larger than (e.g. 5M, 20M)"
+        required: false
+        default: "5M"
+      prune_age_days:
+        description: "Drop evidence files older than N days"
+        required: false
+        default: "7"
+      visual_tolerance:
+        description: "Slow-network screenshot maxDiffPixelRatio"
+        required: false
+        default: "0.02"
 
 concurrency:
   group: auth-boot-e2e-${{ github.ref }}
@@ -28,16 +49,45 @@ jobs:
         # Slow-network + retry navigation-timing checks must hold across
         # every shipping engine. webkit covers Safari.
         project: [chromium, firefox, webkit]
+    outputs:
+      # Expose the tolerance actually used by this job so downstream jobs
+      # (or a follow-up audit job) can compare across runs and refuse to
+      # silently drift without baselines being updated.
+      visual_tolerance: ${{ steps.tolerance.outputs.value }}
     env:
       PLAYWRIGHT_BASE_URL: http://localhost:8080
-      # Tighten or loosen per-engine in one place if a flake surfaces.
-      E2E_VISUAL_TOLERANCE: "0.02"
+      E2E_VISUAL_TOLERANCE: ${{ inputs.visual_tolerance || '0.02' }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
+
+      - name: Record visual tolerance as job output
+        id: tolerance
+        run: echo "value=${E2E_VISUAL_TOLERANCE}" >> "$GITHUB_OUTPUT"
+
+      # Fail the job if the tolerance changed vs. the value recorded in
+      # the repo (.github/visual-tolerance.lock) without baselines being
+      # updated in the same commit. Prevents silent loosening.
+      - name: Guard visual tolerance drift
+        run: |
+          set -e
+          LOCK_FILE=".github/visual-tolerance.lock"
+          if [ -f "$LOCK_FILE" ]; then
+            RECORDED=$(cat "$LOCK_FILE" | tr -d '[:space:]')
+            if [ "$RECORDED" != "$E2E_VISUAL_TOLERANCE" ]; then
+              if ! git diff --name-only origin/main...HEAD 2>/dev/null \
+                | grep -qE '(-snapshots/|\.png$)'; then
+                echo "::error::Visual tolerance changed ($RECORDED -> $E2E_VISUAL_TOLERANCE) without baseline updates in this PR."
+                exit 1
+              fi
+            fi
+          else
+            echo "$E2E_VISUAL_TOLERANCE" > "$LOCK_FILE"
+          fi
+
       - name: Install Playwright browsers
         run: bunx playwright install --with-deps ${{ matrix.project }}
       - name: Start preview server
@@ -51,23 +101,20 @@ jobs:
             --project=${{ matrix.project }} \
             --reporter=github,html
 
-      # --- Prune large evidence BEFORE upload so we keep recent diffs
-      # without bloating storage:
-      #   • Drop videos > 5MB (traces already cover the failure window).
-      #   • Drop files older than 7 days that may linger on self-hosted runners.
-      #   • Drop committed baseline snapshots (already in git).
+      # --- Prune large evidence BEFORE upload. Thresholds come from
+      # workflow_dispatch inputs so debugging runs can keep more.
       - name: Prune oversized / stale evidence
         if: failure()
+        env:
+          PRUNE_VIDEO_SIZE: ${{ inputs.prune_video_size || '5M' }}
+          PRUNE_AGE_DAYS: ${{ inputs.prune_age_days || '7' }}
         run: |
           set +e
-          find test-results -type f -name '*.webm' -size +5M -print -delete 2>/dev/null
-          find test-results -type f -mtime +7 -print -delete 2>/dev/null
+          find test-results -type f -name '*.webm' -size +${PRUNE_VIDEO_SIZE} -print -delete 2>/dev/null
+          find test-results -type f -mtime +${PRUNE_AGE_DAYS} -print -delete 2>/dev/null
           find test-results -type d -name '*-snapshots' -print -exec rm -rf {} + 2>/dev/null
           exit 0
 
-      # Failure-only uploads, scoped to THIS spec's artifacts.
-      # retention-days: 7 — short enough to control storage cost, long
-      # enough to review evidence on the next business day.
       - name: Upload auth-boot-failure traces + screenshots (failure only)
         if: failure()
         uses: actions/upload-artifact@v4
@@ -78,5 +125,5 @@ jobs:
             playwright-report/data/**
             playwright-report/index.html
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: ${{ fromJSON(inputs.retention_days || '7') }}
           compression-level: 9
