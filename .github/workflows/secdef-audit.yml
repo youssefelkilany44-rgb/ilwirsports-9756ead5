@@ -169,6 +169,34 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Build machine-readable manifest
+        if: always()
+        id: manifest-build
+        run: |
+          ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
+          REPORT_SHA="${{ steps.report-check.outputs.sha256 }}"
+          REPORT_BYTES="${{ steps.report-check.outputs.bytes }}"
+          EXCERPT_SHA="${{ steps.report-check.outputs.excerpt_sha256 }}"
+          FILES_JSON=$(cd /tmp && for f in secdef-*.txt audit-REPORT.md; do
+            [ -f "$f" ] || continue
+            printf '{"name":"%s","bytes":%s,"sha256":"%s"}\n' \
+              "$f" "$(wc -c < "$f")" "$(sha256sum "$f" | awk '{print $1}')"
+          done | paste -sd, -)
+          cat > /tmp/secdef-audit-manifest.json <<EOF
+          {
+            "artifact": "$ART",
+            "commit": "${{ github.sha }}",
+            "run_id": "${{ github.run_id }}",
+            "run_attempt": "${{ github.run_attempt }}",
+            "matrix_version": "${{ steps.matrix.outputs.version }}",
+            "matrix_fingerprint": "${{ steps.matrix.outputs.fingerprint }}",
+            "report": { "path": "audit/REPORT.md", "bytes": $REPORT_BYTES, "sha256": "$REPORT_SHA", "excerpt_sha256": "$EXCERPT_SHA" },
+            "files": [ $FILES_JSON ]
+          }
+          EOF
+          cp /tmp/secdef-audit-manifest.json /tmp/_manifest_for_main_artifact.json
+          cat /tmp/secdef-audit-manifest.json
+
       - name: Upload audit artifacts
         if: always()
         id: upload
@@ -181,38 +209,63 @@ jobs:
           path: |
             /tmp/secdef-*.txt
             /tmp/audit-REPORT.md
+            /tmp/audit-REPORT.head.txt
+            /tmp/secdef-audit-manifest.json
           if-no-files-found: warn
           retention-days: ${{ github.event.inputs.retention_days || '30' }}
 
-      - name: Artifact manifest + REPORT.md hash verify
+      - name: Upload manifest as standalone artifact
+        if: always()
+        id: manifest-upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: secdef-audit-manifest-${{ github.sha }}-${{ github.run_attempt }}
+          path: /tmp/secdef-audit-manifest.json
+          if-no-files-found: error
+          retention-days: ${{ github.event.inputs.retention_days || '30' }}
+
+      - name: Artifact manifest + REPORT.md hash & excerpt verify
         if: always()
         run: |
           ART="secdef-audit-${{ github.sha }}-${{ github.run_attempt }}"
           MANIFEST_URL="${{ steps.upload.outputs.artifact-url }}"
+          MANIFEST_JSON_URL="${{ steps.manifest-upload.outputs.artifact-url }}"
+          REPORT_PATH="${{ steps.report-check.outputs.path }}"
           echo "→ artifact: $ART"
           echo "→ manifest URL: $MANIFEST_URL"
+          echo "→ manifest.json URL: $MANIFEST_JSON_URL"
           echo "→ included files:"
-          ls -la /tmp/secdef-*.txt /tmp/audit-REPORT.md 2>/dev/null || true
+          ls -la /tmp/secdef-*.txt /tmp/audit-REPORT.md /tmp/audit-REPORT.head.txt /tmp/secdef-audit-manifest.json 2>/dev/null || true
           # Re-hash the staged file and compare to the pre-upload hash.
           EXPECTED="${{ steps.report-check.outputs.sha256 }}"
           ACTUAL=$(sha256sum /tmp/audit-REPORT.md | awk '{print $1}')
           echo "→ REPORT.md expected sha256: $EXPECTED"
           echo "→ REPORT.md uploaded sha256: $ACTUAL"
           if [ "$EXPECTED" != "$ACTUAL" ]; then
-            echo "::error::Uploaded audit-REPORT.md sha256 ($ACTUAL) does not match generated file ($EXPECTED)"
+            echo "::error file=audit/REPORT.md,title=REPORT.md sha256 mismatch (post-upload)::generated=${REPORT_PATH}=${EXPECTED} uploaded=/tmp/audit-REPORT.md=${ACTUAL} artifact=${ART} url=${MANIFEST_URL}"
+            exit 1
+          fi
+          # Re-verify the first 20 lines didn't drift between verify and upload.
+          head -n 20 "$REPORT_PATH" > /tmp/audit-REPORT.head.recheck.txt
+          EXP_EXCERPT="${{ steps.report-check.outputs.excerpt_sha256 }}"
+          ACT_EXCERPT=$(sha256sum /tmp/audit-REPORT.head.recheck.txt | awk '{print $1}')
+          if [ "$EXP_EXCERPT" != "$ACT_EXCERPT" ]; then
+            echo "::error file=audit/REPORT.md,title=REPORT.md excerpt drift::first 20 lines changed between verify and upload (verify=${EXP_EXCERPT} upload=${ACT_EXCERPT})"
+            diff -u /tmp/audit-REPORT.head.txt /tmp/audit-REPORT.head.recheck.txt || true
             exit 1
           fi
           {
             echo ""
             echo "### Artifact manifest — \`$ART\`"
             echo ""
-            echo "Manifest URL: ${MANIFEST_URL:-(not provided by uploader)}"
+            echo "- Artifact URL: ${MANIFEST_URL:-(n/a)}"
+            echo "- Manifest JSON: ${MANIFEST_JSON_URL:-(n/a)}"
             echo ""
             echo '```'
-            (cd /tmp && ls -la secdef-*.txt audit-REPORT.md 2>/dev/null) || true
+            (cd /tmp && ls -la secdef-*.txt audit-REPORT.md audit-REPORT.head.txt secdef-audit-manifest.json 2>/dev/null) || true
             echo '```'
             echo ""
-            echo "**audit/REPORT.md sha256:** \`$EXPECTED\`"
+            echo "**audit/REPORT.md sha256:** \`$EXPECTED\` · **excerpt sha256:** \`$EXP_EXCERPT\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upsert SECDEF audit PR comment
