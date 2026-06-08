@@ -79,19 +79,38 @@ export function assertRetryPayload(detail: unknown, expectedAttempt: number): vo
 export function assertRetrySequence(details: readonly unknown[]): void {
   const expected = details.map((_, i) => ({ v: AUTH_BOOT_RETRY_SCHEMA_VERSION, attempt: i + 1 }));
 
-  /** Build a side-by-side diff table for the failure message. */
+  /**
+   * Build a side-by-side diff. Every captured payload is printed in
+   * full so reviewers see timestamps / extra keys at a glance, with
+   * mismatched fields explicitly listed under each row.
+   */
   const renderDiff = (failingIdx: number, reason: string): string => {
-    const rows = details.map((d, i) => {
-      const exp = JSON.stringify(expected[i]);
-      const got = (() => {
-        try {
-          return JSON.stringify(d);
-        } catch {
-          return String(d);
+    const safeStringify = (v: unknown) => {
+      try {
+        return JSON.stringify(v);
+      } catch {
+        return String(v);
+      }
+    };
+    const diffFields = (exp: Record<string, unknown>, got: unknown): string[] => {
+      const out: string[] = [];
+      const gotObj = (got ?? {}) as Record<string, unknown>;
+      const keys = new Set<string>([...Object.keys(exp), ...Object.keys(gotObj)]);
+      for (const k of keys) {
+        const e = exp[k];
+        const g = gotObj[k];
+        if (safeStringify(e) !== safeStringify(g)) {
+          out.push(`        • ${k}: expected=${safeStringify(e)} received=${safeStringify(g)}`);
         }
-      })();
+      }
+      return out;
+    };
+    const rows = details.map((d, i) => {
+      const exp = expected[i];
       const marker = i === failingIdx ? " <-- FAIL" : "";
-      return `  [${i}] expected=${exp}  received=${got}${marker}`;
+      const head = `  [${i}]${marker}\n        expected=${safeStringify(exp)}\n        received=${safeStringify(d)}`;
+      const mism = diffFields(exp, d);
+      return mism.length ? `${head}\n      mismatched fields:\n${mism.join("\n")}` : head;
     });
     return `auth-boot-retry sequence invalid (${reason})\n${rows.join("\n")}`;
   };
