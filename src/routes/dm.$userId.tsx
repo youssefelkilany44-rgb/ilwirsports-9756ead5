@@ -7,6 +7,8 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { cn } from "@/lib/utils";
 import {
@@ -28,11 +30,7 @@ import { useMediaUpload } from "@/hooks/use-media-upload";
 const SEARCH_PAGE_SIZE = 50;
 
 export const Route = createFileRoute("/dm/$userId")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
   component: DmRouteComponent,
 });
@@ -154,9 +152,8 @@ function DmPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data: u } = await supabase.auth.getUser();
       if (!active) return;
-      const uid = u.user?.id ?? null;
+      const uid = getClientUserId();
       setMeId(uid);
       if (!uid) { setError("Please sign in"); setLoading(false); return; }
       if (uid === otherId) { setError("You can't message yourself"); setLoading(false); return; }

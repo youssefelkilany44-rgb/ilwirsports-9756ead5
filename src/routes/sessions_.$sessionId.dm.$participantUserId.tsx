@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Loader2, Lock, CheckCheck } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
@@ -11,11 +12,7 @@ import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Direct Message — ILWIR" }] }),
   component: DmThreadPage,
 });

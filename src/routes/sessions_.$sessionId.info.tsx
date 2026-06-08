@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { formatSessionRange } from "@/lib/format-datetime";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { useEffect, useMemo, useState } from "react";
+import { useUserId } from "@/hooks/use-user-id";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -80,7 +81,7 @@ function SessionInfoPage() {
   const [hostAvatar, setHostAvatar] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(() => Date.now());
-  const [me, setMe] = useState<string | null>(null);
+  const me = useUserId() ?? null;
   const [busy, setBusy] = useState(false);
   const [showAllParticipants, setShowAllParticipants] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
@@ -90,9 +91,8 @@ function SessionInfoPage() {
     return () => clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null));
-  }, []);
+  
+
 
   // Hydrate participants from DB (joined/attended + waitlist, ordered by joined_at)
   async function reloadParticipants(hostId: string | null) {

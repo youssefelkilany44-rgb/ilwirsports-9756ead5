@@ -21,6 +21,7 @@ import {
   Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
@@ -119,14 +120,14 @@ function AdminFeaturesPage() {
     if (!draft) return;
     const f = draft[k];
     setSavingKey(k);
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const { error } = await supabase.from("feature_flags").upsert({
       key: k,
       enabled: f.enabled,
       status: f.status,
       title: f.title,
       message: f.message,
-      updated_by: u.user?.id ?? null,
+      updated_by: __uid ?? null,
     });
     setSavingKey(null);
     if (error) {
@@ -139,7 +140,7 @@ function AdminFeaturesPage() {
   async function quickToggle(k: FeatureKey, enabled: boolean) {
     update(k, { enabled });
     setSavingKey(k);
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const { error } = await supabase
       .from("feature_flags")
       .upsert({
@@ -148,7 +149,7 @@ function AdminFeaturesPage() {
         status: draft?.[k].status ?? "coming_soon",
         title: draft?.[k].title ?? null,
         message: draft?.[k].message ?? null,
-        updated_by: u.user?.id ?? null,
+        updated_by: __uid ?? null,
       });
     setSavingKey(null);
     if (error) toast.error(error.message);
@@ -157,14 +158,14 @@ function AdminFeaturesPage() {
 
   async function bulkSet(enabled: boolean) {
     if (!draft) return;
-    const { data: u } = await supabase.auth.getUser();
+    const __uid = getClientUserId();
     const rows = FEATURE_KEYS.map((k) => ({
       key: k,
       enabled,
       status: draft[k].status,
       title: draft[k].title,
       message: draft[k].message,
-      updated_by: u.user?.id ?? null,
+      updated_by: __uid ?? null,
     }));
     const { error } = await supabase.from("feature_flags").upsert(rows);
     if (error) toast.error(error.message);

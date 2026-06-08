@@ -10,6 +10,7 @@ import {
   type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { toast } from "sonner";
 import { track, trackOnce } from "@/lib/analytics";
 import { haptic } from "@/lib/haptics";
@@ -507,7 +508,7 @@ function OnboardingPage() {
     }
 
     const { data: u } = await supabase.auth.getUser();
-    const userId = u.user?.id;
+    const userId = getClientUserId();
     if (!userId) {
       completing.current = false;
       setBusy(false);

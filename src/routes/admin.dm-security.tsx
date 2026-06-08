@@ -6,13 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
+import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/admin/dm-security")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "DM & Realtime Security — Admin" }] }),
   component: DmSecurityPage,
 });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -53,8 +53,7 @@ function PrivacySettingsPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
+      const uid = getClientUserId();
       if (!uid) return;
 
       const [prefRes, blockedRes, reportsRes, openReportsRes] = await Promise.all([
@@ -109,8 +108,7 @@ function PrivacySettingsPage() {
       .subscribe();
 
     async function reload() {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
+      const uid = getClientUserId();
       if (!uid) return;
       const [prefRes, blockedRes] = await Promise.all([
         supabase

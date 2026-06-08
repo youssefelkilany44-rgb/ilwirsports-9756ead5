@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -127,13 +129,7 @@ export const Route = createFileRoute("/sessions/$sessionId")({
       throw redirect({ to: "/sessions" });
     }
     if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({
-        to: "/login",
-        search: { redirect: `/sessions/${params.sessionId}` } as never,
-      });
-    }
+    await requireAuthClient({ from: `/sessions/${params.sessionId}` });
   },
   head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
   component: SessionDetailPage,
@@ -207,7 +203,7 @@ function SessionDetailPageInner() {
 
   const { data: me } = useQuery({
     queryKey: ["me"],
-    queryFn: async () => (await supabase.auth.getUser()).data.user,
+    queryFn: async () => { const __uid = getClientUserId(); return __uid ? { id: __uid } as any : null; },
   });
 
   const sBase = data?.session as any | undefined;

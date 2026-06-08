@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
@@ -163,9 +164,8 @@ function ChatPage() {
     let active = true;
 
     (async () => {
-      const { data: u } = await supabase.auth.getUser();
       if (!active) return;
-      const uid = u.user?.id ?? null;
+      const uid = getClientUserId();
       setMeId(uid);
 
       const { data: s } = await supabase

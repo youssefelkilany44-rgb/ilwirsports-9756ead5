@@ -1,19 +1,15 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import { createTournament } from "@/lib/tournaments.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
+import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/tournaments/new")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
   component: () => (<FeatureGate feature="tournaments"><NewTournament /></FeatureGate>),
 });

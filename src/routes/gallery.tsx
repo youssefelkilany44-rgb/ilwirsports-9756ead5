@@ -48,6 +48,8 @@ import { validateMedia, formatDuration, type MediaMeta } from "@/lib/media-valid
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
 import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
@@ -60,14 +62,7 @@ export const Route = createFileRoute("/gallery")({
   ): { sessionId?: string } => ({
     sessionId: typeof s.sessionId === "string" ? s.sessionId : undefined,
   }),
-  beforeLoad: async () => {
-    // Gallery is members-only. Redirect logged-out visitors to /login.
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      throw redirect({ to: "/login", search: { redirect: "/gallery" } as any });
-    }
-  },
+  beforeLoad: async () => requireAuthClient({ from: "/gallery" }),
   head: () => ({
     meta: [
       { title: "Memories & Moments — ILWIR" },
@@ -353,7 +348,7 @@ function AlbumCard({
   delay: number;
 }) {
   const [me, setMe] = useState<string | null>(null);
-  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  useEffect(() => { setMe(getClientUserId()); }, []);
   const isOwner = !!me && me === album.created_by;
   const cat = CATEGORIES.find((c) => c.key === album.album_type);
   const Icon = cat?.icon ?? Sparkles;

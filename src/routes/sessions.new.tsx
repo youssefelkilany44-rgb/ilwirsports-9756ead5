@@ -44,6 +44,8 @@ import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { getClientUserId } from "@/lib/require-auth-client";
+import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession } from "@/lib/sessions.functions";
 import { searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore } from "@/lib/geo";
@@ -63,11 +65,7 @@ import {
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/sessions/new")({
-  beforeLoad: async () => {
-    if (typeof window === "undefined") return;
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/login" });
-  },
+  beforeLoad: async () => requireAuthClient(),
   head: () => ({ meta: [{ title: "Host a session — ILWIR" }] }),
   component: NewSessionPage,
 });
@@ -1808,8 +1806,7 @@ function PaymentQrUploader({
         });
         return;
       }
-      const { data: auth } = await supabase.auth.getUser();
-      const uid = auth.user?.id ?? "anon";
+      const uid = getClientUserId() ?? "anon";
       const ext = (f.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${Date.now()}.${ext}`;
       const up = await supabase.storage
