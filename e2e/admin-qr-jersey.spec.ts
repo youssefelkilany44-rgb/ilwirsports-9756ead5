@@ -68,16 +68,57 @@ test.describe("/admin/qr — Jersey QR section", () => {
     ]);
     expect(pngDownload.suggestedFilename()).toBe("ilwir-jersey-qr-1024px.png");
 
-    // SVG download.
+    // SVG download — at 1024px, downloaded SVG must include width="1024".
     const [svgDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.locator("#download-svg-btn").click(),
     ]);
-    expect(svgDownload.suggestedFilename()).toBe("ilwir-jersey-qr.svg");
+    expect(svgDownload.suggestedFilename()).toBe("ilwir-jersey-qr-1024px.svg");
+    const svgPath = await svgDownload.path();
+    const fs = await import("node:fs/promises");
+    const svgText = await fs.readFile(svgPath!, "utf8");
+    expect(svgText).toMatch(/<svg[^>]*\swidth="1024"/);
+    expect(svgText).toMatch(/<svg[^>]*\sheight="1024"/);
 
-    // No console errors during the run.
+    // Try 256 as well to prove size is reflected, not hard-coded.
+    await page.getByRole("radio", { name: /Download size 256 pixels/i }).check();
+    const [svgSmall] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#download-svg-btn").click(),
+    ]);
+    expect(svgSmall.suggestedFilename()).toBe("ilwir-jersey-qr-256px.svg");
+    const smallText = await fs.readFile((await svgSmall.path())!, "utf8");
+    expect(smallText).toMatch(/<svg[^>]*\swidth="256"/);
+
+    // Error alert: force the preview render to fail by making getContext
+    // return null for the jersey canvas, then mutate an input to retrigger
+    // the effect. The alert must appear, then disappear after we unset the
+    // override and change another input.
+    await page.evaluate(() => {
+      const proto = HTMLCanvasElement.prototype as any;
+      proto.__origGetContext = proto.getContext;
+      (window as any).__jerseyQrFail = true;
+      proto.getContext = function (...args: any[]) {
+        if ((window as any).__jerseyQrFail && this.dataset?.testid === "jersey-qr-canvas") {
+          return null;
+        }
+        return proto.__origGetContext.apply(this, args);
+      };
+    });
+    await page.getByLabel("Foreground color hex value").fill("#112233");
+    const alert = page.locator('[data-testid="jersey-qr-error"]');
+    await expect(alert).toBeVisible({ timeout: 5_000 });
+    await expect(alert).toHaveAttribute("role", "alert");
+
+    await page.evaluate(() => {
+      (window as any).__jerseyQrFail = false;
+    });
+    await page.getByLabel("Foreground color hex value").fill("#445566");
+    await expect(alert).toBeHidden({ timeout: 5_000 });
+
+    // No console errors during the run (warnings from forced failure are fine).
     const meaningful = consoleErrors.filter(
-      (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT/i.test(e),
+      (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT|jersey-qr/i.test(e),
     );
     expect(meaningful, `console errors:\n${meaningful.join("\n")}`).toEqual([]);
 
