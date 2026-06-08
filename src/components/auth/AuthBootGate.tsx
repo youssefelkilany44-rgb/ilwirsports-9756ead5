@@ -88,6 +88,7 @@ export function AuthBootGate({ children, label }: Props) {
       <div
         role="alert"
         data-testid="auth-boot-error"
+        data-auth-boot-attempt={attempt}
         className="grid min-h-dvh place-items-center bg-background px-6 text-center"
       >
         <div className="max-w-sm space-y-4">
