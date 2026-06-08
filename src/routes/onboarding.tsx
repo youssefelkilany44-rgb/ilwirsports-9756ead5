@@ -18,6 +18,8 @@ import { haptic } from "@/lib/haptics";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { requestPushPermission, isPushSupported, getCurrentPermission } from "@/lib/fcm";
 import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
+import { isSafeInternalPath } from "@/lib/redirect-allowlist";
+import { resolveNextStep } from "@/lib/next-step";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
 
 /* ============================================================
