@@ -334,17 +334,28 @@ export function buildRails(allSessions: DiscoverySession[], ctx: RailCtx): Rail[
   }
 
   // de-duplicate trailing rails: drop rails whose entire roster appeared
-  // earlier — keeps the feed from feeling repetitive.
+  // earlier — keeps the feed from feeling repetitive. Geo and social rails
+  // are exempt because they convey a distinct perspective (distance,
+  // friends), not just a re-shuffle of the same sessions.
+  const dedupExempt = new Set([
+    "nearby_5",
+    "nearby_10",
+    "popular_area",
+    "friends_playing",
+    "your_sport",
+  ]);
   const seenSets = new Map<string, Set<string>>();
   const filtered: Rail[] = [];
   for (const r of rails) {
     const ids = new Set(r.sessions.map((s) => s.id));
     let containedFully = false;
-    for (const prev of filtered) {
-      const prevIds = seenSets.get(prev.id)!;
-      if ([...ids].every((id) => prevIds.has(id))) {
-        containedFully = true;
-        break;
+    if (!dedupExempt.has(r.id)) {
+      for (const prev of filtered) {
+        const prevIds = seenSets.get(prev.id)!;
+        if ([...ids].every((id) => prevIds.has(id))) {
+          containedFully = true;
+          break;
+        }
       }
     }
     if (!containedFully) {
