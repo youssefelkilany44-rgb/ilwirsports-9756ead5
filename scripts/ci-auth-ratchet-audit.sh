@@ -27,7 +27,9 @@ BASELINE=$(grep -oE 'AUDIT_BASELINE\s*=\s*[0-9]+' src/test/no-raw-auth-getsessio
 EXCLUDE='src/lib/auth-boot\.ts|src/lib/auth\.tsx|src/integrations/supabase/auth-attacher\.ts|src/integrations/supabase/auth-middleware\.ts|src/integrations/supabase/server-fn-headers\.ts|src/lib/admin-guard\.ts'
 
 # File-level list (one path per offending file) — used for baseline / diff.
-rg -l 'supabase\.auth\.(getSession|getUser|get[A-Z][A-Za-z]*)\b' src/ \
+# Scoped to getUser/getSession to match the in-test guardrail; Category B
+# (other get*) is reported but does not gate the ratchet.
+rg -l 'supabase\.auth\.(getSession|getUser)\b' src/ \
   | grep -vE "$EXCLUDE" \
   | sort > "$CURRENT"
 
