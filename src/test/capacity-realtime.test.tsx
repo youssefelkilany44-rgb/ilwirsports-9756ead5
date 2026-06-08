@@ -15,6 +15,8 @@ import React from "react";
 let nextCount = 0;
 let pgChangeCb: (() => void) | null = null;
 let subscribeCb: ((status: string) => void) | null = null;
+let removedChannels = 0;
+let channelsCreated = 0;
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
