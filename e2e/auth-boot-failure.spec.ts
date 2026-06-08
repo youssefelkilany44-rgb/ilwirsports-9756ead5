@@ -243,4 +243,24 @@ test.describe("AuthBootGate telemetry sequencing", () => {
     // Shared contract helper — throws on gaps, duplicates, version drift.
     expect(() => assertRetrySequence(captured)).not.toThrow();
   });
+
+  test("schema version mismatch fails loudly with clear message", async ({ page }) => {
+    await page.goto(`${BASE}/admin?e2e_auth_boot=fail`);
+
+    // Forge a payload stamped with a wrong schema version and feed it
+    // through the shared consumer helper exactly the way the gate would.
+    const forgedVersion = AUTH_BOOT_RETRY_SCHEMA_VERSION + 99;
+    const forged = { v: forgedVersion, attempt: 1 };
+
+    let caught: Error | null = null;
+    try {
+      assertRetryPayload(forged, 1);
+    } catch (e) {
+      caught = e as Error;
+    }
+    expect(caught, "version-mismatch payload was accepted").not.toBeNull();
+    expect(caught!.message).toMatch(/schema version mismatch/i);
+    expect(caught!.message).toContain(`v${AUTH_BOOT_RETRY_SCHEMA_VERSION}`);
+    expect(caught!.message).toContain(`v${forgedVersion}`);
+  });
 });
