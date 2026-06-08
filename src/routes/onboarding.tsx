@@ -296,6 +296,7 @@ function deriveArchetype(sport: string, skill: string, position: string): string
 
 function OnboardingPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const qc = useQueryClient();
   // SSR-safe init: always start with defaults so the server-rendered HTML
   // matches the client's first render. Restore from localStorage in a
