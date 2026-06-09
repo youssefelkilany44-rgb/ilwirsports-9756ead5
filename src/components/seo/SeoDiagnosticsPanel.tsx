@@ -153,6 +153,25 @@ function writeSettings(s: Settings) {
   try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
 
+export function computeRegression(
+  failingPaths: string[],
+  prev: PrevSnapshot | null,
+): RegressionDiff {
+  const prevSet = new Set(prev?.failingPaths ?? []);
+  const nowSet = new Set(failingPaths);
+  return {
+    baseline: prev
+      ? {
+          generatedAt: prev.generatedAt,
+          runId: prev.baselineRunId ?? null,
+          branch: prev.baselineBranch ?? null,
+        }
+      : null,
+    newFailures: failingPaths.filter((p) => !prevSet.has(p)),
+    fixed: [...prevSet].filter((p) => !nowSet.has(p)),
+  };
+}
+
 function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
   const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
   const prev = readPrev();
