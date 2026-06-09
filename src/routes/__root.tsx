@@ -508,6 +508,8 @@ function RootComponent() {
           }}
         >
           <main id="main-content"><Outlet /></main>
+          <SiteFooterLinks />
+
         </QueryErrorBoundary>
         </ReportingErrorBoundary>
         {!hideBottomNav && <BottomNav />}
