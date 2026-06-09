@@ -70,30 +70,61 @@ function ArticleEditor() {
     finally { setPreviewBusy(false); }
   }
 
+  const [heroStatus, setHeroStatus] = useState<string>("");
+
   async function generateHero() {
     if (!form.slug) { toast.error("Save a slug first"); return; }
+    if (!form.id) { toast.error("Save the article first so the hero job can be tracked"); return; }
     setHeroBusy(true);
+    setHeroStatus("Queuing…");
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: sess } = await supabase.auth.getSession();
       const token = sess.session?.access_token;
       if (!token) throw new Error("Not signed in");
+      const auth = { Authorization: `Bearer ${token}` };
       const res = await fetch("/api/admin/generate-hero", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", ...auth },
         body: JSON.stringify({
+          id: form.id,
           slug: form.slug,
           sport: SPORTS.find((s) => s.slug === form.sport_slug)?.name,
           city: form.city,
           country: COUNTRIES.find((c) => c.code === form.country_code)?.name,
+          quality: form.featured ? "medium" : "low",
         }),
       });
-      if (!res.ok) throw new Error(await res.text());
-      const { url } = await res.json();
-      setForm((f) => ({ ...f, hero_url: url }));
-      toast.success("Hero image generated");
+      if (res.status === 409) {
+        setHeroStatus("Already running — polling…");
+      } else if (!res.ok) {
+        throw new Error(await res.text());
+      } else {
+        setHeroStatus("Generating image…");
+      }
+
+      // Poll status until completed/failed (max ~90s).
+      const started = Date.now();
+      while (Date.now() - started < 90_000) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: auth });
+        if (!s.ok) continue;
+        const row = await s.json();
+        if (row?.hero_job_status === "completed" && row.hero_url) {
+          setForm((f) => ({ ...f, hero_url: row.hero_url }));
+          toast.success("Hero image generated");
+          setHeroStatus("");
+          return;
+        }
+        if (row?.hero_job_status === "failed") {
+          throw new Error(row.hero_job_error || "Hero generation failed");
+        }
+        setHeroStatus(`Generating image… (${Math.round((Date.now() - started) / 1000)}s)`);
+      }
+      throw new Error("Timed out waiting for hero image");
     } catch (e: any) {
       toast.error(e.message ?? "Hero generation failed");
+      setHeroStatus("");
     } finally {
       setHeroBusy(false);
     }
@@ -242,6 +273,9 @@ function ArticleEditor() {
               {heroBusy ? "Generating…" : "AI hero"}
             </button>
           </div>
+          {heroStatus && (
+            <div className="mt-1 text-[11px] text-amber-200/80">{heroStatus}</div>
+          )}
         </Field>
         <Field label="Author name"><input className="input w-full" value={form.author_name ?? ""} onChange={set("author_name")} /></Field>
         <div className="grid grid-cols-3 gap-3">
