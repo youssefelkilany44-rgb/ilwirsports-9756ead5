@@ -62,6 +62,7 @@ function ArticlesList() {
 
   return (
     <div className="p-6 text-foreground">
+      <SeoTabsQuickLinks current="/admin/articles" />
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">SEO Articles</h1>
