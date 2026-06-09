@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { SPORTS, sportHubPath, sportCityPath, getSport } from "@/lib/seo-taxonomy";
 
 const Input = z.object({
   type: z.enum(["session", "club", "article"]),
@@ -25,6 +26,7 @@ export interface RelatedContentPayload {
   relatedClubs: RelatedItem[];
   relatedSports: RelatedItem[];
   nearby: RelatedItem[];
+  relatedArticles: RelatedItem[];
 }
 
 const SPORT_HUB_PATHS: Record<string, string> = {
