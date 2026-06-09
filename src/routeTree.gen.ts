@@ -18,6 +18,7 @@ import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sess
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
+import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-articles[.]xml'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -278,6 +279,11 @@ const SitemapClubsDotxmlRoute = SitemapClubsDotxmlRouteImport.update({
 const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
   id: '/sitemap-blog.xml',
   path: '/sitemap-blog.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapArticlesDotxmlRoute = SitemapArticlesDotxmlRouteImport.update({
+  id: '/sitemap-articles.xml',
+  path: '/sitemap-articles.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -1445,6 +1451,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
@@ -1668,6 +1675,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
@@ -1895,6 +1903,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
@@ -2124,6 +2133,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
@@ -2347,6 +2357,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
@@ -2573,6 +2584,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
@@ -2801,6 +2813,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
+  SitemapArticlesDotxmlRoute: typeof SitemapArticlesDotxmlRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
   SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
@@ -2936,6 +2949,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap-blog.xml'
       fullPath: '/sitemap-blog.xml'
       preLoaderRoute: typeof SitemapBlogDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-articles.xml': {
+      id: '/sitemap-articles.xml'
+      path: '/sitemap-articles.xml'
+      fullPath: '/sitemap-articles.xml'
+      preLoaderRoute: typeof SitemapArticlesDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -4887,6 +4907,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
+  SitemapArticlesDotxmlRoute: SitemapArticlesDotxmlRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
   SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
