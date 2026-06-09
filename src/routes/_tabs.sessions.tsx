@@ -61,7 +61,16 @@ export const Route = createFileRoute("/_tabs/sessions")({
     q: typeof s.q === "string" ? s.q : undefined,
     visibility: typeof s.visibility === "string" ? s.visibility : undefined,
   }),
-  head: () => ({ meta: [{ title: "Sessions — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sessions — ILWIR" },
+      { name: "description", content: "Discover nearby sports sessions, join open matches, and host your own games with verified players across football, futsal, padel and more." },
+      { property: "og:title", content: "Sessions — ILWIR" },
+      { property: "og:description", content: "Find and join nearby sports sessions or host your own — football, futsal, padel and more, with verified players." },
+      { property: "og:url", content: "https://ilwirsports.app/sessions" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/sessions" }],
+  }),
   component: () => (
     <FeatureGate feature="sessions">
       <ReportingErrorBoundary
