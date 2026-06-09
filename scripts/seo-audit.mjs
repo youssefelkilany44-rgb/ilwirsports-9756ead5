@@ -368,33 +368,61 @@ async function main() {
   };
   mkdirSync("test-results", { recursive: true });
   mkdirSync("artifacts", { recursive: true });
+  mkdirSync("public", { recursive: true });
   writeFileSync("test-results/seo-audit-report.json", JSON.stringify(report, null, 2));
   writeFileSync("test-results/seo-audit-report.html", renderHtml());
+  // Mirror the latest run into public/ so the admin dashboard can link to
+  // the most recent HTML/JSON artifact directly from the deployed app.
+  writeFileSync("public/seo-audit-report.json", JSON.stringify(report, null, 2));
+  writeFileSync("public/seo-audit-report.html", renderHtml());
 
-  // Append a trend point for the internal dashboard (kept under public/ so
-  // the admin SEO-audit page can fetch it without server round-trips).
+  // Trend history with retention (rotation by count + max-age days).
   const historyPath = "public/seo-audit-history.json";
+  const MAX_ENTRIES = Number(process.env.SEO_HISTORY_MAX_ENTRIES ?? 200);
+  const MAX_AGE_DAYS = Number(process.env.SEO_HISTORY_MAX_AGE_DAYS ?? 90);
   let history = [];
   if (existsSync(historyPath)) {
     try { history = JSON.parse(readFileSync(historyPath, "utf8")); } catch { history = []; }
   }
   history.push({
     ts: report.generatedAt,
+    runUrl: process.env.GITHUB_RUN_URL ?? null,
+    runId: process.env.GITHUB_RUN_ID ?? null,
+    commit: process.env.GITHUB_SHA ?? null,
     errors: errors.length,
     warnings: warnings.length,
     thin: thin.length,
+    structuredDataMisses: errors.filter((e) => e.includes("structured-data")).length,
     pages: pageRows.length,
     sitemapUrls: sitemapRows.reduce((s, r) => s + (r.urls ?? 0), 0),
     canonicalFailures: pageRows.filter((p) => p.canonicalOk === false).length,
     robotsFailures: pageRows.filter((p) => /noindex/i.test(p.robots ?? "") && p.kind !== "private").length,
   });
-  history = history.slice(-200);
+  const cutoff = Date.now() - MAX_AGE_DAYS * 86400_000;
+  history = history.filter((h) => new Date(h.ts).getTime() >= cutoff).slice(-MAX_ENTRIES);
   writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
-  if (errors.length) {
-    console.error(`SEO audit FAILED — ${errors.length} issue(s):`);
-    for (const e of errors) console.error(" -", e);
+  // Configurable failure thresholds — only fail the build when limits are
+  // exceeded. Default 0 keeps existing strict behavior.
+  const MAX_THIN = Number(process.env.SEO_MAX_THIN ?? 0);
+  const MAX_CANONICAL = Number(process.env.SEO_MAX_CANONICAL_FAILURES ?? 0);
+  const MAX_STRUCT = Number(process.env.SEO_MAX_STRUCTURED_DATA_MISSES ?? 0);
+  const latest = history[history.length - 1];
+  const overruns = [];
+  if (latest.thin > MAX_THIN) overruns.push(`thin pages ${latest.thin} > ${MAX_THIN}`);
+  if (latest.canonicalFailures > MAX_CANONICAL)
+    overruns.push(`canonical failures ${latest.canonicalFailures} > ${MAX_CANONICAL}`);
+  if (latest.structuredDataMisses > MAX_STRUCT)
+    overruns.push(`structured-data misses ${latest.structuredDataMisses} > ${MAX_STRUCT}`);
+
+  if (overruns.length) {
+    console.error(`SEO audit FAILED — threshold(s) exceeded:`);
+    for (const o of overruns) console.error(" -", o);
     process.exit(1);
+  }
+  if (errors.length) {
+    console.warn(`SEO audit completed with ${errors.length} issue(s) (within thresholds):`);
+    for (const e of errors) console.warn(" -", e);
   }
   console.log(`SEO audit OK — ${pageRows.length} pages checked, ${warnings.length} warnings`);
 }

@@ -16,10 +16,39 @@ interface Point {
   errors: number;
   warnings: number;
   thin: number;
+  structuredDataMisses?: number;
   pages: number;
   sitemapUrls: number;
   canonicalFailures: number;
   robotsFailures: number;
+  runUrl?: string | null;
+  runId?: string | null;
+  commit?: string | null;
+}
+
+function toCsv(rows: Point[]): string {
+  const cols: (keyof Point)[] = [
+    "ts", "errors", "warnings", "thin", "structuredDataMisses",
+    "canonicalFailures", "robotsFailures", "pages", "sitemapUrls",
+    "runId", "commit", "runUrl",
+  ];
+  const header = cols.join(",");
+  const body = rows
+    .map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))
+    .join("\n");
+  return `${header}\n${body}\n`;
+}
+
+function downloadCsv(rows: Point[]) {
+  const blob = new Blob([toCsv(rows)], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `seo-audit-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function SeoAuditDashboard() {
@@ -36,15 +65,53 @@ function SeoAuditDashboard() {
   const latest = history[history.length - 1];
   const prev = history[history.length - 2];
   const delta = (k: keyof Point) =>
-    latest && prev ? (latest[k] as number) - (prev[k] as number) : 0;
+    latest && prev ? Number(latest[k] ?? 0) - Number(prev[k] ?? 0) : 0;
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
-      <header>
-        <h1 className="text-2xl font-bold">SEO Audit Trend</h1>
-        <p className="text-sm text-muted-foreground">
-          Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI artifact.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">SEO Audit Trend</h1>
+          <p className="text-sm text-muted-foreground">
+            Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI artifact.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button
+            type="button"
+            onClick={() => downloadCsv(history)}
+            disabled={!history.length}
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+          <a
+            href="/seo-audit-report.html"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+          >
+            Latest HTML report
+          </a>
+          <a
+            href="/seo-audit-report.json"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+          >
+            Latest JSON
+          </a>
+          {latest?.runUrl && (
+            <a
+              href={latest.runUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+            >
+              CI run ↗
+            </a>
+          )}
+        </div>
       </header>
 
       {error && (
@@ -94,6 +161,7 @@ function SeoAuditDashboard() {
                     <th className="p-3 text-right">Robots ✗</th>
                     <th className="p-3 text-right">Pages</th>
                     <th className="p-3 text-right">Sitemap URLs</th>
+                    <th className="p-3 text-right">Run</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -111,6 +179,15 @@ function SeoAuditDashboard() {
                       </td>
                       <td className="p-3 text-right">{p.pages}</td>
                       <td className="p-3 text-right">{p.sitemapUrls}</td>
+                      <td className="p-3 text-right">
+                        {p.runUrl ? (
+                          <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                            #{p.runId ?? "open"}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
