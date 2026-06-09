@@ -1,0 +1,44 @@
+{
+  "_doc": "Per-template structured-data fixtures. Each entry lists JSON-LD @type values that must appear on the page along with required top-level fields per type. Validated by scripts/seo-audit.mjs.",
+  "templates": {
+    "/": {
+      "required": [
+        { "type": "Organization", "fields": ["name", "url", "logo"] },
+        { "type": "WebSite", "fields": ["name", "url"] }
+      ]
+    },
+    "/sports-app-malaysia": {
+      "required": [
+        { "type": "FAQPage", "fields": ["mainEntity"] },
+        { "type": "Organization", "fields": ["name", "url"] }
+      ]
+    },
+    "/muslim-sports-app": {
+      "required": [
+        { "type": "FAQPage", "fields": ["mainEntity"] }
+      ]
+    },
+    "/find-sports-partner-malaysia": {
+      "required": [
+        { "type": "FAQPage", "fields": ["mainEntity"] }
+      ]
+    },
+    "/sports-malaysia": {
+      "required": [
+        { "type": "FAQPage", "fields": ["mainEntity"] }
+      ]
+    },
+    "/futsal-malaysia": {
+      "required": [{ "type": "FAQPage", "fields": ["mainEntity"] }]
+    },
+    "/badminton-malaysia": {
+      "required": [{ "type": "FAQPage", "fields": ["mainEntity"] }]
+    },
+    "/padel-malaysia": {
+      "required": [{ "type": "FAQPage", "fields": ["mainEntity"] }]
+    },
+    "/pickleball-malaysia": {
+      "required": [{ "type": "FAQPage", "fields": ["mainEntity"] }]
+    }
+  }
+}
