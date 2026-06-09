@@ -11,6 +11,7 @@ on:
       - "src/lib/sitemap-shared.ts"
       - "public/robots.txt"
       - "scripts/seo-audit.mjs"
+      - "scripts/gsc-report.mjs"
       - "e2e/seo-smoke.spec.ts"
       - ".github/workflows/seo-audit.yml"
 
@@ -21,13 +22,33 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
-      - name: Run SEO audit (sitemaps + canonicals + JSON-LD)
+
+      - name: Run SEO audit (sitemaps + canonicals + thin pages + robots)
         env:
           SEO_AUDIT_BASE_URL: https://ilwirsports.app
         run: node scripts/seo-audit.mjs
-      - name: Upload audit report (JSON + HTML)
+
+      - name: Cache previous GSC snapshot
+        if: env.LOVABLE_API_KEY != '' && env.GOOGLE_SEARCH_CONSOLE_API_KEY != ''
+        uses: actions/cache@v4
+        with:
+          path: artifacts/gsc-previous.json
+          key: gsc-snapshot-${{ github.run_id }}
+          restore-keys: gsc-snapshot-
+
+      - name: Search Console delta report
+        if: env.LOVABLE_API_KEY != '' && env.GOOGLE_SEARCH_CONSOLE_API_KEY != ''
+        env:
+          LOVABLE_API_KEY: ${{ secrets.LOVABLE_API_KEY }}
+          GOOGLE_SEARCH_CONSOLE_API_KEY: ${{ secrets.GOOGLE_SEARCH_CONSOLE_API_KEY }}
+          GSC_SITE_URL: https://ilwirsports.app/
+        run: node scripts/gsc-report.mjs
+
+      - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: seo-audit-report
-          path: test-results/seo-audit-report.*
+          path: |
+            test-results/seo-audit-report.*
+            test-results/gsc-report.*
