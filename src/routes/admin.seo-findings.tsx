@@ -332,6 +332,7 @@ function SeoFindingsAdmin() {
 
   return (
     <div className="mx-auto max-w-7xl p-6 text-pearl">
+      <SeoTabsQuickLinks current="/admin/seo-findings" />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">SEO Findings Registry</h1>
