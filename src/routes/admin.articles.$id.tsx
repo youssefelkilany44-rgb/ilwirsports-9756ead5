@@ -46,7 +46,14 @@ function ArticleEditor() {
   const linksFn = useServerFn(validateArticleLinks);
   const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
-  const [linkReport, setLinkReport] = useState<{ ok: string[]; issues: { field: string; label: string; reason: string }[]; valid: boolean } | null>(null);
+  const [linkReport, setLinkReport] = useState<{
+    score: number;
+    verdict: "ok" | "warn" | "block";
+    checks: { key: string; label: string; category: string; weight: number; ok: boolean; detail: string; fixHint?: string }[];
+    ok: string[];
+    issues: { field: string; label: string; reason: string }[];
+    valid: boolean;
+  } | null>(null);
   const [linksBusy, setLinksBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [heroBusy, setHeroBusy] = useState(false);
