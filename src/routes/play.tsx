@@ -539,22 +539,37 @@ function PlayPage() {
         ))}
         <style>{`
           @keyframes play-pillars-marquee-left {
-            from { transform: translateX(0); }
-            to { transform: translateX(-50%); }
+            from { transform: translate3d(0, 0, 0); }
+            to   { transform: translate3d(-50%, 0, 0); }
           }
           @keyframes play-pillars-marquee-right {
-            from { transform: translateX(-50%); }
-            to { transform: translateX(0); }
+            from { transform: translate3d(-50%, 0, 0); }
+            to   { transform: translate3d(0, 0, 0); }
+          }
+          .play-pillars-track {
+            will-change: transform;
+            backface-visibility: hidden;
+            transform: translateZ(0);
           }
           .play-pillars-left  { animation: play-pillars-marquee-left  28s linear infinite; }
           .play-pillars-right { animation: play-pillars-marquee-right 32s linear infinite; }
-          .play-pillars:hover .play-pillars-track { animation-play-state: paused; }
+          .play-pillars:hover .play-pillars-track,
+          .play-pillars:focus-within .play-pillars-track {
+            animation-play-state: paused;
+          }
           .play-pillar-icon {
             filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55)) drop-shadow(0 1px 0 rgba(255,255,255,0.25));
             transform: translateZ(0);
           }
+          @media (max-width: 640px) {
+            .play-pillars-left  { animation-duration: 22s; }
+            .play-pillars-right { animation-duration: 26s; }
+          }
           @media (prefers-reduced-motion: reduce) {
-            .play-pillars-track { animation: none !important; }
+            .play-pillars-track {
+              animation: none !important;
+              transform: translate3d(0, 0, 0) !important;
+            }
           }
         `}</style>
       </div>
