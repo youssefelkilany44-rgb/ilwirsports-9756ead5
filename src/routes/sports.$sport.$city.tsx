@@ -123,6 +123,8 @@ function SportCityHub() {
         </section>
       )}
 
+      {(d as any).content && <SportHubBody content={(d as any).content} />}
+
       <DiscoveryRails rails={d.rails} />
     </div>
   );
