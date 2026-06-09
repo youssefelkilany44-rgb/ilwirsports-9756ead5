@@ -50,7 +50,14 @@ const statusColor: Record<string, string> = {
   ignored: "bg-slate-700 text-slate-300",
 };
 
-type EvidenceData = Awaited<ReturnType<ReturnType<typeof useServerFn<typeof fetchEvidence>>>>;
+type EvidenceData = {
+  url: string;
+  status: number;
+  contentType: string;
+  body: string;
+  title: string | null;
+  metaTags: { name: string; content: string }[];
+};
 
 function SeoFindingsAdmin() {
   const list = useServerFn(listSeoFindings);
