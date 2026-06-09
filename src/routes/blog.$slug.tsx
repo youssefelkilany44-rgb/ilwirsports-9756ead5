@@ -4,7 +4,7 @@
  * unknown slugs fall through to this dynamic route.
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { getPublicArticle } from "@/lib/admin-articles.functions";
+import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
 import {
   buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdScript,
 } from "@/lib/seo-jsonld";
