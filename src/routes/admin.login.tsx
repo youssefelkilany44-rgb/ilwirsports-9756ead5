@@ -12,8 +12,19 @@ import { Shield } from "lucide-react";
 
 export const Route = createFileRoute("/admin/login")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" && search.redirect.startsWith("/admin/")
+      ? search.redirect
+      : undefined,
+  }),
   component: AdminLoginPage,
 });
+
+function safeRedirectTarget(value?: string): string {
+  return value && value.startsWith("/admin/") && !value.startsWith("/admin/login")
+    ? value
+    : "/admin";
+}
 
 function AdminLoginPage() {
   const navigate = useNavigate();
