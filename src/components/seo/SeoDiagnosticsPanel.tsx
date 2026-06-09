@@ -143,13 +143,36 @@ export function SeoDiagnosticsPanel() {
     return () => window.clearTimeout(id);
   }, [enabled]);
 
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [coverageAttempt, setCoverageAttempt] = useState(0);
+
+  // Curated allowlist for on-demand checks. The API also accepts ?only=…
+  const ALLOW = ["/sports-malaysia", "/blog", "/tournament/*", "/u/*"];
+
   async function loadCoverage() {
     setCoverageBusy(true);
-    try {
-      const r = await fetch(`/api/public/seo-coverage?b=${Date.now()}`);
-      if (r.ok) setCoverage(await r.json());
-    } finally {
-      setCoverageBusy(false);
+    setCoverageError(null);
+    const only = encodeURIComponent(ALLOW.join(","));
+    const MAX_ATTEMPTS = 4;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      setCoverageAttempt(attempt);
+      try {
+        const r = await fetch(`/api/public/seo-coverage?only=${only}&b=${Date.now()}`);
+        if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        setCoverage(await r.json());
+        setCoverageBusy(false);
+        setCoverageAttempt(0);
+        return;
+      } catch (e: any) {
+        if (attempt === MAX_ATTEMPTS) {
+          setCoverageError(e?.message ?? "scan failed");
+          setCoverageBusy(false);
+          setCoverageAttempt(0);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
     }
   }
 
