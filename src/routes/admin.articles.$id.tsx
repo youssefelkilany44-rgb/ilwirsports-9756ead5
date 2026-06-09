@@ -50,28 +50,45 @@ function ArticleEditor() {
   const set = (k: keyof typeof EMPTY) => (e: any) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function save() {
+  async function save(overrides?: Partial<typeof EMPTY>) {
+    const next = { ...form, ...(overrides ?? {}) };
     try {
       const payload: any = {
-        ...form,
-        excerpt: form.excerpt || null,
-        hero_url: form.hero_url || null,
-        author_name: form.author_name || null,
-        sport_slug: form.sport_slug || null,
-        country_code: form.country_code || null,
-        city: form.city || null,
-        published_at: form.published_at || null,
-        seo_title: form.seo_title || null,
-        meta_description: form.meta_description || null,
-        faq: (form.faq ?? []).filter((f) => f.q.trim() && f.a.trim()),
+        ...next,
+        excerpt: next.excerpt || null,
+        hero_url: next.hero_url || null,
+        author_name: next.author_name || null,
+        sport_slug: next.sport_slug || null,
+        country_code: next.country_code || null,
+        city: next.city || null,
+        published_at: next.published_at || null,
+        seo_title: next.seo_title || null,
+        meta_description: next.meta_description || null,
+        faq: (next.faq ?? []).filter((f) => f.q.trim() && f.a.trim()),
       };
       if (!payload.id) delete payload.id;
       const row = await saveFn({ data: payload });
-      toast.success("Saved");
+      setForm((f) => ({ ...f, ...(overrides ?? {}) }));
+      toast.success(
+        overrides?.status === "published" ? "Published" :
+        overrides?.status === "scheduled" ? "Scheduled" :
+        overrides?.status === "draft" ? "Saved as draft" : "Saved",
+      );
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       if (row && isNew) navigate({ to: "/admin/articles/$id", params: { id: (row as any).id } });
     } catch (e: any) { toast.error(e.message); }
   }
+
+  function publish() {
+    save({ status: "published", published_at: form.published_at || new Date().toISOString() });
+  }
+  function schedule() {
+    if (!form.published_at) { toast.error("Set a publish date first"); return; }
+    if (new Date(form.published_at) <= new Date()) { toast.error("Publish date must be in the future"); return; }
+    save({ status: "scheduled" });
+  }
+  function saveDraft() { save({ status: "draft" }); }
+  function unpublish() { save({ status: "draft" }); }
 
   async function destroy() {
     if (!form.id || !confirm("Delete this article?")) return;
