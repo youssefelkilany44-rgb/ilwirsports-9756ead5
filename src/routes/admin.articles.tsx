@@ -77,6 +77,103 @@ function ArticlesList() {
     }
   }
 
+  async function runCreateFirstArticle(retryOfAttemptId?: string) {
+    if (createBusyRef.current) {
+      const now = new Date().toISOString();
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: "blocked",
+        requestParams: { requestedFrom: "/admin/articles", retryOfAttemptId: retryOfAttemptId ?? null },
+        statusCode: 409,
+        responseSummary: { duplicateBlocked: true, creditDeduction: { attempted: false, deducted: false } },
+        errorMessage: "Duplicate create request blocked while the first request is still in progress.",
+        backendPayload: { code: "DUPLICATE_IN_FLIGHT" },
+        timing: { startedAt: now, endedAt: now, durationMs: 0 },
+        retryable: false,
+      });
+      toast.warning("Duplicate create request blocked");
+      return;
+    }
+    const startedAt = new Date().toISOString();
+    const startMs = performance.now();
+    const clientAttemptId = crypto.randomUUID();
+    const requestParams = {
+      source: "seo-articles-empty-state",
+      clientAttemptId,
+      requestedFrom: "/admin/articles",
+      retryOfAttemptId: retryOfAttemptId ?? null,
+    };
+    createBusyRef.current = true;
+    setCreateBusy(true);
+    setCreateDiagnostic({
+      action: "Create first article",
+      at: Date.now(),
+      phase: "started",
+      requestParams,
+      statusCode: null,
+      responseSummary: { state: "request started", creditDeduction: { attempted: false, deducted: false } },
+      errorMessage: null,
+      backendPayload: null,
+      timing: { startedAt, endedAt: null, durationMs: null },
+      retryable: false,
+    });
+    try {
+      const result = await createFirstFn({ data: requestParams });
+      const endedAt = new Date().toISOString();
+      const durationMs = Math.round(performance.now() - startMs);
+      const ok = result.ok;
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: ok ? "succeeded" : "failed",
+        requestParams,
+        statusCode: result.statusCode,
+        responseSummary: {
+          ok,
+          articleId: result.article?.id ?? null,
+          slug: result.article?.slug ?? null,
+          auditLogged: result.auditLogged,
+          auditError: result.auditError,
+          creditDeduction: result.creditDeduction,
+          traceId: result.traceId,
+        },
+        errorMessage: ok ? null : result.error?.message ?? "Create first article failed",
+        backendPayload: result,
+        timing: { startedAt, endedAt, durationMs },
+        retryable: !ok && result.transient,
+      });
+      if (!ok) {
+        toast.error(result.error?.message ?? "Create first article failed");
+        return;
+      }
+      toast.success("First article draft created");
+      qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
+      navigate({ to: "/admin/articles/$id", params: { id: result.article!.id } });
+    } catch (error: any) {
+      const endedAt = new Date().toISOString();
+      const durationMs = Math.round(performance.now() - startMs);
+      const message = error?.message ?? "Network or CORS error while creating article";
+      const transient = /timeout|network|failed to fetch|cors|5\d\d/i.test(message);
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: "failed",
+        requestParams,
+        statusCode: null,
+        responseSummary: { ok: false, networkError: true, creditDeduction: { attempted: false, deducted: false } },
+        errorMessage: message,
+        backendPayload: { code: "CLIENT_NETWORK_ERROR", message, stack: error?.stack ?? null },
+        timing: { startedAt, endedAt, durationMs },
+        retryable: transient,
+      });
+      toast.error(message);
+    } finally {
+      createBusyRef.current = false;
+      setCreateBusy(false);
+    }
+  }
+
   const totalCount = (data ?? []).length;
 
   return (
