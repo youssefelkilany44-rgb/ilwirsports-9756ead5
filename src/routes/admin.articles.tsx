@@ -376,7 +376,7 @@ function CreateFirstArticleDiagnostics({
             ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
             : "border-amber-500/40 bg-amber-500/10 text-amber-200")
         }>
-          credits used: {diagnostic?.responseSummary?.creditsUsed === true ? "yes" : "no"}
+          credits deducted: {(diagnostic?.responseSummary?.creditDeduction as any)?.deducted === true ? "yes" : "no"}
         </span>
       </div>
       {failed && (
@@ -387,11 +387,15 @@ function CreateFirstArticleDiagnostics({
       )}
       {!failed && (
         <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
-          Credit safeguard: this button only opens the article editor. AI credits are not used here; generation credits are only used after a later AI request succeeds.
+          Credit safeguard: the draft is created first. Credits are not deducted unless a later AI generation request succeeds.
         </div>
       )}
       {diagnostic && (
         <div className="mt-3 grid gap-2 md:grid-cols-2">
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Client timing</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.timing, null, 2)}</pre>
+          </details>
           <details open className="rounded-md border border-border/50 bg-card/30 p-2">
             <summary className="cursor-pointer font-medium text-foreground">Request params</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.requestParams, null, 2)}</pre>
@@ -400,7 +404,21 @@ function CreateFirstArticleDiagnostics({
             <summary className="cursor-pointer font-medium text-foreground">Response summary</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify({ statusCode: diagnostic.statusCode, ...diagnostic.responseSummary }, null, 2)}</pre>
           </details>
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Full backend error payload</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.backendPayload, null, 2)}</pre>
+          </details>
         </div>
+      )}
+      {diagnostic?.retryable && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={busy}
+          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
+        >
+          {busy ? "Retrying…" : "Retry create"}
+        </button>
       )}
     </div>
   );
