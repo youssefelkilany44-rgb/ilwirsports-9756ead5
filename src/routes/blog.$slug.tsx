@@ -44,18 +44,21 @@ export const Route = createFileRoute("/blog/$slug")({
       ].filter(Boolean) as any,
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(buildArticleJsonLd({
-          url, title: loaderData.title, description,
-          image: loaderData.hero_url ?? undefined,
-          datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
-          dateModified: loaderData.updated_at ?? undefined,
-          authorName: loaderData.author_name ?? undefined,
+        jsonLdScript(buildArticleGraph({
+          article: {
+            url, title: loaderData.title, description,
+            image: loaderData.hero_url ?? undefined,
+            datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
+            dateModified: loaderData.updated_at ?? undefined,
+            authorName: loaderData.author_name ?? "ILWIR Editorial",
+          },
+          breadcrumbs: [
+            { name: "Home", url: APP_ORIGIN },
+            { name: "Blog", url: `${APP_ORIGIN}/blog` },
+            { name: loaderData.title, url },
+          ],
+          faq: Array.isArray(loaderData.faq) ? loaderData.faq : undefined,
         })),
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: "Blog", url: `${APP_ORIGIN}/blog` },
-          { name: loaderData.title, url },
-        ])),
       ],
     };
   },
