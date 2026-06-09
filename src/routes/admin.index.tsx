@@ -7,6 +7,16 @@ import { getAdminAnalytics, getRecentActivity, type AdminActivityItem } from "@/
 import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { SeoNavCoverageWarning } from "@/components/admin/SeoNavCoverageWarning";
+
+/** Mirrors the SEO entries currently registered in src/routes/admin.tsx sidebar. */
+const SIDEBAR_SEO_ROUTES = [
+  "/admin/articles",
+  "/admin/seo-insights",
+  "/admin/seo-findings",
+  "/admin/seo-audit",
+  "/admin/seo-scan",
+];
 import {
   Users,
   Building2,
@@ -180,6 +190,8 @@ function AdminDashboard() {
           ))}
         </div>
       </div>
+
+      <SeoNavCoverageWarning sidebarRoutes={SIDEBAR_SEO_ROUTES} />
 
       {/* States */}
       {isLoading && (
