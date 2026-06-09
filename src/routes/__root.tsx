@@ -15,6 +15,7 @@ import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
+import { SeoDiagnosticsPanel } from "@/components/seo/SeoDiagnosticsPanel";
 import { PerfLoggerOverlay } from "@/components/PerfLoggerOverlay";
 import { BackendErrorsOverlay } from "@/components/BackendErrorsOverlay";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -515,6 +516,7 @@ function RootComponent() {
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
+        <SeoDiagnosticsPanel />
         <PerfLoggerOverlay />
         <BackendErrorsOverlay />
         <SessionExpiredSheet />
