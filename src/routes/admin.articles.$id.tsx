@@ -200,21 +200,36 @@ function ArticleEditor() {
     } catch (e: any) {
       const msg = String(e?.message ?? "Save failed");
       toast.error(msg.split("\n")[0], { description: msg.includes("\n") ? msg.split("\n").slice(1).join("\n") : undefined, duration: 8000 });
-      // Auto-refresh link report so the editor shows what's missing.
       try {
-        const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+        const r = await linksFn({ data: readinessPayload() });
         setLinkReport(r);
       } catch {}
     }
   }
 
+  function readinessPayload() {
+    return {
+      id: form.id ?? null,
+      slug: form.slug || null,
+      title: form.title || null,
+      body_md: form.body_md || null,
+      hero_url: form.hero_url || null,
+      author_name: form.author_name || null,
+      faq: form.faq ?? null,
+      sport_slug: form.sport_slug || null,
+      country_code: form.country_code || null,
+      city: form.city || null,
+    };
+  }
+
   async function checkLinks() {
     setLinksBusy(true);
     try {
-      const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+      const r = await linksFn({ data: readinessPayload() });
       setLinkReport(r);
-      if (r.valid) toast.success("All links present");
-      else toast.error(`${r.issues.length} link issue(s)`);
+      if (r.verdict === "ok") toast.success(`SEO Readiness ${r.score}/100`);
+      else if (r.verdict === "warn") toast.warning(`SEO Readiness ${r.score}/100 — fixable issues`);
+      else toast.error(`SEO Readiness ${r.score}/100 — publish blocked`);
     } catch (e: any) { toast.error(e.message); }
     finally { setLinksBusy(false); }
   }
