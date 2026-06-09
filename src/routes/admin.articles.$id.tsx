@@ -190,7 +190,15 @@ function ArticleEditor() {
         </Field>
         <Field label="Slug"><input className="input w-full" value={form.slug} onChange={set("slug")} /></Field>
         <Field label="Excerpt"><textarea className="input w-full" rows={2} value={form.excerpt ?? ""} onChange={set("excerpt")} /></Field>
-        <Field label="Hero image URL"><input className="input w-full" value={form.hero_url ?? ""} onChange={set("hero_url")} /></Field>
+        <Field label="Hero image URL">
+          <div className="flex gap-2">
+            <input className="input w-full" value={form.hero_url ?? ""} onChange={set("hero_url")} />
+            <button type="button" onClick={generateHero} disabled={heroBusy}
+              className="shrink-0 rounded-md bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-100 hover:bg-amber-500/30 disabled:opacity-50">
+              {heroBusy ? "Generating…" : "AI hero"}
+            </button>
+          </div>
+        </Field>
         <Field label="Author name"><input className="input w-full" value={form.author_name ?? ""} onChange={set("author_name")} /></Field>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Sport">
