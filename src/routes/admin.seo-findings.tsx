@@ -23,8 +23,10 @@ import {
   approveSeoFinding,
   fetchEvidence,
   triggerCiSeoAudit,
+  getCiSeoAuditStatus,
   type SeoFinding,
   type FindingApproval,
+  type CiRunStatus,
 } from "@/lib/seo-findings.functions";
 
 export const Route = createFileRoute("/admin/seo-findings")({
