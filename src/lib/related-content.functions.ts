@@ -29,36 +29,48 @@ export interface RelatedContentPayload {
   relatedArticles: RelatedItem[];
 }
 
-const SPORT_HUB_PATHS: Record<string, string> = {
-  football: "/football-malaysia",
-  futsal: "/futsal-malaysia",
-  badminton: "/badminton-malaysia",
-  padel: "/padel-malaysia",
-  pickleball: "/pickleball-malaysia",
-};
+const SPORT_HUB_PATHS: Record<string, string> = Object.fromEntries(
+  SPORTS.map((s) => [s.slug, sportHubPath(s.slug, "my") ?? `/${s.slug}-malaysia`]),
+);
 
 function hubsFor(sportName: string | null | undefined, city: string | null | undefined): RelatedItem[] {
   const items: RelatedItem[] = [];
-  const sport = (sportName ?? "").toLowerCase();
-  if (sport && SPORT_HUB_PATHS[sport]) {
-    items.push({ href: SPORT_HUB_PATHS[sport], label: `${sportName} in Malaysia`, meta: "Hub" });
-  }
-  if (sport === "football" && city) {
-    const c = city.toLowerCase();
-    if (c.includes("kuala lumpur")) items.push({ href: "/football-kuala-lumpur", label: "Football in KL", meta: "City" });
-    if (c.includes("selangor")) items.push({ href: "/football-selangor", label: "Football in Selangor", meta: "City" });
-    if (c.includes("johor")) items.push({ href: "/football-johor", label: "Football in Johor", meta: "City" });
-  }
-  if (sport === "badminton" && city?.toLowerCase().includes("kuala lumpur")) {
-    items.push({ href: "/badminton-kuala-lumpur", label: "Badminton in KL", meta: "City" });
-  }
-  if (sport === "futsal" && city?.toLowerCase().includes("kuala lumpur")) {
-    items.push({ href: "/futsal-kuala-lumpur", label: "Futsal in KL", meta: "City" });
+  const sportKey = (sportName ?? "").toLowerCase().replace(/\s+/g, "-");
+  const sportDef = getSport(sportKey);
+  if (sportDef) {
+    const hub = sportHubPath(sportDef.slug, "my");
+    if (hub) items.push({ href: hub, label: `${sportDef.name} in Malaysia`, meta: "Hub" });
+    if (city) {
+      const cityHub = sportCityPath(sportDef.slug, city, "my");
+      if (cityHub) items.push({ href: cityHub, label: `${sportDef.name} in ${city}`, meta: "City" });
+    }
   }
   if (items.length === 0) {
     items.push({ href: "/discover", label: "Discover all sports", meta: "Browse" });
   }
   return items.slice(0, 6);
+}
+
+async function fetchRelatedArticles(opts: {
+  sportSlug?: string | null;
+  city?: string | null;
+  excludeId?: string;
+}): Promise<RelatedItem[]> {
+  let q = supabaseAdmin
+    .from("articles")
+    .select("id, slug, title, excerpt, sport_slug, city, published_at")
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .limit(6);
+  if (opts.sportSlug) q = q.eq("sport_slug", opts.sportSlug);
+  if (opts.city) q = q.eq("city", opts.city);
+  if (opts.excludeId) q = q.neq("id", opts.excludeId);
+  const { data } = await q;
+  return (data ?? []).map((a) => ({
+    href: `/blog/${a.slug}`,
+    label: a.title,
+    meta: a.sport_slug ?? undefined,
+  }));
 }
 
 async function contextForSession(id: string) {
