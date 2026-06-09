@@ -159,19 +159,33 @@ for (const t of cityTargets) {
 }
 
 mkdirSync("reports", { recursive: true });
+const failing = rows.filter((r) => r.errors.length > 0).length;
 const summary = {
   generatedAt: new Date().toISOString(),
   thresholds: { wordCount: 800, faqs: 5, links: 5 },
   totals: {
     hubs: rows.length,
-    failing: rows.filter((r) => r.errors.length > 0).length,
+    failing,
+    passing: rows.length - failing,
+    avgWordCount: Math.round(rows.reduce((n, r) => n + r.wordCount, 0) / rows.length),
+    avgFaqs: +(rows.reduce((n, r) => n + r.faqs, 0) / rows.length).toFixed(1),
+    avgLinks: +(rows.reduce((n, r) => n + r.links, 0) / rows.length).toFixed(1),
   },
   rows,
 };
-writeFileSync(
-  join("reports", "sport-hub-qa.json"),
-  JSON.stringify(summary, null, 2),
-);
+writeFileSync(join("reports", "sport-hub-qa.json"), JSON.stringify(summary, null, 2));
+// Mirror to public/ so the admin dashboard can fetch the latest report.
+writeFileSync(join("public", "sport-hub-qa-report.json"), JSON.stringify(summary, null, 2));
+// Append a compact trend row to the history file consumed by the dashboard.
+const historyPath = join("public", "sport-hub-qa-history.json");
+let history: any[] = [];
+try { history = JSON.parse(readFileSync(historyPath, "utf-8")); } catch {}
+history.push({
+  generatedAt: summary.generatedAt,
+  totals: summary.totals,
+});
+history = history.slice(-90); // keep last 90 runs
+writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
 describe("Sport hub QA gate", () => {
   it.each(rows)(
