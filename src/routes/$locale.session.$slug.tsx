@@ -159,11 +159,18 @@ function LocaleSessionRoute() {
     );
   }
   return (
-    <PublicSessionPreview
-      data={q.data?.found ? q.data : null}
-      loading={q.isLoading || authLoading}
-      redirectPath={`/${localeParam}/session/${slug}`}
-      kind="session"
-    />
+    <>
+      <PublicSessionPreview
+        data={q.data?.found ? q.data : null}
+        loading={q.isLoading || authLoading}
+        redirectPath={`/${localeParam}/session/${slug}`}
+        kind="session"
+      />
+      {q.data?.found && q.data.id && (
+        <div className="mx-auto max-w-3xl px-4 pb-16">
+          <RelatedContent type="session" id={q.data.id} />
+        </div>
+      )}
+    </>
   );
 }
