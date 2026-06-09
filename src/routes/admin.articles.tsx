@@ -248,20 +248,23 @@ function ArticlesList() {
             <li><span className="mr-2 inline-block w-5 text-center text-primary">4</span>Generate the <span className="text-foreground">AI hero</span> and <span className="text-foreground">Publish</span>.</li>
           </ol>
           <div className="mt-6 flex gap-2">
-            <AdminNavButton
-              to="/admin/articles/$id"
-              params={{ id: "new" }}
-              pendingLabel="Opening editor…"
-              actionName="Create first article"
-              onDiagnostic={setCreateDiagnostic}
+            <button
+              type="button"
+              onClick={() => void runCreateFirstArticle()}
+              disabled={createBusy}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
             >
-              Create first article
-            </AdminNavButton>
+              {createBusy ? "Creating…" : "Create first article"}
+            </button>
             <AdminNavButton to="/admin/seo-insights" variant="secondary">
               View SEO Insights
             </AdminNavButton>
           </div>
-          <CreateFirstArticleDiagnostics diagnostic={createDiagnostic} />
+          <CreateFirstArticleDiagnostics
+            diagnostic={createDiagnostic}
+            busy={createBusy}
+            onRetry={() => void runCreateFirstArticle(String(createDiagnostic?.requestParams.clientAttemptId ?? ""))}
+          />
         </div>
       ) : data && rows.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
