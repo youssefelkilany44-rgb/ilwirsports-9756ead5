@@ -16,10 +16,39 @@ interface Point {
   errors: number;
   warnings: number;
   thin: number;
+  structuredDataMisses?: number;
   pages: number;
   sitemapUrls: number;
   canonicalFailures: number;
   robotsFailures: number;
+  runUrl?: string | null;
+  runId?: string | null;
+  commit?: string | null;
+}
+
+function toCsv(rows: Point[]): string {
+  const cols: (keyof Point)[] = [
+    "ts", "errors", "warnings", "thin", "structuredDataMisses",
+    "canonicalFailures", "robotsFailures", "pages", "sitemapUrls",
+    "runId", "commit", "runUrl",
+  ];
+  const header = cols.join(",");
+  const body = rows
+    .map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))
+    .join("\n");
+  return `${header}\n${body}\n`;
+}
+
+function downloadCsv(rows: Point[]) {
+  const blob = new Blob([toCsv(rows)], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `seo-audit-history-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 function SeoAuditDashboard() {
@@ -36,7 +65,7 @@ function SeoAuditDashboard() {
   const latest = history[history.length - 1];
   const prev = history[history.length - 2];
   const delta = (k: keyof Point) =>
-    latest && prev ? (latest[k] as number) - (prev[k] as number) : 0;
+    latest && prev ? Number(latest[k] ?? 0) - Number(prev[k] ?? 0) : 0;
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
