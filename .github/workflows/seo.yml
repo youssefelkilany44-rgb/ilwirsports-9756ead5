@@ -24,3 +24,11 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run SEO test suite
         run: bunx vitest run src/test/seo-taxonomy.test.ts src/test/seo-jsonld-article.test.ts src/test/seo-jsonld-hubs.test.ts src/test/seo-structured-data-coverage.test.ts src/test/seo-sitemap.test.ts src/test/seo-orphan.test.ts src/test/seo-hub-links.test.ts
+      - name: Generate thin/orphan reports
+        run: bun scripts/seo-reports.ts
+      - name: Upload SEO reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-reports
+          path: reports/
