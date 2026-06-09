@@ -39,8 +39,15 @@ function SeoAuditDashboard() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("ts");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [exporting, setExporting] = useState(false);
   const exportCsv = useServerFn(exportSeoHistoryCsv);
+
+  // Reset to page 1 whenever filters/sort/pageSize change.
+  useEffect(() => {
+    setPage(1);
+  }, [failure, status, sortKey, sortDir, pageSize]);
 
   useEffect(() => {
     fetch("/seo-audit-history.json", { cache: "no-store" })
