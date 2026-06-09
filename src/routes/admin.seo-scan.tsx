@@ -51,6 +51,7 @@ function SeoScanPage() {
   return (
     <main className="min-h-dvh bg-background px-6 py-10 text-pearl">
       <div className="mx-auto max-w-5xl">
+        <SeoTabsQuickLinks current="/admin/seo-scan" />
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
