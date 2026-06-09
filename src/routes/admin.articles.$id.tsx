@@ -329,6 +329,34 @@ function ArticleEditor() {
           <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">{JSON.stringify(preview.graph, null, 2)}</pre>
         </div>
       )}
+      {linkReport && (
+        <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold">
+              Orphan-link check {linkReport.valid
+                ? <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">ALL LINKED</span>
+                : <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">{linkReport.issues.length} missing</span>}
+            </div>
+            <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">close</button>
+          </div>
+          {linkReport.ok.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {linkReport.ok.map((o) => (
+                <span key={o} className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">✓ {o}</span>
+              ))}
+            </div>
+          )}
+          {linkReport.issues.length > 0 && (
+            <ul className="mt-3 space-y-1.5 text-xs">
+              {linkReport.issues.map((i) => (
+                <li key={i.field} className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
+                  <span className="font-semibold">{i.label}:</span> {i.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>
     </div>
   );
