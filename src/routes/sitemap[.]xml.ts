@@ -29,6 +29,9 @@ const STATIC_ENTRIES: SitemapEntry[] = [
   { path: "/markets", changefreq: "weekly", priority: "0.9" },
   // Malaysia SEO landing pages — high-intent sport+region queries.
   { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/sports-app-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/muslim-sports-app", changefreq: "weekly", priority: "0.95" },
+  { path: "/find-sports-partner-malaysia", changefreq: "weekly", priority: "0.90" },
   { path: "/futsal-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/badminton-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-malaysia", changefreq: "weekly", priority: "0.95" },
