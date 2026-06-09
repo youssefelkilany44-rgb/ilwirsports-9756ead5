@@ -126,20 +126,69 @@ export const Route = createFileRoute("/play")({
   component: PlayPage,
 });
 
-const PILLAR_PILL: React.CSSProperties = {
-  display: "inline-flex",
-  whiteSpace: "nowrap",
-  borderRadius: 999,
-  border: "1px solid rgba(212,175,55,0.3)",
-  padding: "5px 14px",
-  fontFamily: '"Space Grotesk", sans-serif',
-  fontSize: "0.62rem",
-  fontWeight: 600,
-  letterSpacing: "0.22em",
-  textTransform: "uppercase",
-  color: "rgba(212,175,55,0.85)",
-  background: "rgba(212,175,55,0.06)",
+type PillarTone = "gold" | "emerald";
+type PillarItem = { label: string; icon: string };
+
+const PILLAR_ITEMS: PillarItem[] = [
+  { label: "IMAN", icon: "🕌" },
+  { label: "LEADERSHIP", icon: "👑" },
+  { label: "WORKRATE", icon: "⚡" },
+  { label: "IKHLAS", icon: "💎" },
+  { label: "RESPECT", icon: "🤝" },
+];
+
+const PILLAR_TONES: Record<
+  PillarTone,
+  { border: string; text: string; bg: string; glow: string }
+> = {
+  gold: {
+    border: "rgba(212,175,55,0.45)",
+    text: "rgba(245,210,122,0.95)",
+    bg: "linear-gradient(135deg, rgba(212,175,55,0.14), rgba(212,175,55,0.04))",
+    glow: "0 0 18px rgba(212,175,55,0.25), inset 0 1px 0 rgba(255,255,255,0.08)",
+  },
+  emerald: {
+    border: "rgba(16,185,129,0.45)",
+    text: "rgba(122,240,193,0.95)",
+    bg: "linear-gradient(135deg, rgba(16,185,129,0.16), rgba(16,185,129,0.04))",
+    glow: "0 0 18px rgba(16,185,129,0.28), inset 0 1px 0 rgba(255,255,255,0.08)",
+  },
 };
+
+function PillarPill({ item, tone }: { item: PillarItem; tone: PillarTone }) {
+  const t = PILLAR_TONES[tone];
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        whiteSpace: "nowrap",
+        borderRadius: 999,
+        border: `1px solid ${t.border}`,
+        padding: "6px 14px 6px 8px",
+        fontFamily: '"Space Grotesk", sans-serif',
+        fontSize: "0.62rem",
+        fontWeight: 700,
+        letterSpacing: "0.22em",
+        textTransform: "uppercase",
+        color: t.text,
+        background: t.bg,
+        boxShadow: t.glow,
+        backdropFilter: "blur(4px)",
+      }}
+    >
+      <span
+        aria-hidden
+        className="play-pillar-icon"
+        style={{ fontSize: "1.15rem", lineHeight: 1 }}
+      >
+        {item.icon}
+      </span>
+      {item.label}
+    </span>
+  );
+}
 
 const CARD_BASE: React.CSSProperties = {
   display: "flex",
@@ -436,51 +485,74 @@ function PlayPage() {
         </div>
       </section>
 
-      {/* SECTION 3 — PILLARS */}
+      {/* SECTION 3 — PILLARS (dual marquee) */}
       <div
         className="play-pillars"
         style={{
           padding: "14px 0",
-          background: "rgba(0,0,0,0.5)",
+          background:
+            "linear-gradient(180deg, rgba(0,0,0,0.65), rgba(0,0,0,0.4))",
           borderTop: "1px solid rgba(255,255,255,0.05)",
           borderBottom: "1px solid rgba(255,255,255,0.05)",
           overflow: "hidden",
           maskImage:
-            "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)",
+            "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
           WebkitMaskImage:
-            "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)",
+            "linear-gradient(to right, transparent, #000 10%, #000 90%, transparent)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 10,
         }}
         aria-label="ILWIR values"
       >
-        <div
-          className="play-pillars-track"
-          style={{
-            display: "flex",
-            gap: 8,
-            width: "max-content",
-            animation: "play-pillars-marquee 22s linear infinite",
-          }}
-        >
-          {[0, 1].map((dup) => (
+        {(
+          [
+            { dir: "left", tone: "gold" },
+            { dir: "right", tone: "emerald" },
+          ] as const
+        ).map((row) => (
+          <div
+            key={row.dir}
+            style={{ overflow: "hidden", width: "100%" }}
+          >
             <div
-              key={dup}
-              aria-hidden={dup === 1}
-              style={{ display: "flex", gap: 8, paddingLeft: 8 }}
+              className={`play-pillars-track play-pillars-${row.dir}`}
+              style={{
+                display: "flex",
+                gap: 10,
+                width: "max-content",
+              }}
             >
-              {["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"].map((p) => (
-                <span key={`${dup}-${p}`} style={PILLAR_PILL}>
-                  {p}
-                </span>
+              {[0, 1].map((dup) => (
+                <div
+                  key={dup}
+                  aria-hidden={dup === 1}
+                  style={{ display: "flex", gap: 10, paddingLeft: 10 }}
+                >
+                  {PILLAR_ITEMS.map((p) => (
+                    <PillarPill key={`${row.dir}-${dup}-${p.label}`} item={p} tone={row.tone} />
+                  ))}
+                </div>
               ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
         <style>{`
-          @keyframes play-pillars-marquee {
+          @keyframes play-pillars-marquee-left {
             from { transform: translateX(0); }
             to { transform: translateX(-50%); }
           }
+          @keyframes play-pillars-marquee-right {
+            from { transform: translateX(-50%); }
+            to { transform: translateX(0); }
+          }
+          .play-pillars-left  { animation: play-pillars-marquee-left  28s linear infinite; }
+          .play-pillars-right { animation: play-pillars-marquee-right 32s linear infinite; }
           .play-pillars:hover .play-pillars-track { animation-play-state: paused; }
+          .play-pillar-icon {
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55)) drop-shadow(0 1px 0 rgba(255,255,255,0.25));
+            transform: translateZ(0);
+          }
           @media (prefers-reduced-motion: reduce) {
             .play-pillars-track { animation: none !important; }
           }
