@@ -184,6 +184,16 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
           ])}
         />
 
+        <RelatedContent type="club" id={club.slug} title="More on ILWIR" />
+
+        {("updated_at" in club) && (club as { updated_at?: string }).updated_at && (
+          <div className="mt-6 text-center">
+            <UpdatedBadge date={(club as { updated_at?: string }).updated_at!} />
+          </div>
+        )}
+
+
+
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
           <h2 className="font-display text-2xl font-bold">Join {club.name} on {APP_BRAND}</h2>
