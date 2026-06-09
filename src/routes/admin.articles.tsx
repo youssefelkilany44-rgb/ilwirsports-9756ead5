@@ -260,6 +260,11 @@ function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDia
           {diagnostic?.errorMessage && <div className="mt-1 font-mono text-[11px]">Exact error: {diagnostic.errorMessage}</div>}
         </div>
       )}
+      {!failed && (
+        <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
+          Credit safeguard: this button only opens the article editor. AI credits are not used here; generation credits are only used after a later AI request succeeds.
+        </div>
+      )}
       {diagnostic && (
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           <details open className="rounded-md border border-border/50 bg-card/30 p-2">
