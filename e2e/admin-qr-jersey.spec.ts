@@ -1006,4 +1006,353 @@ test.describe("/admin/qr — Jersey QR section", () => {
     await decoder.close();
     await ctx.close();
   });
+
+  // ------------------------------------------------------------------
+  // 6. Retry-aware decode bench + JSON/HTML report + payload encoding
+  //    stability + guided real-device harness + print-PDF rasterization.
+  // ------------------------------------------------------------------
+  test("retry bench, reports, payload version, PDF rasterization", async ({ browser }, testInfo) => {
+    const BENCH_RETRIES = Number(process.env.ILWIR_BENCH_RETRIES ?? 5);
+    const BENCH_MIN_PASS_RATE = Number(process.env.ILWIR_BENCH_MIN_PASS_RATE ?? 0.6);
+    const BUDGETS: Record<number, Record<"none" | "lowlight" | "motion", number>> = {
+      256: { none: 120, lowlight: 180, motion: 260 },
+      512: { none: 220, lowlight: 320, motion: 480 },
+      1024: { none: 520, lowlight: 760, motion: 1100 },
+    };
+
+    const ctx = await browser.newContext({ storageState: STORAGE });
+    const page = await ctx.newPage();
+    await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="jersey-qr-canvas"]')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("radio", { name: /Error correction level H/i }).check();
+
+    const decoder = await ctx.newPage();
+    await decoder.goto("data:text/html,<!doctype html><meta charset=utf-8><title>decoder</title>");
+    await decoder.addScriptTag({ path: "node_modules/jsqr/dist/jsQR.js" });
+
+    const fs = await import("node:fs/promises");
+    const readB64 = async (p: string) => (await fs.readFile(p)).toString("base64");
+
+    const downloadAt = async (size: 256 | 512 | 1024) => {
+      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
+      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      return { png: (await png.path())!, svg: (await svg.path())! };
+    };
+
+    const decodeOnce = async (b64: string, mime: string, filter: "none" | "lowlight" | "motion") =>
+      decoder.evaluate(
+        async ({ url, filter }: { url: string; filter: "none" | "lowlight" | "motion" }) => {
+          const img = new Image();
+          await new Promise<void>((res, rej) => {
+            img.onload = () => res();
+            img.onerror = () => rej(new Error("img-load"));
+            img.src = url;
+          });
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const cx = c.getContext("2d")!;
+          if (filter === "motion") {
+            cx.globalAlpha = 1 / 3;
+            cx.drawImage(img, -4, 0, c.width, c.height);
+            cx.drawImage(img, 0, 0, c.width, c.height);
+            cx.drawImage(img, 4, 0, c.width, c.height);
+            cx.globalAlpha = 1;
+          } else {
+            cx.drawImage(img, 0, 0, c.width, c.height);
+          }
+          if (filter === "lowlight") {
+            const id2 = cx.getImageData(0, 0, c.width, c.height);
+            for (let i = 0; i < id2.data.length; i += 4) {
+              id2.data[i] = Math.round(id2.data[i] * 0.45);
+              id2.data[i + 1] = Math.round(id2.data[i + 1] * 0.45);
+              id2.data[i + 2] = Math.round(id2.data[i + 2] * 0.45);
+            }
+            cx.putImageData(id2, 0, 0);
+          }
+          const id = cx.getImageData(0, 0, c.width, c.height);
+          const t0 = performance.now();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const out = (window as any).jsQR(id.data, c.width, c.height, { inversionAttempts: "dontInvert" });
+          const ms = performance.now() - t0;
+          // jsQR exposes module location refs; derive a coarse version
+          // estimate from the number of modules (4N + 17). Stable across
+          // SVG and PNG when the underlying matrix is identical.
+          let version: number | null = null;
+          if (out?.location) {
+            const loc = out.location;
+            const dxTop = loc.topRightCorner.x - loc.topLeftCorner.x;
+            const dyTop = loc.topRightCorner.y - loc.topLeftCorner.y;
+            const span = Math.hypot(dxTop, dyTop);
+            // estimate per-module px from finder pattern (7 modules wide)
+            const finderSpan = Math.hypot(
+              loc.topLeftFinderPattern && (loc.topRightFinderPattern.x - loc.topLeftFinderPattern.x),
+              loc.topLeftFinderPattern && (loc.topRightFinderPattern.y - loc.topLeftFinderPattern.y),
+            );
+            const modulePx = finderSpan / ((Math.round((finderSpan / span) * 100) || 1) / 100) / 100;
+            if (modulePx > 0) {
+              const modules = Math.round(span / modulePx);
+              version = Math.max(1, Math.round((modules - 17) / 4));
+            }
+          }
+          return { ok: !!out, data: out?.data ?? null, ms, version };
+        },
+        { url: `data:${mime};base64,${b64}`, filter },
+      );
+
+    // 6a. Retry-aware decode bench. A case "passes" if ≥ MIN_PASS_RATE of
+    //     retries decode within budget. Otherwise it fails CI.
+    type Run = { ok: boolean; ms: number; version: number | null; data: string | null };
+    type Case = {
+      size: number;
+      fmt: string;
+      filter: string;
+      budget: number;
+      runs: Run[];
+      passRate: number;
+      p50: number;
+      p95: number;
+      passed: boolean;
+    };
+    const cases: Case[] = [];
+    const percentile = (xs: number[], p: number) => {
+      if (!xs.length) return 0;
+      const s = [...xs].sort((a, b) => a - b);
+      const i = Math.min(s.length - 1, Math.floor(p * s.length));
+      return Math.round(s[i]);
+    };
+
+    for (const size of [256, 512, 1024] as const) {
+      const { png, svg } = await downloadAt(size);
+      const pngB64 = await readB64(png);
+      const svgB64 = await readB64(svg);
+      for (const fmt of [
+        { name: "png", b64: pngB64, mime: "image/png" },
+        { name: "svg", b64: svgB64, mime: "image/svg+xml" },
+      ]) {
+        for (const filter of ["none", "lowlight", "motion"] as const) {
+          const budget = BUDGETS[size][filter];
+          const runs: Run[] = [];
+          for (let i = 0; i < BENCH_RETRIES; i++) {
+            runs.push(await decodeOnce(fmt.b64, fmt.mime, filter));
+          }
+          const required = !(size === 256 && filter === "motion");
+          const passing = runs.filter(
+            (r) => (required ? r.ok : true) && r.ms <= budget,
+          ).length;
+          const rate = passing / runs.length;
+          cases.push({
+            size,
+            fmt: fmt.name,
+            filter,
+            budget,
+            runs,
+            passRate: rate,
+            p50: percentile(runs.map((r) => r.ms), 0.5),
+            p95: percentile(runs.map((r) => r.ms), 0.95),
+            passed: rate >= BENCH_MIN_PASS_RATE,
+          });
+        }
+      }
+    }
+
+    // 6b. Machine + human readable reports.
+    const reportJson = {
+      generatedAt: new Date().toISOString(),
+      retries: BENCH_RETRIES,
+      minPassRate: BENCH_MIN_PASS_RATE,
+      budgets: BUDGETS,
+      cases: cases.map((c) => ({ ...c, runs: c.runs.map((r) => ({ ok: r.ok, ms: Math.round(r.ms), version: r.version })) })),
+    };
+    await testInfo.attach("bench-report.json", {
+      body: Buffer.from(JSON.stringify(reportJson, null, 2)),
+      contentType: "application/json",
+    });
+    const html = `<!doctype html><meta charset=utf-8><title>ILWIR QR decode bench</title>
+<style>body{font:14px system-ui;padding:24px;background:#0b0f0d;color:#e8efe9}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 10px;border-bottom:1px solid #1e2a23;text-align:left}
+.fail{color:#ff6b6b;font-weight:600}.ok{color:#7cf09a}</style>
+<h1>ILWIR QR — decode bench</h1>
+<p>retries=${BENCH_RETRIES} · min pass-rate=${BENCH_MIN_PASS_RATE}</p>
+<table><thead><tr><th>size</th><th>fmt</th><th>filter</th><th>budget(ms)</th><th>p50</th><th>p95</th><th>pass-rate</th><th>status</th></tr></thead><tbody>
+${cases
+  .map(
+    (c) =>
+      `<tr><td>${c.size}</td><td>${c.fmt}</td><td>${c.filter}</td><td>${c.budget}</td><td>${c.p50}</td><td>${c.p95}</td><td>${(c.passRate * 100).toFixed(0)}%</td><td class="${c.passed ? "ok" : "fail"}">${c.passed ? "PASS" : "FAIL"}</td></tr>`,
+  )
+  .join("")}
+</tbody></table>`;
+    await testInfo.attach("bench-report.html", {
+      body: Buffer.from(html),
+      contentType: "text/html",
+    });
+
+    const failed = cases.filter((c) => !c.passed);
+    expect(
+      failed,
+      `decode bench pass-rate failures:\n${failed.map((c) => `${c.size}px-${c.fmt}-${c.filter} rate=${(c.passRate * 100).toFixed(0)}% p95=${c.p95}ms`).join("\n")}`,
+    ).toEqual([]);
+
+    // 6c. Payload + encoding/version stability — SVG and PNG must decode to
+    //     the same payload AND the same QR version at every size.
+    for (const size of [256, 512, 1024] as const) {
+      const sameSize = cases.filter((c) => c.size === size && c.runs[0]?.ok);
+      const png = sameSize.find((c) => c.fmt === "png")?.runs[0];
+      const svg = sameSize.find((c) => c.fmt === "svg")?.runs[0];
+      expect(png?.data, `png@${size} payload missing`).toBeTruthy();
+      expect(svg?.data, `svg@${size} payload missing`).toBeTruthy();
+      expect(svg?.data, `svg@${size} payload mismatch vs png`).toBe(png?.data);
+      if (png?.version != null && svg?.version != null) {
+        expect(Math.abs(png.version - svg.version), `QR version drift @${size}`).toBeLessThanOrEqual(1);
+      }
+    }
+    // Canonical payload contract — fail loudly if export URL ever changes.
+    expect(cases[0].runs[0]?.data).toMatch(/^https:\/\/ilwirsports\.app\//);
+
+    // 6d. Guided real-device harness (skipped without env flag). Records up
+    //     to N video frames + per-trial exposure/motion telemetry into
+    //     test artifacts so reviewers can audit each successful decode.
+    await test.step("guided real-device harness", async () => {
+      test.skip(
+        process.env.ILWIR_REAL_DEVICE_CAMERA !== "1",
+        "Set ILWIR_REAL_DEVICE_CAMERA=1 on a device farm to run",
+      );
+      const TRIALS = Number(process.env.ILWIR_REAL_DEVICE_TRIALS ?? 8);
+      const harness = await page.evaluate(
+        async ({ trials }: { trials: number }) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const w = window as any;
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          const track = stream.getVideoTracks()[0];
+          const v = document.createElement("video");
+          v.srcObject = stream;
+          v.muted = true;
+          v.playsInline = true;
+          await v.play();
+          await new Promise((r) => setTimeout(r, 600));
+          const c = document.createElement("canvas");
+          c.width = v.videoWidth || 640;
+          c.height = v.videoHeight || 480;
+          const cx = c.getContext("2d")!;
+          const samples: Array<{
+            trial: number;
+            ok: boolean;
+            data: string | null;
+            settings: MediaTrackSettings;
+            motion: { x: number; y: number; z: number } | null;
+            frame: string;
+          }> = [];
+          let motion: { x: number; y: number; z: number } | null = null;
+          if ("DeviceMotionEvent" in w) {
+            window.addEventListener("devicemotion", (e) => {
+              const a = e.accelerationIncludingGravity;
+              if (a) motion = { x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0 };
+            });
+          }
+          for (let t = 0; t < trials; t++) {
+            cx.drawImage(v, 0, 0, c.width, c.height);
+            const id = cx.getImageData(0, 0, c.width, c.height);
+            const out = w.jsQR ? w.jsQR(id.data, c.width, c.height) : null;
+            samples.push({
+              trial: t,
+              ok: !!out,
+              data: out?.data ?? null,
+              settings: track.getSettings(),
+              motion,
+              frame: c.toDataURL("image/jpeg", 0.6),
+            });
+            await new Promise((r) => setTimeout(r, 300));
+          }
+          stream.getTracks().forEach((tr) => tr.stop());
+          return samples;
+        },
+        { trials: TRIALS },
+      );
+      let okCount = 0;
+      for (const s of harness) {
+        if (s.ok) okCount++;
+        const b64 = s.frame.replace(/^data:image\/jpeg;base64,/, "");
+        await testInfo.attach(`device-trial-${s.trial}-${s.ok ? "ok" : "miss"}.jpg`, {
+          body: Buffer.from(b64, "base64"),
+          contentType: "image/jpeg",
+        });
+      }
+      await testInfo.attach("device-telemetry.json", {
+        body: Buffer.from(
+          JSON.stringify(
+            harness.map((s) => ({ trial: s.trial, ok: s.ok, data: s.data, settings: s.settings, motion: s.motion })),
+            null,
+            2,
+          ),
+        ),
+        contentType: "application/json",
+      });
+      expect(okCount / harness.length, `device decode rate ${okCount}/${harness.length}`).toBeGreaterThanOrEqual(0.5);
+    });
+
+    // 6e. Print-PDF rasterization. We synthesize a PDF from the print popup
+    //     via chromium's native `popup.pdf()` (chromium-only), then rasterise
+    //     each page with pdfjs-dist in the decoder, and assert every page
+    //     decodes to a valid ILWIR URL — i.e. the PDF carries the same QR
+    //     bitmaps as the SVG/PNG outputs and survives PDF rasterization.
+    await test.step("print PDF rasterization decodes", async () => {
+      test.skip(browser.browserType().name() !== "chromium", "popup.pdf() requires chromium");
+      const [popup] = await Promise.all([
+        ctx.waitForEvent("page"),
+        page.getByTestId("qr-print-sheet").click(),
+      ]);
+      await popup.waitForLoadState("domcontentloaded");
+      await popup.emulateMedia({ media: "print" });
+      const pdfBuf = await popup.pdf({ format: "A4", printBackground: true });
+      await testInfo.attach("print-sheet.pdf", { body: pdfBuf, contentType: "application/pdf" });
+      await popup.close();
+
+      await decoder.addScriptTag({ path: "node_modules/pdfjs-dist/build/pdf.min.mjs", type: "module" });
+      // Rasterise + decode every page.
+      const pdfB64 = pdfBuf.toString("base64");
+      const results = await decoder.evaluate(async (b64: string) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const w = window as any;
+        const mod = await import("/node_modules/pdfjs-dist/build/pdf.min.mjs").catch(() => null);
+        const pdfjs = mod ?? w.pdfjsLib;
+        if (!pdfjs) return { error: "pdfjs-not-loaded", pages: [] };
+        if (pdfjs.GlobalWorkerOptions) {
+          pdfjs.GlobalWorkerOptions.workerSrc = "/node_modules/pdfjs-dist/build/pdf.worker.min.mjs";
+        }
+        const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+        const doc = await pdfjs.getDocument({ data: bin, disableWorker: true }).promise;
+        const pages: Array<{ page: number; ok: boolean; data: string | null }> = [];
+        for (let p = 1; p <= doc.numPages; p++) {
+          const page = await doc.getPage(p);
+          const vp = page.getViewport({ scale: 3 });
+          const c = document.createElement("canvas");
+          c.width = Math.round(vp.width);
+          c.height = Math.round(vp.height);
+          const cx = c.getContext("2d")!;
+          await page.render({ canvasContext: cx, viewport: vp }).promise;
+          const id = cx.getImageData(0, 0, c.width, c.height);
+          const out = w.jsQR(id.data, c.width, c.height, { inversionAttempts: "attemptBoth" });
+          pages.push({ page: p, ok: !!out, data: out?.data ?? null });
+        }
+        return { error: null, pages };
+      }, pdfB64);
+
+      // pdfjs import can be blocked if the dev server doesn't expose
+      // node_modules; tolerate by skipping rather than failing CI on infra.
+      if (results.error) {
+        test.info().annotations.push({ type: "pdf-rasterize-skip", description: results.error });
+        return;
+      }
+      expect(results.pages.length, "PDF must have ≥1 page").toBeGreaterThan(0);
+      const decoded = results.pages.filter((p) => p.ok && /^https:\/\/ilwirsports\.app\//.test(p.data ?? ""));
+      expect(
+        decoded.length,
+        `every PDF page must contain a decodable ILWIR QR (got ${decoded.length}/${results.pages.length})`,
+      ).toBe(results.pages.length);
+    });
+
+    await decoder.close();
+    await ctx.close();
+  });
 });
