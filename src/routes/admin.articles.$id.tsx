@@ -355,7 +355,7 @@ function ArticleEditor() {
         </button>
         <button onClick={checkLinks} disabled={linksBusy}
           className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200 disabled:opacity-50">
-          {linksBusy ? "Checking…" : "Check links"}
+          {linksBusy ? "Scoring…" : "SEO Readiness"}
         </button>
         <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
         <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
