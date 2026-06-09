@@ -142,12 +142,12 @@ async function buildReadinessReport(p: ReadinessInput) {
     fixHint: "Editor → Country dropdown",
   });
 
-  // Country ↔ Sport active edge
+  // Country ↔ Sport active edge (top_sports array on country_sports row)
   let countrySportActive = false;
-  if (sportId && p.country_code) {
+  if (p.sport_slug && p.country_code) {
     const { data: cs } = await supabaseAdmin
-      .from("country_sports").select("id").eq("sport_id", sportId).eq("country_code", p.country_code).maybeSingle();
-    countrySportActive = !!cs;
+      .from("country_sports").select("top_sports").eq("country", p.country_code).maybeSingle();
+    countrySportActive = Array.isArray(cs?.top_sports) && cs!.top_sports.includes(p.sport_slug);
   }
   checks.push({
     key: "country_sport", label: "Sport active in country", category: "graph", weight: 4,
