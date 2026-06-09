@@ -46,7 +46,7 @@ export const Route = createFileRoute("/country/$code")({
 });
 
 function CountryHub() {
-  const d = Route.useLoaderData() as NonNullable<Awaited<ReturnType<typeof getCountryHub>>>;
+  const d = Route.useLoaderData() as any;
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Countries</nav>
