@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
@@ -61,6 +62,7 @@ function ArticlesList() {
 
   return (
     <div className="p-6 text-foreground">
+      <SeoTabsQuickLinks current="/admin/articles" />
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold">SEO Articles</h1>

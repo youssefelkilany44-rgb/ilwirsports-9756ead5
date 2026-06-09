@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { exportSeoHistoryCsv } from "@/lib/seo-audit.functions";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 export const Route = createFileRoute("/admin/seo-audit")({
   head: () => ({
@@ -105,6 +106,7 @@ function SeoAuditDashboard() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
+      <SeoTabsQuickLinks current="/admin/seo-audit" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">SEO Audit Trend</h1>

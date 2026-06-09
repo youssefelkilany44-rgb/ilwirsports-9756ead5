@@ -17,6 +17,7 @@ import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
 import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 interface GscRow {
   page: string;
@@ -290,6 +291,7 @@ function SeoInsightsPage() {
 
   return (
     <div className="space-y-6 p-6">
+      <SeoTabsQuickLinks current="/admin/seo-insights" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>

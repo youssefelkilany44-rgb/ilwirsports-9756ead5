@@ -10,6 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { suggestFix } from "@/lib/seo-jsonld-fixes";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 type Finding = { type: string; missing: string[]; detail?: string };
 type Row = {
@@ -51,6 +52,7 @@ function SeoScanPage() {
   return (
     <main className="min-h-dvh bg-background px-6 py-10 text-pearl">
       <div className="mx-auto max-w-5xl">
+        <SeoTabsQuickLinks current="/admin/seo-scan" />
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
