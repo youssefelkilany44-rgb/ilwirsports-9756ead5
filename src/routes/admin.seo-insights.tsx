@@ -291,6 +291,7 @@ function SeoInsightsPage() {
 
   return (
     <div className="space-y-6 p-6">
+      <SeoTabsQuickLinks current="/admin/seo-insights" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>
