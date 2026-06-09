@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { exportSeoHistoryCsv } from "@/lib/seo-audit.functions";
 
 export const Route = createFileRoute("/admin/seo-audit")({
   head: () => ({
@@ -26,34 +28,19 @@ interface Point {
   commit?: string | null;
 }
 
-function toCsv(rows: Point[]): string {
-  const cols: (keyof Point)[] = [
-    "ts", "errors", "warnings", "thin", "structuredDataMisses",
-    "canonicalFailures", "robotsFailures", "pages", "sitemapUrls",
-    "runId", "commit", "runUrl",
-  ];
-  const header = cols.join(",");
-  const body = rows
-    .map((r) => cols.map((c) => JSON.stringify(r[c] ?? "")).join(","))
-    .join("\n");
-  return `${header}\n${body}\n`;
-}
-
-function downloadCsv(rows: Point[]) {
-  const blob = new Blob([toCsv(rows)], { type: "text/csv" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `seo-audit-history-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
+type FailureFilter = "all" | "thin" | "canonical" | "structured";
+type StatusFilter = "all" | "pass" | "fail";
+type SortKey = "ts" | "errors" | "thin" | "canonicalFailures" | "structuredDataMisses";
 
 function SeoAuditDashboard() {
   const [history, setHistory] = useState<Point[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<FailureFilter>("all");
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [sortKey, setSortKey] = useState<SortKey>("ts");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [exporting, setExporting] = useState(false);
+  const exportCsv = useServerFn(exportSeoHistoryCsv);
 
   useEffect(() => {
     fetch("/seo-audit-history.json", { cache: "no-store" })
@@ -67,6 +54,46 @@ function SeoAuditDashboard() {
   const delta = (k: keyof Point) =>
     latest && prev ? Number(latest[k] ?? 0) - Number(prev[k] ?? 0) : 0;
 
+  const visible = useMemo(() => {
+    const matchesFailure = (p: Point) =>
+      failure === "all" ||
+      (failure === "thin" && (p.thin ?? 0) > 0) ||
+      (failure === "canonical" && (p.canonicalFailures ?? 0) > 0) ||
+      (failure === "structured" && (p.structuredDataMisses ?? 0) > 0);
+    const matchesStatus = (p: Point) =>
+      status === "all" ||
+      (status === "pass" && (p.errors ?? 0) === 0) ||
+      (status === "fail" && (p.errors ?? 0) > 0);
+    const rows = history.filter((p) => matchesFailure(p) && matchesStatus(p));
+    rows.sort((a, b) => {
+      const av = sortKey === "ts" ? new Date(a.ts).getTime() : Number(a[sortKey] ?? 0);
+      const bv = sortKey === "ts" ? new Date(b.ts).getTime() : Number(b[sortKey] ?? 0);
+      return sortDir === "asc" ? av - bv : bv - av;
+    });
+    return rows;
+  }, [history, failure, status, sortKey, sortDir]);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const { csv, filename } = await exportCsv();
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(`Export failed: ${String(e)}`);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -79,11 +106,11 @@ function SeoAuditDashboard() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
-            onClick={() => downloadCsv(history)}
-            disabled={!history.length}
+            onClick={handleExport}
+            disabled={!history.length || exporting}
             className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent disabled:opacity-50"
           >
-            Export CSV
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
           <a
             href="/seo-audit-report.html"
@@ -148,7 +175,59 @@ function SeoAuditDashboard() {
           </section>
 
           <section className="rounded-lg border bg-card">
-            <h2 className="border-b px-4 py-3 text-sm font-semibold">Recent runs</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+              <h2 className="text-sm font-semibold">Recent runs</h2>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="flex items-center gap-1">
+                  Failure
+                  <select
+                    value={failure}
+                    onChange={(e) => setFailure(e.target.value as FailureFilter)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="all">All</option>
+                    <option value="thin">Thin pages</option>
+                    <option value="canonical">Canonical</option>
+                    <option value="structured">Structured data</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">
+                  Status
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="all">All</option>
+                    <option value="pass">Pass</option>
+                    <option value="fail">Fail</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">
+                  Sort
+                  <select
+                    value={sortKey}
+                    onChange={(e) => setSortKey(e.target.value as SortKey)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="ts">Date</option>
+                    <option value="errors">Errors</option>
+                    <option value="thin">Thin</option>
+                    <option value="canonicalFailures">Canonical ✗</option>
+                    <option value="structuredDataMisses">Structured data ✗</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                  className="rounded border bg-background px-2 py-1"
+                  aria-label="Toggle sort direction"
+                >
+                  {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
+                </button>
+                <span className="text-muted-foreground">{visible.length} run(s)</span>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
@@ -165,7 +244,7 @@ function SeoAuditDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...history].reverse().slice(0, 30).map((p) => (
+                  {visible.slice(0, 60).map((p) => (
                     <tr key={p.ts} className="border-t">
                       <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
                       <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
