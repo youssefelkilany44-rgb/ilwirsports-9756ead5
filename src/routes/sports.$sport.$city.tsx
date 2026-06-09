@@ -112,6 +112,8 @@ function SportCityHub() {
           </ul>
         </section>
       )}
+
+      <DiscoveryRails rails={d.rails} />
     </div>
   );
 }
