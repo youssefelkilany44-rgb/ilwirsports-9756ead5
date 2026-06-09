@@ -12,11 +12,24 @@ import { Shield } from "lucide-react";
 
 export const Route = createFileRoute("/admin/login")({
   head: () => ({ meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    redirect: typeof search.redirect === "string" && search.redirect.startsWith("/admin/")
+      ? search.redirect
+      : undefined,
+  }),
   component: AdminLoginPage,
 });
 
+function safeRedirectTarget(value?: string): string {
+  return value && value.startsWith("/admin/") && !value.startsWith("/admin/login")
+    ? value
+    : "/admin";
+}
+
 function AdminLoginPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const redirectTo = safeRedirectTarget(search.redirect);
   const checkStaff = useServerFn(getStaffRole);
   const recordAttempt = useServerFn(recordAdminLoginAttempt);
   const [email, setEmail] = useState("");
@@ -34,9 +47,9 @@ function AdminLoginPage() {
         throw new Error("Access denied");
       }
       await recordAttempt({
-        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
       }).catch(() => {});
-      navigate({ to: "/admin" as any });
+      navigate({ to: redirectTo as any });
     } catch (e: any) {
       await recordAttempt({
         data: { outcome: "role_check_failed", method, isStaff: false, roles: [] },
@@ -63,7 +76,7 @@ function AdminLoginPage() {
     try {
       await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/admin/login?return=1` },
+        options: { redirectTo: `${window.location.origin}/admin/login?return=1${search.redirect ? `&redirect=${encodeURIComponent(search.redirect)}` : ""}` },
       });
     } catch (e: any) {
       toast.error(e.message ?? "Google sign-in failed");
@@ -83,9 +96,9 @@ function AdminLoginPage() {
         if (cancelled) return;
         if (res?.isStaff) {
           await recordAttempt({
-            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
           }).catch(() => {});
-          navigate({ to: "/admin" as any });
+          navigate({ to: redirectTo as any });
         } else {
           await recordAttempt({
             data: { outcome: "access_denied", method: "google", isStaff: false, roles: res.roles ?? [] },
