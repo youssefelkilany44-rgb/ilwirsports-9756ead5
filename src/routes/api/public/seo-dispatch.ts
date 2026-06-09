@@ -1,15 +1,16 @@
 /**
- * POST /api/public/seo-dispatch
- *   Triggers the SEO Tests workflow via GitHub `workflow_dispatch`.
+ * POST /api/public/seo-dispatch — fires GitHub `workflow_dispatch`.
+ * GET  /api/public/seo-dispatch — diagnostics + CSRF token issuance.
  *
- * GET  /api/public/seo-dispatch
- *   Returns a diagnostics JSON used by the admin "SEO Dispatch" page —
- *   tells you which env vars are wired, whether the repo + workflow are
- *   reachable, and whether `workflow_dispatch` is declared on the ref.
- *
- * Env (compat): `GITHUB_REPO` is accepted as a synonym for the canonical
- * `GITHUB_REPOSITORY`. `SEO_DISPATCH_KEY` is a custom shared secret (≥16
- * chars). All three are read inside the handler so they bind at call time.
+ * Hardening (Phase-5):
+ *   - GET issues a `seo_csrf` cookie + echoes the token in JSON. The UI
+ *     forwards it on POST via `x-csrf-token`. Strict SameSite blocks
+ *     cross-site form-POSTs.
+ *   - `SEO_DISPATCH_KEY` compared with a constant-time string compare.
+ *   - Per-IP+session sliding-window throttle (5 / 60s).
+ *   - Failure responses include the full request/response metadata
+ *     (method, url, status, GitHub headers, rate-limit fields) for
+ *     fast 404 / permission troubleshooting.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { parse as parseYaml } from "yaml";
@@ -18,6 +19,15 @@ import {
   resolveRepo,
   validateDispatchKey,
   withRetry,
+  timingSafeEqualStr,
+  newCsrfToken,
+  csrfCookie,
+  verifyCsrf,
+  rateLimit,
+  callerKey,
+  readCookie,
+  DISPATCH_LIMIT,
+  DISPATCH_WINDOW_MS,
 } from "@/lib/seo-dispatch";
 
 const Body = z.object({
@@ -28,12 +38,22 @@ const Body = z.object({
 
 const GH = "https://api.github.com";
 
-function diag(res: Response, extra: Record<string, unknown> = {}) {
+/** Extract rate-limit + scope metadata from a GitHub response. */
+function ghMeta(res: Response, req: { method: string; url: string }, extra: Record<string, unknown> = {}) {
+  const h = res.headers;
   return {
-    status: res.status,
-    tokenScopes: res.headers.get("x-oauth-scopes") ?? "(none / fine-grained PAT)",
-    acceptedScopes: res.headers.get("x-accepted-oauth-scopes") ?? null,
-    rateRemaining: res.headers.get("x-ratelimit-remaining"),
+    request: { method: req.method, url: req.url },
+    response: {
+      status: res.status,
+      statusText: res.statusText,
+      tokenScopes: h.get("x-oauth-scopes") ?? "(none / fine-grained PAT)",
+      acceptedScopes: h.get("x-accepted-oauth-scopes") ?? null,
+      rateLimit: h.get("x-ratelimit-limit"),
+      rateRemaining: h.get("x-ratelimit-remaining"),
+      rateReset: h.get("x-ratelimit-reset"),
+      rateUsed: h.get("x-ratelimit-used"),
+      githubRequestId: h.get("x-github-request-id"),
+    },
     ...extra,
   };
 }
@@ -46,16 +66,35 @@ function readDispatchCfg(doc: any) {
   return null;
 }
 
+/** Normalize the declared inputs into the UI-editor schema. */
+function describeInputs(schema: Record<string, any>) {
+  return Object.entries(schema).map(([name, spec]) => ({
+    name,
+    type: (spec?.type as string) ?? "string",
+    required: !!spec?.required,
+    description: (spec?.description as string) ?? null,
+    default: spec?.default ?? null,
+    options: Array.isArray(spec?.options) ? spec.options : null,
+  }));
+}
+
 export const Route = createFileRoute("/api/public/seo-dispatch")({
   server: {
     handlers: {
-      // ---------------- GET (diagnostics) ----------------
+      // ---------------- GET (diagnostics + CSRF) ----------------
       GET: async ({ request }) => {
         const repo = resolveRepo();
         const token = process.env.GITHUB_TOKEN;
         const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
-        const ref = new URL(request.url).searchParams.get("ref") || "main";
-        const workflow = new URL(request.url).searchParams.get("workflow") || "seo.yml";
+        const url = new URL(request.url);
+        const ref = url.searchParams.get("ref") || "main";
+        const workflow = url.searchParams.get("workflow") || "seo.yml";
+
+        // Reuse existing CSRF cookie if present so repeat refreshes don't
+        // invalidate the open tab; otherwise mint a new one.
+        const existing = readCookie(request.headers.get("cookie"), "seo_csrf");
+        const csrfToken = existing ?? newCsrfToken();
+        const setCookie = existing ? null : csrfCookie(csrfToken);
 
         const env = {
           githubToken: !!token,
@@ -69,8 +108,14 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           seoDispatchKeyReason: keyCheck.ok ? null : keyCheck.reason,
         };
 
+        const respond = (body: any, status = 200) => {
+          const headers = new Headers({ "Content-Type": "application/json" });
+          if (setCookie) headers.set("Set-Cookie", setCookie);
+          return new Response(JSON.stringify(body), { status, headers });
+        };
+
         if (!repo || !token) {
-          return Response.json({ ok: false, env, error: "missing GITHUB_TOKEN or repo env" }, { status: 200 });
+          return respond({ ok: false, env, csrfToken, error: "missing GITHUB_TOKEN or repo env" });
         }
 
         const headers = {
@@ -79,14 +124,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           "X-GitHub-Api-Version": "2022-11-28",
           "User-Agent": "ilwir-seo-dispatcher",
         };
-        const fileRes = await fetch(
-          `${GH}/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`,
-          { headers },
-        );
-        const ghDiag = diag(fileRes);
+        const fileUrl = `${GH}/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`;
+        const fileRes = await fetch(fileUrl, { headers });
+        const meta = ghMeta(fileRes, { method: "GET", url: fileUrl });
         let workflowOk = false;
         let dispatchOk = false;
-        let allowedInputs: string[] = [];
+        let inputSchema: ReturnType<typeof describeInputs> = [];
         if (fileRes.ok) {
           workflowOk = true;
           const f = await fileRes.json();
@@ -94,10 +137,10 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           const cfg = readDispatchCfg(doc);
           if (cfg !== null) {
             dispatchOk = true;
-            allowedInputs = Object.keys(cfg?.inputs ?? {});
+            inputSchema = describeInputs(cfg?.inputs ?? {});
           }
         }
-        return Response.json({
+        return respond({
           ok: env.githubToken && env.githubRepository && env.seoDispatchKey && workflowOk && dispatchOk,
           env,
           repo,
@@ -105,13 +148,37 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           workflow,
           workflowOk,
           dispatchOk,
-          allowedInputs,
-          github: ghDiag,
+          allowedInputs: inputSchema.map((i) => i.name),
+          inputSchema,
+          csrfToken,
+          throttle: { limit: DISPATCH_LIMIT, windowMs: DISPATCH_WINDOW_MS },
+          github: meta,
         });
       },
 
       // ---------------- POST (dispatch) ----------------
       POST: async ({ request }) => {
+        // 0. Throttle BEFORE auth so brute-forcing the key is also limited.
+        const rl = rateLimit(callerKey(request));
+        if (!rl.ok) {
+          return Response.json(
+            {
+              ok: false,
+              stage: "throttle",
+              error: `rate limit: ${DISPATCH_LIMIT} requests / ${DISPATCH_WINDOW_MS / 1000}s`,
+              retryAfterMs: rl.retryAfterMs,
+            },
+            { status: 429, headers: { "Retry-After": String(Math.ceil(rl.retryAfterMs / 1000)) } },
+          );
+        }
+
+        // 1. CSRF — required so a 3rd-party site can't trigger a dispatch
+        //    even if it somehow learned the key.
+        const csrf = verifyCsrf(request);
+        if (!csrf.ok) {
+          return Response.json({ ok: false, stage: "csrf", error: csrf.reason }, { status: 403 });
+        }
+
         const repo = resolveRepo();
         const token = process.env.GITHUB_TOKEN;
         const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
@@ -119,6 +186,7 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           return Response.json(
             {
               ok: false,
+              stage: "config",
               error: "server not configured",
               missing: {
                 GITHUB_TOKEN: !token,
@@ -129,13 +197,18 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
             { status: 500 },
           );
         }
-        if (request.headers.get("x-seo-dispatch-key") !== process.env.SEO_DISPATCH_KEY) {
+
+        // 2. Constant-time key compare.
+        const provided = request.headers.get("x-seo-dispatch-key") ?? "";
+        if (!timingSafeEqualStr(provided, process.env.SEO_DISPATCH_KEY!)) {
           return new Response("Unauthorized", { status: 401 });
         }
+
+        // 3. Body validation.
         const parsed = Body.safeParse(await request.json().catch(() => ({})));
         if (!parsed.success) {
           return Response.json(
-            { ok: false, error: "invalid body", issues: parsed.error.issues },
+            { ok: false, stage: "body", error: "invalid body", issues: parsed.error.issues },
             { status: 400 },
           );
         }
@@ -147,18 +220,16 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           "User-Agent": "ilwir-seo-dispatcher",
         };
 
-        // 1. Preflight — load workflow YAML, confirm workflow_dispatch + validate inputs.
-        const pre = await fetch(
-          `${GH}/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`,
-          { headers },
-        );
+        // 4. Preflight — load workflow YAML, confirm workflow_dispatch + validate inputs.
+        const preUrl = `${GH}/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`;
+        const pre = await fetch(preUrl, { headers });
         if (!pre.ok) {
           return Response.json(
             {
               ok: false,
               stage: "preflight",
-              error: `cannot read workflow file`,
-              diagnostic: { repo, workflow, ref, ...diag(pre, { body: await pre.text() }) },
+              error: "cannot read workflow file",
+              diagnostic: { repo, workflow, ref, ...ghMeta(pre, { method: "GET", url: preUrl }, { body: await pre.text() }) },
             },
             { status: 502 },
           );
@@ -172,21 +243,34 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
             { status: 400 },
           );
         }
-        const schemaInputs: Record<string, { required?: boolean; type?: string }> = dispatchCfg?.inputs ?? {};
+        const schemaInputs: Record<string, { required?: boolean; type?: string; options?: string[] }> = dispatchCfg?.inputs ?? {};
         const unknown = Object.keys(inputs).filter((k) => !(k in schemaInputs));
         const missing = Object.entries(schemaInputs)
-          .filter(([k, v]) => v?.required && !(k in inputs))
+          .filter(([k, v]) => v?.required && !inputs[k]?.length)
           .map(([k]) => k);
-        if (unknown.length || missing.length) {
+        const choiceViolations = Object.entries(inputs)
+          .filter(([k, v]) => Array.isArray(schemaInputs[k]?.options) && !schemaInputs[k]!.options!.includes(v))
+          .map(([k]) => k);
+        if (unknown.length || missing.length || choiceViolations.length) {
           return Response.json(
-            { ok: false, stage: "validate-inputs", error: "invalid inputs", unknown, missing, allowed: Object.keys(schemaInputs) },
+            {
+              ok: false,
+              stage: "validate-inputs",
+              error: "invalid inputs",
+              unknown,
+              missing,
+              choiceViolations,
+              allowed: Object.keys(schemaInputs),
+              inputSchema: describeInputs(schemaInputs),
+            },
             { status: 400 },
           );
         }
 
-        // 2. Dispatch with 4-attempt 500ms→4s backoff on 429/5xx.
+        // 5. Dispatch with 4-attempt 500ms→4s backoff on 429/5xx.
+        const dispatchUrl = `${GH}/repos/${repo}/actions/workflows/${workflow}/dispatches`;
         const dispatched = await withRetry(async () => {
-          const res = await fetch(`${GH}/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+          const res = await fetch(dispatchUrl, {
             method: "POST",
             headers: { ...headers, "Content-Type": "application/json" },
             body: JSON.stringify({ ref, inputs }),
@@ -201,18 +285,16 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
               stage: "dispatch",
               error: `GitHub dispatch failed (${dispatched.res.status})`,
               attempts: dispatched.attempt,
-              diagnostic: { repo, workflow, ref, ...diag(dispatched.res, { body }) },
+              diagnostic: { repo, workflow, ref, ...ghMeta(dispatched.res, { method: "POST", url: dispatchUrl }, { body }) },
             },
             { status: 502 },
           );
         }
 
-        // 3. Resolve the freshly-created run.
+        // 6. Resolve the freshly-created run.
         await new Promise((r) => setTimeout(r, 1500));
-        const runsRes = await fetch(
-          `${GH}/repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&branch=${encodeURIComponent(ref)}&per_page=1`,
-          { headers },
-        );
+        const runsUrl = `${GH}/repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&branch=${encodeURIComponent(ref)}&per_page=1`;
+        const runsRes = await fetch(runsUrl, { headers });
         const runs = runsRes.ok ? await runsRes.json() : { workflow_runs: [] };
         const run = runs?.workflow_runs?.[0];
         return Response.json({
@@ -225,6 +307,8 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           runId: run?.id ?? null,
           runName: run?.name ?? workflow,
           status: run?.status ?? "queued",
+          throttle: { remaining: rl.remaining, limit: DISPATCH_LIMIT, windowMs: DISPATCH_WINDOW_MS },
+          github: ghMeta(runsRes, { method: "GET", url: runsUrl }),
         });
       },
     },

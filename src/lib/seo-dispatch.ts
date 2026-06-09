@@ -45,3 +45,90 @@ export async function withRetry<T extends { res: Response }>(
   }
   return { ...last, attempt: attempts };
 }
+
+// ---------------------------------------------------------------------------
+// CSRF + rate-limit primitives (Phase-5 dispatch hardening)
+// ---------------------------------------------------------------------------
+
+/** Timing-safe string compare to avoid leaking the dispatch key via timing. */
+export function timingSafeEqualStr(a: string, b: string): boolean {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Read a cookie value from a Cookie header. */
+export function readCookie(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(/;\s*/)) {
+    const eq = part.indexOf("=");
+    if (eq < 0) continue;
+    if (part.slice(0, eq) === name) return decodeURIComponent(part.slice(eq + 1));
+  }
+  return null;
+}
+
+/** 32-byte URL-safe token from the platform RNG (Web Crypto, available in Workers). */
+export function newCsrfToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Build the cookie string for the CSRF token. Strict SameSite blocks
+ *  cross-site form-POSTs; HttpOnly is intentionally NOT set so the admin UI
+ *  can read it and echo via `x-csrf-token`. */
+export function csrfCookie(token: string, maxAgeSec = 3600): string {
+  return `seo_csrf=${token}; Path=/; Max-Age=${maxAgeSec}; SameSite=Strict; Secure`;
+}
+
+/** Verify that the request carries a matching CSRF cookie + header pair. */
+export function verifyCsrf(request: Request): { ok: true } | { ok: false; reason: string } {
+  const cookie = readCookie(request.headers.get("cookie"), "seo_csrf");
+  const header = request.headers.get("x-csrf-token");
+  if (!cookie) return { ok: false, reason: "missing seo_csrf cookie — GET /api/public/seo-dispatch first" };
+  if (!header) return { ok: false, reason: "missing x-csrf-token header" };
+  if (!timingSafeEqualStr(cookie, header)) return { ok: false, reason: "csrf token mismatch" };
+  return { ok: true };
+}
+
+/** Per-process sliding-window limiter, keyed by ip+session.
+ *  Cloudflare Workers reuse isolates for short periods, so this throttles
+ *  bursts effectively without needing external state. Legit single-tester
+ *  flows (≤ DISPATCH_LIMIT calls per window) are unaffected. */
+const dispatchHits = new Map<string, number[]>();
+export const DISPATCH_LIMIT = 5;
+export const DISPATCH_WINDOW_MS = 60_000;
+
+export function rateLimit(
+  key: string,
+  { limit = DISPATCH_LIMIT, windowMs = DISPATCH_WINDOW_MS, now = Date.now() } = {},
+): { ok: boolean; remaining: number; retryAfterMs: number } {
+  const hits = (dispatchHits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (hits.length >= limit) {
+    const retryAfterMs = windowMs - (now - hits[0]);
+    dispatchHits.set(key, hits);
+    return { ok: false, remaining: 0, retryAfterMs };
+  }
+  hits.push(now);
+  dispatchHits.set(key, hits);
+  return { ok: true, remaining: limit - hits.length, retryAfterMs: 0 };
+}
+
+/** Best-effort caller identity for the limiter. */
+export function callerKey(request: Request): string {
+  const ip =
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+  const session = readCookie(request.headers.get("cookie"), "seo_csrf") ?? "anon";
+  return `${ip}|${session.slice(0, 16)}`;
+}
+
+/** Test-only: reset the in-memory hit map. */
+export function __resetRateLimit() {
+  dispatchHits.clear();
+}
