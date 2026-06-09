@@ -3,6 +3,7 @@
  * flow for SEO articles surfaced at /blog/$slug.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader, setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -36,6 +37,37 @@ const ArticleInput = z.object({
   meta_description: z.string().max(320).optional().nullable(),
   faq: z.array(FaqItem).max(20).default([]),
 });
+
+const CreateFirstArticleInput = z.object({
+  source: z.literal("seo-articles-empty-state"),
+  clientAttemptId: z.string().uuid(),
+  requestedFrom: z.string().max(255),
+  retryOfAttemptId: z.string().uuid().nullable().optional(),
+});
+
+function serializeError(error: unknown) {
+  const e = error as any;
+  return {
+    code: e?.code ?? e?.name ?? "UNKNOWN_ERROR",
+    message: e?.message ?? String(error),
+    stack: typeof e?.stack === "string" ? e.stack.slice(0, 2000) : null,
+    traceId: e?.traceId ?? e?.details ?? e?.hint ?? null,
+  };
+}
+
+function firstArticlePayload(attemptId: string) {
+  const suffix = attemptId.slice(0, 8);
+  return {
+    slug: `draft-sport-city-hub-${suffix}`,
+    title: "Draft Sport City Hub",
+    excerpt: "Starter draft created from the SEO Articles onboarding flow.",
+    body_md: "",
+    status: "draft" as const,
+    featured: false,
+    faq: [],
+    author_name: "ILWIR Editorial",
+  };
+}
 
 export const listArticles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
