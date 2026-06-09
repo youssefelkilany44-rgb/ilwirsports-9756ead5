@@ -301,7 +301,7 @@ function ReadinessPanel() {
               {rows.map((r: any) => {
                 const open = openSport === r.sport_slug;
                 return (
-                  <>
+                  <Fragment key={r.sport_slug}>
                     <tr key={r.sport_slug} className="border-t">
                       <td className="p-2">
                         <button
