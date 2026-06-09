@@ -399,22 +399,70 @@ function SeoFindingsAdmin() {
         <DateInput label="To" value={fTo} onChange={setFTo} />
       </div>
 
+      <AdminTabDiagnostics
+        tabName="SEO Findings"
+        filters={{
+          category: fCategory,
+          severity: fSeverity,
+          status: fStatus,
+          evidence: fEvidence,
+          from: fFrom,
+          to: fTo,
+        }}
+        lastFetchedAt={updatedAt || null}
+        hasData={findings.length > 0}
+        visibleCount={visible.length}
+        totalCount={findings.length}
+        isFetching={loading || busy === "refresh"}
+        error={error}
+        onReload={() => void load()}
+      />
+
       {error && (
-        <div className="mb-3 rounded-lg border border-rose-700 bg-rose-900/30 px-4 py-2 text-sm text-rose-200">
+        <div className="mb-3 mt-3 rounded-lg border border-rose-700 bg-rose-900/30 px-4 py-2 text-sm text-rose-200">
           {error}
         </div>
       )}
       {notice && (
-        <div className="mb-3 rounded-lg border border-emerald-700 bg-emerald-900/30 px-4 py-2 text-sm text-emerald-200">
+        <div className="mb-3 mt-3 rounded-lg border border-emerald-700 bg-emerald-900/30 px-4 py-2 text-sm text-emerald-200">
           {notice}
         </div>
       )}
 
       {loading ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-mist">Loading…</div>
+        <div className="mt-4 rounded-xl border border-border bg-card p-8 text-center text-mist">Loading…</div>
+      ) : findings.length === 0 ? (
+        <AdminTabOnboarding
+          title="No SEO findings tracked yet"
+          description="Findings are produced by the CI SEO audit. Once a run completes, every failing check (missing meta, thin pages, broken canonical, etc.) appears here with severity, evidence and an approval workflow."
+          steps={[
+            { title: "Trigger CI audit", body: "Click Trigger CI audit (top right) to dispatch a workflow run. It usually finishes in 2–4 minutes." },
+            { title: "Wait for the run", body: "The CI pill shows queued → running → succeeded. The table auto-refreshes when the run completes." },
+            { title: "Triage findings", body: "Open Evidence to see the offending HTML, then Approve once a finding is fixed in code." },
+          ]}
+          actions={[
+            { label: "Trigger CI audit", onClick: () => void onTriggerAudit(), primary: true },
+            { label: "Refresh now", onClick: () => void onRefresh() },
+            { label: "Open SEO Insights", href: "/admin/seo-insights" },
+          ]}
+        />
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card p-8 text-center text-mist">
-          No findings match these filters.
+        <div className="mt-4 rounded-xl border border-border bg-card p-8 text-center text-sm text-mist">
+          No findings match these filters.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setFCategory("");
+              setFSeverity("");
+              setFStatus("");
+              setFEvidence("");
+              setFFrom("");
+              setFTo("");
+            }}
+            className="ml-1 text-sky-300 underline hover:text-sky-200"
+          >
+            Clear all filters ({findings.length} total)
+          </button>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
