@@ -412,6 +412,22 @@ function ArticleEditor() {
             <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">close</button>
           </div>
 
+          {linkReport.chain && linkReport.chain.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+              {linkReport.chain.map((n, i) => (
+                <span key={n.key} className="flex items-center gap-1.5">
+                  <span className={
+                    "rounded-md border px-2 py-1 " +
+                    (n.ok ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100" : "border-rose-500/40 bg-rose-500/10 text-rose-100")
+                  }>
+                    {n.ok ? "✓" : "✗"} {n.label}
+                  </span>
+                  {i < linkReport.chain!.length - 1 && <span className="text-muted-foreground">→</span>}
+                </span>
+              ))}
+            </div>
+          )}
+
           {(["graph", "links", "content", "authority"] as const).map((cat) => {
             const items = linkReport.checks.filter((c) => c.category === cat);
             if (items.length === 0) return null;
