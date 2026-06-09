@@ -17,6 +17,7 @@ import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
 import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 interface GscRow {
   page: string;
