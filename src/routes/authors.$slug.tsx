@@ -121,11 +121,11 @@ function AuthorPage() {
       <section className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-border bg-card/40 p-4">
           <h2 className="text-xs uppercase text-muted-foreground">Expertise</h2>
-          <ul className="mt-2 space-y-1 text-sm">{author.expertise.map((e) => <li key={e}>· {e}</li>)}</ul>
+          <ul className="mt-2 space-y-1 text-sm">{author.expertise.map((e: string) => <li key={e}>· {e}</li>)}</ul>
         </div>
         <div className="rounded-xl border border-border bg-card/40 p-4">
           <h2 className="text-xs uppercase text-muted-foreground">Sports covered</h2>
-          <ul className="mt-2 space-y-1 text-sm">{author.sports.map((s) => <li key={s}>· {s}</li>)}</ul>
+          <ul className="mt-2 space-y-1 text-sm">{author.sports.map((s: string) => <li key={s}>· {s}</li>)}</ul>
         </div>
       </section>
       <section className="mt-10">
