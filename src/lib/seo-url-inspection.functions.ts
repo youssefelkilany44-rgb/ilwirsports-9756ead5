@@ -24,7 +24,7 @@ export interface UrlInspectionResult {
 export const inspectUrl = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ url: z.string().url() }).parse(d))
   .handler(async ({ data }): Promise<UrlInspectionResult> => {
-    await requireAdminSession();
+    await requireAdminSession("seo-url-inspection");
     const lovableKey = process.env.LOVABLE_API_KEY;
     const gscKey = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
     if (!lovableKey || !gscKey) return { ok: false, status: "missing-secret", error: "Connect the Google Search Console connector." };
@@ -44,15 +44,16 @@ export const inspectUrl = createServerFn({ method: "POST" })
     );
     if (r.status === 429) return { ok: false, status: "rate-limited", error: "GSC rate limit (429)" };
     if (!r.ok) return { ok: false, status: "error", error: `HTTP ${r.status}: ${(await r.text()).slice(0, 200)}` };
-    const body = (await r.json()) as { inspectionResult?: Record<string, Record<string, unknown> | string> };
-    const res = body.inspectionResult ?? {};
+    const body = (await r.json()) as { inspectionResult?: Record<string, unknown> };
+    const res = (body.inspectionResult ?? {}) as Record<string, unknown>;
+    const asJson = (v: unknown) => (v == null ? undefined : (JSON.parse(JSON.stringify(v)) as JsonValue));
     return {
       ok: true,
       status: "ok",
-      inspectionUrl: typeof res.inspectionResultLink === "string" ? res.inspectionResultLink : undefined,
-      indexStatus: res.indexStatusResult as Record<string, unknown> | undefined,
-      mobileUsability: res.mobileUsabilityResult as Record<string, unknown> | undefined,
-      richResults: res.richResultsResult as Record<string, unknown> | undefined,
-      ampResult: res.ampResult as Record<string, unknown> | undefined,
+      inspectionUrl: typeof res.inspectionResultLink === "string" ? (res.inspectionResultLink as string) : undefined,
+      indexStatus: asJson(res.indexStatusResult),
+      mobileUsability: asJson(res.mobileUsabilityResult),
+      richResults: asJson(res.richResultsResult),
+      ampResult: asJson(res.ampResult),
     };
   });
