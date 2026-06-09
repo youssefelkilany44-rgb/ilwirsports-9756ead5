@@ -6,7 +6,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
 import {
-  buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdScript,
+  buildArticleGraph, jsonLdScript,
 } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
