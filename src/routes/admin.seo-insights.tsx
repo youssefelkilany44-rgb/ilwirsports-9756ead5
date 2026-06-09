@@ -16,7 +16,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
-import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
+import { AdminTabDiagnostics, AdminTabOnboarding, RestartTourButton, useTourGate } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 interface GscRow {
@@ -326,21 +326,19 @@ function SeoInsightsPage() {
         isFetching={isFetching}
         error={error}
         onReload={() => void refetch()}
+        requestParams={{ trendRange, endpoint: "getSeoInsights" }}
+        responseSummary={data ? {
+          totalSitemapUrls: data.totalSitemapUrls,
+          publicClubs: data.publicClubs,
+          upcomingPublicSessions: data.upcomingPublicSessions,
+          gscStatus: data.gsc?.status ?? null,
+          gscRows: data.gsc?.rows.length ?? 0,
+        } : null}
       />
 
-      {!isLoading && data && data.totalSitemapUrls === 0 && (data.gsc?.rows.length ?? 0) === 0 && (
-        <AdminTabOnboarding
-          title="SEO Insights is quiet — let's wake it up"
-          description="This tab summarises sitemap coverage, hub URLs and Google Search Console performance. It looks empty because there's nothing to count yet. Walk through these steps to get signal flowing."
-          steps={[
-            { title: "Publish at least one Sport × City hub", body: "Use SEO Articles → + New article to create your first hub. Each published article adds a URL to the sitemap." },
-            { title: "Connect Google Search Console", body: "Add the GSC connector so impressions, clicks, CTR and position can be pulled. Until then, GSC sections stay degraded but visible." },
-            { title: "Re-sync this tab", body: "Once a hub is live, click Re-sync now (top right) — the table fills with hub URLs and the first GSC numbers appear within 24h of indexing." },
-          ]}
-          actions={[
-            { label: "Create first article", href: "/admin/articles", primary: true },
-            { label: "Open SEO Findings", href: "/admin/seo-findings" },
-          ]}
+      {!isLoading && data && (
+        <InsightsOnboarding
+          itemCount={(data.totalSitemapUrls ?? 0) + (data.gsc?.rows.length ?? 0)}
         />
       )}
 
@@ -605,5 +603,31 @@ function UrlInspectionPanel() {
         </div>
       </div>
     </section>
+  );
+}
+
+function InsightsOnboarding({ itemCount }: { itemCount: number }) {
+  const tour = useTourGate(itemCount, 0);
+  return (
+    <>
+      <div className="mt-3 flex justify-end">
+        <RestartTourButton onRestart={tour.restart} />
+      </div>
+      {tour.shown && (
+        <AdminTabOnboarding
+          title="SEO Insights is quiet — let's wake it up"
+          description="This tab summarises sitemap coverage, hub URLs and Google Search Console performance. Walk through these steps to get signal flowing."
+          steps={[
+            { title: "Publish at least one Sport × City hub", body: "Use SEO Articles → + New article to create your first hub. Each published article adds a URL to the sitemap." },
+            { title: "Connect Google Search Console", body: "Add the GSC connector so impressions, clicks, CTR and position can be pulled." },
+            { title: "Re-sync this tab", body: "Once a hub is live, click Re-sync now — the table fills with hub URLs and the first GSC numbers appear within 24h of indexing." },
+          ]}
+          actions={[
+            { label: "Create first article", href: "/admin/articles", primary: true },
+            { label: "Open SEO Findings", href: "/admin/seo-findings" },
+          ]}
+        />
+      )}
+    </>
   );
 }

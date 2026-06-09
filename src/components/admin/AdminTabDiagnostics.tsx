@@ -25,6 +25,10 @@ export interface AdminTabDiagnosticsProps {
   error?: unknown;
   /** Re-trigger the loader / query. */
   onReload?: () => void;
+  /** Exact request params used to compute the result (URL query, body, etc.). */
+  requestParams?: Record<string, unknown>;
+  /** Short summary of the response payload (top-level keys + counts). */
+  responseSummary?: Record<string, unknown> | string | null;
 }
 
 function fmt(ts: Date | string | null | undefined): string {
@@ -45,6 +49,8 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
     isFetching,
     error,
     onReload,
+    requestParams,
+    responseSummary,
   } = props;
   const [open, setOpen] = useState(false);
 
@@ -99,6 +105,22 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
               </span>
             )}
           </div>
+          {requestParams && Object.keys(requestParams).length > 0 && (
+            <details className="rounded border border-border/40 bg-background/40 p-2">
+              <summary className="cursor-pointer text-foreground">Request params</summary>
+              <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
+{JSON.stringify(requestParams, null, 2)}
+              </pre>
+            </details>
+          )}
+          {responseSummary != null && (
+            <details className="rounded border border-border/40 bg-background/40 p-2">
+              <summary className="cursor-pointer text-foreground">Response payload summary</summary>
+              <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
+{typeof responseSummary === "string" ? responseSummary : JSON.stringify(responseSummary, null, 2)}
+              </pre>
+            </details>
+          )}
           {error ? (
             <div className="text-rose-300">
               Error: {error instanceof Error ? error.message : String(error)}
@@ -197,3 +219,34 @@ export function AdminTabOnboarding({ title, description, steps, actions }: Admin
     </div>
   );
 }
+
+/**
+ * useTourGate — controls whether an onboarding tour is shown.
+ *
+ * Auto-shows when the tab has zero/few items (`itemCount <= threshold`).
+ * Returns a `forceShown` override and a `restart()` action so an admin
+ * can replay the tour for testing even when the tab is full.
+ */
+export function useTourGate(itemCount: number, threshold = 3) {
+  const [forced, setForced] = useState(false);
+  const autoShow = itemCount <= threshold;
+  return {
+    shown: autoShow || forced,
+    auto: autoShow,
+    restart: () => setForced(true),
+    dismiss: () => setForced(false),
+  };
+}
+
+export function RestartTourButton({ onRestart }: { onRestart: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRestart}
+      className="rounded-full border border-border/60 bg-card/40 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:border-primary hover:text-foreground"
+    >
+      Replay onboarding tour
+    </button>
+  );
+}
+

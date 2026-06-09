@@ -81,11 +81,19 @@ function ArticleEditor() {
   const [heroStatus, setHeroStatus] = useState<string>("");
   const [heroJob, setHeroJob] = useState<{ status: string | null; error: string | null; started_at: string | null } | null>(null);
 
-  async function generateHero() {
+  async function generateHero(opts?: { confirm?: boolean }) {
     if (!form.slug) { toast.error("Save a slug first"); return; }
     if (!form.id) { toast.error("Save the article first so the hero job can be tracked"); return; }
+    if (opts?.confirm) {
+      const ok = window.confirm(
+        heroJob?.status === "failed"
+          ? "Re-run hero generation? Only this article's failed job will be retried. Duplicate concurrent generations are blocked server-side."
+          : "Generate a new hero image? This calls the AI gateway and replaces the current hero on success.",
+      );
+      if (!ok) return;
+    }
     setHeroBusy(true);
-    setHeroStatus("Queuing…");
+    setHeroStatus("Claiming job…");
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: sess } = await supabase.auth.getSession();
@@ -310,7 +318,7 @@ function ArticleEditor() {
         <Field label="Hero image URL">
           <div className="flex gap-2">
             <input className="input w-full" value={form.hero_url ?? ""} onChange={set("hero_url")} />
-            <button type="button" onClick={generateHero} disabled={heroBusy}
+            <button type="button" onClick={() => generateHero({ confirm: true })} disabled={heroBusy}
               className="shrink-0 rounded-md bg-amber-500/20 px-3 py-1 text-xs font-medium text-amber-100 hover:bg-amber-500/30 disabled:opacity-50">
               {heroBusy ? "Generating…" : "AI hero"}
             </button>
@@ -329,10 +337,13 @@ function ArticleEditor() {
               <div className="flex items-center justify-between gap-2">
                 <span>Hero job: <span className="font-semibold">{heroJob.status}</span>{heroJob.started_at && <span className="opacity-70"> · {new Date(heroJob.started_at).toLocaleString()}</span>}</span>
                 {heroJob.status === "failed" && (
-                  <button type="button" onClick={generateHero} disabled={heroBusy}
+                  <button type="button" onClick={() => generateHero({ confirm: true })} disabled={heroBusy}
                     className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/30 disabled:opacity-50">
-                    Retry
+                    Re-run failed job
                   </button>
+                )}
+                {heroJob.status === "processing" && (
+                  <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-[11px] text-amber-100">Concurrent re-runs blocked</span>
                 )}
               </div>
               {heroJob.error && <div className="mt-0.5 opacity-90">→ {heroJob.error}</div>}
