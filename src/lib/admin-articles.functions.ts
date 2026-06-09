@@ -62,21 +62,98 @@ export const getArticle = createServerFn({ method: "GET" })
     return row;
   });
 
+/**
+ * Validate that an article links to Sport, Country, City — and that those
+ * entities actually exist in our DB and have at least one Session and one
+ * Club. Returns a structured report so the editor can show a checklist
+ * instead of a single error string.
+ */
+async function buildLinkReport(payload: {
+  sport_slug?: string | null;
+  country_code?: string | null;
+  city?: string | null;
+}) {
+  const issues: { field: string; label: string; reason: string }[] = [];
+  const ok: string[] = [];
+
+  const sportId = payload.sport_slug
+    ? (await supabaseAdmin.from("sports").select("id").eq("slug", payload.sport_slug).maybeSingle()).data?.id ?? null
+    : null;
+
+  if (!payload.sport_slug) {
+    issues.push({ field: "sport_slug", label: "Sport", reason: "No sport selected on the editor." });
+  } else if (!sportId) {
+    issues.push({ field: "sport_slug", label: "Sport", reason: `Sport "${payload.sport_slug}" not found in sports table.` });
+  } else {
+    ok.push("Sport");
+  }
+
+  if (!payload.country_code) {
+    issues.push({ field: "country_code", label: "Country", reason: "No country selected on the editor." });
+  } else {
+    ok.push("Country");
+  }
+
+  if (!payload.city) {
+    issues.push({ field: "city", label: "City", reason: "No city set on the editor." });
+  } else {
+    ok.push("City");
+  }
+
+  // Sessions + Clubs linkage (city-level, sport-scoped when available)
+  if (payload.city) {
+    let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", payload.city);
+    if (sportId) sQ = sQ.eq("sport_id", sportId);
+    const { count: sCount } = await sQ;
+    if (!sCount) issues.push({ field: "sessions", label: "Sessions", reason: `No sessions found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
+    else ok.push("Sessions");
+
+    let cQ = supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }).ilike("city", payload.city);
+    if (sportId) cQ = cQ.eq("sport_id", sportId);
+    const { count: cCount } = await cQ;
+    if (!cCount) issues.push({ field: "clubs", label: "Clubs", reason: `No clubs found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
+    else ok.push("Clubs");
+  }
+
+  // Related articles (same sport, different slug)
+  if (payload.sport_slug) {
+    const { count } = await supabaseAdmin
+      .from("articles").select("id", { count: "exact", head: true })
+      .eq("sport_slug", payload.sport_slug).in("status", ["published", "scheduled"]);
+    if (!count) issues.push({ field: "related", label: "Related Articles", reason: `No other published articles for ${payload.sport_slug}.` });
+    else ok.push("Related Articles");
+  }
+
+  return { ok, issues, valid: issues.length === 0 };
+}
+
+export const validateArticleLinks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({
+    sport_slug: z.string().nullable().optional(),
+    country_code: z.string().nullable().optional(),
+    city: z.string().nullable().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin((context as any).userId);
+    return await buildLinkReport(data);
+  });
+
 export const upsertArticle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => ArticleInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
     const payload: any = { ...data };
-    // Orphan-link guard: published articles MUST link to Sport, Country, City
-    // so /blog/$slug renders the Sport/City/Country knowledge-graph block.
     if (payload.status === "published" || payload.status === "scheduled") {
-      const missing: string[] = [];
-      if (!payload.sport_slug) missing.push("Sport");
-      if (!payload.country_code) missing.push("Country");
-      if (!payload.city) missing.push("City");
-      if (missing.length)
-        throw new Error(`Cannot ${payload.status === "scheduled" ? "schedule" : "publish"} — missing link(s): ${missing.join(", ")}. Set them on the editor first.`);
+      const report = await buildLinkReport(payload);
+      if (!report.valid) {
+        const verb = payload.status === "scheduled" ? "schedule" : "publish";
+        const detail = report.issues.map((i) => `• ${i.label}: ${i.reason}`).join("\n");
+        const err: any = new Error(`Cannot ${verb} — orphan content guard blocked publish:\n${detail}`);
+        err.linkReport = report;
+        throw err;
+      }
     }
     if (payload.status === "published" && !payload.published_at) {
       payload.published_at = new Date().toISOString();

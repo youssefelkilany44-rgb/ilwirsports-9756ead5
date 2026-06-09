@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getArticle, upsertArticle, deleteArticle } from "@/lib/admin-articles.functions";
+import { getArticle, upsertArticle, deleteArticle, validateArticleLinks } from "@/lib/admin-articles.functions";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -43,8 +43,11 @@ function ArticleEditor() {
   const delFn = useServerFn(deleteArticle);
   const aiFn = useServerFn(generateArticleDraft);
   const previewFn = useServerFn(previewArticleJsonLd);
+  const linksFn = useServerFn(validateArticleLinks);
   const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [linkReport, setLinkReport] = useState<{ ok: string[]; issues: { field: string; label: string; reason: string }[]; valid: boolean } | null>(null);
+  const [linksBusy, setLinksBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [heroBusy, setHeroBusy] = useState(false);
   const [aiAngle, setAiAngle] = useState("");
@@ -156,7 +159,26 @@ function ArticleEditor() {
       );
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       if (row && isNew) navigate({ to: "/admin/articles/$id", params: { id: (row as any).id } });
+    } catch (e: any) {
+      const msg = String(e?.message ?? "Save failed");
+      toast.error(msg.split("\n")[0], { description: msg.includes("\n") ? msg.split("\n").slice(1).join("\n") : undefined, duration: 8000 });
+      // Auto-refresh link report so the editor shows what's missing.
+      try {
+        const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+        setLinkReport(r);
+      } catch {}
+    }
+  }
+
+  async function checkLinks() {
+    setLinksBusy(true);
+    try {
+      const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+      setLinkReport(r);
+      if (r.valid) toast.success("All links present");
+      else toast.error(`${r.issues.length} link issue(s)`);
     } catch (e: any) { toast.error(e.message); }
+    finally { setLinksBusy(false); }
   }
 
   function publish() {
@@ -275,6 +297,10 @@ function ArticleEditor() {
           className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-200 disabled:opacity-50">
           {previewBusy ? "Checking…" : "Preview JSON-LD"}
         </button>
+        <button onClick={checkLinks} disabled={linksBusy}
+          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200 disabled:opacity-50">
+          {linksBusy ? "Checking…" : "Check links"}
+        </button>
         <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
         <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
         {form.status === "published" && (
@@ -301,6 +327,34 @@ function ArticleEditor() {
             </ul>
           )}
           <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">{JSON.stringify(preview.graph, null, 2)}</pre>
+        </div>
+      )}
+      {linkReport && (
+        <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold">
+              Orphan-link check {linkReport.valid
+                ? <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">ALL LINKED</span>
+                : <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">{linkReport.issues.length} missing</span>}
+            </div>
+            <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">close</button>
+          </div>
+          {linkReport.ok.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {linkReport.ok.map((o) => (
+                <span key={o} className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">✓ {o}</span>
+              ))}
+            </div>
+          )}
+          {linkReport.issues.length > 0 && (
+            <ul className="mt-3 space-y-1.5 text-xs">
+              {linkReport.issues.map((i) => (
+                <li key={i.field} className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
+                  <span className="font-semibold">{i.label}:</span> {i.reason}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>
