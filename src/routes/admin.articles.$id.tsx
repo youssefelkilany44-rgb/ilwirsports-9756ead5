@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { getArticle, upsertArticle, deleteArticle } from "@/lib/admin-articles.functions";
+import { getArticle, upsertArticle, deleteArticle, validateArticleLinks } from "@/lib/admin-articles.functions";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
