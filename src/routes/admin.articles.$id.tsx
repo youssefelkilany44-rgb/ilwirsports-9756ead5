@@ -271,6 +271,10 @@ function ArticleEditor() {
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">Save draft</button>
+        <button onClick={runPreview} disabled={previewBusy}
+          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-200 disabled:opacity-50">
+          {previewBusy ? "Checking…" : "Preview JSON-LD"}
+        </button>
         <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
         <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
         {form.status === "published" && (
@@ -281,6 +285,24 @@ function ArticleEditor() {
         </div>
         {!isNew && <button onClick={destroy} className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200">Delete</button>}
       </div>
+      {preview && (
+        <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
+          <div className="flex items-center justify-between">
+            <div className="text-sm font-semibold">
+              JSON-LD preview {preview.ok
+                ? <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">VALID</span>
+                : <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">{preview.errors.length} issue(s)</span>}
+            </div>
+            <button onClick={() => setPreview(null)} className="text-xs text-muted-foreground">close</button>
+          </div>
+          {preview.errors.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-rose-300">
+              {preview.errors.map((e) => <li key={e}>{e}</li>)}
+            </ul>
+          )}
+          <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">{JSON.stringify(preview.graph, null, 2)}</pre>
+        </div>
+      )}
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>
     </div>
   );
