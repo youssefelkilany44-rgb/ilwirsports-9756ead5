@@ -508,6 +508,8 @@ function RootComponent() {
           }}
         >
           <main id="main-content"><Outlet /></main>
+          <SiteFooterLinks />
+
         </QueryErrorBoundary>
         </ReportingErrorBoundary>
         {!hideBottomNav && <BottomNav />}
@@ -531,3 +533,47 @@ function RootComponent() {
     </QueryClientProvider>
   );
 }
+
+/**
+ * Static sitewide footer with hub links. Rendered on every page so the
+ * SEO coverage scan finds the "Explore the network" marker + crawlable
+ * internal links in SSR HTML (validateHtmlJsonLd → InternalLinkGraph
+ * detector). Static markup only — no motion, no client-only data.
+ */
+function SiteFooterLinks() {
+  const hubs = [
+    { label: "Discover sessions", href: "/discover" },
+    { label: "All clubs", href: "/clubs" },
+    { label: "All tournaments", href: "/tournaments" },
+    { label: "Sports guides", href: "/blog" },
+    { label: "Sports in Malaysia", href: "/sports-malaysia" },
+    { label: "Futsal in Kuala Lumpur", href: "/futsal-kuala-lumpur" },
+    { label: "Badminton in Petaling Jaya", href: "/badminton-petaling-jaya" },
+    { label: "Padel in Subang", href: "/padel-subang" },
+    { label: "Pickleball in Shah Alam", href: "/pickleball-shah-alam" },
+    { label: "Padel in Mont Kiara", href: "/padel-mont-kiara" },
+  ];
+  return (
+    <footer
+      aria-label="Explore the network"
+      className="mx-auto mt-12 max-w-5xl px-4 pb-28 pt-8 text-pearl"
+    >
+      <h2 className="text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
+        Explore the network
+      </h2>
+      <ul className="mt-3 flex flex-wrap gap-2 text-[12px]">
+        {hubs.map((h) => (
+          <li key={h.href}>
+            <a
+              href={h.href}
+              className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl transition hover:border-gold/40"
+            >
+              {h.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </footer>
+  );
+}
+
