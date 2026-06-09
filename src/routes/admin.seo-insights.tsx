@@ -234,7 +234,7 @@ export const Route = createFileRoute("/admin/seo-insights")({
 function SeoInsightsPage() {
   const fetcher = useServerFn(getSeoInsights);
   const qc = useQueryClient();
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
     queryKey: ["admin-seo-insights"],
     queryFn: () => fetcher(),
     staleTime: 5 * 60 * 1000,
