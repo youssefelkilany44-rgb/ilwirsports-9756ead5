@@ -1,18 +1,30 @@
 /**
- * /admin/seo-findings — registry of tracked SEO findings (content/H1/GSC).
+ * /admin/seo-findings — admin registry of tracked SEO findings.
  *
- * Lists each finding with status, severity, last checked, evidence link,
- * change summary, and approver. Admins can refresh live signals and export
- * the registry as CSV.
+ * Features: filters (category/severity/status/evidence/date), evidence
+ * preview modal, approval workflow, CSV + PDF export, trigger CI audit.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   listSeoFindings,
   refreshSeoFindings,
   exportSeoFindingsCsv,
+  approveSeoFinding,
+  fetchEvidence,
+  triggerCiSeoAudit,
   type SeoFinding,
+  type FindingApproval,
 } from "@/lib/seo-findings.functions";
 
 export const Route = createFileRoute("/admin/seo-findings")({
@@ -31,7 +43,6 @@ const severityColor: Record<string, string> = {
   high: "bg-orange-900/60 text-orange-200",
   critical: "bg-rose-900/60 text-rose-200",
 };
-
 const statusColor: Record<string, string> = {
   fixed: "bg-emerald-900/60 text-emerald-200",
   failing: "bg-rose-900/60 text-rose-200",
@@ -39,17 +50,39 @@ const statusColor: Record<string, string> = {
   ignored: "bg-slate-700 text-slate-300",
 };
 
+type EvidenceData = Awaited<ReturnType<ReturnType<typeof useServerFn<typeof fetchEvidence>>>>;
+
 function SeoFindingsAdmin() {
   const list = useServerFn(listSeoFindings);
   const refresh = useServerFn(refreshSeoFindings);
   const exportCsv = useServerFn(exportSeoFindingsCsv);
+  const approve = useServerFn(approveSeoFinding);
+  const getEvidence = useServerFn(fetchEvidence);
+  const triggerAudit = useServerFn(triggerCiSeoAudit);
 
   const [findings, setFindings] = useState<SeoFinding[]>([]);
-  const [updatedAt, setUpdatedAt] = useState<string>("");
+  const [updatedAt, setUpdatedAt] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [onlyFailing, setOnlyFailing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Filters
+  const [fCategory, setFCategory] = useState("");
+  const [fSeverity, setFSeverity] = useState("");
+  const [fStatus, setFStatus] = useState("");
+  const [fEvidence, setFEvidence] = useState<"" | "with" | "without">("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+
+  // Modals
+  const [evidenceFor, setEvidenceFor] = useState<SeoFinding | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceData | null>(null);
+  const [evidenceLoading, setEvidenceLoading] = useState(false);
+
+  const [approveFor, setApproveFor] = useState<SeoFinding | null>(null);
+  const [approverLabel, setApproverLabel] = useState("");
+  const [approverNotes, setApproverNotes] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,6 +102,29 @@ function SeoFindingsAdmin() {
     void load();
   }, [load]);
 
+  const categories = useMemo(
+    () => Array.from(new Set(findings.map((f) => f.category))).sort(),
+    [findings],
+  );
+
+  const visible = useMemo(() => {
+    const fromTs = fFrom ? new Date(fFrom).getTime() : null;
+    const toTs = fTo ? new Date(fTo).getTime() + 86400_000 : null;
+    return findings.filter((f) => {
+      if (fCategory && f.category !== fCategory) return false;
+      if (fSeverity && f.severity !== fSeverity) return false;
+      if (fStatus && f.status !== fStatus) return false;
+      if (fEvidence === "with" && !f.evidence_url) return false;
+      if (fEvidence === "without" && f.evidence_url) return false;
+      if (fromTs || toTs) {
+        const t = f.last_checked ? new Date(f.last_checked).getTime() : 0;
+        if (fromTs && t < fromTs) return false;
+        if (toTs && t > toTs) return false;
+      }
+      return true;
+    });
+  }, [findings, fCategory, fSeverity, fStatus, fEvidence, fFrom, fTo]);
+
   const onRefresh = async () => {
     setBusy("refresh");
     setError(null);
@@ -83,20 +139,30 @@ function SeoFindingsAdmin() {
     }
   };
 
-  const onExport = async () => {
-    setBusy("export");
+  const onTriggerAudit = async () => {
+    setBusy("audit");
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await triggerAudit();
+      setNotice(
+        `CI SEO audit dispatched on ${res.ref}${res.latest ? ` — run #${res.latest.id}` : ""}.`,
+      );
+      // give the workflow a moment, then refresh
+      setTimeout(() => void load(), 3000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Trigger failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onExportCsv = async () => {
+    setBusy("csv");
     setError(null);
     try {
-      const res = await exportCsv({ data: { onlyFailing } });
-      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = res.filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const res = await exportCsv({ data: { onlyFailing: fStatus === "failing" } });
+      downloadBlob(res.csv, res.filename, "text/csv;charset=utf-8");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Export failed");
     } finally {
@@ -104,47 +170,164 @@ function SeoFindingsAdmin() {
     }
   };
 
-  const visible = onlyFailing ? findings.filter((f) => f.status === "failing") : findings;
+  const onExportPdf = () => {
+    setBusy("pdf");
+    try {
+      const doc = new jsPDF({ orientation: "landscape" });
+      doc.setFontSize(14);
+      doc.text("ILWIR — SEO Findings Report", 14, 14);
+      doc.setFontSize(9);
+      doc.text(
+        `Generated ${new Date().toLocaleString()} · ${visible.length} of ${findings.length} findings`,
+        14,
+        20,
+      );
+      const rows = visible.map((f) => [
+        f.id,
+        f.category,
+        f.severity,
+        f.status,
+        f.last_checked ? new Date(f.last_checked).toLocaleString() : "—",
+        f.evidence_url ?? "",
+        f.change_summary ?? "",
+        (f.approvals ?? [])
+          .map((a) => `${a.approver_label} @ ${new Date(a.approved_at).toLocaleDateString()}`)
+          .join("; ") || f.approved_by || "—",
+      ]);
+      autoTable(doc, {
+        startY: 26,
+        head: [["ID", "Category", "Severity", "Status", "Last checked", "Evidence", "Change", "Approvers"]],
+        body: rows,
+        styles: { fontSize: 7, cellPadding: 2, overflow: "linebreak" },
+        headStyles: { fillColor: [30, 41, 59] },
+        columnStyles: { 5: { cellWidth: 50 }, 6: { cellWidth: 60 }, 7: { cellWidth: 45 } },
+      });
+      doc.save(`seo-findings-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "PDF export failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const openEvidence = async (f: SeoFinding) => {
+    setEvidenceFor(f);
+    setEvidence(null);
+    setEvidenceLoading(true);
+    try {
+      const res = await getEvidence({ data: { url: f.evidence_url } });
+      setEvidence(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load evidence");
+      setEvidenceFor(null);
+    } finally {
+      setEvidenceLoading(false);
+    }
+  };
+
+  const submitApproval = async () => {
+    if (!approveFor || !approverLabel.trim()) return;
+    setBusy("approve");
+    try {
+      const a = await approve({
+        data: {
+          finding_id: approveFor.id,
+          approver_label: approverLabel.trim(),
+          notes: approverNotes.trim() || undefined,
+        },
+      });
+      setFindings((prev) =>
+        prev.map((f) =>
+          f.id === approveFor.id ? { ...f, approvals: [a, ...(f.approvals ?? [])] } : f,
+        ),
+      );
+      setApproveFor(null);
+      setApproverLabel("");
+      setApproverNotes("");
+      setNotice("Approval recorded.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Approval failed");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
-    <div className="mx-auto max-w-6xl p-6 text-pearl">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-7xl p-6 text-pearl">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">SEO Findings Registry</h1>
           <p className="mt-1 text-sm text-mist">
             Last updated {updatedAt ? new Date(updatedAt).toLocaleString() : "—"} ·{" "}
-            {findings.length} tracked · {findings.filter((f) => f.status === "failing").length} failing
+            {findings.length} tracked · {findings.filter((f) => f.status === "failing").length}{" "}
+            failing
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <label className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs">
-            <input
-              type="checkbox"
-              checked={onlyFailing}
-              onChange={(e) => setOnlyFailing(e.target.checked)}
-            />
-            Only failing
-          </label>
+          <button
+            onClick={onTriggerAudit}
+            disabled={busy !== null}
+            className="rounded-full border border-sky-700 bg-sky-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-sky-200 disabled:opacity-50"
+          >
+            {busy === "audit" ? "Dispatching…" : "Trigger CI audit"}
+          </button>
           <button
             onClick={onRefresh}
             disabled={busy !== null}
             className="rounded-full border border-emerald-700 bg-emerald-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-200 disabled:opacity-50"
           >
-            {busy === "refresh" ? "Refreshing…" : "Refresh & re-check"}
+            {busy === "refresh" ? "Refreshing…" : "Refresh"}
           </button>
           <button
-            onClick={onExport}
+            onClick={onExportCsv}
             disabled={busy !== null || findings.length === 0}
             className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-pearl disabled:opacity-50"
           >
-            {busy === "export" ? "Exporting…" : "Export CSV"}
+            {busy === "csv" ? "Exporting…" : "Export CSV"}
+          </button>
+          <button
+            onClick={onExportPdf}
+            disabled={busy !== null || visible.length === 0}
+            className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-pearl disabled:opacity-50"
+          >
+            {busy === "pdf" ? "Building…" : "Export PDF"}
           </button>
         </div>
       </div>
 
+      {/* Filters */}
+      <div className="mb-4 grid grid-cols-2 gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-6">
+        <Select label="Category" value={fCategory} onChange={setFCategory} options={["", ...categories]} />
+        <Select
+          label="Severity"
+          value={fSeverity}
+          onChange={setFSeverity}
+          options={["", "low", "mid", "high", "critical"]}
+        />
+        <Select
+          label="Status"
+          value={fStatus}
+          onChange={setFStatus}
+          options={["", "fixed", "failing", "pending", "ignored"]}
+        />
+        <Select
+          label="Evidence"
+          value={fEvidence}
+          onChange={(v) => setFEvidence(v as "" | "with" | "without")}
+          options={["", "with", "without"]}
+        />
+        <DateInput label="From" value={fFrom} onChange={setFFrom} />
+        <DateInput label="To" value={fTo} onChange={setFTo} />
+      </div>
+
       {error && (
-        <div className="mb-4 rounded-lg border border-rose-700 bg-rose-900/30 px-4 py-2 text-sm text-rose-200">
+        <div className="mb-3 rounded-lg border border-rose-700 bg-rose-900/30 px-4 py-2 text-sm text-rose-200">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-3 rounded-lg border border-emerald-700 bg-emerald-900/30 px-4 py-2 text-sm text-emerald-200">
+          {notice}
         </div>
       )}
 
@@ -152,7 +335,7 @@ function SeoFindingsAdmin() {
         <div className="rounded-xl border border-border bg-card p-8 text-center text-mist">Loading…</div>
       ) : visible.length === 0 ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center text-mist">
-          No findings match this filter.
+          No findings match these filters.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
@@ -161,11 +344,11 @@ function SeoFindingsAdmin() {
               <tr>
                 <th className="px-3 py-2">Finding</th>
                 <th className="px-3 py-2">Category</th>
-                <th className="px-3 py-2">Severity</th>
+                <th className="px-3 py-2">Sev</th>
                 <th className="px-3 py-2">Status</th>
                 <th className="px-3 py-2">Last checked</th>
-                <th className="px-3 py-2">Evidence</th>
-                <th className="px-3 py-2">Change · Approved by</th>
+                <th className="px-3 py-2">Approvals</th>
+                <th className="px-3 py-2">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -174,39 +357,54 @@ function SeoFindingsAdmin() {
                   <td className="px-3 py-3">
                     <div className="font-semibold">{f.name}</div>
                     <div className="mt-0.5 text-[11px] text-mist">{f.id}</div>
-                    {f.source_file && (
-                      <div className="mt-0.5 font-mono text-[11px] text-mist">{f.source_file}</div>
+                    {f.change_summary && (
+                      <div className="mt-1 text-[11px] text-mist">{f.change_summary}</div>
                     )}
                   </td>
                   <td className="px-3 py-3 text-xs text-mist">{f.category}</td>
                   <td className="px-3 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${severityColor[f.severity] ?? ""}`}>
-                      {f.severity}
-                    </span>
+                    <Pill className={severityColor[f.severity]}>{f.severity}</Pill>
                   </td>
                   <td className="px-3 py-3">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${statusColor[f.status] ?? ""}`}>
-                      {f.status}
-                    </span>
+                    <Pill className={statusColor[f.status]}>{f.status}</Pill>
                   </td>
                   <td className="px-3 py-3 text-xs text-mist">
                     {f.last_checked ? new Date(f.last_checked).toLocaleString() : "—"}
                   </td>
-                  <td className="px-3 py-3">
-                    <a
-                      href={f.evidence_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-emerald-300 underline-offset-2 hover:underline"
-                    >
-                      Open evidence ↗
-                    </a>
-                  </td>
                   <td className="px-3 py-3 text-xs">
-                    <div className="text-pearl">{f.change_summary ?? "—"}</div>
-                    {f.approved_by && (
-                      <div className="mt-0.5 text-[11px] text-mist">by {f.approved_by}</div>
+                    {(f.approvals ?? []).length === 0 ? (
+                      <span className="text-mist">—</span>
+                    ) : (
+                      <ul className="space-y-0.5">
+                        {(f.approvals ?? []).slice(0, 3).map((a) => (
+                          <li key={a.id}>
+                            <span className="text-pearl">{a.approver_label}</span>
+                            <span className="text-mist"> · {new Date(a.approved_at).toLocaleDateString()}</span>
+                          </li>
+                        ))}
+                      </ul>
                     )}
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        onClick={() => openEvidence(f)}
+                        disabled={!f.evidence_url}
+                        className="rounded-md border border-border bg-background px-2 py-1 text-[11px] text-pearl disabled:opacity-40"
+                      >
+                        Evidence
+                      </button>
+                      <button
+                        onClick={() => {
+                          setApproveFor(f);
+                          setApproverLabel("");
+                          setApproverNotes("");
+                        }}
+                        className="rounded-md border border-emerald-700 bg-emerald-900/30 px-2 py-1 text-[11px] text-emerald-200"
+                      >
+                        Approve
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -215,10 +413,204 @@ function SeoFindingsAdmin() {
         </div>
       )}
 
+      {/* Evidence modal */}
+      <Dialog open={!!evidenceFor} onOpenChange={(o) => !o && setEvidenceFor(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Evidence · {evidenceFor?.name}</DialogTitle>
+            <DialogDescription>
+              {evidenceFor?.evidence_url && (
+                <a
+                  href={evidenceFor.evidence_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-emerald-300 underline-offset-2 hover:underline"
+                >
+                  {evidenceFor.evidence_url} ↗
+                </a>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {evidenceLoading ? (
+            <div className="py-8 text-center text-mist">Fetching evidence…</div>
+          ) : evidence ? (
+            <div className="space-y-3 text-sm">
+              <div className="text-xs text-mist">
+                HTTP {evidence.status} · {evidence.contentType}
+                {evidence.title ? ` · ${evidence.title}` : ""}
+              </div>
+              {evidence.metaTags.length > 0 && (
+                <details open className="rounded-md border border-border bg-background p-2">
+                  <summary className="cursor-pointer text-xs font-semibold text-mist">
+                    Meta tags ({evidence.metaTags.length})
+                  </summary>
+                  <ul className="mt-2 max-h-40 space-y-1 overflow-auto text-[11px]">
+                    {evidence.metaTags.map((m, i) => (
+                      <li key={i}>
+                        <span className="text-emerald-300">{m.name}</span>:{" "}
+                        <span className="text-pearl">{m.content}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <details className="rounded-md border border-border bg-background p-2">
+                <summary className="cursor-pointer text-xs font-semibold text-mist">
+                  Raw response (truncated)
+                </summary>
+                <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-all text-[10px] text-pearl">
+                  {evidence.body}
+                </pre>
+              </details>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Approval modal */}
+      <Dialog open={!!approveFor} onOpenChange={(o) => !o && setApproveFor(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve fix · {approveFor?.name}</DialogTitle>
+            <DialogDescription>
+              Recorded approver, timestamp, and optional notes. Required before this fix is treated
+              as passing.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <label className="block text-xs">
+              <span className="text-mist">Approver name / role</span>
+              <input
+                value={approverLabel}
+                onChange={(e) => setApproverLabel(e.target.value)}
+                placeholder="e.g. Yusuf (Tech Lead)"
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-pearl"
+              />
+            </label>
+            <label className="block text-xs">
+              <span className="text-mist">Notes (optional)</span>
+              <textarea
+                value={approverNotes}
+                onChange={(e) => setApproverNotes(e.target.value)}
+                rows={4}
+                className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-pearl"
+              />
+            </label>
+            <ApprovalsList approvals={approveFor?.approvals ?? []} />
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setApproveFor(null)}
+                className="rounded-md border border-border bg-background px-3 py-1.5 text-xs text-pearl"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={submitApproval}
+                disabled={!approverLabel.trim() || busy === "approve"}
+                className="rounded-md border border-emerald-700 bg-emerald-900/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50"
+              >
+                {busy === "approve" ? "Saving…" : "Save approval"}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <p className="mt-4 text-[11px] text-mist">
-        Source of truth: <code>public/seo-findings.json</code>. Refresh re-checks live signals
-        (sitemap, robots) to confirm GSC indexing prerequisites.
+        Source of truth: <code>public/seo-findings.json</code>. CI trigger requires{" "}
+        <code>GITHUB_TOKEN</code> and <code>GITHUB_REPO</code> secrets.
       </p>
     </div>
   );
+}
+
+function Pill({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${className ?? ""}`}>
+      {children}
+    </span>
+  );
+}
+
+function Select({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: string[];
+}) {
+  return (
+    <label className="block text-[11px] uppercase tracking-wide text-mist">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-pearl"
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o === "" ? "All" : o}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function DateInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="block text-[11px] uppercase tracking-wide text-mist">
+      {label}
+      <input
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-pearl"
+      />
+    </label>
+  );
+}
+
+function ApprovalsList({ approvals }: { approvals: FindingApproval[] }) {
+  if (approvals.length === 0) return null;
+  return (
+    <div className="rounded-md border border-border bg-background p-2">
+      <div className="mb-1 text-[11px] font-semibold uppercase text-mist">
+        Prior approvals ({approvals.length})
+      </div>
+      <ul className="space-y-1 text-[11px]">
+        {approvals.map((a) => (
+          <li key={a.id} className="text-pearl">
+            {a.approver_label}
+            <span className="text-mist"> · {new Date(a.approved_at).toLocaleString()}</span>
+            {a.notes && <div className="text-mist">“{a.notes}”</div>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function downloadBlob(data: string, filename: string, type: string) {
+  const blob = new Blob([data], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
