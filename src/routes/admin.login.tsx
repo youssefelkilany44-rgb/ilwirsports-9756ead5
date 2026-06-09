@@ -47,9 +47,9 @@ function AdminLoginPage() {
         throw new Error("Access denied");
       }
       await recordAttempt({
-        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+        data: { outcome: "success", method, isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
       }).catch(() => {});
-      navigate({ to: "/admin" as any });
+      navigate({ to: redirectTo as any });
     } catch (e: any) {
       await recordAttempt({
         data: { outcome: "role_check_failed", method, isStaff: false, roles: [] },
