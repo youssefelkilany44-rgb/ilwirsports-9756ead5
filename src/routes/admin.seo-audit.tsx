@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { exportSeoHistoryCsv } from "@/lib/seo-audit.functions";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 export const Route = createFileRoute("/admin/seo-audit")({
   head: () => ({
