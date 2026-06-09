@@ -87,14 +87,9 @@ describe("rateLimit sliding window", () => {
 
 describe("callerKey", () => {
   it("prefers cf-connecting-ip, falls back to x-forwarded-for", () => {
-    const r1 = new Request("https://x/", {
-      headers: { "cf-connecting-ip": "1.2.3.4", cookie: "seo_csrf=tok1" },
-    });
-    expect(callerKey(r1)).toContain("1.2.3.4");
-
-    const r2 = new Request("https://x/", {
-      headers: { "x-forwarded-for": "9.9.9.9, 10.0.0.1" },
-    });
-    expect(callerKey(r2)).toContain("9.9.9.9");
+    const mk = (h: Record<string, string>) =>
+      ({ headers: { get: (k: string) => h[k.toLowerCase()] ?? null } } as unknown as Request);
+    expect(callerKey(mk({ "cf-connecting-ip": "1.2.3.4", cookie: "seo_csrf=tok1" }))).toContain("1.2.3.4");
+    expect(callerKey(mk({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }))).toContain("9.9.9.9");
   });
 });
