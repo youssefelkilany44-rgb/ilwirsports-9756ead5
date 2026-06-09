@@ -126,20 +126,69 @@ export const Route = createFileRoute("/play")({
   component: PlayPage,
 });
 
-const PILLAR_PILL: React.CSSProperties = {
-  display: "inline-flex",
-  whiteSpace: "nowrap",
-  borderRadius: 999,
-  border: "1px solid rgba(212,175,55,0.3)",
-  padding: "5px 14px",
-  fontFamily: '"Space Grotesk", sans-serif',
-  fontSize: "0.62rem",
-  fontWeight: 600,
-  letterSpacing: "0.22em",
-  textTransform: "uppercase",
-  color: "rgba(212,175,55,0.85)",
-  background: "rgba(212,175,55,0.06)",
+type PillarTone = "gold" | "emerald";
+type PillarItem = { label: string; icon: string };
+
+const PILLAR_ITEMS: PillarItem[] = [
+  { label: "IMAN", icon: "🕌" },
+  { label: "LEADERSHIP", icon: "👑" },
+  { label: "WORKRATE", icon: "⚡" },
+  { label: "IKHLAS", icon: "💎" },
+  { label: "RESPECT", icon: "🤝" },
+];
+
+const PILLAR_TONES: Record<
+  PillarTone,
+  { border: string; text: string; bg: string; glow: string }
+> = {
+  gold: {
+    border: "rgba(212,175,55,0.45)",
+    text: "rgba(245,210,122,0.95)",
+    bg: "linear-gradient(135deg, rgba(212,175,55,0.14), rgba(212,175,55,0.04))",
+    glow: "0 0 18px rgba(212,175,55,0.25), inset 0 1px 0 rgba(255,255,255,0.08)",
+  },
+  emerald: {
+    border: "rgba(16,185,129,0.45)",
+    text: "rgba(122,240,193,0.95)",
+    bg: "linear-gradient(135deg, rgba(16,185,129,0.16), rgba(16,185,129,0.04))",
+    glow: "0 0 18px rgba(16,185,129,0.28), inset 0 1px 0 rgba(255,255,255,0.08)",
+  },
 };
+
+function PillarPill({ item, tone }: { item: PillarItem; tone: PillarTone }) {
+  const t = PILLAR_TONES[tone];
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        whiteSpace: "nowrap",
+        borderRadius: 999,
+        border: `1px solid ${t.border}`,
+        padding: "6px 14px 6px 8px",
+        fontFamily: '"Space Grotesk", sans-serif',
+        fontSize: "0.62rem",
+        fontWeight: 700,
+        letterSpacing: "0.22em",
+        textTransform: "uppercase",
+        color: t.text,
+        background: t.bg,
+        boxShadow: t.glow,
+        backdropFilter: "blur(4px)",
+      }}
+    >
+      <span
+        aria-hidden
+        className="play-pillar-icon"
+        style={{ fontSize: "1.15rem", lineHeight: 1 }}
+      >
+        {item.icon}
+      </span>
+      {item.label}
+    </span>
+  );
+}
 
 const CARD_BASE: React.CSSProperties = {
   display: "flex",
