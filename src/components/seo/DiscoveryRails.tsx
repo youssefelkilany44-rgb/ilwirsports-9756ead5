@@ -29,8 +29,8 @@ const RAILS: RailDef[] = [
 
 function RailCard({ item }: { item: RailLink }) {
   return (
-    <Link
-      to={item.href}
+    <a
+      href={item.href}
       className="group block rounded-2xl border border-gold/20 bg-card/40 p-4 transition-colors hover:border-gold/40 hover:bg-card/70"
     >
       <div className="line-clamp-2 font-semibold text-foreground group-hover:text-gold">
@@ -41,7 +41,7 @@ function RailCard({ item }: { item: RailLink }) {
           {item.meta}
         </div>
       )}
-    </Link>
+    </a>
   );
 }
 
