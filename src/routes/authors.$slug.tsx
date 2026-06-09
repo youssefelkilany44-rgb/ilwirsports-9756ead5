@@ -51,8 +51,11 @@ export const Route = createFileRoute("/authors/$slug")({
   loader: async ({ params }) => {
     const author = AUTHORS[params.slug];
     if (!author) throw notFound();
-    const articles = await listAuthorArticles({ data: { author_name: author.name } });
-    return { author, articles };
+    const [articles, rails] = await Promise.all([
+      listAuthorArticles({ data: { author_name: author.name } }),
+      getDiscoveryRails({ data: {} }),
+    ]);
+    return { author, articles, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
