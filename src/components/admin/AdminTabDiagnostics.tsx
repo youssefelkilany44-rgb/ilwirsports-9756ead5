@@ -25,6 +25,10 @@ export interface AdminTabDiagnosticsProps {
   error?: unknown;
   /** Re-trigger the loader / query. */
   onReload?: () => void;
+  /** Exact request params used to compute the result (URL query, body, etc.). */
+  requestParams?: Record<string, unknown>;
+  /** Short summary of the response payload (top-level keys + counts). */
+  responseSummary?: Record<string, unknown> | string | null;
 }
 
 function fmt(ts: Date | string | null | undefined): string {
@@ -45,6 +49,8 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
     isFetching,
     error,
     onReload,
+    requestParams,
+    responseSummary,
   } = props;
   const [open, setOpen] = useState(false);
 
@@ -99,6 +105,22 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
               </span>
             )}
           </div>
+          {requestParams && Object.keys(requestParams).length > 0 && (
+            <details className="rounded border border-border/40 bg-background/40 p-2">
+              <summary className="cursor-pointer text-foreground">Request params</summary>
+              <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
+{JSON.stringify(requestParams, null, 2)}
+              </pre>
+            </details>
+          )}
+          {responseSummary != null && (
+            <details className="rounded border border-border/40 bg-background/40 p-2">
+              <summary className="cursor-pointer text-foreground">Response payload summary</summary>
+              <pre className="mt-1 overflow-x-auto text-[10.5px] opacity-90">
+{typeof responseSummary === "string" ? responseSummary : JSON.stringify(responseSummary, null, 2)}
+              </pre>
+            </details>
+          )}
           {error ? (
             <div className="text-rose-300">
               Error: {error instanceof Error ? error.message : String(error)}
