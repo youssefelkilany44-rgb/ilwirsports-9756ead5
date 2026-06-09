@@ -15,7 +15,16 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 
 export const Route = createFileRoute("/_tabs/clubs")({
-  head: () => ({ meta: [{ title: "Clubs — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Clubs — ILWIR" },
+      { name: "description", content: "Join private ILWIR club chapters — brotherhood-driven sports communities with shared sessions, rankings, and members-only events." },
+      { property: "og:title", content: "Clubs — ILWIR" },
+      { property: "og:description", content: "Private sports club chapters on ILWIR — brotherhood, members-only sessions, club rankings and events." },
+      { property: "og:url", content: "https://ilwirsports.app/clubs" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/clubs" }],
+  }),
   component: () => (
     <FeatureGate feature="clubs">
       <ReportingErrorBoundary
