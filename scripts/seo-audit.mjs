@@ -135,9 +135,27 @@ async function auditSitemaps() {
   for (const child of REQUIRED_CHILDREN) {
     const r = await get(child);
     const urls = locs(r.text);
-    sitemapRows.push({ path: child, status: r.status, urls: urls.length });
+    const entries = [
+      ...r.text.matchAll(/<url>([\s\S]*?)<\/url>/g),
+    ].map((m) => m[1]);
+    const missingLastmod = entries.filter((e) => !/<lastmod>/i.test(e)).length;
+    const inconsistentCanonical = urls.filter(
+      (u) => !u.startsWith(BASE) || u.includes("?") || u.includes("#"),
+    );
+    sitemapRows.push({
+      path: child,
+      status: r.status,
+      urls: urls.length,
+      missingLastmod,
+      inconsistentCanonical: inconsistentCanonical.length,
+    });
     if (r.status !== 200) errors.push(`${child} not 200`);
     if (!/<urlset/.test(r.text)) errors.push(`${child} is not a <urlset>`);
+    if (urls.length === 0) errors.push(`${child}: 0 URLs (expected ≥ 1)`);
+    if (missingLastmod > 0)
+      errors.push(`${child}: ${missingLastmod} <url> entries missing <lastmod>`);
+    for (const bad of inconsistentCanonical)
+      errors.push(`${child}: non-canonical loc (${bad})`);
     for (const loc of urls) {
       const p = loc.replace(BASE, "");
       for (const d of disallows)
