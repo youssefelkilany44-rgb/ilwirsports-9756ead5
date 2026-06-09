@@ -282,6 +282,7 @@ function ActionCard({
 
 function PlayPage() {
   const [showIosModal, setShowIosModal] = useState(false);
+  useMarqueeFps("play-pillars", { enabled: import.meta.env.DEV });
   const fetchStats = useServerFn(getPlayPageStats);
   const stats = useQuery({
     queryKey: ["play-stats"],
