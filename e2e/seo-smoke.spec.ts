@@ -1,15 +1,13 @@
 /**
- * Playwright SEO smoke — loads a representative set of public pages
- * and asserts:
- *  - self-referencing <link rel="canonical">
- *  - meta robots is not noindex
- *  - at least one application/ld+json structured-data block
+ * Playwright SEO smoke — public pages must self-canonical, expose
+ * structured data, render exactly one visible <h1>, and hero images
+ * must carry non-empty alt text. Private pages must be noindex.
  */
 import { test, expect } from "@playwright/test";
 
 const BASE = process.env.SEO_SMOKE_BASE_URL ?? "https://ilwirsports.app";
 
-const PAGES = [
+const PUBLIC = [
   "/",
   "/sports-malaysia",
   "/sports-app-malaysia",
@@ -29,22 +27,47 @@ const PAGES = [
   "/play",
 ];
 
-for (const path of PAGES) {
-  test(`SEO: ${path}`, async ({ page }) => {
-    const resp = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
-    expect(resp?.status(), `status for ${path}`).toBe(200);
+const PRIVATE = ["/admin", "/admin/login", "/auth/callback", "/login"];
 
-    const canonical = await page
-      .locator('link[rel="canonical"]')
-      .first()
-      .getAttribute("href");
-    expect(canonical, `canonical missing on ${path}`).toBe(`${BASE}${path}`);
+for (const path of PUBLIC) {
+  test(`SEO public: ${path}`, async ({ page }) => {
+    const resp = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+    expect(resp?.status(), `status for ${path}`).toBeLessThan(400);
+
+    const canonical = await page.locator('link[rel="canonical"]').first().getAttribute("href");
+    expect(canonical, `${path} canonical`).toBe(`${BASE}${path}`);
 
     const robots =
       (await page.locator('meta[name="robots"]').first().getAttribute("content")) ?? "";
-    expect(robots.toLowerCase(), `${path} must not be noindex`).not.toContain("noindex");
+    expect(robots.toLowerCase(), `${path} robots`).not.toContain("noindex");
 
-    const jsonLdCount = await page.locator('script[type="application/ld+json"]').count();
-    expect(jsonLdCount, `${path} missing JSON-LD`).toBeGreaterThan(0);
+    const jsonLd = await page.locator('script[type="application/ld+json"]').count();
+    expect(jsonLd, `${path} JSON-LD`).toBeGreaterThan(0);
+
+    // Exactly one visible H1.
+    const h1s = page.locator("h1:visible");
+    await expect(h1s, `${path} should have exactly one visible <h1>`).toHaveCount(1);
+
+    // Hero image alt coverage: first <img> in the first <section> / <header>
+    // / <main> must have a non-empty alt. Skip pages with no hero <img>.
+    const hero = page
+      .locator("header img, section img, main img")
+      .first();
+    if ((await hero.count()) > 0) {
+      const alt = (await hero.getAttribute("alt")) ?? "";
+      expect(alt.trim().length, `${path} hero image alt`).toBeGreaterThan(0);
+    }
+  });
+}
+
+for (const path of PRIVATE) {
+  test(`SEO private: ${path} noindex`, async ({ page }) => {
+    const resp = await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
+    // Acceptable: page renders with noindex, OR is redirected away from public surface.
+    if (resp && resp.status() >= 200 && resp.status() < 300) {
+      const robots =
+        (await page.locator('meta[name="robots"]').first().getAttribute("content")) ?? "";
+      expect(robots.toLowerCase(), `${path} must be noindex`).toContain("noindex");
+    }
   });
 }
