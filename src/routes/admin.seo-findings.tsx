@@ -28,6 +28,7 @@ import {
   type FindingApproval,
   type CiRunStatus,
 } from "@/lib/seo-findings.functions";
+import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
 
 function CiRunPill({ run }: { run: CiRunStatus | null }) {
   if (!run) return null;
