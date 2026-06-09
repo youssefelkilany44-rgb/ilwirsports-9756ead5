@@ -170,6 +170,24 @@ function ArticleEditor() {
   const [form, setForm] = useState(EMPTY);
   useEffect(() => { if (data) setForm({ ...EMPTY, ...(data as any) }); }, [data]);
 
+  useEffect(() => {
+    if (!form.id) { setHeroJob(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data: sess } = await supabase.auth.getSession();
+        const token = sess.session?.access_token;
+        if (!token) return;
+        const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!s.ok || cancelled) return;
+        const row = await s.json();
+        setHeroJob({ status: row?.hero_job_status ?? null, error: row?.hero_job_error ?? null, started_at: row?.hero_job_started_at ?? null });
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [form.id, heroBusy]);
+
   const set = (k: keyof typeof EMPTY) => (e: any) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
