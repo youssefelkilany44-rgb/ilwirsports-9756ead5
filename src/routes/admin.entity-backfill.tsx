@@ -111,6 +111,17 @@ function SessionBackfillPanel() {
             <input className="w-full rounded border px-2 py-1 bg-background"
               value={venue} onChange={(e) => setVenue(e.target.value)} />
           </label>
+          <Button variant="outline"
+            disabled={!q.data?.rows.length}
+            onClick={() => downloadCsv(`backfill-queue-${sportSlug || "all"}.csv`,
+              (q.data?.rows ?? []).map((r: any) => ({
+                id: r.id, title: r.title, start_at: r.start_at,
+                missing_city: r.city ? "" : "yes",
+                missing_venue: r.venue_id ? "" : "yes",
+                lat: r.lat ?? "", lng: r.lng ?? "",
+              })))}>
+            Export CSV
+          </Button>
           <Button disabled={selected.size === 0 || (!city && !venue) || mutation.isPending}
             onClick={() => mutation.mutate()}>
             {mutation.isPending ? "Updating…" : `Apply to ${selected.size}`}
