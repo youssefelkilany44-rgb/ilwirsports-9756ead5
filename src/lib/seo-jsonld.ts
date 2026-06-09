@@ -49,6 +49,79 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
   };
 }
 
+// ---- E-E-A-T graph nodes (Phase-5 authority) -----------------------------
+
+export const ORG_ID = `${APP_ORIGIN}#organization`;
+export const EDITORIAL_PERSON_ID = `${APP_ORIGIN}/authors/ilwir-editorial#person`;
+export const EDITORIAL_PROFILE_ID = `${APP_ORIGIN}/authors/ilwir-editorial#profile`;
+
+export function buildOrganizationNode() {
+  return {
+    "@type": "Organization",
+    "@id": ORG_ID,
+    name: APP_BRAND,
+    url: APP_ORIGIN,
+    logo: { "@type": "ImageObject", url: `${APP_ORIGIN}/og-default.jpg?v=3` },
+    sameAs: [APP_ORIGIN],
+  };
+}
+
+export function buildEditorialPersonNode() {
+  const profileUrl = `${APP_ORIGIN}/authors/ilwir-editorial`;
+  return {
+    "@type": "Person",
+    "@id": EDITORIAL_PERSON_ID,
+    name: "ILWIR Editorial",
+    url: profileUrl,
+    mainEntityOfPage: { "@id": EDITORIAL_PROFILE_ID },
+    worksFor: { "@id": ORG_ID },
+    knowsAbout: [
+      "Sports community building", "Futsal", "Football", "Badminton",
+      "Padel", "Pickleball", "Player development",
+    ],
+  };
+}
+
+export interface FaqItem { question: string; answer: string }
+
+export function buildFaqJsonLd(items: FaqItem[], pageUrl: string) {
+  return {
+    "@type": "FAQPage",
+    "@id": `${pageUrl}#faq`,
+    mainEntity: items.map((q) => ({
+      "@type": "Question",
+      name: q.question,
+      acceptedAnswer: { "@type": "Answer", text: q.answer },
+    })),
+  };
+}
+
+/**
+ * Connected @graph for an article page — Article ↔ Person/Author ↔
+ * Organization ↔ BreadcrumbList (+ FAQPage when present). Lets crawlers
+ * traverse Author → Sport → Country → City → Club → Session from a
+ * single article without orphan pages.
+ */
+export function buildArticleGraph(input: {
+  article: ArticleJsonLdInput;
+  breadcrumbs: BreadcrumbItem[];
+  faq?: FaqItem[];
+}) {
+  const article = buildArticleJsonLd(input.article) as any;
+  const isEditorial = input.article.authorName === "ILWIR Editorial";
+  if (isEditorial) article.author = { "@id": EDITORIAL_PERSON_ID };
+  article.publisher = { "@id": ORG_ID };
+  delete article["@context"];
+
+  const breadcrumb: any = buildBreadcrumbJsonLd(input.breadcrumbs);
+  breadcrumb["@id"] = `${input.article.url}#breadcrumb`;
+
+  const graph: unknown[] = [article, buildOrganizationNode(), breadcrumb];
+  if (isEditorial) graph.push(buildEditorialPersonNode());
+  if (input.faq?.length) graph.push(buildFaqJsonLd(input.faq, input.article.url));
+  return { "@context": "https://schema.org", "@graph": graph };
+}
+
 export interface SportsEventJsonLdInput {
   url: string;
   name: string;

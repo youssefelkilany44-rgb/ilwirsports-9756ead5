@@ -6,7 +6,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
 import {
-  buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdScript,
+  buildArticleGraph, jsonLdScript,
 } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
@@ -44,18 +44,21 @@ export const Route = createFileRoute("/blog/$slug")({
       ].filter(Boolean) as any,
       links: [{ rel: "canonical", href: url }],
       scripts: [
-        jsonLdScript(buildArticleJsonLd({
-          url, title: loaderData.title, description,
-          image: loaderData.hero_url ?? undefined,
-          datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
-          dateModified: loaderData.updated_at ?? undefined,
-          authorName: loaderData.author_name ?? undefined,
+        jsonLdScript(buildArticleGraph({
+          article: {
+            url, title: loaderData.title, description,
+            image: loaderData.hero_url ?? undefined,
+            datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
+            dateModified: loaderData.updated_at ?? undefined,
+            authorName: loaderData.author_name ?? "ILWIR Editorial",
+          },
+          breadcrumbs: [
+            { name: "Home", url: APP_ORIGIN },
+            { name: "Blog", url: `${APP_ORIGIN}/blog` },
+            { name: loaderData.title, url },
+          ],
+          faq: Array.isArray((loaderData as any).faq) ? ((loaderData as any).faq as any[]).filter((f) => f?.question && f?.answer) : undefined,
         })),
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: "Blog", url: `${APP_ORIGIN}/blog` },
-          { name: loaderData.title, url },
-        ])),
       ],
     };
   },
