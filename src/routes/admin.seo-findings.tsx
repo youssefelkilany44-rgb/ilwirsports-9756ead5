@@ -68,6 +68,8 @@ function SeoFindingsAdmin() {
   const approve = useServerFn(approveSeoFinding);
   const getEvidence = useServerFn(fetchEvidence);
   const triggerAudit = useServerFn(triggerCiSeoAudit);
+  const getCiStatus = useServerFn(getCiSeoAuditStatus);
+  const [ciRun, setCiRun] = useState<CiRunStatus | null>(null);
 
   const [findings, setFindings] = useState<SeoFinding[]>([]);
   const [updatedAt, setUpdatedAt] = useState("");
