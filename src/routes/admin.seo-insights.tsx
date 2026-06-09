@@ -16,6 +16,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
+import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
 
 interface GscRow {
   page: string;
