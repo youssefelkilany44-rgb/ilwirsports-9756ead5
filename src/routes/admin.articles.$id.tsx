@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getArticle, upsertArticle, deleteArticle } from "@/lib/admin-articles.functions";
+import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 
@@ -39,6 +40,33 @@ function ArticleEditor() {
   const getFn = useServerFn(getArticle);
   const saveFn = useServerFn(upsertArticle);
   const delFn = useServerFn(deleteArticle);
+  const aiFn = useServerFn(generateArticleDraft);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiAngle, setAiAngle] = useState("");
+
+  async function aiGenerate() {
+    if (!form.sport_slug || !form.country_code || !form.city) {
+      toast.error("Pick sport, country, and city first");
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const draft = await aiFn({
+        data: {
+          sport_slug: form.sport_slug,
+          country_code: form.country_code,
+          city: form.city,
+          angle: aiAngle || undefined,
+        },
+      });
+      setForm((f) => ({ ...f, ...draft, faq: draft.faq as FaqItem[] }));
+      toast.success("Draft generated — review & publish");
+    } catch (e: any) {
+      toast.error(e.message ?? "Generation failed");
+    } finally {
+      setAiBusy(false);
+    }
+  }
   const { data } = useQuery({
     queryKey: ["admin-article", id],
     queryFn: () => (isNew ? null : getFn({ data: { id } })),
@@ -102,6 +130,29 @@ function ArticleEditor() {
   return (
     <div className="mx-auto max-w-3xl p-6 text-foreground">
       <h1 className="font-display text-2xl font-bold">{isNew ? "New article" : "Edit article"}</h1>
+
+      <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold text-emerald-200">AI Draft Generator</div>
+            <div className="text-xs text-muted-foreground">Pick sport + country + city below, then generate. Edit anything before publishing.</div>
+          </div>
+          <button
+            type="button"
+            onClick={aiGenerate}
+            disabled={aiBusy}
+            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {aiBusy ? "Generating…" : "Generate with AI"}
+          </button>
+        </div>
+        <input
+          className="input mt-3 w-full"
+          placeholder="Optional angle (e.g. 'beginner guide', 'weekend pickup scene')"
+          value={aiAngle}
+          onChange={(e) => setAiAngle(e.target.value)}
+        />
+      </div>
       <div className="mt-6 space-y-4">
         <Field label="Title">
           <input className="input w-full" value={form.title}
