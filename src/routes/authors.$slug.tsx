@@ -117,7 +117,7 @@ export const Route = createFileRoute("/authors/$slug")({
 });
 
 function AuthorPage() {
-  const { author, articles } = Route.useLoaderData();
+  const { author, articles, rails } = Route.useLoaderData();
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Authors</nav>
