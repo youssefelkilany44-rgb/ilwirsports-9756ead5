@@ -15,7 +15,15 @@ export type AuditEntry = {
 
 export async function recordAdminAudit(entry: AuditEntry): Promise<void> {
   try {
-    await supabaseAdmin.from("admin_audit_log").insert({
+    await recordAdminAuditWithResult(entry);
+  } catch (e) {
+    // Audit logging must never break the user-visible action.
+    console.warn("[admin-audit] insert failed", e);
+  }
+}
+
+export async function recordAdminAuditWithResult(entry: AuditEntry): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { error } = await supabaseAdmin.from("admin_audit_log").insert({
       actor_id: entry.actorId,
       actor_email: entry.actorEmail ?? null,
       action: entry.action,
@@ -23,8 +31,6 @@ export async function recordAdminAudit(entry: AuditEntry): Promise<void> {
       resource_id: entry.resourceId ?? null,
       metadata: entry.metadata ?? {},
     } as never);
-  } catch (e) {
-    // Audit logging must never break the user-visible action.
-    console.warn("[admin-audit] insert failed", e);
-  }
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
 }
