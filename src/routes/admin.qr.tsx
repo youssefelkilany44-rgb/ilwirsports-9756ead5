@@ -654,6 +654,45 @@ ${tiles
 
           <div className="relative">
             <div className="text-center">
+              {/* ILWIR Crescent Crown — signature floating emblem */}
+              <svg
+                aria-hidden
+                data-testid="qr-crescent-crown"
+                viewBox="0 0 80 36"
+                className="mx-auto mb-2 h-8 w-20"
+              >
+                <defs>
+                  <linearGradient id="ilwirCc" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="#fff2b8" />
+                    <stop offset="0.55" stopColor="#d4af37" />
+                    <stop offset="1" stopColor="#8b6f2a" />
+                  </linearGradient>
+                  <radialGradient id="ilwirCcGlow" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stopColor="#00D084" stopOpacity="0.55" />
+                    <stop offset="1" stopColor="#00D084" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <ellipse cx="40" cy="22" rx="28" ry="8" fill="url(#ilwirCcGlow)" />
+                {/* Crescent */}
+                <path
+                  d="M28 18 a12 12 0 1 0 0 0.01 M34 18 a8 8 0 1 1 0 0.01"
+                  fill="url(#ilwirCc)"
+                  fillRule="evenodd"
+                  stroke="#8b6f2a"
+                  strokeWidth="0.6"
+                />
+                {/* Crown peaks */}
+                <path
+                  d="M44 16 L48 6 L54 14 L60 4 L66 14 L70 6 L72 16 Z"
+                  fill="url(#ilwirCc)"
+                  stroke="#8b6f2a"
+                  strokeWidth="0.6"
+                />
+                <circle cx="48" cy="6" r="1.4" fill="#fff2b8" />
+                <circle cx="60" cy="4" r="1.6" fill="#fff2b8" />
+                <circle cx="70" cy="6" r="1.4" fill="#fff2b8" />
+              </svg>
+
               {/* KING crown */}
               {mode === "king" && (
                 <svg
