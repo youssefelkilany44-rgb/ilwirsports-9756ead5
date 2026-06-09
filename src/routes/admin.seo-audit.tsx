@@ -175,7 +175,59 @@ function SeoAuditDashboard() {
           </section>
 
           <section className="rounded-lg border bg-card">
-            <h2 className="border-b px-4 py-3 text-sm font-semibold">Recent runs</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+              <h2 className="text-sm font-semibold">Recent runs</h2>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label className="flex items-center gap-1">
+                  Failure
+                  <select
+                    value={failure}
+                    onChange={(e) => setFailure(e.target.value as FailureFilter)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="all">All</option>
+                    <option value="thin">Thin pages</option>
+                    <option value="canonical">Canonical</option>
+                    <option value="structured">Structured data</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">
+                  Status
+                  <select
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="all">All</option>
+                    <option value="pass">Pass</option>
+                    <option value="fail">Fail</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">
+                  Sort
+                  <select
+                    value={sortKey}
+                    onChange={(e) => setSortKey(e.target.value as SortKey)}
+                    className="rounded border bg-background px-2 py-1"
+                  >
+                    <option value="ts">Date</option>
+                    <option value="errors">Errors</option>
+                    <option value="thin">Thin</option>
+                    <option value="canonicalFailures">Canonical ✗</option>
+                    <option value="structuredDataMisses">Structured data ✗</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                  className="rounded border bg-background px-2 py-1"
+                  aria-label="Toggle sort direction"
+                >
+                  {sortDir === "asc" ? "↑ Asc" : "↓ Desc"}
+                </button>
+                <span className="text-muted-foreground">{visible.length} run(s)</span>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
