@@ -440,21 +440,51 @@ function PlayPage() {
       <div
         className="play-pillars"
         style={{
-          padding: "14px 24px",
+          padding: "14px 0",
           background: "rgba(0,0,0,0.5)",
           borderTop: "1px solid rgba(255,255,255,0.05)",
           borderBottom: "1px solid rgba(255,255,255,0.05)",
-          display: "flex",
-          gap: 8,
-          justifyContent: "center",
-          overflowX: "auto",
+          overflow: "hidden",
+          maskImage:
+            "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)",
+          WebkitMaskImage:
+            "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)",
         }}
+        aria-label="ILWIR values"
       >
-        {["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"].map((p) => (
-          <span key={p} style={PILLAR_PILL}>
-            {p}
-          </span>
-        ))}
+        <div
+          className="play-pillars-track"
+          style={{
+            display: "flex",
+            gap: 8,
+            width: "max-content",
+            animation: "play-pillars-marquee 22s linear infinite",
+          }}
+        >
+          {[0, 1].map((dup) => (
+            <div
+              key={dup}
+              aria-hidden={dup === 1}
+              style={{ display: "flex", gap: 8, paddingLeft: 8 }}
+            >
+              {["IMAN", "LEADERSHIP", "WORKRATE", "IKHLAS", "RESPECT"].map((p) => (
+                <span key={`${dup}-${p}`} style={PILLAR_PILL}>
+                  {p}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <style>{`
+          @keyframes play-pillars-marquee {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+          }
+          .play-pillars:hover .play-pillars-track { animation-play-state: paused; }
+          @media (prefers-reduced-motion: reduce) {
+            .play-pillars-track { animation: none !important; }
+          }
+        `}</style>
       </div>
 
       {/* SECTION 4 — INSTALL + STATS */}
