@@ -336,32 +336,11 @@ function SeoInsightsPage() {
         } : null}
       />
 
-      {(() => {
-        const itemCount = (data?.totalSitemapUrls ?? 0) + (data?.gsc?.rows.length ?? 0);
-        const tour = useTourGate(itemCount, 0);
-        return (
-          <>
-            <div className="mt-3 flex justify-end">
-              <RestartTourButton onRestart={tour.restart} />
-            </div>
-            {!isLoading && data && tour.shown && (
-              <AdminTabOnboarding
-                title="SEO Insights is quiet — let's wake it up"
-                description="This tab summarises sitemap coverage, hub URLs and Google Search Console performance. It looks empty because there's nothing to count yet. Walk through these steps to get signal flowing."
-                steps={[
-                  { title: "Publish at least one Sport × City hub", body: "Use SEO Articles → + New article to create your first hub. Each published article adds a URL to the sitemap." },
-                  { title: "Connect Google Search Console", body: "Add the GSC connector so impressions, clicks, CTR and position can be pulled. Until then, GSC sections stay degraded but visible." },
-                  { title: "Re-sync this tab", body: "Once a hub is live, click Re-sync now (top right) — the table fills with hub URLs and the first GSC numbers appear within 24h of indexing." },
-                ]}
-                actions={[
-                  { label: "Create first article", href: "/admin/articles", primary: true },
-                  { label: "Open SEO Findings", href: "/admin/seo-findings" },
-                ]}
-              />
-            )}
-          </>
-        );
-      })()}
+      {!isLoading && data && (
+        <InsightsOnboarding
+          itemCount={(data.totalSitemapUrls ?? 0) + (data.gsc?.rows.length ?? 0)}
+        />
+      )}
 
       {isLoading || !data ? (
         <p className="text-mist">Loading…</p>
