@@ -323,3 +323,64 @@ function KpiCard({
     </div>
   );
 }
+
+function Pagination({
+  page,
+  pageSize,
+  total,
+  onPage,
+  onPageSize,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (p: number) => void;
+  onPageSize: (n: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(page, totalPages);
+  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(current * pageSize, total);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs">
+      <span className="text-muted-foreground">
+        {from}–{to} of {total}
+      </span>
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1">
+          Per page
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSize(Number(e.target.value))}
+            className="rounded border bg-background px-2 py-1"
+          >
+            {[10, 25, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => onPage(Math.max(1, current - 1))}
+          disabled={current <= 1}
+          className="rounded border bg-background px-2 py-1 disabled:opacity-50"
+        >
+          ‹ Prev
+        </button>
+        <span className="tabular-nums">
+          {current} / {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPage(Math.min(totalPages, current + 1))}
+          disabled={current >= totalPages}
+          className="rounded border bg-background px-2 py-1 disabled:opacity-50"
+        >
+          Next ›
+        </button>
+      </div>
+    </div>
+  );
+}
