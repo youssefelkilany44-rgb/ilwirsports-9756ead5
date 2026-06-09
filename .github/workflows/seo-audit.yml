@@ -1,0 +1,32 @@
+name: SEO Audit
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/routes/sitemap*"
+      - "src/lib/sitemap-shared.ts"
+      - "public/robots.txt"
+      - "scripts/seo-audit.mjs"
+      - ".github/workflows/seo-audit.yml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Run SEO audit against production
+        env:
+          SEO_AUDIT_BASE_URL: https://ilwirsports.app
+        run: node scripts/seo-audit.mjs
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-audit-report
+          path: test-results/seo-audit-report.json

@@ -1,0 +1,88 @@
+/**
+ * Shared helpers for the split sitemap routes.
+ * Each child sitemap returns a urlset of CANONICAL, self-referencing
+ * URLs only — no parameterized variants, no locale duplicates.
+ */
+export const SITEMAP_BASE_URL = "https://ilwirsports.app";
+
+export interface SitemapEntry {
+  path: string;
+  lastmod?: string;
+  changefreq?:
+    | "always"
+    | "hourly"
+    | "daily"
+    | "weekly"
+    | "monthly"
+    | "yearly"
+    | "never";
+  priority?: string;
+}
+
+export function renderUrlset(entries: SitemapEntry[]): Response {
+  const urls = entries.map((e) =>
+    [
+      `  <url>`,
+      `    <loc>${SITEMAP_BASE_URL}${e.path}</loc>`,
+      e.lastmod ? `    <lastmod>${e.lastmod}</lastmod>` : null,
+      e.changefreq ? `    <changefreq>${e.changefreq}</changefreq>` : null,
+      e.priority ? `    <priority>${e.priority}</priority>` : null,
+      `  </url>`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+  const xml = [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+    ...urls,
+    `</urlset>`,
+  ].join("\n");
+
+  return new Response(xml, {
+    headers: {
+      "Content-Type": "application/xml",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
+
+/** Static, canonical, indexable pages (no blog — that ships separately). */
+export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
+  { path: "/", changefreq: "weekly", priority: "1.0" },
+  { path: "/markets", changefreq: "weekly", priority: "0.9" },
+  // Malaysia SEO landing pages.
+  { path: "/sports-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/sports-app-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/muslim-sports-app", changefreq: "weekly", priority: "0.95" },
+  { path: "/find-sports-partner-malaysia", changefreq: "weekly", priority: "0.90" },
+  { path: "/futsal-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/badminton-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/padel-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/pickleball-malaysia", changefreq: "weekly", priority: "0.95" },
+  // City-level long-tail.
+  { path: "/futsal-kuala-lumpur", changefreq: "weekly", priority: "0.95" },
+  { path: "/badminton-petaling-jaya", changefreq: "weekly", priority: "0.95" },
+  { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
+  { path: "/elite", changefreq: "weekly", priority: "0.9" },
+  { path: "/discover", changefreq: "daily", priority: "0.9" },
+  { path: "/sessions/map", changefreq: "daily", priority: "0.8" },
+  { path: "/host", changefreq: "weekly", priority: "0.7" },
+  { path: "/play", changefreq: "weekly", priority: "0.9" },
+  { path: "/guidelines", changefreq: "monthly", priority: "0.4" },
+  { path: "/privacy", changefreq: "yearly", priority: "0.3" },
+  { path: "/terms", changefreq: "yearly", priority: "0.3" },
+];
+
+export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
+  { path: "/blog", changefreq: "weekly", priority: "0.8" },
+  { path: "/blog/best-futsal-courts-kuala-lumpur", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/padel-malaysia-2026-guide", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/how-to-host-your-first-sports-session", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/badminton-petaling-jaya-courts", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/padel-subang-where-to-play", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sports-community-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/women-sports-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sports-near-me-malaysia", changefreq: "monthly", priority: "0.85" },
+];
