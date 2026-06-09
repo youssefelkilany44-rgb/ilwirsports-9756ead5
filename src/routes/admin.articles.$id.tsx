@@ -158,8 +158,16 @@ function ArticleEditor() {
         </Field>
         <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
-      <div className="mt-6 flex items-center gap-3">
-        <button onClick={save} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Save</button>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">Save draft</button>
+        <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
+        <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
+        {form.status === "published" && (
+          <button onClick={unpublish} className="rounded-md border border-border px-4 py-2 text-sm">Unpublish</button>
+        )}
+        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          Status: <span className="rounded-full border border-border px-2 py-0.5 capitalize">{form.status}</span>
+        </div>
         {!isNew && <button onClick={destroy} className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200">Delete</button>}
       </div>
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>
