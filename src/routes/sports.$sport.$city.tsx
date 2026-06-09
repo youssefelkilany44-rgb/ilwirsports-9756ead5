@@ -20,7 +20,8 @@ export const Route = createFileRoute("/sports/$sport/$city")({
     const data = await getSportCityHub({ data: { sport: params.sport, city: params.city } });
     if (!data || !data.hasContent) throw notFound();
     const rails = await getDiscoveryRails({ data: { sport: params.sport, city: params.city } });
-    return { ...data, rails };
+    const content = ensureHubQuality(buildSportCityHubContent(data));
+    return { ...data, rails, content };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
