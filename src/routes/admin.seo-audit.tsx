@@ -106,11 +106,11 @@ function SeoAuditDashboard() {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
-            onClick={() => downloadCsv(history)}
-            disabled={!history.length}
+            onClick={handleExport}
+            disabled={!history.length || exporting}
             className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent disabled:opacity-50"
           >
-            Export CSV
+            {exporting ? "Exporting…" : "Export CSV"}
           </button>
           <a
             href="/seo-audit-report.html"
