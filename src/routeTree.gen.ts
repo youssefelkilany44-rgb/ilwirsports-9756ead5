@@ -148,6 +148,7 @@ import { Route as AdminFunnelRouteImport } from './routes/admin.funnel'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-password'
 import { Route as AdminFeaturesRouteImport } from './routes/admin.features'
 import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminEntityBackfillRouteImport } from './routes/admin.entity-backfill'
 import { Route as AdminEmailHealthRouteImport } from './routes/admin.email-health'
 import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-domains'
 import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
@@ -957,6 +958,11 @@ const AdminErrorsRoute = AdminErrorsRouteImport.update({
   path: '/errors',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminEntityBackfillRoute = AdminEntityBackfillRouteImport.update({
+  id: '/entity-backfill',
+  path: '/entity-backfill',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminEmailHealthRoute = AdminEmailHealthRouteImport.update({
   id: '/email-health',
   path: '/email-health',
@@ -1577,6 +1583,7 @@ export interface FileRoutesByFullPath {
   '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
+  '/admin/entity-backfill': typeof AdminEntityBackfillRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
@@ -1816,6 +1823,7 @@ export interface FileRoutesByTo {
   '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
+  '/admin/entity-backfill': typeof AdminEntityBackfillRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
@@ -2059,6 +2067,7 @@ export interface FileRoutesById {
   '/admin/dm-security': typeof AdminDmSecurityRoute
   '/admin/email-domains': typeof AdminEmailDomainsRoute
   '/admin/email-health': typeof AdminEmailHealthRoute
+  '/admin/entity-backfill': typeof AdminEntityBackfillRoute
   '/admin/errors': typeof AdminErrorsRoute
   '/admin/features': typeof AdminFeaturesRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
@@ -2304,6 +2313,7 @@ export interface FileRouteTypes {
     | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
+    | '/admin/entity-backfill'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/forgot-password'
@@ -2543,6 +2553,7 @@ export interface FileRouteTypes {
     | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
+    | '/admin/entity-backfill'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/forgot-password'
@@ -2785,6 +2796,7 @@ export interface FileRouteTypes {
     | '/admin/dm-security'
     | '/admin/email-domains'
     | '/admin/email-health'
+    | '/admin/entity-backfill'
     | '/admin/errors'
     | '/admin/features'
     | '/admin/forgot-password'
@@ -4051,6 +4063,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminErrorsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/entity-backfill': {
+      id: '/admin/entity-backfill'
+      path: '/entity-backfill'
+      fullPath: '/admin/entity-backfill'
+      preLoaderRoute: typeof AdminEntityBackfillRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/email-health': {
       id: '/admin/email-health'
       path: '/email-health'
@@ -4896,6 +4915,7 @@ interface AdminRouteChildren {
   AdminDmSecurityRoute: typeof AdminDmSecurityRoute
   AdminEmailDomainsRoute: typeof AdminEmailDomainsRoute
   AdminEmailHealthRoute: typeof AdminEmailHealthRoute
+  AdminEntityBackfillRoute: typeof AdminEntityBackfillRoute
   AdminErrorsRoute: typeof AdminErrorsRoute
   AdminFeaturesRoute: typeof AdminFeaturesRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
@@ -4956,6 +4976,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminDmSecurityRoute: AdminDmSecurityRoute,
   AdminEmailDomainsRoute: AdminEmailDomainsRoute,
   AdminEmailHealthRoute: AdminEmailHealthRoute,
+  AdminEntityBackfillRoute: AdminEntityBackfillRoute,
   AdminErrorsRoute: AdminErrorsRoute,
   AdminFeaturesRoute: AdminFeaturesRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
