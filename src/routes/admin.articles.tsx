@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { createFirstArticle, listArticles, upsertArticle } from "@/lib/admin-articles.functions";
+import { createFirstArticle, listArticles, logCreateFirstArticleAuthFailure, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
@@ -18,6 +18,20 @@ export const Route = createFileRoute("/admin/articles")({
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
 
+type ErrorCategory = "network" | "cors" | "timeout" | "server-5xx" | "auth" | "conflict" | "validation" | "unknown";
+
+function categorizeError(message: string, statusCode: number | null): ErrorCategory {
+  const m = (message || "").toLowerCase();
+  if (statusCode === 401 || statusCode === 403 || /unauthor|forbidden|session/.test(m)) return "auth";
+  if (statusCode === 409 || /duplicate|conflict|23505/.test(m)) return "conflict";
+  if (statusCode && statusCode >= 500) return "server-5xx";
+  if (/timeout|timed out/.test(m)) return "timeout";
+  if (/cors/.test(m)) return "cors";
+  if (/failed to fetch|network|networkerror/.test(m)) return "network";
+  if (statusCode === 400 || /invalid|validation/.test(m)) return "validation";
+  return "unknown";
+}
+
 type CreateDiagnostic = {
   action: string;
   at: number;
@@ -26,15 +40,18 @@ type CreateDiagnostic = {
   statusCode: number | null;
   responseSummary: Record<string, unknown>;
   errorMessage: string | null;
+  errorCategory: ErrorCategory | null;
   backendPayload?: unknown;
   timing: { startedAt: string; endedAt: string | null; durationMs: number | null };
   retryable: boolean;
+  attemptCount: number;
 };
 
 function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
   const createFirstFn = useServerFn(createFirstArticle);
+  const logAuthFailFn = useServerFn(logCreateFirstArticleAuthFailure);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
@@ -45,6 +62,9 @@ function ArticlesList() {
   const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const createBusyRef = useRef(false);
+  // Stable idempotency key across retries of the same logical attempt.
+  const attemptIdRef = useRef<string | null>(null);
+  const attemptCountRef = useRef(0);
   const rows = useMemo(
     () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
     [data, filter],
@@ -77,32 +97,41 @@ function ArticlesList() {
     }
   }
 
-  async function runCreateFirstArticle(retryOfAttemptId?: string) {
+  async function runCreateFirstArticle(opts?: { retry?: boolean }) {
+    const isRetry = !!opts?.retry;
     if (createBusyRef.current) {
       const now = new Date().toISOString();
-      setCreateDiagnostic({
+      setCreateDiagnostic((prev) => ({
         action: "Create first article",
         at: Date.now(),
         phase: "blocked",
-        requestParams: { requestedFrom: "/admin/articles", retryOfAttemptId: retryOfAttemptId ?? null },
+        requestParams: { requestedFrom: "/admin/articles", clientAttemptId: attemptIdRef.current, isRetry },
         statusCode: 409,
         responseSummary: { duplicateBlocked: true, creditDeduction: { attempted: false, deducted: false } },
         errorMessage: "Duplicate create request blocked while the first request is still in progress.",
+        errorCategory: "conflict",
         backendPayload: { code: "DUPLICATE_IN_FLIGHT" },
         timing: { startedAt: now, endedAt: now, durationMs: 0 },
         retryable: false,
-      });
+        attemptCount: prev?.attemptCount ?? attemptCountRef.current,
+      }));
       toast.warning("Duplicate create request blocked");
       return;
     }
+    // Reuse attemptId across retries so the server can deduplicate.
+    if (!isRetry || !attemptIdRef.current) {
+      attemptIdRef.current = crypto.randomUUID();
+      attemptCountRef.current = 0;
+    }
+    attemptCountRef.current += 1;
+    const clientAttemptId = attemptIdRef.current!;
     const startedAt = new Date().toISOString();
     const startMs = performance.now();
-    const clientAttemptId = crypto.randomUUID();
     const requestParams = {
-      source: "seo-articles-empty-state",
+      source: "seo-articles-empty-state" as const,
       clientAttemptId,
       requestedFrom: "/admin/articles",
-      retryOfAttemptId: retryOfAttemptId ?? null,
+      retryOfAttemptId: isRetry ? clientAttemptId : null,
     };
     createBusyRef.current = true;
     setCreateBusy(true);
@@ -112,17 +141,20 @@ function ArticlesList() {
       phase: "started",
       requestParams,
       statusCode: null,
-      responseSummary: { state: "request started", creditDeduction: { attempted: false, deducted: false } },
+      responseSummary: { state: isRetry ? "retry in progress" : "request started", creditDeduction: { attempted: false, deducted: false } },
       errorMessage: null,
+      errorCategory: null,
       backendPayload: null,
       timing: { startedAt, endedAt: null, durationMs: null },
       retryable: false,
+      attemptCount: attemptCountRef.current,
     });
     try {
       const result = await createFirstFn({ data: requestParams });
       const endedAt = new Date().toISOString();
       const durationMs = Math.round(performance.now() - startMs);
       const ok = result.ok;
+      const errMsg = ok ? null : result.error?.message ?? "Create first article failed";
       setCreateDiagnostic({
         action: "Create first article",
         at: Date.now(),
@@ -133,39 +165,70 @@ function ArticlesList() {
           ok,
           articleId: result.article?.id ?? null,
           slug: result.article?.slug ?? null,
+          idempotentReplay: (result as any).idempotentReplay ?? false,
           auditLogged: result.auditLogged,
           auditError: result.auditError,
           creditDeduction: result.creditDeduction,
           traceId: result.traceId,
         },
-        errorMessage: ok ? null : result.error?.message ?? "Create first article failed",
+        errorMessage: errMsg,
+        errorCategory: ok ? null : categorizeError(errMsg ?? "", result.statusCode),
         backendPayload: result,
         timing: { startedAt, endedAt, durationMs },
         retryable: !ok && result.transient,
+        attemptCount: attemptCountRef.current,
       });
       if (!ok) {
-        toast.error(result.error?.message ?? "Create first article failed");
+        toast.error(errMsg ?? "Create first article failed");
         return;
       }
-      toast.success("First article draft created");
+      toast.success(
+        (result as any).idempotentReplay ? "Loaded existing draft (idempotent)" : "First article draft created",
+      );
+      // Clear attemptId on success so the next click starts a fresh idempotency key.
+      attemptIdRef.current = null;
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       navigate({ to: "/admin/articles/$id", params: { id: result.article!.id } });
     } catch (error: any) {
       const endedAt = new Date().toISOString();
       const durationMs = Math.round(performance.now() - startMs);
       const message = error?.message ?? "Network or CORS error while creating article";
-      const transient = /timeout|network|failed to fetch|cors|5\d\d/i.test(message);
+      const statusCode = typeof error?.status === "number" ? error.status : null;
+      const category = categorizeError(message, statusCode);
+      const transient = category === "timeout" || category === "network" || category === "cors" || category === "server-5xx";
+      // Audit pathway for auth / pre-admin failures (session timeout, no session, back-nav 401).
+      if (category === "auth" || category === "network" || category === "cors") {
+        const reason =
+          category === "auth"
+            ? (statusCode === 401 ? "session-timeout" : "no-session")
+            : category === "cors"
+            ? "cors-error"
+            : "network-error";
+        try {
+          await logAuthFailFn({
+            data: {
+              clientAttemptId,
+              requestedFrom: "/admin/articles",
+              reason: reason as any,
+              statusCode,
+              errorMessage: message,
+            },
+          });
+        } catch { /* never block UI on audit */ }
+      }
       setCreateDiagnostic({
         action: "Create first article",
         at: Date.now(),
         phase: "failed",
         requestParams,
-        statusCode: null,
+        statusCode,
         responseSummary: { ok: false, networkError: true, creditDeduction: { attempted: false, deducted: false } },
         errorMessage: message,
+        errorCategory: category,
         backendPayload: { code: "CLIENT_NETWORK_ERROR", message, stack: error?.stack ?? null },
         timing: { startedAt, endedAt, durationMs },
         retryable: transient,
+        attemptCount: attemptCountRef.current,
       });
       toast.error(message);
     } finally {
@@ -173,6 +236,7 @@ function ArticlesList() {
       setCreateBusy(false);
     }
   }
+
 
   const totalCount = (data ?? []).length;
 
@@ -263,7 +327,7 @@ function ArticlesList() {
           <CreateFirstArticleDiagnostics
             diagnostic={createDiagnostic}
             busy={createBusy}
-            onRetry={() => void runCreateFirstArticle(String(createDiagnostic?.requestParams.clientAttemptId ?? ""))}
+            onRetry={() => void runCreateFirstArticle({ retry: true })}
           />
         </div>
       ) : data && rows.length === 0 ? (
@@ -382,12 +446,23 @@ function CreateFirstArticleDiagnostics({
       {failed && (
         <div className="mt-3 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
           Request failed. No article-generation credits were used because the action did not complete successfully.
+          {diagnostic?.errorCategory && (
+            <div className="mt-1 text-[11px]">
+              Category: <span className="font-mono text-rose-200">{diagnostic.errorCategory}</span>
+              {" · "}attempt #{diagnostic.attemptCount}
+              {diagnostic.timing.durationMs != null && <> · took {diagnostic.timing.durationMs}ms</>}
+              {diagnostic.timing.endedAt && <> · last at {new Date(diagnostic.timing.endedAt).toLocaleTimeString()}</>}
+            </div>
+          )}
           {diagnostic?.errorMessage && <div className="mt-1 font-mono text-[11px]">Exact error: {diagnostic.errorMessage}</div>}
         </div>
       )}
       {!failed && (
         <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
           Credit safeguard: the draft is created first. Credits are not deducted unless a later AI generation request succeeds.
+          {diagnostic?.responseSummary && (diagnostic.responseSummary as any).idempotentReplay && (
+            <div className="mt-1 text-[11px]">Idempotent replay — same attempt key returned the existing draft, no duplicate created.</div>
+          )}
         </div>
       )}
       {diagnostic && (
@@ -415,10 +490,19 @@ function CreateFirstArticleDiagnostics({
           type="button"
           onClick={onRetry}
           disabled={busy}
-          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
+          aria-busy={busy}
+          className="mt-3 inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Retrying…" : "Retry create"}
+          {busy && <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />}
+          {busy
+            ? `Retrying (attempt #${(diagnostic.attemptCount ?? 0) + 1})…`
+            : `Retry create (${diagnostic.errorCategory ?? "transient"})`}
         </button>
+      )}
+      {diagnostic && !diagnostic.retryable && diagnostic.phase === "failed" && (
+        <div className="mt-3 text-[11px] text-muted-foreground">
+          Not auto-retryable — {diagnostic.errorCategory ?? "unknown"} errors require manual investigation before re-submitting.
+        </div>
       )}
     </div>
   );
