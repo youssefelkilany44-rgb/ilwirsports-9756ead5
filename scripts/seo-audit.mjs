@@ -216,6 +216,39 @@ async function auditPublicPages(disallows) {
       }
     }
 
+    // Per-template structured-data fixture validation
+    const fixture = FIXTURES[rule.path];
+    if (fixture?.required?.length) {
+      const parsed = jsonLdBlocks
+        .map((b) => {
+          const inner = b.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "");
+          try {
+            const v = JSON.parse(inner);
+            return Array.isArray(v) ? v : [v];
+          } catch {
+            return [];
+          }
+        })
+        .flat();
+      for (const req of fixture.required) {
+        const node = parsed.find((n) => n && n["@type"] === req.type);
+        if (!node) {
+          const msg = `structured-data: missing @type=${req.type}`;
+          row.issues.push(msg);
+          errors.push(`${rule.path}: ${msg}`);
+          continue;
+        }
+        const missingFields = req.fields.filter(
+          (f) => node[f] === undefined || node[f] === null || node[f] === "",
+        );
+        if (missingFields.length) {
+          const msg = `structured-data ${req.type} missing fields: ${missingFields.join(", ")}`;
+          row.issues.push(msg);
+          errors.push(`${rule.path}: ${msg}`);
+        }
+      }
+    }
+
     // Title (for near-duplicate check)
     row.title = (r.text.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] ?? "").trim();
 
