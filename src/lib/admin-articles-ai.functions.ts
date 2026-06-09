@@ -65,8 +65,7 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
         .ilike("city", `%${data.city}%`)
         .limit(5),
       supabaseAdmin.from("sessions")
-        .select("title, city, sport_slug")
-        .eq("sport_slug", data.sport_slug)
+        .select("title, city")
         .ilike("city", `%${data.city}%`)
         .order("created_at", { ascending: false })
         .limit(5),
