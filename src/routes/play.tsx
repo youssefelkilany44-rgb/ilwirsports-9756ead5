@@ -14,6 +14,7 @@ import {
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 import { getPlayPageStats } from "@/lib/play-page.functions";
+import { useMarqueeFps } from "@/hooks/use-marquee-fps";
 
 export const Route = createFileRoute("/play")({
   head: () => ({
@@ -281,6 +282,7 @@ function ActionCard({
 
 function PlayPage() {
   const [showIosModal, setShowIosModal] = useState(false);
+  useMarqueeFps("play-pillars", { enabled: import.meta.env.DEV });
   const fetchStats = useServerFn(getPlayPageStats);
   const stats = useQuery({
     queryKey: ["play-stats"],
