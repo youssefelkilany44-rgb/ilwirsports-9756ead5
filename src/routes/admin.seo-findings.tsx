@@ -310,7 +310,7 @@ function SeoFindingsAdmin() {
             failing
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={onTriggerAudit}
             disabled={busy !== null}
@@ -318,6 +318,8 @@ function SeoFindingsAdmin() {
           >
             {busy === "audit" ? "Dispatching…" : "Trigger CI audit"}
           </button>
+          <CiRunPill run={ciRun} />
+
           <button
             onClick={onRefresh}
             disabled={busy !== null}
