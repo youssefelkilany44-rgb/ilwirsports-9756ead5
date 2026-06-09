@@ -112,6 +112,7 @@ import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
+import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
@@ -756,6 +757,11 @@ const AdminShippingRoute = AdminShippingRouteImport.update({
 const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
   id: '/seo-scan',
   path: '/seo-scan',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
+  id: '/seo-insights',
+  path: '/seo-insights',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
@@ -1496,6 +1502,7 @@ export interface FileRoutesByFullPath {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -1718,6 +1725,7 @@ export interface FileRoutesByTo {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -1944,6 +1952,7 @@ export interface FileRoutesById {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -2172,6 +2181,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -2394,6 +2404,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -2619,6 +2630,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -3582,6 +3594,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-scan'
       fullPath: '/admin/seo-scan'
       preLoaderRoute: typeof AdminSeoScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-insights': {
+      id: '/admin/seo-insights'
+      path: '/seo-insights'
+      fullPath: '/admin/seo-insights'
+      preLoaderRoute: typeof AdminSeoInsightsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/seo-findings': {
@@ -4575,6 +4594,7 @@ interface AdminRouteChildren {
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
+  AdminSeoInsightsRoute: typeof AdminSeoInsightsRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSplashRoute: typeof AdminSplashRoute
@@ -4630,6 +4650,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRolesRoute: AdminRolesRoute,
   AdminSeoAuditRoute: AdminSeoAuditRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
+  AdminSeoInsightsRoute: AdminSeoInsightsRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminSplashRoute: AdminSplashRoute,
