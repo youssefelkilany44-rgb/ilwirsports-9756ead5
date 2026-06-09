@@ -94,30 +94,75 @@ type Check = {
  *   60–79      → warning (still allowed)
  *   < 60       → block publish
  */
+/** Normalize body for similarity: lowercase, strip md/punct, collapse spaces. */
+function normalizeBody(s: string): string {
+  return (s || "")
+    .toLowerCase()
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/[#>*_`~\-]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** 5-word shingle set for Jaccard similarity. */
+function shingleSet(text: string, n = 5): Set<string> {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out = new Set<string>();
+  for (let i = 0; i + n <= words.length; i++) out.add(words.slice(i, i + n).join(" "));
+  return out;
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const x of a) if (b.has(x)) inter++;
+  return inter / (a.size + b.size - inter);
+}
+
 async function buildReadinessReport(p: ReadinessInput) {
   const checks: Check[] = [];
+
+  // ── Knowledge graph: Sport → Country → City → Club → Session → Article → Author
   const sportId = p.sport_slug
-    ? (await supabaseAdmin.from("sports").select("id").eq("slug", p.sport_slug).maybeSingle()).data?.id ?? null
+    ? (await supabaseAdmin.from("sports").select("id, name").eq("slug", p.sport_slug).maybeSingle()).data?.id ?? null
     : null;
 
-  // 1. Knowledge graph
   checks.push({
-    key: "sport", label: "Sport linked", category: "graph", weight: 8,
-    ok: !!sportId, detail: sportId ? `Linked to ${p.sport_slug}` : (p.sport_slug ? `Sport "${p.sport_slug}" not found in sports table` : "No sport selected"),
+    key: "sport", label: "Sport linked", category: "graph", weight: 6,
+    ok: !!sportId,
+    detail: sportId ? `Linked to ${p.sport_slug}` : (p.sport_slug ? `Sport "${p.sport_slug}" not found in sports table` : "No sport selected"),
     fixHint: "Editor → Sport dropdown",
   });
   checks.push({
-    key: "country", label: "Country linked", category: "graph", weight: 6,
+    key: "country", label: "Country linked", category: "graph", weight: 5,
     ok: !!p.country_code, detail: p.country_code ? `Country: ${p.country_code}` : "No country selected",
     fixHint: "Editor → Country dropdown",
   });
+
+  // Country ↔ Sport active edge
+  let countrySportActive = false;
+  if (sportId && p.country_code) {
+    const { data: cs } = await supabaseAdmin
+      .from("country_sports").select("id").eq("sport_id", sportId).eq("country_code", p.country_code).maybeSingle();
+    countrySportActive = !!cs;
+  }
   checks.push({
-    key: "city", label: "City linked", category: "graph", weight: 6,
+    key: "country_sport", label: "Sport active in country", category: "graph", weight: 4,
+    ok: countrySportActive,
+    detail: countrySportActive ? `${p.sport_slug} is active in ${p.country_code}` : "Sport/country pair missing from country_sports",
+    fixHint: "Activate this sport for the country in the admin sports tab",
+  });
+
+  checks.push({
+    key: "city", label: "City linked", category: "graph", weight: 5,
     ok: !!p.city, detail: p.city ? `City: ${p.city}` : "No city set",
     fixHint: "Editor → City field",
   });
 
-  // 2. Sessions + Clubs in the city
+  // City → Club → Session edges
   let sCount = 0, cCount = 0;
   if (p.city) {
     let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", p.city);
@@ -128,17 +173,48 @@ async function buildReadinessReport(p: ReadinessInput) {
     cCount = (await cQ).count ?? 0;
   }
   checks.push({
-    key: "sessions", label: "Sessions exist in city", category: "links", weight: 10,
-    ok: sCount > 0, detail: p.city ? `${sCount} session(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
-    fixHint: "Host a session in this city before publishing",
-  });
-  checks.push({
-    key: "clubs", label: "Clubs exist in city", category: "links", weight: 10,
-    ok: cCount > 0, detail: p.city ? `${cCount} club(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    key: "clubs", label: "Club exists (City → Club)", category: "graph", weight: 8,
+    ok: cCount > 0,
+    detail: p.city ? `${cCount} club(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
     fixHint: "Create a club in this city before publishing",
   });
+  checks.push({
+    key: "sessions", label: "Session exists (Club → Session)", category: "graph", weight: 8,
+    ok: sCount > 0,
+    detail: p.city ? `${sCount} session(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    fixHint: "Host a session in this city before publishing",
+  });
 
-  // 3. Related articles (same sport, excluding this draft)
+  // Article → Author edge (Person + ProfilePage JSON-LD)
+  const authorName = (p.author_name ?? "").trim();
+  const authorSlug = authorName.toLowerCase().replace(/\s+/g, "-");
+  let authorProfileOk = false;
+  let authorDetail = "No author set";
+  if (authorName) {
+    if (authorSlug === "ilwir-editorial" || authorName === "ILWIR Editorial") {
+      authorProfileOk = true;
+      authorDetail = "Linked to /authors/ilwir-editorial (Person + ProfilePage)";
+    } else {
+      authorDetail = `Author "${authorName}" has no /authors/${authorSlug} profile page`;
+    }
+  }
+  checks.push({
+    key: "author_profile", label: "Author profile page (Article → Author)", category: "graph", weight: 8,
+    ok: authorProfileOk, detail: authorDetail,
+    fixHint: "Set Author to \"ILWIR Editorial\" or create /authors/{slug} with bio + expertise",
+  });
+
+  // ── Internal links
+  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors)\/[^\s)]+)/g;
+  const internalLinks = [...((p.body_md ?? "").matchAll(internalLinkRe))];
+  checks.push({
+    key: "internal_links", label: "Internal links (≥ 2)", category: "links", weight: 6,
+    ok: internalLinks.length >= 2,
+    detail: `${internalLinks.length} internal link(s) found in body`,
+    fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
+  });
+
+  // Related articles for sport (Article ↔ Article edge)
   let relCount = 0;
   if (p.sport_slug) {
     let rQ = supabaseAdmin.from("articles").select("id", { count: "exact", head: true })
@@ -147,38 +223,28 @@ async function buildReadinessReport(p: ReadinessInput) {
     relCount = (await rQ).count ?? 0;
   }
   checks.push({
-    key: "related", label: "Related articles exist", category: "links", weight: 8,
-    ok: relCount > 0, detail: p.sport_slug ? `${relCount} other published article(s) for ${p.sport_slug}` : "Set a sport first",
+    key: "related", label: "Related articles for sport", category: "links", weight: 4,
+    ok: relCount > 0,
+    detail: p.sport_slug ? `${relCount} other published article(s) for ${p.sport_slug}` : "Set a sport first",
     fixHint: "Publish another article for this sport, or pick a sport that already has content",
   });
 
-  // 4. Internal links inside body
-  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors)\/[^\s)]+)/g;
-  const internalLinks = [...((p.body_md ?? "").matchAll(internalLinkRe))];
-  checks.push({
-    key: "internal_links", label: "Internal links (≥ 2)", category: "links", weight: 8,
-    ok: internalLinks.length >= 2,
-    detail: `${internalLinks.length} internal link(s) found in body`,
-    fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
-  });
-
-  // 5. Content depth
+  // ── Content quality
   const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
   checks.push({
-    key: "body_length", label: "Body length (≥ 600 words)", category: "content", weight: 10,
+    key: "body_length", label: "Body length (≥ 600 words)", category: "content", weight: 8,
     ok: words >= 600, detail: `${words} word(s)`,
     fixHint: "Expand the body — use AI draft, then enrich with local detail",
   });
 
-  // 6. FAQ
   const faq = (p.faq ?? []).filter((f) => f.q?.trim() && f.a?.trim());
   checks.push({
-    key: "faq", label: "FAQ entries (≥ 3)", category: "content", weight: 8,
+    key: "faq", label: "FAQ entries (≥ 3)", category: "content", weight: 6,
     ok: faq.length >= 3, detail: `${faq.length} FAQ entries`,
     fixHint: "Editor → FAQ section",
   });
 
-  // 7. Duplicate content check
+  // Exact slug/title duplicate
   let dup = false;
   if (p.slug || p.title) {
     let dQ = supabaseAdmin.from("articles").select("id").in("status", ["published", "scheduled"]);
@@ -190,23 +256,46 @@ async function buildReadinessReport(p: ReadinessInput) {
     dup = (dRows ?? []).length > 0;
   }
   checks.push({
-    key: "duplicate", label: "No duplicate slug/title", category: "content", weight: 6,
+    key: "duplicate_exact", label: "No duplicate slug/title", category: "content", weight: 6,
     ok: !dup, detail: dup ? "Another published article shares this slug or title" : "Slug and title are unique",
     fixHint: "Change the slug or title in the editor",
   });
 
-  // 8. Hero image
+  // Near-duplicate body (5-gram Jaccard against recent articles, same sport when set)
+  let bestSim = 0;
+  let bestSlug: string | null = null;
+  const norm = normalizeBody(p.body_md ?? "");
+  if (norm.split(" ").length >= 80) {
+    const draftShingles = shingleSet(norm);
+    let nq = supabaseAdmin.from("articles").select("slug, body_md")
+      .in("status", ["published", "scheduled"])
+      .order("updated_at", { ascending: false }).limit(40);
+    if (p.id) nq = nq.neq("id", p.id);
+    if (p.sport_slug) nq = nq.eq("sport_slug", p.sport_slug);
+    const { data: pool } = await nq;
+    for (const row of pool ?? []) {
+      const sim = jaccard(draftShingles, shingleSet(normalizeBody((row as any).body_md ?? "")));
+      if (sim > bestSim) { bestSim = sim; bestSlug = (row as any).slug; }
+    }
+  }
+  const simPct = Math.round(bestSim * 100);
   checks.push({
-    key: "hero", label: "Hero image attached", category: "authority", weight: 8,
+    key: "duplicate_near", label: "No near-duplicate body (< 35% similar)", category: "content", weight: 6,
+    ok: bestSim < 0.35,
+    detail: bestSlug ? `Highest similarity: ${simPct}% vs /blog/${bestSlug}` : "No similar article body found",
+    fixHint: "Rewrite sections with city/club specifics — avoid templated copy across cities",
+  });
+
+  // ── Authority
+  checks.push({
+    key: "hero", label: "Hero image attached", category: "authority", weight: 6,
     ok: !!(p.hero_url && p.hero_url.trim()), detail: p.hero_url ? "Hero present" : "Missing hero",
     fixHint: "Click \"AI hero\" in the editor",
   });
-
-  // 9. Author
   checks.push({
-    key: "author", label: "Author set", category: "authority", weight: 4,
-    ok: !!(p.author_name && p.author_name.trim()),
-    detail: p.author_name ?? "Defaults to ILWIR Editorial — set explicitly for stronger signals",
+    key: "author_set", label: "Author name set", category: "authority", weight: 4,
+    ok: !!authorName,
+    detail: authorName || "Defaults to ILWIR Editorial — set explicitly for stronger signals",
     fixHint: "Editor → Author name (use \"ILWIR Editorial\")",
   });
 
@@ -216,12 +305,21 @@ async function buildReadinessReport(p: ReadinessInput) {
   const blockers = checks.filter((c) => !c.ok);
   const verdict: "ok" | "warn" | "block" = score >= 80 ? "ok" : score >= 60 ? "warn" : "block";
 
+  // Knowledge-graph chain string for the UI
+  const chain = [
+    { key: "sport", label: p.sport_slug || "Sport", ok: !!sportId },
+    { key: "country", label: p.country_code || "Country", ok: !!p.country_code },
+    { key: "country_sport", label: "Active", ok: countrySportActive },
+    { key: "city", label: p.city || "City", ok: !!p.city },
+    { key: "clubs", label: "Club", ok: cCount > 0 },
+    { key: "sessions", label: "Session", ok: sCount > 0 },
+    { key: "article", label: "Article", ok: !!(p.slug && p.title) },
+    { key: "author", label: authorName || "Author", ok: authorProfileOk },
+  ];
+
   return {
-    score,
-    verdict,
-    checks,
+    score, verdict, checks, chain,
     blockers: blockers.map((b) => ({ key: b.key, label: b.label, category: b.category, reason: b.detail, fixHint: b.fixHint })),
-    // Back-compat with previous validateArticleLinks consumers:
     ok: checks.filter((c) => c.ok).map((c) => c.label),
     issues: blockers.map((b) => ({ field: b.key, label: b.label, reason: b.detail })),
     valid: verdict !== "block",
