@@ -14,6 +14,7 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
+import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
 
 interface GscRow {
@@ -451,6 +452,8 @@ function SeoInsightsPage() {
               </ul>
             )}
           </section>
+
+          <UrlInspectionPanel />
 
           <p className="text-xs text-mist/70">Last refreshed {new Date(data.generatedAt).toLocaleString()}</p>
         </>
