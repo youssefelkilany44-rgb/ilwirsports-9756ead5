@@ -229,3 +229,49 @@ function ArticlesList() {
     </div>
   );
 }
+
+function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDiagnostic | null }) {
+  const failed = diagnostic?.phase === "failed" || diagnostic?.phase === "blocked";
+  return (
+    <div className="mt-4 rounded-lg border border-border/70 bg-background/40 p-3 text-xs">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="font-semibold text-foreground">Create first article diagnostics</div>
+          <div className="mt-0.5 text-muted-foreground">
+            {diagnostic
+              ? `${diagnostic.phase} · status ${diagnostic.statusCode ?? "pending"}`
+              : "No click recorded yet."}
+          </div>
+        </div>
+        <span className={
+          "rounded-full border px-2 py-0.5 " +
+          (failed
+            ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
+            : diagnostic?.phase === "succeeded"
+            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+            : "border-amber-500/40 bg-amber-500/10 text-amber-200")
+        }>
+          credits used: {diagnostic?.responseSummary?.creditsUsed === true ? "yes" : "no"}
+        </span>
+      </div>
+      {failed && (
+        <div className="mt-3 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
+          Request failed. No article-generation credits were used because the action did not complete successfully.
+          {diagnostic?.errorMessage && <div className="mt-1 font-mono text-[11px]">Exact error: {diagnostic.errorMessage}</div>}
+        </div>
+      )}
+      {diagnostic && (
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Request params</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.requestParams, null, 2)}</pre>
+          </details>
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Response summary</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify({ statusCode: diagnostic.statusCode, ...diagnostic.responseSummary }, null, 2)}</pre>
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}
