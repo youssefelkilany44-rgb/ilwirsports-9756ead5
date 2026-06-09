@@ -291,9 +291,17 @@ export function SeoDiagnosticsPanel() {
           disabled={coverageBusy}
           className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
         >
-          {coverageBusy ? "scanning…" : coverage ? "re-scan" : "scan"}
+          {coverageBusy
+            ? `scanning… (${coverageAttempt}/4)`
+            : coverage ? "re-scan" : "scan"}
         </button>
       </div>
+      {coverageError && (
+        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click re-scan</div>
+      )}
+      {coverageBusy && (
+        <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
+      )}
 
       {coverage && (
         <div className="mt-2">
