@@ -81,11 +81,19 @@ function ArticleEditor() {
   const [heroStatus, setHeroStatus] = useState<string>("");
   const [heroJob, setHeroJob] = useState<{ status: string | null; error: string | null; started_at: string | null } | null>(null);
 
-  async function generateHero() {
+  async function generateHero(opts?: { confirm?: boolean }) {
     if (!form.slug) { toast.error("Save a slug first"); return; }
     if (!form.id) { toast.error("Save the article first so the hero job can be tracked"); return; }
+    if (opts?.confirm) {
+      const ok = window.confirm(
+        heroJob?.status === "failed"
+          ? "Re-run hero generation? Only this article's failed job will be retried. Duplicate concurrent generations are blocked server-side."
+          : "Generate a new hero image? This calls the AI gateway and replaces the current hero on success.",
+      );
+      if (!ok) return;
+    }
     setHeroBusy(true);
-    setHeroStatus("Queuing…");
+    setHeroStatus("Claiming job…");
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: sess } = await supabase.auth.getSession();
