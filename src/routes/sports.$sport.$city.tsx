@@ -3,6 +3,8 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getSportCityHub } from "@/lib/sports-hub.functions";
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
   buildSportsEventJsonLd,
   buildBreadcrumbJsonLd,
@@ -14,7 +16,8 @@ export const Route = createFileRoute("/sports/$sport/$city")({
   loader: async ({ params }) => {
     const data = await getSportCityHub({ data: { sport: params.sport, city: params.city } });
     if (!data || !data.hasContent) throw notFound();
-    return data;
+    const rails = await getDiscoveryRails({ data: { sport: params.sport, city: params.city } });
+    return { ...data, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -109,6 +112,8 @@ function SportCityHub() {
           </ul>
         </section>
       )}
+
+      <DiscoveryRails rails={d.rails} />
     </div>
   );
 }

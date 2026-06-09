@@ -5,6 +5,8 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getCountryHub } from "@/lib/country-hub.functions";
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { buildBreadcrumbJsonLd, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
@@ -12,7 +14,8 @@ export const Route = createFileRoute("/country/$code")({
   loader: async ({ params }) => {
     const data = await getCountryHub({ data: { code: params.code } });
     if (!data || !data.hasContent) throw notFound();
-    return data;
+    const rails = await getDiscoveryRails({ data: { country: params.code } });
+    return { ...data, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -43,7 +46,7 @@ export const Route = createFileRoute("/country/$code")({
 });
 
 function CountryHub() {
-  const d = Route.useLoaderData() as NonNullable<Awaited<ReturnType<typeof getCountryHub>>>;
+  const d = Route.useLoaderData() as any;
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Countries</nav>
@@ -51,7 +54,7 @@ function CountryHub() {
       <p className="mt-2 text-muted-foreground">{d.sports.length} sports with active content.</p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {d.sports.map((s) => (
+        {d.sports.map((s: any) => (
           <div key={s.slug} className="rounded-xl border border-border bg-card/40 p-4">
             <div className="flex items-baseline justify-between">
               <Link to="/sports/$sport" params={{ sport: s.slug }} className="font-display text-lg font-semibold underline-offset-4 hover:underline">
@@ -61,7 +64,7 @@ function CountryHub() {
             </div>
             {s.cities.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                {s.cities.map((c) => (
+                {s.cities.map((c: any) => (
                   <Link key={c.slug} to="/sports/$sport/$city" params={{ sport: s.slug, city: c.slug }}
                     className="rounded-full border border-border bg-background/60 px-3 py-1 capitalize hover:border-primary">
                     {c.name}{c.sessions > 0 ? ` · ${c.sessions}` : ""}
@@ -77,7 +80,7 @@ function CountryHub() {
         <section className="mt-12">
           <h2 className="font-display text-xl font-semibold">Latest articles</h2>
           <ul className="mt-4 space-y-2">
-            {d.recentArticles.map((a) => (
+            {d.recentArticles.map((a: any) => (
               <li key={a.slug}>
                 <Link to="/blog/$slug" params={{ slug: a.slug }} className="text-sm underline-offset-4 hover:underline">
                   {a.title}
@@ -87,6 +90,8 @@ function CountryHub() {
           </ul>
         </section>
       )}
+
+      <DiscoveryRails rails={d.rails} />
     </div>
   );
 }

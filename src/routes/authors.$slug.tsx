@@ -8,6 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { jsonLdScript, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 
 type Author = {
   slug: string; name: string; bio: string;
@@ -51,8 +53,11 @@ export const Route = createFileRoute("/authors/$slug")({
   loader: async ({ params }) => {
     const author = AUTHORS[params.slug];
     if (!author) throw notFound();
-    const articles = await listAuthorArticles({ data: { author_name: author.name } });
-    return { author, articles };
+    const [articles, rails] = await Promise.all([
+      listAuthorArticles({ data: { author_name: author.name } }),
+      getDiscoveryRails({ data: {} }),
+    ]);
+    return { author, articles, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -112,7 +117,7 @@ export const Route = createFileRoute("/authors/$slug")({
 });
 
 function AuthorPage() {
-  const { author, articles } = Route.useLoaderData();
+  const { author, articles, rails } = Route.useLoaderData();
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 text-foreground">
       <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / Authors</nav>
@@ -143,6 +148,7 @@ function AuthorPage() {
           </ul>
         )}
       </section>
+      <DiscoveryRails rails={rails} />
     </main>
   );
 }
