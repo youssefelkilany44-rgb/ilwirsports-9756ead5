@@ -159,10 +159,27 @@ function ArticleEditor() {
       );
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       if (row && isNew) navigate({ to: "/admin/articles/$id", params: { id: (row as any).id } });
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) {
+      const msg = String(e?.message ?? "Save failed");
+      toast.error(msg.split("\n")[0], { description: msg.includes("\n") ? msg.split("\n").slice(1).join("\n") : undefined, duration: 8000 });
+      // Auto-refresh link report so the editor shows what's missing.
+      try {
+        const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+        setLinkReport(r);
+      } catch {}
+    }
   }
 
-  function publish() {
+  async function checkLinks() {
+    setLinksBusy(true);
+    try {
+      const r = await linksFn({ data: { sport_slug: form.sport_slug || null, country_code: form.country_code || null, city: form.city || null } });
+      setLinkReport(r);
+      if (r.valid) toast.success("All links present");
+      else toast.error(`${r.issues.length} link issue(s)`);
+    } catch (e: any) { toast.error(e.message); }
+    finally { setLinksBusy(false); }
+  }
     save({ status: "published", published_at: form.published_at || new Date().toISOString() });
   }
   function schedule() {
