@@ -193,7 +193,12 @@ export function SeoDiagnosticsPanel() {
         const r = await fetch(`/api/public/seo-coverage?only=${only}&b=${Date.now()}`);
         if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        setCoverage(await r.json());
+        const data: Coverage = await r.json();
+        setCoverage(data);
+        writePrev({
+          generatedAt: new Date().toISOString(),
+          failingPaths: data.results.filter((x) => !x.ok).map((x) => x.path),
+        });
         setCoverageBusy(false);
         setCoverageAttempt(0);
         return;
