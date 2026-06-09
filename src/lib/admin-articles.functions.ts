@@ -76,12 +76,16 @@ async function buildLinkReport(payload: {
   const issues: { field: string; label: string; reason: string }[] = [];
   const ok: string[] = [];
 
+  const sportId = payload.sport_slug
+    ? (await supabaseAdmin.from("sports").select("id").eq("slug", payload.sport_slug).maybeSingle()).data?.id ?? null
+    : null;
+
   if (!payload.sport_slug) {
     issues.push({ field: "sport_slug", label: "Sport", reason: "No sport selected on the editor." });
+  } else if (!sportId) {
+    issues.push({ field: "sport_slug", label: "Sport", reason: `Sport "${payload.sport_slug}" not found in sports table.` });
   } else {
-    const { data } = await supabaseAdmin.from("sports").select("slug").eq("slug", payload.sport_slug).maybeSingle();
-    if (!data) issues.push({ field: "sport_slug", label: "Sport", reason: `Sport "${payload.sport_slug}" not found in sports table.` });
-    else ok.push("Sport");
+    ok.push("Sport");
   }
 
   if (!payload.country_code) {
