@@ -7,7 +7,7 @@ import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
-import { AdminNavButton } from "@/components/admin/AdminNavButton";
+import { AdminNavButton, type AdminNavDiagnostic } from "@/components/admin/AdminNavButton";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
@@ -27,6 +27,7 @@ function ArticlesList() {
     queryFn: () => fn(),
   });
   const [filter, setFilter] = useState<Status>("all");
+  const [createDiagnostic, setCreateDiagnostic] = useState<AdminNavDiagnostic | null>(null);
   const rows = useMemo(
     () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
     [data, filter],
@@ -137,6 +138,8 @@ function ArticlesList() {
               to="/admin/articles/$id"
               params={{ id: "new" }}
               pendingLabel="Opening editor…"
+              actionName="Create first article"
+              onDiagnostic={setCreateDiagnostic}
             >
               Create first article
             </AdminNavButton>
@@ -144,6 +147,7 @@ function ArticlesList() {
               View SEO Insights
             </AdminNavButton>
           </div>
+          <CreateFirstArticleDiagnostics diagnostic={createDiagnostic} />
         </div>
       ) : data && rows.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
