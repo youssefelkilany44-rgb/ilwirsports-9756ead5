@@ -418,11 +418,40 @@ function SeoInsightsPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, suffix }: { label: string; value: number; suffix?: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{label}</p>
-      <p className="mt-1 font-display text-3xl font-bold text-pearl">{value.toLocaleString()}</p>
+      <p className="mt-1 font-display text-3xl font-bold text-pearl">
+        {value.toLocaleString()}{suffix ?? ""}
+      </p>
+    </div>
+  );
+}
+
+function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; impressions: number; clicks: number; pages: number }> }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+      <h2 className="mb-3 font-display text-lg font-semibold text-pearl">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-mist">No GSC data yet for this slice.</p>
+      ) : (
+        <table className="w-full text-sm text-mist">
+          <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
+            <tr><th className="text-left">Slug</th><th className="text-right">Impr.</th><th className="text-right">Clicks</th><th className="text-right">Pages</th></tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 12).map((r) => (
+              <tr key={r.key} className="border-t border-white/5">
+                <td className="py-1.5 text-pearl">{r.key}</td>
+                <td className="py-1.5 text-right">{r.impressions.toLocaleString()}</td>
+                <td className="py-1.5 text-right">{r.clicks.toLocaleString()}</td>
+                <td className="py-1.5 text-right">{r.pages}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
