@@ -161,6 +161,7 @@ function SeoAuditDashboard() {
                     <th className="p-3 text-right">Robots ✗</th>
                     <th className="p-3 text-right">Pages</th>
                     <th className="p-3 text-right">Sitemap URLs</th>
+                    <th className="p-3 text-right">Run</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -178,6 +179,15 @@ function SeoAuditDashboard() {
                       </td>
                       <td className="p-3 text-right">{p.pages}</td>
                       <td className="p-3 text-right">{p.sitemapUrls}</td>
+                      <td className="p-3 text-right">
+                        {p.runUrl ? (
+                          <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                            #{p.runId ?? "open"}
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
