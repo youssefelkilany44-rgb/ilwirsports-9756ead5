@@ -367,8 +367,29 @@ async function main() {
     errors,
   };
   mkdirSync("test-results", { recursive: true });
+  mkdirSync("artifacts", { recursive: true });
   writeFileSync("test-results/seo-audit-report.json", JSON.stringify(report, null, 2));
   writeFileSync("test-results/seo-audit-report.html", renderHtml());
+
+  // Append a trend point for the internal dashboard (kept under public/ so
+  // the admin SEO-audit page can fetch it without server round-trips).
+  const historyPath = "public/seo-audit-history.json";
+  let history = [];
+  if (existsSync(historyPath)) {
+    try { history = JSON.parse(readFileSync(historyPath, "utf8")); } catch { history = []; }
+  }
+  history.push({
+    ts: report.generatedAt,
+    errors: errors.length,
+    warnings: warnings.length,
+    thin: thin.length,
+    pages: pageRows.length,
+    sitemapUrls: sitemapRows.reduce((s, r) => s + (r.urls ?? 0), 0),
+    canonicalFailures: pageRows.filter((p) => p.canonicalOk === false).length,
+    robotsFailures: pageRows.filter((p) => /noindex/i.test(p.robots ?? "") && p.kind !== "private").length,
+  });
+  history = history.slice(-200);
+  writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
   if (errors.length) {
     console.error(`SEO audit FAILED — ${errors.length} issue(s):`);
