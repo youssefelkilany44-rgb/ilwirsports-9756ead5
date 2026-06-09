@@ -254,6 +254,9 @@ export type Database = {
           excerpt: string | null
           faq: Json
           featured: boolean
+          hero_job_error: string | null
+          hero_job_started_at: string | null
+          hero_job_status: string
           hero_url: string | null
           id: string
           meta_description: string | null
@@ -274,6 +277,9 @@ export type Database = {
           excerpt?: string | null
           faq?: Json
           featured?: boolean
+          hero_job_error?: string | null
+          hero_job_started_at?: string | null
+          hero_job_status?: string
           hero_url?: string | null
           id?: string
           meta_description?: string | null
@@ -294,6 +300,9 @@ export type Database = {
           excerpt?: string | null
           faq?: Json
           featured?: boolean
+          hero_job_error?: string | null
+          hero_job_started_at?: string | null
+          hero_job_status?: string
           hero_url?: string | null
           id?: string
           meta_description?: string | null
