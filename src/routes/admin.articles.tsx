@@ -327,7 +327,7 @@ function ArticlesList() {
           <CreateFirstArticleDiagnostics
             diagnostic={createDiagnostic}
             busy={createBusy}
-            onRetry={() => void runCreateFirstArticle(String(createDiagnostic?.requestParams.clientAttemptId ?? ""))}
+            onRetry={() => void runCreateFirstArticle({ retry: true })}
           />
         </div>
       ) : data && rows.length === 0 ? (
