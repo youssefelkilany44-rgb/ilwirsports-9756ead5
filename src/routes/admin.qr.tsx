@@ -372,46 +372,35 @@ function JerseyQrSection() {
   useEffect(() => {
     let cancelled = false;
     setQrError(null);
-    import("qrcode")
-      .then((QRCode) => {
-        if (cancelled || !canvasRef.current) return;
-        return QRCode.toCanvas(canvasRef.current, variant.url, {
-          errorCorrectionLevel: ecLevel,
-          width: 220,
-          margin: 2,
-          color: { dark: fgColor, light: bgColor },
-        }).then(() => {
-          if (cancelled || !canvasRef.current) return;
-          if (crest) drawCrestOverlay(canvasRef.current);
-        });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setQrError("Failed to render QR preview. Check colors are valid hex.");
-        // eslint-disable-next-line no-console
-        console.warn("[jersey-qr] preview render failed", err);
-      });
+    if (!canvasRef.current) return;
+    renderPremiumQrCanvas(canvasRef.current, {
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: 220,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    }).catch((err) => {
+      if (cancelled) return;
+      setQrError("Failed to render QR preview. Check colors are valid hex.");
+      // eslint-disable-next-line no-console
+      console.warn("[jersey-qr] preview render failed", err);
+    });
     return () => {
       cancelled = true;
     };
   }, [ecLevel, fgColor, bgColor, variant.url, crest]);
 
-  const renderToCanvas = async (target: HTMLCanvasElement, px: number) => {
-    const QRCode = await import("qrcode");
-    target.width = px;
-    target.height = px;
-    await QRCode.toCanvas(target, variant.url, {
-      errorCorrectionLevel: ecLevel,
-      width: px,
-      margin: 2,
-      color: { dark: fgColor, light: bgColor },
-    });
-    if (crest) drawCrestOverlay(target);
-  };
-
   const downloadPng = () => {
     const off = document.createElement("canvas");
-    renderToCanvas(off, size)
+    renderPremiumQrCanvas(off, {
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: size,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    })
       .then(() => {
         off.toBlob((blob) => {
           if (!blob) {
@@ -436,24 +425,16 @@ function JerseyQrSection() {
   };
 
   const downloadSvg = () => {
-    import("qrcode")
-      .then((QRCode) =>
-        QRCode.toString(variant.url, {
-          errorCorrectionLevel: ecLevel,
-          type: "svg",
-          margin: 2,
-          color: { dark: fgColor, light: bgColor },
-        }),
-      )
-      .then((svgStr) => {
-        let sized = svgStr.replace(/<svg\b([^>]*)>/, (_m, attrs) => {
-          const stripped = String(attrs)
-            .replace(/\swidth="[^"]*"/i, "")
-            .replace(/\sheight="[^"]*"/i, "");
-          return `<svg${stripped} width="${size}" height="${size}">`;
-        });
-        if (crest) sized = injectCrestIntoSvg(sized, size);
-        const blob = new Blob([sized], { type: "image/svg+xml" });
+    renderPremiumQrSvg({
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: size,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    })
+      .then((svg) => {
+        const blob = new Blob([svg], { type: "image/svg+xml" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
