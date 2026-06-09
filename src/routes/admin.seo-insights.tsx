@@ -70,7 +70,7 @@ async function fetchGsc(): Promise<{
         "X-Connection-Api-Key": ck,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 25 }),
+      body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 200 }),
     });
     if (r.status === 429) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "rate-limited", error: "GSC rate limit (429)" };
     if (!r.ok) {
