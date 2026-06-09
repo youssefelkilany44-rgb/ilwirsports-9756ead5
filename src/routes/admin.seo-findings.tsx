@@ -29,6 +29,7 @@ import {
   type CiRunStatus,
 } from "@/lib/seo-findings.functions";
 import { AdminTabDiagnostics, AdminTabOnboarding } from "@/components/admin/AdminTabDiagnostics";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 function CiRunPill({ run }: { run: CiRunStatus | null }) {
   if (!run) return null;
