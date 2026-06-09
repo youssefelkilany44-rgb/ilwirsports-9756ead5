@@ -69,11 +69,49 @@ function SeoAuditDashboard() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
-      <header>
-        <h1 className="text-2xl font-bold">SEO Audit Trend</h1>
-        <p className="text-sm text-muted-foreground">
-          Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI artifact.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">SEO Audit Trend</h1>
+          <p className="text-sm text-muted-foreground">
+            Per-run history written by <code>scripts/seo-audit.mjs</code> and uploaded as a CI artifact.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button
+            type="button"
+            onClick={() => downloadCsv(history)}
+            disabled={!history.length}
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+          <a
+            href="/seo-audit-report.html"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+          >
+            Latest HTML report
+          </a>
+          <a
+            href="/seo-audit-report.json"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+          >
+            Latest JSON
+          </a>
+          {latest?.runUrl && (
+            <a
+              href={latest.runUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-md border bg-card px-3 py-1.5 hover:bg-accent"
+            >
+              CI run ↗
+            </a>
+          )}
+        </div>
       </header>
 
       {error && (
