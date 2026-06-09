@@ -5,6 +5,8 @@
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { getCountryHub } from "@/lib/country-hub.functions";
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { buildBreadcrumbJsonLd, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
@@ -12,7 +14,8 @@ export const Route = createFileRoute("/country/$code")({
   loader: async ({ params }) => {
     const data = await getCountryHub({ data: { code: params.code } });
     if (!data || !data.hasContent) throw notFound();
-    return data;
+    const rails = await getDiscoveryRails({ data: { country: params.code } });
+    return { ...data, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
