@@ -226,11 +226,13 @@ export function StorePage() {
             <p className="mt-1 text-sm text-mist">Wear the code. Carry the crest.</p>
           </div>
           <div className="flex gap-2">
-            <button className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
+            <button aria-label="Open wishlist" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
               <Heart className="h-4 w-4" />
+              <span className="sr-only">Wishlist</span>
             </button>
-            <Link to="/cart" className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
+            <Link to="/cart" aria-label="Open shopping cart" className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist">
               <ShoppingBag className="h-4 w-4" />
+              <span className="sr-only">Cart</span>
             </Link>
           </div>
         </div>
