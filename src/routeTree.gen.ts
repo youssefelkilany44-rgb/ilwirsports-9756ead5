@@ -159,6 +159,7 @@ import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
 import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
+import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -216,7 +217,6 @@ import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/a
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
-import { Route as AuthenticatedAdminArticleClustersRouteImport } from './routes/_authenticated/admin.article-clusters'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
 import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
@@ -1013,6 +1013,11 @@ const AdminArticlesRoute = AdminArticlesRouteImport.update({
   path: '/articles',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminArticleClustersRoute = AdminArticleClustersRouteImport.update({
+  id: '/article-clusters',
+  path: '/article-clusters',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -1310,12 +1315,6 @@ const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AdminArticlesRoute,
 } as any)
-const AuthenticatedAdminArticleClustersRoute =
-  AuthenticatedAdminArticleClustersRouteImport.update({
-    id: '/_authenticated/admin/article-clusters',
-    path: '/admin/article-clusters',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -1566,6 +1565,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -1668,7 +1668,6 @@ export interface FileRoutesByFullPath {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
-  '/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -1805,6 +1804,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -1908,7 +1908,6 @@ export interface FileRoutesByTo {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
-  '/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2048,6 +2047,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -2151,7 +2151,6 @@ export interface FileRoutesById {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
-  '/_authenticated/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2293,6 +2292,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -2395,7 +2395,6 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
-    | '/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2532,6 +2531,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -2635,7 +2635,6 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
-    | '/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2774,6 +2773,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -2877,7 +2877,6 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
-    | '/_authenticated/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -3034,7 +3033,6 @@ export interface RootRouteChildren {
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
-  AuthenticatedAdminArticleClustersRoute: typeof AuthenticatedAdminArticleClustersRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -4130,6 +4128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/article-clusters': {
+      id: '/admin/article-clusters'
+      path: '/article-clusters'
+      fullPath: '/admin/article-clusters'
+      preLoaderRoute: typeof AdminArticleClustersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/announcements': {
       id: '/admin/announcements'
       path: '/announcements'
@@ -4529,13 +4534,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesIdRouteImport
       parentRoute: typeof AdminArticlesRoute
     }
-    '/_authenticated/admin/article-clusters': {
-      id: '/_authenticated/admin/article-clusters'
-      path: '/admin/article-clusters'
-      fullPath: '/admin/article-clusters'
-      preLoaderRoute: typeof AuthenticatedAdminArticleClustersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
       path: '/u/$handle'
@@ -4886,6 +4884,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminArticleClustersRoute: typeof AdminArticleClustersRoute
   AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
   AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
@@ -4945,6 +4944,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminArticleClustersRoute: AdminArticleClustersRoute,
   AdminArticlesRoute: AdminArticlesRouteWithChildren,
   AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
@@ -5275,8 +5275,6 @@ const rootRouteChildren: RootRouteChildren = {
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
-  AuthenticatedAdminArticleClustersRoute:
-    AuthenticatedAdminArticleClustersRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
@@ -5326,3 +5324,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
