@@ -180,6 +180,8 @@ function ArticleEditor() {
     } catch (e: any) { toast.error(e.message); }
     finally { setLinksBusy(false); }
   }
+
+  function publish() {
     save({ status: "published", published_at: form.published_at || new Date().toISOString() });
   }
   function schedule() {
