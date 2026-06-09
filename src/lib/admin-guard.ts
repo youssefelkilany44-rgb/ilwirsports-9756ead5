@@ -17,7 +17,11 @@ export async function requireAdminSession(source: string, pathname?: string) {
   const { data } = await supabase.auth.getSession();
   if (!data.session) {
     traceRedirect(source, "/admin/login", { pathname, reason: "no-session" });
-    throw redirect({ to: "/admin/login" as never });
+    // Preserve the original /admin/* path so the login flow can return the
+    // user where they came from (e.g. /admin/seo-findings).
+    const search = pathname && pathname !== "/admin/login" ? { redirect: pathname } : undefined;
+    throw redirect({ to: "/admin/login" as never, search: search as never });
   }
   notifyNavigationSuccess();
 }
+
