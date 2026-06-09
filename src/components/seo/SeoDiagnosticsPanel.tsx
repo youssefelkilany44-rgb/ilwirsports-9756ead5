@@ -74,7 +74,34 @@ function scanLive(): LiveReport {
   return { hasInternalLinkGraph, types: Array.from(new Set(types)), sportsEvent };
 }
 
+const PREV_KEY = "ilwir:seo-diagnostics:prev";
+
+type PrevSnapshot = { failingPaths: string[]; generatedAt: string };
+
+function readPrev(): PrevSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PREV_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePrev(snap: PrevSnapshot) {
+  try { window.localStorage.setItem(PREV_KEY, JSON.stringify(snap)); } catch {}
+}
+
 function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
+  const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
+  const prev = readPrev();
+  const prevSet = new Set(prev?.failingPaths ?? []);
+  const nowSet = new Set(failingPaths);
+  const regression = {
+    comparedTo: prev?.generatedAt ?? null,
+    newFailures: failingPaths.filter((p) => !prevSet.has(p)),
+    fixed: [...prevSet].filter((p) => !nowSet.has(p)),
+  };
   return {
     generatedAt: new Date().toISOString(),
     route: path,
@@ -91,6 +118,7 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
           results: coverage.results,
         }
       : null,
+    regression,
   };
 }
 
