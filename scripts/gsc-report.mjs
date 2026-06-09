@@ -98,21 +98,41 @@ ${rows}
 }
 
 async function main() {
-  if (!LK || !CK) {
-    console.error("Missing LOVABLE_API_KEY or GOOGLE_SEARCH_CONSOLE_API_KEY");
-    process.exit(1);
-  }
-  const rows = await fetchPerformance();
-  const curr = bucket(rows);
-  const prevPath = "artifacts/gsc-previous.json";
-  const prev = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, "utf8")) : null;
-  const deltas = delta(curr, prev);
-
   mkdirSync("test-results", { recursive: true });
   mkdirSync("artifacts", { recursive: true });
+  const prevPath = "artifacts/gsc-previous.json";
+  const prev = existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, "utf8")) : null;
+
+  // Fallback mode: secrets missing → emit a report based on the cached snapshot
+  // so CI still publishes a trend artifact instead of failing hard.
+  if (!LK || !CK) {
+    const msg =
+      "Missing LOVABLE_API_KEY or GOOGLE_SEARCH_CONSOLE_API_KEY — emitting fallback report from cached snapshot.";
+    console.warn(msg);
+    const curr = prev ?? { pages: 0, blog: 0, clubs: 0, sessions: 0, other: 0, total: 0 };
+    const deltas = delta(curr, prev ?? curr);
+    writeFileSync(
+      "test-results/gsc-report.json",
+      JSON.stringify(
+        { site: SITE, mode: "fallback", note: msg, current: curr, previous: prev, deltas },
+        null,
+        2,
+      ),
+    );
+    writeFileSync(
+      "test-results/gsc-report.md",
+      `# Search Console — FALLBACK MODE\n\n_${msg}_\n\n${md(curr, prev, deltas)}`,
+    );
+    return; // exit 0
+  }
+
+  const rows = await fetchPerformance();
+  const curr = bucket(rows);
+  const deltas = delta(curr, prev);
+
   writeFileSync(
     "test-results/gsc-report.json",
-    JSON.stringify({ site: SITE, current: curr, previous: prev, deltas }, null, 2),
+    JSON.stringify({ site: SITE, mode: "live", current: curr, previous: prev, deltas }, null, 2),
   );
   writeFileSync("test-results/gsc-report.md", md(curr, prev, deltas));
   writeFileSync("artifacts/gsc-previous.json", JSON.stringify(curr));

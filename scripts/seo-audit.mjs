@@ -18,7 +18,14 @@
  *
  * Emits test-results/seo-audit-report.{json,html}. Exits 1 on failure.
  */
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const FIXTURES = JSON.parse(
+  readFileSync(resolve(__dirname, "seo-fixtures.json"), "utf8"),
+).templates;
 
 const BASE = process.env.SEO_AUDIT_BASE_URL ?? "https://ilwirsports.app";
 const MIN_BODY_CHARS = 600;
@@ -128,9 +135,27 @@ async function auditSitemaps() {
   for (const child of REQUIRED_CHILDREN) {
     const r = await get(child);
     const urls = locs(r.text);
-    sitemapRows.push({ path: child, status: r.status, urls: urls.length });
+    const entries = [
+      ...r.text.matchAll(/<url>([\s\S]*?)<\/url>/g),
+    ].map((m) => m[1]);
+    const missingLastmod = entries.filter((e) => !/<lastmod>/i.test(e)).length;
+    const inconsistentCanonical = urls.filter(
+      (u) => !u.startsWith(BASE) || u.includes("?") || u.includes("#"),
+    );
+    sitemapRows.push({
+      path: child,
+      status: r.status,
+      urls: urls.length,
+      missingLastmod,
+      inconsistentCanonical: inconsistentCanonical.length,
+    });
     if (r.status !== 200) errors.push(`${child} not 200`);
     if (!/<urlset/.test(r.text)) errors.push(`${child} is not a <urlset>`);
+    if (urls.length === 0) errors.push(`${child}: 0 URLs (expected ≥ 1)`);
+    if (missingLastmod > 0)
+      errors.push(`${child}: ${missingLastmod} <url> entries missing <lastmod>`);
+    for (const bad of inconsistentCanonical)
+      errors.push(`${child}: non-canonical loc (${bad})`);
     for (const loc of urls) {
       const p = loc.replace(BASE, "");
       for (const d of disallows)
@@ -188,6 +213,39 @@ async function auditPublicPages(disallows) {
       if (!hasFaq) {
         row.issues.push("missing FAQPage JSON-LD");
         errors.push(`${rule.path}: missing FAQPage JSON-LD`);
+      }
+    }
+
+    // Per-template structured-data fixture validation
+    const fixture = FIXTURES[rule.path];
+    if (fixture?.required?.length) {
+      const parsed = jsonLdBlocks
+        .map((b) => {
+          const inner = b.replace(/^<script[^>]*>/i, "").replace(/<\/script>$/i, "");
+          try {
+            const v = JSON.parse(inner);
+            return Array.isArray(v) ? v : [v];
+          } catch {
+            return [];
+          }
+        })
+        .flat();
+      for (const req of fixture.required) {
+        const node = parsed.find((n) => n && n["@type"] === req.type);
+        if (!node) {
+          const msg = `structured-data: missing @type=${req.type}`;
+          row.issues.push(msg);
+          errors.push(`${rule.path}: ${msg}`);
+          continue;
+        }
+        const missingFields = req.fields.filter(
+          (f) => node[f] === undefined || node[f] === null || node[f] === "",
+        );
+        if (missingFields.length) {
+          const msg = `structured-data ${req.type} missing fields: ${missingFields.join(", ")}`;
+          row.issues.push(msg);
+          errors.push(`${rule.path}: ${msg}`);
+        }
       }
     }
 
@@ -309,8 +367,29 @@ async function main() {
     errors,
   };
   mkdirSync("test-results", { recursive: true });
+  mkdirSync("artifacts", { recursive: true });
   writeFileSync("test-results/seo-audit-report.json", JSON.stringify(report, null, 2));
   writeFileSync("test-results/seo-audit-report.html", renderHtml());
+
+  // Append a trend point for the internal dashboard (kept under public/ so
+  // the admin SEO-audit page can fetch it without server round-trips).
+  const historyPath = "public/seo-audit-history.json";
+  let history = [];
+  if (existsSync(historyPath)) {
+    try { history = JSON.parse(readFileSync(historyPath, "utf8")); } catch { history = []; }
+  }
+  history.push({
+    ts: report.generatedAt,
+    errors: errors.length,
+    warnings: warnings.length,
+    thin: thin.length,
+    pages: pageRows.length,
+    sitemapUrls: sitemapRows.reduce((s, r) => s + (r.urls ?? 0), 0),
+    canonicalFailures: pageRows.filter((p) => p.canonicalOk === false).length,
+    robotsFailures: pageRows.filter((p) => /noindex/i.test(p.robots ?? "") && p.kind !== "private").length,
+  });
+  history = history.slice(-200);
+  writeFileSync(historyPath, JSON.stringify(history, null, 2));
 
   if (errors.length) {
     console.error(`SEO audit FAILED — ${errors.length} issue(s):`);
