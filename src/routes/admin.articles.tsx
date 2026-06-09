@@ -18,6 +18,20 @@ export const Route = createFileRoute("/admin/articles")({
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
 
+type ErrorCategory = "network" | "cors" | "timeout" | "server-5xx" | "auth" | "conflict" | "validation" | "unknown";
+
+function categorizeError(message: string, statusCode: number | null): ErrorCategory {
+  const m = (message || "").toLowerCase();
+  if (statusCode === 401 || statusCode === 403 || /unauthor|forbidden|session/.test(m)) return "auth";
+  if (statusCode === 409 || /duplicate|conflict|23505/.test(m)) return "conflict";
+  if (statusCode && statusCode >= 500) return "server-5xx";
+  if (/timeout|timed out/.test(m)) return "timeout";
+  if (/cors/.test(m)) return "cors";
+  if (/failed to fetch|network|networkerror/.test(m)) return "network";
+  if (statusCode === 400 || /invalid|validation/.test(m)) return "validation";
+  return "unknown";
+}
+
 type CreateDiagnostic = {
   action: string;
   at: number;
@@ -26,15 +40,18 @@ type CreateDiagnostic = {
   statusCode: number | null;
   responseSummary: Record<string, unknown>;
   errorMessage: string | null;
+  errorCategory: ErrorCategory | null;
   backendPayload?: unknown;
   timing: { startedAt: string; endedAt: string | null; durationMs: number | null };
   retryable: boolean;
+  attemptCount: number;
 };
 
 function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
   const createFirstFn = useServerFn(createFirstArticle);
+  const logAuthFailFn = useServerFn(logCreateFirstArticleAuthFailure);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
@@ -45,6 +62,9 @@ function ArticlesList() {
   const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
   const createBusyRef = useRef(false);
+  // Stable idempotency key across retries of the same logical attempt.
+  const attemptIdRef = useRef<string | null>(null);
+  const attemptCountRef = useRef(0);
   const rows = useMemo(
     () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
     [data, filter],
