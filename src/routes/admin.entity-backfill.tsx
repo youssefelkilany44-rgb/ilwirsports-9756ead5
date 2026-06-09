@@ -12,7 +12,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import {
   listSessionsForBackfill,
   bulkUpdateSessions,
@@ -21,9 +21,24 @@ import {
   listQuickSeedPresets,
   getReadinessReport,
 } from "@/lib/admin-entity-backfill.functions";
+import { batchGenerateArticleClusters } from "@/lib/admin-article-batch.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SPORTS } from "@/lib/seo-taxonomy";
+
+function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
+  if (!rows.length) return;
+  const headers = Object.keys(rows[0]);
+  const esc = (v: unknown) => {
+    const s = v == null ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [headers.join(","), ...rows.map((r) => headers.map((h) => esc(r[h])).join(","))].join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
 
 export const Route = createFileRoute("/admin/entity-backfill")({
   component: Page,
@@ -96,6 +111,17 @@ function SessionBackfillPanel() {
             <input className="w-full rounded border px-2 py-1 bg-background"
               value={venue} onChange={(e) => setVenue(e.target.value)} />
           </label>
+          <Button variant="outline"
+            disabled={!q.data?.rows.length}
+            onClick={() => downloadCsv(`backfill-queue-${sportSlug || "all"}.csv`,
+              (q.data?.rows ?? []).map((r: any) => ({
+                id: r.id, title: r.title, start_at: r.start_at,
+                missing_city: r.city ? "" : "yes",
+                missing_venue: r.venue_id ? "" : "yes",
+                lat: r.lat ?? "", lng: r.lng ?? "",
+              })))}>
+            Export CSV
+          </Button>
           <Button disabled={selected.size === 0 || (!city && !venue) || mutation.isPending}
             onClick={() => mutation.mutate()}>
             {mutation.isPending ? "Updating…" : `Apply to ${selected.size}`}
@@ -216,19 +242,37 @@ function ClubSeedingPanel() {
 /* ----------------------- Readiness ----------------------- */
 function ReadinessPanel() {
   const fn = useServerFn(getReadinessReport);
+  const runBatch = useServerFn(batchGenerateArticleClusters);
   const q = useQuery({ queryKey: ["readiness-report"], queryFn: () => fn() });
   const rows = q.data?.rows ?? [];
   const summary = q.data?.summary;
+  const [openSport, setOpenSport] = useState<string | null>(null);
   const ready = useMemo(() => rows.filter((r: any) => r.article_ready), [rows]);
   const blocked = useMemo(() => rows.filter((r: any) => !r.article_ready), [rows]);
+
+  const rerun = useMutation({
+    mutationFn: (dry: boolean) => runBatch({ data: { max_per_sport: 15, dry_run: dry } }),
+  });
 
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>3 · Readiness for article generation</CardTitle>
-        <Button size="sm" variant="outline" onClick={() => q.refetch()} disabled={q.isFetching}>
-          {q.isFetching ? "Refreshing…" : "Refresh"}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => q.refetch()} disabled={q.isFetching}>
+            {q.isFetching ? "Refreshing…" : "Refresh"}
+          </Button>
+          <Button size="sm" variant="outline"
+            disabled={ready.length === 0 || rerun.isPending}
+            onClick={() => rerun.mutate(true)}>
+            Preview clusters
+          </Button>
+          <Button size="sm"
+            disabled={ready.length === 0 || rerun.isPending}
+            onClick={() => rerun.mutate(false)}>
+            {rerun.isPending ? "Generating…" : "Re-run cluster generation"}
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {summary && (
@@ -243,6 +287,7 @@ function ReadinessPanel() {
           <table className="w-full text-sm">
             <thead className="text-left text-muted-foreground bg-muted/40">
               <tr>
+                <th className="p-2"></th>
                 <th className="p-2">Sport</th>
                 <th className="p-2">Sessions</th>
                 <th className="p-2">Clubs</th>
@@ -253,21 +298,70 @@ function ReadinessPanel() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r: any) => (
-                <tr key={r.sport_slug} className="border-t">
-                  <td className="p-2 font-medium">{r.sport_name}</td>
-                  <td className="p-2">{r.total_sessions}</td>
-                  <td className="p-2">{r.total_clubs}</td>
-                  <td className="p-2">{r.cities_total}</td>
-                  <td className="p-2">{r.cities_ready}</td>
-                  <td className="p-2">{r.countries}</td>
-                  <td className="p-2">
-                    {r.article_ready
-                      ? <span className="text-emerald-600 font-medium">YES</span>
-                      : <span className="text-muted-foreground">NO</span>}
-                  </td>
-                </tr>
-              ))}
+              {rows.map((r: any) => {
+                const open = openSport === r.sport_slug;
+                return (
+                  <Fragment key={r.sport_slug}>
+                    <tr key={r.sport_slug} className="border-t">
+                      <td className="p-2">
+                        <button
+                          className="text-xs underline text-muted-foreground"
+                          onClick={() => setOpenSport(open ? null : r.sport_slug)}
+                        >
+                          {open ? "Hide" : "Drill"}
+                        </button>
+                      </td>
+                      <td className="p-2 font-medium">{r.sport_name}</td>
+                      <td className="p-2">{r.total_sessions}</td>
+                      <td className="p-2">{r.total_clubs}</td>
+                      <td className="p-2">{r.cities_total}</td>
+                      <td className="p-2">{r.cities_ready}</td>
+                      <td className="p-2">{r.countries}</td>
+                      <td className="p-2">
+                        {r.article_ready
+                          ? <span className="text-emerald-600 font-medium">YES</span>
+                          : <span className="text-muted-foreground">NO</span>}
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr key={`${r.sport_slug}-drill`} className="bg-muted/20">
+                        <td colSpan={8} className="p-3">
+                          {r.ready_cities.length === 0 ? (
+                            <div className="text-xs text-muted-foreground">
+                              No city has ≥3 sessions or ≥2 clubs for {r.sport_name} yet.
+                            </div>
+                          ) : (
+                            <table className="w-full text-xs">
+                              <thead className="text-muted-foreground">
+                                <tr>
+                                  <th className="text-left p-1">City</th>
+                                  <th className="text-left p-1">Country</th>
+                                  <th className="text-left p-1">Sessions</th>
+                                  <th className="text-left p-1">Clubs</th>
+                                  <th className="text-left p-1">Trigger</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {r.ready_cities.map((c: any) => (
+                                  <tr key={c.city} className="border-t">
+                                    <td className="p-1 font-medium">{c.city}</td>
+                                    <td className="p-1 uppercase">{c.country_code ?? "—"}</td>
+                                    <td className="p-1">{c.sessions}</td>
+                                    <td className="p-1">{c.clubs}</td>
+                                    <td className="p-1 text-emerald-600">
+                                      {c.sessions >= 3 ? "sessions≥3" : "clubs≥2"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -282,6 +376,14 @@ function ReadinessPanel() {
           <div className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Blocked:</span>{" "}
             {blocked.map((r: any) => `${r.sport_name} (needs ≥3 sessions or ≥2 clubs per city)`).join(" · ")}
+          </div>
+        )}
+
+        {rerun.error && <p className="text-sm text-destructive">{(rerun.error as Error).message}</p>}
+        {rerun.data && (
+          <div className="text-xs rounded border p-3 bg-muted/20">
+            <div className="font-medium mb-1">Cluster run result</div>
+            <div>Generated {rerun.data.summary.articles_generated} · Skipped {rerun.data.summary.articles_skipped} · Sports {rerun.data.summary.sports_covered} · Cities {rerun.data.summary.cities_covered}</div>
           </div>
         )}
       </CardContent>
