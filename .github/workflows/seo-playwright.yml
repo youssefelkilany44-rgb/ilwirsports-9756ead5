@@ -1,0 +1,32 @@
+name: SEO Playwright Regression
+
+on:
+  pull_request:
+    paths:
+      - "e2e/seo-**"
+      - "src/routes/**"
+      - ".github/workflows/seo-playwright.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"
+
+jobs:
+  seo-playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Run SEO regression suite
+        env:
+          SEO_REGRESSION_BASE_URL: ${{ vars.SEO_REGRESSION_BASE_URL || 'https://ilwirsports.app' }}
+          PLAYWRIGHT_BASE_URL: ${{ vars.SEO_REGRESSION_BASE_URL || 'https://ilwirsports.app' }}
+        run: bunx playwright test e2e/seo-regression.spec.ts e2e/seo-smoke.spec.ts e2e/seo-canonical-redirects.spec.ts --project=chromium --reporter=github,html
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-playwright-report
+          path: playwright-report/
