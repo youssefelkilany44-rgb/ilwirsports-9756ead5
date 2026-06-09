@@ -18,6 +18,19 @@ export const Route = createFileRoute("/admin/articles")({
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
 
+type CreateDiagnostic = {
+  action: string;
+  at: number;
+  phase: "started" | "succeeded" | "failed" | "blocked";
+  requestParams: Record<string, unknown>;
+  statusCode: number | null;
+  responseSummary: Record<string, unknown>;
+  errorMessage: string | null;
+  backendPayload?: unknown;
+  timing: { startedAt: string; endedAt: string | null; durationMs: number | null };
+  retryable: boolean;
+};
+
 function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
