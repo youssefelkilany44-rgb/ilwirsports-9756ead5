@@ -6,7 +6,7 @@ import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 
 export const Route = createFileRoute("/auth/callback")({
-  head: () => ({ meta: [{ title: "Signing you in — ILWIR" }] }),
+  head: () => ({ meta: [{ title: "Signing you in — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: CallbackPage,
 });
 
