@@ -58,7 +58,61 @@ function ArticleEditor() {
   const [linksBusy, setLinksBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [heroBusy, setHeroBusy] = useState(false);
+  const [autoFixBusy, setAutoFixBusy] = useState(false);
+  const [autoFixStep, setAutoFixStep] = useState<string>("");
   const [aiAngle, setAiAngle] = useState("");
+
+  async function autoFixIssues() {
+    if (!form.sport_slug || !form.country_code || !form.city) {
+      toast.error("Pick sport, country, and city first — AI needs them to generate content");
+      return;
+    }
+    setAutoFixBusy(true);
+    try {
+      const wordCount = (form.body_md || "").trim().split(/\s+/).filter(Boolean).length;
+      const needsContent =
+        !form.title ||
+        !form.seo_title ||
+        !form.meta_description ||
+        wordCount < 600 ||
+        (form.faq?.length ?? 0) < 3 ||
+        !(form.body_md || "").includes("](/");
+
+      let next = form;
+      if (needsContent) {
+        setAutoFixStep("Generating title, body, FAQs & internal links…");
+        const draft = await aiFn({
+          data: {
+            sport_slug: form.sport_slug,
+            country_code: form.country_code,
+            city: form.city,
+            angle: aiAngle || undefined,
+          },
+        });
+        next = { ...form, ...draft, faq: draft.faq as FaqItem[] } as typeof form;
+        setForm(next);
+      }
+
+      if (!next.id || needsContent) {
+        setAutoFixStep("Saving draft…");
+        await save({});
+      }
+
+      if (!next.hero_url) {
+        setAutoFixStep("Generating hero image…");
+        await generateHero();
+      }
+
+      setAutoFixStep("Re-scoring SEO readiness…");
+      await checkLinks();
+      toast.success("Auto-fix complete — review the SEO score below");
+    } catch (e: any) {
+      toast.error(e.message ?? "Auto-fix failed");
+    } finally {
+      setAutoFixBusy(false);
+      setAutoFixStep("");
+    }
+  }
 
   async function runPreview() {
     if (!form.slug || !form.title) { toast.error("Slug + title required"); return; }
