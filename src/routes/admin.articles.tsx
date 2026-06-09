@@ -446,12 +446,23 @@ function CreateFirstArticleDiagnostics({
       {failed && (
         <div className="mt-3 rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
           Request failed. No article-generation credits were used because the action did not complete successfully.
+          {diagnostic?.errorCategory && (
+            <div className="mt-1 text-[11px]">
+              Category: <span className="font-mono text-rose-200">{diagnostic.errorCategory}</span>
+              {" · "}attempt #{diagnostic.attemptCount}
+              {diagnostic.timing.durationMs != null && <> · took {diagnostic.timing.durationMs}ms</>}
+              {diagnostic.timing.endedAt && <> · last at {new Date(diagnostic.timing.endedAt).toLocaleTimeString()}</>}
+            </div>
+          )}
           {diagnostic?.errorMessage && <div className="mt-1 font-mono text-[11px]">Exact error: {diagnostic.errorMessage}</div>}
         </div>
       )}
       {!failed && (
         <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
           Credit safeguard: the draft is created first. Credits are not deducted unless a later AI generation request succeeds.
+          {diagnostic?.responseSummary && (diagnostic.responseSummary as any).idempotentReplay && (
+            <div className="mt-1 text-[11px]">Idempotent replay — same attempt key returned the existing draft, no duplicate created.</div>
+          )}
         </div>
       )}
       {diagnostic && (
@@ -479,10 +490,19 @@ function CreateFirstArticleDiagnostics({
           type="button"
           onClick={onRetry}
           disabled={busy}
-          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
+          aria-busy={busy}
+          className="mt-3 inline-flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? "Retrying…" : "Retry create"}
+          {busy && <span className="h-2 w-2 animate-pulse rounded-full bg-amber-300" />}
+          {busy
+            ? `Retrying (attempt #${(diagnostic.attemptCount ?? 0) + 1})…`
+            : `Retry create (${diagnostic.errorCategory ?? "transient"})`}
         </button>
+      )}
+      {diagnostic && !diagnostic.retryable && diagnostic.phase === "failed" && (
+        <div className="mt-3 text-[11px] text-muted-foreground">
+          Not auto-retryable — {diagnostic.errorCategory ?? "unknown"} errors require manual investigation before re-submitting.
+        </div>
       )}
     </div>
   );
