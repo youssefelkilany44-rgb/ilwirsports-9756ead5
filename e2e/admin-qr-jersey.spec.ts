@@ -637,4 +637,373 @@ test.describe("/admin/qr — Jersey QR section", () => {
     await decoder.close();
     await ctx.close();
   });
+
+  // ------------------------------------------------------------------
+  // 5. CI-enforced time-to-decode thresholds + diff/heatmap artifacts
+  //    + real-device camera smoke + expanded print-sheet matrix.
+  // ------------------------------------------------------------------
+  // Per (size, filter) pass/fail decode budgets in ms. Tightened from the
+  // observational bench in block 4 — these now FAIL the build, not just log.
+  const DECODE_BUDGET_MS: Record<number, Record<"none" | "lowlight" | "motion", number>> = {
+    256: { none: 120, lowlight: 180, motion: 260 },
+    512: { none: 220, lowlight: 320, motion: 480 },
+    1024: { none: 520, lowlight: 760, motion: 1100 },
+  };
+
+  test("CI thresholds + diff/heatmap artifacts + expanded print matrix", async ({ browser }, testInfo) => {
+    const ctx = await browser.newContext({ storageState: STORAGE });
+    const page = await ctx.newPage();
+    await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="jersey-qr-canvas"]')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("radio", { name: /Error correction level H/i }).check();
+
+    const decoder = await ctx.newPage();
+    await decoder.goto("data:text/html,<!doctype html><meta charset=utf-8><title>decoder</title>");
+    await decoder.addScriptTag({ path: "node_modules/jsqr/dist/jsQR.js" });
+
+    const fs = await import("node:fs/promises");
+    const readB64 = async (p: string) => (await fs.readFile(p)).toString("base64");
+
+    const downloadAt = async (size: 256 | 512 | 1024) => {
+      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
+      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      return { png: (await png.path())!, svg: (await svg.path())! };
+    };
+
+    // Decode with timing + return rasterised pixel buffer for diff/heatmap.
+    const decodeWithPixels = async (
+      b64: string,
+      mime: string,
+      filter: "none" | "lowlight" | "motion",
+    ) => {
+      return decoder.evaluate(
+        async ({ url, filter }: { url: string; filter: "none" | "lowlight" | "motion" }) => {
+          const img = new Image();
+          await new Promise<void>((res, rej) => {
+            img.onload = () => res();
+            img.onerror = () => rej(new Error("img-load"));
+            img.src = url;
+          });
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const cx = c.getContext("2d")!;
+          if (filter === "motion") {
+            cx.globalAlpha = 1 / 3;
+            cx.drawImage(img, -4, 0, c.width, c.height);
+            cx.drawImage(img, 0, 0, c.width, c.height);
+            cx.drawImage(img, 4, 0, c.width, c.height);
+            cx.globalAlpha = 1;
+          } else {
+            cx.drawImage(img, 0, 0, c.width, c.height);
+          }
+          if (filter === "lowlight") {
+            const id2 = cx.getImageData(0, 0, c.width, c.height);
+            for (let i = 0; i < id2.data.length; i += 4) {
+              id2.data[i] = Math.round(id2.data[i] * 0.45);
+              id2.data[i + 1] = Math.round(id2.data[i + 1] * 0.45);
+              id2.data[i + 2] = Math.round(id2.data[i + 2] * 0.45);
+            }
+            cx.putImageData(id2, 0, 0);
+          }
+          const id = cx.getImageData(0, 0, c.width, c.height);
+          const t0 = performance.now();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const out = (window as any).jsQR(id.data, c.width, c.height, {
+            inversionAttempts: "dontInvert",
+          });
+          const ms = performance.now() - t0;
+          // Re-encode canvas to PNG for artifact attachment.
+          const dataUrl = c.toDataURL("image/png");
+          return {
+            ok: !!out,
+            data: out?.data ?? null,
+            ms,
+            w: c.width,
+            h: c.height,
+            pixels: Array.from(id.data) as number[],
+            dataUrl,
+          };
+        },
+        { url: `data:${mime};base64,${b64}`, filter },
+      );
+    };
+
+    type PxSample = { ok: boolean; ms: number; w: number; h: number; pixels: number[]; dataUrl: string };
+
+    const attachDataUrlPng = async (name: string, dataUrl: string) => {
+      const b64 = dataUrl.replace(/^data:image\/png;base64,/, "");
+      await testInfo.attach(name, { body: Buffer.from(b64, "base64"), contentType: "image/png" });
+    };
+
+    // Build a |PNG − SVG| pixel-diff image plus a quiet-zone heatmap.
+    const buildDiffArtifacts = async (a: PxSample, b: PxSample) => {
+      return decoder.evaluate(
+        ({ a, b }: { a: PxSample; b: PxSample }) => {
+          const w = Math.min(a.w, b.w);
+          const h = Math.min(a.h, b.h);
+          const diff = document.createElement("canvas");
+          diff.width = w;
+          diff.height = h;
+          const dc = diff.getContext("2d")!;
+          const out = dc.createImageData(w, h);
+          let maxDelta = 0;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              const dr = Math.abs(a.pixels[i] - b.pixels[i]);
+              const dg = Math.abs(a.pixels[i + 1] - b.pixels[i + 1]);
+              const db = Math.abs(a.pixels[i + 2] - b.pixels[i + 2]);
+              const d = Math.max(dr, dg, db);
+              if (d > maxDelta) maxDelta = d;
+              out.data[i] = d > 16 ? 255 : 0;
+              out.data[i + 1] = d > 16 ? 0 : Math.min(255, d * 4);
+              out.data[i + 2] = 0;
+              out.data[i + 3] = 255;
+            }
+          }
+          dc.putImageData(out, 0, 0);
+
+          // Quiet-zone heatmap: red if non-white sample inside 7px ring.
+          const heat = document.createElement("canvas");
+          heat.width = w;
+          heat.height = h;
+          const hc = heat.getContext("2d")!;
+          const hd = hc.createImageData(w, h);
+          for (let i = 0; i < hd.data.length; i += 4) {
+            hd.data[i] = a.pixels[i];
+            hd.data[i + 1] = a.pixels[i + 1];
+            hd.data[i + 2] = a.pixels[i + 2];
+            hd.data[i + 3] = 255;
+          }
+          const mark = (x: number, y: number) => {
+            const i = (y * w + x) * 4;
+            const violated = !(a.pixels[i] > 240 && a.pixels[i + 1] > 240 && a.pixels[i + 2] > 240);
+            if (violated) {
+              hd.data[i] = 255;
+              hd.data[i + 1] = 0;
+              hd.data[i + 2] = 0;
+            }
+          };
+          for (let d = 0; d < 7; d++) {
+            for (let x = d; x < w - d; x++) {
+              mark(x, d);
+              mark(x, h - 1 - d);
+            }
+            for (let y = d; y < h - d; y++) {
+              mark(d, y);
+              mark(w - 1 - d, y);
+            }
+          }
+          hc.putImageData(hd, 0, 0);
+          return {
+            diff: diff.toDataURL("image/png"),
+            heat: heat.toDataURL("image/png"),
+            maxDelta,
+          };
+        },
+        { a, b },
+      );
+    };
+
+    // 5a. Enforce decode budgets at 256/512/1024 × {none, lowlight, motion}.
+    type Bench = { size: number; fmt: string; filter: string; ok: boolean; ms: number; budget: number };
+    const bench: Bench[] = [];
+    const failures: string[] = [];
+
+    for (const size of [256, 512, 1024] as const) {
+      const { png, svg } = await downloadAt(size);
+      const pngB64 = await readB64(png);
+      const svgB64 = await readB64(svg);
+
+      for (const filter of ["none", "lowlight", "motion"] as const) {
+        const budget = DECODE_BUDGET_MS[size][filter];
+        const pngR = (await decodeWithPixels(pngB64, "image/png", filter)) as PxSample & { data: string };
+        const svgR = (await decodeWithPixels(svgB64, "image/svg+xml", filter)) as PxSample & { data: string };
+        bench.push({ size, fmt: "png", filter, ok: pngR.ok, ms: Math.round(pngR.ms), budget });
+        bench.push({ size, fmt: "svg", filter, ok: svgR.ok, ms: Math.round(svgR.ms), budget });
+
+        // 256px+motion is a known soft-spot; allow decode failure there only.
+        const required = !(size === 256 && filter === "motion");
+        const tooSlow = pngR.ms > budget || svgR.ms > budget;
+        const decodeFailed = required && (!pngR.ok || !svgR.ok);
+
+        if (tooSlow || decodeFailed) {
+          const label = `${size}px-${filter}`;
+          failures.push(
+            `${label}: png ok=${pngR.ok} ${Math.round(pngR.ms)}ms / svg ok=${svgR.ok} ${Math.round(svgR.ms)}ms (budget ${budget}ms)`,
+          );
+          // 5b. Emit pixel-diff + quiet-zone heatmap artifacts for the failure.
+          await attachDataUrlPng(`fail-${label}-png-raster.png`, pngR.dataUrl);
+          await attachDataUrlPng(`fail-${label}-svg-raster.png`, svgR.dataUrl);
+          const art = await buildDiffArtifacts(pngR, svgR);
+          await attachDataUrlPng(`fail-${label}-pngsvg-diff.png`, art.diff);
+          await attachDataUrlPng(`fail-${label}-quietzone-heatmap.png`, art.heat);
+        }
+      }
+    }
+
+    await testInfo.attach("decode-bench.json", {
+      body: Buffer.from(JSON.stringify({ budgets: DECODE_BUDGET_MS, results: bench }, null, 2)),
+      contentType: "application/json",
+    });
+
+    expect(failures, `decode budget violations:\n${failures.join("\n")}`).toEqual([]);
+
+    // 5c. Real-device camera smoke. Skipped unless explicitly enabled because
+    //     headless CI has no real camera. When ILWIR_REAL_DEVICE_CAMERA=1
+    //     (e.g. BrowserStack / Sauce real-device lane) we measure decode
+    //     success against the *captured* video frame, not a synthetic raster.
+    await test.step("real-device camera smoke (success-rate gated)", async () => {
+      test.skip(
+        process.env.ILWIR_REAL_DEVICE_CAMERA !== "1",
+        "Set ILWIR_REAL_DEVICE_CAMERA=1 on a device farm to run",
+      );
+      const TRIALS = Number(process.env.ILWIR_REAL_DEVICE_TRIALS ?? 6);
+      const MIN_SUCCESS = Number(process.env.ILWIR_REAL_DEVICE_MIN_SUCCESS ?? 0.66);
+      const grant = await ctx.grantPermissions(["camera"]).then(() => true).catch(() => false);
+      expect(grant, "device farm must grant camera permission").toBe(true);
+
+      const result = await page.evaluate(
+        async ({ trials }: { trials: number }) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const jsQR = (window as any).jsQR;
+          if (!jsQR) {
+            // Best-effort injection; on real devices the page already has it.
+            const s = document.createElement("script");
+            s.src = "/jsQR.js";
+            document.head.appendChild(s);
+            await new Promise((r) => (s.onload = r));
+          }
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const v = document.createElement("video");
+          v.srcObject = stream;
+          v.muted = true;
+          await v.play();
+          await new Promise((r) => setTimeout(r, 600));
+          const c = document.createElement("canvas");
+          c.width = v.videoWidth || 640;
+          c.height = v.videoHeight || 480;
+          const cx = c.getContext("2d")!;
+          let ok = 0;
+          for (let t = 0; t < trials; t++) {
+            cx.drawImage(v, 0, 0, c.width, c.height);
+            const id = cx.getImageData(0, 0, c.width, c.height);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const out = (window as any).jsQR
+              ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                (window as any).jsQR(id.data, c.width, c.height)
+              : null;
+            if (out?.data) ok++;
+            await new Promise((r) => setTimeout(r, 250));
+          }
+          stream.getTracks().forEach((t) => t.stop());
+          return { ok, trials };
+        },
+        { trials: TRIALS },
+      );
+      const rate = result.ok / Math.max(1, result.trials);
+      await testInfo.attach("real-device-camera.json", {
+        body: Buffer.from(JSON.stringify({ ...result, rate, minSuccess: MIN_SUCCESS })),
+        contentType: "application/json",
+      });
+      expect(rate, `real-device decode success ${result.ok}/${result.trials}`).toBeGreaterThanOrEqual(MIN_SUCCESS);
+    });
+
+    // 5d. Print-sheet decode matrix expanded across crest × colorway × quiet-zone.
+    //     Discovers controls by data-testid prefix so the matrix scales with
+    //     whatever the route currently exports.
+    const colorwayButtons = page.locator('[data-testid^="qr-colorway-"]');
+    const quietRadios = page.locator('[data-testid^="qr-quiet-"]');
+    const crestToggle = page.getByTestId("qr-crest-toggle");
+
+    const colorways = await colorwayButtons.evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).dataset.testid!.replace(/^qr-colorway-/, "")),
+    );
+    const quietOpts = await quietRadios.evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).dataset.testid!.replace(/^qr-quiet-/, "")),
+    );
+    // Always run at least one combo even if no swatches/quiet options exist.
+    const colorMatrix = colorways.length ? colorways : [null];
+    const quietMatrix = quietOpts.length ? quietOpts : [null];
+
+    type TileFail = { combo: string; reason: string };
+    const tileFails: TileFail[] = [];
+
+    for (const crestOn of [false, true]) {
+      if (crestOn) await crestToggle.check().catch(() => undefined);
+      else await crestToggle.uncheck().catch(() => undefined);
+
+      for (const cw of colorMatrix) {
+        if (cw) await page.getByTestId(`qr-colorway-${cw}`).click().catch(() => undefined);
+        for (const qz of quietMatrix) {
+          if (qz) await page.getByTestId(`qr-quiet-${qz}`).check().catch(() => undefined);
+          const combo = `crest=${crestOn}/cw=${cw ?? "default"}/qz=${qz ?? "default"}`;
+
+          const [popup] = await Promise.all([
+            ctx.waitForEvent("page"),
+            page.getByTestId("qr-print-sheet").click(),
+          ]);
+          await popup.waitForLoadState("domcontentloaded");
+          const tiles = await popup.evaluate(() => {
+            const out: Array<{ jersey: boolean; svg: string }> = [];
+            document.querySelectorAll<HTMLElement>(".tile").forEach((el) => {
+              const svg = el.querySelector("svg");
+              if (svg) out.push({ jersey: el.classList.contains("jersey"), svg: svg.outerHTML });
+            });
+            return out;
+          });
+
+          if (tiles.length !== 5) {
+            tileFails.push({ combo, reason: `expected 5 tiles, got ${tiles.length}` });
+          }
+          for (const [idx, t] of tiles.entries()) {
+            const raster = t.jersey ? 295 : 512;
+            const svgB64 = Buffer.from(t.svg).toString("base64");
+            const r = await decoder.evaluate(
+              async ({ svgUrl, raster }: { svgUrl: string; raster: number }) => {
+                const img = new Image();
+                await new Promise<void>((res, rej) => {
+                  img.onload = () => res();
+                  img.onerror = () => rej(new Error("img-load"));
+                  img.src = svgUrl;
+                });
+                const c = document.createElement("canvas");
+                c.width = raster;
+                c.height = raster;
+                const cx = c.getContext("2d")!;
+                cx.fillStyle = "#fff";
+                cx.fillRect(0, 0, raster, raster);
+                cx.drawImage(img, 0, 0, raster, raster);
+                const id = cx.getImageData(0, 0, raster, raster);
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const out = (window as any).jsQR(id.data, raster, raster, {
+                  inversionAttempts: "dontInvert",
+                });
+                return { ok: !!out, data: out?.data ?? null, dataUrl: c.toDataURL("image/png") };
+              },
+              { svgUrl: `data:image/svg+xml;base64,${svgB64}`, raster },
+            );
+            if (!r.ok || !/^https:\/\/ilwirsports\.app\//.test(r.data ?? "")) {
+              tileFails.push({
+                combo,
+                reason: `tile#${idx} jersey=${t.jersey} @${raster}px decode=${r.ok} data=${r.data}`,
+              });
+              await attachDataUrlPng(`printfail-${combo.replace(/[^a-z0-9]+/gi, "_")}-${idx}.png`, r.dataUrl);
+            }
+          }
+          await popup.close();
+        }
+      }
+    }
+
+    expect(
+      tileFails,
+      `print-sheet matrix failures (${tileFails.length}):\n${tileFails.slice(0, 8).map((f) => `${f.combo} → ${f.reason}`).join("\n")}`,
+    ).toEqual([]);
+
+    await decoder.close();
+    await ctx.close();
+  });
 });
