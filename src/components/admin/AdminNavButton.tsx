@@ -97,6 +97,7 @@ export function AdminNavButton({
         },
         errorMessage: "Duplicate click blocked while the create action is already in progress.",
       });
+      toast.warning("Duplicate request blocked — the first click is still opening.");
       return;
     }
     pendingRef.current = true;
@@ -137,7 +138,6 @@ export function AdminNavButton({
         });
         return;
       }
-      await navigate({ to: to as never, params: params as never, search: search as never });
       emit({
         phase: "succeeded",
         statusCode: 200,
@@ -149,6 +149,7 @@ export function AdminNavButton({
         },
         errorMessage: null,
       });
+      await navigate({ to: to as never, params: params as never, search: search as never });
       toast.dismiss(t);
     } catch (err: any) {
       setLastBlock({
