@@ -8,8 +8,11 @@ import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
   buildSportsEventJsonLd,
   buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
   jsonLdScript,
 } from "@/lib/seo-jsonld";
+import { buildSportCityHubContent, ensureHubQuality } from "@/lib/sport-hub-content";
+import { SportHubBody } from "@/components/seo/SportHubBody";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/sports/$sport/$city")({
@@ -17,7 +20,8 @@ export const Route = createFileRoute("/sports/$sport/$city")({
     const data = await getSportCityHub({ data: { sport: params.sport, city: params.city } });
     if (!data || !data.hasContent) throw notFound();
     const rails = await getDiscoveryRails({ data: { sport: params.sport, city: params.city } });
-    return { ...data, rails };
+    const content = ensureHubQuality(buildSportCityHubContent(data));
+    return { ...data, rails, content };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -50,6 +54,12 @@ export const Route = createFileRoute("/sports/$sport/$city")({
           { name: loaderData.city.name, url },
         ])),
         ...eventScripts,
+        ...((loaderData as any).content?.faqs?.length
+          ? [jsonLdScript(buildFaqJsonLd(
+              (loaderData as any).content.faqs.map((f: any) => ({ question: f.q, answer: f.a })),
+              url,
+            ))]
+          : []),
       ],
     };
   },
@@ -112,6 +122,8 @@ function SportCityHub() {
           </ul>
         </section>
       )}
+
+      {(d as any).content && <SportHubBody content={(d as any).content} />}
 
       <DiscoveryRails rails={d.rails} />
     </div>
