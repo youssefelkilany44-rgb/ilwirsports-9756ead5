@@ -196,4 +196,193 @@ test.describe("/admin/qr — Jersey QR section", () => {
     expect(meaningful, `console errors:\n${meaningful.join("\n")}`).toEqual([]);
     await ctx.close();
   });
+
+  /**
+   * Premium-redesign contract: the QR must still decode at every size + premium mode,
+   * SVG and PNG exports must produce equivalent payloads + dimensions, the quiet zone
+   * must remain pure white, and the visual look of every variant/mode is snapshotted.
+   */
+  test("decode parity, quiet-zone integrity, mode scan-safety, visual regression", async ({ browser }, testInfo) => {
+    const ctx = await browser.newContext({ storageState: STORAGE });
+    const page = await ctx.newPage();
+    const consoleErrors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+    page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
+
+    await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="jersey-qr-canvas"]')).toBeVisible({ timeout: 10_000 });
+
+    // Force EC-H + jersey variant for the decode matrix.
+    await page.getByRole("tab", { name: "Jersey QR" }).click();
+    await page.getByRole("radio", { name: /Error correction level H/i }).check();
+
+    // Headless decoder page with jsQR injected from node_modules.
+    const decoder = await ctx.newPage();
+    await decoder.goto("data:text/html,<!doctype html><meta charset=utf-8><title>decoder</title>");
+    await decoder.addScriptTag({ path: "node_modules/jsqr/dist/jsQR.js" });
+
+    type Decoded = { ok: boolean; data: string | null; w: number; h: number };
+    const decodeFile = async (filePath: string, mime: string): Promise<Decoded> => {
+      const fs = await import("node:fs/promises");
+      const buf = await fs.readFile(filePath);
+      const dataUrl = `data:${mime};base64,${buf.toString("base64")}`;
+      return decoder.evaluate(async (url: string) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        await new Promise<void>((res, rej) => {
+          img.onload = () => res();
+          img.onerror = () => rej(new Error("img-load-failed"));
+          img.src = url;
+        });
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const cx = c.getContext("2d")!;
+        cx.drawImage(img, 0, 0, c.width, c.height);
+        const id = cx.getImageData(0, 0, c.width, c.height);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const out = (window as any).jsQR(id.data, c.width, c.height, { inversionAttempts: "dontInvert" });
+        return { ok: !!out, data: out?.data ?? null, w: c.width, h: c.height };
+      }, dataUrl);
+    };
+
+    const downloadAt = async (size: 256 | 512 | 1024) => {
+      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
+      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      return { png: (await png.path())!, svg: (await svg.path())! };
+    };
+
+    // 1. Decode matrix (PNG + SVG) across all sizes — classic mode.
+    for (const size of [256, 512, 1024] as const) {
+      const { png, svg } = await downloadAt(size);
+      const pngRes = await decodeFile(png, "image/png");
+      const svgRes = await decodeFile(svg, "image/svg+xml");
+      expect(pngRes.ok, `PNG ${size}px must decode`).toBe(true);
+      expect(svgRes.ok, `SVG ${size}px must decode`).toBe(true);
+      expect(pngRes.data).toBe("https://ilwirsports.app/play");
+      expect(svgRes.data).toBe(pngRes.data); // payload parity
+      expect(pngRes.w).toBe(size);
+      expect(pngRes.h).toBe(size);
+      expect(svgRes.w).toBe(size);
+      expect(svgRes.h).toBe(size);
+    }
+
+    // 2. KING + LEGEND modes must NOT break the underlying QR scan
+    //    (overlays are framing, never painted on the QR plate itself).
+    for (const mode of ["king", "legend"] as const) {
+      await page.getByLabel(`Premium mode ${mode}`).check();
+      const { png, svg } = await downloadAt(512);
+      const pngRes = await decodeFile(png, "image/png");
+      const svgRes = await decodeFile(svg, "image/svg+xml");
+      expect(pngRes.ok, `PNG must decode in ${mode} mode`).toBe(true);
+      expect(svgRes.ok, `SVG must decode in ${mode} mode`).toBe(true);
+      expect(pngRes.data).toBe(svgRes.data);
+    }
+    await page.getByLabel("Premium mode classic").check();
+
+    // 3. Crest-enabled scan-safety (EC-H tolerates ~30% damage; we use ~18%).
+    await page.getByTestId("qr-crest-toggle").check();
+    const { png: pngCrest, svg: svgCrest } = await downloadAt(512);
+    const pngCrestRes = await decodeFile(pngCrest, "image/png");
+    const svgCrestRes = await decodeFile(svgCrest, "image/svg+xml");
+    expect(pngCrestRes.ok, "PNG must decode with crest").toBe(true);
+    expect(svgCrestRes.ok, "SVG must decode with crest").toBe(true);
+
+    // 4. Quiet-zone integrity — finder/module styling must NOT bleed into the
+    //    16px (4-module) white padding the renderer reserves at every edge.
+    const quietPure = await page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('[data-testid="jersey-qr-canvas"]');
+      if (!c) return null;
+      const cx = c.getContext("2d")!;
+      const w = c.width;
+      const margin = Math.round((w / (Math.round(w / (w / 29)) + 8)) * 2); // ~2 modules into the quiet zone
+      const probes = [
+        [margin, margin],
+        [w - margin, margin],
+        [margin, w - margin],
+        [w - margin, w - margin],
+        [w / 2, 2],
+        [w / 2, w - 2],
+      ] as const;
+      const bad: string[] = [];
+      for (const [x, y] of probes) {
+        const p = cx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+        if (!(p[0] > 240 && p[1] > 240 && p[2] > 240)) bad.push(`${x},${y}=>${p[0]},${p[1]},${p[2]}`);
+      }
+      return bad;
+    });
+    expect(quietPure, "quiet zone must be pure white at every edge probe").toEqual([]);
+    await page.getByTestId("qr-crest-toggle").uncheck();
+
+    // 5. PNG vs SVG render parity — sample three diagnostic regions:
+    //    (a) finder-eye gold pixel, (b) center watermark area, (c) corner quiet zone.
+    const parity = async (filePath: string, mime: string) => {
+      const fs = await import("node:fs/promises");
+      const buf = await fs.readFile(filePath);
+      const url = `data:${mime};base64,${buf.toString("base64")}`;
+      return decoder.evaluate(async (u: string) => {
+        const img = new Image();
+        await new Promise<void>((res, rej) => {
+          img.onload = () => res();
+          img.onerror = () => rej(new Error("img-load"));
+          img.src = u;
+        });
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext("2d")!.drawImage(img, 0, 0);
+        const cx = c.getContext("2d")!;
+        const pick = (x: number, y: number) => Array.from(cx.getImageData(x, y, 1, 1).data).slice(0, 3);
+        // Outer finder-eye center sits ~3.5 modules into the corner inset (margin=4, +3.5).
+        const s = c.width;
+        return {
+          size: s,
+          // Finder eye center: should be EMERALD-ish (not pure black, not pure white)
+          finderEye: pick(Math.round((s / 29) * 7.5), Math.round((s / 29) * 7.5)),
+          // Quiet-zone corner: pure white
+          quietCorner: pick(2, 2),
+          // Watermark plate center (with no crest): white-ish/slightly tinted
+          plateCenter: pick(Math.round(s / 2), Math.round(s / 2)),
+        };
+      }, url);
+    };
+    const { png: pngP, svg: svgP } = await downloadAt(512);
+    const pPng = await parity(pngP, "image/png");
+    const pSvg = await parity(svgP, "image/svg+xml");
+    expect(pPng.size).toBe(pSvg.size);
+    // Quiet-zone corner must be pure white in both export formats
+    for (const p of [pPng.quietCorner, pSvg.quietCorner]) {
+      expect(p[0]).toBeGreaterThan(245);
+      expect(p[1]).toBeGreaterThan(245);
+      expect(p[2]).toBeGreaterThan(245);
+    }
+    // Finder eye must be saturated emerald in both — green channel dominates, not grayscale.
+    for (const [r, g, b] of [pPng.finderEye, pSvg.finderEye]) {
+      expect(g, `finder eye must skew emerald (got ${r},${g},${b})`).toBeGreaterThan(Math.max(r, b));
+    }
+
+    // 6. Visual regression — snapshot the premium panel for every variant in every mode.
+    const variantTabs = ["Jersey QR", "Event QR", "Club QR", "Invite QR", "Store QR"] as const;
+    const modes = ["classic", "king", "legend"] as const;
+    const panel = page.locator('[data-testid="qr-premium-panel"]');
+    for (const v of variantTabs) {
+      await page.getByRole("tab", { name: v }).click();
+      for (const m of modes) {
+        await page.getByLabel(`Premium mode ${m}`).check();
+        await expect(panel).toHaveScreenshot(`qr-${v.replace(/\s+/g, "-").toLowerCase()}-${m}.png`, {
+          maxDiffPixelRatio: 0.02,
+          animations: "disabled",
+        });
+      }
+    }
+    testInfo.annotations.push({ type: "qr", description: "decode + quiet-zone + parity + visual regression complete" });
+
+    const meaningful = consoleErrors.filter(
+      (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT|jersey-qr/i.test(e),
+    );
+    expect(meaningful, `console errors:\n${meaningful.join("\n")}`).toEqual([]);
+    await decoder.close();
+    await ctx.close();
+  });
 });
