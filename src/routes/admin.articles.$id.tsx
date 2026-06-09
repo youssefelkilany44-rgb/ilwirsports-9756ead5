@@ -387,30 +387,55 @@ function ArticleEditor() {
       )}
       {linkReport && (
         <div className="mt-4 rounded-xl border border-border bg-card/40 p-4">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-semibold">
-              Orphan-link check {linkReport.valid
-                ? <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">ALL LINKED</span>
-                : <span className="ml-2 rounded-full bg-rose-500/20 px-2 py-0.5 text-xs text-rose-200">{linkReport.issues.length} missing</span>}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className={
+                "flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold " +
+                (linkReport.verdict === "ok"
+                  ? "bg-emerald-500/20 text-emerald-200"
+                  : linkReport.verdict === "warn"
+                  ? "bg-amber-500/20 text-amber-200"
+                  : "bg-rose-500/20 text-rose-200")
+              }>
+                {linkReport.score}
+              </div>
+              <div>
+                <div className="text-sm font-semibold">SEO Readiness</div>
+                <div className="text-xs text-muted-foreground">
+                  {linkReport.verdict === "ok" && "Score ≥ 80 — publish allowed."}
+                  {linkReport.verdict === "warn" && "Score 60–79 — fixable issues, publish still allowed."}
+                  {linkReport.verdict === "block" && "Score < 60 — publish blocked until issues are fixed."}
+                </div>
+              </div>
             </div>
             <button onClick={() => setLinkReport(null)} className="text-xs text-muted-foreground">close</button>
           </div>
-          {linkReport.ok.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {linkReport.ok.map((o) => (
-                <span key={o} className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">✓ {o}</span>
-              ))}
-            </div>
-          )}
-          {linkReport.issues.length > 0 && (
-            <ul className="mt-3 space-y-1.5 text-xs">
-              {linkReport.issues.map((i) => (
-                <li key={i.field} className="rounded-md border border-rose-500/30 bg-rose-500/10 p-2 text-rose-100">
-                  <span className="font-semibold">{i.label}:</span> {i.reason}
-                </li>
-              ))}
-            </ul>
-          )}
+
+          {(["graph", "links", "content", "authority"] as const).map((cat) => {
+            const items = linkReport.checks.filter((c) => c.category === cat);
+            if (items.length === 0) return null;
+            const catLabel = { graph: "Knowledge Graph", links: "Internal Links", content: "Content Quality", authority: "Authority Signals" }[cat];
+            return (
+              <div key={cat} className="mt-4">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{catLabel}</div>
+                <ul className="mt-1.5 space-y-1.5 text-xs">
+                  {items.map((c) => (
+                    <li key={c.key} className={
+                      "rounded-md border p-2 " +
+                      (c.ok ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100" : "border-rose-500/30 bg-rose-500/10 text-rose-100")
+                    }>
+                      <div className="flex items-center justify-between gap-2">
+                        <span>{c.ok ? "✓" : "✗"} <span className="font-semibold">{c.label}</span></span>
+                        <span className="text-[10px] opacity-70">+{c.weight}</span>
+                      </div>
+                      <div className="mt-0.5 opacity-80">{c.detail}</div>
+                      {!c.ok && c.fixHint && <div className="mt-0.5 text-[11px] opacity-90">→ {c.fixHint}</div>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       )}
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>
