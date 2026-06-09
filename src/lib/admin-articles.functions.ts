@@ -1,0 +1,93 @@
+/**
+ * Admin Article CMS server fns. Admin-only (has_role check). Authoring
+ * flow for SEO articles surfaced at /blog/$slug.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+async function assertAdmin(userId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  if (!(data ?? []).some((r: any) => r.role === "admin"))
+    throw new Error("Admin access required");
+}
+
+const ArticleInput = z.object({
+  id: z.string().uuid().optional(),
+  slug: z.string().min(1).max(160).regex(/^[a-z0-9-]+$/, "lowercase + dashes only"),
+  title: z.string().min(1).max(200),
+  excerpt: z.string().max(500).optional().nullable(),
+  body_md: z.string().default(""),
+  hero_url: z.string().max(2000).optional().nullable(),
+  author_name: z.string().max(120).optional().nullable(),
+  sport_slug: z.string().max(60).optional().nullable(),
+  country_code: z.string().max(8).optional().nullable(),
+  city: z.string().max(120).optional().nullable(),
+  status: z.enum(["draft", "published", "archived"]).default("draft"),
+  published_at: z.string().nullable().optional(),
+});
+
+export const listArticles = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin((context as any).userId);
+    const { data, error } = await supabaseAdmin
+      .from("articles")
+      .select("id, slug, title, status, sport_slug, country_code, city, published_at, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
+
+export const getArticle = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin((context as any).userId);
+    const { data: row, error } = await supabaseAdmin
+      .from("articles").select("*").eq("id", data.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const upsertArticle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => ArticleInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin((context as any).userId);
+    const payload: any = { ...data };
+    if (payload.status === "published" && !payload.published_at) {
+      payload.published_at = new Date().toISOString();
+    }
+    const { data: row, error } = await supabaseAdmin
+      .from("articles").upsert(payload, { onConflict: "id" })
+      .select("*").maybeSingle();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const deleteArticle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin((context as any).userId);
+    const { error } = await supabaseAdmin.from("articles").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getPublicArticle = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ slug: z.string().min(1) }).parse(d))
+  .handler(async ({ data }) => {
+    const { data: row } = await supabaseAdmin
+      .from("articles")
+      .select("id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at")
+      .eq("slug", data.slug).eq("status", "published")
+      .lte("published_at", new Date().toISOString())
+      .maybeSingle();
+    return row;
+  });
