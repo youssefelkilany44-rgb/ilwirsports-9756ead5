@@ -14,6 +14,7 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
+import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
 
 interface GscRow {
@@ -452,6 +453,8 @@ function SeoInsightsPage() {
             )}
           </section>
 
+          <UrlInspectionPanel />
+
           <p className="text-xs text-mist/70">Last refreshed {new Date(data.generatedAt).toLocaleString()}</p>
         </>
       )}
@@ -494,5 +497,83 @@ function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; 
         </table>
       )}
     </div>
+  );
+}
+
+function UrlInspectionPanel() {
+  const inspect = useServerFn(inspectUrl);
+  const [url, setUrl] = useState(SITEMAP_BASE_URL + "/");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<UrlInspectionResult | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try { setResult(await inspect({ data: { url } })); }
+    catch (e) { setResult({ ok: false, status: "error", error: e instanceof Error ? e.message : String(e) }); }
+    finally { setBusy(false); }
+  };
+
+  const verdict = result?.indexStatus && typeof result.indexStatus === "object" && !Array.isArray(result.indexStatus)
+    ? String((result.indexStatus as Record<string, unknown>).verdict ?? "UNKNOWN")
+    : null;
+  const pass = verdict === "PASS";
+
+  const reportLinks = [
+    { label: "Thin pages (HTML)", href: "/reports/thin-pages-report.html" },
+    { label: "Thin pages (JSON)", href: "/reports/thin-pages-report.json" },
+    { label: "Orphan pages (HTML)", href: "/reports/orphan-pages-report.html" },
+    { label: "Orphan pages (JSON)", href: "/reports/orphan-pages-report.json" },
+  ];
+
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
+      <div>
+        <h2 className="font-display text-lg font-semibold text-pearl">URL Inspection (GSC)</h2>
+        <p className="text-xs text-mist/70">On-demand index status for a single URL.</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://ilwirsports.app/..."
+          className="flex-1 min-w-[280px] rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist/50"
+        />
+        <button
+          onClick={run}
+          disabled={busy || !url}
+          className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-gold hover:bg-gold/20 disabled:opacity-50"
+        >
+          {busy ? "Inspecting…" : "Inspect URL"}
+        </button>
+      </div>
+      {result && (
+        <div className={`rounded-xl border p-3 text-xs ${pass ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}>
+          {result.status !== "ok" ? (
+            <p>Failed: {result.error}</p>
+          ) : (
+            <>
+              <p className="mb-2 font-semibold">Verdict: {verdict ?? "n/a"}</p>
+              <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-[10px] text-pearl/80">
+{JSON.stringify({ indexStatus: result.indexStatus, mobileUsability: result.mobileUsability, richResults: result.richResults }, null, 2)}
+              </pre>
+              {result.inspectionUrl && (
+                <a className="mt-2 inline-block text-gold hover:underline" href={result.inspectionUrl} target="_blank" rel="noreferrer">Open in Search Console →</a>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">CI Reports</h3>
+        <div className="flex flex-wrap gap-2">
+          {reportLinks.map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noreferrer" download
+              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-pearl hover:bg-white/10">
+              ⬇ {l.label}
+            </a>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
