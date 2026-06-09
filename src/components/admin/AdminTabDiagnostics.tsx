@@ -219,3 +219,34 @@ export function AdminTabOnboarding({ title, description, steps, actions }: Admin
     </div>
   );
 }
+
+/**
+ * useTourGate — controls whether an onboarding tour is shown.
+ *
+ * Auto-shows when the tab has zero/few items (`itemCount <= threshold`).
+ * Returns a `forceShown` override and a `restart()` action so an admin
+ * can replay the tour for testing even when the tab is full.
+ */
+export function useTourGate(itemCount: number, threshold = 3) {
+  const [forced, setForced] = useState(false);
+  const autoShow = itemCount <= threshold;
+  return {
+    shown: autoShow || forced,
+    auto: autoShow,
+    restart: () => setForced(true),
+    dismiss: () => setForced(false),
+  };
+}
+
+export function RestartTourButton({ onRestart }: { onRestart: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onRestart}
+      className="rounded-full border border-border/60 bg-card/40 px-3 py-1 text-[11px] font-medium text-muted-foreground hover:border-primary hover:text-foreground"
+    >
+      Replay onboarding tour
+    </button>
+  );
+}
+
