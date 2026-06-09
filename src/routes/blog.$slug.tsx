@@ -15,7 +15,13 @@ export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
     const article = await getPublicArticle({ data: { slug: params.slug } });
     if (!article) throw notFound();
-    return article;
+    const related = await getRelatedArticles({ data: {
+      slug: params.slug,
+      sport_slug: article.sport_slug ?? null,
+      country_code: article.country_code ?? null,
+      limit: 6,
+    } });
+    return { ...article, related };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
