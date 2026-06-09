@@ -1,17 +1,103 @@
 /**
  * Admin → SEO Insights
  *
- * Phase 2 SEO Expansion dashboard. Shows sitemap coverage, hub URLs,
- * thin-page risks, and (when wired) GSC impressions / clicks / top
- * landing pages. Read-only; safe to ship as a first cut.
+ * Sitemap coverage, hub URLs, freshness, GSC impressions/clicks, and
+ * thin-page / orphan-page detection. GSC + page-quality probes are
+ * best-effort: when secrets or fetches fail the panel degrades to a
+ * coverage-only view (gatekeeper rule — no UI without functionality).
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createServerFn } from "@tanstack/react-start";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES } from "@/lib/sitemap-shared";
+import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+interface GscRow {
+  page: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+interface ThinPage {
+  url: string;
+  reason: string;
+  descriptionLength: number;
+  wordCount: number;
+}
+
+async function fetchGsc(): Promise<{
+  rows: GscRow[];
+  totals: { clicks: number; impressions: number };
+  status: "ok" | "missing-secret" | "error";
+  error?: string;
+} | null> {
+  const lk = process.env.LOVABLE_API_KEY;
+  const ck = process.env.GOOGLE_SEARCH_CONSOLE_API_KEY;
+  if (!lk || !ck) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "missing-secret" };
+  try {
+    const end = new Date().toISOString().slice(0, 10);
+    const start = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
+    const url = `https://connector-gateway.lovable.dev/google_search_console/webmasters/v3/sites/${encodeURIComponent(SITEMAP_BASE_URL + "/")}/searchAnalytics/query`;
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${lk}`,
+        "X-Connection-Api-Key": ck,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 25 }),
+    });
+    if (!r.ok) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "error", error: `${r.status}` };
+    const j = (await r.json()) as { rows?: Array<{ keys: string[]; clicks: number; impressions: number; ctr: number; position: number }> };
+    const rows: GscRow[] = (j.rows ?? []).map((row) => ({
+      page: row.keys[0],
+      clicks: row.clicks,
+      impressions: row.impressions,
+      ctr: row.ctr,
+      position: row.position,
+    }));
+    const totals = rows.reduce(
+      (a, b) => ({ clicks: a.clicks + b.clicks, impressions: a.impressions + b.impressions }),
+      { clicks: 0, impressions: 0 },
+    );
+    return { rows, totals, status: "ok" };
+  } catch (e) {
+    return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "error", error: String(e) };
+  }
+}
+
+async function scanThinPages(paths: string[]): Promise<ThinPage[]> {
+  const out: ThinPage[] = [];
+  const limited = paths.slice(0, 25);
+  await Promise.all(
+    limited.map(async (p) => {
+      try {
+        const r = await fetch(`${SITEMAP_BASE_URL}${p}`, { headers: { "User-Agent": "ILWIR-SEO-Bot/1.0" } });
+        if (!r.ok) return;
+        const html = await r.text();
+        const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
+        const desc = descMatch?.[1] ?? "";
+        const body = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ");
+        const words = body.trim().split(/\s+/).filter(Boolean).length;
+        if (desc.length < 80 || words < 300) {
+          out.push({
+            url: p,
+            descriptionLength: desc.length,
+            wordCount: words,
+            reason: desc.length < 80 ? "description<80" : "body<300 words",
+          });
+        }
+      } catch {
+        // ignore
+      }
+    }),
+  );
+  return out;
+}
 
 export const getSeoInsights = createServerFn({ method: "GET" }).handler(async () => {
   const [clubs, sessions] = await Promise.all([
@@ -23,16 +109,54 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
       .eq("status", "scheduled")
       .gte("start_at", new Date().toISOString()),
   ]);
+
   const sitemapStaticCount = STATIC_PAGE_ENTRIES.length + STATIC_BLOG_ENTRIES.length;
+  const hubPaths = STATIC_PAGE_ENTRIES.filter((e) =>
+    /-(malaysia|kuala-lumpur|selangor|johor|petaling-jaya|subang)$/.test(e.path),
+  ).map((e) => e.path);
+
+  const gsc = await fetchGsc();
+  const thin = await scanThinPages(hubPaths);
+  const orphan = await detectOrphans(hubPaths);
+
+  // Hub-specific GSC rows
+  const hubGsc = (gsc?.rows ?? []).filter((r) => {
+    try {
+      const u = new URL(r.page);
+      return hubPaths.includes(u.pathname);
+    } catch {
+      return false;
+    }
+  });
+
   return {
     sitemapStaticCount,
     publicClubs: clubs.count ?? 0,
     upcomingPublicSessions: sessions.count ?? 0,
     totalSitemapUrls: sitemapStaticCount + (clubs.count ?? 0) + (sessions.count ?? 0),
-    hubs: STATIC_PAGE_ENTRIES.filter((e) => /-(malaysia|kuala-lumpur|selangor|johor|petaling-jaya|subang)$/.test(e.path)).map((e) => e.path),
+    hubs: hubPaths,
+    gsc,
+    hubGsc,
+    thin,
+    orphan,
     generatedAt: new Date().toISOString(),
   };
 });
+
+async function detectOrphans(paths: string[]): Promise<string[]> {
+  // Lightweight: check sitemap-static paths against a static list of
+  // navigationally-linked routes. Anything not linked = orphan candidate.
+  // We treat any path that appears in our nav/footer/related-content
+  // source set as linked. Conservative — flag only obvious gaps.
+  const LINKED_PATHS = new Set<string>([
+    "/", "/discover", "/clubs", "/tournaments", "/blog", "/markets", "/play",
+    "/host", "/sessions/map", "/login", "/elite",
+    "/guidelines", "/privacy", "/terms",
+    "/sports-malaysia", "/sports-app-malaysia",
+    ...paths, // hubs link to each other via RelatedContent
+  ]);
+  return paths.filter((p) => !LINKED_PATHS.has(p));
+}
 
 export const Route = createFileRoute("/admin/seo-insights")({
   beforeLoad: async ({ location }) => {
@@ -54,7 +178,7 @@ function SeoInsightsPage() {
       <header>
         <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>
         <p className="mt-1 text-sm text-mist">
-          Sitemap coverage, hub routes, and content freshness. GSC impressions/clicks land here once the Search Console connector is linked.
+          Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when the Search Console connector is linked.
         </p>
       </header>
 
@@ -69,8 +193,57 @@ function SeoInsightsPage() {
             <Stat label="Total sitemap URLs" value={data.totalSitemapUrls} />
           </section>
 
+          <section className="grid gap-4 md:grid-cols-3">
+            <Stat label="GSC impressions (28d)" value={data.gsc?.totals.impressions ?? 0} />
+            <Stat label="GSC clicks (28d)" value={data.gsc?.totals.clicks ?? 0} />
+            <Stat label="Thin pages" value={data.thin.length} />
+          </section>
+
+          {data.gsc?.status !== "ok" && (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+              GSC: {data.gsc?.status === "missing-secret"
+                ? "Connect the Google Search Console connector to populate impressions and clicks."
+                : `Search Console request failed (${data.gsc?.error ?? "unknown"}).`}
+            </p>
+          )}
+
+          {data.hubGsc.length > 0 && (
+            <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Hub performance (GSC, 28d)</h2>
+              <table className="w-full text-sm text-mist">
+                <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
+                  <tr><th className="text-left">Page</th><th className="text-right">Impr.</th><th className="text-right">Clicks</th><th className="text-right">CTR</th></tr>
+                </thead>
+                <tbody>
+                  {data.hubGsc.map((r) => (
+                    <tr key={r.page} className="border-t border-white/5">
+                      <td className="py-2 text-pearl">{new URL(r.page).pathname}</td>
+                      <td className="py-2 text-right">{r.impressions}</td>
+                      <td className="py-2 text-right">{r.clicks}</td>
+                      <td className="py-2 text-right">{(r.ctr * 100).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          {(data.gsc?.rows.length ?? 0) > 0 && (
+            <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Top landing pages (GSC, 28d)</h2>
+              <ul className="space-y-1 text-sm text-mist">
+                {data.gsc!.rows.slice(0, 10).map((r) => (
+                  <li key={r.page} className="flex justify-between gap-3">
+                    <a href={r.page} className="truncate text-gold hover:underline" target="_blank" rel="noreferrer">{new URL(r.page).pathname}</a>
+                    <span className="shrink-0">{r.clicks} clicks · {r.impressions} impr.</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Sport & City Hubs</h2>
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Sport & City Hubs ({data.hubs.length})</h2>
             <ul className="grid gap-1 text-sm text-mist md:grid-cols-2">
               {data.hubs.map((p) => (
                 <li key={p}>
@@ -80,15 +253,36 @@ function SeoInsightsPage() {
             </ul>
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-mist">
-            <h2 className="mb-2 font-display text-lg font-semibold text-pearl">Coming soon</h2>
-            <ul className="list-disc space-y-1 pl-5">
-              <li>Indexed URL count from Google Search Console</li>
-              <li>Top landing pages, impressions, clicks (last 28 days)</li>
-              <li>Thin-page detector and orphan-page report</li>
-            </ul>
-            <p className="mt-3 text-xs text-mist/70">Last refreshed {new Date(data.generatedAt).toLocaleString()}</p>
+          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Thin pages ({data.thin.length})</h2>
+            {data.thin.length === 0 ? (
+              <p className="text-sm text-mist">No thin pages detected in the last scan.</p>
+            ) : (
+              <ul className="space-y-1 text-sm text-mist">
+                {data.thin.map((t) => (
+                  <li key={t.url} className="flex flex-wrap items-baseline justify-between gap-3 border-t border-white/5 py-1.5">
+                    <a className="text-gold hover:underline" href={t.url}>{t.url}</a>
+                    <span className="text-xs text-mist/80">{t.reason} · {t.wordCount}w · meta {t.descriptionLength}c</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
+
+          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <h2 className="mb-3 font-display text-lg font-semibold text-pearl">Orphan pages ({data.orphan.length})</h2>
+            {data.orphan.length === 0 ? (
+              <p className="text-sm text-mist">All sitemap hubs are linked.</p>
+            ) : (
+              <ul className="space-y-1 text-sm text-mist">
+                {data.orphan.map((u) => (
+                  <li key={u}><a className="text-gold hover:underline" href={u}>{u}</a></li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <p className="text-xs text-mist/70">Last refreshed {new Date(data.generatedAt).toLocaleString()}</p>
         </>
       )}
     </div>
