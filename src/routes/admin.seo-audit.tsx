@@ -244,7 +244,7 @@ function SeoAuditDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[...history].reverse().slice(0, 30).map((p) => (
+                  {visible.slice(0, 60).map((p) => (
                     <tr key={p.ts} className="border-t">
                       <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
                       <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
