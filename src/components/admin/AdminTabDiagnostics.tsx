@@ -5,7 +5,8 @@
  * returned data, so an empty tab can be diagnosed at a glance.
  * Collapsed by default to stay out of the way.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getLastNavBlock, subscribeNavBlock } from "@/components/admin/AdminNavButton";
 
 export interface AdminTabDiagnosticsProps {
   tabName: string;
