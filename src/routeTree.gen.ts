@@ -119,6 +119,7 @@ import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
+import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
 import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
@@ -806,6 +807,11 @@ const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
 const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
   id: '/seo-insights',
   path: '/seo-insights',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoHubQaRoute = AdminSeoHubQaRouteImport.update({
+  id: '/seo-hub-qa',
+  path: '/seo-hub-qa',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
@@ -1592,6 +1598,7 @@ export interface FileRoutesByFullPath {
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-hub-qa': typeof AdminSeoHubQaRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -1829,6 +1836,7 @@ export interface FileRoutesByTo {
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-hub-qa': typeof AdminSeoHubQaRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -2070,6 +2078,7 @@ export interface FileRoutesById {
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-hub-qa': typeof AdminSeoHubQaRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
@@ -2313,6 +2322,7 @@ export interface FileRouteTypes {
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
+    | '/admin/seo-hub-qa'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -2550,6 +2560,7 @@ export interface FileRouteTypes {
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
+    | '/admin/seo-hub-qa'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -2790,6 +2801,7 @@ export interface FileRouteTypes {
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
+    | '/admin/seo-hub-qa'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
@@ -3822,6 +3834,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-insights'
       fullPath: '/admin/seo-insights'
       preLoaderRoute: typeof AdminSeoInsightsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-hub-qa': {
+      id: '/admin/seo-hub-qa'
+      path: '/seo-hub-qa'
+      fullPath: '/admin/seo-hub-qa'
+      preLoaderRoute: typeof AdminSeoHubQaRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/seo-findings': {
@@ -4885,6 +4904,7 @@ interface AdminRouteChildren {
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
   AdminSeoDispatchRoute: typeof AdminSeoDispatchRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
+  AdminSeoHubQaRoute: typeof AdminSeoHubQaRoute
   AdminSeoInsightsRoute: typeof AdminSeoInsightsRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
@@ -4943,6 +4963,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSeoAuditRoute: AdminSeoAuditRoute,
   AdminSeoDispatchRoute: AdminSeoDispatchRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
+  AdminSeoHubQaRoute: AdminSeoHubQaRoute,
   AdminSeoInsightsRoute: AdminSeoInsightsRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
