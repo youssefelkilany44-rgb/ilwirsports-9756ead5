@@ -6,12 +6,11 @@
  *   - JSON-LD @types currently emitted
  *   - SportsEvent location.name + startDate + ISO 8601 validity
  *
- * Plus a real-time crawl summary from /api/public/seo-coverage covering
- * /sports-malaysia, /blog, /tournament/*, sport-city, user/profile and
- * other public routes — flagging pages missing InternalLinkGraph or
- * SportsEvent JSON-LD.
+ * Plus a real-time crawl summary from /api/public/seo-coverage covering an
+ * editable allowlist (defaults to /sports-malaysia, /blog, /tournament/*,
+ * /u/*) — flagging pages missing InternalLinkGraph or SportsEvent JSON-LD.
  *
- * Diagnostics can be exported as a downloadable JSON or HTML report.
+ * Exports: JSON report, HTML report, and the raw coverage payload.
  */
 import { useEffect, useMemo, useState } from "react";
 
@@ -38,7 +37,14 @@ type CoverageRow = {
   validatedTypes: string[];
   hasInternalLinks: boolean;
 };
-type Coverage = { ok: boolean; count: number; passing: number; results: CoverageRow[] };
+type CoverageMeta = { runId?: string; branch?: string; generatedAt?: string };
+type Coverage = {
+  ok: boolean;
+  count: number;
+  passing: number;
+  results: CoverageRow[];
+  meta?: CoverageMeta;
+};
 
 function scanLive(): LiveReport {
   const types: string[] = [];
@@ -75,8 +81,23 @@ function scanLive(): LiveReport {
 }
 
 const PREV_KEY = "ilwir:seo-diagnostics:prev";
+const ALLOW_KEY = "ilwir:seo-diagnostics:allow";
+const DEFAULT_ALLOW = "/sports-malaysia,/blog,/tournament/*,/u/*";
+const ALLOW_EXAMPLES = [
+  "/sports-malaysia",
+  "/blog",
+  "/tournament/*",
+  "/u/*",
+  "/club/*",
+  "/session/*",
+];
 
-type PrevSnapshot = { failingPaths: string[]; generatedAt: string };
+type PrevSnapshot = {
+  failingPaths: string[];
+  generatedAt: string;
+  baselineRunId?: string;
+  baselineBranch?: string;
+};
 
 function readPrev(): PrevSnapshot | null {
   if (typeof window === "undefined") return null;
@@ -98,7 +119,13 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
   const prevSet = new Set(prev?.failingPaths ?? []);
   const nowSet = new Set(failingPaths);
   const regression = {
-    comparedTo: prev?.generatedAt ?? null,
+    baseline: prev
+      ? {
+          generatedAt: prev.generatedAt,
+          runId: prev.baselineRunId ?? null,
+          branch: prev.baselineBranch ?? null,
+        }
+      : null,
     newFailures: failingPaths.filter((p) => !prevSet.has(p)),
     fixed: [...prevSet].filter((p) => !nowSet.has(p)),
   };
@@ -110,6 +137,7 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
       ? {
           count: coverage.count,
           passing: coverage.passing,
+          meta: coverage.meta ?? null,
           missingInternalLinkGraph: coverage.results.filter((r) => !r.hasInternalLinks).map((r) => r.path),
           missingSportsEvent: coverage.results
             .filter((r) => r.kind === "tournament" || r.kind === "session")
@@ -140,6 +168,10 @@ function toHtml(report: ReturnType<typeof buildReport>) {
         `<tr><td>${esc(r.path)}</td><td>${r.ok ? "✓" : "✗"}</td><td>${r.hasInternalLinks ? "✓" : "<b>missing</b>"}</td><td>${esc(Array.from(new Set(r.validatedTypes)).join(", ") || "—")}</td></tr>`,
     )
     .join("");
+  const b = report.regression.baseline;
+  const baselineLine = b
+    ? `vs baseline · generated ${esc(b.generatedAt)}${b.runId ? ` · run <code>${esc(b.runId)}</code>` : ""}${b.branch ? ` · branch <code>${esc(b.branch)}</code>` : ""}`
+    : "no prior baseline";
   return `<!doctype html><meta charset="utf-8"><title>SEO diagnostics — ${esc(report.route)}</title>
 <style>body{font:13px/1.5 system-ui;margin:24px;background:#0b0b0e;color:#eee}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #333;padding:6px 8px;text-align:left}th{background:#1a1a20}h1{font-size:18px}code{background:#222;padding:2px 6px;border-radius:4px}</style>
 <h1>SEO diagnostics</h1>
@@ -148,7 +180,7 @@ function toHtml(report: ReturnType<typeof buildReport>) {
 <pre>${esc(JSON.stringify(report.live, null, 2))}</pre>
 <h2>Coverage scan (${report.coverage?.passing ?? 0}/${report.coverage?.count ?? 0} passing)</h2>
 <table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>
-<h2>Regression diff${report.regression.comparedTo ? ` (vs ${esc(report.regression.comparedTo)})` : " (no prior snapshot)"}</h2>
+<h2>Regression diff <small>${baselineLine}</small></h2>
 <p><b>New failures (${report.regression.newFailures.length}):</b></p>
 <ul>${report.regression.newFailures.map((p) => `<li><code>${esc(p)}</code></li>`).join("") || "<li><em>none</em></li>"}</ul>
 <p><b>Newly fixed (${report.regression.fixed.length}):</b></p>
@@ -161,11 +193,18 @@ export function SeoDiagnosticsPanel() {
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [coverageBusy, setCoverageBusy] = useState(false);
   const [path, setPath] = useState("/");
+  const [allow, setAllow] = useState<string>(DEFAULT_ALLOW);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [coverageAttempt, setCoverageAttempt] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     setEnabled(new URLSearchParams(window.location.search).get("seo") === "1");
     setPath(window.location.pathname);
+    try {
+      const saved = window.localStorage.getItem(ALLOW_KEY);
+      if (saved) setAllow(saved);
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -176,16 +215,19 @@ export function SeoDiagnosticsPanel() {
     return () => window.clearTimeout(id);
   }, [enabled]);
 
-  const [coverageError, setCoverageError] = useState<string | null>(null);
-  const [coverageAttempt, setCoverageAttempt] = useState(0);
-
-  // Curated allowlist for on-demand checks. The API also accepts ?only=…
-  const ALLOW = ["/sports-malaysia", "/blog", "/tournament/*", "/u/*"];
-
   async function loadCoverage() {
-    setCoverageBusy(true);
+    // Reset live polling state on every re-run
+    setCoverage(null);
     setCoverageError(null);
-    const only = encodeURIComponent(ALLOW.join(","));
+    setCoverageBusy(true);
+    setCoverageAttempt(0);
+    const cleaned = allow
+      .split(/[\n,]/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(",");
+    try { window.localStorage.setItem(ALLOW_KEY, cleaned); } catch {}
+    const only = encodeURIComponent(cleaned || DEFAULT_ALLOW);
     const MAX_ATTEMPTS = 4;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       setCoverageAttempt(attempt);
@@ -198,6 +240,8 @@ export function SeoDiagnosticsPanel() {
         writePrev({
           generatedAt: new Date().toISOString(),
           failingPaths: data.results.filter((x) => !x.ok).map((x) => x.path),
+          baselineRunId: data.meta?.runId,
+          baselineBranch: data.meta?.branch,
         });
         setCoverageBusy(false);
         setCoverageAttempt(0);
@@ -226,23 +270,34 @@ export function SeoDiagnosticsPanel() {
     [coverage],
   );
 
+  const prev = enabled ? readPrev() : null;
+
   if (!enabled || !live) return null;
 
   const ev = live.sportsEvent;
   const isEventPage = live.types.includes("SportsEvent");
+  const report = buildReport(live, coverage, path);
 
   function exportJson() {
     downloadBlob(
       `seo-diagnostics-${path.replace(/[^a-z0-9]+/gi, "-") || "root"}.json`,
       "application/json",
-      JSON.stringify(buildReport(live!, coverage, path), null, 2),
+      JSON.stringify(report, null, 2),
     );
   }
   function exportHtml() {
     downloadBlob(
       `seo-diagnostics-${path.replace(/[^a-z0-9]+/gi, "-") || "root"}.html`,
       "text/html",
-      toHtml(buildReport(live!, coverage, path)),
+      toHtml(report),
+    );
+  }
+  function exportRaw() {
+    if (!coverage) return;
+    downloadBlob(
+      `seo-coverage-raw-${Date.now()}.json`,
+      "application/json",
+      JSON.stringify(coverage, null, 2),
     );
   }
 
@@ -250,7 +305,7 @@ export function SeoDiagnosticsPanel() {
     <div
       role="complementary"
       aria-label="SEO diagnostics"
-      className="fixed bottom-3 right-3 z-[9999] max-h-[80vh] w-[340px] overflow-auto rounded-xl border border-gold/30 bg-black/90 p-3 text-[11px] text-pearl shadow-xl backdrop-blur-md"
+      className="fixed bottom-3 right-3 z-[9999] max-h-[80vh] w-[360px] overflow-auto rounded-xl border border-gold/30 bg-black/90 p-3 text-[11px] text-pearl shadow-xl backdrop-blur-md"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-bold uppercase tracking-[0.2em] text-gold">SEO diag</span>
@@ -284,20 +339,57 @@ export function SeoDiagnosticsPanel() {
         )}
       </ul>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="text-[10px] uppercase tracking-wider text-mist">Crawl coverage</span>
+      <div className="mt-3 text-[10px] uppercase tracking-wider text-mist">
+        Allowlist (comma or newline separated)
+      </div>
+      <textarea
+        value={allow}
+        onChange={(e) => setAllow(e.target.value)}
+        rows={2}
+        spellCheck={false}
+        placeholder={DEFAULT_ALLOW}
+        className="mt-1 w-full rounded-md border border-gold/20 bg-black/60 px-2 py-1 font-mono text-[10px] text-pearl outline-none focus:border-gold"
+      />
+      <div className="mt-1 flex flex-wrap gap-1">
+        {ALLOW_EXAMPLES.map((ex) => (
+          <button
+            key={ex}
+            onClick={() => {
+              const parts = new Set(
+                allow.split(/[\n,]/).map((s) => s.trim()).filter(Boolean),
+              );
+              parts.add(ex);
+              setAllow(Array.from(parts).join(","));
+            }}
+            className="rounded border border-gold/20 px-1.5 py-0.5 text-[9px] text-mist hover:border-gold hover:text-pearl"
+          >
+            +{ex}
+          </button>
+        ))}
         <button
-          onClick={loadCoverage}
-          disabled={coverageBusy}
-          className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
+          onClick={() => setAllow(DEFAULT_ALLOW)}
+          className="rounded border border-gold/20 px-1.5 py-0.5 text-[9px] text-mist hover:border-gold hover:text-pearl"
         >
-          {coverageBusy
-            ? `scanning… (${coverageAttempt}/4)`
-            : coverage ? "re-scan" : "scan"}
+          reset
         </button>
       </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-[10px] uppercase tracking-wider text-mist">Crawl coverage</span>
+        <div className="flex gap-1">
+          <button
+            onClick={loadCoverage}
+            disabled={coverageBusy}
+            className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
+          >
+            {coverageBusy
+              ? `scanning… (${coverageAttempt}/4)`
+              : coverage ? "Re-run scan" : "Scan"}
+          </button>
+        </div>
+      </div>
       {coverageError && (
-        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click re-scan</div>
+        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click Re-run scan</div>
       )}
       {coverageBusy && (
         <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
@@ -307,6 +399,12 @@ export function SeoDiagnosticsPanel() {
         <div className="mt-2">
           <div className="text-mist">
             {coverage.passing}/{coverage.count} passing
+            {coverage.meta?.runId && (
+              <> · run <code className="text-pearl">{coverage.meta.runId}</code></>
+            )}
+            {coverage.meta?.branch && (
+              <> · <code className="text-pearl">{coverage.meta.branch}</code></>
+            )}
           </div>
           {missingILG.length > 0 && (
             <details className="mt-1">
@@ -338,18 +436,57 @@ export function SeoDiagnosticsPanel() {
         </div>
       )}
 
-      <div className="mt-3 flex gap-2">
+      {coverage && (
+        <div className="mt-3">
+          <div className="text-[10px] uppercase tracking-wider text-mist">Regression diff</div>
+          <div className="mt-1 text-[10px] text-mist">
+            {prev ? (
+              <>
+                vs baseline · {new Date(prev.generatedAt).toLocaleString()}
+                {prev.baselineRunId && (
+                  <> · run <code className="text-pearl">{prev.baselineRunId}</code></>
+                )}
+                {prev.baselineBranch && (
+                  <> · branch <code className="text-pearl">{prev.baselineBranch}</code></>
+                )}
+              </>
+            ) : (
+              <>no prior baseline yet — this scan becomes the baseline</>
+            )}
+          </div>
+          {report.regression.newFailures.length > 0 && (
+            <div className="mt-1 text-rose-300">
+              New failures: {report.regression.newFailures.join(", ")}
+            </div>
+          )}
+          {report.regression.fixed.length > 0 && (
+            <div className="mt-1 text-emerald-300">
+              Newly fixed: {report.regression.fixed.join(", ")}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-3 grid grid-cols-3 gap-2">
         <button
           onClick={exportJson}
-          className="flex-1 rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
+          className="rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
         >
-          Export JSON
+          JSON
         </button>
         <button
           onClick={exportHtml}
-          className="flex-1 rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
+          className="rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
         >
-          Export HTML
+          HTML
+        </button>
+        <button
+          onClick={exportRaw}
+          disabled={!coverage}
+          title="Download full raw /api/public/seo-coverage response"
+          className="rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold disabled:opacity-40"
+        >
+          Raw
         </button>
       </div>
     </div>
