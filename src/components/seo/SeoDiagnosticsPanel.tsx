@@ -242,6 +242,12 @@ export function SeoDiagnosticsPanel() {
   const [allow, setAllow] = useState<string>(DEFAULT_ALLOW);
   const [coverageError, setCoverageError] = useState<string | null>(null);
   const [coverageAttempt, setCoverageAttempt] = useState(0);
+  const [settings, setSettings] = useState<Settings>({ autoRescan: false });
+  const [progress, setProgress] = useState<
+    { pattern: string; status: "pending" | "scanning" | "ok" | "failed"; failingPaths?: string[]; error?: string }[]
+  >([]);
+
+  const validation = useMemo(() => validateAllowlist(allow), [allow]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -251,7 +257,14 @@ export function SeoDiagnosticsPanel() {
       const saved = window.localStorage.getItem(ALLOW_KEY);
       if (saved) setAllow(saved);
     } catch {}
+    setSettings(readSettings());
   }, []);
+
+  // Persist allowlist on every change so the next reload restores it.
+  useEffect(() => {
+    if (!enabled) return;
+    try { window.localStorage.setItem(ALLOW_KEY, allow); } catch {}
+  }, [allow, enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -262,47 +275,89 @@ export function SeoDiagnosticsPanel() {
   }, [enabled]);
 
   async function loadCoverage() {
-    // Reset live polling state on every re-run
+    const { valid, invalid } = validation;
+    if (invalid.length > 0) {
+      setCoverageError(`invalid pattern(s): ${invalid.join(", ")}`);
+      return;
+    }
+    if (valid.length === 0) {
+      setCoverageError("allowlist is empty");
+      return;
+    }
     setCoverage(null);
     setCoverageError(null);
     setCoverageBusy(true);
     setCoverageAttempt(0);
-    const cleaned = allow
-      .split(/[\n,]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join(",");
-    try { window.localStorage.setItem(ALLOW_KEY, cleaned); } catch {}
-    const only = encodeURIComponent(cleaned || DEFAULT_ALLOW);
+    setProgress(valid.map((p) => ({ pattern: p, status: "pending" })));
+
     const MAX_ATTEMPTS = 4;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      setCoverageAttempt(attempt);
-      try {
-        const r = await fetch(`/api/public/seo-coverage?only=${only}&b=${Date.now()}`);
-        if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data: Coverage = await r.json();
-        setCoverage(data);
-        writePrev({
-          generatedAt: new Date().toISOString(),
-          failingPaths: data.results.filter((x) => !x.ok).map((x) => x.path),
-          baselineRunId: data.meta?.runId,
-          baselineBranch: data.meta?.branch,
-        });
-        setCoverageBusy(false);
-        setCoverageAttempt(0);
-        return;
-      } catch (e: any) {
-        if (attempt === MAX_ATTEMPTS) {
-          setCoverageError(e?.message ?? "scan failed");
-          setCoverageBusy(false);
-          setCoverageAttempt(0);
-          return;
+    const merged: CoverageRow[] = [];
+    let meta: CoverageMeta | undefined;
+
+    // Sequential per-pattern scan gives real-time progress feedback.
+    for (let i = 0; i < valid.length; i++) {
+      const pattern = valid[i];
+      setProgress((prev) =>
+        prev.map((p, idx) => (idx === i ? { ...p, status: "scanning" } : p)),
+      );
+      let lastErr: string | null = null;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        setCoverageAttempt(attempt);
+        try {
+          const r = await fetch(
+            `/api/public/seo-coverage?only=${encodeURIComponent(pattern)}&b=${Date.now()}`,
+          );
+          if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data: Coverage = await r.json();
+          merged.push(...data.results);
+          meta = meta ?? data.meta;
+          const failing = data.results.filter((x) => !x.ok).map((x) => x.path);
+          setProgress((prev) =>
+            prev.map((p, idx) =>
+              idx === i ? { ...p, status: "ok", failingPaths: failing } : p,
+            ),
+          );
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e?.message ?? "scan failed";
+          if (attempt < MAX_ATTEMPTS) {
+            await new Promise((res) => setTimeout(res, 600 * attempt));
+          }
         }
-        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
+      if (lastErr) {
+        setProgress((prev) =>
+          prev.map((p, idx) =>
+            idx === i ? { ...p, status: "failed", error: lastErr! } : p,
+          ),
+        );
       }
     }
+
+    const passing = merged.filter((r) => r.ok).length;
+    const finalCoverage: Coverage = {
+      ok: passing === merged.length,
+      count: merged.length,
+      passing,
+      results: merged,
+      meta,
+    };
+    setCoverage(finalCoverage);
+    writePrev({
+      generatedAt: new Date().toISOString(),
+      failingPaths: merged.filter((x) => !x.ok).map((x) => x.path),
+      baselineRunId: meta?.runId,
+      baselineBranch: meta?.branch,
+    });
+    const next = { ...settings, lastRunAt: new Date().toISOString() };
+    setSettings(next);
+    writeSettings(next);
+    setCoverageBusy(false);
+    setCoverageAttempt(0);
   }
+
 
   const missingILG = useMemo(
     () => (coverage?.results ?? []).filter((r) => !r.hasInternalLinks),
