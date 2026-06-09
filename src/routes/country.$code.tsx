@@ -54,7 +54,7 @@ function CountryHub() {
       <p className="mt-2 text-muted-foreground">{d.sports.length} sports with active content.</p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        {d.sports.map((s) => (
+        {d.sports.map((s: any) => (
           <div key={s.slug} className="rounded-xl border border-border bg-card/40 p-4">
             <div className="flex items-baseline justify-between">
               <Link to="/sports/$sport" params={{ sport: s.slug }} className="font-display text-lg font-semibold underline-offset-4 hover:underline">
@@ -64,7 +64,7 @@ function CountryHub() {
             </div>
             {s.cities.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                {s.cities.map((c) => (
+                {s.cities.map((c: any) => (
                   <Link key={c.slug} to="/sports/$sport/$city" params={{ sport: s.slug, city: c.slug }}
                     className="rounded-full border border-border bg-background/60 px-3 py-1 capitalize hover:border-primary">
                     {c.name}{c.sessions > 0 ? ` · ${c.sessions}` : ""}
@@ -80,7 +80,7 @@ function CountryHub() {
         <section className="mt-12">
           <h2 className="font-display text-xl font-semibold">Latest articles</h2>
           <ul className="mt-4 space-y-2">
-            {d.recentArticles.map((a) => (
+            {d.recentArticles.map((a: any) => (
               <li key={a.slug}>
                 <Link to="/blog/$slug" params={{ slug: a.slug }} className="text-sm underline-offset-4 hover:underline">
                   {a.title}
