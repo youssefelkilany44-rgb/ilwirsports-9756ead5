@@ -42,9 +42,28 @@ function ArticleEditor() {
   const saveFn = useServerFn(upsertArticle);
   const delFn = useServerFn(deleteArticle);
   const aiFn = useServerFn(generateArticleDraft);
+  const previewFn = useServerFn(previewArticleJsonLd);
+  const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
-  const [heroBusy, setHeroBusy] = useState(false);
-  const [aiAngle, setAiAngle] = useState("");
+
+  async function runPreview() {
+    if (!form.slug || !form.title) { toast.error("Slug + title required"); return; }
+    setPreviewBusy(true);
+    try {
+      const r = await previewFn({ data: {
+        slug: form.slug, title: form.title,
+        excerpt: form.excerpt || null, hero_url: form.hero_url || null,
+        author_name: form.author_name || null,
+        published_at: form.published_at || null,
+        faq: form.faq ?? [],
+      } });
+      setPreview(r);
+      if (!r.ok) toast.error(`JSON-LD issues: ${r.errors.length}`);
+      else toast.success("JSON-LD schema valid");
+    } catch (e: any) { toast.error(e.message); }
+    finally { setPreviewBusy(false); }
+  }
 
   async function generateHero() {
     if (!form.slug) { toast.error("Save a slug first"); return; }
