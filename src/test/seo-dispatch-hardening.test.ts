@@ -34,21 +34,15 @@ describe("CSRF helpers", () => {
 
   it("verifyCsrf rejects missing cookie, missing header, and mismatched values", () => {
     const tok = newCsrfToken();
-    const reqNoCookie = new Request("https://x/", { headers: { "x-csrf-token": tok } });
-    expect(verifyCsrf(reqNoCookie).ok).toBe(false);
+    // happy-dom's Request strips `cookie` as a forbidden header, so we
+    // forge a minimal Request-like object that exposes the same API.
+    const mk = (cookie: string | null, header: string | null) =>
+      ({ headers: { get: (k: string) => (k === "cookie" ? cookie : k === "x-csrf-token" ? header : null) } } as unknown as Request);
 
-    const reqNoHeader = new Request("https://x/", { headers: { cookie: `seo_csrf=${tok}` } });
-    expect(verifyCsrf(reqNoHeader).ok).toBe(false);
-
-    const reqMismatch = new Request("https://x/", {
-      headers: { cookie: `seo_csrf=${tok}`, "x-csrf-token": "deadbeef" },
-    });
-    expect(verifyCsrf(reqMismatch).ok).toBe(false);
-
-    const reqOk = new Request("https://x/", {
-      headers: { cookie: `seo_csrf=${tok}`, "x-csrf-token": tok },
-    });
-    expect(verifyCsrf(reqOk).ok).toBe(true);
+    expect(verifyCsrf(mk(null, tok)).ok).toBe(false);
+    expect(verifyCsrf(mk(`seo_csrf=${tok}`, null)).ok).toBe(false);
+    expect(verifyCsrf(mk(`seo_csrf=${tok}`, "deadbeef")).ok).toBe(false);
+    expect(verifyCsrf(mk(`seo_csrf=${tok}`, tok)).ok).toBe(true);
   });
 
   it("readCookie parses multi-cookie headers", () => {
