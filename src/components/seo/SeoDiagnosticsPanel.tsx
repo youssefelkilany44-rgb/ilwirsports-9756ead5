@@ -1,22 +1,24 @@
 /**
- * SeoDiagnosticsPanel — small floating panel that inspects the live DOM
- * for the SEO contract this project enforces:
+ * SeoDiagnosticsPanel — opt-in via `?seo=1`.
  *
- *   - InternalLinkGraph block presence (looks for the section heading
- *     element rendered by `<InternalLinkGraph />`)
- *   - JSON-LD @types currently emitted on this page
- *   - SportsEvent detail (location.name + startDate parsed + ISO check)
+ * Shows for the CURRENT page:
+ *   - InternalLinkGraph block detection (DOM scan)
+ *   - JSON-LD @types currently emitted
+ *   - SportsEvent location.name + startDate + ISO 8601 validity
  *
- * Always-on but opt-in: only renders when `?seo=1` is in the URL, so it
- * never ships on real public pageviews. Operators can flip it on with
- * `?seo=1` on /sports-malaysia, /blog, /tournament/*, /u/*, etc.
+ * Plus a real-time crawl summary from /api/public/seo-coverage covering
+ * /sports-malaysia, /blog, /tournament/*, sport-city, user/profile and
+ * other public routes — flagging pages missing InternalLinkGraph or
+ * SportsEvent JSON-LD.
+ *
+ * Diagnostics can be exported as a downloadable JSON or HTML report.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const ISO_8601 =
   /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
-type Report = {
+type LiveReport = {
   hasInternalLinkGraph: boolean;
   types: string[];
   sportsEvent?: {
@@ -27,9 +29,20 @@ type Report = {
   };
 };
 
-function scan(): Report {
+type CoverageRow = {
+  kind?: string;
+  path: string;
+  url: string;
+  ok: boolean;
+  errors: { type: string; missing: string[] }[];
+  validatedTypes: string[];
+  hasInternalLinks: boolean;
+};
+type Coverage = { ok: boolean; count: number; passing: number; results: CoverageRow[] };
+
+function scanLive(): LiveReport {
   const types: string[] = [];
-  let sportsEvent: Report["sportsEvent"];
+  let sportsEvent: LiveReport["sportsEvent"];
   const scripts = document.querySelectorAll<HTMLScriptElement>(
     'script[type="application/ld+json"]',
   );
@@ -55,51 +68,143 @@ function scan(): Report {
       /* ignore malformed JSON-LD */
     }
   }
-  const hasInternalLinkGraph = Array.from(document.querySelectorAll("section h2"))
-    .some((h) => /Explore the network/i.test(h.textContent || ""));
+  const hasInternalLinkGraph = Array.from(document.querySelectorAll("section h2")).some(
+    (h) => /Explore the network/i.test(h.textContent || ""),
+  );
   return { hasInternalLinkGraph, types: Array.from(new Set(types)), sportsEvent };
+}
+
+function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
+  return {
+    generatedAt: new Date().toISOString(),
+    route: path,
+    live,
+    coverage: coverage
+      ? {
+          count: coverage.count,
+          passing: coverage.passing,
+          missingInternalLinkGraph: coverage.results.filter((r) => !r.hasInternalLinks).map((r) => r.path),
+          missingSportsEvent: coverage.results
+            .filter((r) => r.kind === "tournament" || r.kind === "session")
+            .filter((r) => !r.validatedTypes.includes("SportsEvent"))
+            .map((r) => r.path),
+          results: coverage.results,
+        }
+      : null,
+  };
+}
+
+function downloadBlob(name: string, mime: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function toHtml(report: ReturnType<typeof buildReport>) {
+  const esc = (s: string) =>
+    s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+  const rows = (report.coverage?.results ?? [])
+    .map(
+      (r) =>
+        `<tr><td>${esc(r.path)}</td><td>${r.ok ? "✓" : "✗"}</td><td>${r.hasInternalLinks ? "✓" : "<b>missing</b>"}</td><td>${esc(Array.from(new Set(r.validatedTypes)).join(", ") || "—")}</td></tr>`,
+    )
+    .join("");
+  return `<!doctype html><meta charset="utf-8"><title>SEO diagnostics — ${esc(report.route)}</title>
+<style>body{font:13px/1.5 system-ui;margin:24px;background:#0b0b0e;color:#eee}table{border-collapse:collapse;width:100%;margin-top:12px}td,th{border:1px solid #333;padding:6px 8px;text-align:left}th{background:#1a1a20}h1{font-size:18px}code{background:#222;padding:2px 6px;border-radius:4px}</style>
+<h1>SEO diagnostics</h1>
+<p>Route: <code>${esc(report.route)}</code> · Generated ${esc(report.generatedAt)}</p>
+<h2>Live page</h2>
+<pre>${esc(JSON.stringify(report.live, null, 2))}</pre>
+<h2>Coverage scan (${report.coverage?.passing ?? 0}/${report.coverage?.count ?? 0} passing)</h2>
+<table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 export function SeoDiagnosticsPanel() {
   const [enabled, setEnabled] = useState(false);
-  const [r, setR] = useState<Report | null>(null);
+  const [live, setLive] = useState<LiveReport | null>(null);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [coverageBusy, setCoverageBusy] = useState(false);
+  const [path, setPath] = useState("/");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     setEnabled(new URLSearchParams(window.location.search).get("seo") === "1");
+    setPath(window.location.pathname);
   }, []);
 
   useEffect(() => {
     if (!enabled) return;
-    const tick = () => setR(scan());
+    const tick = () => setLive(scanLive());
     tick();
-    const id = window.setTimeout(tick, 600); // re-scan after JSON-LD mounts
+    const id = window.setTimeout(tick, 600);
     return () => window.clearTimeout(id);
   }, [enabled]);
 
-  if (!enabled || !r) return null;
+  async function loadCoverage() {
+    setCoverageBusy(true);
+    try {
+      const r = await fetch(`/api/public/seo-coverage?b=${Date.now()}`);
+      if (r.ok) setCoverage(await r.json());
+    } finally {
+      setCoverageBusy(false);
+    }
+  }
 
-  const ev = r.sportsEvent;
-  const isEventPage = r.types.includes("SportsEvent");
+  const missingILG = useMemo(
+    () => (coverage?.results ?? []).filter((r) => !r.hasInternalLinks),
+    [coverage],
+  );
+  const missingEvent = useMemo(
+    () =>
+      (coverage?.results ?? [])
+        .filter((r) => r.kind === "tournament" || r.kind === "session")
+        .filter((r) => !r.validatedTypes.includes("SportsEvent")),
+    [coverage],
+  );
+
+  if (!enabled || !live) return null;
+
+  const ev = live.sportsEvent;
+  const isEventPage = live.types.includes("SportsEvent");
+
+  function exportJson() {
+    downloadBlob(
+      `seo-diagnostics-${path.replace(/[^a-z0-9]+/gi, "-") || "root"}.json`,
+      "application/json",
+      JSON.stringify(buildReport(live!, coverage, path), null, 2),
+    );
+  }
+  function exportHtml() {
+    downloadBlob(
+      `seo-diagnostics-${path.replace(/[^a-z0-9]+/gi, "-") || "root"}.html`,
+      "text/html",
+      toHtml(buildReport(live!, coverage, path)),
+    );
+  }
 
   return (
     <div
       role="complementary"
       aria-label="SEO diagnostics"
-      className="fixed bottom-3 right-3 z-[9999] max-w-xs rounded-xl border border-gold/30 bg-black/85 p-3 text-[11px] text-pearl shadow-xl backdrop-blur-md"
+      className="fixed bottom-3 right-3 z-[9999] max-h-[80vh] w-[340px] overflow-auto rounded-xl border border-gold/30 bg-black/90 p-3 text-[11px] text-pearl shadow-xl backdrop-blur-md"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-bold uppercase tracking-[0.2em] text-gold">SEO diag</span>
         <button onClick={() => setEnabled(false)} className="text-mist hover:text-pearl">×</button>
       </div>
-      <ul className="space-y-1">
+
+      <div className="text-[10px] uppercase tracking-wider text-mist">This page</div>
+      <ul className="mt-1 space-y-1">
         <li>
-          <Dot ok={r.hasInternalLinkGraph} /> InternalLinkGraph{" "}
-          <span className="text-mist">{r.hasInternalLinkGraph ? "detected" : "missing"}</span>
+          <Dot ok={live.hasInternalLinkGraph} /> InternalLinkGraph{" "}
+          <span className="text-mist">{live.hasInternalLinkGraph ? "detected" : "missing"}</span>
         </li>
         <li>
-          <Dot ok={r.types.length > 0} /> JSON-LD types{" "}
-          <span className="text-mist">{r.types.join(", ") || "none"}</span>
+          <Dot ok={live.types.length > 0} /> JSON-LD types{" "}
+          <span className="text-mist">{live.types.join(", ") || "none"}</span>
         </li>
         {isEventPage && (
           <>
@@ -117,6 +222,67 @@ export function SeoDiagnosticsPanel() {
           </>
         )}
       </ul>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="text-[10px] uppercase tracking-wider text-mist">Crawl coverage</span>
+        <button
+          onClick={loadCoverage}
+          disabled={coverageBusy}
+          className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
+        >
+          {coverageBusy ? "scanning…" : coverage ? "re-scan" : "scan"}
+        </button>
+      </div>
+
+      {coverage && (
+        <div className="mt-2">
+          <div className="text-mist">
+            {coverage.passing}/{coverage.count} passing
+          </div>
+          {missingILG.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-rose-300">
+                ✗ InternalLinkGraph missing on {missingILG.length}
+              </summary>
+              <ul className="mt-1 space-y-0.5 pl-3 text-mist">
+                {missingILG.map((r) => (
+                  <li key={r.path} className="break-all">{r.path}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {missingEvent.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-rose-300">
+                ✗ SportsEvent JSON-LD missing on {missingEvent.length}
+              </summary>
+              <ul className="mt-1 space-y-0.5 pl-3 text-mist">
+                {missingEvent.map((r) => (
+                  <li key={r.path} className="break-all">{r.path}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {missingILG.length === 0 && missingEvent.length === 0 && (
+            <div className="mt-1 text-emerald-300">All key routes pass.</div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-3 flex gap-2">
+        <button
+          onClick={exportJson}
+          className="flex-1 rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
+        >
+          Export JSON
+        </button>
+        <button
+          onClick={exportHtml}
+          className="flex-1 rounded-md border border-gold/30 px-2 py-1 text-[10px] hover:border-gold"
+        >
+          Export HTML
+        </button>
+      </div>
     </div>
   );
 }
