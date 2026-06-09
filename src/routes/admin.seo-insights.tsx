@@ -238,6 +238,14 @@ function SeoInsightsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const [trendRange, setTrendRange] = useState<7 | 28 | 90>(28);
+  const trendFn = useServerFn(getGscTrend);
+  const trend = useQuery({
+    queryKey: ["admin-seo-trend", trendRange],
+    queryFn: () => trendFn({ data: { range: trendRange } }),
+    staleTime: 60 * 60 * 1000,
+  });
+
   const resync = () => qc.invalidateQueries({ queryKey: ["admin-seo-insights"] });
 
   const exportCsv = () => {
