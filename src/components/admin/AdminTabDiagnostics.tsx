@@ -67,8 +67,27 @@ export function AdminTabDiagnostics(props: AdminTabDiagnosticsProps) {
     ? "bg-emerald-400"
     : "bg-slate-400";
 
+  const [navBlock, setNavBlock] = useState(getLastNavBlock());
+  useEffect(() => subscribeNavBlock(setNavBlock), []);
+  const recentBlock =
+    navBlock && Date.now() - navBlock.at < 60_000 ? navBlock : null;
+
   return (
     <div className="mt-3 rounded-lg border border-border/60 bg-card/30 text-xs">
+      {recentBlock && (
+        <div className="flex items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-200">
+          <span>
+            ⚠ Last navigation blocked → <code className="text-amber-100">{recentBlock.to}</code>{" "}
+            <span className="opacity-80">({recentBlock.reason})</span>
+          </span>
+          <a
+            href={`/admin/login?redirect=${encodeURIComponent(recentBlock.from)}`}
+            className="rounded border border-amber-400/40 px-2 py-0.5 text-[11px] font-medium hover:bg-amber-500/20"
+          >
+            Sign in
+          </a>
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
