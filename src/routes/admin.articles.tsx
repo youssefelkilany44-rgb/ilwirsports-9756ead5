@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
@@ -19,7 +20,7 @@ function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
     queryKey: ["admin-articles-list"],
     queryFn: () => fn(),
   });
@@ -80,7 +81,13 @@ function ArticlesList() {
         {FILTERS.map((s) => (
           <button
             key={s}
-            onClick={() => setFilter(s)}
+            type="button"
+            onClick={() => {
+              setFilter(s);
+              // Re-fetch fresh data when changing tabs so the chip click
+              // never leaves the table looking stale or "dead".
+              void refetch();
+            }}
             className={`rounded-full border px-3 py-1 text-xs capitalize transition ${
               filter === s
                 ? "border-primary bg-primary/10 text-primary"
@@ -91,6 +98,18 @@ function ArticlesList() {
           </button>
         ))}
       </div>
+
+      <AdminTabDiagnostics
+        tabName="SEO Articles"
+        filters={{ status: filter }}
+        lastFetchedAt={dataUpdatedAt ? new Date(dataUpdatedAt) : null}
+        hasData={(data?.length ?? 0) > 0}
+        visibleCount={rows.length}
+        totalCount={totalCount}
+        isFetching={isFetching}
+        error={error}
+        onReload={() => void refetch()}
+      />
 
       {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
 
