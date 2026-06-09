@@ -82,6 +82,7 @@ function scanLive(): LiveReport {
 
 const PREV_KEY = "ilwir:seo-diagnostics:prev";
 const ALLOW_KEY = "ilwir:seo-diagnostics:allow";
+const SETTINGS_KEY = "ilwir:seo-diagnostics:settings";
 const DEFAULT_ALLOW = "/sports-malaysia,/blog,/tournament/*,/u/*";
 const ALLOW_EXAMPLES = [
   "/sports-malaysia",
@@ -91,6 +92,31 @@ const ALLOW_EXAMPLES = [
   "/club/*",
   "/session/*",
 ];
+
+// Exported for unit tests.
+export const ALLOWLIST_PATTERN = /^\/[A-Za-z0-9._~\-/]*(\*)?$/;
+export function validateAllowlist(input: string): { valid: string[]; invalid: string[] } {
+  const parts = input
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    const ok =
+      p.startsWith("/") &&
+      ALLOWLIST_PATTERN.test(p) &&
+      (!p.includes("*") || p.endsWith("/*"));
+    (ok ? valid : invalid).push(p);
+  }
+  return { valid, invalid };
+}
+
+export type RegressionDiff = {
+  baseline: { generatedAt: string; runId: string | null; branch: string | null } | null;
+  newFailures: string[];
+  fixed: string[];
+};
 
 type PrevSnapshot = {
   failingPaths: string[];
@@ -113,12 +139,27 @@ function writePrev(snap: PrevSnapshot) {
   try { window.localStorage.setItem(PREV_KEY, JSON.stringify(snap)); } catch {}
 }
 
-function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
-  const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
-  const prev = readPrev();
+type Settings = { autoRescan: boolean; lastRunAt?: string };
+function readSettings(): Settings {
+  if (typeof window === "undefined") return { autoRescan: false };
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    return raw ? { autoRescan: false, ...JSON.parse(raw) } : { autoRescan: false };
+  } catch {
+    return { autoRescan: false };
+  }
+}
+function writeSettings(s: Settings) {
+  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+}
+
+export function computeRegression(
+  failingPaths: string[],
+  prev: PrevSnapshot | null,
+): RegressionDiff {
   const prevSet = new Set(prev?.failingPaths ?? []);
   const nowSet = new Set(failingPaths);
-  const regression = {
+  return {
     baseline: prev
       ? {
           generatedAt: prev.generatedAt,
@@ -129,6 +170,11 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
     newFailures: failingPaths.filter((p) => !prevSet.has(p)),
     fixed: [...prevSet].filter((p) => !nowSet.has(p)),
   };
+}
+
+function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
+  const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
+  const regression = computeRegression(failingPaths, readPrev());
   return {
     generatedAt: new Date().toISOString(),
     route: path,
@@ -196,6 +242,12 @@ export function SeoDiagnosticsPanel() {
   const [allow, setAllow] = useState<string>(DEFAULT_ALLOW);
   const [coverageError, setCoverageError] = useState<string | null>(null);
   const [coverageAttempt, setCoverageAttempt] = useState(0);
+  const [settings, setSettings] = useState<Settings>({ autoRescan: false });
+  const [progress, setProgress] = useState<
+    { pattern: string; status: "pending" | "scanning" | "ok" | "failed"; failingPaths?: string[]; error?: string }[]
+  >([]);
+
+  const validation = useMemo(() => validateAllowlist(allow), [allow]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -205,7 +257,14 @@ export function SeoDiagnosticsPanel() {
       const saved = window.localStorage.getItem(ALLOW_KEY);
       if (saved) setAllow(saved);
     } catch {}
+    setSettings(readSettings());
   }, []);
+
+  // Persist allowlist on every change so the next reload restores it.
+  useEffect(() => {
+    if (!enabled) return;
+    try { window.localStorage.setItem(ALLOW_KEY, allow); } catch {}
+  }, [allow, enabled]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -216,47 +275,89 @@ export function SeoDiagnosticsPanel() {
   }, [enabled]);
 
   async function loadCoverage() {
-    // Reset live polling state on every re-run
+    const { valid, invalid } = validation;
+    if (invalid.length > 0) {
+      setCoverageError(`invalid pattern(s): ${invalid.join(", ")}`);
+      return;
+    }
+    if (valid.length === 0) {
+      setCoverageError("allowlist is empty");
+      return;
+    }
     setCoverage(null);
     setCoverageError(null);
     setCoverageBusy(true);
     setCoverageAttempt(0);
-    const cleaned = allow
-      .split(/[\n,]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .join(",");
-    try { window.localStorage.setItem(ALLOW_KEY, cleaned); } catch {}
-    const only = encodeURIComponent(cleaned || DEFAULT_ALLOW);
+    setProgress(valid.map((p) => ({ pattern: p, status: "pending" })));
+
     const MAX_ATTEMPTS = 4;
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-      setCoverageAttempt(attempt);
-      try {
-        const r = await fetch(`/api/public/seo-coverage?only=${only}&b=${Date.now()}`);
-        if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data: Coverage = await r.json();
-        setCoverage(data);
-        writePrev({
-          generatedAt: new Date().toISOString(),
-          failingPaths: data.results.filter((x) => !x.ok).map((x) => x.path),
-          baselineRunId: data.meta?.runId,
-          baselineBranch: data.meta?.branch,
-        });
-        setCoverageBusy(false);
-        setCoverageAttempt(0);
-        return;
-      } catch (e: any) {
-        if (attempt === MAX_ATTEMPTS) {
-          setCoverageError(e?.message ?? "scan failed");
-          setCoverageBusy(false);
-          setCoverageAttempt(0);
-          return;
+    const merged: CoverageRow[] = [];
+    let meta: CoverageMeta | undefined;
+
+    // Sequential per-pattern scan gives real-time progress feedback.
+    for (let i = 0; i < valid.length; i++) {
+      const pattern = valid[i];
+      setProgress((prev) =>
+        prev.map((p, idx) => (idx === i ? { ...p, status: "scanning" } : p)),
+      );
+      let lastErr: string | null = null;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        setCoverageAttempt(attempt);
+        try {
+          const r = await fetch(
+            `/api/public/seo-coverage?only=${encodeURIComponent(pattern)}&b=${Date.now()}`,
+          );
+          if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const data: Coverage = await r.json();
+          merged.push(...data.results);
+          meta = meta ?? data.meta;
+          const failing = data.results.filter((x) => !x.ok).map((x) => x.path);
+          setProgress((prev) =>
+            prev.map((p, idx) =>
+              idx === i ? { ...p, status: "ok", failingPaths: failing } : p,
+            ),
+          );
+          lastErr = null;
+          break;
+        } catch (e: any) {
+          lastErr = e?.message ?? "scan failed";
+          if (attempt < MAX_ATTEMPTS) {
+            await new Promise((res) => setTimeout(res, 600 * attempt));
+          }
         }
-        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
+      if (lastErr) {
+        setProgress((prev) =>
+          prev.map((p, idx) =>
+            idx === i ? { ...p, status: "failed", error: lastErr! } : p,
+          ),
+        );
       }
     }
+
+    const passing = merged.filter((r) => r.ok).length;
+    const finalCoverage: Coverage = {
+      ok: passing === merged.length,
+      count: merged.length,
+      passing,
+      results: merged,
+      meta,
+    };
+    setCoverage(finalCoverage);
+    writePrev({
+      generatedAt: new Date().toISOString(),
+      failingPaths: merged.filter((x) => !x.ok).map((x) => x.path),
+      baselineRunId: meta?.runId,
+      baselineBranch: meta?.branch,
+    });
+    const next = { ...settings, lastRunAt: new Date().toISOString() };
+    setSettings(next);
+    writeSettings(next);
+    setCoverageBusy(false);
+    setCoverageAttempt(0);
   }
+
 
   const missingILG = useMemo(
     () => (coverage?.results ?? []).filter((r) => !r.hasInternalLinks),
@@ -373,13 +474,29 @@ export function SeoDiagnosticsPanel() {
           reset
         </button>
       </div>
+      {validation.invalid.length > 0 && (
+        <div className="mt-1 text-rose-300">
+          invalid pattern{validation.invalid.length > 1 ? "s" : ""}:{" "}
+          <code className="text-pearl">{validation.invalid.join(", ")}</code>
+          <div className="text-[9px] text-mist">
+            patterns must start with “/”, use only A–Z, a–z, 0–9, “.”, “_”, “-”, “~”, “/”, and may end with “/*”
+          </div>
+        </div>
+      )}
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="text-[10px] uppercase tracking-wider text-mist">Crawl coverage</span>
         <div className="flex gap-1">
           <button
             onClick={loadCoverage}
-            disabled={coverageBusy}
+            disabled={coverageBusy || validation.invalid.length > 0 || validation.valid.length === 0}
+            title={
+              validation.invalid.length > 0
+                ? "fix invalid patterns first"
+                : validation.valid.length === 0
+                ? "add at least one pattern"
+                : "scan"
+            }
             className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
           >
             {coverageBusy
@@ -389,10 +506,44 @@ export function SeoDiagnosticsPanel() {
         </div>
       </div>
       {coverageError && (
-        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click Re-run scan</div>
+        <div className="mt-1 text-rose-300">scan failed: {coverageError}</div>
       )}
       {coverageBusy && (
         <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
+      )}
+      {progress.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {progress.map((p) => (
+            <li key={p.pattern} className="flex items-start gap-1">
+              <span
+                aria-hidden
+                className={`mt-1 inline-block h-2 w-2 rounded-full ${
+                  p.status === "ok"
+                    ? "bg-emerald-400"
+                    : p.status === "failed"
+                    ? "bg-rose-400"
+                    : p.status === "scanning"
+                    ? "bg-amber-300 animate-pulse"
+                    : "bg-graphite"
+                }`}
+              />
+              <span className="flex-1 break-all">
+                <code className="text-pearl">{p.pattern}</code>{" "}
+                <span className="text-mist">
+                  {p.status === "scanning"
+                    ? "crawling…"
+                    : p.status === "ok"
+                    ? p.failingPaths && p.failingPaths.length > 0
+                      ? `failing: ${p.failingPaths.join(", ")}`
+                      : "all pass"
+                    : p.status === "failed"
+                    ? `failed (${p.error})`
+                    : "queued"}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {coverage && (
