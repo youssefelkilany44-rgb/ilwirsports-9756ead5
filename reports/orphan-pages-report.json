@@ -1,0 +1,509 @@
+{
+  "generatedAt": "2026-06-09T11:26:16.998Z",
+  "orphan": [
+    {
+      "url": "/football-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/football-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/futsal-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/basketball-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/badminton-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/volleyball-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/running-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cycling-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/tennis-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/padel-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/pickleball-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/cricket-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/rugby-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/swimming-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/martial-arts-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/fitness-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/athletics-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/hiking-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-malaysia",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-kuala-lumpur",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-selangor",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-johor-bahru",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-penang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-petaling-jaya",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    },
+    {
+      "url": "/esports-subang",
+      "reason": "legacy flat slug — confirm sitemap entry exists"
+    }
+  ]
+}

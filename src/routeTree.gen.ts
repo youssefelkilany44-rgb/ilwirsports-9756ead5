@@ -230,6 +230,7 @@ import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
+import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
@@ -1383,6 +1384,12 @@ const ApiPublicHooksLockStaleChatsRoute =
     path: '/api/public/hooks/lock-stale-chats',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGscSnapshotRoute =
+  ApiPublicHooksGscSnapshotRouteImport.update({
+    id: '/api/public/hooks/gsc-snapshot',
+    path: '/api/public/hooks/gsc-snapshot',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDispatchScheduledCampaignsRoute =
   ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
     id: '/api/public/hooks/dispatch-scheduled-campaigns',
@@ -1655,6 +1662,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -1885,6 +1893,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2120,6 +2129,7 @@ export interface FileRoutesById {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2355,6 +2365,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -2585,6 +2596,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -2819,6 +2831,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -2939,6 +2952,7 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
@@ -4509,6 +4523,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLockStaleChatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/gsc-snapshot': {
+      id: '/api/public/hooks/gsc-snapshot'
+      path: '/api/public/hooks/gsc-snapshot'
+      fullPath: '/api/public/hooks/gsc-snapshot'
+      preLoaderRoute: typeof ApiPublicHooksGscSnapshotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/dispatch-scheduled-campaigns': {
       id: '/api/public/hooks/dispatch-scheduled-campaigns'
       path: '/api/public/hooks/dispatch-scheduled-campaigns'
@@ -5107,6 +5128,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
+  ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:

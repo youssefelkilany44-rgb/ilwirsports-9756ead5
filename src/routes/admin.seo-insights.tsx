@@ -13,6 +13,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getGscTrend } from "@/lib/seo-trend.functions";
+import { useState } from "react";
 
 interface GscRow {
   page: string;
@@ -236,6 +238,14 @@ function SeoInsightsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const [trendRange, setTrendRange] = useState<7 | 28 | 90>(28);
+  const trendFn = useServerFn(getGscTrend);
+  const trend = useQuery({
+    queryKey: ["admin-seo-trend", trendRange],
+    queryFn: () => trendFn({ data: { range: trendRange } }),
+    staleTime: 60 * 60 * 1000,
+  });
+
   const resync = () => qc.invalidateQueries({ queryKey: ["admin-seo-insights"] });
 
   const exportCsv = () => {
@@ -312,6 +322,37 @@ function SeoInsightsPage() {
             <Stat label="Public clubs" value={data.publicClubs} />
             <Stat label="Upcoming public sessions" value={data.upcomingPublicSessions} />
             <Stat label="Total sitemap URLs" value={data.totalSitemapUrls} />
+          </section>
+
+          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-semibold text-pearl">GSC trend</h2>
+              <div className="flex gap-1">
+                {[7, 28, 90].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setTrendRange(n as 7 | 28 | 90)}
+                    className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] ${
+                      trendRange === n ? "bg-gold/20 text-gold" : "bg-white/5 text-mist hover:bg-white/10"
+                    }`}
+                  >
+                    {n}d
+                  </button>
+                ))}
+              </div>
+            </div>
+            {trend.isLoading ? (
+              <p className="text-sm text-mist">Loading trend…</p>
+            ) : (trend.data?.snapshots ?? 0) === 0 ? (
+              <p className="text-sm text-mist">No daily snapshots yet. The daily cron populates these.</p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-4">
+                <Stat label={`Impressions (${trendRange}d)`} value={trend.data!.totals.impressions} />
+                <Stat label={`Clicks (${trendRange}d)`} value={trend.data!.totals.clicks} />
+                <Stat label="Avg CTR" value={Math.round(trend.data!.averages.ctr * 1000) / 10} suffix="%" />
+                <Stat label="Avg position" value={Math.round(trend.data!.averages.position * 10) / 10} />
+              </div>
+            )}
           </section>
 
           <section className="grid gap-4 md:grid-cols-4">
