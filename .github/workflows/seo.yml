@@ -1,6 +1,12 @@
 name: SEO Tests
 
 on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Optional comma-separated allowlist passed to /api/public/seo-coverage (e.g. /sports-malaysia,/blog,/tournament/*,/u/*)"
+        required: false
+        default: ""
   pull_request:
     paths:
       - "src/lib/seo-**"
