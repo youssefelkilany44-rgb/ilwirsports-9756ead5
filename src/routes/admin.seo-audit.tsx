@@ -39,8 +39,15 @@ function SeoAuditDashboard() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("ts");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [exporting, setExporting] = useState(false);
   const exportCsv = useServerFn(exportSeoHistoryCsv);
+
+  // Reset to page 1 whenever filters/sort/pageSize change.
+  useEffect(() => {
+    setPage(1);
+  }, [failure, status, sortKey, sortDir, pageSize]);
 
   useEffect(() => {
     fetch("/seo-audit-history.json", { cache: "no-store" })
@@ -76,7 +83,9 @@ function SeoAuditDashboard() {
   async function handleExport() {
     setExporting(true);
     try {
-      const { csv, filename } = await exportCsv();
+      const { csv, filename } = await exportCsv({
+        data: { failure, status, sortKey, sortDir },
+      });
       const blob = new Blob([csv], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -244,34 +253,43 @@ function SeoAuditDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.slice(0, 60).map((p) => (
-                    <tr key={p.ts} className="border-t">
-                      <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
-                      <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
-                      <td className="p-3 text-right">{p.warnings}</td>
-                      <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>{p.thin}</td>
-                      <td className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}>
-                        {p.canonicalFailures}
-                      </td>
-                      <td className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}>
-                        {p.robotsFailures}
-                      </td>
-                      <td className="p-3 text-right">{p.pages}</td>
-                      <td className="p-3 text-right">{p.sitemapUrls}</td>
-                      <td className="p-3 text-right">
-                        {p.runUrl ? (
-                          <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                            #{p.runId ?? "open"}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {visible
+                    .slice((page - 1) * pageSize, page * pageSize)
+                    .map((p) => (
+                      <tr key={p.ts} className="border-t">
+                        <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
+                        <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
+                        <td className="p-3 text-right">{p.warnings}</td>
+                        <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>{p.thin}</td>
+                        <td className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}>
+                          {p.canonicalFailures}
+                        </td>
+                        <td className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}>
+                          {p.robotsFailures}
+                        </td>
+                        <td className="p-3 text-right">{p.pages}</td>
+                        <td className="p-3 text-right">{p.sitemapUrls}</td>
+                        <td className="p-3 text-right">
+                          {p.runUrl ? (
+                            <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                              #{p.runId ?? "open"}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={visible.length}
+              onPage={setPage}
+              onPageSize={setPageSize}
+            />
           </section>
         </>
       )}
@@ -302,6 +320,67 @@ function KpiCard({
           {delta} vs prev
         </div>
       )}
+    </div>
+  );
+}
+
+function Pagination({
+  page,
+  pageSize,
+  total,
+  onPage,
+  onPageSize,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (p: number) => void;
+  onPageSize: (n: number) => void;
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(page, totalPages);
+  const from = total === 0 ? 0 : (current - 1) * pageSize + 1;
+  const to = Math.min(current * pageSize, total);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs">
+      <span className="text-muted-foreground">
+        {from}–{to} of {total}
+      </span>
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1">
+          Per page
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSize(Number(e.target.value))}
+            className="rounded border bg-background px-2 py-1"
+          >
+            {[10, 25, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => onPage(Math.max(1, current - 1))}
+          disabled={current <= 1}
+          className="rounded border bg-background px-2 py-1 disabled:opacity-50"
+        >
+          ‹ Prev
+        </button>
+        <span className="tabular-nums">
+          {current} / {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPage(Math.min(totalPages, current + 1))}
+          disabled={current >= totalPages}
+          className="rounded border bg-background px-2 py-1 disabled:opacity-50"
+        >
+          Next ›
+        </button>
+      </div>
     </div>
   );
 }
