@@ -123,6 +123,19 @@ function SportHubPage() {
           </ul>
         </section>
       )}
+
+      <DiscoveryRails rails={d.rails} />
+    </div>
+  );
+}
+              <li key={a.slug}>
+                <Link to="/blog/$slug" params={{ slug: a.slug }} className="font-medium hover:underline">{a.title}</Link>
+                {a.excerpt && <p className="text-xs text-muted-foreground">{a.excerpt}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
