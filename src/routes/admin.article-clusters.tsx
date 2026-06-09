@@ -14,7 +14,7 @@ import { batchGenerateArticleClusters } from "@/lib/admin-article-batch.function
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const Route = createFileRoute("/_authenticated/admin/article-clusters")({
+export const Route = createFileRoute("/admin/article-clusters")({
   component: ArticleClustersPage,
   head: () => ({ meta: [{ title: "Article Clusters · ILWIR Admin" }] }),
 });
