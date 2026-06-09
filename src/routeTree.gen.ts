@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
+import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
@@ -27,6 +28,7 @@ import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyReportsRouteImport } from './routes/my-reports'
+import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as HostRouteImport } from './routes/host'
@@ -35,6 +37,7 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
 import { Route as FutsalKualaLumpurRouteImport } from './routes/futsal-kuala-lumpur'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -235,6 +238,11 @@ const SportsMalaysiaRoute = SportsMalaysiaRouteImport.update({
   path: '/sports-malaysia',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
+  id: '/sports-app-malaysia',
+  path: '/sports-app-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -310,6 +318,11 @@ const MyReportsRoute = MyReportsRouteImport.update({
   path: '/my-reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MuslimSportsAppRoute = MuslimSportsAppRouteImport.update({
+  id: '/muslim-sports-app',
+  path: '/muslim-sports-app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketsRoute = MarketsRouteImport.update({
   id: '/markets',
   path: '/markets',
@@ -350,6 +363,12 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FindSportsPartnerMalaysiaRoute =
+  FindSportsPartnerMalaysiaRouteImport.update({
+    id: '/find-sports-partner-malaysia',
+    path: '/find-sports-partner-malaysia',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EliteRoute = EliteRouteImport.update({
   id: '/elite',
   path: '/elite',
@@ -1325,6 +1344,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1333,6 +1353,7 @@ export interface FileRoutesByFullPath {
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -1348,6 +1369,7 @@ export interface FileRoutesByFullPath {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1533,6 +1555,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1541,6 +1564,7 @@ export interface FileRoutesByTo {
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -1556,6 +1580,7 @@ export interface FileRoutesByTo {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1745,6 +1770,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRouteWithChildren
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1753,6 +1779,7 @@ export interface FileRoutesById {
   '/host': typeof HostRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
+  '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -1768,6 +1795,7 @@ export interface FileRoutesById {
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
@@ -1959,6 +1987,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/discover'
     | '/elite'
+    | '/find-sports-partner-malaysia'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -1967,6 +1996,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/login'
     | '/markets'
+    | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
     | '/onboarding'
@@ -1982,6 +2012,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
@@ -2167,6 +2198,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/discover'
     | '/elite'
+    | '/find-sports-partner-malaysia'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -2175,6 +2207,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/login'
     | '/markets'
+    | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
     | '/onboarding'
@@ -2190,6 +2223,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
@@ -2378,6 +2412,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/discover'
     | '/elite'
+    | '/find-sports-partner-malaysia'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -2386,6 +2421,7 @@ export interface FileRouteTypes {
     | '/host'
     | '/login'
     | '/markets'
+    | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
     | '/onboarding'
@@ -2401,6 +2437,7 @@ export interface FileRouteTypes {
     | '/rewards'
     | '/settings'
     | '/sitemap.xml'
+    | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
     | '/unsubscribe'
@@ -2591,6 +2628,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRouteWithChildren
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
+  FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FutsalKualaLumpurRoute: typeof FutsalKualaLumpurRoute
   FutsalMalaysiaRoute: typeof FutsalMalaysiaRoute
@@ -2599,6 +2637,7 @@ export interface RootRouteChildren {
   HostRoute: typeof HostRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
+  MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -2614,6 +2653,7 @@ export interface RootRouteChildren {
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
@@ -2701,6 +2741,13 @@ declare module '@tanstack/react-router' {
       path: '/sports-malaysia'
       fullPath: '/sports-malaysia'
       preLoaderRoute: typeof SportsMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sports-app-malaysia': {
+      id: '/sports-app-malaysia'
+      path: '/sports-app-malaysia'
+      fullPath: '/sports-app-malaysia'
+      preLoaderRoute: typeof SportsAppMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -2808,6 +2855,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MyReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/muslim-sports-app': {
+      id: '/muslim-sports-app'
+      path: '/muslim-sports-app'
+      fullPath: '/muslim-sports-app'
+      preLoaderRoute: typeof MuslimSportsAppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/markets': {
       id: '/markets'
       path: '/markets'
@@ -2862,6 +2916,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/find-sports-partner-malaysia': {
+      id: '/find-sports-partner-malaysia'
+      path: '/find-sports-partner-malaysia'
+      fullPath: '/find-sports-partner-malaysia'
+      preLoaderRoute: typeof FindSportsPartnerMalaysiaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elite': {
@@ -4554,6 +4615,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRouteWithChildren,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
+  FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FutsalKualaLumpurRoute: FutsalKualaLumpurRoute,
   FutsalMalaysiaRoute: FutsalMalaysiaRoute,
@@ -4562,6 +4624,7 @@ const rootRouteChildren: RootRouteChildren = {
   HostRoute: HostRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
+  MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
@@ -4577,6 +4640,7 @@ const rootRouteChildren: RootRouteChildren = {
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
