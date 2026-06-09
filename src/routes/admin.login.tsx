@@ -76,7 +76,7 @@ function AdminLoginPage() {
     try {
       await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/admin/login?return=1` },
+        options: { redirectTo: `${window.location.origin}/admin/login?return=1${search.redirect ? `&redirect=${encodeURIComponent(search.redirect)}` : ""}` },
       });
     } catch (e: any) {
       toast.error(e.message ?? "Google sign-in failed");
