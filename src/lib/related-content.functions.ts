@@ -163,9 +163,11 @@ export const getRelatedContent = createServerFn({ method: "GET" })
     if (data.type === "session") {
       const ctx = await contextForSession(data.id);
       if (!ctx) return empty();
-      const [relatedSessions, relatedClubs] = await Promise.all([
+      const sportSlug = ctx.sportName ? ctx.sportName.toLowerCase().replace(/\s+/g, "-") : null;
+      const [relatedSessions, relatedClubs, relatedArticles] = await Promise.all([
         fetchRelatedSessions({ sportId: ctx.sportId, city: ctx.city, excludeId: data.id }),
         fetchRelatedClubs({ sportId: ctx.sportId, city: ctx.city }),
+        fetchRelatedArticles({ sportSlug, city: ctx.city }),
       ]);
       const nearby = ctx.city
         ? await fetchRelatedSessions({ sportId: null, city: ctx.city, excludeId: data.id })
@@ -175,26 +177,33 @@ export const getRelatedContent = createServerFn({ method: "GET" })
         relatedClubs,
         relatedSports: hubsFor(ctx.sportName, ctx.city),
         nearby,
+        relatedArticles,
       };
     }
     if (data.type === "club") {
       const ctx = await contextForClub(data.id);
       if (!ctx) return empty();
-      const [relatedSessions, relatedClubs] = await Promise.all([
+      const sportSlug = ctx.sportName ? ctx.sportName.toLowerCase().replace(/\s+/g, "-") : null;
+      const [relatedSessions, relatedClubs, relatedArticles] = await Promise.all([
         fetchRelatedSessions({ sportId: ctx.sportId, city: ctx.city }),
         fetchRelatedClubs({ sportId: ctx.sportId, city: ctx.city, excludeId: ctx.clubId }),
+        fetchRelatedArticles({ sportSlug, city: ctx.city }),
       ]);
       return {
         relatedSessions,
         relatedClubs,
         relatedSports: hubsFor(ctx.sportName, ctx.city),
-        nearby: ctx.city ? await fetchRelatedClubs({ sportId: null, city: ctx.city, excludeId: ctx.clubId }) : [],
+        nearby: ctx.city
+          ? await fetchRelatedClubs({ sportId: null, city: ctx.city, excludeId: ctx.clubId })
+          : [],
+        relatedArticles,
       };
     }
-    // article — generic: latest sessions + top clubs + sport hubs
-    const [relatedSessions, relatedClubs] = await Promise.all([
+    // article — generic: latest sessions + top clubs + sport hubs + sibling articles
+    const [relatedSessions, relatedClubs, relatedArticles] = await Promise.all([
       fetchRelatedSessions({ sportId: null, city: null }),
       fetchRelatedClubs({ sportId: null, city: null }),
+      fetchRelatedArticles({ excludeId: data.id }),
     ]);
     return {
       relatedSessions,
@@ -205,9 +214,16 @@ export const getRelatedContent = createServerFn({ method: "GET" })
         meta: "Hub",
       })),
       nearby: [],
+      relatedArticles,
     };
   });
 
 function empty(): RelatedContentPayload {
-  return { relatedSessions: [], relatedClubs: [], relatedSports: [], nearby: [] };
+  return {
+    relatedSessions: [],
+    relatedClubs: [],
+    relatedSports: [],
+    nearby: [],
+    relatedArticles: [],
+  };
 }
