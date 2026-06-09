@@ -7,7 +7,6 @@
  * ILWIR aesthetic: obsidian black surfaces, emerald accents, gold
  * eyebrow labels. Static — no ambient animation (per motion policy).
  */
-import { Link } from "@tanstack/react-router";
 import type { DiscoveryRailsPayload, RailLink } from "@/lib/discovery-rails.functions";
 
 interface RailDef {
