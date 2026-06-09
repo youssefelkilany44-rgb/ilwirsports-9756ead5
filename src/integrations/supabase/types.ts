@@ -3594,6 +3594,33 @@ export type Database = {
           },
         ]
       }
+      seo_finding_approvals: {
+        Row: {
+          approved_at: string
+          approver_id: string
+          approver_label: string
+          finding_id: string
+          id: string
+          notes: string | null
+        }
+        Insert: {
+          approved_at?: string
+          approver_id: string
+          approver_label: string
+          finding_id: string
+          id?: string
+          notes?: string | null
+        }
+        Update: {
+          approved_at?: string
+          approver_id?: string
+          approver_label?: string
+          finding_id?: string
+          id?: string
+          notes?: string | null
+        }
+        Relationships: []
+      }
       session_access_requests: {
         Row: {
           created_at: string
