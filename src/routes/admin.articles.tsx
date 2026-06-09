@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
