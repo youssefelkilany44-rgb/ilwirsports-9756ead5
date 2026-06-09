@@ -11,17 +11,28 @@ import {
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
 
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
+
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
     const article = await getPublicArticle({ data: { slug: params.slug } });
     if (!article) throw notFound();
-    const related = await getRelatedArticles({ data: {
-      slug: params.slug,
-      sport_slug: article.sport_slug ?? null,
-      country_code: article.country_code ?? null,
-      limit: 6,
-    } });
-    return { ...article, related };
+    const [related, rails] = await Promise.all([
+      getRelatedArticles({ data: {
+        slug: params.slug,
+        sport_slug: article.sport_slug ?? null,
+        country_code: article.country_code ?? null,
+        limit: 6,
+      } }),
+      getDiscoveryRails({ data: {
+        sport: article.sport_slug ?? undefined,
+        country: article.country_code ?? undefined,
+        city: article.city ?? undefined,
+        excludeArticleSlug: params.slug,
+      } }),
+    ]);
+    return { ...article, related, rails };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
