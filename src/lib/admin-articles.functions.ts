@@ -68,6 +68,16 @@ export const upsertArticle = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
     const payload: any = { ...data };
+    // Orphan-link guard: published articles MUST link to Sport, Country, City
+    // so /blog/$slug renders the Sport/City/Country knowledge-graph block.
+    if (payload.status === "published" || payload.status === "scheduled") {
+      const missing: string[] = [];
+      if (!payload.sport_slug) missing.push("Sport");
+      if (!payload.country_code) missing.push("Country");
+      if (!payload.city) missing.push("City");
+      if (missing.length)
+        throw new Error(`Cannot ${payload.status === "scheduled" ? "schedule" : "publish"} — missing link(s): ${missing.join(", ")}. Set them on the editor first.`);
+    }
     if (payload.status === "published" && !payload.published_at) {
       payload.published_at = new Date().toISOString();
     }
