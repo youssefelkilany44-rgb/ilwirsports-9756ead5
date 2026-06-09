@@ -1,65 +1,39 @@
-## Phase 2 SEO Expansion Plan
+Five deliverables. Using the gatekeeper skill: each ships UI + server logic + tests, no UI-only stubs.
 
-Big scope — splitting into 6 deliverables. Confirm before I build.
+## 1. Automatic internal linking
+- New server fn `getRelatedContent({type: "session"|"club"|"article", id})` in `src/lib/related-content.functions.ts`. Returns `{ relatedSessions, relatedClubs, relatedSports, nearby }` — ~6 items each, filtered by sport + city, sorted by recency.
+- New `<RelatedContent />` component in `src/components/seo/RelatedContent.tsx` rendering 4 quadrants (reuses `InternalLinkGraph` styling).
+- Mounted on:
+  - `src/routes/$locale.session.$slug.tsx`
+  - `src/routes/$locale.club.$slug.tsx`
+  - `src/routes/club.$clubId.tsx`
+  - article/blog leaf (if present — verify route name first)
 
-### 1. Sport hub routes
-New static routes, each with unique `head()` (title, description, og:*, canonical, JSON-LD `SportsActivityLocation` collection):
-- `/football-malaysia`, `/futsal-malaysia`, `/badminton-malaysia`, `/pickleball-malaysia`
+## 2. "Last updated" badges + sitemap lastmod
+- New `<UpdatedBadge date />` in `src/components/seo/UpdatedBadge.tsx` — static (no animation, per motion policy). Shows on session, club, article cards + detail pages.
+- Update `src/lib/sitemap-shared.ts` and per-entity sitemap routes to compute `lastmod` from `max(updated_at)` per row (clubs, sessions, articles).
 
-Driven by a shared `SportHub` component that queries `sessions`, `clubs`, `venues` filtered by sport (country = MY). Sections: intro copy, upcoming sessions, top clubs, popular venues, FAQ.
+## 3. GSC integration for SEO Insights
+- Extend `getSeoInsights` server fn in `src/routes/admin.seo-insights.tsx` to call connector gateway `searchAnalytics/query` (page dimension, last 28d) when `LOVABLE_API_KEY` + `GOOGLE_SEARCH_CONSOLE_API_KEY` present.
+- Surface: total impressions, total clicks, top 10 landing pages, hub-specific rows.
+- Graceful fallback when secrets absent (UI shows "Connect Google Search Console").
 
-### 2. City hub routes
-- `/football-kuala-lumpur`, `/football-selangor`, `/football-johor`, `/futsal-kuala-lumpur`, `/badminton-kuala-lumpur`
+## 4. Thin-page + orphan-page detection
+- Same server fn: thin = sitemap URL where rendered `<meta description>` < 80 chars OR body word count < 300. Fetched via existing `/api/public/seo-jsonld-check` style HEAD+GET against ORIGIN, capped at 50 URLs/run, cached 1h.
+- Orphan = sitemap URLs with 0 `<Link to=…>` / `href=…` references found by static scan of `src/routes/**` + `src/components/**`.
+- New cards in admin UI with the URL lists.
 
-Shared `CityHub` component filtered by `sport + city`. Cross-links: each city page links up to its sport hub; each sport hub lists its top cities.
+## 5. JSON-LD validation tests
+- Extend `src/test/seo-jsonld-validate.test.ts` with cases for `SportsOrganization` (on clubs route) and `SportsEvent` (on sessions route) — assert required fields (`name`, `sport`, `startDate`, `location`, `organizer`, `eventStatus`).
+- Add a render-level test that mounts the club/session head() and validates emitted JSON-LD via existing `validateJsonLd()`.
 
-Both sets registered in `sitemap.xml.ts` with `lastmod` from latest session/club update in that scope.
+## Files
+- new: `src/lib/related-content.functions.ts`, `src/components/seo/RelatedContent.tsx`, `src/components/seo/UpdatedBadge.tsx`
+- edit: `src/routes/admin.seo-insights.tsx`, `src/lib/sitemap-shared.ts`, session/club routes, `src/test/seo-jsonld-validate.test.ts`
 
-### 3. Automatic internal linking
-Add `<RelatedContent />` component used on:
-- `session.$id` → related sessions (same sport+city), related clubs, sport hub link
-- `clubs.$slug` → related clubs (same sport/area), upcoming sessions, sport hub link
-- article pages → related articles + sport hub
+## Out of scope
+- Multi-language related content
+- Indexed-URL count via GSC URL Inspection API (rate-limited; defer)
+- Background job to cache thin-page scan results in DB (1st cut runs on-demand, cached in-memory)
 
-Server fn `getRelatedContent({type, id})` returns ~6 items each section.
-
-### 4. Structured data
-- Clubs route: `SportsOrganization` JSON-LD (name, sport, location, member count, logo).
-- Sessions route: `SportsEvent` JSON-LD (name, sport, startDate, endDate, location → `Place`, organizer, offers, attendee count).
-- Sport/city hubs: `ItemList` of sessions + `BreadcrumbList`.
-
-### 5. Content freshness
-- Add `Updated <date>` line to session, club, article pages (use existing `updated_at`).
-- Sitemap entries get real `lastmod` from DB max(updated_at).
-- "Recent activity" badge on session/club cards when activity in last 7 days.
-
-### 6. SEO Dashboard (admin)
-New route `/admin/seo-insights` with cards:
-- Indexed URLs vs sitemap URLs (call GSC `searchanalytics` + count sitemap entries)
-- Thin pages (server fn: pages whose rendered description < 80 chars or body < 300 words)
-- Orphan pages (sitemap URLs with 0 inbound `<Link>` references — static analysis on `src/routes/`)
-- GSC impressions, clicks, top landing pages (last 28 days) via existing `google_search_console` connector
-
-Auth-gated under existing admin guard. Uses connector gateway curl pattern.
-
-### Technical notes
-- All routes use `createFileRoute` + per-leaf `head()` (canonical only on leaf, per `head-meta` knowledge).
-- Hub data fetched via `createServerFn` + `ensureQueryData` in loader; cached 5 min.
-- New server fns live in `src/lib/seo-hubs.functions.ts` and `src/lib/seo-insights.functions.ts`.
-- No new tables required; reuses `sessions`, `clubs`, `venues`, `user_roles`.
-- GSC dashboard requires the existing Google Search Console connection — I'll verify it's linked before building section 6.
-
-### Suggested build order
-1. Sport hubs (foundation + shared components)
-2. City hubs (reuse component)
-3. Structured data + freshness (small additions to existing routes)
-4. Related content component
-5. Sitemap regeneration with lastmod
-6. SEO dashboard
-
-### Out of scope (flag if you want them)
-- Copywriting the hub intro paragraphs (I'll use templated placeholders unless you provide copy).
-- Generating hero images per hub (ask if you want imagegen for each).
-- Multi-language hub variants.
-
-Approve to start with step 1, or tell me which sections to skip/reorder.
+Approve to build all 5, or tell me which to skip/reorder.
