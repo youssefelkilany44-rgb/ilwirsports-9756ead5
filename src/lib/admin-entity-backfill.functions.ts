@@ -78,7 +78,7 @@ export const bulkUpdateSessions = createServerFn({ method: "POST" })
   .inputValidator((d) => BulkUpdateInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
-    const patch: Record<string, unknown> = {};
+    const patch: { city?: string; venue_name?: string } = {};
     if (data.city) patch.city = data.city.trim();
     if (data.venue_name) patch.venue_name = data.venue_name.trim();
     if (Object.keys(patch).length === 0) throw new Error("No fields to update");
