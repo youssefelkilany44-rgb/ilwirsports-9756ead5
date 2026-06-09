@@ -1,0 +1,272 @@
+/**
+ * Public discovery rails — feeds the DiscoveryRails component mounted on
+ * every public hub / detail page (sports, country, city, club, session,
+ * article, author). Pulls real data from the DB and falls back to the
+ * SPORTS / COUNTRIES taxonomy so rails are NEVER empty on a fresh DB.
+ *
+ * Unauthenticated. Safe for SSR + crawler indexing.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  SPORTS,
+  COUNTRIES,
+  getSport,
+  getCountry,
+  citySlug,
+  sportHubPath,
+  sportCityPath,
+} from "@/lib/seo-taxonomy";
+
+export interface RailLink {
+  href: string;
+  label: string;
+  meta?: string;
+}
+
+export interface DiscoveryRailsPayload {
+  trendingSports: RailLink[];
+  popularCountries: RailLink[];
+  popularCities: RailLink[];
+  trendingClubs: RailLink[];
+  upcomingSessions: RailLink[];
+  recentArticles: RailLink[];
+  relatedSports: RailLink[];
+  recentlyPublished: RailLink[];
+  aroundTheWorld: RailLink[];
+}
+
+const Input = z.object({
+  sport: z.string().optional(),
+  country: z.string().optional(),
+  city: z.string().optional(),
+  excludeClubId: z.string().optional(),
+  excludeSessionId: z.string().optional(),
+  excludeArticleSlug: z.string().optional(),
+});
+
+export const getDiscoveryRails = createServerFn({ method: "GET" })
+  .inputValidator((d: unknown) => Input.parse(d ?? {}))
+  .handler(async ({ data }): Promise<DiscoveryRailsPayload> => {
+    const ctx = data;
+    const currentSport = ctx.sport ? getSport(ctx.sport) : null;
+    const currentCountry = ctx.country ? getCountry(ctx.country) : null;
+
+    const [clubsRes, sessionsRes, articlesRes, recentArticlesRes] =
+      await Promise.all([
+        supabaseAdmin
+          .from("clubs")
+          .select("id, slug, name, city, member_count")
+          .eq("is_public", true)
+          .order("member_count", { ascending: false, nullsFirst: false })
+          .limit(12),
+        supabaseAdmin
+          .from("sessions")
+          .select("id, slug, title, start_at, city, venue_name")
+          .eq("visibility", "public")
+          .eq("status", "scheduled")
+          .gte("start_at", new Date().toISOString())
+          .order("start_at", { ascending: true })
+          .limit(12),
+        supabaseAdmin
+          .from("articles")
+          .select("slug, title, sport_slug, country_code, city, published_at")
+          .eq("status", "published")
+          .order("published_at", { ascending: false, nullsFirst: false })
+          .limit(40),
+        supabaseAdmin
+          .from("articles")
+          .select("slug, title, published_at")
+          .eq("status", "published")
+          .order("published_at", { ascending: false, nullsFirst: false })
+          .limit(8),
+      ]);
+
+    const clubs = (clubsRes.data ?? []).filter(
+      (c: any) => c.id !== ctx.excludeClubId,
+    );
+    const sessions = (sessionsRes.data ?? []).filter(
+      (s: any) => s.id !== ctx.excludeSessionId,
+    );
+    const articles = (articlesRes.data ?? []).filter(
+      (a: any) => a.slug !== ctx.excludeArticleSlug,
+    );
+
+    // Trending sports — bias toward sports that have content (articles or
+    // sessions). Fall back to the full taxonomy so the rail is never empty.
+    const sportCounts = new Map<string, number>();
+    for (const a of articles) {
+      if (a.sport_slug) {
+        sportCounts.set(a.sport_slug, (sportCounts.get(a.sport_slug) ?? 0) + 1);
+      }
+    }
+    const trendingSports: RailLink[] = SPORTS.slice()
+      .sort(
+        (a, b) =>
+          (sportCounts.get(b.slug) ?? 0) - (sportCounts.get(a.slug) ?? 0),
+      )
+      .filter((s) => s.slug !== currentSport?.slug)
+      .slice(0, 8)
+      .map((s) => ({
+        href: `/sports/${s.slug}`,
+        label: s.name,
+        meta: sportCounts.get(s.slug)
+          ? `${sportCounts.get(s.slug)} articles`
+          : undefined,
+      }));
+
+    // Related sports — same category as current sport.
+    const relatedSports: RailLink[] = currentSport
+      ? SPORTS.filter(
+          (s) =>
+            s.category === currentSport.category && s.slug !== currentSport.slug,
+        )
+          .slice(0, 6)
+          .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
+      : [];
+
+    // Popular countries — taxonomy, with article-count signal where present.
+    const countryCounts = new Map<string, number>();
+    for (const a of articles) {
+      if (a.country_code) {
+        countryCounts.set(
+          a.country_code,
+          (countryCounts.get(a.country_code) ?? 0) + 1,
+        );
+      }
+    }
+    const popularCountries: RailLink[] = COUNTRIES.slice()
+      .sort(
+        (a, b) =>
+          (countryCounts.get(b.code) ?? 0) - (countryCounts.get(a.code) ?? 0),
+      )
+      .filter((c) => c.code !== currentCountry?.code)
+      .slice(0, 8)
+      .map((c) => ({ href: `/country/${c.code}`, label: c.name }));
+
+    // Popular cities — from articles + sessions + clubs, plus taxonomy
+    // fallback. Prefer the current country when set.
+    const cityCounts = new Map<
+      string,
+      { name: string; sport?: string; country?: string; count: number }
+    >();
+    const bump = (name: string, sport?: string, country?: string) => {
+      const slug = citySlug(name);
+      if (!slug) return;
+      const prev = cityCounts.get(slug);
+      cityCounts.set(slug, {
+        name,
+        sport: prev?.sport ?? sport,
+        country: prev?.country ?? country,
+        count: (prev?.count ?? 0) + 1,
+      });
+    };
+    for (const a of articles) {
+      if (a.city) bump(a.city, a.sport_slug ?? undefined, a.country_code ?? undefined);
+    }
+    for (const c of clubs) if (c.city) bump(c.city);
+    for (const s of sessions) if (s.city) bump(s.city);
+    // taxonomy fallback
+    if (cityCounts.size < 6) {
+      for (const c of COUNTRIES) {
+        for (const city of c.primaryCities) {
+          bump(city, currentSport?.slug, c.code);
+        }
+      }
+    }
+    const popularCities: RailLink[] = Array.from(cityCounts.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10)
+      .map((c) => {
+        const sportForLink = currentSport?.slug ?? c.sport ?? "football";
+        const countryForLink = c.country ?? currentCountry?.code ?? "my";
+        const href =
+          sportCityPath(sportForLink, c.name, countryForLink) ??
+          `/sports/${sportForLink}`;
+        return { href, label: c.name };
+      });
+
+    const trendingClubs: RailLink[] = clubs.slice(0, 6).map((c: any) => ({
+      href: `/club/${c.slug}`,
+      label: c.name,
+      meta: [c.city, c.member_count ? `${c.member_count} members` : null]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+
+    const upcomingSessions: RailLink[] = sessions.slice(0, 6).map((s: any) => ({
+      href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+      label: s.title,
+      meta: [
+        new Date(s.start_at).toLocaleDateString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }),
+        s.venue_name ?? s.city ?? undefined,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    }));
+
+    // Related articles — bias toward same sport/country, else recent.
+    const scoredArticles = articles
+      .map((a: any) => {
+        let score = 0;
+        if (currentSport && a.sport_slug === currentSport.slug) score += 3;
+        if (currentCountry && a.country_code === currentCountry.code) score += 2;
+        if (ctx.city && a.city && citySlug(a.city) === citySlug(ctx.city))
+          score += 2;
+        return { a, score };
+      })
+      .sort((x, y) => y.score - x.score)
+      .slice(0, 6);
+    const recentArticles: RailLink[] = scoredArticles.map(({ a }) => ({
+      href: `/blog/${a.slug}`,
+      label: a.title,
+      meta: [a.sport_slug, a.city].filter(Boolean).join(" · ") || undefined,
+    }));
+
+    const recentlyPublished: RailLink[] = (recentArticlesRes.data ?? [])
+      .filter((a: any) => a.slug !== ctx.excludeArticleSlug)
+      .slice(0, 6)
+      .map((a: any) => ({
+        href: `/blog/${a.slug}`,
+        label: a.title,
+        meta: a.published_at
+          ? new Date(a.published_at).toLocaleDateString(undefined, {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })
+          : undefined,
+      }));
+
+    // Around the world — sport × country hubs across continents.
+    const aroundTheWorld: RailLink[] = (() => {
+      const sportSlug = currentSport?.slug ?? "football";
+      const picks = COUNTRIES.filter(
+        (c) => c.code !== currentCountry?.code,
+      ).slice(0, 8);
+      return picks
+        .map((c) => {
+          const href = sportHubPath(sportSlug, c.code);
+          if (!href) return null;
+          return { href, label: `${getSport(sportSlug)?.name} in ${c.name}` };
+        })
+        .filter((x): x is RailLink => x !== null);
+    })();
+
+    return {
+      trendingSports,
+      popularCountries,
+      popularCities,
+      trendingClubs,
+      upcomingSessions,
+      recentArticles,
+      relatedSports,
+      recentlyPublished,
+      aroundTheWorld,
+    };
+  });
