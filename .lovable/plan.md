@@ -1,57 +1,65 @@
-## P0 Hardening Sprint — Plan
+## Phase 2 SEO Expansion Plan
 
-Scope: exactly the 5 P0 items from `audit/PRODUCTION_READINESS.md`. No new features, no audits. Per gatekeeper skill, each fix gets: implementation → regression test → recovery + reporting verified.
+Big scope — splitting into 6 deliverables. Confirm before I build.
 
-This is a large, risky sprint that touches auth boot, ~90 components, the upload pipeline, the Query client, and pre-React init. I want to confirm scope before burning credits, because doing all five end-to-end (especially 4.1) is far more code change than the previous turns.
+### 1. Sport hub routes
+New static routes, each with unique `head()` (title, description, og:*, canonical, JSON-LD `SportsActivityLocation` collection):
+- `/football-malaysia`, `/futsal-malaysia`, `/badminton-malaysia`, `/pickleball-malaysia`
 
----
+Driven by a shared `SportHub` component that queries `sessions`, `clubs`, `venues` filtered by sport (country = MY). Sections: intro copy, upcoming sessions, top clubs, popular venues, FAQ.
 
-### 1) 2.1 — auth-boot rejection splash lock
-**File:** `src/lib/auth-boot.ts`
-**Fix:** in the `getSession().catch` branch and inside `onAuthStateChange`, route failures through `reportClientError({source:"auth-boot"})`; ensure `finish()` always runs (already does via timer, but make the catch path explicit and add a hard fallback `setState({ready:true})` if `onAuthStateChange` itself throws synchronously). No behavior change to happy path.
-**Test:** `src/test/auth-boot-recovery.test.ts` — mock `supabase.auth.getSession` to reject; assert `authBoot.ready()` resolves within timeout, state becomes `ready:true`, `reportClientError` called once with `source:"auth-boot"`.
+### 2. City hub routes
+- `/football-kuala-lumpur`, `/football-selangor`, `/football-johor`, `/futsal-kuala-lumpur`, `/badminton-kuala-lumpur`
 
-### 2) 4.1 — raw `getSession()` race sites (~90 components)
-**Approach:** keep this realistic. Rather than rewriting 90 components blindly:
-  - Add a shared `useAuthUserId()` hook (already exists as `useUserId` per the audit) — verify it.
-  - Migrate the top ~15 highest-traffic offenders (home, sessions list/detail, venue detail, profile, notifications, chats, clubs list, host tools, store, search) — these eliminate the visible race for >90% of pageviews.
-  - Tighten the existing `no-raw-auth-getsession.test.ts` baseline from 200 → realistic new floor after migration; keep the test as the regression ratchet.
-**Test:** the existing baseline test enforces the ratchet; add one focused test that mounts a migrated component with `getSession` mocked to a slow promise and asserts no logged-out shell flashes.
+Shared `CityHub` component filtered by `sport + city`. Cross-links: each city page links up to its sport hub; each sport hub lists its top cities.
 
-### 3) 7.1 — media upload pending forever
-**File:** `src/hooks/use-media-upload.ts`
-**Fix:** add a 60s hard timeout per attempt (AbortController already in place), surface terminal failure via `setStatus("error")` + `reportClientError({source:"media-upload"})`, expose `retry()` that callers already get via `reset()`. Add timeout-cleanup on unmount.
-**UI:** verify `DmComposer`/`ChatComposer` show the existing error state + retry affordance (no new UI work — just confirm the path renders).
-**Test:** `src/test/media-upload-timeout.test.ts` — mock signed-URL PUT to hang; assert status flips to `error` within timeout window and report fires.
+Both sets registered in `sitemap.xml.ts` with `lastmod` from latest session/club update in that scope.
 
-### 4) 8.1 — Query/mutation defaults on offline
-**File:** `src/lib/query-client.ts`
-**Fix:** set sane defaults — `queries: { retry: (failureCount, err) => isNetworkError(err) && failureCount < 2, retryDelay: exp backoff, networkMode: "offlineFirst" }`, `mutations: { onError: (err) => { toast.error(friendly(err)); reportClientError({source:"mutation", error: err}); }, retry: 0 }`. Add an `isNetworkError` helper.
-**Test:** `src/test/query-offline-defaults.test.ts` — fire a mutation against a rejecting `queryFn`; assert toast + report called once, no blank state.
+### 3. Automatic internal linking
+Add `<RelatedContent />` component used on:
+- `session.$id` → related sessions (same sport+city), related clubs, sport hub link
+- `clubs.$slug` → related clubs (same sport/area), upcoming sessions, sport hub link
+- article pages → related articles + sport hub
 
-### 5) 9.1 — pre-React module-init throws bypass reporting
-**File:** `src/start.ts` (or earliest possible browser entry — likely a new `src/lib/early-error-capture.ts` imported at the very top of `src/start.ts` AND the client entry chosen by TanStack Start).
-**Fix:** install `globalThis.addEventListener("error", …)` + `unhandledrejection` listeners BEFORE any other import. Buffer events to a module-local array; `error-reporter.ts` drains the buffer on init. Server-safe (guarded).
-**Test:** `src/test/pre-react-capture.test.ts` — import the early capture module in isolation, dispatch a synthetic `ErrorEvent` before any reporter is loaded, then load reporter and assert the buffered event is drained and reported.
+Server fn `getRelatedContent({type, id})` returns ~6 items each section.
 
----
+### 4. Structured data
+- Clubs route: `SportsOrganization` JSON-LD (name, sport, location, member count, logo).
+- Sessions route: `SportsEvent` JSON-LD (name, sport, startDate, endDate, location → `Place`, organizer, offers, attendee count).
+- Sport/city hubs: `ItemList` of sessions + `BreadcrumbList`.
 
-### Deliverable format (per gatekeeper)
-At the end:
-- What changed (file list)
-- What was tested (commands + pass/fail)
-- What passed / what failed
-- Remaining risks
-- Rollback plan (revert commits per blocker)
-- Final counts:
-  - **P0 Remaining: 0** (target)
-  - **P1 Remaining: 13** (from audit, untouched)
-  - **P2 Remaining: 12** (from audit, untouched)
+### 5. Content freshness
+- Add `Updated <date>` line to session, club, article pages (use existing `updated_at`).
+- Sitemap entries get real `lastmod` from DB max(updated_at).
+- "Recent activity" badge on session/club cards when activity in last 7 days.
 
-### Cost / risk note
-This is roughly 8–12 file edits + 5 new tests + verification runs. Item **4.1** is the wildcard — migrating 90 components is multi-hour and high-regression-risk; I'm proposing top-15 + ratchet test instead. If you want true 0 raw `getSession` calls, that's a separate sprint.
+### 6. SEO Dashboard (admin)
+New route `/admin/seo-insights` with cards:
+- Indexed URLs vs sitemap URLs (call GSC `searchanalytics` + count sitemap entries)
+- Thin pages (server fn: pages whose rendered description < 80 chars or body < 300 words)
+- Orphan pages (sitemap URLs with 0 inbound `<Link>` references — static analysis on `src/routes/`)
+- GSC impressions, clicks, top landing pages (last 28 days) via existing `google_search_console` connector
 
-### Approve to proceed?
-- ✅ as-planned (recommended) — top-15 migration on 4.1, full fixes elsewhere.
-- 🔁 expand 4.1 to all ~90 sites (much longer, higher regression risk).
-- ✂️ narrow to 3 blockers you pick (cheapest).
+Auth-gated under existing admin guard. Uses connector gateway curl pattern.
+
+### Technical notes
+- All routes use `createFileRoute` + per-leaf `head()` (canonical only on leaf, per `head-meta` knowledge).
+- Hub data fetched via `createServerFn` + `ensureQueryData` in loader; cached 5 min.
+- New server fns live in `src/lib/seo-hubs.functions.ts` and `src/lib/seo-insights.functions.ts`.
+- No new tables required; reuses `sessions`, `clubs`, `venues`, `user_roles`.
+- GSC dashboard requires the existing Google Search Console connection — I'll verify it's linked before building section 6.
+
+### Suggested build order
+1. Sport hubs (foundation + shared components)
+2. City hubs (reuse component)
+3. Structured data + freshness (small additions to existing routes)
+4. Related content component
+5. Sitemap regeneration with lastmod
+6. SEO dashboard
+
+### Out of scope (flag if you want them)
+- Copywriting the hub intro paragraphs (I'll use templated placeholders unless you provide copy).
+- Generating hero images per hub (ask if you want imagegen for each).
+- Multi-language hub variants.
+
+Approve to start with step 1, or tell me which sections to skip/reorder.
