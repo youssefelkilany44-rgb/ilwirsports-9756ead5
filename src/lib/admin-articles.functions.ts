@@ -6,7 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { recordAdminAudit } from "@/lib/admin-audit.server";
+import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -37,6 +37,37 @@ const ArticleInput = z.object({
   faq: z.array(FaqItem).max(20).default([]),
 });
 
+const CreateFirstArticleInput = z.object({
+  source: z.literal("seo-articles-empty-state"),
+  clientAttemptId: z.string().uuid(),
+  requestedFrom: z.string().max(255),
+  retryOfAttemptId: z.string().uuid().nullable().optional(),
+});
+
+function serializeError(error: unknown) {
+  const e = error as any;
+  return {
+    code: e?.code ?? e?.name ?? "UNKNOWN_ERROR",
+    message: e?.message ?? String(error),
+    stack: typeof e?.stack === "string" ? e.stack.slice(0, 2000) : null,
+    traceId: e?.traceId ?? e?.details ?? e?.hint ?? null,
+  };
+}
+
+function firstArticlePayload(attemptId: string) {
+  const suffix = attemptId.slice(0, 8);
+  return {
+    slug: `draft-sport-city-hub-${suffix}`,
+    title: "Draft Sport City Hub",
+    excerpt: "Starter draft created from the SEO Articles onboarding flow.",
+    body_md: "",
+    status: "draft" as const,
+    featured: false,
+    faq: [],
+    author_name: "ILWIR Editorial",
+  };
+}
+
 export const listArticles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -49,6 +80,97 @@ export const listArticles = createServerFn({ method: "GET" })
       .limit(500);
     if (error) throw new Error(error.message);
     return data ?? [];
+  });
+
+export const createFirstArticle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => CreateFirstArticleInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const startedAt = new Date().toISOString();
+    const traceId = data.clientAttemptId;
+    const requestParams = {
+      source: data.source,
+      requestedFrom: data.requestedFrom,
+      clientAttemptId: data.clientAttemptId,
+      retryOfAttemptId: data.retryOfAttemptId ?? null,
+    };
+    try {
+      await assertAdmin((context as any).userId);
+      const payload = firstArticlePayload(data.clientAttemptId);
+      const { data: row, error, status, statusText } = await supabaseAdmin
+        .from("articles")
+        .insert(payload)
+        .select("id, slug, title, status, created_at")
+        .maybeSingle();
+
+      if (error) {
+        const err: any = new Error(error.message);
+        err.code = error.code ?? "ARTICLE_CREATE_FAILED";
+        err.traceId = error.details ?? error.hint ?? traceId;
+        throw err;
+      }
+
+      const audit = await recordAdminAuditWithResult({
+        actorId: (context as any).userId,
+        actorEmail: (context as any).claims?.email ?? null,
+        action: "article.create_first_attempt",
+        resourceType: "article",
+        resourceId: row?.id ?? null,
+        metadata: {
+          attempted_at: startedAt,
+          request_params: requestParams,
+          response_status: status ?? 201,
+          response_status_text: statusText ?? "Created",
+          outcome: "success",
+          credit_deduction: { attempted: false, deducted: false, reason: "create-first-article-does-not-use-ai-credits" },
+          trace_id: traceId,
+        },
+      });
+
+      return {
+        ok: true as const,
+        transient: false,
+        statusCode: status ?? 201,
+        traceId,
+        article: row,
+        creditDeduction: { attempted: false, deducted: false, reason: "create-first-article-does-not-use-ai-credits" },
+        auditLogged: audit.ok,
+        auditError: audit.ok ? null : audit.error,
+      };
+    } catch (error) {
+      const payload = serializeError(error);
+      const message = payload.message.toLowerCase();
+      const transient = message.includes("timeout") || message.includes("network") || message.includes("fetch") || message.includes("temporar");
+      const statusCode = transient ? 503 : payload.code === "23505" ? 409 : payload.message.includes("Admin access required") ? 403 : 500;
+      const audit = await recordAdminAuditWithResult({
+        actorId: (context as any).userId,
+        actorEmail: (context as any).claims?.email ?? null,
+        action: "article.create_first_attempt",
+        resourceType: "article",
+        resourceId: null,
+        metadata: {
+          attempted_at: startedAt,
+          request_params: requestParams,
+          response_status: statusCode,
+          outcome: "failed",
+          transient,
+          error: payload,
+          credit_deduction: { attempted: false, deducted: false, reason: "article-create-failed" },
+          trace_id: traceId,
+        },
+      });
+      return {
+        ok: false as const,
+        transient,
+        statusCode,
+        traceId,
+        error: payload,
+        article: null,
+        creditDeduction: { attempted: false, deducted: false, reason: "article-create-failed" },
+        auditLogged: audit.ok,
+        auditError: audit.ok ? null : audit.error,
+      };
+    }
   });
 
 export const getArticle = createServerFn({ method: "GET" })

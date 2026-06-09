@@ -1,13 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
+import { createFirstArticle, listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
-import { AdminNavButton, type AdminNavDiagnostic } from "@/components/admin/AdminNavButton";
+import { AdminNavButton } from "@/components/admin/AdminNavButton";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
@@ -18,16 +18,33 @@ export const Route = createFileRoute("/admin/articles")({
 type Status = "all" | "draft" | "scheduled" | "published" | "archived";
 const FILTERS: Status[] = ["all", "draft", "scheduled", "published", "archived"];
 
+type CreateDiagnostic = {
+  action: string;
+  at: number;
+  phase: "started" | "succeeded" | "failed" | "blocked";
+  requestParams: Record<string, unknown>;
+  statusCode: number | null;
+  responseSummary: Record<string, unknown>;
+  errorMessage: string | null;
+  backendPayload?: unknown;
+  timing: { startedAt: string; endedAt: string | null; durationMs: number | null };
+  retryable: boolean;
+};
+
 function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
+  const createFirstFn = useServerFn(createFirstArticle);
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
     queryKey: ["admin-articles-list"],
     queryFn: () => fn(),
   });
   const [filter, setFilter] = useState<Status>("all");
-  const [createDiagnostic, setCreateDiagnostic] = useState<AdminNavDiagnostic | null>(null);
+  const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
+  const [createBusy, setCreateBusy] = useState(false);
+  const createBusyRef = useRef(false);
   const rows = useMemo(
     () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
     [data, filter],
@@ -57,6 +74,103 @@ function ArticlesList() {
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
     } catch (e: any) {
       toast.error(e.message ?? "Failed");
+    }
+  }
+
+  async function runCreateFirstArticle(retryOfAttemptId?: string) {
+    if (createBusyRef.current) {
+      const now = new Date().toISOString();
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: "blocked",
+        requestParams: { requestedFrom: "/admin/articles", retryOfAttemptId: retryOfAttemptId ?? null },
+        statusCode: 409,
+        responseSummary: { duplicateBlocked: true, creditDeduction: { attempted: false, deducted: false } },
+        errorMessage: "Duplicate create request blocked while the first request is still in progress.",
+        backendPayload: { code: "DUPLICATE_IN_FLIGHT" },
+        timing: { startedAt: now, endedAt: now, durationMs: 0 },
+        retryable: false,
+      });
+      toast.warning("Duplicate create request blocked");
+      return;
+    }
+    const startedAt = new Date().toISOString();
+    const startMs = performance.now();
+    const clientAttemptId = crypto.randomUUID();
+    const requestParams = {
+      source: "seo-articles-empty-state",
+      clientAttemptId,
+      requestedFrom: "/admin/articles",
+      retryOfAttemptId: retryOfAttemptId ?? null,
+    };
+    createBusyRef.current = true;
+    setCreateBusy(true);
+    setCreateDiagnostic({
+      action: "Create first article",
+      at: Date.now(),
+      phase: "started",
+      requestParams,
+      statusCode: null,
+      responseSummary: { state: "request started", creditDeduction: { attempted: false, deducted: false } },
+      errorMessage: null,
+      backendPayload: null,
+      timing: { startedAt, endedAt: null, durationMs: null },
+      retryable: false,
+    });
+    try {
+      const result = await createFirstFn({ data: requestParams });
+      const endedAt = new Date().toISOString();
+      const durationMs = Math.round(performance.now() - startMs);
+      const ok = result.ok;
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: ok ? "succeeded" : "failed",
+        requestParams,
+        statusCode: result.statusCode,
+        responseSummary: {
+          ok,
+          articleId: result.article?.id ?? null,
+          slug: result.article?.slug ?? null,
+          auditLogged: result.auditLogged,
+          auditError: result.auditError,
+          creditDeduction: result.creditDeduction,
+          traceId: result.traceId,
+        },
+        errorMessage: ok ? null : result.error?.message ?? "Create first article failed",
+        backendPayload: result,
+        timing: { startedAt, endedAt, durationMs },
+        retryable: !ok && result.transient,
+      });
+      if (!ok) {
+        toast.error(result.error?.message ?? "Create first article failed");
+        return;
+      }
+      toast.success("First article draft created");
+      qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
+      navigate({ to: "/admin/articles/$id", params: { id: result.article!.id } });
+    } catch (error: any) {
+      const endedAt = new Date().toISOString();
+      const durationMs = Math.round(performance.now() - startMs);
+      const message = error?.message ?? "Network or CORS error while creating article";
+      const transient = /timeout|network|failed to fetch|cors|5\d\d/i.test(message);
+      setCreateDiagnostic({
+        action: "Create first article",
+        at: Date.now(),
+        phase: "failed",
+        requestParams,
+        statusCode: null,
+        responseSummary: { ok: false, networkError: true, creditDeduction: { attempted: false, deducted: false } },
+        errorMessage: message,
+        backendPayload: { code: "CLIENT_NETWORK_ERROR", message, stack: error?.stack ?? null },
+        timing: { startedAt, endedAt, durationMs },
+        retryable: transient,
+      });
+      toast.error(message);
+    } finally {
+      createBusyRef.current = false;
+      setCreateBusy(false);
     }
   }
 
@@ -134,20 +248,23 @@ function ArticlesList() {
             <li><span className="mr-2 inline-block w-5 text-center text-primary">4</span>Generate the <span className="text-foreground">AI hero</span> and <span className="text-foreground">Publish</span>.</li>
           </ol>
           <div className="mt-6 flex gap-2">
-            <AdminNavButton
-              to="/admin/articles/$id"
-              params={{ id: "new" }}
-              pendingLabel="Opening editor…"
-              actionName="Create first article"
-              onDiagnostic={setCreateDiagnostic}
+            <button
+              type="button"
+              onClick={() => void runCreateFirstArticle()}
+              disabled={createBusy}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
             >
-              Create first article
-            </AdminNavButton>
+              {createBusy ? "Creating…" : "Create first article"}
+            </button>
             <AdminNavButton to="/admin/seo-insights" variant="secondary">
               View SEO Insights
             </AdminNavButton>
           </div>
-          <CreateFirstArticleDiagnostics diagnostic={createDiagnostic} />
+          <CreateFirstArticleDiagnostics
+            diagnostic={createDiagnostic}
+            busy={createBusy}
+            onRetry={() => void runCreateFirstArticle(String(createDiagnostic?.requestParams.clientAttemptId ?? ""))}
+          />
         </div>
       ) : data && rows.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-card/40 p-8 text-center text-sm text-muted-foreground">
@@ -230,7 +347,15 @@ function ArticlesList() {
   );
 }
 
-function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDiagnostic | null }) {
+function CreateFirstArticleDiagnostics({
+  diagnostic,
+  busy,
+  onRetry,
+}: {
+  diagnostic: CreateDiagnostic | null;
+  busy: boolean;
+  onRetry: () => void;
+}) {
   const failed = diagnostic?.phase === "failed" || diagnostic?.phase === "blocked";
   return (
     <div className="mt-4 rounded-lg border border-border/70 bg-background/40 p-3 text-xs">
@@ -251,7 +376,7 @@ function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDia
             ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
             : "border-amber-500/40 bg-amber-500/10 text-amber-200")
         }>
-          credits used: {diagnostic?.responseSummary?.creditsUsed === true ? "yes" : "no"}
+          credits deducted: {(diagnostic?.responseSummary?.creditDeduction as any)?.deducted === true ? "yes" : "no"}
         </span>
       </div>
       {failed && (
@@ -262,11 +387,15 @@ function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDia
       )}
       {!failed && (
         <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-amber-100">
-          Credit safeguard: this button only opens the article editor. AI credits are not used here; generation credits are only used after a later AI request succeeds.
+          Credit safeguard: the draft is created first. Credits are not deducted unless a later AI generation request succeeds.
         </div>
       )}
       {diagnostic && (
         <div className="mt-3 grid gap-2 md:grid-cols-2">
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Client timing</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.timing, null, 2)}</pre>
+          </details>
           <details open className="rounded-md border border-border/50 bg-card/30 p-2">
             <summary className="cursor-pointer font-medium text-foreground">Request params</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.requestParams, null, 2)}</pre>
@@ -275,7 +404,21 @@ function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDia
             <summary className="cursor-pointer font-medium text-foreground">Response summary</summary>
             <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify({ statusCode: diagnostic.statusCode, ...diagnostic.responseSummary }, null, 2)}</pre>
           </details>
+          <details open className="rounded-md border border-border/50 bg-card/30 p-2">
+            <summary className="cursor-pointer font-medium text-foreground">Full backend error payload</summary>
+            <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted-foreground">{JSON.stringify(diagnostic.backendPayload, null, 2)}</pre>
+          </details>
         </div>
+      )}
+      {diagnostic?.retryable && (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={busy}
+          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
+        >
+          {busy ? "Retrying…" : "Retry create"}
+        </button>
       )}
     </div>
   );
