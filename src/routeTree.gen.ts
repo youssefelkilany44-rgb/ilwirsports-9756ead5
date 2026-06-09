@@ -91,6 +91,7 @@ import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
+import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
 import { Route as ClubClubIdRouteImport } from './routes/club.$clubId'
@@ -652,6 +653,11 @@ const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
 const DmUserIdRoute = DmUserIdRouteImport.update({
   id: '/dm/$userId',
   path: '/dm/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CountryCodeRoute = CountryCodeRouteImport.update({
+  id: '/country/$code',
+  path: '/country/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsNewRoute = ClubsNewRouteImport.update({
@@ -1580,6 +1586,7 @@ export interface FileRoutesByFullPath {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/country/$code': typeof CountryCodeRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -1811,6 +1818,7 @@ export interface FileRoutesByTo {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/country/$code': typeof CountryCodeRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2046,6 +2054,7 @@ export interface FileRoutesById {
   '/club/$clubId': typeof ClubClubIdRoute
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
+  '/country/$code': typeof CountryCodeRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
@@ -2283,6 +2292,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/country/$code'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -2514,6 +2524,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/country/$code'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -2748,6 +2759,7 @@ export interface FileRouteTypes {
     | '/club/$clubId'
     | '/clubs/$clubId'
     | '/clubs/new'
+    | '/country/$code'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery_/$albumId'
@@ -2915,6 +2927,7 @@ export interface RootRouteChildren {
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
+  CountryCodeRoute: typeof CountryCodeRoute
   DmUserIdRoute: typeof DmUserIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
@@ -3548,6 +3561,13 @@ declare module '@tanstack/react-router' {
       path: '/dm/$userId'
       fullPath: '/dm/$userId'
       preLoaderRoute: typeof DmUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/country/$code': {
+      id: '/country/$code'
+      path: '/country/$code'
+      fullPath: '/country/$code'
+      preLoaderRoute: typeof CountryCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubs/new': {
@@ -5090,6 +5110,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
+  CountryCodeRoute: CountryCodeRoute,
   DmUserIdRoute: DmUserIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
@@ -5155,13 +5176,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

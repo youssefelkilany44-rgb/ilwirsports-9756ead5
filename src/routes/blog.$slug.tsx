@@ -4,7 +4,7 @@
  * unknown slugs fall through to this dynamic route.
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { getPublicArticle } from "@/lib/admin-articles.functions";
+import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.functions";
 import {
   buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdScript,
 } from "@/lib/seo-jsonld";
@@ -15,7 +15,13 @@ export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
     const article = await getPublicArticle({ data: { slug: params.slug } });
     if (!article) throw notFound();
-    return article;
+    const related = await getRelatedArticles({ data: {
+      slug: params.slug,
+      sport_slug: article.sport_slug ?? null,
+      country_code: article.country_code ?? null,
+      limit: 6,
+    } });
+    return { ...article, related };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
@@ -84,7 +90,21 @@ function BlogArticle() {
         <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
           More on <Link to="/sports/$sport" params={{ sport: sport.slug }} className="underline">{sport.name}</Link>
           {a.city && <> · <Link to="/sports/$sport/$city" params={{ sport: sport.slug, city: a.city }} className="underline">{a.city}</Link></>}
+          {a.country_code && <> · <Link to="/country/$code" params={{ code: a.country_code.toLowerCase() }} className="underline">{a.country_code}</Link></>}
         </div>
+      )}
+      {a.related && a.related.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-display text-xl font-semibold">Related reads</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+            {a.related.map((r: any) => (
+              <li key={r.slug} className="rounded-lg border border-border bg-card/40 p-3">
+                <Link to="/blog/$slug" params={{ slug: r.slug }} className="font-medium underline-offset-4 hover:underline">{r.title}</Link>
+                {r.excerpt && <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{r.excerpt}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </article>
   );

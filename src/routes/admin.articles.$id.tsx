@@ -50,28 +50,45 @@ function ArticleEditor() {
   const set = (k: keyof typeof EMPTY) => (e: any) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function save() {
+  async function save(overrides?: Partial<typeof EMPTY>) {
+    const next = { ...form, ...(overrides ?? {}) };
     try {
       const payload: any = {
-        ...form,
-        excerpt: form.excerpt || null,
-        hero_url: form.hero_url || null,
-        author_name: form.author_name || null,
-        sport_slug: form.sport_slug || null,
-        country_code: form.country_code || null,
-        city: form.city || null,
-        published_at: form.published_at || null,
-        seo_title: form.seo_title || null,
-        meta_description: form.meta_description || null,
-        faq: (form.faq ?? []).filter((f) => f.q.trim() && f.a.trim()),
+        ...next,
+        excerpt: next.excerpt || null,
+        hero_url: next.hero_url || null,
+        author_name: next.author_name || null,
+        sport_slug: next.sport_slug || null,
+        country_code: next.country_code || null,
+        city: next.city || null,
+        published_at: next.published_at || null,
+        seo_title: next.seo_title || null,
+        meta_description: next.meta_description || null,
+        faq: (next.faq ?? []).filter((f) => f.q.trim() && f.a.trim()),
       };
       if (!payload.id) delete payload.id;
       const row = await saveFn({ data: payload });
-      toast.success("Saved");
+      setForm((f) => ({ ...f, ...(overrides ?? {}) }));
+      toast.success(
+        overrides?.status === "published" ? "Published" :
+        overrides?.status === "scheduled" ? "Scheduled" :
+        overrides?.status === "draft" ? "Saved as draft" : "Saved",
+      );
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
       if (row && isNew) navigate({ to: "/admin/articles/$id", params: { id: (row as any).id } });
     } catch (e: any) { toast.error(e.message); }
   }
+
+  function publish() {
+    save({ status: "published", published_at: form.published_at || new Date().toISOString() });
+  }
+  function schedule() {
+    if (!form.published_at) { toast.error("Set a publish date first"); return; }
+    if (new Date(form.published_at) <= new Date()) { toast.error("Publish date must be in the future"); return; }
+    save({ status: "scheduled" });
+  }
+  function saveDraft() { save({ status: "draft" }); }
+  function unpublish() { save({ status: "draft" }); }
 
   async function destroy() {
     if (!form.id || !confirm("Delete this article?")) return;
@@ -141,8 +158,16 @@ function ArticleEditor() {
         </Field>
         <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
-      <div className="mt-6 flex items-center gap-3">
-        <button onClick={save} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Save</button>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <button onClick={saveDraft} className="rounded-md border border-border px-4 py-2 text-sm">Save draft</button>
+        <button onClick={schedule} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">Schedule</button>
+        <button onClick={publish} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Publish now</button>
+        {form.status === "published" && (
+          <button onClick={unpublish} className="rounded-md border border-border px-4 py-2 text-sm">Unpublish</button>
+        )}
+        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          Status: <span className="rounded-full border border-border px-2 py-0.5 capitalize">{form.status}</span>
+        </div>
         {!isNew && <button onClick={destroy} className="rounded-md border border-rose-500/40 px-4 py-2 text-sm text-rose-200">Delete</button>}
       </div>
       <style>{`.input{background:hsl(var(--card)/0.5);border:1px solid hsl(var(--border));border-radius:8px;padding:8px 12px;color:hsl(var(--foreground));}`}</style>

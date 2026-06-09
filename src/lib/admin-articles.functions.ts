@@ -100,3 +100,26 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       .maybeSingle();
     return row;
   });
+
+export const getRelatedArticles = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({
+    slug: z.string().min(1),
+    sport_slug: z.string().nullable().optional(),
+    country_code: z.string().nullable().optional(),
+    limit: z.number().int().min(1).max(12).default(6),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const nowIso = new Date().toISOString();
+    let q = supabaseAdmin
+      .from("articles")
+      .select("slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at")
+      .neq("slug", data.slug)
+      .in("status", ["published", "scheduled"])
+      .lte("published_at", nowIso)
+      .order("published_at", { ascending: false })
+      .limit(data.limit);
+    if (data.sport_slug) q = q.eq("sport_slug", data.sport_slug);
+    else if (data.country_code) q = q.eq("country_code", data.country_code);
+    const { data: rows } = await q;
+    return rows ?? [];
+  });
