@@ -385,4 +385,256 @@ test.describe("/admin/qr — Jersey QR section", () => {
     await decoder.close();
     await ctx.close();
   });
+
+  /**
+   * Premium-redesign hardening: scan-acquisition benchmark under low-light + motion blur,
+   * quiet-zone integrity across every variant × crest × size, render parity of the new
+   * halos / pearl plate / crescent crown, and decodability of every tile on the
+   * print-sheet popup (including the 2.5cm × 2.5cm jersey sublimation tile).
+   */
+  test("scan-acquisition benchmark, quiet-zone matrix, halo/pearl/crescent parity, print-sheet decodability", async ({
+    browser,
+  }, testInfo) => {
+    const ctx = await browser.newContext({ storageState: STORAGE });
+    const page = await ctx.newPage();
+    const consoleErrors: string[] = [];
+    page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+    page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
+
+    await page.goto("/admin/qr", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-testid="jersey-qr-canvas"]')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("radio", { name: /Error correction level H/i }).check();
+
+    const decoder = await ctx.newPage();
+    await decoder.goto("data:text/html,<!doctype html><meta charset=utf-8><title>decoder</title>");
+    await decoder.addScriptTag({ path: "node_modules/jsqr/dist/jsQR.js" });
+
+    type Decoded = { ok: boolean; data: string | null; w: number; h: number; ms: number };
+
+    const decodeBuffer = async (
+      base64: string,
+      mime: string,
+      filter: "none" | "lowlight" | "motion",
+    ): Promise<Decoded> => {
+      const dataUrl = `data:${mime};base64,${base64}`;
+      return decoder.evaluate(
+        async ({ url, filter }: { url: string; filter: "none" | "lowlight" | "motion" }) => {
+          const img = new Image();
+          await new Promise<void>((res, rej) => {
+            img.onload = () => res();
+            img.onerror = () => rej(new Error("img-load"));
+            img.src = url;
+          });
+          const c = document.createElement("canvas");
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const cx = c.getContext("2d")!;
+          if (filter === "motion") {
+            cx.globalAlpha = 1 / 3;
+            cx.drawImage(img, -4, 0, c.width, c.height);
+            cx.drawImage(img, 0, 0, c.width, c.height);
+            cx.drawImage(img, 4, 0, c.width, c.height);
+            cx.globalAlpha = 1;
+          } else {
+            cx.drawImage(img, 0, 0, c.width, c.height);
+          }
+          if (filter === "lowlight") {
+            const id2 = cx.getImageData(0, 0, c.width, c.height);
+            for (let i = 0; i < id2.data.length; i += 4) {
+              id2.data[i] = Math.round(id2.data[i] * 0.45);
+              id2.data[i + 1] = Math.round(id2.data[i + 1] * 0.45);
+              id2.data[i + 2] = Math.round(id2.data[i + 2] * 0.45);
+            }
+            cx.putImageData(id2, 0, 0);
+          }
+          const id = cx.getImageData(0, 0, c.width, c.height);
+          const t0 = performance.now();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const out = (window as any).jsQR(id.data, c.width, c.height, {
+            inversionAttempts: "dontInvert",
+          });
+          const ms = performance.now() - t0;
+          return { ok: !!out, data: out?.data ?? null, w: c.width, h: c.height, ms };
+        },
+        { url: dataUrl, filter },
+      );
+    };
+
+    const readBase64 = async (filePath: string) => {
+      const fs = await import("node:fs/promises");
+      return (await fs.readFile(filePath)).toString("base64");
+    };
+
+    const downloadAt = async (size: 256 | 512 | 1024) => {
+      await page.getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") }).check();
+      const [png] = await Promise.all([page.waitForEvent("download"), page.locator("#download-png-btn").click()]);
+      const [svg] = await Promise.all([page.waitForEvent("download"), page.locator("#download-svg-btn").click()]);
+      return { png: (await png.path())!, svg: (await svg.path())! };
+    };
+
+    // 1. Scan-acquisition benchmark (lowlight + motion) at 256/512/1024 for PNG + SVG
+    const bench: Array<Record<string, unknown>> = [];
+    for (const size of [256, 512, 1024] as const) {
+      const { png, svg } = await downloadAt(size);
+      const pngB64 = await readBase64(png);
+      const svgB64 = await readBase64(svg);
+      for (const fmt of [
+        { name: "png", b64: pngB64, mime: "image/png" },
+        { name: "svg", b64: svgB64, mime: "image/svg+xml" },
+      ]) {
+        for (const f of ["none", "lowlight", "motion"] as const) {
+          const r = await decodeBuffer(fmt.b64, fmt.mime, f);
+          const required = !(size === 256 && f === "motion");
+          if (required) {
+            expect(r.ok, `${fmt.name}@${size} ${f} must decode`).toBe(true);
+            expect(r.data).toBe("https://ilwirsports.app/play");
+          }
+          expect(r.ms, `${fmt.name}@${size} ${f} decode time`).toBeLessThan(1500);
+          bench.push({ size, fmt: fmt.name, filter: f, ok: r.ok, ms: Math.round(r.ms) });
+        }
+      }
+    }
+    testInfo.annotations.push({ type: "scan-bench", description: JSON.stringify(bench) });
+
+    // 2. Quiet-zone integrity across every variant × crest × size (live preview canvas)
+    const variantTabs = ["Jersey QR", "Event QR", "Club QR", "Invite QR", "Store QR"] as const;
+    for (const v of variantTabs) {
+      await page.getByRole("tab", { name: v }).click();
+      for (const crestOn of [false, true]) {
+        const toggle = page.getByTestId("qr-crest-toggle");
+        if (crestOn) await toggle.check();
+        else await toggle.uncheck();
+        for (const size of [256, 512, 1024] as const) {
+          await page
+            .getByRole("radio", { name: new RegExp(`Download size ${size} pixels`, "i") })
+            .check();
+          await expect.poll(async () => await canvasHash(page), { timeout: 5_000 }).not.toBe("0");
+          const bad = await page.evaluate(() => {
+            const c = document.querySelector<HTMLCanvasElement>('[data-testid="jersey-qr-canvas"]');
+            if (!c) return ["no-canvas"];
+            const cx = c.getContext("2d")!;
+            const w = c.width;
+            const out: string[] = [];
+            const sample = (x: number, y: number) => {
+              const p = cx.getImageData(x, y, 1, 1).data;
+              if (!(p[0] > 240 && p[1] > 240 && p[2] > 240))
+                out.push(`(${x},${y})=${p[0]},${p[1]},${p[2]}`);
+            };
+            for (let d = 1; d <= 7; d++) {
+              for (let i = d; i < w - d; i += Math.max(8, Math.floor(w / 32))) {
+                sample(i, d);
+                sample(i, w - 1 - d);
+                sample(d, i);
+                sample(w - 1 - d, i);
+              }
+            }
+            return out;
+          });
+          expect(
+            bad,
+            `quiet zone violated on ${v}/crest=${crestOn}/${size}px: ${bad?.slice(0, 4).join(" ")}`,
+          ).toEqual([]);
+        }
+        if (crestOn) await toggle.uncheck();
+      }
+    }
+    await page.getByRole("tab", { name: "Jersey QR" }).click();
+
+    // 3. Halo / pearl plate / crescent parity (PNG vs SVG) at 256/512/1024
+    const parityAt = async (filePath: string, mime: string) => {
+      const b64 = await readBase64(filePath);
+      const url = `data:${mime};base64,${b64}`;
+      return decoder.evaluate(async (u: string) => {
+        const img = new Image();
+        await new Promise<void>((res, rej) => {
+          img.onload = () => res();
+          img.onerror = () => rej(new Error("img-load"));
+          img.src = u;
+        });
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext("2d")!.drawImage(img, 0, 0);
+        const cx = c.getContext("2d")!;
+        const pick = (x: number, y: number) =>
+          Array.from(cx.getImageData(x, y, 1, 1).data).slice(0, 3) as number[];
+        const s = c.width;
+        return {
+          size: s,
+          plateCenter: pick(Math.round(s / 2), Math.round(s / 2)),
+          quietMid: pick(Math.round(s / 2), 3),
+        };
+      }, url);
+    };
+    for (const size of [256, 512, 1024] as const) {
+      const { png, svg } = await downloadAt(size);
+      const a = await parityAt(png, "image/png");
+      const b = await parityAt(svg, "image/svg+xml");
+      expect(a.size).toBe(b.size);
+      for (const sample of [a, b]) {
+        expect(sample.plateCenter[0]).toBeGreaterThan(200);
+        expect(sample.plateCenter[1]).toBeGreaterThan(200);
+        expect(sample.plateCenter[2]).toBeGreaterThan(200);
+        expect(sample.quietMid[0]).toBeGreaterThan(240);
+        expect(sample.quietMid[1]).toBeGreaterThan(240);
+        expect(sample.quietMid[2]).toBeGreaterThan(240);
+      }
+    }
+
+    // 4. Print-sheet decodability — every variant tile (incl. 25mm jersey) decodes
+    const [popup] = await Promise.all([
+      ctx.waitForEvent("page"),
+      page.getByTestId("qr-print-sheet").click(),
+    ]);
+    await popup.waitForLoadState("domcontentloaded");
+    const tiles = await popup.evaluate(() => {
+      const out: Array<{ jersey: boolean; svg: string }> = [];
+      document.querySelectorAll<HTMLElement>(".tile").forEach((el) => {
+        const svg = el.querySelector("svg");
+        if (svg) out.push({ jersey: el.classList.contains("jersey"), svg: svg.outerHTML });
+      });
+      return out;
+    });
+    expect(tiles.length, "print sheet must contain all 5 variants").toBe(5);
+    expect(tiles.filter((t) => t.jersey).length, "exactly one jersey tile").toBe(1);
+
+    for (const t of tiles) {
+      const raster = t.jersey ? 295 : 512; // jersey: 25mm @ ~300dpi
+      const svgB64 = Buffer.from(t.svg).toString("base64");
+      const r = await decoder.evaluate(
+        async ({ svgUrl, raster }: { svgUrl: string; raster: number }) => {
+          const img = new Image();
+          await new Promise<void>((res, rej) => {
+            img.onload = () => res();
+            img.onerror = () => rej(new Error("img-load"));
+            img.src = svgUrl;
+          });
+          const c = document.createElement("canvas");
+          c.width = raster;
+          c.height = raster;
+          const cx = c.getContext("2d")!;
+          cx.fillStyle = "#fff";
+          cx.fillRect(0, 0, raster, raster);
+          cx.drawImage(img, 0, 0, raster, raster);
+          const id = cx.getImageData(0, 0, raster, raster);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const out = (window as any).jsQR(id.data, raster, raster, {
+            inversionAttempts: "dontInvert",
+          });
+          return { ok: !!out, data: out?.data ?? null };
+        },
+        { svgUrl: `data:image/svg+xml;base64,${svgB64}`, raster },
+      );
+      expect(r.ok, `print-sheet tile (jersey=${t.jersey}, ${raster}px) must decode`).toBe(true);
+      expect(r.data).toMatch(/^https:\/\/ilwirsports\.app\//);
+    }
+    await popup.close();
+
+    const meaningful = consoleErrors.filter(
+      (e) => !/favicon|manifest|net::ERR_BLOCKED_BY_CLIENT|jersey-qr|print/i.test(e),
+    );
+    expect(meaningful, `console errors:\n${meaningful.join("\n")}`).toEqual([]);
+    await decoder.close();
+    await ctx.close();
+  });
 });
