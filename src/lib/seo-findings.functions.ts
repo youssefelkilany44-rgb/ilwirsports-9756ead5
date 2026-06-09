@@ -269,6 +269,7 @@ export const triggerCiSeoAudit = createServerFn({ method: "POST" })
           accept: "application/vnd.github+json",
           "x-github-api-version": "2022-11-28",
           "content-type": "application/json",
+          "user-agent": "ILWIR-SEO-Audit/1.0",
         },
         body: JSON.stringify({ ref }),
       },
@@ -284,9 +285,11 @@ export const triggerCiSeoAudit = createServerFn({ method: "POST" })
         headers: {
           authorization: `Bearer ${token}`,
           accept: "application/vnd.github+json",
+          "user-agent": "ILWIR-SEO-Audit/1.0",
         },
       },
     );
+
     let latest: { id: number; html_url: string; status: string; created_at: string } | null = null;
     if (runs.ok) {
       const j = (await runs.json()) as {
