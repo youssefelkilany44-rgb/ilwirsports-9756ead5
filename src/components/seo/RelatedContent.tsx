@@ -27,7 +27,8 @@ export function RelatedContent({ type, id, title }: Props) {
     data.relatedSessions.length === 0 &&
     data.relatedClubs.length === 0 &&
     data.relatedSports.length === 0 &&
-    data.nearby.length === 0;
+    data.nearby.length === 0 &&
+    data.relatedArticles.length === 0;
   if (empty) return null;
   return (
     <InternalLinkGraph
@@ -35,7 +36,7 @@ export function RelatedContent({ type, id, title }: Props) {
       sessions={data.relatedSessions}
       clubs={data.relatedClubs}
       athletes={data.nearby}
-      tournaments={[]}
+      tournaments={data.relatedArticles}
       hubs={data.relatedSports.map((s) => ({ label: s.label, href: s.href }))}
     />
   );

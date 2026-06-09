@@ -244,6 +244,57 @@ export type Database = {
         }
         Relationships: []
       }
+      articles: {
+        Row: {
+          author_name: string | null
+          body_md: string
+          city: string | null
+          country_code: string | null
+          created_at: string
+          excerpt: string | null
+          hero_url: string | null
+          id: string
+          published_at: string | null
+          slug: string
+          sport_slug: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_name?: string | null
+          body_md?: string
+          city?: string | null
+          country_code?: string | null
+          created_at?: string
+          excerpt?: string | null
+          hero_url?: string | null
+          id?: string
+          published_at?: string | null
+          slug: string
+          sport_slug?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_name?: string | null
+          body_md?: string
+          city?: string | null
+          country_code?: string | null
+          created_at?: string
+          excerpt?: string | null
+          hero_url?: string | null
+          id?: string
+          published_at?: string | null
+          slug?: string
+          sport_slug?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       attendance_audit_log: {
         Row: {
           action: string
