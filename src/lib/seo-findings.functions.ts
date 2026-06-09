@@ -322,7 +322,7 @@ export const getCiSeoAuditStatus = createServerFn({ method: "GET" })
     }
     const res = await fetch(
       `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?per_page=1`,
-      { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } },
+      { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "ILWIR-SEO-Audit/1.0" } },
     );
     if (!res.ok) return { id: null, status: "unknown", conclusion: null, html_url: null, created_at: null, updated_at: null };
     const j = (await res.json()) as {
