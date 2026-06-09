@@ -174,20 +174,7 @@ export function computeRegression(
 
 function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
   const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
-  const prev = readPrev();
-  const prevSet = new Set(prev?.failingPaths ?? []);
-  const nowSet = new Set(failingPaths);
-  const regression = {
-    baseline: prev
-      ? {
-          generatedAt: prev.generatedAt,
-          runId: prev.baselineRunId ?? null,
-          branch: prev.baselineBranch ?? null,
-        }
-      : null,
-    newFailures: failingPaths.filter((p) => !prevSet.has(p)),
-    fixed: [...prevSet].filter((p) => !nowSet.has(p)),
-  };
+  const regression = computeRegression(failingPaths, readPrev());
   return {
     generatedAt: new Date().toISOString(),
     route: path,
