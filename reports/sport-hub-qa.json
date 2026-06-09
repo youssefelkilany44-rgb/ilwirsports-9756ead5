@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-06-09T22:15:48.617Z",
+  "generatedAt": "2026-06-09T22:19:47.832Z",
   "thresholds": {
     "wordCount": 800,
     "faqs": 5,
@@ -7,7 +7,11 @@
   },
   "totals": {
     "hubs": 38,
-    "failing": 0
+    "failing": 0,
+    "passing": 38,
+    "avgWordCount": 878,
+    "avgFaqs": 7.5,
+    "avgLinks": 14.9
   },
   "rows": [
     {
