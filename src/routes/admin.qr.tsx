@@ -236,8 +236,14 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
   if (!ctx) throw new Error("no-2d-context");
   const m = px / total;
 
-  // Background plate
+  // Pearl-white luxury plate (subtle ivory radial → opts.bg edges)
   ctx.fillStyle = opts.bg;
+  ctx.fillRect(0, 0, px, px);
+  const plate = ctx.createRadialGradient(px / 2, px / 2, px * 0.1, px / 2, px / 2, px * 0.75);
+  plate.addColorStop(0, "#ffffff");
+  plate.addColorStop(0.6, "#fbf8f1");
+  plate.addColorStop(1, opts.bg);
+  ctx.fillStyle = plate;
   ctx.fillRect(0, 0, px, px);
 
   // Subtle shield watermark (5% opacity) on inner plate
@@ -250,8 +256,25 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
   ctx.fill(new Path2D(SHIELD_PATH));
   ctx.restore();
 
-  // Rounded chiclet data modules (skip finder zones)
-  ctx.fillStyle = opts.fg;
+  // Soft gold concentration glows around the 3 finder corners (camera focus pull, kept inside the quiet zone)
+  const eyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  ctx.save();
+  for (const [ex, ey] of eyes) {
+    const gx = (ex + 3.5) * m;
+    const gy = (ey + 3.5) * m;
+    const halo = ctx.createRadialGradient(gx, gy, m * 1.5, gx, gy, m * 6.5);
+    halo.addColorStop(0, "rgba(212,175,55,0.18)");
+    halo.addColorStop(1, "rgba(212,175,55,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(gx - m * 6.5, gy - m * 6.5, m * 13, m * 13);
+  }
+  ctx.restore();
+
+  // Rounded chiclet data modules (skip finder zones) with metallic micro-highlight
   const pad = m * 0.06;
   const sz = m * 0.88;
   const radius = m * 0.32;
@@ -261,17 +284,23 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
       if (isFinderModule(x, y, n)) continue;
       const x0 = (margin + x) * m + pad;
       const y0 = (margin + y) * m + pad;
+      ctx.fillStyle = opts.fg;
       roundRectPath(ctx, x0, y0, sz, sz, radius);
       ctx.fill();
+      // Top-left bevel highlight (extremely subtle) — preserves contrast/scan
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      const hl = ctx.createLinearGradient(x0, y0, x0 + sz, y0 + sz);
+      hl.addColorStop(0, "#ffffff");
+      hl.addColorStop(0.35, "rgba(255,255,255,0)");
+      ctx.fillStyle = hl;
+      roundRectPath(ctx, x0, y0, sz, sz, radius);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
   // Premium finder eyes
-  const eyes: [number, number][] = [
-    [margin, margin],
-    [margin + n - 7, margin],
-    [margin, margin + n - 7],
-  ];
   for (const [ex, ey] of eyes) drawPremiumFinderEye(ctx, ex * m, ey * m, m, opts.bg);
 
   if (opts.crest) drawCrestOverlay(canvas);
@@ -303,6 +332,15 @@ async function renderPremiumQrSvg(opts: RenderOpts): Promise<string> {
       `</defs>`,
   );
   parts.push(`<rect width="${total}" height="${total}" fill="${opts.bg}"/>`);
+  // Pearl plate radial
+  parts.push(
+    `<defs><radialGradient id="ilwirPlate" cx="0.5" cy="0.5" r="0.75">` +
+      `<stop offset="0" stop-color="#ffffff"/>` +
+      `<stop offset="0.6" stop-color="#fbf8f1"/>` +
+      `<stop offset="1" stop-color="${opts.bg}"/>` +
+      `</radialGradient></defs>`,
+  );
+  parts.push(`<rect width="${total}" height="${total}" fill="url(#ilwirPlate)"/>`);
   // Watermark
   const wm = total * 0.55;
   parts.push(
@@ -310,6 +348,17 @@ async function renderPremiumQrSvg(opts: RenderOpts): Promise<string> {
       wm / 100
     } ${(wm * 1.1) / 110})"><path d="${SHIELD_PATH}" fill="${INK_EMERALD_DEEP}"/></g>`,
   );
+  // Gold concentration halos around finder corners
+  const haloEyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  for (const [ex, ey] of haloEyes) {
+    parts.push(
+      `<circle cx="${ex + 3.5}" cy="${ey + 3.5}" r="6" fill="${INK_GOLD}" opacity="0.12"/>`,
+    );
+  }
   // Data modules
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
@@ -605,6 +654,45 @@ ${tiles
 
           <div className="relative">
             <div className="text-center">
+              {/* ILWIR Crescent Crown — signature floating emblem */}
+              <svg
+                aria-hidden
+                data-testid="qr-crescent-crown"
+                viewBox="0 0 80 36"
+                className="mx-auto mb-2 h-8 w-20"
+              >
+                <defs>
+                  <linearGradient id="ilwirCc" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0" stopColor="#fff2b8" />
+                    <stop offset="0.55" stopColor="#d4af37" />
+                    <stop offset="1" stopColor="#8b6f2a" />
+                  </linearGradient>
+                  <radialGradient id="ilwirCcGlow" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stopColor="#00D084" stopOpacity="0.55" />
+                    <stop offset="1" stopColor="#00D084" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
+                <ellipse cx="40" cy="22" rx="28" ry="8" fill="url(#ilwirCcGlow)" />
+                {/* Crescent */}
+                <path
+                  d="M28 18 a12 12 0 1 0 0 0.01 M34 18 a8 8 0 1 1 0 0.01"
+                  fill="url(#ilwirCc)"
+                  fillRule="evenodd"
+                  stroke="#8b6f2a"
+                  strokeWidth="0.6"
+                />
+                {/* Crown peaks */}
+                <path
+                  d="M44 16 L48 6 L54 14 L60 4 L66 14 L70 6 L72 16 Z"
+                  fill="url(#ilwirCc)"
+                  stroke="#8b6f2a"
+                  strokeWidth="0.6"
+                />
+                <circle cx="48" cy="6" r="1.4" fill="#fff2b8" />
+                <circle cx="60" cy="4" r="1.6" fill="#fff2b8" />
+                <circle cx="70" cy="6" r="1.4" fill="#fff2b8" />
+              </svg>
+
               {/* KING crown */}
               {mode === "king" && (
                 <svg
