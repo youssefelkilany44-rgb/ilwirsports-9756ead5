@@ -28,10 +28,10 @@ const { values: a } = parseArgs({
   },
 });
 
-const repo = a.repo ?? env.GITHUB_REPOSITORY;
+const repo = a.repo ?? env.GITHUB_REPOSITORY ?? env.GITHUB_REPO;
 const token = env.GITHUB_TOKEN;
 if (!repo || !token) {
-  console.error("Need --repo owner/name and GITHUB_TOKEN env var");
+  console.error("Need --repo owner/name (or GITHUB_REPOSITORY / GITHUB_REPO) and GITHUB_TOKEN env var");
   exit(2);
 }
 const api = `https://api.github.com/repos/${repo}`;

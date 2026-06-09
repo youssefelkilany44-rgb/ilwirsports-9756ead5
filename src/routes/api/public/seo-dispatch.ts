@@ -1,27 +1,24 @@
 /**
  * POST /api/public/seo-dispatch
+ *   Triggers the SEO Tests workflow via GitHub `workflow_dispatch`.
  *
- * Server-side trigger for the SEO Tests workflow via GitHub's
- * `workflow_dispatch` API. Keeps the `GITHUB_TOKEN` out of the browser.
+ * GET  /api/public/seo-dispatch
+ *   Returns a diagnostics JSON used by the admin "SEO Dispatch" page —
+ *   tells you which env vars are wired, whether the repo + workflow are
+ *   reachable, and whether `workflow_dispatch` is declared on the ref.
  *
- * Request:
- *   { ref?: string, workflow?: string, inputs?: Record<string, string> }
- *
- * Behaviour:
- *  1. Validates inputs against the workflow's declared `inputs` schema.
- *  2. Preflights the workflow file at the target ref and confirms
- *     `on.workflow_dispatch` is declared (avoids the opaque 404).
- *  3. Dispatches with exponential backoff retry on transient 5xx / 429,
- *     re-using the same ref/workflow/inputs every attempt.
- *  4. Resolves the newly-created run and returns its `html_url`.
- *
- * Auth: requires `x-seo-dispatch-key` header to match `SEO_DISPATCH_KEY`
- * env. Both `GITHUB_TOKEN` and `GITHUB_REPOSITORY` (owner/name) env vars
- * must be set on the server.
+ * Env (compat): `GITHUB_REPO` is accepted as a synonym for the canonical
+ * `GITHUB_REPOSITORY`. `SEO_DISPATCH_KEY` is a custom shared secret (≥16
+ * chars). All three are read inside the handler so they bind at call time.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+import {
+  resolveRepo,
+  validateDispatchKey,
+  withRetry,
+} from "@/lib/seo-dispatch";
 
 const Body = z.object({
   ref: z.string().min(1).default("main"),
@@ -41,37 +38,98 @@ function diag(res: Response, extra: Record<string, unknown> = {}) {
   };
 }
 
-async function withRetry<T>(
-  fn: () => Promise<{ res: Response; value?: T }>,
-  { attempts = 4, baseMs = 500 } = {},
-): Promise<{ res: Response; value?: T; attempt: number }> {
-  let last!: { res: Response; value?: T };
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    last = await fn();
-    const s = last.res.status;
-    const transient = s === 429 || (s >= 500 && s <= 599);
-    if (!transient) return { ...last, attempt };
-    if (attempt < attempts) {
-      await new Promise((r) => setTimeout(r, baseMs * 2 ** (attempt - 1)));
-    }
-  }
-  return { ...last, attempt: attempts };
+function readDispatchCfg(doc: any) {
+  const on = doc?.on;
+  if (on && typeof on === "object" && "workflow_dispatch" in on) return on.workflow_dispatch ?? {};
+  if (on === "workflow_dispatch") return {};
+  if (Array.isArray(on) && on.includes("workflow_dispatch")) return {};
+  return null;
 }
 
 export const Route = createFileRoute("/api/public/seo-dispatch")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
-        const key = process.env.SEO_DISPATCH_KEY;
+      // ---------------- GET (diagnostics) ----------------
+      GET: async ({ request }) => {
+        const repo = resolveRepo();
         const token = process.env.GITHUB_TOKEN;
-        const repo = process.env.GITHUB_REPOSITORY;
-        if (!key || !token || !repo) {
+        const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
+        const ref = new URL(request.url).searchParams.get("ref") || "main";
+        const workflow = new URL(request.url).searchParams.get("workflow") || "seo.yml";
+
+        const env = {
+          githubToken: !!token,
+          githubRepository: !!repo,
+          repoSource: process.env.GITHUB_REPOSITORY
+            ? "GITHUB_REPOSITORY"
+            : process.env.GITHUB_REPO
+            ? "GITHUB_REPO"
+            : null,
+          seoDispatchKey: keyCheck.ok,
+          seoDispatchKeyReason: keyCheck.ok ? null : keyCheck.reason,
+        };
+
+        if (!repo || !token) {
+          return Response.json({ ok: false, env, error: "missing GITHUB_TOKEN or repo env" }, { status: 200 });
+        }
+
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "User-Agent": "ilwir-seo-dispatcher",
+        };
+        const fileRes = await fetch(
+          `${GH}/repos/${repo}/contents/.github/workflows/${workflow}?ref=${encodeURIComponent(ref)}`,
+          { headers },
+        );
+        const ghDiag = diag(fileRes);
+        let workflowOk = false;
+        let dispatchOk = false;
+        let allowedInputs: string[] = [];
+        if (fileRes.ok) {
+          workflowOk = true;
+          const f = await fileRes.json();
+          const doc = parseYaml(atob(f.content));
+          const cfg = readDispatchCfg(doc);
+          if (cfg !== null) {
+            dispatchOk = true;
+            allowedInputs = Object.keys(cfg?.inputs ?? {});
+          }
+        }
+        return Response.json({
+          ok: env.githubToken && env.githubRepository && env.seoDispatchKey && workflowOk && dispatchOk,
+          env,
+          repo,
+          ref,
+          workflow,
+          workflowOk,
+          dispatchOk,
+          allowedInputs,
+          github: ghDiag,
+        });
+      },
+
+      // ---------------- POST (dispatch) ----------------
+      POST: async ({ request }) => {
+        const repo = resolveRepo();
+        const token = process.env.GITHUB_TOKEN;
+        const keyCheck = validateDispatchKey(process.env.SEO_DISPATCH_KEY);
+        if (!token || !repo || !keyCheck.ok) {
           return Response.json(
-            { ok: false, error: "server not configured (need GITHUB_TOKEN, GITHUB_REPOSITORY, SEO_DISPATCH_KEY)" },
+            {
+              ok: false,
+              error: "server not configured",
+              missing: {
+                GITHUB_TOKEN: !token,
+                GITHUB_REPOSITORY_or_GITHUB_REPO: !repo,
+                SEO_DISPATCH_KEY: !keyCheck.ok ? keyCheck.reason : false,
+              },
+            },
             { status: 500 },
           );
         }
-        if (request.headers.get("x-seo-dispatch-key") !== key) {
+        if (request.headers.get("x-seo-dispatch-key") !== process.env.SEO_DISPATCH_KEY) {
           return new Response("Unauthorized", { status: 401 });
         }
         const parsed = Body.safeParse(await request.json().catch(() => ({})));
@@ -96,20 +154,18 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         );
         if (!pre.ok) {
           return Response.json(
-            { ok: false, stage: "preflight", error: `cannot read workflow file`, diagnostic: { repo, workflow, ref, ...diag(pre, { body: await pre.text() }) } },
+            {
+              ok: false,
+              stage: "preflight",
+              error: `cannot read workflow file`,
+              diagnostic: { repo, workflow, ref, ...diag(pre, { body: await pre.text() }) },
+            },
             { status: 502 },
           );
         }
         const file = await pre.json();
-        const yaml = atob(file.content);
-        const doc: any = parseYaml(yaml);
-        const on = doc?.on;
-        const dispatchCfg =
-          on && typeof on === "object" && "workflow_dispatch" in on
-            ? on.workflow_dispatch
-            : on === "workflow_dispatch" || (Array.isArray(on) && on.includes("workflow_dispatch"))
-            ? {}
-            : null;
+        const doc: any = parseYaml(atob(file.content));
+        const dispatchCfg = readDispatchCfg(doc);
         if (dispatchCfg === null) {
           return Response.json(
             { ok: false, stage: "preflight", error: "workflow has no workflow_dispatch trigger", diagnostic: { repo, workflow, ref } },
@@ -128,7 +184,7 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
           );
         }
 
-        // 2. Dispatch with retry, identical body each attempt.
+        // 2. Dispatch with 4-attempt 500ms→4s backoff on 429/5xx.
         const dispatched = await withRetry(async () => {
           const res = await fetch(`${GH}/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
             method: "POST",
@@ -162,8 +218,12 @@ export const Route = createFileRoute("/api/public/seo-dispatch")({
         return Response.json({
           ok: true,
           attempts: dispatched.attempt,
+          repo,
+          workflow,
+          ref,
           runUrl: run?.html_url ?? null,
           runId: run?.id ?? null,
+          runName: run?.name ?? workflow,
           status: run?.status ?? "queued",
         });
       },
