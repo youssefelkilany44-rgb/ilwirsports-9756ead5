@@ -50,6 +50,7 @@ function ArticleEditor() {
     score: number;
     verdict: "ok" | "warn" | "block";
     checks: { key: string; label: string; category: string; weight: number; ok: boolean; detail: string; fixHint?: string }[];
+    chain?: { key: string; label: string; ok: boolean }[];
     ok: string[];
     issues: { field: string; label: string; reason: string }[];
     valid: boolean;
