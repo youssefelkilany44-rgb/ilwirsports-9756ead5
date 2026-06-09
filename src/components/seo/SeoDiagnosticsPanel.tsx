@@ -74,7 +74,34 @@ function scanLive(): LiveReport {
   return { hasInternalLinkGraph, types: Array.from(new Set(types)), sportsEvent };
 }
 
+const PREV_KEY = "ilwir:seo-diagnostics:prev";
+
+type PrevSnapshot = { failingPaths: string[]; generatedAt: string };
+
+function readPrev(): PrevSnapshot | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(PREV_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePrev(snap: PrevSnapshot) {
+  try { window.localStorage.setItem(PREV_KEY, JSON.stringify(snap)); } catch {}
+}
+
 function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
+  const failingPaths = (coverage?.results ?? []).filter((r) => !r.ok).map((r) => r.path);
+  const prev = readPrev();
+  const prevSet = new Set(prev?.failingPaths ?? []);
+  const nowSet = new Set(failingPaths);
+  const regression = {
+    comparedTo: prev?.generatedAt ?? null,
+    newFailures: failingPaths.filter((p) => !prevSet.has(p)),
+    fixed: [...prevSet].filter((p) => !nowSet.has(p)),
+  };
   return {
     generatedAt: new Date().toISOString(),
     route: path,
@@ -91,6 +118,7 @@ function buildReport(live: LiveReport, coverage: Coverage | null, path: string) 
           results: coverage.results,
         }
       : null,
+    regression,
   };
 }
 
@@ -119,7 +147,12 @@ function toHtml(report: ReturnType<typeof buildReport>) {
 <h2>Live page</h2>
 <pre>${esc(JSON.stringify(report.live, null, 2))}</pre>
 <h2>Coverage scan (${report.coverage?.passing ?? 0}/${report.coverage?.count ?? 0} passing)</h2>
-<table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>`;
+<table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Regression diff${report.regression.comparedTo ? ` (vs ${esc(report.regression.comparedTo)})` : " (no prior snapshot)"}</h2>
+<p><b>New failures (${report.regression.newFailures.length}):</b></p>
+<ul>${report.regression.newFailures.map((p) => `<li><code>${esc(p)}</code></li>`).join("") || "<li><em>none</em></li>"}</ul>
+<p><b>Newly fixed (${report.regression.fixed.length}):</b></p>
+<ul>${report.regression.fixed.map((p) => `<li><code>${esc(p)}</code></li>`).join("") || "<li><em>none</em></li>"}</ul>`;
 }
 
 export function SeoDiagnosticsPanel() {
@@ -143,13 +176,41 @@ export function SeoDiagnosticsPanel() {
     return () => window.clearTimeout(id);
   }, [enabled]);
 
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [coverageAttempt, setCoverageAttempt] = useState(0);
+
+  // Curated allowlist for on-demand checks. The API also accepts ?only=…
+  const ALLOW = ["/sports-malaysia", "/blog", "/tournament/*", "/u/*"];
+
   async function loadCoverage() {
     setCoverageBusy(true);
-    try {
-      const r = await fetch(`/api/public/seo-coverage?b=${Date.now()}`);
-      if (r.ok) setCoverage(await r.json());
-    } finally {
-      setCoverageBusy(false);
+    setCoverageError(null);
+    const only = encodeURIComponent(ALLOW.join(","));
+    const MAX_ATTEMPTS = 4;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      setCoverageAttempt(attempt);
+      try {
+        const r = await fetch(`/api/public/seo-coverage?only=${only}&b=${Date.now()}`);
+        if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data: Coverage = await r.json();
+        setCoverage(data);
+        writePrev({
+          generatedAt: new Date().toISOString(),
+          failingPaths: data.results.filter((x) => !x.ok).map((x) => x.path),
+        });
+        setCoverageBusy(false);
+        setCoverageAttempt(0);
+        return;
+      } catch (e: any) {
+        if (attempt === MAX_ATTEMPTS) {
+          setCoverageError(e?.message ?? "scan failed");
+          setCoverageBusy(false);
+          setCoverageAttempt(0);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 600 * attempt));
+      }
     }
   }
 
@@ -230,9 +291,17 @@ export function SeoDiagnosticsPanel() {
           disabled={coverageBusy}
           className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
         >
-          {coverageBusy ? "scanning…" : coverage ? "re-scan" : "scan"}
+          {coverageBusy
+            ? `scanning… (${coverageAttempt}/4)`
+            : coverage ? "re-scan" : "scan"}
         </button>
       </div>
+      {coverageError && (
+        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click re-scan</div>
+      )}
+      {coverageBusy && (
+        <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
+      )}
 
       {coverage && (
         <div className="mt-2">

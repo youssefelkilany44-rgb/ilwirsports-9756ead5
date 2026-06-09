@@ -129,13 +129,25 @@ async function checkOne(entry: { kind: Kind; path: string }) {
 export const Route = createFileRoute("/api/public/seo-coverage")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        // ?only=/blog,/sports-malaysia,/tournament/*,/u/*
+        const onlyParam = url.searchParams.get("only");
+        const allow = onlyParam
+          ? onlyParam.split(",").map((s) => s.trim()).filter(Boolean)
+          : null;
+        const matches = (path: string) =>
+          !allow ||
+          allow.some((p) =>
+            p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p,
+          );
+
         const dynamic = await discoverDynamic();
-        const all = [...STATIC_ROUTES, ...dynamic];
+        const all = [...STATIC_ROUTES, ...dynamic].filter((r) => matches(r.path));
         const results = await Promise.all(all.map(checkOne));
         const passing = results.filter((r) => r.ok).length;
         return Response.json(
-          { ok: passing === results.length, count: results.length, passing, results },
+          { ok: passing === results.length, count: results.length, passing, results, allow },
           {
             headers: {
               "Cache-Control": "public, max-age=120",
