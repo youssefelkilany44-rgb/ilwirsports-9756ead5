@@ -118,51 +118,242 @@ const JERSEY_URL = QR_VARIANTS[0].url;
 const SHIELD_PATH =
   "M50 4 L94 18 V58 C94 84 74 100 50 106 C26 100 6 84 6 58 V18 Z";
 
-/** Overlay a centered shield crest on a freshly-rendered canvas. EC=H tolerates ~30% damage; we keep the patch ~18% of canvas. */
+// ILWIR brand inks
+const INK_GOLD = "#D4AF37";
+const INK_GOLD_HI = "#F4D03F";
+const INK_GOLD_LO = "#8b6f2a";
+const INK_EMERALD = "#00D084";
+const INK_EMERALD_DEEP = "#007A52";
+
+type RenderOpts = {
+  text: string;
+  ec: EcLevel;
+  sizePx: number;
+  fg: string;
+  bg: string;
+  crest: boolean;
+  marginModules?: number;
+};
+
+function isFinderModule(x: number, y: number, n: number) {
+  return (
+    (x < 7 && y < 7) ||
+    (x >= n - 7 && y < 7) ||
+    (x < 7 && y >= n - 7)
+  );
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawPremiumFinderEye(
+  ctx: CanvasRenderingContext2D,
+  ox: number,
+  oy: number,
+  m: number,
+  bg: string,
+) {
+  const outer = m * 7;
+  // Gold gradient outer frame
+  const g = ctx.createLinearGradient(ox, oy, ox + outer, oy + outer);
+  g.addColorStop(0, INK_GOLD_HI);
+  g.addColorStop(0.5, INK_GOLD_LO);
+  g.addColorStop(1, INK_GOLD);
+  ctx.fillStyle = g;
+  roundRectPath(ctx, ox, oy, outer, outer, m * 1.6);
+  ctx.fill();
+  // Hollow ring (paint bg in middle 5x5)
+  ctx.fillStyle = bg;
+  roundRectPath(ctx, ox + m, oy + m, m * 5, m * 5, m * 1.2);
+  ctx.fill();
+  // Emerald inner 3x3 with radial highlight
+  const cx = ox + outer / 2;
+  const cy = oy + outer / 2;
+  const eg = ctx.createRadialGradient(cx - m * 0.4, cy - m * 0.4, m * 0.2, cx, cy, m * 2.2);
+  eg.addColorStop(0, INK_EMERALD);
+  eg.addColorStop(1, INK_EMERALD_DEEP);
+  ctx.fillStyle = eg;
+  roundRectPath(ctx, ox + m * 2, oy + m * 2, m * 3, m * 3, m * 0.9);
+  ctx.fill();
+}
+
+/** Centered shield crest — white backing plate, gold-stroked shield so center stays white (scan-safe under EC-H). */
 function drawCrestOverlay(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const w = canvas.width;
   const patch = Math.round(w * 0.18);
   const x = (w - patch) / 2;
-  const y = (w - patch) / 2;
-  // White backing plate with rounded corners
-  const r = Math.round(patch * 0.18);
+  const r = Math.round(patch * 0.22);
+  // White plate
   ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + patch, y, x + patch, y + patch, r);
-  ctx.arcTo(x + patch, y + patch, x, y + patch, r);
-  ctx.arcTo(x, y + patch, x, y, r);
-  ctx.arcTo(x, y, x + patch, y, r);
-  ctx.closePath();
+  roundRectPath(ctx, x, x, patch, patch, r);
   ctx.fill();
-  // Shield silhouette
-  const inner = Math.round(patch * 0.72);
+  // Gold trim
+  ctx.lineWidth = Math.max(1, patch * 0.04);
+  ctx.strokeStyle = INK_GOLD;
+  roundRectPath(ctx, x, x, patch, patch, r);
+  ctx.stroke();
+  // Shield stroke (no fill → center pixel stays white)
+  const inner = Math.round(patch * 0.7);
   const sx = (w - inner) / 2;
   const sy = (w - inner * 1.1) / 2;
-  const path = new Path2D(SHIELD_PATH);
   ctx.save();
   ctx.translate(sx, sy);
   ctx.scale(inner / 100, (inner * 1.1) / 110);
-  ctx.fillStyle = "#0b3b2e";
-  ctx.fill(path);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK_GOLD;
+  ctx.stroke(new Path2D(SHIELD_PATH));
   ctx.restore();
 }
 
-function injectCrestIntoSvg(svg: string, sizePx: number): string {
-  const patch = Math.round(sizePx * 0.18);
-  const x = (sizePx - patch) / 2;
-  const inner = Math.round(patch * 0.72);
-  const sx = (sizePx - inner) / 2;
-  const sy = (sizePx - inner * 1.1) / 2;
-  const overlay =
-    `<rect x="${x}" y="${x}" width="${patch}" height="${patch}" rx="${Math.round(
-      patch * 0.18,
-    )}" fill="#ffffff"/>` +
-    `<g transform="translate(${sx} ${sy}) scale(${inner / 100} ${(inner * 1.1) / 110})">` +
-    `<path d="${SHIELD_PATH}" fill="#0b3b2e"/></g>`;
-  return svg.replace(/<\/svg>/i, `${overlay}</svg>`);
+async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts) {
+  const QRCode = await import("qrcode");
+  const qr = (QRCode as any).create(opts.text, { errorCorrectionLevel: opts.ec });
+  const matrix = qr.modules as { data: Uint8Array; size: number };
+  const n = matrix.size;
+  const margin = opts.marginModules ?? 4;
+  const total = n + margin * 2;
+  const px = opts.sizePx;
+  canvas.width = px;
+  canvas.height = px;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no-2d-context");
+  const m = px / total;
+
+  // Background plate
+  ctx.fillStyle = opts.bg;
+  ctx.fillRect(0, 0, px, px);
+
+  // Subtle shield watermark (5% opacity) on inner plate
+  ctx.save();
+  ctx.globalAlpha = 0.05;
+  const wm = px * 0.55;
+  ctx.translate((px - wm) / 2, (px - wm * 1.1) / 2);
+  ctx.scale(wm / 100, (wm * 1.1) / 110);
+  ctx.fillStyle = INK_EMERALD_DEEP;
+  ctx.fill(new Path2D(SHIELD_PATH));
+  ctx.restore();
+
+  // Rounded chiclet data modules (skip finder zones)
+  ctx.fillStyle = opts.fg;
+  const pad = m * 0.06;
+  const sz = m * 0.88;
+  const radius = m * 0.32;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!matrix.data[y * n + x]) continue;
+      if (isFinderModule(x, y, n)) continue;
+      const x0 = (margin + x) * m + pad;
+      const y0 = (margin + y) * m + pad;
+      roundRectPath(ctx, x0, y0, sz, sz, radius);
+      ctx.fill();
+    }
+  }
+
+  // Premium finder eyes
+  const eyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  for (const [ex, ey] of eyes) drawPremiumFinderEye(ctx, ex * m, ey * m, m, opts.bg);
+
+  if (opts.crest) drawCrestOverlay(canvas);
+}
+
+async function renderPremiumQrSvg(opts: RenderOpts): Promise<string> {
+  const QRCode = await import("qrcode");
+  const qr = (QRCode as any).create(opts.text, { errorCorrectionLevel: opts.ec });
+  const matrix = qr.modules as { data: Uint8Array; size: number };
+  const n = matrix.size;
+  const margin = opts.marginModules ?? 4;
+  const total = n + margin * 2;
+  const W = opts.sizePx;
+  const parts: string[] = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${total} ${total}" shape-rendering="geometricPrecision">`,
+  );
+  parts.push(
+    `<defs>` +
+      `<linearGradient id="ilwirGold" x1="0" x2="1" y1="0" y2="1">` +
+      `<stop offset="0" stop-color="${INK_GOLD_HI}"/>` +
+      `<stop offset="0.5" stop-color="${INK_GOLD_LO}"/>` +
+      `<stop offset="1" stop-color="${INK_GOLD}"/>` +
+      `</linearGradient>` +
+      `<radialGradient id="ilwirEmerald" cx="0.4" cy="0.4" r="0.7">` +
+      `<stop offset="0" stop-color="${INK_EMERALD}"/>` +
+      `<stop offset="1" stop-color="${INK_EMERALD_DEEP}"/>` +
+      `</radialGradient>` +
+      `</defs>`,
+  );
+  parts.push(`<rect width="${total}" height="${total}" fill="${opts.bg}"/>`);
+  // Watermark
+  const wm = total * 0.55;
+  parts.push(
+    `<g opacity="0.05" transform="translate(${(total - wm) / 2} ${(total - wm * 1.1) / 2}) scale(${
+      wm / 100
+    } ${(wm * 1.1) / 110})"><path d="${SHIELD_PATH}" fill="${INK_EMERALD_DEEP}"/></g>`,
+  );
+  // Data modules
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (!matrix.data[y * n + x]) continue;
+      if (isFinderModule(x, y, n)) continue;
+      parts.push(
+        `<rect x="${margin + x + 0.06}" y="${margin + y + 0.06}" width="0.88" height="0.88" rx="0.32" fill="${opts.fg}"/>`,
+      );
+    }
+  }
+  // Finder eyes: gold rounded frame (outer 7 - inner 5 ring) + emerald 3x3 center
+  const eyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  for (const [ex, ey] of eyes) {
+    parts.push(
+      `<path fill-rule="evenodd" fill="url(#ilwirGold)" d="` +
+        `M${ex + 1.6} ${ey} h${3.8} a1.6 1.6 0 0 1 1.6 1.6 v${3.8} a1.6 1.6 0 0 1 -1.6 1.6 h${-3.8} a1.6 1.6 0 0 1 -1.6 -1.6 v${-3.8} a1.6 1.6 0 0 1 1.6 -1.6 z ` +
+        `M${ex + 2.2} ${ey + 1} h${2.6} a1.2 1.2 0 0 1 1.2 1.2 v${2.6} a1.2 1.2 0 0 1 -1.2 1.2 h${-2.6} a1.2 1.2 0 0 1 -1.2 -1.2 v${-2.6} a1.2 1.2 0 0 1 1.2 -1.2 z` +
+        `"/>`,
+    );
+    parts.push(
+      `<rect x="${ex + 2}" y="${ey + 2}" width="3" height="3" rx="0.9" fill="url(#ilwirEmerald)"/>`,
+    );
+  }
+  if (opts.crest) {
+    const patch = total * 0.18;
+    const p = (total - patch) / 2;
+    const inner = patch * 0.7;
+    const sx = (total - inner) / 2;
+    const sy = (total - inner * 1.1) / 2;
+    const r = patch * 0.22;
+    parts.push(
+      `<rect x="${p}" y="${p}" width="${patch}" height="${patch}" rx="${r}" fill="#ffffff" stroke="${INK_GOLD}" stroke-width="${patch * 0.04}"/>`,
+    );
+    parts.push(
+      `<g transform="translate(${sx} ${sy}) scale(${inner / 100} ${(inner * 1.1) / 110})">` +
+        `<path d="${SHIELD_PATH}" fill="none" stroke="${INK_GOLD}" stroke-width="3"/></g>`,
+    );
+  }
+  parts.push(`</svg>`);
+  return parts.join("");
 }
 
 function JerseyQrSection() {
@@ -181,46 +372,35 @@ function JerseyQrSection() {
   useEffect(() => {
     let cancelled = false;
     setQrError(null);
-    import("qrcode")
-      .then((QRCode) => {
-        if (cancelled || !canvasRef.current) return;
-        return QRCode.toCanvas(canvasRef.current, variant.url, {
-          errorCorrectionLevel: ecLevel,
-          width: 220,
-          margin: 2,
-          color: { dark: fgColor, light: bgColor },
-        }).then(() => {
-          if (cancelled || !canvasRef.current) return;
-          if (crest) drawCrestOverlay(canvasRef.current);
-        });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setQrError("Failed to render QR preview. Check colors are valid hex.");
-        // eslint-disable-next-line no-console
-        console.warn("[jersey-qr] preview render failed", err);
-      });
+    if (!canvasRef.current) return;
+    renderPremiumQrCanvas(canvasRef.current, {
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: 220,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    }).catch((err) => {
+      if (cancelled) return;
+      setQrError("Failed to render QR preview. Check colors are valid hex.");
+      // eslint-disable-next-line no-console
+      console.warn("[jersey-qr] preview render failed", err);
+    });
     return () => {
       cancelled = true;
     };
   }, [ecLevel, fgColor, bgColor, variant.url, crest]);
 
-  const renderToCanvas = async (target: HTMLCanvasElement, px: number) => {
-    const QRCode = await import("qrcode");
-    target.width = px;
-    target.height = px;
-    await QRCode.toCanvas(target, variant.url, {
-      errorCorrectionLevel: ecLevel,
-      width: px,
-      margin: 2,
-      color: { dark: fgColor, light: bgColor },
-    });
-    if (crest) drawCrestOverlay(target);
-  };
-
   const downloadPng = () => {
     const off = document.createElement("canvas");
-    renderToCanvas(off, size)
+    renderPremiumQrCanvas(off, {
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: size,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    })
       .then(() => {
         off.toBlob((blob) => {
           if (!blob) {
@@ -245,24 +425,16 @@ function JerseyQrSection() {
   };
 
   const downloadSvg = () => {
-    import("qrcode")
-      .then((QRCode) =>
-        QRCode.toString(variant.url, {
-          errorCorrectionLevel: ecLevel,
-          type: "svg",
-          margin: 2,
-          color: { dark: fgColor, light: bgColor },
-        }),
-      )
-      .then((svgStr) => {
-        let sized = svgStr.replace(/<svg\b([^>]*)>/, (_m, attrs) => {
-          const stripped = String(attrs)
-            .replace(/\swidth="[^"]*"/i, "")
-            .replace(/\sheight="[^"]*"/i, "");
-          return `<svg${stripped} width="${size}" height="${size}">`;
-        });
-        if (crest) sized = injectCrestIntoSvg(sized, size);
-        const blob = new Blob([sized], { type: "image/svg+xml" });
+    renderPremiumQrSvg({
+      text: variant.url,
+      ec: ecLevel,
+      sizePx: size,
+      fg: fgColor,
+      bg: bgColor,
+      crest,
+    })
+      .then((svg) => {
+        const blob = new Blob([svg], { type: "image/svg+xml" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -281,22 +453,21 @@ function JerseyQrSection() {
 
   const downloadPrintSheet = async () => {
     try {
-      const QRCode = await import("qrcode");
       const tiles = await Promise.all(
         QR_VARIANTS.map(async (v) => {
-          const svg = await QRCode.toString(v.url, {
-            errorCorrectionLevel: "H",
-            type: "svg",
-            margin: 2,
-            color: { dark: "#000000", light: "#FFFFFF" },
+          const svg = await renderPremiumQrSvg({
+            text: v.url,
+            ec: "H",
+            sizePx: 512,
+            fg: "#000000",
+            bg: "#FFFFFF",
+            crest,
           });
-          const sized = svg.replace(/<svg\b([^>]*)>/, (_m, attrs) => {
-            const stripped = String(attrs)
-              .replace(/\swidth="[^"]*"/i, "")
-              .replace(/\sheight="[^"]*"/i, "");
-            return `<svg${stripped} width="100%" height="100%">`;
-          });
-          return { v, svg: crest ? injectCrestIntoSvg(sized, 512) : sized };
+          const fluid = svg.replace(
+            /<svg\b([^>]*)\swidth="\d+"\s+height="\d+"/i,
+            (_m, attrs) => `<svg${attrs} width="100%" height="100%"`,
+          );
+          return { v, svg: fluid };
         }),
       );
       const html = `<!doctype html><html><head><meta charset="utf-8"/><title>ILWIR QR Print Sheet</title>
