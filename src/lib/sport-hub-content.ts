@@ -188,6 +188,18 @@ export function buildSportCityHubContent(d: SportCityHubPayload): SportHubConten
       heading: `Bring`,
       body: `For ${sportLower} in ${city}: ${m.gear} Indoor venues in ${city} usually enforce non-marking soles, so check the session description and the venue rules before you pack your bag. Most hosts will mention what they're providing — balls, bibs, scoreboards — so you only need to bring yourself and your kit.`,
     },
+    {
+      heading: `When ${city} ${sportLower} sessions usually run`,
+      body: `Most ${sportLower} hosts in ${city} schedule sessions around weekday evenings and weekend mornings — the windows when venues, traffic and player availability line up. Friday nights and Sunday mornings tend to fill fastest, so save the session and turn on notifications if you spot a slot you want. The ILWIR discovery feed in ${city} also surfaces last-minute openings: hosts top up their rosters in the final 24 hours when an original player drops, which is one of the easiest ways to get on a court the same day.`,
+    },
+    {
+      heading: `Hosting ${sportLower} in ${city}`,
+      body: `If you've been organising ${sportLower} in ${city} over WhatsApp, ILWIR removes the parts you hate: chasing payments, tracking who's in, finding a replacement when someone drops, and keeping a record of who actually turned up. Publish a session in two minutes, set capacity and fee, and the app handles RSVPs, money, reminders and the post-game ratings. You'll show up in this hub, the city discover feed and nearby players' notifications the moment you go live. Hosts in ${city} who post consistently build a recognisable name, a recurring player base and a reputation that lets them charge fair rates without justifying every booking.`,
+    },
+    {
+      heading: `Local etiquette and what to expect`,
+      body: `${city} ${sportLower} sessions on ILWIR tend to start on time — hosts list a check-in window and lock the roster a few minutes before kick-off. Arrive 10–15 minutes early to warm up, sort kit and meet the group. Be honest about your skill level when you join; pretending you're more advanced than you are wastes everyone's time, and under-selling cheats you out of the games you'd actually enjoy. After the session, rate your host and any standout players — it's how the ${city} scene self-curates and how new players figure out who to play with next.`,
+    },
   ];
 
   const intro = `${sport} in ${city} on ILWIR — ${sessionN} upcoming session${sessionN === 1 ? "" : "s"} and ${clubN} active club${clubN === 1 ? "" : "s"}. Real venues, verified hosts, players you'll see again.`;
