@@ -347,7 +347,15 @@ function ArticlesList() {
   );
 }
 
-function CreateFirstArticleDiagnostics({ diagnostic }: { diagnostic: AdminNavDiagnostic | null }) {
+function CreateFirstArticleDiagnostics({
+  diagnostic,
+  busy,
+  onRetry,
+}: {
+  diagnostic: CreateDiagnostic | null;
+  busy: boolean;
+  onRetry: () => void;
+}) {
   const failed = diagnostic?.phase === "failed" || diagnostic?.phase === "blocked";
   return (
     <div className="mt-4 rounded-lg border border-border/70 bg-background/40 p-3 text-xs">
