@@ -120,6 +120,7 @@ import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
 import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
+import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
@@ -810,6 +811,11 @@ const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
 const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
   id: '/seo-findings',
   path: '/seo-findings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoDispatchRoute = AdminSeoDispatchRouteImport.update({
+  id: '/seo-dispatch',
+  path: '/seo-dispatch',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSeoAuditRoute = AdminSeoAuditRouteImport.update({
@@ -1584,6 +1590,7 @@ export interface FileRoutesByFullPath {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
+  '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
@@ -1820,6 +1827,7 @@ export interface FileRoutesByTo {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
+  '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
@@ -2060,6 +2068,7 @@ export interface FileRoutesById {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
+  '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
   '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
@@ -2302,6 +2311,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-audit'
+    | '/admin/seo-dispatch'
     | '/admin/seo-findings'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
@@ -2538,6 +2548,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-audit'
+    | '/admin/seo-dispatch'
     | '/admin/seo-findings'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
@@ -2777,6 +2788,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/seo-audit'
+    | '/admin/seo-dispatch'
     | '/admin/seo-findings'
     | '/admin/seo-insights'
     | '/admin/seo-scan'
@@ -3817,6 +3829,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-findings'
       fullPath: '/admin/seo-findings'
       preLoaderRoute: typeof AdminSeoFindingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-dispatch': {
+      id: '/admin/seo-dispatch'
+      path: '/seo-dispatch'
+      fullPath: '/admin/seo-dispatch'
+      preLoaderRoute: typeof AdminSeoDispatchRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/seo-audit': {
@@ -4864,6 +4883,7 @@ interface AdminRouteChildren {
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
+  AdminSeoDispatchRoute: typeof AdminSeoDispatchRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
   AdminSeoInsightsRoute: typeof AdminSeoInsightsRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
@@ -4921,6 +4941,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSeoAuditRoute: AdminSeoAuditRoute,
+  AdminSeoDispatchRoute: AdminSeoDispatchRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
   AdminSeoInsightsRoute: AdminSeoInsightsRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
@@ -5261,13 +5282,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
