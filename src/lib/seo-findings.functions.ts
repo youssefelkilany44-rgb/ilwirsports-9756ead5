@@ -296,3 +296,43 @@ export const triggerCiSeoAudit = createServerFn({ method: "POST" })
     }
     return { dispatched: true, ref, workflow, latest };
   });
+
+export type CiRunStatus = {
+  id: number | null;
+  status: string; // queued | in_progress | completed | unknown
+  conclusion: string | null; // success | failure | cancelled | null
+  html_url: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export const getCiSeoAuditStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<CiRunStatus> => {
+    const { userId } = context as { userId: string };
+    await assertAdmin(userId);
+    const token = process.env.GITHUB_TOKEN;
+    const repo = process.env.GITHUB_REPO;
+    const workflow = process.env.GITHUB_SEO_WORKFLOW ?? "seo-audit.yml";
+    if (!token || !repo) {
+      return { id: null, status: "unconfigured", conclusion: null, html_url: null, created_at: null, updated_at: null };
+    }
+    const res = await fetch(
+      `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?per_page=1`,
+      { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" } },
+    );
+    if (!res.ok) return { id: null, status: "unknown", conclusion: null, html_url: null, created_at: null, updated_at: null };
+    const j = (await res.json()) as {
+      workflow_runs?: { id: number; status: string; conclusion: string | null; html_url: string; created_at: string; updated_at: string }[];
+    };
+    const r = j.workflow_runs?.[0];
+    if (!r) return { id: null, status: "none", conclusion: null, html_url: null, created_at: null, updated_at: null };
+    return {
+      id: r.id,
+      status: r.status,
+      conclusion: r.conclusion,
+      html_url: r.html_url,
+      created_at: r.created_at,
+      updated_at: r.updated_at,
+    };
+  });

@@ -23,8 +23,10 @@ import {
   approveSeoFinding,
   fetchEvidence,
   triggerCiSeoAudit,
+  getCiSeoAuditStatus,
   type SeoFinding,
   type FindingApproval,
+  type CiRunStatus,
 } from "@/lib/seo-findings.functions";
 
 export const Route = createFileRoute("/admin/seo-findings")({
@@ -66,6 +68,8 @@ function SeoFindingsAdmin() {
   const approve = useServerFn(approveSeoFinding);
   const getEvidence = useServerFn(fetchEvidence);
   const triggerAudit = useServerFn(triggerCiSeoAudit);
+  const getCiStatus = useServerFn(getCiSeoAuditStatus);
+  const [ciRun, setCiRun] = useState<CiRunStatus | null>(null);
 
   const [findings, setFindings] = useState<SeoFinding[]>([]);
   const [updatedAt, setUpdatedAt] = useState("");
@@ -108,6 +112,34 @@ function SeoFindingsAdmin() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Poll CI run status: every 15s when active, every 60s when idle.
+  useEffect(() => {
+    let cancelled = false;
+    let prevId: number | null = null;
+    let prevStatus = "";
+    const tick = async () => {
+      try {
+        const s = await getCiStatus();
+        if (cancelled) return;
+        setCiRun(s);
+        // If a run just completed (status changed to completed), refresh table.
+        if (s.id && (s.id !== prevId || (prevStatus !== "completed" && s.status === "completed"))) {
+          if (prevStatus && prevStatus !== "completed" && s.status === "completed") {
+            void load();
+          }
+          prevId = s.id;
+          prevStatus = s.status;
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    void tick();
+    const active = () => ciRun && (ciRun.status === "queued" || ciRun.status === "in_progress");
+    const id = setInterval(tick, active() ? 15000 : 60000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [getCiStatus, load, ciRun]);
 
   const categories = useMemo(
     () => Array.from(new Set(findings.map((f) => f.category))).sort(),
@@ -155,8 +187,16 @@ function SeoFindingsAdmin() {
       setNotice(
         `CI SEO audit dispatched on ${res.ref}${res.latest ? ` — run #${res.latest.id}` : ""}.`,
       );
-      // give the workflow a moment, then refresh
-      setTimeout(() => void load(), 3000);
+      // Optimistic run state; the poller will replace it shortly.
+      setCiRun({
+        id: res.latest?.id ?? null,
+        status: "queued",
+        conclusion: null,
+        html_url: res.latest?.html_url ?? null,
+        created_at: res.latest?.created_at ?? new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      setTimeout(() => void getCiStatus().then(setCiRun).catch(() => {}), 3000);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Trigger failed");
     } finally {
@@ -270,7 +310,7 @@ function SeoFindingsAdmin() {
             failing
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={onTriggerAudit}
             disabled={busy !== null}
@@ -278,6 +318,8 @@ function SeoFindingsAdmin() {
           >
             {busy === "audit" ? "Dispatching…" : "Trigger CI audit"}
           </button>
+          <CiRunPill run={ciRun} />
+
           <button
             onClick={onRefresh}
             disabled={busy !== null}
@@ -620,4 +662,33 @@ function downloadBlob(data: string, filename: string, type: string) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+function CiRunPill({ run }: { run: CiRunStatus | null }) {
+  if (!run) return null;
+  const map: Record<string, { label: string; cls: string }> = {
+    unconfigured: { label: "CI: not configured", cls: "bg-slate-800 text-slate-300 border-slate-600" },
+    none: { label: "CI: no runs yet", cls: "bg-slate-800 text-slate-300 border-slate-600" },
+    queued: { label: "CI: queued", cls: "bg-amber-900/50 text-amber-200 border-amber-700" },
+    in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-sky-200 border-sky-700" },
+    completed:
+      run.conclusion === "success"
+        ? { label: "CI: succeeded", cls: "bg-emerald-900/50 text-emerald-200 border-emerald-700" }
+        : run.conclusion === "failure"
+          ? { label: "CI: failed", cls: "bg-rose-900/50 text-rose-200 border-rose-700" }
+          : { label: `CI: ${run.conclusion ?? "completed"}`, cls: "bg-slate-800 text-slate-200 border-slate-600" },
+    unknown: { label: "CI: status unknown", cls: "bg-slate-800 text-slate-300 border-slate-600" },
+  };
+  const m = map[run.status] ?? map.unknown;
+  const ts = run.updated_at ? new Date(run.updated_at).toLocaleTimeString() : "";
+  const inner = (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${m.cls}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {m.label}
+      {ts && <span className="font-normal normal-case opacity-70">· {ts}</span>}
+    </span>
+  );
+  return run.html_url ? (
+    <a href={run.html_url} target="_blank" rel="noreferrer" title={`Run #${run.id ?? ""}`}>{inner}</a>
+  ) : inner;
 }
