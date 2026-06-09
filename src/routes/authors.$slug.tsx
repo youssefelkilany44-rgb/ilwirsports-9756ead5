@@ -8,6 +8,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { jsonLdScript, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
+import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
+import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 
 type Author = {
   slug: string; name: string; bio: string;
