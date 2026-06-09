@@ -147,7 +147,12 @@ function toHtml(report: ReturnType<typeof buildReport>) {
 <h2>Live page</h2>
 <pre>${esc(JSON.stringify(report.live, null, 2))}</pre>
 <h2>Coverage scan (${report.coverage?.passing ?? 0}/${report.coverage?.count ?? 0} passing)</h2>
-<table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>`;
+<table><thead><tr><th>Path</th><th>OK</th><th>InternalLinkGraph</th><th>JSON-LD types</th></tr></thead><tbody>${rows}</tbody></table>
+<h2>Regression diff${report.regression.comparedTo ? ` (vs ${esc(report.regression.comparedTo)})` : " (no prior snapshot)"}</h2>
+<p><b>New failures (${report.regression.newFailures.length}):</b></p>
+<ul>${report.regression.newFailures.map((p) => `<li><code>${esc(p)}</code></li>`).join("") || "<li><em>none</em></li>"}</ul>
+<p><b>Newly fixed (${report.regression.fixed.length}):</b></p>
+<ul>${report.regression.fixed.map((p) => `<li><code>${esc(p)}</code></li>`).join("") || "<li><em>none</em></li>"}</ul>`;
 }
 
 export function SeoDiagnosticsPanel() {
