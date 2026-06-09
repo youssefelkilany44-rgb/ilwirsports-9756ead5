@@ -43,8 +43,11 @@ function ArticleEditor() {
   const delFn = useServerFn(deleteArticle);
   const aiFn = useServerFn(generateArticleDraft);
   const previewFn = useServerFn(previewArticleJsonLd);
+  const linksFn = useServerFn(validateArticleLinks);
   const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [linkReport, setLinkReport] = useState<{ ok: string[]; issues: { field: string; label: string; reason: string }[]; valid: boolean } | null>(null);
+  const [linksBusy, setLinksBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [heroBusy, setHeroBusy] = useState(false);
   const [aiAngle, setAiAngle] = useState("");
