@@ -230,6 +230,7 @@ import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
+import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
@@ -1384,6 +1385,12 @@ const ApiPublicHooksSessionRemindersRoute =
     path: '/api/public/hooks/session-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPublishScheduledRoute =
+  ApiPublicHooksPublishScheduledRouteImport.update({
+    id: '/api/public/hooks/publish-scheduled',
+    path: '/api/public/hooks/publish-scheduled',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLockStaleChatsRoute =
   ApiPublicHooksLockStaleChatsRouteImport.update({
     id: '/api/public/hooks/lock-stale-chats',
@@ -1671,6 +1678,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
@@ -1903,6 +1911,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
@@ -2140,6 +2149,7 @@ export interface FileRoutesById {
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
+  '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
@@ -2377,6 +2387,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
@@ -2609,6 +2620,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
@@ -2845,6 +2857,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
+    | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
@@ -2967,6 +2980,7 @@ export interface RootRouteChildren {
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
+  ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
   ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
@@ -4536,6 +4550,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSessionRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/publish-scheduled': {
+      id: '/api/public/hooks/publish-scheduled'
+      path: '/api/public/hooks/publish-scheduled'
+      fullPath: '/api/public/hooks/publish-scheduled'
+      preLoaderRoute: typeof ApiPublicHooksPublishScheduledRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/lock-stale-chats': {
       id: '/api/public/hooks/lock-stale-chats'
       path: '/api/public/hooks/lock-stale-chats'
@@ -5151,6 +5172,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
+  ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
     ApiPublicHooksSessionRemindersTestRoute,
@@ -5176,13 +5198,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
