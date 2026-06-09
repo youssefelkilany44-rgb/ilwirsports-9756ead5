@@ -231,19 +231,20 @@ export function buildTournamentSeoHead(input: {
               url,
               ...(input.banner ? { image: input.banner } : {}),
               ...(input.description ? { description: input.description } : {}),
-              ...(input.startsAt ? { startDate: input.startsAt } : {}),
+              startDate: input.startsAt ?? new Date().toISOString(),
               ...(input.endsAt ? { endDate: input.endsAt } : {}),
               eventStatus: "https://schema.org/EventScheduled",
               eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-              ...(input.city
-                ? {
-                    location: {
-                      "@type": "Place",
-                      name: input.city,
-                      address: { "@type": "PostalAddress", addressLocality: input.city, addressCountry: "MY" },
-                    },
-                  }
-                : {}),
+              location: {
+                "@type": "Place",
+                name: input.city || input.clubName || "Malaysia",
+                address: {
+                  "@type": "PostalAddress",
+                  addressLocality: input.city || "Kuala Lumpur",
+                  addressCountry: "MY",
+                },
+              },
+
               ...(input.clubName
                 ? { organizer: { "@type": "SportsOrganization", name: input.clubName } }
                 : {}),
