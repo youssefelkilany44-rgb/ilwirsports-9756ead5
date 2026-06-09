@@ -8,8 +8,11 @@ import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import {
   buildSportsEventJsonLd,
   buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
   jsonLdScript,
 } from "@/lib/seo-jsonld";
+import { buildSportCityHubContent, ensureHubQuality } from "@/lib/sport-hub-content";
+import { SportHubBody } from "@/components/seo/SportHubBody";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 
 export const Route = createFileRoute("/sports/$sport/$city")({
