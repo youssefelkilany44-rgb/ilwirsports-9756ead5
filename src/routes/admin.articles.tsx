@@ -7,6 +7,7 @@ import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
+import { AdminNavButton } from "@/components/admin/AdminNavButton";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
@@ -70,13 +71,14 @@ function ArticlesList() {
             City × Sport hubs published at <code className="text-foreground">/blog/&lt;slug&gt;</code>. Every published article must pass SEO Readiness ≥ 60.
           </p>
         </div>
-        <Link
+        <AdminNavButton
           to="/admin/articles/$id"
           params={{ id: "new" }}
-          className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+          pendingLabel="Opening editor…"
+          className="shrink-0 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-60"
         >
           + New article
-        </Link>
+        </AdminNavButton>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -131,19 +133,16 @@ function ArticlesList() {
             <li><span className="mr-2 inline-block w-5 text-center text-primary">4</span>Generate the <span className="text-foreground">AI hero</span> and <span className="text-foreground">Publish</span>.</li>
           </ol>
           <div className="mt-6 flex gap-2">
-            <Link
+            <AdminNavButton
               to="/admin/articles/$id"
               params={{ id: "new" }}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+              pendingLabel="Opening editor…"
             >
               Create first article
-            </Link>
-            <Link
-              to="/admin/seo-insights"
-              className="rounded-md border border-border px-4 py-2 text-sm hover:border-primary"
-            >
+            </AdminNavButton>
+            <AdminNavButton to="/admin/seo-insights" variant="secondary">
               View SEO Insights
-            </Link>
+            </AdminNavButton>
           </div>
         </div>
       ) : data && rows.length === 0 ? (
