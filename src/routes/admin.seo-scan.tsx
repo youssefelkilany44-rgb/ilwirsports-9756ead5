@@ -10,6 +10,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { suggestFix } from "@/lib/seo-jsonld-fixes";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 type Finding = { type: string; missing: string[]; detail?: string };
 type Row = {
