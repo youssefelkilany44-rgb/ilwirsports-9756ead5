@@ -46,6 +46,8 @@ function ArticleEditor() {
   const [preview, setPreview] = useState<{ ok: boolean; errors: string[]; graph: any } | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [heroBusy, setHeroBusy] = useState(false);
+  const [aiAngle, setAiAngle] = useState("");
 
   async function runPreview() {
     if (!form.slug || !form.title) { toast.error("Slug + title required"); return; }
