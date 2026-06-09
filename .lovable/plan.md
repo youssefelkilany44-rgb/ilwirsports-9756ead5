@@ -1,42 +1,44 @@
-# ILWIR Content Engine V1
+## Problem
 
-This is a large feature, not a TS error. Proposing a phased plan so we ship each piece reviewably.
+Clicking **Create first article** on `/admin/articles` does nothing visible. Root cause is the most likely of two things, and the plan fixes both at once:
 
-## Phase A — AI Article Generation (priority 1)
-- New server fn `generateArticleDraft({ sport_slug, country_code, city })` in `src/lib/admin-articles-ai.functions.ts`
-  - Uses Lovable AI Gateway (`google/gemini-3-flash-preview`) via `@ai-sdk/openai-compatible` + `generateText` with `Output.object`
-  - Returns `{ title, slug, excerpt, body_md, seo_title, meta_description, faq[], hero_prompt }`
-  - Pulls context: top clubs/sessions for that sport+city from DB to ground the draft and seed internal links
-- New admin UI button in `src/routes/admin.articles.$id.tsx`: "Generate with AI" — pre-fills the editor form
-- Admin reviews → Save draft / Schedule / Publish (already wired)
+1. The CTA is a `<Link to="/admin/articles/$id" params={{ id: "new" }}>`. The target route's `beforeLoad` calls `requireAdminSession`, which silently throws a `redirect()` to `/admin/login` when the Supabase session has lapsed. TanStack Link swallows the redirect with no UI feedback, so the user sees "nothing happens". The nested `/login?redirect=/login?redirect=...` chain currently in the URL bar confirms a session/redirect loop.
+2. Even with a valid session, the `<Link>` provides no pending/active feedback, so a slow `beforeLoad` round-trip also looks dead.
 
-## Phase B — Auto Hero Image
-- New server route `src/routes/api/admin/generate-hero.ts` (admin-gated)
-  - Calls Lovable AI Gateway `/v1/images/generations` with `openai/gpt-image-2`, non-streaming
-  - Prompt template: obsidian black + emerald + gold + stadium lighting + `{sport} in {city}, {country}`
-  - Uploads PNG to Supabase Storage bucket `article-hero` → returns public URL
-  - Editor stores URL in `hero_url`
-- New migration: create `article-hero` storage bucket (public read, admin write)
+The same pattern is repeated on every SEO tab onboarding card (`View SEO Insights`, audit/scan quick links, etc.), so any one of them can feel dead.
 
-## Phase C — Author Authority + JSON-LD
-- New route `src/routes/authors.$slug.tsx` rendering `/authors/ilwir-editorial`
-  - Bio, expertise, sports covered, list of published articles by `author_name`
-  - Emits `ProfilePage` + `Person` JSON-LD
-- Extend `buildArticleJsonLd` in `src/lib/seo-jsonld.ts` to include `author.url` → `/authors/{slug}`
-- Update `src/routes/blog.$slug.tsx` to include BreadcrumbList + FAQPage + Organization + Article + Author graph
-- Add vitest in `src/test/seo-jsonld-article.test.ts` asserting all 5 nodes present; SEO CI fails on missing
+## Scope (frontend only — no business logic changes)
 
-## Phase D — Content Seeding CLI
-- `scripts/seed-articles.mjs` iterates active sports × top cities, calls `generateArticleDraft` server fn through admin token, inserts as `draft`
-- Idempotent (skips if slug exists). Run manually or via cron.
+### 1. `src/routes/admin.articles.tsx` — make the onboarding CTAs reliable
+- Replace the onboarding `<Link>` buttons with a small `<NavButton>` that:
+  - calls `useNavigate()` inside an async handler,
+  - shows a `sonner` toast "Opening editor…" on click,
+  - awaits `navigate({ to, params })`,
+  - on `redirect`-throw or thrown `Response`, surfaces a toast: "Session expired — sign in again" and routes to `/admin/login?redirect=<current>`.
+- Apply the same wrapper to the top-right `+ New article` button so both entry points behave identically.
 
-## Phase E — New-sport hook
-- DB trigger on `sports` insert → enqueues seeding job row in new `content_seed_queue` table; cron picks it up and calls Phase D logic via `/api/public/hooks/seed-content` (HMAC-signed).
+### 2. `src/components/admin/AdminNavButton.tsx` (new, ~40 LOC)
+- Tiny reusable component: `<AdminNavButton to params variant label />`.
+- Wraps `useNavigate`, pending state, and the session-expired toast.
+- Used by `admin.articles.tsx` first; other SEO tabs (insights/findings/audit/scan onboarding actions) get migrated in the same pass since they share the failure mode.
 
-## Open questions before I start coding
+### 3. Pre-flight session check
+- In `AdminNavButton`, before navigating call `supabase.auth.getSession()`. If absent, skip the navigation attempt and go straight to `/admin/login?redirect=<current>` with a clear toast — eliminates the silent `beforeLoad` redirect that produces "dead button" UX.
 
-1. Approve full phased plan, or ship **Phase A + B** first (highest leverage) and defer C–E?
-2. Author identity: confirm `ilwir-editorial` as canonical author slug + display name "ILWIR Editorial"?
-3. Hero image budget: OK to use `openai/gpt-image-2` at `quality: "low"` (fast, ~cheap) for seeded articles, `medium` for featured?
+### 4. Diagnostics surface
+- In `AdminTabDiagnostics`, when the most recent navigation attempt was bounced by `requireAdminSession`, render an inline amber row "Last navigation blocked: no session" so the user can see why a button appeared inert. (`AdminNavButton` writes this via a tiny module-level signal — no global store change.)
 
-Reply with answers (or "ship A+B now") and I'll implement.
+### 5. Sweep the other SEO tabs for the same dead-button pattern
+- `admin.seo-insights.tsx`, `admin.seo-findings.tsx`, `admin.seo-audit.tsx`, `admin.seo-scan.tsx`, `admin.index.tsx`: replace onboarding/empty-state `<Link>` CTAs with `AdminNavButton` so none of them can silently fail.
+
+## Out of scope
+- No backend / DB / RLS changes.
+- No changes to `requireAdminSession` semantics; we only surface its outcome.
+- No new routes.
+
+## Validation checklist
+- With a valid admin session: click **Create first article** → `/admin/articles/new` editor mounts; toast "Opening editor…" appears briefly.
+- With an expired session: click **Create first article** → toast "Session expired — sign in again", land on `/admin/login?redirect=/admin/articles`, return to articles after re-auth.
+- Diagnostics row on `/admin/articles` shows "Last navigation blocked: no session" after a failed attempt.
+- Repeat for `+ New article`, `View SEO Insights`, and the matching CTAs on the other 4 SEO tabs — all must give visible feedback in both states.
+- No regressions to existing list rows (the `<Link to="/admin/articles/$id">` row links stay as `<Link>` — they already work and don't need the wrapper).
