@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { getArticle, upsertArticle, deleteArticle } from "@/lib/admin-articles.functions";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
+import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
 
