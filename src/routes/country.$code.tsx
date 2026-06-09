@@ -90,6 +90,8 @@ function CountryHub() {
           </ul>
         </section>
       )}
+
+      <DiscoveryRails rails={d.rails} />
     </div>
   );
 }
