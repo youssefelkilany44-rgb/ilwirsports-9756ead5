@@ -86,17 +86,37 @@ export const Route = createFileRoute("/admin")({
     }
   },
   component: AdminShellGated,
-  errorComponent: ({ error }) => (
-    <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold">Admin unavailable</h1>
-        <p className="mt-2 text-sm text-emerald-200/60">{error.message}</p>
-        <Link to={"/admin/login" as any} className="mt-4 inline-block text-emerald-300 underline">
-          Back to admin sign-in
-        </Link>
+  errorComponent: ({ error }) => {
+    const isLoop = /redirect loop/i.test(error.message);
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
+        <div className="max-w-md text-center space-y-3">
+          <h1 className="text-xl font-semibold">Admin unavailable</h1>
+          {isLoop ? (
+            <>
+              <p className="text-sm text-emerald-200/70">
+                You're viewing the admin area without an admin session. The
+                preview iframe doesn't share cookies with your main browser
+                tab, so you need to sign in here as a staff user to access
+                <code className="mx-1 rounded bg-emerald-950/60 px-1 py-0.5 text-emerald-200">/admin/*</code>
+                pages (including SEO Findings).
+              </p>
+              <p className="text-xs text-emerald-200/50">
+                Tip: opening the preview in a new tab usually fixes
+                third-party-cookie issues with Google sign-in.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-emerald-200/60">{error.message}</p>
+          )}
+          <Link to={"/admin/login" as any} className="inline-block text-emerald-300 underline">
+            Go to admin sign-in
+          </Link>
+        </div>
       </div>
-    </div>
-  ),
+    );
+  },
+
 });
 
 const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: any; exact?: boolean }[] }[] = [
