@@ -273,6 +273,9 @@ function ArticleEditor() {
               {heroBusy ? "Generating…" : "AI hero"}
             </button>
           </div>
+          {heroStatus && (
+            <div className="mt-1 text-[11px] text-amber-200/80">{heroStatus}</div>
+          )}
         </Field>
         <Field label="Author name"><input className="input w-full" value={form.author_name ?? ""} onChange={set("author_name")} /></Field>
         <div className="grid grid-cols-3 gap-3">
