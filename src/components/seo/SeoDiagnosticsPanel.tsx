@@ -246,6 +246,57 @@ export function SeoDiagnosticsPanel() {
   const [progress, setProgress] = useState<
     { pattern: string; status: "pending" | "scanning" | "ok" | "failed"; failingPaths?: string[]; error?: string }[]
   >([]);
+  const [dispatchKey, setDispatchKey] = useState("");
+  const [extraInputs, setExtraInputs] = useState("{}");
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<any | null>(null);
+
+  async function runWorkflow() {
+    setDispatchBusy(true);
+    setDispatchResult(null);
+    let extra: Record<string, string> = {};
+    const trimmed = extraInputs.trim();
+    if (trimmed && trimmed !== "{}") {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("must be a JSON object");
+        }
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v !== "string") throw new Error(`input "${k}" must be a string`);
+          extra[k] = v;
+        }
+      } catch (e: any) {
+        setDispatchBusy(false);
+        setDispatchResult({ ok: false, stage: "client-validate", error: `extra inputs invalid: ${e?.message ?? e}` });
+        return;
+      }
+    }
+    const cleaned = validation.valid.join(",");
+    const inputs = { ...(cleaned ? { only: cleaned } : {}), ...extra };
+
+    const MAX = 3;
+    for (let attempt = 1; attempt <= MAX; attempt++) {
+      try {
+        const res = await fetch("/api/public/seo-dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-seo-dispatch-key": dispatchKey },
+          body: JSON.stringify({ inputs }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setDispatchResult({ httpStatus: res.status, clientAttempt: attempt, ...data });
+        if (res.status < 500 || attempt === MAX) break;
+      } catch (e: any) {
+        if (attempt === MAX) {
+          setDispatchResult({ ok: false, error: e?.message ?? "network error" });
+          break;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 500 * 2 ** (attempt - 1)));
+    }
+    setDispatchBusy(false);
+  }
+
 
   const validation = useMemo(() => validateAllowlist(allow), [allow]);
 
