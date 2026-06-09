@@ -14,6 +14,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
 import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
@@ -69,6 +70,7 @@ import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as TournamentIdRouteImport } from './routes/tournament.$id'
+import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
@@ -101,6 +103,7 @@ import { Route as BlogPadelMalaysia2026GuideRouteImport } from './routes/blog.pa
 import { Route as BlogHowToHostYourFirstSportsSessionRouteImport } from './routes/blog.how-to-host-your-first-sports-session'
 import { Route as BlogBestFutsalCourtsKualaLumpurRouteImport } from './routes/blog.best-futsal-courts-kuala-lumpur'
 import { Route as BlogBadmintonPetalingJayaCourtsRouteImport } from './routes/blog.badminton-petaling-jaya-courts'
+import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
@@ -151,6 +154,7 @@ import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
 import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
+import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -162,6 +166,7 @@ import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
+import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$city'
 import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
 import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
 import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
@@ -204,6 +209,7 @@ import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin
 import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
+import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
 import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
@@ -259,6 +265,11 @@ const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapSportsDotxmlRoute = SitemapSportsDotxmlRouteImport.update({
+  id: '/sitemap-sports.xml',
+  path: '/sitemap-sports.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
@@ -536,6 +547,11 @@ const TournamentIdRoute = TournamentIdRouteImport.update({
   path: '/tournament/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SportsSportRoute = SportsSportRouteImport.update({
+  id: '/sports/$sport',
+  path: '/sports/$sport',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsSupportRoute = SettingsSupportRouteImport.update({
   id: '/support',
   path: '/support',
@@ -704,6 +720,11 @@ const BlogBadmintonPetalingJayaCourtsRoute =
     path: '/badminton-petaling-jaya-courts',
     getParentRoute: () => BlogRoute,
   } as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BlogRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -958,6 +979,11 @@ const AdminAuditLogRoute = AdminAuditLogRouteImport.update({
   path: '/audit-log',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminArticlesRoute = AdminArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -1014,6 +1040,11 @@ const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
   id: '/$sportCity',
   path: '/$sportCity',
   getParentRoute: () => LocaleRoute,
+} as any)
+const SportsSportCityRoute = SportsSportCityRouteImport.update({
+  id: '/$city',
+  path: '/$city',
+  getParentRoute: () => SportsSportRoute,
 } as any)
 const SettingsSupportFaqRoute = SettingsSupportFaqRouteImport.update({
   id: '/faq',
@@ -1234,6 +1265,11 @@ const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
   getParentRoute: () => AdminRoute,
+} as any)
+const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AdminArticlesRoute,
 } as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
@@ -1456,6 +1492,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
+  '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -1472,6 +1509,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -1522,6 +1560,7 @@ export interface FileRoutesByFullPath {
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
   '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
@@ -1554,6 +1593,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/sports/$sport': typeof SportsSportRouteWithChildren
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -1567,6 +1607,7 @@ export interface FileRoutesByFullPath {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
@@ -1609,6 +1650,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
+  '/sports/$sport/$city': typeof SportsSportCityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1680,6 +1722,7 @@ export interface FileRoutesByTo {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
+  '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -1696,6 +1739,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -1746,6 +1790,7 @@ export interface FileRoutesByTo {
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
   '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
@@ -1778,6 +1823,7 @@ export interface FileRoutesByTo {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/sports/$sport': typeof SportsSportRouteWithChildren
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -1792,6 +1838,7 @@ export interface FileRoutesByTo {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
@@ -1833,6 +1880,7 @@ export interface FileRoutesByTo {
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
+  '/sports/$sport/$city': typeof SportsSportCityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1908,6 +1956,7 @@ export interface FileRoutesById {
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
+  '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -1924,6 +1973,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -1974,6 +2024,7 @@ export interface FileRoutesById {
   '/admin/venues': typeof AdminVenuesRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/blog/badminton-petaling-jaya-courts': typeof BlogBadmintonPetalingJayaCourtsRoute
   '/blog/best-futsal-courts-kuala-lumpur': typeof BlogBestFutsalCourtsKualaLumpurRoute
   '/blog/how-to-host-your-first-sports-session': typeof BlogHowToHostYourFirstSportsSessionRoute
@@ -2006,6 +2057,7 @@ export interface FileRoutesById {
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
+  '/sports/$sport': typeof SportsSportRouteWithChildren
   '/tournament/$id': typeof TournamentIdRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRouteWithChildren
   '/tournaments/new': typeof TournamentsNewRoute
@@ -2020,6 +2072,7 @@ export interface FileRoutesById {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
@@ -2062,6 +2115,7 @@ export interface FileRoutesById {
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
+  '/sports/$sport/$city': typeof SportsSportCityRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -2138,6 +2192,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-sessions.xml'
+    | '/sitemap-sports.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2154,6 +2209,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -2204,6 +2260,7 @@ export interface FileRouteTypes {
     | '/admin/venues'
     | '/admin/xp-audit'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
     | '/blog/how-to-host-your-first-sports-session'
@@ -2236,6 +2293,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/sports/$sport'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -2249,6 +2307,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
@@ -2291,6 +2350,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
+    | '/sports/$sport/$city'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2362,6 +2422,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-sessions.xml'
+    | '/sitemap-sports.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2378,6 +2439,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -2428,6 +2490,7 @@ export interface FileRouteTypes {
     | '/admin/venues'
     | '/admin/xp-audit'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
     | '/blog/how-to-host-your-first-sports-session'
@@ -2460,6 +2523,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/sports/$sport'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -2474,6 +2538,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
@@ -2515,6 +2580,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
+    | '/sports/$sport/$city'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2589,6 +2655,7 @@ export interface FileRouteTypes {
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
     | '/sitemap-sessions.xml'
+    | '/sitemap-sports.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2605,6 +2672,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -2655,6 +2723,7 @@ export interface FileRouteTypes {
     | '/admin/venues'
     | '/admin/xp-audit'
     | '/auth/callback'
+    | '/blog/$slug'
     | '/blog/badminton-petaling-jaya-courts'
     | '/blog/best-futsal-courts-kuala-lumpur'
     | '/blog/how-to-host-your-first-sports-session'
@@ -2687,6 +2756,7 @@ export interface FileRouteTypes {
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
+    | '/sports/$sport'
     | '/tournament/$id'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
@@ -2701,6 +2771,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
@@ -2743,6 +2814,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
+    | '/sports/$sport/$city'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2818,6 +2890,7 @@ export interface RootRouteChildren {
   SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
   SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
+  SitemapSportsDotxmlRoute: typeof SitemapSportsDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
@@ -2840,6 +2913,7 @@ export interface RootRouteChildren {
   SessionsMapRoute: typeof SessionsMapRoute
   SessionsMineRoute: typeof SessionsMineRoute
   SessionsNewRoute: typeof SessionsNewRouteWithChildren
+  SportsSportRoute: typeof SportsSportRouteWithChildren
   TournamentIdRoute: typeof TournamentIdRoute
   TournamentsTournamentIdRoute: typeof TournamentsTournamentIdRouteWithChildren
   TournamentsNewRoute: typeof TournamentsNewRoute
@@ -2921,6 +2995,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-sports.xml': {
+      id: '/sitemap-sports.xml'
+      path: '/sitemap-sports.xml'
+      fullPath: '/sitemap-sports.xml'
+      preLoaderRoute: typeof SitemapSportsDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-sessions.xml': {
@@ -3308,6 +3389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TournamentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sports/$sport': {
+      id: '/sports/$sport'
+      path: '/sports/$sport'
+      fullPath: '/sports/$sport'
+      preLoaderRoute: typeof SportsSportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/support': {
       id: '/settings/support'
       path: '/support'
@@ -3530,6 +3618,13 @@ declare module '@tanstack/react-router' {
       path: '/badminton-petaling-jaya-courts'
       fullPath: '/blog/badminton-petaling-jaya-courts'
       preLoaderRoute: typeof BlogBadmintonPetalingJayaCourtsRouteImport
+      parentRoute: typeof BlogRoute
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
       parentRoute: typeof BlogRoute
     }
     '/auth/callback': {
@@ -3882,6 +3977,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuditLogRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/articles': {
+      id: '/admin/articles'
+      path: '/articles'
+      fullPath: '/admin/articles'
+      preLoaderRoute: typeof AdminArticlesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/announcements': {
       id: '/admin/announcements'
       path: '/announcements'
@@ -3958,6 +4060,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$locale/$sportCity'
       preLoaderRoute: typeof LocaleSportCityRouteImport
       parentRoute: typeof LocaleRoute
+    }
+    '/sports/$sport/$city': {
+      id: '/sports/$sport/$city'
+      path: '/$city'
+      fullPath: '/sports/$sport/$city'
+      preLoaderRoute: typeof SportsSportCityRouteImport
+      parentRoute: typeof SportsSportRoute
     }
     '/settings/support/faq': {
       id: '/settings/support/faq'
@@ -4253,6 +4362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInviteTokenRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/articles/$id': {
+      id: '/admin/articles/$id'
+      path: '/$id'
+      fullPath: '/admin/articles/$id'
+      preLoaderRoute: typeof AdminArticlesIdRouteImport
+      parentRoute: typeof AdminArticlesRoute
+    }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
       path: '/u/$handle'
@@ -4516,6 +4632,18 @@ const TabsRouteChildren: TabsRouteChildren = {
 
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
 
+interface AdminArticlesRouteChildren {
+  AdminArticlesIdRoute: typeof AdminArticlesIdRoute
+}
+
+const AdminArticlesRouteChildren: AdminArticlesRouteChildren = {
+  AdminArticlesIdRoute: AdminArticlesIdRoute,
+}
+
+const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
+  AdminArticlesRouteChildren,
+)
+
 interface AdminNotificationsRouteChildren {
   AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRoute
   AdminNotificationsDeepLinkTesterRoute: typeof AdminNotificationsDeepLinkTesterRoute
@@ -4577,6 +4705,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
   AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
@@ -4633,6 +4762,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminArticlesRoute: AdminArticlesRouteWithChildren,
   AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
@@ -4689,6 +4819,7 @@ const AdminRouteChildren: AdminRouteChildren = {
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 interface BlogRouteChildren {
+  BlogSlugRoute: typeof BlogSlugRoute
   BlogBadmintonPetalingJayaCourtsRoute: typeof BlogBadmintonPetalingJayaCourtsRoute
   BlogBestFutsalCourtsKualaLumpurRoute: typeof BlogBestFutsalCourtsKualaLumpurRoute
   BlogHowToHostYourFirstSportsSessionRoute: typeof BlogHowToHostYourFirstSportsSessionRoute
@@ -4700,6 +4831,7 @@ interface BlogRouteChildren {
 }
 
 const BlogRouteChildren: BlogRouteChildren = {
+  BlogSlugRoute: BlogSlugRoute,
   BlogBadmintonPetalingJayaCourtsRoute: BlogBadmintonPetalingJayaCourtsRoute,
   BlogBestFutsalCourtsKualaLumpurRoute: BlogBestFutsalCourtsKualaLumpurRoute,
   BlogHowToHostYourFirstSportsSessionRoute:
@@ -4851,6 +4983,18 @@ const SessionsNewRouteWithChildren = SessionsNewRoute._addFileChildren(
   SessionsNewRouteChildren,
 )
 
+interface SportsSportRouteChildren {
+  SportsSportCityRoute: typeof SportsSportCityRoute
+}
+
+const SportsSportRouteChildren: SportsSportRouteChildren = {
+  SportsSportCityRoute: SportsSportCityRoute,
+}
+
+const SportsSportRouteWithChildren = SportsSportRoute._addFileChildren(
+  SportsSportRouteChildren,
+)
+
 interface TournamentsTournamentIdRouteChildren {
   TournamentsTournamentIdMatchesMatchIdRoute: typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
@@ -4912,6 +5056,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
   SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
+  SitemapSportsDotxmlRoute: SitemapSportsDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
@@ -4935,6 +5080,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsMapRoute: SessionsMapRoute,
   SessionsMineRoute: SessionsMineRoute,
   SessionsNewRoute: SessionsNewRouteWithChildren,
+  SportsSportRoute: SportsSportRouteWithChildren,
   TournamentIdRoute: TournamentIdRoute,
   TournamentsTournamentIdRoute: TournamentsTournamentIdRouteWithChildren,
   TournamentsNewRoute: TournamentsNewRoute,

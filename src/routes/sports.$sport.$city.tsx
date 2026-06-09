@@ -67,7 +67,7 @@ function SportCityHub() {
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Upcoming sessions</h2>
           <ul className="mt-4 space-y-2">
-            {d.recentSessions.map((s) => (
+            {d.recentSessions.map((s: any) => (
               <li key={s.id} className="rounded-lg border border-border bg-card/40 p-3">
                 <Link to={s.slug ? "/session/$slug" as never : "/sessions/$id" as never}
                   params={s.slug ? { slug: s.slug } as never : { id: s.id } as never}
@@ -85,7 +85,7 @@ function SportCityHub() {
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Clubs</h2>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {d.topClubs.map((c) => (
+            {d.topClubs.map((c: any) => (
               <Link key={c.id} to="/club/$slug" params={{ slug: c.slug }}
                 className="rounded-xl border border-border bg-card/40 p-4 hover:bg-card/70">
                 <div className="font-semibold">{c.name}</div>
@@ -100,7 +100,7 @@ function SportCityHub() {
         <section className="mt-10">
           <h2 className="font-display text-xl font-semibold">Articles</h2>
           <ul className="mt-4 space-y-2">
-            {d.articles.map((a) => (
+            {d.articles.map((a: any) => (
               <li key={a.slug}>
                 <Link to="/blog/$slug" params={{ slug: a.slug }} className="font-medium hover:underline">{a.title}</Link>
                 {a.excerpt && <p className="text-xs text-muted-foreground">{a.excerpt}</p>}
