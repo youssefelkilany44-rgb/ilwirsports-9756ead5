@@ -22,12 +22,13 @@ for (const s of SPORTS) {
   for (const c of COUNTRIES) {
     const sp = sportHubPath(s.slug, c.code);
     if (sp) urls.push(sp);
-    for (const city of c.cities) {
+    for (const city of c.primaryCities) {
       const cp = sportCityPath(s.slug, city, c.code);
       if (cp) urls.push(cp);
     }
   }
 }
+void citySlug;
 
 // Static thin/orphan signals — route file existence + minimum content gating in src.
 const sportFile = existsSync("src/routes/sports.$sport.tsx") ? readFileSync("src/routes/sports.$sport.tsx", "utf-8") : "";
