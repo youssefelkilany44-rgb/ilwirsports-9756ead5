@@ -62,81 +62,189 @@ export const getArticle = createServerFn({ method: "GET" })
     return row;
   });
 
-/**
- * Validate that an article links to Sport, Country, City — and that those
- * entities actually exist in our DB and have at least one Session and one
- * Club. Returns a structured report so the editor can show a checklist
- * instead of a single error string.
- */
-async function buildLinkReport(payload: {
+type ReadinessInput = {
+  id?: string | null;
+  slug?: string | null;
+  title?: string | null;
+  body_md?: string | null;
+  hero_url?: string | null;
+  author_name?: string | null;
+  faq?: { q: string; a: string }[] | null;
   sport_slug?: string | null;
   country_code?: string | null;
   city?: string | null;
-}) {
-  const issues: { field: string; label: string; reason: string }[] = [];
-  const ok: string[] = [];
+};
 
-  const sportId = payload.sport_slug
-    ? (await supabaseAdmin.from("sports").select("id").eq("slug", payload.sport_slug).maybeSingle()).data?.id ?? null
+type Check = {
+  key: string;
+  label: string;
+  category: "graph" | "content" | "links" | "authority";
+  weight: number;
+  ok: boolean;
+  detail: string;
+  fixHint?: string;
+};
+
+/**
+ * SEO Readiness panel — replaces the older link-only guard. Scores the draft
+ * 0–100 and returns categorised checks the editor surfaces as a checklist.
+ *
+ * Publishing rules:
+ *   score >= 80 → publish allowed
+ *   60–79      → warning (still allowed)
+ *   < 60       → block publish
+ */
+async function buildReadinessReport(p: ReadinessInput) {
+  const checks: Check[] = [];
+  const sportId = p.sport_slug
+    ? (await supabaseAdmin.from("sports").select("id").eq("slug", p.sport_slug).maybeSingle()).data?.id ?? null
     : null;
 
-  if (!payload.sport_slug) {
-    issues.push({ field: "sport_slug", label: "Sport", reason: "No sport selected on the editor." });
-  } else if (!sportId) {
-    issues.push({ field: "sport_slug", label: "Sport", reason: `Sport "${payload.sport_slug}" not found in sports table.` });
-  } else {
-    ok.push("Sport");
-  }
+  // 1. Knowledge graph
+  checks.push({
+    key: "sport", label: "Sport linked", category: "graph", weight: 8,
+    ok: !!sportId, detail: sportId ? `Linked to ${p.sport_slug}` : (p.sport_slug ? `Sport "${p.sport_slug}" not found in sports table` : "No sport selected"),
+    fixHint: "Editor → Sport dropdown",
+  });
+  checks.push({
+    key: "country", label: "Country linked", category: "graph", weight: 6,
+    ok: !!p.country_code, detail: p.country_code ? `Country: ${p.country_code}` : "No country selected",
+    fixHint: "Editor → Country dropdown",
+  });
+  checks.push({
+    key: "city", label: "City linked", category: "graph", weight: 6,
+    ok: !!p.city, detail: p.city ? `City: ${p.city}` : "No city set",
+    fixHint: "Editor → City field",
+  });
 
-  if (!payload.country_code) {
-    issues.push({ field: "country_code", label: "Country", reason: "No country selected on the editor." });
-  } else {
-    ok.push("Country");
-  }
-
-  if (!payload.city) {
-    issues.push({ field: "city", label: "City", reason: "No city set on the editor." });
-  } else {
-    ok.push("City");
-  }
-
-  // Sessions + Clubs linkage (city-level, sport-scoped when available)
-  if (payload.city) {
-    let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", payload.city);
+  // 2. Sessions + Clubs in the city
+  let sCount = 0, cCount = 0;
+  if (p.city) {
+    let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", p.city);
     if (sportId) sQ = sQ.eq("sport_id", sportId);
-    const { count: sCount } = await sQ;
-    if (!sCount) issues.push({ field: "sessions", label: "Sessions", reason: `No sessions found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
-    else ok.push("Sessions");
-
-    let cQ = supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }).ilike("city", payload.city);
+    sCount = (await sQ).count ?? 0;
+    let cQ = supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }).ilike("city", p.city);
     if (sportId) cQ = cQ.eq("sport_id", sportId);
-    const { count: cCount } = await cQ;
-    if (!cCount) issues.push({ field: "clubs", label: "Clubs", reason: `No clubs found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
-    else ok.push("Clubs");
+    cCount = (await cQ).count ?? 0;
   }
+  checks.push({
+    key: "sessions", label: "Sessions exist in city", category: "links", weight: 10,
+    ok: sCount > 0, detail: p.city ? `${sCount} session(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    fixHint: "Host a session in this city before publishing",
+  });
+  checks.push({
+    key: "clubs", label: "Clubs exist in city", category: "links", weight: 10,
+    ok: cCount > 0, detail: p.city ? `${cCount} club(s) in ${p.city}${p.sport_slug ? ` for ${p.sport_slug}` : ""}` : "Set a city first",
+    fixHint: "Create a club in this city before publishing",
+  });
 
-  // Related articles (same sport, different slug)
-  if (payload.sport_slug) {
-    const { count } = await supabaseAdmin
-      .from("articles").select("id", { count: "exact", head: true })
-      .eq("sport_slug", payload.sport_slug).in("status", ["published", "scheduled"]);
-    if (!count) issues.push({ field: "related", label: "Related Articles", reason: `No other published articles for ${payload.sport_slug}.` });
-    else ok.push("Related Articles");
+  // 3. Related articles (same sport, excluding this draft)
+  let relCount = 0;
+  if (p.sport_slug) {
+    let rQ = supabaseAdmin.from("articles").select("id", { count: "exact", head: true })
+      .eq("sport_slug", p.sport_slug).in("status", ["published", "scheduled"]);
+    if (p.id) rQ = rQ.neq("id", p.id);
+    relCount = (await rQ).count ?? 0;
   }
+  checks.push({
+    key: "related", label: "Related articles exist", category: "links", weight: 8,
+    ok: relCount > 0, detail: p.sport_slug ? `${relCount} other published article(s) for ${p.sport_slug}` : "Set a sport first",
+    fixHint: "Publish another article for this sport, or pick a sport that already has content",
+  });
 
-  return { ok, issues, valid: issues.length === 0 };
+  // 4. Internal links inside body
+  const internalLinkRe = /\]\((\/(?:blog|clubs|sessions|sports|venues|authors)\/[^\s)]+)/g;
+  const internalLinks = [...((p.body_md ?? "").matchAll(internalLinkRe))];
+  checks.push({
+    key: "internal_links", label: "Internal links (≥ 2)", category: "links", weight: 8,
+    ok: internalLinks.length >= 2,
+    detail: `${internalLinks.length} internal link(s) found in body`,
+    fixHint: "Add markdown links like [Clubs in {city}](/clubs?city={city}) to the body",
+  });
+
+  // 5. Content depth
+  const words = (p.body_md ?? "").trim().split(/\s+/).filter(Boolean).length;
+  checks.push({
+    key: "body_length", label: "Body length (≥ 600 words)", category: "content", weight: 10,
+    ok: words >= 600, detail: `${words} word(s)`,
+    fixHint: "Expand the body — use AI draft, then enrich with local detail",
+  });
+
+  // 6. FAQ
+  const faq = (p.faq ?? []).filter((f) => f.q?.trim() && f.a?.trim());
+  checks.push({
+    key: "faq", label: "FAQ entries (≥ 3)", category: "content", weight: 8,
+    ok: faq.length >= 3, detail: `${faq.length} FAQ entries`,
+    fixHint: "Editor → FAQ section",
+  });
+
+  // 7. Duplicate content check
+  let dup = false;
+  if (p.slug || p.title) {
+    let dQ = supabaseAdmin.from("articles").select("id").in("status", ["published", "scheduled"]);
+    if (p.id) dQ = dQ.neq("id", p.id);
+    if (p.slug && p.title) dQ = dQ.or(`slug.eq.${p.slug},title.eq.${p.title.replace(/,/g, "")}`);
+    else if (p.slug) dQ = dQ.eq("slug", p.slug);
+    else if (p.title) dQ = dQ.eq("title", p.title);
+    const { data: dRows } = await dQ.limit(1);
+    dup = (dRows ?? []).length > 0;
+  }
+  checks.push({
+    key: "duplicate", label: "No duplicate slug/title", category: "content", weight: 6,
+    ok: !dup, detail: dup ? "Another published article shares this slug or title" : "Slug and title are unique",
+    fixHint: "Change the slug or title in the editor",
+  });
+
+  // 8. Hero image
+  checks.push({
+    key: "hero", label: "Hero image attached", category: "authority", weight: 8,
+    ok: !!(p.hero_url && p.hero_url.trim()), detail: p.hero_url ? "Hero present" : "Missing hero",
+    fixHint: "Click \"AI hero\" in the editor",
+  });
+
+  // 9. Author
+  checks.push({
+    key: "author", label: "Author set", category: "authority", weight: 4,
+    ok: !!(p.author_name && p.author_name.trim()),
+    detail: p.author_name ?? "Defaults to ILWIR Editorial — set explicitly for stronger signals",
+    fixHint: "Editor → Author name (use \"ILWIR Editorial\")",
+  });
+
+  const total = checks.reduce((s, c) => s + c.weight, 0);
+  const earned = checks.reduce((s, c) => s + (c.ok ? c.weight : 0), 0);
+  const score = Math.round((earned / total) * 100);
+  const blockers = checks.filter((c) => !c.ok);
+  const verdict: "ok" | "warn" | "block" = score >= 80 ? "ok" : score >= 60 ? "warn" : "block";
+
+  return {
+    score,
+    verdict,
+    checks,
+    blockers: blockers.map((b) => ({ key: b.key, label: b.label, category: b.category, reason: b.detail, fixHint: b.fixHint })),
+    // Back-compat with previous validateArticleLinks consumers:
+    ok: checks.filter((c) => c.ok).map((c) => c.label),
+    issues: blockers.map((b) => ({ field: b.key, label: b.label, reason: b.detail })),
+    valid: verdict !== "block",
+  };
 }
 
 export const validateArticleLinks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({
+    id: z.string().uuid().nullable().optional(),
+    slug: z.string().nullable().optional(),
+    title: z.string().nullable().optional(),
+    body_md: z.string().nullable().optional(),
+    hero_url: z.string().nullable().optional(),
+    author_name: z.string().nullable().optional(),
+    faq: z.array(z.object({ q: z.string(), a: z.string() })).nullable().optional(),
     sport_slug: z.string().nullable().optional(),
     country_code: z.string().nullable().optional(),
     city: z.string().nullable().optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
-    return await buildLinkReport(data);
+    return await buildReadinessReport(data);
   });
 
 export const upsertArticle = createServerFn({ method: "POST" })
@@ -146,18 +254,19 @@ export const upsertArticle = createServerFn({ method: "POST" })
     await assertAdmin((context as any).userId);
     const payload: any = { ...data };
     if (payload.status === "published" || payload.status === "scheduled") {
-      const report = await buildLinkReport(payload);
-      if (!report.valid) {
+      const report = await buildReadinessReport(payload);
+      if (report.verdict === "block") {
         const verb = payload.status === "scheduled" ? "schedule" : "publish";
-        const detail = report.issues.map((i) => `• ${i.label}: ${i.reason}`).join("\n");
-        const err: any = new Error(`Cannot ${verb} — orphan content guard blocked publish:\n${detail}`);
-        err.linkReport = report;
+        const detail = report.blockers.map((b) => `• ${b.label}: ${b.reason}`).join("\n");
+        const err: any = new Error(`Cannot ${verb} — SEO Readiness score ${report.score}/100 (need ≥ 60):\n${detail}`);
+        err.readinessReport = report;
         throw err;
       }
     }
     if (payload.status === "published" && !payload.published_at) {
       payload.published_at = new Date().toISOString();
     }
+
     const { data: row, error } = await supabaseAdmin
       .from("articles").upsert(payload, { onConflict: "id" })
       .select("*").maybeSingle();
