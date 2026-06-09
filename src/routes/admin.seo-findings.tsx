@@ -187,8 +187,16 @@ function SeoFindingsAdmin() {
       setNotice(
         `CI SEO audit dispatched on ${res.ref}${res.latest ? ` — run #${res.latest.id}` : ""}.`,
       );
-      // give the workflow a moment, then refresh
-      setTimeout(() => void load(), 3000);
+      // Optimistic run state; the poller will replace it shortly.
+      setCiRun({
+        id: res.latest?.id ?? null,
+        status: "queued",
+        conclusion: null,
+        html_url: res.latest?.html_url ?? null,
+        created_at: res.latest?.created_at ?? new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      });
+      setTimeout(() => void getCiStatus().then(setCiRun).catch(() => {}), 3000);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Trigger failed");
     } finally {
