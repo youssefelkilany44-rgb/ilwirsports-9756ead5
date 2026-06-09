@@ -9,6 +9,8 @@ import { Link } from "@tanstack/react-router";
 import { APP_BRAND } from "@/lib/routes";
 import type { PublicSessionLite, PublicTournamentLite } from "@/lib/seo-public.functions";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
+import { RelatedContent } from "@/components/seo/RelatedContent";
+import { UpdatedBadge } from "@/components/seo/UpdatedBadge";
 
 interface Props {
   club: {
@@ -181,6 +183,16 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
             { label: "All sports in Malaysia", href: "/sports-malaysia" },
           ])}
         />
+
+        <RelatedContent type="club" id={club.slug} title="More on ILWIR" />
+
+        {("updated_at" in club) && (club as { updated_at?: string }).updated_at && (
+          <div className="mt-6 text-center">
+            <UpdatedBadge date={(club as { updated_at?: string }).updated_at!} />
+          </div>
+        )}
+
+
 
 
         <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">

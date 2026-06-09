@@ -14,6 +14,7 @@ import { previewSessionBySlug } from "@/lib/slug.functions";
 import { APP_BRAND, APP_ORIGIN } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
+import { RelatedContent } from "@/components/seo/RelatedContent";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
 import {
@@ -158,11 +159,18 @@ function LocaleSessionRoute() {
     );
   }
   return (
-    <PublicSessionPreview
-      data={q.data?.found ? q.data : null}
-      loading={q.isLoading || authLoading}
-      redirectPath={`/${localeParam}/session/${slug}`}
-      kind="session"
-    />
+    <>
+      <PublicSessionPreview
+        data={q.data?.found ? q.data : null}
+        loading={q.isLoading || authLoading}
+        redirectPath={`/${localeParam}/session/${slug}`}
+        kind="session"
+      />
+      {q.data?.found && q.data.id && (
+        <div className="mx-auto max-w-3xl px-4 pb-16">
+          <RelatedContent type="session" id={q.data.id} />
+        </div>
+      )}
+    </>
   );
 }

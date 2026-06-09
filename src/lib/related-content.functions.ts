@@ -1,0 +1,199 @@
+/**
+ * Related-content server fn — drives the <RelatedContent /> block on
+ * public session / club / article pages. Returns up to ~6 items per
+ * bucket: related sessions, related clubs, related sports hubs and
+ * nearby content. Filtering: same sport + city when known; falls
+ * back to recency. Pure read; no auth.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+const Input = z.object({
+  type: z.enum(["session", "club", "article"]),
+  id: z.string().min(1),
+});
+
+export interface RelatedItem {
+  href: string;
+  label: string;
+  meta?: string;
+}
+
+export interface RelatedContentPayload {
+  relatedSessions: RelatedItem[];
+  relatedClubs: RelatedItem[];
+  relatedSports: RelatedItem[];
+  nearby: RelatedItem[];
+}
+
+const SPORT_HUB_PATHS: Record<string, string> = {
+  football: "/football-malaysia",
+  futsal: "/futsal-malaysia",
+  badminton: "/badminton-malaysia",
+  padel: "/padel-malaysia",
+  pickleball: "/pickleball-malaysia",
+};
+
+function hubsFor(sportName: string | null | undefined, city: string | null | undefined): RelatedItem[] {
+  const items: RelatedItem[] = [];
+  const sport = (sportName ?? "").toLowerCase();
+  if (sport && SPORT_HUB_PATHS[sport]) {
+    items.push({ href: SPORT_HUB_PATHS[sport], label: `${sportName} in Malaysia`, meta: "Hub" });
+  }
+  if (sport === "football" && city) {
+    const c = city.toLowerCase();
+    if (c.includes("kuala lumpur")) items.push({ href: "/football-kuala-lumpur", label: "Football in KL", meta: "City" });
+    if (c.includes("selangor")) items.push({ href: "/football-selangor", label: "Football in Selangor", meta: "City" });
+    if (c.includes("johor")) items.push({ href: "/football-johor", label: "Football in Johor", meta: "City" });
+  }
+  if (sport === "badminton" && city?.toLowerCase().includes("kuala lumpur")) {
+    items.push({ href: "/badminton-kuala-lumpur", label: "Badminton in KL", meta: "City" });
+  }
+  if (sport === "futsal" && city?.toLowerCase().includes("kuala lumpur")) {
+    items.push({ href: "/futsal-kuala-lumpur", label: "Futsal in KL", meta: "City" });
+  }
+  if (items.length === 0) {
+    items.push({ href: "/discover", label: "Discover all sports", meta: "Browse" });
+  }
+  return items.slice(0, 6);
+}
+
+async function contextForSession(id: string) {
+  const { data } = await supabaseAdmin
+    .from("sessions")
+    .select("id, sport_id, city, lat, lng")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return null;
+  let sportName: string | null = null;
+  if (data.sport_id) {
+    const r = await supabaseAdmin.from("sports").select("name").eq("id", data.sport_id).maybeSingle();
+    sportName = (r.data?.name as string | null) ?? null;
+  }
+  return { sportId: data.sport_id as string | null, sportName, city: data.city as string | null };
+}
+
+async function contextForClub(idOrSlug: string) {
+  const looksUuid = /^[0-9a-f-]{36}$/.test(idOrSlug);
+  const q = supabaseAdmin
+    .from("clubs")
+    .select("id, slug, sport_id, city, region")
+    .eq("is_public", true);
+  const { data } = looksUuid
+    ? await q.eq("id", idOrSlug).maybeSingle()
+    : await q.eq("slug", idOrSlug).maybeSingle();
+  if (!data) return null;
+  let sportName: string | null = null;
+  if (data.sport_id) {
+    const r = await supabaseAdmin.from("sports").select("name").eq("id", data.sport_id).maybeSingle();
+    sportName = (r.data?.name as string | null) ?? null;
+  }
+  return {
+    clubId: data.id as string,
+    sportId: data.sport_id as string | null,
+    sportName,
+    city: (data.city ?? data.region) as string | null,
+  };
+}
+
+async function fetchRelatedSessions(opts: {
+  sportId: string | null;
+  city: string | null;
+  excludeId?: string;
+}): Promise<RelatedItem[]> {
+  let q = supabaseAdmin
+    .from("sessions")
+    .select("id, slug, title, start_at, city, venue_name")
+    .eq("visibility", "public")
+    .eq("status", "scheduled")
+    .gte("start_at", new Date().toISOString())
+    .order("start_at", { ascending: true })
+    .limit(6);
+  if (opts.sportId) q = q.eq("sport_id", opts.sportId);
+  if (opts.city) q = q.eq("city", opts.city);
+  if (opts.excludeId) q = q.neq("id", opts.excludeId);
+  const { data } = await q;
+  return (data ?? []).map((s) => ({
+    href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
+    label: s.title,
+    meta: s.venue_name ?? s.city ?? undefined,
+  }));
+}
+
+async function fetchRelatedClubs(opts: {
+  sportId: string | null;
+  city: string | null;
+  excludeId?: string;
+}): Promise<RelatedItem[]> {
+  let q = supabaseAdmin
+    .from("clubs")
+    .select("id, slug, name, city, region, member_count")
+    .eq("is_public", true)
+    .order("member_count", { ascending: false })
+    .limit(6);
+  if (opts.sportId) q = q.eq("sport_id", opts.sportId);
+  if (opts.city) q = q.or(`city.eq.${opts.city},region.eq.${opts.city}`);
+  if (opts.excludeId) q = q.neq("id", opts.excludeId);
+  const { data } = await q;
+  return (data ?? []).map((c) => ({
+    href: `/club/${c.slug}`,
+    label: c.name,
+    meta: c.city ?? c.region ?? undefined,
+  }));
+}
+
+export const getRelatedContent = createServerFn({ method: "GET" })
+  .inputValidator((d) => Input.parse(d))
+  .handler(async ({ data }): Promise<RelatedContentPayload> => {
+    if (data.type === "session") {
+      const ctx = await contextForSession(data.id);
+      if (!ctx) return empty();
+      const [relatedSessions, relatedClubs] = await Promise.all([
+        fetchRelatedSessions({ sportId: ctx.sportId, city: ctx.city, excludeId: data.id }),
+        fetchRelatedClubs({ sportId: ctx.sportId, city: ctx.city }),
+      ]);
+      const nearby = ctx.city
+        ? await fetchRelatedSessions({ sportId: null, city: ctx.city, excludeId: data.id })
+        : [];
+      return {
+        relatedSessions,
+        relatedClubs,
+        relatedSports: hubsFor(ctx.sportName, ctx.city),
+        nearby,
+      };
+    }
+    if (data.type === "club") {
+      const ctx = await contextForClub(data.id);
+      if (!ctx) return empty();
+      const [relatedSessions, relatedClubs] = await Promise.all([
+        fetchRelatedSessions({ sportId: ctx.sportId, city: ctx.city }),
+        fetchRelatedClubs({ sportId: ctx.sportId, city: ctx.city, excludeId: ctx.clubId }),
+      ]);
+      return {
+        relatedSessions,
+        relatedClubs,
+        relatedSports: hubsFor(ctx.sportName, ctx.city),
+        nearby: ctx.city ? await fetchRelatedClubs({ sportId: null, city: ctx.city, excludeId: ctx.clubId }) : [],
+      };
+    }
+    // article — generic: latest sessions + top clubs + sport hubs
+    const [relatedSessions, relatedClubs] = await Promise.all([
+      fetchRelatedSessions({ sportId: null, city: null }),
+      fetchRelatedClubs({ sportId: null, city: null }),
+    ]);
+    return {
+      relatedSessions,
+      relatedClubs,
+      relatedSports: Object.entries(SPORT_HUB_PATHS).map(([s, href]) => ({
+        href,
+        label: `${s[0].toUpperCase()}${s.slice(1)} in Malaysia`,
+        meta: "Hub",
+      })),
+      nearby: [],
+    };
+  });
+
+function empty(): RelatedContentPayload {
+  return { relatedSessions: [], relatedClubs: [], relatedSports: [], nearby: [] };
+}
