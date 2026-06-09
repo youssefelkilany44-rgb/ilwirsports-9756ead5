@@ -324,6 +324,37 @@ function SeoInsightsPage() {
             <Stat label="Total sitemap URLs" value={data.totalSitemapUrls} />
           </section>
 
+          <section className="rounded-2xl border border-white/10 bg-white/5 p-5">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-semibold text-pearl">GSC trend</h2>
+              <div className="flex gap-1">
+                {[7, 28, 90].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => setTrendRange(n as 7 | 28 | 90)}
+                    className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] ${
+                      trendRange === n ? "bg-gold/20 text-gold" : "bg-white/5 text-mist hover:bg-white/10"
+                    }`}
+                  >
+                    {n}d
+                  </button>
+                ))}
+              </div>
+            </div>
+            {trend.isLoading ? (
+              <p className="text-sm text-mist">Loading trend…</p>
+            ) : (trend.data?.snapshots ?? 0) === 0 ? (
+              <p className="text-sm text-mist">No daily snapshots yet. The daily cron populates these.</p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-4">
+                <Stat label={`Impressions (${trendRange}d)`} value={trend.data!.totals.impressions} />
+                <Stat label={`Clicks (${trendRange}d)`} value={trend.data!.totals.clicks} />
+                <Stat label="Avg CTR" value={Math.round(trend.data!.averages.ctr * 1000) / 10} suffix="%" />
+                <Stat label="Avg position" value={Math.round(trend.data!.averages.position * 10) / 10} />
+              </div>
+            )}
+          </section>
+
           <section className="grid gap-4 md:grid-cols-4">
             <Stat label="GSC impressions (28d)" value={data.gsc?.totals.impressions ?? 0} />
             <Stat label="GSC clicks (28d)" value={data.gsc?.totals.clicks ?? 0} />
