@@ -216,6 +216,7 @@ import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/a
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
+import { Route as AuthenticatedAdminArticleClustersRouteImport } from './routes/_authenticated/admin.article-clusters'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
 import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
@@ -1309,6 +1310,12 @@ const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AdminArticlesRoute,
 } as any)
+const AuthenticatedAdminArticleClustersRoute =
+  AuthenticatedAdminArticleClustersRouteImport.update({
+    id: '/_authenticated/admin/article-clusters',
+    path: '/admin/article-clusters',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -1661,6 +1668,7 @@ export interface FileRoutesByFullPath {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -1900,6 +1908,7 @@ export interface FileRoutesByTo {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2142,6 +2151,7 @@ export interface FileRoutesById {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/_authenticated/admin/article-clusters': typeof AuthenticatedAdminArticleClustersRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2385,6 +2395,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2624,6 +2635,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2865,6 +2877,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/_authenticated/admin/article-clusters'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -3021,6 +3034,7 @@ export interface RootRouteChildren {
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  AuthenticatedAdminArticleClustersRoute: typeof AuthenticatedAdminArticleClustersRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -4515,6 +4529,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesIdRouteImport
       parentRoute: typeof AdminArticlesRoute
     }
+    '/_authenticated/admin/article-clusters': {
+      id: '/_authenticated/admin/article-clusters'
+      path: '/admin/article-clusters'
+      fullPath: '/admin/article-clusters'
+      preLoaderRoute: typeof AuthenticatedAdminArticleClustersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
       path: '/u/$handle'
@@ -5254,6 +5275,8 @@ const rootRouteChildren: RootRouteChildren = {
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  AuthenticatedAdminArticleClustersRoute:
+    AuthenticatedAdminArticleClustersRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
