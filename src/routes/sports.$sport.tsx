@@ -132,6 +132,8 @@ function SportHubPage() {
         </section>
       )}
 
+      {d.content && <SportHubBody content={d.content} />}
+
       <DiscoveryRails rails={d.rails} />
     </div>
   );
