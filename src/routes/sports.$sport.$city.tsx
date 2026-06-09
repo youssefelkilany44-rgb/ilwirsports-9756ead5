@@ -54,6 +54,12 @@ export const Route = createFileRoute("/sports/$sport/$city")({
           { name: loaderData.city.name, url },
         ])),
         ...eventScripts,
+        ...((loaderData as any).content?.faqs?.length
+          ? [jsonLdScript(buildFaqJsonLd(
+              (loaderData as any).content.faqs.map((f: any) => ({ question: f.q, answer: f.a })),
+              url,
+            ))]
+          : []),
       ],
     };
   },
