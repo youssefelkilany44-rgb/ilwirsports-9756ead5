@@ -13,6 +13,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getGscTrend } from "@/lib/seo-trend.functions";
+import { useState } from "react";
 
 interface GscRow {
   page: string;
