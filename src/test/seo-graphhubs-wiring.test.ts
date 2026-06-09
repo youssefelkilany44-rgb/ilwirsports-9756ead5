@@ -5,10 +5,21 @@
  * mounts an empty graph that ships zero internal-link surface area.
  */
 import { describe, expect, it } from "vitest";
-import fg from "fast-glob";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 
-const ROUTE_FILES = fg.sync("src/routes/**/*.{ts,tsx}", { absolute: true });
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) out.push(...walk(p));
+    else if (/\.(ts|tsx)$/.test(name)) out.push(p);
+  }
+  return out;
+}
+
+const ROUTE_FILES = walk("src/routes");
 
 function extractGraphProps(src: string): string[] {
   const out: string[] = [];
