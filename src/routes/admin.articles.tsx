@@ -20,7 +20,7 @@ function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
     queryKey: ["admin-articles-list"],
     queryFn: () => fn(),
   });
