@@ -34,13 +34,17 @@ type CreateDiagnostic = {
 function ArticlesList() {
   const fn = useServerFn(listArticles);
   const saveFn = useServerFn(upsertArticle);
+  const createFirstFn = useServerFn(createFirstArticle);
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useQuery({
     queryKey: ["admin-articles-list"],
     queryFn: () => fn(),
   });
   const [filter, setFilter] = useState<Status>("all");
-  const [createDiagnostic, setCreateDiagnostic] = useState<AdminNavDiagnostic | null>(null);
+  const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
+  const [createBusy, setCreateBusy] = useState(false);
+  const createBusyRef = useRef(false);
   const rows = useMemo(
     () => (data ?? []).filter((a) => filter === "all" || a.status === filter),
     [data, filter],
