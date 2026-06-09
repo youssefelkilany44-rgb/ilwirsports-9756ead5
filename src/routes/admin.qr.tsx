@@ -236,8 +236,14 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
   if (!ctx) throw new Error("no-2d-context");
   const m = px / total;
 
-  // Background plate
+  // Pearl-white luxury plate (subtle ivory radial → opts.bg edges)
   ctx.fillStyle = opts.bg;
+  ctx.fillRect(0, 0, px, px);
+  const plate = ctx.createRadialGradient(px / 2, px / 2, px * 0.1, px / 2, px / 2, px * 0.75);
+  plate.addColorStop(0, "#ffffff");
+  plate.addColorStop(0.6, "#fbf8f1");
+  plate.addColorStop(1, opts.bg);
+  ctx.fillStyle = plate;
   ctx.fillRect(0, 0, px, px);
 
   // Subtle shield watermark (5% opacity) on inner plate
@@ -250,8 +256,25 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
   ctx.fill(new Path2D(SHIELD_PATH));
   ctx.restore();
 
-  // Rounded chiclet data modules (skip finder zones)
-  ctx.fillStyle = opts.fg;
+  // Soft gold concentration glows around the 3 finder corners (camera focus pull, kept inside the quiet zone)
+  const eyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  ctx.save();
+  for (const [ex, ey] of eyes) {
+    const gx = (ex + 3.5) * m;
+    const gy = (ey + 3.5) * m;
+    const halo = ctx.createRadialGradient(gx, gy, m * 1.5, gx, gy, m * 6.5);
+    halo.addColorStop(0, "rgba(212,175,55,0.18)");
+    halo.addColorStop(1, "rgba(212,175,55,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(gx - m * 6.5, gy - m * 6.5, m * 13, m * 13);
+  }
+  ctx.restore();
+
+  // Rounded chiclet data modules (skip finder zones) with metallic micro-highlight
   const pad = m * 0.06;
   const sz = m * 0.88;
   const radius = m * 0.32;
@@ -261,17 +284,23 @@ async function renderPremiumQrCanvas(canvas: HTMLCanvasElement, opts: RenderOpts
       if (isFinderModule(x, y, n)) continue;
       const x0 = (margin + x) * m + pad;
       const y0 = (margin + y) * m + pad;
+      ctx.fillStyle = opts.fg;
       roundRectPath(ctx, x0, y0, sz, sz, radius);
       ctx.fill();
+      // Top-left bevel highlight (extremely subtle) — preserves contrast/scan
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      const hl = ctx.createLinearGradient(x0, y0, x0 + sz, y0 + sz);
+      hl.addColorStop(0, "#ffffff");
+      hl.addColorStop(0.35, "rgba(255,255,255,0)");
+      ctx.fillStyle = hl;
+      roundRectPath(ctx, x0, y0, sz, sz, radius);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
   // Premium finder eyes
-  const eyes: [number, number][] = [
-    [margin, margin],
-    [margin + n - 7, margin],
-    [margin, margin + n - 7],
-  ];
   for (const [ex, ey] of eyes) drawPremiumFinderEye(ctx, ex * m, ey * m, m, opts.bg);
 
   if (opts.crest) drawCrestOverlay(canvas);
