@@ -252,9 +252,13 @@ export type Database = {
           country_code: string | null
           created_at: string
           excerpt: string | null
+          faq: Json
+          featured: boolean
           hero_url: string | null
           id: string
+          meta_description: string | null
           published_at: string | null
+          seo_title: string | null
           slug: string
           sport_slug: string | null
           status: string
@@ -268,9 +272,13 @@ export type Database = {
           country_code?: string | null
           created_at?: string
           excerpt?: string | null
+          faq?: Json
+          featured?: boolean
           hero_url?: string | null
           id?: string
+          meta_description?: string | null
           published_at?: string | null
+          seo_title?: string | null
           slug: string
           sport_slug?: string | null
           status?: string
@@ -284,9 +292,13 @@ export type Database = {
           country_code?: string | null
           created_at?: string
           excerpt?: string | null
+          faq?: Json
+          featured?: boolean
           hero_url?: string | null
           id?: string
+          meta_description?: string | null
           published_at?: string | null
+          seo_title?: string | null
           slug?: string
           sport_slug?: string | null
           status?: string

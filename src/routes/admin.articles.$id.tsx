@@ -13,11 +13,17 @@ export const Route = createFileRoute("/admin/articles/$id")({
   component: ArticleEditor,
 });
 
+type Status = "draft" | "scheduled" | "published" | "archived";
+type FaqItem = { q: string; a: string };
+
 const EMPTY = {
   id: undefined as string | undefined, slug: "", title: "", excerpt: "",
   body_md: "", hero_url: "", author_name: "", sport_slug: "", country_code: "",
-  city: "", status: "draft" as "draft" | "published" | "archived",
+  city: "", status: "draft" as Status,
   published_at: null as string | null,
+  featured: false,
+  seo_title: "", meta_description: "",
+  faq: [] as FaqItem[],
 };
 
 function slugify(s: string) {
@@ -55,6 +61,9 @@ function ArticleEditor() {
         country_code: form.country_code || null,
         city: form.city || null,
         published_at: form.published_at || null,
+        seo_title: form.seo_title || null,
+        meta_description: form.meta_description || null,
+        faq: (form.faq ?? []).filter((f) => f.q.trim() && f.a.trim()),
       };
       if (!payload.id) delete payload.id;
       const row = await saveFn({ data: payload });
@@ -106,17 +115,31 @@ function ArticleEditor() {
         </div>
         <Field label="Body (Markdown)"><textarea className="input w-full font-mono text-sm" rows={20} value={form.body_md} onChange={set("body_md")} /></Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Status">
+        <Field label="Status">
             <select className="input w-full" value={form.status} onChange={set("status")}>
-              <option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option>
+              <option value="draft">Draft</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="published">Published</option>
+              <option value="archived">Archived</option>
             </select>
           </Field>
-          <Field label="Publish date (optional — schedule)">
+          <Field label="Publish date (used for Scheduled / future Published)">
             <input className="input w-full" type="datetime-local"
               value={form.published_at ? form.published_at.slice(0, 16) : ""}
               onChange={(e) => setForm((f) => ({ ...f, published_at: e.target.value ? new Date(e.target.value).toISOString() : null }))} />
           </Field>
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.featured} onChange={(e) => setForm((f) => ({ ...f, featured: e.target.checked }))} />
+          <span>Featured</span>
+        </label>
+        <Field label="SEO Title (overrides title in <head>)">
+          <input className="input w-full" maxLength={200} value={form.seo_title ?? ""} onChange={set("seo_title")} />
+        </Field>
+        <Field label="Meta Description">
+          <textarea className="input w-full" rows={2} maxLength={320} value={form.meta_description ?? ""} onChange={set("meta_description")} />
+        </Field>
+        <FaqEditor faq={form.faq} onChange={(faq) => setForm((f) => ({ ...f, faq }))} />
       </div>
       <div className="mt-6 flex items-center gap-3">
         <button onClick={save} className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Save</button>
