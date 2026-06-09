@@ -108,6 +108,18 @@ export function buildSportHubContent(d: SportHubPayload): SportHubContent {
       heading: `Getting started`,
       body: `If you're new: scroll the upcoming sessions list above, find one that fits your skill level and schedule, and tap join. The host is notified instantly, and you'll see venue directions, payment options and the player roster in your dashboard. If you'd rather host: tap create session, pick your sport and venue, set capacity and fee, and publish — ILWIR distributes your listing to nearby players and the right city hub the moment you go live.${articleN > 0 ? ` For deeper reads on technique, training and the ${sportLower} scene, browse the ${articleN} ${sportLower} article${articleN === 1 ? "" : "s"} below.` : ""}`,
     },
+    {
+      heading: `Skill levels, etiquette and fair play`,
+      body: `Every ${sportLower} session lists a clear skill band — beginners-welcome, intermediate, or competitive — so the games you join match your level instead of leaving you out of your depth or under-challenged. Hosts moderate the room, balance teams where the sport allows it, and step in early when a session needs a reset. ILWIR's reputation system rewards reliable players: turn up, play hard, treat the host and your opponents well, and your rating climbs. Repeat no-shows and bad conduct cost you access to the best sessions. The result is a player pool that's self-cleaning over time, which is why long-term ILWIR ${sportLower} regulars describe the standard as noticeably higher than the average pick-up game in their city.`,
+    },
+    {
+      heading: `Safety, payments and refunds`,
+      body: `Hosts are identity-verified before a single listing goes live, and every session shows the host's history, rating and recent sessions so you know exactly who you're meeting. Payments run through ILWIR's protected checkout — your fee is held until the session is confirmed, and a clear refund policy covers cancellations, weather call-offs and no-show hosts. Venues marked verified on ILWIR have been physically checked for ${sportLower} suitability: surface, lighting, changing rooms, parking and access. If anything goes wrong on the day, in-app support and the host rating system give you a real channel to resolve it — not a dead-end contact form, not an unread email thread.`,
+    },
+    {
+      heading: `From one session to a sports life`,
+      body: `The first ${sportLower} session is the hardest. After that, the platform starts working for you: the discovery feed surfaces the hosts and venues you've enjoyed, the people you keep meeting become regular partners, and the clubs you join lock in weekly slots so you stop searching every weekend. ILWIR is built so that ${sportLower} becomes part of your week — not a calendar event you re-plan from scratch every time. Players who use ILWIR consistently end up with a tight squad, a home venue and a rating that opens up the more competitive sessions in their city. Hosts who use ILWIR consistently end up with a full roster, predictable income from their slots and a community around their listings.`,
+    },
   ];
 
   const intro = `${sport} sessions, clubs and city guides on ILWIR — the global sports network where players host, join and rank real games. ${sessionN} upcoming public ${sportLower} session${sessionN === 1 ? "" : "s"}, ${clubN} active club${clubN === 1 ? "" : "s"}, ${cityN} cit${cityN === 1 ? "y" : "ies"}.`;
