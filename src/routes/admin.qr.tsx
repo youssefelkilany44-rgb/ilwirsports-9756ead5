@@ -332,6 +332,15 @@ async function renderPremiumQrSvg(opts: RenderOpts): Promise<string> {
       `</defs>`,
   );
   parts.push(`<rect width="${total}" height="${total}" fill="${opts.bg}"/>`);
+  // Pearl plate radial
+  parts.push(
+    `<defs><radialGradient id="ilwirPlate" cx="0.5" cy="0.5" r="0.75">` +
+      `<stop offset="0" stop-color="#ffffff"/>` +
+      `<stop offset="0.6" stop-color="#fbf8f1"/>` +
+      `<stop offset="1" stop-color="${opts.bg}"/>` +
+      `</radialGradient></defs>`,
+  );
+  parts.push(`<rect width="${total}" height="${total}" fill="url(#ilwirPlate)"/>`);
   // Watermark
   const wm = total * 0.55;
   parts.push(
@@ -339,6 +348,17 @@ async function renderPremiumQrSvg(opts: RenderOpts): Promise<string> {
       wm / 100
     } ${(wm * 1.1) / 110})"><path d="${SHIELD_PATH}" fill="${INK_EMERALD_DEEP}"/></g>`,
   );
+  // Gold concentration halos around finder corners
+  const haloEyes: [number, number][] = [
+    [margin, margin],
+    [margin + n - 7, margin],
+    [margin, margin + n - 7],
+  ];
+  for (const [ex, ey] of haloEyes) {
+    parts.push(
+      `<circle cx="${ex + 3.5}" cy="${ey + 3.5}" r="6" fill="${INK_GOLD}" opacity="0.12"/>`,
+    );
+  }
   // Data modules
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
