@@ -1,110 +1,80 @@
-## ILWIR SEO Phase 3 — Plan
+# SEO Phase 3 — Hubs, Articles CMS, GSC, JSON-LD, CI
 
-Scope guardrail: do NOT touch the 7 core tabs (Home, Sessions, Clubs, Chats, Deen, Store, Profile). Everything ships under `/seo/`, `/lib/seo*`, `/routes/$locale.*`, `/routes/admin.seo-insights.tsx`, sitemaps, and a new article system. No nav redesign.
+Build on the Phase 3 foundation (taxonomy, `articles` table, sitemap, related-content) already shipped. Five focused work-streams, each independently shippable.
 
-Build in 6 work-streams, each shippable independently with tests + grants where applicable.
+## 1. Sport hub routes
 
----
+New public, SSR routes — content-gated so we never ship thin pages.
 
-### 1. Sport-agnostic taxonomy + country scaffold
+- `src/routes/sports.$sport.tsx` → `/sports/:sport`
+  - Loader (public server fn, `supabaseAdmin`): sport meta from `seo-taxonomy`, top cities for that sport (distinct city from `clubs` + `sessions` with counts), recent published `articles` where `sport_slug = $sport`.
+  - Renders: hero (sport name + country-agnostic blurb), "Cities" grid → `/sports/$sport/$city`, "Recent sessions", "Clubs", "Articles".
+  - `head()`: title/description/canonical/OG + `SportsOrganization` + `BreadcrumbList` JSON-LD.
+  - `notFound()` if `getSportBySlug` returns null.
 
-- New `src/lib/seo-taxonomy.ts`:
-  - `SPORTS` (18 entries: football, futsal, basketball, badminton, volleyball, running, cycling, tennis, padel, pickleball, cricket, rugby, swimming, martial-arts, fitness, athletics, hiking, esports) — each `{ slug, name, synonyms, category }`.
-  - `COUNTRIES` (20 entries from spec) — each `{ code, name, locale, currency, primaryCities[] }`.
-  - Helpers: `getSport(slug)`, `getCountry(code)`, `sportHubPath(sport, country)`, `sportCityPath(sport, city, country)`.
-- Replace the hard-coded `SPORT_HUB_PATHS` map in `src/lib/related-content.functions.ts` with the taxonomy.
-- Gate page generation behind a `hasContent(sport, city)` check (clubs OR sessions OR article exists). No mass thin pages.
+- `src/routes/sports.$sport.$city.tsx` → `/sports/:sport/:city`
+  - Loader: clubs, upcoming sessions, articles filtered by sport + city slug (case-insensitive). 404 when all three buckets are empty (orphan prevention).
+  - Renders: hero, sessions list (links to `/sessions/$id`), clubs grid, articles, `<RelatedContent />`.
+  - `head()`: includes `SportsEvent` JSON-LD array for upcoming sessions + `BreadcrumbList`.
 
-### 2. Content cluster routes (sport-agnostic, content-gated)
+- Wire both into `src/routes/sitemap-sports[.]xml.ts` (new), registered in `sitemap[.]xml.ts`. Only emit URLs where `hasContent(sport, city)` returns true.
 
-- One dynamic route family instead of per-sport files:
-  - `src/routes/$sport-malaysia.tsx` → re-route to canonical hub builder.
-  - New `src/routes/sports.$sport.tsx` — country/sport hub. Loader uses `hasContent`; returns `notFound()` when empty.
-  - New `src/routes/sports.$sport.$city.tsx` — sport×city hub (clubs + sessions + nearby).
-- Each emits: H1, intro, clubs grid, sessions grid, related articles, `BreadcrumbList` + `SportsOrganization`/`SportsEvent` JSON-LD via existing `head()` pattern.
-- Reuse `<RelatedContent />` for cross-linking.
+## 2. Admin article CMS
 
-### 3. Internal-linking + freshness everywhere
+- `src/routes/_authenticated/admin.articles.tsx` — list view (status filter, search by title/slug).
+- `src/routes/_authenticated/admin.articles.$id.tsx` — editor: title, slug (auto from title, editable), sport_slug select (from taxonomy), country_code select, city (free text + slugified), hero_url, body_md (textarea + preview), status (draft/published/archived), published_at (datetime, supports scheduling).
+- Server fns in `src/lib/admin-articles.functions.ts` with `requireSupabaseAuth` + `has_role(uid,'admin')` check: `listArticles`, `getArticle`, `upsertArticle`, `deleteArticle`. On publish, set `published_at = coalesce(published_at, now())`; `updated_at` already auto-bumps via trigger → sitemap `<lastmod>` updates for free.
+- `src/routes/blog.$slug.tsx` — public reader. Loader fetches by slug + status='published' + published_at <= now(). Renders markdown (reuse existing renderer if present, else `react-markdown`). `head()` includes `Article` + `BreadcrumbList` JSON-LD, canonical, OG image = hero_url.
+- Add admin nav link in existing admin shell.
 
-- Extend `<RelatedContent />` to add **Related Articles** quadrant (new bucket in `getRelatedContent`).
-- Mount `<RelatedContent />` + `<UpdatedBadge />` on:
-  - Article leaf (new system, see §5)
-  - Sport hub + Sport×City hub
-  - Existing SEO landing pages under `src/routes/$locale.*`
-- Add "Recent activity" indicator (last session start_at) on club cards using existing `clubs.updated_at` + a cheap `last_session_at` subquery cached 10m.
-- Sitemap `<lastmod>` already computed from `max(updated_at)` in `sitemap-shared.ts` — add the same for the new `sitemap-sports.xml` and `sitemap-articles.xml`. New child sitemaps registered in `src/routes/sitemap[.]xml.ts`.
+## 3. GSC insights in admin dashboard
 
-### 4. Article authority system
+Extend `src/routes/_authenticated/admin.seo-insights.tsx`.
 
-- New table `articles` (slug, sport_id nullable, country_code nullable, city nullable, title, excerpt, body_md, hero_url, author, published_at, updated_at, status). Migration includes `GRANT SELECT TO anon, authenticated` + RLS (public read where `status='published'`, admin write via `has_role`).
-- New routes:
-  - `src/routes/blog.tsx` — index (already exists; extend to query DB)
-  - `src/routes/blog.$slug.tsx` — leaf with `Article` + `BreadcrumbList` JSON-LD, `<RelatedContent type="article">`, `<UpdatedBadge>`.
-- Admin authoring screen at `src/routes/_authenticated/admin.articles.tsx` (list + editor; markdown).
-- Seed 0 rows — content is human-written.
+- New server fn `getGscMetrics` (admin-gated) using the `google_search_console` connector gateway:
+  - Site URL = published origin (https://ilwirsports.app).
+  - `/webmasters/v3/sites/{site}/searchAnalytics/query` for last 28d: totals (impressions/clicks/CTR/avg position) + top pages dimension.
+  - `/webmasters/v3/sites/{site}/sitemaps` for indexed vs submitted counts.
+  - In-memory cache 1h (module-level Map).
+- New cards: "Indexed vs Sitemap", "Impressions / Clicks / CTR / Avg Position" (28d), "Top Sport Hub Pages", "Top City Hub Pages", "Top Article Pages" (filter top pages by URL prefix).
+- Graceful fallback: if connector not linked → show "Connect Google Search Console" CTA.
 
-### 5. SEO Insights dashboard (GSC-backed)
+## 4. JSON-LD coverage + tests
 
-Build on the existing `src/routes/admin.seo-insights.tsx`:
+- Helpers in `src/lib/seo-jsonld.ts`: `buildArticleJsonLd`, `buildSportsEventJsonLd`, `buildBreadcrumbJsonLd`, `buildSportsOrganizationJsonLd`. Used by routes in §1 and §2.
+- Tests:
+  - `src/test/seo-jsonld-article.test.ts` — validates required `Article` fields (headline, datePublished, author, image, mainEntityOfPage).
+  - `src/test/seo-jsonld-sports-event.test.ts` — validates `SportsEvent` (name, startDate, location.address, sport).
+  - Extend `src/test/seo-jsonld-validate.test.ts` to walk all hub/article routes (regex over rendered head) and fail on missing/invalid `@type`.
 
-- New server fn `getGscMetrics({ startDate, endDate, dimensions })` calling connector gateway (`/google_search_console/webmasters/v3/sites/{siteUrl}/searchAnalytics/query`). Cached 1h in-memory.
-- Add cards: Indexed vs Sitemap counts, Top Landing Pages, Top Sport Pages (filter dim=page contains `/sports/`), Top City Pages, Impressions / Clicks / CTR / Avg Position trend (28-day).
-- Keep existing thin/orphan detection. Add CSV export already wired.
-- Manual "Re-sync now" per hub: already in plan v2 — confirm button calls fn with `cache: 'reload'`.
-- Graceful fallback when `GOOGLE_SEARCH_CONSOLE_API_KEY` missing → "Connect" CTA.
+## 5. CI workflow
 
-### 6. Schema validation in CI
+`.github/workflows/seo.yml` — runs on PR:
+- `bun install`
+- `bunx vitest run src/test/seo-taxonomy.test.ts src/test/seo-jsonld-*.test.ts src/test/seo-sitemap.test.ts src/test/seo-orphan.test.ts`
+- New `src/test/seo-sitemap.test.ts` — parses generated sitemap XML, asserts no duplicate `<loc>`, every `<loc>` has `<lastmod>`.
+- New `src/test/seo-orphan.test.ts` — for each `(sport, city)` in taxonomy, asserts `hasContent` gate matches what sitemap emits (no orphan URLs, no thin pages).
 
-- Extend `src/test/seo-jsonld-validate.test.ts`:
-  - `SportsOrganization` on `/sports/$sport` hub
-  - `SportsEvent` on session leaf (required: name, startDate, location, organizer, eventStatus)
-  - `Article` on `/blog/$slug`
-  - `FAQPage` on hubs that include FAQ section
-  - `BreadcrumbList` everywhere with depth ≥ 2
-- Add `.github/workflows/seo-schema.yml` running `bunx vitest run src/test/seo-jsonld-*`.
+## Order of implementation
 
----
+1. JSON-LD helpers + Article/SportsEvent tests (§4 partial).
+2. Sport hubs §1 (depends on helpers).
+3. Article CMS + public blog reader §2.
+4. Sitemap-sports + orphan/sitemap tests §5 partial.
+5. GSC dashboard §3.
+6. CI workflow §5 final.
 
-### Files (new)
+## Out of scope
 
-```
-src/lib/seo-taxonomy.ts
-src/routes/sports.$sport.tsx
-src/routes/sports.$sport.$city.tsx
-src/routes/blog.$slug.tsx
-src/routes/_authenticated/admin.articles.tsx
-src/routes/sitemap-sports[.]xml.ts
-src/routes/sitemap-articles[.]xml.ts
-src/test/seo-jsonld-sports-event.test.ts
-src/test/seo-jsonld-article.test.ts
-supabase migration: articles table + RLS + GRANTs
-```
+- Multi-language articles, comments, UGC.
+- GSC URL Inspection API (rate-limited; revisit Phase 4).
+- Any change to the 7 stable tabs.
 
-### Files (edit)
+## Technical notes
 
-```
-src/lib/related-content.functions.ts   (taxonomy + articles bucket)
-src/components/seo/RelatedContent.tsx  (articles quadrant)
-src/routes/admin.seo-insights.tsx      (GSC cards)
-src/routes/sitemap[.]xml.ts            (register new children)
-src/lib/sitemap-shared.ts              (sports+articles lastmod)
-src/routes/blog.tsx                    (DB-backed index)
-```
+- All new public loaders call admin-elevated server fns with explicit column projection — no broad `TO anon` policies.
+- `body_md` rendered with `react-markdown` + `remark-gfm` + `rehype-sanitize` (add deps if missing).
+- GSC connector linked via `standard_connectors--connect` on first dashboard load if missing.
+- Hub routes: `head()` reads loader data via `Route.useLoaderData()` not allowed in head — use `loader`-returned data passed through `head: ({ loaderData }) => ...`.
 
-### Out of scope
-
-- Per-user generated content (UGC) for SEO pages — invites spam.
-- Multi-language article translations — Phase 4.
-- GSC URL Inspection API for per-URL indexed status — rate-limited; show aggregate only.
-- Touching any of the 7 core tabs.
-
-### Order of execution
-
-1. Taxonomy (§1) — unblocks everything.
-2. Articles table + routes (§4) — needed by §3 quadrant.
-3. Internal linking + freshness (§3).
-4. Sport/city hubs (§2).
-5. GSC dashboard (§5).
-6. Schema CI (§6).
-
-Approve to build all 6, or tell me which to defer/reorder.
+Ready to implement in this order, or want to defer/reorder?

@@ -1,0 +1,91 @@
+/**
+ * Public article reader for CMS-authored articles. Static legacy blog
+ * routes (e.g. /blog/best-futsal-courts-kuala-lumpur) match first;
+ * unknown slugs fall through to this dynamic route.
+ */
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { getPublicArticle } from "@/lib/admin-articles.functions";
+import {
+  buildArticleJsonLd, buildBreadcrumbJsonLd, jsonLdScript,
+} from "@/lib/seo-jsonld";
+import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { getSport } from "@/lib/seo-taxonomy";
+
+export const Route = createFileRoute("/blog/$slug")({
+  loader: async ({ params }) => {
+    const article = await getPublicArticle({ data: { slug: params.slug } });
+    if (!article) throw notFound();
+    return article;
+  },
+  head: ({ loaderData, params }) => {
+    if (!loaderData) return {};
+    const url = `${APP_ORIGIN}/blog/${params.slug}`;
+    const title = `${loaderData.title} | ${APP_BRAND}`;
+    const description = loaderData.excerpt ?? loaderData.title;
+    const image = loaderData.hero_url ?? "/og-default.jpg?v=3";
+    return {
+      meta: [
+        { title }, { name: "description", content: description },
+        { property: "og:title", content: loaderData.title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: url },
+        { property: "og:image", content: image.startsWith("http") ? image : `${APP_ORIGIN}${image}` },
+        { property: "og:site_name", content: APP_BRAND },
+        { name: "twitter:card", content: "summary_large_image" },
+        loaderData.published_at ? { property: "article:published_time", content: loaderData.published_at } : null,
+        loaderData.updated_at ? { property: "article:modified_time", content: loaderData.updated_at } : null,
+      ].filter(Boolean) as any,
+      links: [{ rel: "canonical", href: url }],
+      scripts: [
+        jsonLdScript(buildArticleJsonLd({
+          url, title: loaderData.title, description,
+          image: loaderData.hero_url ?? undefined,
+          datePublished: loaderData.published_at ?? loaderData.updated_at ?? new Date().toISOString(),
+          dateModified: loaderData.updated_at ?? undefined,
+          authorName: loaderData.author_name ?? undefined,
+        })),
+        jsonLdScript(buildBreadcrumbJsonLd([
+          { name: "Home", url: APP_ORIGIN },
+          { name: "Blog", url: `${APP_ORIGIN}/blog` },
+          { name: loaderData.title, url },
+        ])),
+      ],
+    };
+  },
+  component: BlogArticle,
+});
+
+function renderMd(md: string): string {
+  // Minimal safe markdown → HTML: headings, paragraphs, bold, italic, links.
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]);
+  return esc(md)
+    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+    .split(/\n\n+/).map((p) => p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`).join("\n");
+}
+
+function BlogArticle() {
+  const a = Route.useLoaderData();
+  const sport = a.sport_slug ? getSport(a.sport_slug) : null;
+  return (
+    <article className="mx-auto max-w-3xl px-4 py-10 text-foreground">
+      <nav className="text-xs text-muted-foreground"><Link to="/">Home</Link> / <Link to="/blog">Blog</Link></nav>
+      <h1 className="mt-4 font-display text-4xl font-bold">{a.title}</h1>
+      {a.excerpt && <p className="mt-3 text-lg text-muted-foreground">{a.excerpt}</p>}
+      {a.hero_url && <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />}
+      <div className="prose prose-invert mt-8 max-w-none"
+        dangerouslySetInnerHTML={{ __html: renderMd(a.body_md ?? "") }} />
+      {sport && (
+        <div className="mt-10 rounded-xl border border-border bg-card/40 p-4 text-sm">
+          More on <Link to="/sports/$sport" params={{ sport: sport.slug }} className="underline">{sport.name}</Link>
+          {a.city && <> · <Link to="/sports/$sport/$city" params={{ sport: sport.slug, city: a.city }} className="underline">{a.city}</Link></>}
+        </div>
+      )}
+    </article>
+  );
+}
