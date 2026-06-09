@@ -253,34 +253,43 @@ function SeoAuditDashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.slice(0, 60).map((p) => (
-                    <tr key={p.ts} className="border-t">
-                      <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
-                      <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
-                      <td className="p-3 text-right">{p.warnings}</td>
-                      <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>{p.thin}</td>
-                      <td className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}>
-                        {p.canonicalFailures}
-                      </td>
-                      <td className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}>
-                        {p.robotsFailures}
-                      </td>
-                      <td className="p-3 text-right">{p.pages}</td>
-                      <td className="p-3 text-right">{p.sitemapUrls}</td>
-                      <td className="p-3 text-right">
-                        {p.runUrl ? (
-                          <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-                            #{p.runId ?? "open"}
-                          </a>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {visible
+                    .slice((page - 1) * pageSize, page * pageSize)
+                    .map((p) => (
+                      <tr key={p.ts} className="border-t">
+                        <td className="p-3 font-mono text-xs">{new Date(p.ts).toLocaleString()}</td>
+                        <td className={`p-3 text-right ${p.errors ? "text-destructive" : ""}`}>{p.errors}</td>
+                        <td className="p-3 text-right">{p.warnings}</td>
+                        <td className={`p-3 text-right ${p.thin ? "text-amber-500" : ""}`}>{p.thin}</td>
+                        <td className={`p-3 text-right ${p.canonicalFailures ? "text-destructive" : ""}`}>
+                          {p.canonicalFailures}
+                        </td>
+                        <td className={`p-3 text-right ${p.robotsFailures ? "text-destructive" : ""}`}>
+                          {p.robotsFailures}
+                        </td>
+                        <td className="p-3 text-right">{p.pages}</td>
+                        <td className="p-3 text-right">{p.sitemapUrls}</td>
+                        <td className="p-3 text-right">
+                          {p.runUrl ? (
+                            <a href={p.runUrl} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+                              #{p.runId ?? "open"}
+                            </a>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={visible.length}
+              onPage={setPage}
+              onPageSize={setPageSize}
+            />
           </section>
         </>
       )}
