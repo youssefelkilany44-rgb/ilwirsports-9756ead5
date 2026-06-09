@@ -500,9 +500,7 @@ function HomePage() {
           <RegionPicker />
         </div>
         <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
-          Lead with <span className="text-gradient-emerald">workrate</span>.
-          <br />
-          Play with <span className="text-gradient-gold">ikhlas</span>.
+          Your <span className="text-gradient-emerald">sports ecosystem</span> for prayer-aware sessions, brotherhood, and venues.
         </h1>
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
         <Link
