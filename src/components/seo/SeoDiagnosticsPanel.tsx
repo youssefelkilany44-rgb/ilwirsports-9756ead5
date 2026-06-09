@@ -246,6 +246,57 @@ export function SeoDiagnosticsPanel() {
   const [progress, setProgress] = useState<
     { pattern: string; status: "pending" | "scanning" | "ok" | "failed"; failingPaths?: string[]; error?: string }[]
   >([]);
+  const [dispatchKey, setDispatchKey] = useState("");
+  const [extraInputs, setExtraInputs] = useState("{}");
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<any | null>(null);
+
+  async function runWorkflow() {
+    setDispatchBusy(true);
+    setDispatchResult(null);
+    let extra: Record<string, string> = {};
+    const trimmed = extraInputs.trim();
+    if (trimmed && trimmed !== "{}") {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("must be a JSON object");
+        }
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v !== "string") throw new Error(`input "${k}" must be a string`);
+          extra[k] = v;
+        }
+      } catch (e: any) {
+        setDispatchBusy(false);
+        setDispatchResult({ ok: false, stage: "client-validate", error: `extra inputs invalid: ${e?.message ?? e}` });
+        return;
+      }
+    }
+    const cleaned = validation.valid.join(",");
+    const inputs = { ...(cleaned ? { only: cleaned } : {}), ...extra };
+
+    const MAX = 3;
+    for (let attempt = 1; attempt <= MAX; attempt++) {
+      try {
+        const res = await fetch("/api/public/seo-dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-seo-dispatch-key": dispatchKey },
+          body: JSON.stringify({ inputs }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setDispatchResult({ httpStatus: res.status, clientAttempt: attempt, ...data });
+        if (res.status < 500 || attempt === MAX) break;
+      } catch (e: any) {
+        if (attempt === MAX) {
+          setDispatchResult({ ok: false, error: e?.message ?? "network error" });
+          break;
+        }
+      }
+      await new Promise((r) => setTimeout(r, 500 * 2 ** (attempt - 1)));
+    }
+    setDispatchBusy(false);
+  }
+
 
   const validation = useMemo(() => validateAllowlist(allow), [allow]);
 
@@ -639,6 +690,68 @@ export function SeoDiagnosticsPanel() {
         >
           Raw
         </button>
+      </div>
+
+      <div className="mt-4 border-t border-gold/20 pt-2">
+        <div className="text-[10px] uppercase tracking-wider text-mist">
+          Run SEO workflow (workflow_dispatch)
+        </div>
+        <input
+          type="password"
+          value={dispatchKey}
+          onChange={(e) => setDispatchKey(e.target.value)}
+          placeholder="x-seo-dispatch-key"
+          className="mt-1 w-full rounded-md border border-gold/20 bg-black/60 px-2 py-1 font-mono text-[10px] text-pearl outline-none focus:border-gold"
+        />
+        <textarea
+          value={extraInputs}
+          onChange={(e) => setExtraInputs(e.target.value)}
+          rows={2}
+          spellCheck={false}
+          placeholder='extra inputs as JSON, e.g. { "branch": "main" }'
+          className="mt-1 w-full rounded-md border border-gold/20 bg-black/60 px-2 py-1 font-mono text-[10px] text-pearl outline-none focus:border-gold"
+        />
+        <button
+          onClick={runWorkflow}
+          disabled={dispatchBusy || !dispatchKey}
+          className="mt-1 w-full rounded-md border border-gold/30 px-2 py-1 text-[10px] text-pearl hover:border-gold disabled:opacity-40"
+        >
+          {dispatchBusy ? "dispatching…" : "Run SEO diagnostics"}
+        </button>
+        {dispatchResult && (
+          <div className="mt-2 text-[10px]">
+            {dispatchResult.ok ? (
+              <div className="text-emerald-300">
+                ✓ dispatched (attempts {dispatchResult.attempts ?? 1}) — status{" "}
+                {dispatchResult.status}
+                {dispatchResult.runUrl && (
+                  <>
+                    {" — "}
+                    <a
+                      href={dispatchResult.runUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-pearl"
+                    >
+                      open run
+                    </a>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="text-rose-300">
+                ✗ {dispatchResult.stage ? `[${dispatchResult.stage}] ` : ""}
+                {dispatchResult.error ?? `HTTP ${dispatchResult.httpStatus}`}
+              </div>
+            )}
+            <details className="mt-1">
+              <summary className="cursor-pointer text-mist">diagnostic JSON</summary>
+              <pre className="mt-1 max-h-40 overflow-auto rounded bg-black/60 p-1 text-[9px] text-pearl">
+                {JSON.stringify(dispatchResult, null, 2)}
+              </pre>
+            </details>
+          </div>
+        )}
       </div>
     </div>
   );
