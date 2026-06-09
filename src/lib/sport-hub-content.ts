@@ -182,7 +182,7 @@ export function buildSportCityHubContent(d: SportCityHubPayload): SportHubConten
     },
     {
       heading: `Joining the ${city} ${sportLower} scene`,
-      body: `The fastest way in is to join one upcoming session this week. Show up, play, rate your host, and the discovery engine starts learning your level, your schedule and your preferred venues. Within a couple of weeks you'll have a feed full of sessions that genuinely fit your life — and a roster of players you'll see again and again.${articleN > 0 ? ` For local context, read the ${articleN} ${sportLower} article${articleN === 1 ? "" : "s"} below.` : ""}`,
+      body: `The fastest way in is to join one upcoming session this week. Show up, play, rate your host, and the discovery engine starts learning your level, your schedule and your preferred venues. Within a couple of weeks you'll have a feed full of sessions that genuinely fit your life — and a roster of players you'll see again and again. The ${city} ${sportLower} community on ILWIR is welcoming to new arrivals: most hosts run beginners-welcome sessions alongside their competitive slots, and clubs almost always have a casual entry tier before you commit to membership. If you've moved to ${city} from another city, your ILWIR reputation moves with you — your host rating, your sessions joined and your reliability score all carry over, which means you don't restart from zero in a new scene.${articleN > 0 ? ` For local context, read the ${articleN} ${sportLower} article${articleN === 1 ? "" : "s"} below.` : ""}`,
     },
     {
       heading: `Bring`,
