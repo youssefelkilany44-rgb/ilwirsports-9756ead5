@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
+import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
