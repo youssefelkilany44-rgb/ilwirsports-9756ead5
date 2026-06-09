@@ -7,7 +7,7 @@
  * coverage-only view (gatekeeper rule — no UI without functionality).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { createServerFn } from "@tanstack/react-start";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -29,10 +29,31 @@ interface ThinPage {
   wordCount: number;
 }
 
+async function gscFetchWithBackoff(url: string, init: RequestInit, attempts = 3): Promise<Response> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const r = await fetch(url, init);
+      if (r.status === 429 || r.status === 503) {
+        const retryAfter = Number(r.headers.get("retry-after")) || 0;
+        const wait = retryAfter > 0 ? retryAfter * 1000 : Math.min(8000, 500 * 2 ** i);
+        await new Promise((res) => setTimeout(res, wait));
+        continue;
+      }
+      return r;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((res) => setTimeout(res, Math.min(4000, 400 * 2 ** i)));
+    }
+  }
+  if (lastErr) throw lastErr;
+  return new Response("rate limited", { status: 429 });
+}
+
 async function fetchGsc(): Promise<{
   rows: GscRow[];
   totals: { clicks: number; impressions: number };
-  status: "ok" | "missing-secret" | "error";
+  status: "ok" | "missing-secret" | "rate-limited" | "error";
   error?: string;
 } | null> {
   const lk = process.env.LOVABLE_API_KEY;
@@ -42,7 +63,7 @@ async function fetchGsc(): Promise<{
     const end = new Date().toISOString().slice(0, 10);
     const start = new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10);
     const url = `https://connector-gateway.lovable.dev/google_search_console/webmasters/v3/sites/${encodeURIComponent(SITEMAP_BASE_URL + "/")}/searchAnalytics/query`;
-    const r = await fetch(url, {
+    const r = await gscFetchWithBackoff(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${lk}`,
@@ -51,7 +72,11 @@ async function fetchGsc(): Promise<{
       },
       body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 25 }),
     });
-    if (!r.ok) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "error", error: `${r.status}` };
+    if (r.status === 429) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "rate-limited", error: "GSC rate limit (429)" };
+    if (!r.ok) {
+      const body = await r.text().catch(() => "");
+      return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "error", error: `HTTP ${r.status}: ${body.slice(0, 200)}` };
+    }
     const j = (await r.json()) as { rows?: Array<{ keys: string[]; clicks: number; impressions: number; ctr: number; position: number }> };
     const rows: GscRow[] = (j.rows ?? []).map((row) => ({
       page: row.keys[0],
@@ -167,19 +192,78 @@ export const Route = createFileRoute("/admin/seo-insights")({
 
 function SeoInsightsPage() {
   const fetcher = useServerFn(getSeoInsights);
-  const { data, isLoading } = useQuery({
+  const qc = useQueryClient();
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["admin-seo-insights"],
     queryFn: () => fetcher(),
     staleTime: 5 * 60 * 1000,
   });
 
+  const resync = () => qc.invalidateQueries({ queryKey: ["admin-seo-insights"] });
+
+  const exportCsv = () => {
+    if (!data) return;
+    const esc = (v: unknown) => {
+      const s = String(v ?? "");
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows: string[] = [];
+    rows.push("# ILWIR SEO Insights export");
+    rows.push(`# Generated ${data.generatedAt}`);
+    rows.push("");
+    rows.push("section,key,value");
+    rows.push(`summary,sitemap_static,${data.sitemapStaticCount}`);
+    rows.push(`summary,public_clubs,${data.publicClubs}`);
+    rows.push(`summary,upcoming_sessions,${data.upcomingPublicSessions}`);
+    rows.push(`summary,total_sitemap_urls,${data.totalSitemapUrls}`);
+    rows.push(`summary,gsc_impressions_28d,${data.gsc?.totals.impressions ?? 0}`);
+    rows.push(`summary,gsc_clicks_28d,${data.gsc?.totals.clicks ?? 0}`);
+    rows.push(`summary,gsc_status,${data.gsc?.status ?? "n/a"}`);
+    rows.push("");
+    rows.push("section,url,reason,word_count,description_length");
+    for (const t of data.thin) rows.push(["thin", t.url, t.reason, t.wordCount, t.descriptionLength].map(esc).join(","));
+    rows.push("");
+    rows.push("section,url");
+    for (const o of data.orphan) rows.push(`orphan,${esc(o)}`);
+    rows.push("");
+    rows.push("section,page,impressions,clicks,ctr,position");
+    for (const r of data.gsc?.rows ?? []) rows.push(["gsc", r.page, r.impressions, r.clicks, r.ctr, r.position].map(esc).join(","));
+    const blob = new Blob(["\ufeff", rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `seo-insights-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+
   return (
     <div className="space-y-6 p-6">
-      <header>
-        <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>
-        <p className="mt-1 text-sm text-mist">
-          Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when the Search Console connector is linked.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-pearl">SEO Insights</h1>
+          <p className="mt-1 text-sm text-mist">
+            Sitemap coverage, hub routes, content freshness. Live GSC impressions/clicks when the Search Console connector is linked.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={resync}
+            disabled={isFetching}
+            className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-pearl hover:bg-white/10 disabled:opacity-50"
+          >
+            {isFetching ? "Re-syncing…" : "Re-sync now"}
+          </button>
+          <button
+            onClick={exportCsv}
+            disabled={!data}
+            className="rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-gold hover:bg-gold/20 disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+        </div>
       </header>
 
       {isLoading || !data ? (
@@ -203,6 +287,8 @@ function SeoInsightsPage() {
             <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
               GSC: {data.gsc?.status === "missing-secret"
                 ? "Connect the Google Search Console connector to populate impressions and clicks."
+                : data.gsc?.status === "rate-limited"
+                ? "Search Console rate-limited the request. Try Re-sync in a minute."
                 : `Search Console request failed (${data.gsc?.error ?? "unknown"}).`}
             </p>
           )}
