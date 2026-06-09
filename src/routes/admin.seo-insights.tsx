@@ -154,6 +154,39 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
     }
   });
 
+  // Derive sport/city breakdowns from page URLs. Pattern-matches both
+  // legacy flat slugs (e.g. /football-malaysia) and the new
+  // /sports/{sport}/{city} structure. Sport-agnostic — we don't
+  // hardcode a list; whatever appears in GSC bubbles up.
+  type Agg = { impressions: number; clicks: number; pages: number };
+  const sportMap = new Map<string, Agg>();
+  const cityMap = new Map<string, Agg>();
+  for (const row of gsc?.rows ?? []) {
+    let path = "";
+    try { path = new URL(row.page).pathname; } catch { continue; }
+    const newHub = path.match(/^\/sports\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/);
+    const legacy = path.match(/^\/([a-z]+)-([a-z-]+)$/);
+    const sport = newHub?.[1] ?? legacy?.[1];
+    const city = newHub?.[2] ?? legacy?.[2];
+    if (sport) {
+      const a = sportMap.get(sport) ?? { impressions: 0, clicks: 0, pages: 0 };
+      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      sportMap.set(sport, a);
+    }
+    if (city) {
+      const a = cityMap.get(city) ?? { impressions: 0, clicks: 0, pages: 0 };
+      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      cityMap.set(city, a);
+    }
+  }
+  const byImpr = (a: [string, Agg], b: [string, Agg]) => b[1].impressions - a[1].impressions;
+  const sportBreakdown = [...sportMap.entries()].sort(byImpr).map(([k, v]) => ({ key: k, ...v }));
+  const cityBreakdown = [...cityMap.entries()].sort(byImpr).map(([k, v]) => ({ key: k, ...v }));
+
+  const rows = gsc?.rows ?? [];
+  const avgCtr = rows.length ? rows.reduce((s, r) => s + r.ctr, 0) / rows.length : 0;
+  const avgPos = rows.length ? rows.reduce((s, r) => s + r.position, 0) / rows.length : 0;
+
   return {
     sitemapStaticCount,
     publicClubs: clubs.count ?? 0,
@@ -162,6 +195,10 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
     hubs: hubPaths,
     gsc,
     hubGsc,
+    sportBreakdown,
+    cityBreakdown,
+    avgCtr,
+    avgPos,
     thin,
     orphan,
     generatedAt: new Date().toISOString(),
@@ -277,10 +314,16 @@ function SeoInsightsPage() {
             <Stat label="Total sitemap URLs" value={data.totalSitemapUrls} />
           </section>
 
-          <section className="grid gap-4 md:grid-cols-3">
+          <section className="grid gap-4 md:grid-cols-4">
             <Stat label="GSC impressions (28d)" value={data.gsc?.totals.impressions ?? 0} />
             <Stat label="GSC clicks (28d)" value={data.gsc?.totals.clicks ?? 0} />
-            <Stat label="Thin pages" value={data.thin.length} />
+            <Stat label="Avg CTR" value={Math.round((data.avgCtr ?? 0) * 1000) / 10} suffix="%" />
+            <Stat label="Avg position" value={Math.round((data.avgPos ?? 0) * 10) / 10} />
+          </section>
+
+          <section className="grid gap-4 md:grid-cols-2">
+            <Breakdown title="By sport" rows={data.sportBreakdown ?? []} />
+            <Breakdown title="By city" rows={data.cityBreakdown ?? []} />
           </section>
 
           {data.gsc?.status !== "ok" && (
