@@ -21,7 +21,7 @@ export const Route = createFileRoute("/sports/$sport/$city")({
     const url = `${APP_ORIGIN}/sports/${params.sport}/${params.city}`;
     const title = `${loaderData.sport.name} in ${loaderData.city.name} | ${APP_BRAND}`;
     const description = `${loaderData.recentSessions.length} upcoming ${loaderData.sport.name.toLowerCase()} sessions, ${loaderData.topClubs.length} clubs and local guides in ${loaderData.city.name}.`;
-    const eventScripts = loaderData.recentSessions.slice(0, 10).map((s) =>
+    const eventScripts = loaderData.recentSessions.slice(0, 10).map((s: any) =>
       jsonLdScript(buildSportsEventJsonLd({
         url: s.slug ? `${APP_ORIGIN}/session/${s.slug}` : `${APP_ORIGIN}/sessions/${s.id}`,
         name: s.title, sport: loaderData.sport.name,
