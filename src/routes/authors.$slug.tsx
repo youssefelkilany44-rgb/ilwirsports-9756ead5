@@ -148,6 +148,7 @@ function AuthorPage() {
           </ul>
         )}
       </section>
+      <DiscoveryRails rails={rails} />
     </main>
   );
 }
