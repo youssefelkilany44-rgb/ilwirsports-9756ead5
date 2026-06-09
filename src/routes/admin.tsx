@@ -141,6 +141,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/reports", label: "Reports", icon: Flag },
       { to: "/admin/seo-findings", label: "SEO Findings", icon: LineChart },
       { to: "/admin/seo-insights", label: "SEO Insights", icon: LineChart },
+      { to: "/admin/articles", label: "SEO Articles", icon: LineChart },
     ],
   },
   {
