@@ -82,6 +82,43 @@ export const listArticles = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+export const logCreateFirstArticleAuthFailure = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({
+      clientAttemptId: z.string().uuid(),
+      requestedFrom: z.string().max(255),
+      reason: z.enum(["session-timeout", "no-session", "back-navigation", "network-error", "cors-error"]),
+      statusCode: z.number().int().nullable().optional(),
+      errorMessage: z.string().max(2000).nullable().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    const audit = await recordAdminAuditWithResult({
+      // NIL uuid — caller has no admin identity at this point.
+      actorId: "00000000-0000-0000-0000-000000000000",
+      actorEmail: null,
+      action: "article.create_first_attempt",
+      resourceType: "article",
+      resourceId: null,
+      metadata: {
+        attempted_at: new Date().toISOString(),
+        request_params: {
+          source: "seo-articles-empty-state",
+          clientAttemptId: data.clientAttemptId,
+          requestedFrom: data.requestedFrom,
+        },
+        response_status: data.statusCode ?? 401,
+        outcome: "auth-rejected",
+        transient: false,
+        error: { code: data.reason, message: data.errorMessage ?? data.reason },
+        credit_deduction: { attempted: false, deducted: false, reason: data.reason },
+        trace_id: data.clientAttemptId,
+        pre_auth: true,
+      },
+    });
+    return { ok: audit.ok, auditError: audit.ok ? null : audit.error };
+  });
+
 export const createFirstArticle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => CreateFirstArticleInput.parse(d))
@@ -94,6 +131,37 @@ export const createFirstArticle = createServerFn({ method: "POST" })
       clientAttemptId: data.clientAttemptId,
       retryOfAttemptId: data.retryOfAttemptId ?? null,
     };
+
+    // Idempotency: if a prior attempt with this clientAttemptId already
+    // succeeded, return that article instead of inserting a duplicate.
+    const { data: priorRows } = await supabaseAdmin
+      .from("admin_audit_log")
+      .select("resource_id, metadata, created_at")
+      .eq("action", "article.create_first_attempt")
+      .contains("metadata", { trace_id: traceId, outcome: "success" } as any)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const prior = (priorRows ?? [])[0] as any;
+    if (prior?.resource_id) {
+      const { data: existing } = await supabaseAdmin
+        .from("articles")
+        .select("id, slug, title, status, created_at")
+        .eq("id", prior.resource_id)
+        .maybeSingle();
+      if (existing) {
+        return {
+          ok: true as const,
+          transient: false,
+          statusCode: 200,
+          traceId,
+          article: existing,
+          creditDeduction: { attempted: false, deducted: false, reason: "idempotent-replay" },
+          auditLogged: true,
+          auditError: null,
+          idempotentReplay: true,
+        };
+      }
+    }
     try {
       await assertAdmin((context as any).userId);
       const payload = firstArticlePayload(data.clientAttemptId);
