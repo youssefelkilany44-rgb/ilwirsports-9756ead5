@@ -691,6 +691,68 @@ export function SeoDiagnosticsPanel() {
           Raw
         </button>
       </div>
+
+      <div className="mt-4 border-t border-gold/20 pt-2">
+        <div className="text-[10px] uppercase tracking-wider text-mist">
+          Run SEO workflow (workflow_dispatch)
+        </div>
+        <input
+          type="password"
+          value={dispatchKey}
+          onChange={(e) => setDispatchKey(e.target.value)}
+          placeholder="x-seo-dispatch-key"
+          className="mt-1 w-full rounded-md border border-gold/20 bg-black/60 px-2 py-1 font-mono text-[10px] text-pearl outline-none focus:border-gold"
+        />
+        <textarea
+          value={extraInputs}
+          onChange={(e) => setExtraInputs(e.target.value)}
+          rows={2}
+          spellCheck={false}
+          placeholder='extra inputs as JSON, e.g. { "branch": "main" }'
+          className="mt-1 w-full rounded-md border border-gold/20 bg-black/60 px-2 py-1 font-mono text-[10px] text-pearl outline-none focus:border-gold"
+        />
+        <button
+          onClick={runWorkflow}
+          disabled={dispatchBusy || !dispatchKey}
+          className="mt-1 w-full rounded-md border border-gold/30 px-2 py-1 text-[10px] text-pearl hover:border-gold disabled:opacity-40"
+        >
+          {dispatchBusy ? "dispatching…" : "Run SEO diagnostics"}
+        </button>
+        {dispatchResult && (
+          <div className="mt-2 text-[10px]">
+            {dispatchResult.ok ? (
+              <div className="text-emerald-300">
+                ✓ dispatched (attempts {dispatchResult.attempts ?? 1}) — status{" "}
+                {dispatchResult.status}
+                {dispatchResult.runUrl && (
+                  <>
+                    {" — "}
+                    <a
+                      href={dispatchResult.runUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-pearl"
+                    >
+                      open run
+                    </a>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="text-rose-300">
+                ✗ {dispatchResult.stage ? `[${dispatchResult.stage}] ` : ""}
+                {dispatchResult.error ?? `HTTP ${dispatchResult.httpStatus}`}
+              </div>
+            )}
+            <details className="mt-1">
+              <summary className="cursor-pointer text-mist">diagnostic JSON</summary>
+              <pre className="mt-1 max-h-40 overflow-auto rounded bg-black/60 p-1 text-[9px] text-pearl">
+                {JSON.stringify(dispatchResult, null, 2)}
+              </pre>
+            </details>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
