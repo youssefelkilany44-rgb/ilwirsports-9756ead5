@@ -8,15 +8,17 @@ import { z } from "zod";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 
+type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
 export interface UrlInspectionResult {
   ok: boolean;
   status: "ok" | "missing-secret" | "rate-limited" | "error";
   error?: string;
   inspectionUrl?: string;
-  indexStatus?: Record<string, unknown>;
-  mobileUsability?: Record<string, unknown>;
-  richResults?: Record<string, unknown>;
-  ampResult?: Record<string, unknown>;
+  indexStatus?: JsonValue;
+  mobileUsability?: JsonValue;
+  richResults?: JsonValue;
+  ampResult?: JsonValue;
 }
 
 export const inspectUrl = createServerFn({ method: "POST" })
