@@ -669,8 +669,8 @@ function CiRunPill({ run }: { run: CiRunStatus | null }) {
   const map: Record<string, { label: string; cls: string }> = {
     unconfigured: { label: "CI: not configured", cls: "bg-slate-800 text-slate-300 border-slate-600" },
     none: { label: "CI: no runs yet", cls: "bg-slate-800 text-slate-300 border-slate-600" },
-    queued: { label: "CI: queued", cls: "bg-amber-900/50 text-amber-200 border-amber-700 animate-pulse" },
-    in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-sky-200 border-sky-700 animate-pulse" },
+    queued: { label: "CI: queued", cls: "bg-amber-900/50 text-amber-200 border-amber-700" },
+    in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-sky-200 border-sky-700" },
     completed:
       run.conclusion === "success"
         ? { label: "CI: succeeded", cls: "bg-emerald-900/50 text-emerald-200 border-emerald-700" }
