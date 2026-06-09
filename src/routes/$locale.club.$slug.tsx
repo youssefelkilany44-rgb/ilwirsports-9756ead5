@@ -69,7 +69,7 @@ export const Route = createFileRoute("/$locale/club/$slug")({
             type: "application/ld+json",
             children: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "SportsClub",
+              "@type": "SportsOrganization",
               name: club.name,
               ...(club.description ? { description: club.description } : {}),
               ...(club.logo_url ? { logo: club.logo_url } : {}),
