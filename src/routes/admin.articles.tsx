@@ -1,13 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { listArticles, upsertArticle } from "@/lib/admin-articles.functions";
+import { createFirstArticle, listArticles, upsertArticle } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
 import { SeoTabsQuickLinks } from "@/components/admin/SeoTabsQuickLinks";
-import { AdminNavButton, type AdminNavDiagnostic } from "@/components/admin/AdminNavButton";
+import { AdminNavButton } from "@/components/admin/AdminNavButton";
 
 export const Route = createFileRoute("/admin/articles")({
   beforeLoad: async ({ location }) =>
