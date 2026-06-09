@@ -113,6 +113,34 @@ function SeoFindingsAdmin() {
     void load();
   }, [load]);
 
+  // Poll CI run status: every 15s when active, every 60s when idle.
+  useEffect(() => {
+    let cancelled = false;
+    let prevId: number | null = null;
+    let prevStatus = "";
+    const tick = async () => {
+      try {
+        const s = await getCiStatus();
+        if (cancelled) return;
+        setCiRun(s);
+        // If a run just completed (status changed to completed), refresh table.
+        if (s.id && (s.id !== prevId || (prevStatus !== "completed" && s.status === "completed"))) {
+          if (prevStatus && prevStatus !== "completed" && s.status === "completed") {
+            void load();
+          }
+          prevId = s.id;
+          prevStatus = s.status;
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    void tick();
+    const active = () => ciRun && (ciRun.status === "queued" || ciRun.status === "in_progress");
+    const id = setInterval(tick, active() ? 15000 : 60000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [getCiStatus, load, ciRun]);
+
   const categories = useMemo(
     () => Array.from(new Set(findings.map((f) => f.category))).sort(),
     [findings],
