@@ -453,22 +453,21 @@ function JerseyQrSection() {
 
   const downloadPrintSheet = async () => {
     try {
-      const QRCode = await import("qrcode");
       const tiles = await Promise.all(
         QR_VARIANTS.map(async (v) => {
-          const svg = await QRCode.toString(v.url, {
-            errorCorrectionLevel: "H",
-            type: "svg",
-            margin: 2,
-            color: { dark: "#000000", light: "#FFFFFF" },
+          const svg = await renderPremiumQrSvg({
+            text: v.url,
+            ec: "H",
+            sizePx: 512,
+            fg: "#000000",
+            bg: "#FFFFFF",
+            crest,
           });
-          const sized = svg.replace(/<svg\b([^>]*)>/, (_m, attrs) => {
-            const stripped = String(attrs)
-              .replace(/\swidth="[^"]*"/i, "")
-              .replace(/\sheight="[^"]*"/i, "");
-            return `<svg${stripped} width="100%" height="100%">`;
-          });
-          return { v, svg: crest ? injectCrestIntoSvg(sized, 512) : sized };
+          const fluid = svg.replace(
+            /<svg\b([^>]*)\swidth="\d+"\s+height="\d+"/i,
+            (_m, attrs) => `<svg${attrs} width="100%" height="100%"`,
+          );
+          return { v, svg: fluid };
         }),
       );
       const html = `<!doctype html><html><head><meta charset="utf-8"/><title>ILWIR QR Print Sheet</title>
