@@ -27,20 +27,45 @@ interface HistoryPoint {
   runUrl?: string | null;
 }
 
-const COLS: (keyof HistoryPoint)[] = [
-  "ts", "errors", "warnings", "thin", "structuredDataMisses",
-  "canonicalFailures", "robotsFailures", "pages", "sitemapUrls",
-  "runId", "commit", "runUrl",
-];
+const COLS = [
+  "ts",
+  "status",
+  "failureType",
+  "errors",
+  "warnings",
+  "thin",
+  "structuredDataMisses",
+  "canonicalFailures",
+  "robotsFailures",
+  "pages",
+  "sitemapUrls",
+  "runId",
+  "commit",
+  "runUrl",
+] as const;
 
-function rowsToCsv(rows: HistoryPoint[]): string {
+type Row = HistoryPoint & { status: "pass" | "fail"; failureType: string };
+
+function enrich(p: HistoryPoint): Row {
+  const types: string[] = [];
+  if ((p.thin ?? 0) > 0) types.push("thin");
+  if ((p.canonicalFailures ?? 0) > 0) types.push("canonical");
+  if ((p.structuredDataMisses ?? 0) > 0) types.push("structured");
+  return {
+    ...p,
+    status: (p.errors ?? 0) > 0 ? "fail" : "pass",
+    failureType: types.join("|") || "none",
+  };
+}
+
+function rowsToCsv(rows: Row[]): string {
   const esc = (v: unknown) => {
     if (v === null || v === undefined) return "";
     const s = String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const header = COLS.join(",");
-  const body = rows.map((r) => COLS.map((c) => esc(r[c])).join(",")).join("\n");
+  const body = rows.map((r) => COLS.map((c) => esc((r as Row)[c])).join(",")).join("\n");
   return `${header}\n${body}\n`;
 }
 
