@@ -69,9 +69,17 @@ function rowsToCsv(rows: Row[]): string {
   return `${header}\n${body}\n`;
 }
 
-export const exportSeoHistoryCsv = createServerFn({ method: "GET" })
+export type ExportInput = {
+  failure?: "all" | "thin" | "canonical" | "structured";
+  status?: "all" | "pass" | "fail";
+  sortKey?: "ts" | "errors" | "thin" | "canonicalFailures" | "structuredDataMisses";
+  sortDir?: "asc" | "desc";
+};
+
+export const exportSeoHistoryCsv = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: ExportInput) => d ?? {})
+  .handler(async ({ data, context }) => {
     const { userId } = context as { userId: string };
 
     // Admin-only.
@@ -83,20 +91,36 @@ export const exportSeoHistoryCsv = createServerFn({ method: "GET" })
     const isAdmin = (roleRows ?? []).some((r: { role: string }) => r.role === "admin");
     if (!isAdmin) throw new Error("Admin access required");
 
+    const failure = data?.failure ?? "all";
+    const status = data?.status ?? "all";
+    const sortKey = data?.sortKey ?? "ts";
+    const sortDir = data?.sortDir ?? "desc";
+
     const req = getRequest();
     const url = new URL("/seo-audit-history.json", req.url);
     const res = await fetch(url.toString(), { headers: { accept: "application/json" } });
-    if (!res.ok) {
-      return {
-        filename: `seo-audit-history-${new Date().toISOString().slice(0, 10)}.csv`,
-        csv: rowsToCsv([]),
-        count: 0,
-      };
-    }
-    const history = (await res.json()) as HistoryPoint[];
+    const raw: HistoryPoint[] = res.ok ? await res.json() : [];
+
+    let rows: Row[] = raw.map(enrich);
+    rows = rows.filter((r) => {
+      const failOk =
+        failure === "all" ||
+        (failure === "thin" && (r.thin ?? 0) > 0) ||
+        (failure === "canonical" && (r.canonicalFailures ?? 0) > 0) ||
+        (failure === "structured" && (r.structuredDataMisses ?? 0) > 0);
+      const statusOk = status === "all" || r.status === status;
+      return failOk && statusOk;
+    });
+    rows.sort((a, b) => {
+      const av = sortKey === "ts" ? new Date(a.ts).getTime() : Number(a[sortKey] ?? 0);
+      const bv = sortKey === "ts" ? new Date(b.ts).getTime() : Number(b[sortKey] ?? 0);
+      return sortDir === "asc" ? av - bv : bv - av;
+    });
+
+    const suffix = [failure, status, sortKey, sortDir].join("-");
     return {
-      filename: `seo-audit-history-${new Date().toISOString().slice(0, 10)}.csv`,
-      csv: rowsToCsv(history),
-      count: history.length,
+      filename: `seo-audit-history-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`,
+      csv: rowsToCsv(rows),
+      count: rows.length,
     };
   });
