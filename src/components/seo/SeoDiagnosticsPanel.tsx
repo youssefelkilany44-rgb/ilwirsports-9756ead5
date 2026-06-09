@@ -474,13 +474,29 @@ export function SeoDiagnosticsPanel() {
           reset
         </button>
       </div>
+      {validation.invalid.length > 0 && (
+        <div className="mt-1 text-rose-300">
+          invalid pattern{validation.invalid.length > 1 ? "s" : ""}:{" "}
+          <code className="text-pearl">{validation.invalid.join(", ")}</code>
+          <div className="text-[9px] text-mist">
+            patterns must start with “/”, use only A–Z, a–z, 0–9, “.”, “_”, “-”, “~”, “/”, and may end with “/*”
+          </div>
+        </div>
+      )}
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="text-[10px] uppercase tracking-wider text-mist">Crawl coverage</span>
         <div className="flex gap-1">
           <button
             onClick={loadCoverage}
-            disabled={coverageBusy}
+            disabled={coverageBusy || validation.invalid.length > 0 || validation.valid.length === 0}
+            title={
+              validation.invalid.length > 0
+                ? "fix invalid patterns first"
+                : validation.valid.length === 0
+                ? "add at least one pattern"
+                : "scan"
+            }
             className="rounded-md border border-gold/30 px-2 py-0.5 text-[10px] text-pearl hover:border-gold disabled:opacity-50"
           >
             {coverageBusy
@@ -490,10 +506,44 @@ export function SeoDiagnosticsPanel() {
         </div>
       </div>
       {coverageError && (
-        <div className="mt-1 text-rose-300">scan failed: {coverageError} — click Re-run scan</div>
+        <div className="mt-1 text-rose-300">scan failed: {coverageError}</div>
       )}
       {coverageBusy && (
         <div className="mt-1 text-mist">retrying on transient errors with backoff…</div>
+      )}
+      {progress.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {progress.map((p) => (
+            <li key={p.pattern} className="flex items-start gap-1">
+              <span
+                aria-hidden
+                className={`mt-1 inline-block h-2 w-2 rounded-full ${
+                  p.status === "ok"
+                    ? "bg-emerald-400"
+                    : p.status === "failed"
+                    ? "bg-rose-400"
+                    : p.status === "scanning"
+                    ? "bg-amber-300 animate-pulse"
+                    : "bg-graphite"
+                }`}
+              />
+              <span className="flex-1 break-all">
+                <code className="text-pearl">{p.pattern}</code>{" "}
+                <span className="text-mist">
+                  {p.status === "scanning"
+                    ? "crawling…"
+                    : p.status === "ok"
+                    ? p.failingPaths && p.failingPaths.length > 0
+                      ? `failing: ${p.failingPaths.join(", ")}`
+                      : "all pass"
+                    : p.status === "failed"
+                    ? `failed (${p.error})`
+                    : "queued"}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {coverage && (
