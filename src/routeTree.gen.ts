@@ -14,6 +14,10 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
+import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
+import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
+import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -246,6 +250,26 @@ const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
+  id: '/sitemap-sessions.xml',
+  path: '/sitemap-sessions.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
+  id: '/sitemap-pages.xml',
+  path: '/sitemap-pages.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapClubsDotxmlRoute = SitemapClubsDotxmlRouteImport.update({
+  id: '/sitemap-clubs.xml',
+  path: '/sitemap-clubs.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
+  id: '/sitemap-blog.xml',
+  path: '/sitemap-blog.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -1368,6 +1392,10 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
+  '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -1579,6 +1607,10 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
+  '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -1794,6 +1826,10 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
+  '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
+  '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -2011,6 +2047,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-blog.xml'
+    | '/sitemap-clubs.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-sessions.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2222,6 +2262,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-blog.xml'
+    | '/sitemap-clubs.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-sessions.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2436,6 +2480,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/sitemap-blog.xml'
+    | '/sitemap-clubs.xml'
+    | '/sitemap-pages.xml'
+    | '/sitemap-sessions.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -2652,6 +2700,10 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
+  SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
+  SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
+  SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
+  SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
@@ -2755,6 +2807,34 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-sessions.xml': {
+      id: '/sitemap-sessions.xml'
+      path: '/sitemap-sessions.xml'
+      fullPath: '/sitemap-sessions.xml'
+      preLoaderRoute: typeof SitemapSessionsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-pages.xml': {
+      id: '/sitemap-pages.xml'
+      path: '/sitemap-pages.xml'
+      fullPath: '/sitemap-pages.xml'
+      preLoaderRoute: typeof SitemapPagesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-clubs.xml': {
+      id: '/sitemap-clubs.xml'
+      path: '/sitemap-clubs.xml'
+      fullPath: '/sitemap-clubs.xml'
+      preLoaderRoute: typeof SitemapClubsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-blog.xml': {
+      id: '/sitemap-blog.xml'
+      path: '/sitemap-blog.xml'
+      fullPath: '/sitemap-blog.xml'
+      preLoaderRoute: typeof SitemapBlogDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -4639,6 +4719,10 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
+  SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
+  SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
+  SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
+  SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
@@ -4714,13 +4798,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
