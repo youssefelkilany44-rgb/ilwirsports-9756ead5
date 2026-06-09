@@ -21,13 +21,27 @@ export const Route = createFileRoute("/sports/$sport")({
     const data = await getSportHub({ data: { sport: params.sport } });
     if (!data || !data.hasContent) throw notFound();
     const rails = await getDiscoveryRails({ data: { sport: params.sport } });
-    return { ...data, rails };
+    const content = ensureHubQuality(buildSportHubContent(data));
+    return { ...data, rails, content };
   },
   head: ({ loaderData, params }) => {
     if (!loaderData) return {};
     const url = `${APP_ORIGIN}/sports/${params.sport}`;
     const title = `${loaderData.sport.name} Sessions, Clubs & Articles | ${APP_BRAND}`;
     const description = `Find ${loaderData.sport.name} sessions, clubs and guides on ILWIR. ${loaderData.cities.length} cities · ${loaderData.recentSessions.length} upcoming sessions.`;
+    const scripts = [
+      jsonLdScript(buildSportsOrganizationJsonLd({
+        url, name: `${loaderData.sport.name} on ILWIR`, sport: loaderData.sport.name,
+      })),
+      jsonLdScript(buildBreadcrumbJsonLd([
+        { name: "Home", url: APP_ORIGIN },
+        { name: "Sports", url: `${APP_ORIGIN}/discover` },
+        { name: loaderData.sport.name, url },
+      ])),
+    ];
+    if (loaderData.content?.faqs?.length) {
+      scripts.push(jsonLdScript(buildFaqJsonLd(loaderData.content.faqs.map((f: any) => ({ question: f.q, answer: f.a })), url)));
+    }
     return {
       meta: [
         { title }, { name: "description", content: description },
@@ -39,16 +53,7 @@ export const Route = createFileRoute("/sports/$sport")({
         { name: "twitter:card", content: "summary_large_image" },
       ],
       links: [{ rel: "canonical", href: url }],
-      scripts: [
-        jsonLdScript(buildSportsOrganizationJsonLd({
-          url, name: `${loaderData.sport.name} on ILWIR`, sport: loaderData.sport.name,
-        })),
-        jsonLdScript(buildBreadcrumbJsonLd([
-          { name: "Home", url: APP_ORIGIN },
-          { name: "Sports", url: `${APP_ORIGIN}/discover` },
-          { name: loaderData.sport.name, url },
-        ])),
-      ],
+      scripts,
     };
   },
   component: SportHubPage,
