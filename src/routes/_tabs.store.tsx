@@ -13,7 +13,16 @@ import { track } from "@/lib/analytics";
 import { useGeoStore } from "@/lib/geo";
 
 export const Route = createFileRoute("/_tabs/store")({
-  head: () => ({ meta: [{ title: "Store — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Store — ILWIR" },
+      { name: "description", content: "Shop the ILWIR premium sports marketplace — curated apparel, boots, and gear chosen by players, hosts and clubs across the community." },
+      { property: "og:title", content: "Store — ILWIR" },
+      { property: "og:description", content: "Premium ILWIR sports marketplace — apparel, boots, and gear curated by players, hosts and clubs." },
+      { property: "og:url", content: "https://ilwirsports.app/store" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
+  }),
   component: () => (<FeatureGate feature="store"><StorePage /></FeatureGate>),
 });
 
