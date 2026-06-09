@@ -159,6 +159,7 @@ import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
 import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
+import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
@@ -1012,6 +1013,11 @@ const AdminArticlesRoute = AdminArticlesRouteImport.update({
   path: '/articles',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminArticleClustersRoute = AdminArticleClustersRouteImport.update({
+  id: '/article-clusters',
+  path: '/article-clusters',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminAnnouncementsRoute = AdminAnnouncementsRouteImport.update({
   id: '/announcements',
   path: '/announcements',
@@ -1559,6 +1565,7 @@ export interface FileRoutesByFullPath {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -1797,6 +1804,7 @@ export interface FileRoutesByTo {
   '/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -2039,6 +2047,7 @@ export interface FileRoutesById {
   '/_tabs/store': typeof TabsStoreRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
+  '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
@@ -2283,6 +2292,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -2521,6 +2531,7 @@ export interface FileRouteTypes {
     | '/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -2762,6 +2773,7 @@ export interface FileRouteTypes {
     | '/_tabs/store'
     | '/admin/analytics'
     | '/admin/announcements'
+    | '/admin/article-clusters'
     | '/admin/articles'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
@@ -4116,6 +4128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/article-clusters': {
+      id: '/admin/article-clusters'
+      path: '/article-clusters'
+      fullPath: '/admin/article-clusters'
+      preLoaderRoute: typeof AdminArticleClustersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/announcements': {
       id: '/admin/announcements'
       path: '/announcements'
@@ -4865,6 +4884,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 interface AdminRouteChildren {
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
+  AdminArticleClustersRoute: typeof AdminArticleClustersRoute
   AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
   AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
@@ -4924,6 +4944,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
+  AdminArticleClustersRoute: AdminArticleClustersRoute,
   AdminArticlesRoute: AdminArticlesRouteWithChildren,
   AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
@@ -5303,13 +5324,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
