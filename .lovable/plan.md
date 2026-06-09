@@ -1,80 +1,42 @@
-# SEO Phase 3 — Hubs, Articles CMS, GSC, JSON-LD, CI
+# ILWIR Content Engine V1
 
-Build on the Phase 3 foundation (taxonomy, `articles` table, sitemap, related-content) already shipped. Five focused work-streams, each independently shippable.
+This is a large feature, not a TS error. Proposing a phased plan so we ship each piece reviewably.
 
-## 1. Sport hub routes
+## Phase A — AI Article Generation (priority 1)
+- New server fn `generateArticleDraft({ sport_slug, country_code, city })` in `src/lib/admin-articles-ai.functions.ts`
+  - Uses Lovable AI Gateway (`google/gemini-3-flash-preview`) via `@ai-sdk/openai-compatible` + `generateText` with `Output.object`
+  - Returns `{ title, slug, excerpt, body_md, seo_title, meta_description, faq[], hero_prompt }`
+  - Pulls context: top clubs/sessions for that sport+city from DB to ground the draft and seed internal links
+- New admin UI button in `src/routes/admin.articles.$id.tsx`: "Generate with AI" — pre-fills the editor form
+- Admin reviews → Save draft / Schedule / Publish (already wired)
 
-New public, SSR routes — content-gated so we never ship thin pages.
+## Phase B — Auto Hero Image
+- New server route `src/routes/api/admin/generate-hero.ts` (admin-gated)
+  - Calls Lovable AI Gateway `/v1/images/generations` with `openai/gpt-image-2`, non-streaming
+  - Prompt template: obsidian black + emerald + gold + stadium lighting + `{sport} in {city}, {country}`
+  - Uploads PNG to Supabase Storage bucket `article-hero` → returns public URL
+  - Editor stores URL in `hero_url`
+- New migration: create `article-hero` storage bucket (public read, admin write)
 
-- `src/routes/sports.$sport.tsx` → `/sports/:sport`
-  - Loader (public server fn, `supabaseAdmin`): sport meta from `seo-taxonomy`, top cities for that sport (distinct city from `clubs` + `sessions` with counts), recent published `articles` where `sport_slug = $sport`.
-  - Renders: hero (sport name + country-agnostic blurb), "Cities" grid → `/sports/$sport/$city`, "Recent sessions", "Clubs", "Articles".
-  - `head()`: title/description/canonical/OG + `SportsOrganization` + `BreadcrumbList` JSON-LD.
-  - `notFound()` if `getSportBySlug` returns null.
+## Phase C — Author Authority + JSON-LD
+- New route `src/routes/authors.$slug.tsx` rendering `/authors/ilwir-editorial`
+  - Bio, expertise, sports covered, list of published articles by `author_name`
+  - Emits `ProfilePage` + `Person` JSON-LD
+- Extend `buildArticleJsonLd` in `src/lib/seo-jsonld.ts` to include `author.url` → `/authors/{slug}`
+- Update `src/routes/blog.$slug.tsx` to include BreadcrumbList + FAQPage + Organization + Article + Author graph
+- Add vitest in `src/test/seo-jsonld-article.test.ts` asserting all 5 nodes present; SEO CI fails on missing
 
-- `src/routes/sports.$sport.$city.tsx` → `/sports/:sport/:city`
-  - Loader: clubs, upcoming sessions, articles filtered by sport + city slug (case-insensitive). 404 when all three buckets are empty (orphan prevention).
-  - Renders: hero, sessions list (links to `/sessions/$id`), clubs grid, articles, `<RelatedContent />`.
-  - `head()`: includes `SportsEvent` JSON-LD array for upcoming sessions + `BreadcrumbList`.
+## Phase D — Content Seeding CLI
+- `scripts/seed-articles.mjs` iterates active sports × top cities, calls `generateArticleDraft` server fn through admin token, inserts as `draft`
+- Idempotent (skips if slug exists). Run manually or via cron.
 
-- Wire both into `src/routes/sitemap-sports[.]xml.ts` (new), registered in `sitemap[.]xml.ts`. Only emit URLs where `hasContent(sport, city)` returns true.
+## Phase E — New-sport hook
+- DB trigger on `sports` insert → enqueues seeding job row in new `content_seed_queue` table; cron picks it up and calls Phase D logic via `/api/public/hooks/seed-content` (HMAC-signed).
 
-## 2. Admin article CMS
+## Open questions before I start coding
 
-- `src/routes/_authenticated/admin.articles.tsx` — list view (status filter, search by title/slug).
-- `src/routes/_authenticated/admin.articles.$id.tsx` — editor: title, slug (auto from title, editable), sport_slug select (from taxonomy), country_code select, city (free text + slugified), hero_url, body_md (textarea + preview), status (draft/published/archived), published_at (datetime, supports scheduling).
-- Server fns in `src/lib/admin-articles.functions.ts` with `requireSupabaseAuth` + `has_role(uid,'admin')` check: `listArticles`, `getArticle`, `upsertArticle`, `deleteArticle`. On publish, set `published_at = coalesce(published_at, now())`; `updated_at` already auto-bumps via trigger → sitemap `<lastmod>` updates for free.
-- `src/routes/blog.$slug.tsx` — public reader. Loader fetches by slug + status='published' + published_at <= now(). Renders markdown (reuse existing renderer if present, else `react-markdown`). `head()` includes `Article` + `BreadcrumbList` JSON-LD, canonical, OG image = hero_url.
-- Add admin nav link in existing admin shell.
+1. Approve full phased plan, or ship **Phase A + B** first (highest leverage) and defer C–E?
+2. Author identity: confirm `ilwir-editorial` as canonical author slug + display name "ILWIR Editorial"?
+3. Hero image budget: OK to use `openai/gpt-image-2` at `quality: "low"` (fast, ~cheap) for seeded articles, `medium` for featured?
 
-## 3. GSC insights in admin dashboard
-
-Extend `src/routes/_authenticated/admin.seo-insights.tsx`.
-
-- New server fn `getGscMetrics` (admin-gated) using the `google_search_console` connector gateway:
-  - Site URL = published origin (https://ilwirsports.app).
-  - `/webmasters/v3/sites/{site}/searchAnalytics/query` for last 28d: totals (impressions/clicks/CTR/avg position) + top pages dimension.
-  - `/webmasters/v3/sites/{site}/sitemaps` for indexed vs submitted counts.
-  - In-memory cache 1h (module-level Map).
-- New cards: "Indexed vs Sitemap", "Impressions / Clicks / CTR / Avg Position" (28d), "Top Sport Hub Pages", "Top City Hub Pages", "Top Article Pages" (filter top pages by URL prefix).
-- Graceful fallback: if connector not linked → show "Connect Google Search Console" CTA.
-
-## 4. JSON-LD coverage + tests
-
-- Helpers in `src/lib/seo-jsonld.ts`: `buildArticleJsonLd`, `buildSportsEventJsonLd`, `buildBreadcrumbJsonLd`, `buildSportsOrganizationJsonLd`. Used by routes in §1 and §2.
-- Tests:
-  - `src/test/seo-jsonld-article.test.ts` — validates required `Article` fields (headline, datePublished, author, image, mainEntityOfPage).
-  - `src/test/seo-jsonld-sports-event.test.ts` — validates `SportsEvent` (name, startDate, location.address, sport).
-  - Extend `src/test/seo-jsonld-validate.test.ts` to walk all hub/article routes (regex over rendered head) and fail on missing/invalid `@type`.
-
-## 5. CI workflow
-
-`.github/workflows/seo.yml` — runs on PR:
-- `bun install`
-- `bunx vitest run src/test/seo-taxonomy.test.ts src/test/seo-jsonld-*.test.ts src/test/seo-sitemap.test.ts src/test/seo-orphan.test.ts`
-- New `src/test/seo-sitemap.test.ts` — parses generated sitemap XML, asserts no duplicate `<loc>`, every `<loc>` has `<lastmod>`.
-- New `src/test/seo-orphan.test.ts` — for each `(sport, city)` in taxonomy, asserts `hasContent` gate matches what sitemap emits (no orphan URLs, no thin pages).
-
-## Order of implementation
-
-1. JSON-LD helpers + Article/SportsEvent tests (§4 partial).
-2. Sport hubs §1 (depends on helpers).
-3. Article CMS + public blog reader §2.
-4. Sitemap-sports + orphan/sitemap tests §5 partial.
-5. GSC dashboard §3.
-6. CI workflow §5 final.
-
-## Out of scope
-
-- Multi-language articles, comments, UGC.
-- GSC URL Inspection API (rate-limited; revisit Phase 4).
-- Any change to the 7 stable tabs.
-
-## Technical notes
-
-- All new public loaders call admin-elevated server fns with explicit column projection — no broad `TO anon` policies.
-- `body_md` rendered with `react-markdown` + `remark-gfm` + `rehype-sanitize` (add deps if missing).
-- GSC connector linked via `standard_connectors--connect` on first dashboard load if missing.
-- Hub routes: `head()` reads loader data via `Route.useLoaderData()` not allowed in head — use `loader`-returned data passed through `head: ({ loaderData }) => ...`.
-
-Ready to implement in this order, or want to defer/reorder?
+Reply with answers (or "ship A+B now") and I'll implement.
