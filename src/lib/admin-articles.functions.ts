@@ -103,13 +103,13 @@ async function buildLinkReport(payload: {
   // Sessions + Clubs linkage (city-level, sport-scoped when available)
   if (payload.city) {
     let sQ = supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }).ilike("city", payload.city);
-    if (payload.sport_slug) sQ = sQ.eq("sport_slug", payload.sport_slug);
+    if (sportId) sQ = sQ.eq("sport_id", sportId);
     const { count: sCount } = await sQ;
     if (!sCount) issues.push({ field: "sessions", label: "Sessions", reason: `No sessions found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
     else ok.push("Sessions");
 
     let cQ = supabaseAdmin.from("clubs").select("id", { count: "exact", head: true }).ilike("city", payload.city);
-    if (payload.sport_slug) cQ = cQ.eq("primary_sport", payload.sport_slug);
+    if (sportId) cQ = cQ.eq("sport_id", sportId);
     const { count: cCount } = await cQ;
     if (!cCount) issues.push({ field: "clubs", label: "Clubs", reason: `No clubs found in ${payload.city}${payload.sport_slug ? ` for ${payload.sport_slug}` : ""}.` });
     else ok.push("Clubs");
