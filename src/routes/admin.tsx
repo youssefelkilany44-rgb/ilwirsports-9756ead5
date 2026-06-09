@@ -119,6 +119,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
       { to: "/admin/reports", label: "Reports", icon: Flag },
+      { to: "/admin/seo-findings", label: "SEO Findings", icon: LineChart },
     ],
   },
   {
