@@ -28,6 +28,8 @@ function safeRedirectTarget(value?: string): string {
 
 function AdminLoginPage() {
   const navigate = useNavigate();
+  const search = Route.useSearch();
+  const redirectTo = safeRedirectTarget(search.redirect);
   const checkStaff = useServerFn(getStaffRole);
   const recordAttempt = useServerFn(recordAdminLoginAttempt);
   const [email, setEmail] = useState("");
