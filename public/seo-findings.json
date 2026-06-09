@@ -1,0 +1,50 @@
+{
+  "updated_at": "2026-06-09T08:45:00Z",
+  "findings": [
+    {
+      "id": "content:home-h1",
+      "category": "content",
+      "name": "Homepage H1 descriptive label",
+      "severity": "mid",
+      "status": "fixed",
+      "last_checked": "2026-06-09T08:40:00Z",
+      "evidence_url": "https://ilwirsports.app/",
+      "source_file": "src/routes/_tabs.index.tsx",
+      "change_summary": "Rewrote H1 to include keywords: sports ecosystem, brotherhood, prayer-aware sessions.",
+      "approved_by": "agent+human",
+      "history": [
+        { "ts": "2026-06-09T08:40:00Z", "from": "failing", "to": "fixed", "by": "agent" }
+      ]
+    },
+    {
+      "id": "content:store-icon-buttons",
+      "category": "accessibility",
+      "name": "Store wishlist/cart icon buttons need accessible names",
+      "severity": "mid",
+      "status": "fixed",
+      "last_checked": "2026-06-09T08:40:00Z",
+      "evidence_url": "https://ilwirsports.app/store",
+      "source_file": "src/routes/_tabs.store.tsx",
+      "change_summary": "Added aria-label and sr-only span to wishlist button and cart link.",
+      "approved_by": "agent+human",
+      "history": [
+        { "ts": "2026-06-09T08:40:00Z", "from": "failing", "to": "fixed", "by": "agent" }
+      ]
+    },
+    {
+      "id": "gsc:setup",
+      "category": "indexing",
+      "name": "Google Search Console connection & sitemap submission",
+      "severity": "mid",
+      "status": "fixed",
+      "last_checked": "2026-06-09T08:43:00Z",
+      "evidence_url": "https://search.google.com/search-console?resource_id=https%3A%2F%2Filwirsports.app%2F",
+      "source_file": "src/routes/__root.tsx",
+      "change_summary": "Connected GSC via OAuth, verified ownership via META tag, added site, submitted /sitemap.xml.",
+      "approved_by": "agent+human",
+      "history": [
+        { "ts": "2026-06-09T08:43:00Z", "from": "failing", "to": "fixed", "by": "agent" }
+      ]
+    }
+  ]
+}
