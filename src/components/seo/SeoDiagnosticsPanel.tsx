@@ -82,6 +82,7 @@ function scanLive(): LiveReport {
 
 const PREV_KEY = "ilwir:seo-diagnostics:prev";
 const ALLOW_KEY = "ilwir:seo-diagnostics:allow";
+const SETTINGS_KEY = "ilwir:seo-diagnostics:settings";
 const DEFAULT_ALLOW = "/sports-malaysia,/blog,/tournament/*,/u/*";
 const ALLOW_EXAMPLES = [
   "/sports-malaysia",
@@ -91,6 +92,31 @@ const ALLOW_EXAMPLES = [
   "/club/*",
   "/session/*",
 ];
+
+// Exported for unit tests.
+export const ALLOWLIST_PATTERN = /^\/[A-Za-z0-9._~\-/]*(\*)?$/;
+export function validateAllowlist(input: string): { valid: string[]; invalid: string[] } {
+  const parts = input
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const p of parts) {
+    const ok =
+      p.startsWith("/") &&
+      ALLOWLIST_PATTERN.test(p) &&
+      (!p.includes("*") || p.endsWith("/*"));
+    (ok ? valid : invalid).push(p);
+  }
+  return { valid, invalid };
+}
+
+export type RegressionDiff = {
+  baseline: { generatedAt: string; runId: string | null; branch: string | null } | null;
+  newFailures: string[];
+  fixed: string[];
+};
 
 type PrevSnapshot = {
   failingPaths: string[];
@@ -111,6 +137,20 @@ function readPrev(): PrevSnapshot | null {
 
 function writePrev(snap: PrevSnapshot) {
   try { window.localStorage.setItem(PREV_KEY, JSON.stringify(snap)); } catch {}
+}
+
+type Settings = { autoRescan: boolean; lastRunAt?: string };
+function readSettings(): Settings {
+  if (typeof window === "undefined") return { autoRescan: false };
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    return raw ? { autoRescan: false, ...JSON.parse(raw) } : { autoRescan: false };
+  } catch {
+    return { autoRescan: false };
+  }
+}
+function writeSettings(s: Settings) {
+  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
 }
 
 function buildReport(live: LiveReport, coverage: Coverage | null, path: string) {
