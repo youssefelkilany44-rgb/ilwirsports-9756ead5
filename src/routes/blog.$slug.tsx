@@ -120,6 +120,7 @@ function BlogArticle() {
           </ul>
         </section>
       )}
+      <DiscoveryRails rails={(a as any).rails} />
     </article>
   );
 }
