@@ -83,7 +83,9 @@ function SeoAuditDashboard() {
   async function handleExport() {
     setExporting(true);
     try {
-      const { csv, filename } = await exportCsv();
+      const { csv, filename } = await exportCsv({
+        data: { failure, status, sortKey, sortDir },
+      });
       const blob = new Blob([csv], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
