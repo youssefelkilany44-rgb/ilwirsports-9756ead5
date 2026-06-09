@@ -36,7 +36,9 @@ export function buildArticleJsonLd(i: ArticleJsonLdInput) {
     author: {
       "@type": i.authorName ? "Person" : "Organization",
       name: i.authorName ?? APP_BRAND,
-      url: APP_ORIGIN,
+      url: i.authorName === "ILWIR Editorial"
+        ? `${APP_ORIGIN}/authors/ilwir-editorial`
+        : APP_ORIGIN,
     },
     publisher: {
       "@type": "Organization",
