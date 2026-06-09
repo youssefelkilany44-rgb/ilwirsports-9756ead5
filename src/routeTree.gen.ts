@@ -41,6 +41,10 @@ import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as FutsalMalaysiaRouteImport } from './routes/futsal-malaysia'
 import { Route as FutsalKualaLumpurRouteImport } from './routes/futsal-kuala-lumpur'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FootballSelangorRouteImport } from './routes/football-selangor'
+import { Route as FootballMalaysiaRouteImport } from './routes/football-malaysia'
+import { Route as FootballKualaLumpurRouteImport } from './routes/football-kuala-lumpur'
+import { Route as FootballJohorRouteImport } from './routes/football-johor'
 import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
@@ -49,6 +53,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
+import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SportCityRouteImport } from './routes/$sportCity'
@@ -107,6 +112,7 @@ import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
 import { Route as AdminSplashRouteImport } from './routes/admin.splash'
 import { Route as AdminShippingRouteImport } from './routes/admin.shipping'
 import { Route as AdminSeoScanRouteImport } from './routes/admin.seo-scan'
+import { Route as AdminSeoInsightsRouteImport } from './routes/admin.seo-insights'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
@@ -389,6 +395,26 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   path: '/forgot-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FootballSelangorRoute = FootballSelangorRouteImport.update({
+  id: '/football-selangor',
+  path: '/football-selangor',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FootballMalaysiaRoute = FootballMalaysiaRouteImport.update({
+  id: '/football-malaysia',
+  path: '/football-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FootballKualaLumpurRoute = FootballKualaLumpurRouteImport.update({
+  id: '/football-kuala-lumpur',
+  path: '/football-kuala-lumpur',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FootballJohorRoute = FootballJohorRouteImport.update({
+  id: '/football-johor',
+  path: '/football-johor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FindSportsPartnerMalaysiaRoute =
   FindSportsPartnerMalaysiaRouteImport.update({
     id: '/find-sports-partner-malaysia',
@@ -428,6 +454,11 @@ const BadmintonPetalingJayaRoute = BadmintonPetalingJayaRouteImport.update({
 const BadmintonMalaysiaRoute = BadmintonMalaysiaRouteImport.update({
   id: '/badminton-malaysia',
   path: '/badminton-malaysia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BadmintonKualaLumpurRoute = BadmintonKualaLumpurRouteImport.update({
+  id: '/badminton-kuala-lumpur',
+  path: '/badminton-kuala-lumpur',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -726,6 +757,11 @@ const AdminShippingRoute = AdminShippingRouteImport.update({
 const AdminSeoScanRoute = AdminSeoScanRouteImport.update({
   id: '/seo-scan',
   path: '/seo-scan',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSeoInsightsRoute = AdminSeoInsightsRouteImport.update({
+  id: '/seo-insights',
+  path: '/seo-insights',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSeoFindingsRoute = AdminSeoFindingsRouteImport.update({
@@ -1373,6 +1409,7 @@ export interface FileRoutesByFullPath {
   '/$sportCity': typeof SportCityRoute
   '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
   '/blog': typeof BlogRouteWithChildren
@@ -1381,6 +1418,10 @@ export interface FileRoutesByFullPath {
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
+  '/football-johor': typeof FootballJohorRoute
+  '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
+  '/football-malaysia': typeof FootballMalaysiaRoute
+  '/football-selangor': typeof FootballSelangorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1461,6 +1502,7 @@ export interface FileRoutesByFullPath {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -1590,6 +1632,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/$sportCity': typeof SportCityRoute
+  '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
   '/blog': typeof BlogRouteWithChildren
@@ -1598,6 +1641,10 @@ export interface FileRoutesByTo {
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
+  '/football-johor': typeof FootballJohorRoute
+  '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
+  '/football-malaysia': typeof FootballMalaysiaRoute
+  '/football-selangor': typeof FootballSelangorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1678,6 +1725,7 @@ export interface FileRoutesByTo {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -1811,6 +1859,7 @@ export interface FileRoutesById {
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
   '/blog': typeof BlogRouteWithChildren
@@ -1819,6 +1868,10 @@ export interface FileRoutesById {
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
+  '/football-johor': typeof FootballJohorRoute
+  '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
+  '/football-malaysia': typeof FootballMalaysiaRoute
+  '/football-selangor': typeof FootballSelangorRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/futsal-kuala-lumpur': typeof FutsalKualaLumpurRoute
   '/futsal-malaysia': typeof FutsalMalaysiaRoute
@@ -1899,6 +1952,7 @@ export interface FileRoutesById {
   '/admin/roles': typeof AdminRolesRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
+  '/admin/seo-insights': typeof AdminSeoInsightsRoute
   '/admin/seo-scan': typeof AdminSeoScanRoute
   '/admin/shipping': typeof AdminShippingRoute
   '/admin/splash': typeof AdminSplashRoute
@@ -2034,6 +2088,7 @@ export interface FileRouteTypes {
     | '/$sportCity'
     | '/'
     | '/admin'
+    | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
     | '/blog'
@@ -2042,6 +2097,10 @@ export interface FileRouteTypes {
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
+    | '/football-johor'
+    | '/football-kuala-lumpur'
+    | '/football-malaysia'
+    | '/football-selangor'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -2122,6 +2181,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -2251,6 +2311,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/$sportCity'
+    | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
     | '/blog'
@@ -2259,6 +2320,10 @@ export interface FileRouteTypes {
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
+    | '/football-johor'
+    | '/football-kuala-lumpur'
+    | '/football-malaysia'
+    | '/football-selangor'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -2339,6 +2404,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -2471,6 +2537,7 @@ export interface FileRouteTypes {
     | '/$sportCity'
     | '/_tabs'
     | '/admin'
+    | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
     | '/blog'
@@ -2479,6 +2546,10 @@ export interface FileRouteTypes {
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
+    | '/football-johor'
+    | '/football-kuala-lumpur'
+    | '/football-malaysia'
+    | '/football-selangor'
     | '/forgot-password'
     | '/futsal-kuala-lumpur'
     | '/futsal-malaysia'
@@ -2559,6 +2630,7 @@ export interface FileRouteTypes {
     | '/admin/roles'
     | '/admin/seo-audit'
     | '/admin/seo-findings'
+    | '/admin/seo-insights'
     | '/admin/seo-scan'
     | '/admin/shipping'
     | '/admin/splash'
@@ -2693,6 +2765,7 @@ export interface RootRouteChildren {
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
   BadmintonPetalingJayaRoute: typeof BadmintonPetalingJayaRoute
   BlogRoute: typeof BlogRouteWithChildren
@@ -2701,6 +2774,10 @@ export interface RootRouteChildren {
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
   FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
+  FootballJohorRoute: typeof FootballJohorRoute
+  FootballKualaLumpurRoute: typeof FootballKualaLumpurRoute
+  FootballMalaysiaRoute: typeof FootballMalaysiaRoute
+  FootballSelangorRoute: typeof FootballSelangorRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   FutsalKualaLumpurRoute: typeof FutsalKualaLumpurRoute
   FutsalMalaysiaRoute: typeof FutsalMalaysiaRoute
@@ -3022,6 +3099,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ForgotPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/football-selangor': {
+      id: '/football-selangor'
+      path: '/football-selangor'
+      fullPath: '/football-selangor'
+      preLoaderRoute: typeof FootballSelangorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-malaysia': {
+      id: '/football-malaysia'
+      path: '/football-malaysia'
+      fullPath: '/football-malaysia'
+      preLoaderRoute: typeof FootballMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-kuala-lumpur': {
+      id: '/football-kuala-lumpur'
+      path: '/football-kuala-lumpur'
+      fullPath: '/football-kuala-lumpur'
+      preLoaderRoute: typeof FootballKualaLumpurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/football-johor': {
+      id: '/football-johor'
+      path: '/football-johor'
+      fullPath: '/football-johor'
+      preLoaderRoute: typeof FootballJohorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/find-sports-partner-malaysia': {
       id: '/find-sports-partner-malaysia'
       path: '/find-sports-partner-malaysia'
@@ -3076,6 +3181,13 @@ declare module '@tanstack/react-router' {
       path: '/badminton-malaysia'
       fullPath: '/badminton-malaysia'
       preLoaderRoute: typeof BadmintonMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/badminton-kuala-lumpur': {
+      id: '/badminton-kuala-lumpur'
+      path: '/badminton-kuala-lumpur'
+      fullPath: '/badminton-kuala-lumpur'
+      preLoaderRoute: typeof BadmintonKualaLumpurRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -3482,6 +3594,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-scan'
       fullPath: '/admin/seo-scan'
       preLoaderRoute: typeof AdminSeoScanRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/seo-insights': {
+      id: '/admin/seo-insights'
+      path: '/seo-insights'
+      fullPath: '/admin/seo-insights'
+      preLoaderRoute: typeof AdminSeoInsightsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/seo-findings': {
@@ -4475,6 +4594,7 @@ interface AdminRouteChildren {
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
+  AdminSeoInsightsRoute: typeof AdminSeoInsightsRoute
   AdminSeoScanRoute: typeof AdminSeoScanRoute
   AdminShippingRoute: typeof AdminShippingRoute
   AdminSplashRoute: typeof AdminSplashRoute
@@ -4530,6 +4650,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRolesRoute: AdminRolesRoute,
   AdminSeoAuditRoute: AdminSeoAuditRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
+  AdminSeoInsightsRoute: AdminSeoInsightsRoute,
   AdminSeoScanRoute: AdminSeoScanRoute,
   AdminShippingRoute: AdminShippingRoute,
   AdminSplashRoute: AdminSplashRoute,
@@ -4730,6 +4851,7 @@ const rootRouteChildren: RootRouteChildren = {
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
   BadmintonPetalingJayaRoute: BadmintonPetalingJayaRoute,
   BlogRoute: BlogRouteWithChildren,
@@ -4738,6 +4860,10 @@ const rootRouteChildren: RootRouteChildren = {
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
   FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
+  FootballJohorRoute: FootballJohorRoute,
+  FootballKualaLumpurRoute: FootballKualaLumpurRoute,
+  FootballMalaysiaRoute: FootballMalaysiaRoute,
+  FootballSelangorRoute: FootballSelangorRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   FutsalKualaLumpurRoute: FutsalKualaLumpurRoute,
   FutsalMalaysiaRoute: FutsalMalaysiaRoute,

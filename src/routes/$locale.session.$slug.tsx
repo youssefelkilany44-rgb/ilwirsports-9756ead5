@@ -81,8 +81,9 @@ export const Route = createFileRoute("/$locale/session/$slug")({
           type: "application/ld+json",
           children: JSON.stringify({
             "@context": "https://schema.org",
-            "@type": "Event",
+            "@type": "SportsEvent",
             name: p.title,
+            ...(p.sportName ? { sport: p.sportName } : {}),
             startDate: p.startAt,
             ...(p.endAt ? { endDate: p.endAt } : {}),
             ...(p.description ? { description: p.description } : {}),
