@@ -81,22 +81,6 @@ function ArticleEditor() {
   const [heroStatus, setHeroStatus] = useState<string>("");
   const [heroJob, setHeroJob] = useState<{ status: string | null; error: string | null; started_at: string | null } | null>(null);
 
-  async function loadHeroJob() {
-    if (!form.id) return;
-    try {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) return;
-      const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
-      if (s.ok) {
-        const row = await s.json();
-        setHeroJob({ status: row?.hero_job_status ?? null, error: row?.hero_job_error ?? null, started_at: row?.hero_job_started_at ?? null });
-      }
-    } catch {}
-  }
-  useEffect(() => { loadHeroJob(); /* eslint-disable-next-line */ }, [form.id]);
-
   async function generateHero() {
     if (!form.slug) { toast.error("Save a slug first"); return; }
     if (!form.id) { toast.error("Save the article first so the hero job can be tracked"); return; }
