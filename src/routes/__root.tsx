@@ -516,6 +516,7 @@ function RootComponent() {
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <AnalyticsDebugOverlay />
+        <SeoDiagnosticsPanel />
         <PerfLoggerOverlay />
         <BackendErrorsOverlay />
         <SessionExpiredSheet />
