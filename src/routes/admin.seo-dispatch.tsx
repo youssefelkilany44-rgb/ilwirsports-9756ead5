@@ -1,17 +1,16 @@
 /**
  * /admin/seo-dispatch — ILWIR SEO Dispatch Diagnostics
  *
- * Hits GET /api/public/seo-dispatch for a server-side readout of which
- * env vars are wired (GITHUB_TOKEN, GITHUB_REPOSITORY or GITHUB_REPO,
- * SEO_DISPATCH_KEY), whether the repo + workflow are reachable, and
- * whether `workflow_dispatch` is declared. A "Test SEO dispatch" button
- * POSTs the same endpoint and renders the run URL + raw GitHub response
- * inside a collapsible debug panel.
- *
- * Obsidian black / emerald / metallic gold per the ILWIR admin tone.
+ * Phase-5 hardened:
+ *   - Renders the workflow's declared inputs as typed fields (string /
+ *     choice / boolean / number) with inline required + type validation
+ *     before POSTing.
+ *   - Forwards the CSRF token issued by GET as `x-csrf-token`.
+ *   - Debug panel shows the full HTTP request + GitHub response
+ *     metadata (status, scopes, rate-limit fields, GitHub request id).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, XCircle, RefreshCw, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,6 +24,15 @@ export const Route = createFileRoute("/admin/seo-dispatch")({
   }),
   component: SeoDispatchPage,
 });
+
+type InputSpec = {
+  name: string;
+  type: "string" | "boolean" | "number" | "choice" | string;
+  required: boolean;
+  description: string | null;
+  default: unknown;
+  options: string[] | null;
+};
 
 type Diag = {
   ok: boolean;
@@ -41,13 +49,19 @@ type Diag = {
   workflowOk?: boolean;
   dispatchOk?: boolean;
   allowedInputs?: string[];
+  inputSchema?: InputSpec[];
+  csrfToken?: string;
+  throttle?: { limit: number; windowMs: number };
   github?: Record<string, unknown>;
   error?: string;
 };
 
 function Row({ ok, label, hint }: { ok: boolean; label: string; hint?: string | null }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-white/5 py-2 last:border-0">
+    <div
+      data-testid={`row-${label.toLowerCase().replace(/\s+/g, "-")}`}
+      className="flex items-start justify-between gap-3 border-b border-white/5 py-2 last:border-0"
+    >
       <div className="text-sm text-pearl">
         {label}
         {hint && <div className="text-[11px] text-mist">{hint}</div>}
@@ -65,11 +79,24 @@ function Row({ ok, label, hint }: { ok: boolean; label: string; hint?: string | 
   );
 }
 
+/** Validate one field against its declared spec. */
+function fieldError(spec: InputSpec, value: string): string | null {
+  if (spec.required && !value.length) return "required";
+  if (!value.length) return null;
+  if (spec.type === "boolean" && !["true", "false"].includes(value))
+    return "must be 'true' or 'false'";
+  if (spec.type === "number" && !/^-?\d+(\.\d+)?$/.test(value))
+    return "must be a number";
+  if (spec.type === "choice" && spec.options && !spec.options.includes(value))
+    return `must be one of: ${spec.options.join(", ")}`;
+  return null;
+}
+
 function SeoDispatchPage() {
   const [diag, setDiag] = useState<Diag | null>(null);
   const [loading, setLoading] = useState(true);
   const [key, setKey] = useState("");
-  const [only, setOnly] = useState("/sports-malaysia,/blog");
+  const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any | null>(null);
   const [showDebug, setShowDebug] = useState(false);
@@ -77,8 +104,18 @@ function SeoDispatchPage() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const r = await fetch("/api/public/seo-dispatch", { method: "GET" });
-      setDiag(await r.json());
+      const r = await fetch("/api/public/seo-dispatch", {
+        method: "GET",
+        credentials: "same-origin",
+      });
+      const j = (await r.json()) as Diag;
+      setDiag(j);
+      // Seed values with declared defaults so users only edit what matters.
+      const seed: Record<string, string> = {};
+      for (const s of j.inputSchema ?? []) {
+        seed[s.name] = s.default == null ? "" : String(s.default);
+      }
+      setValues((prev) => ({ ...seed, ...prev }));
     } catch (e: any) {
       setDiag({ ok: false, env: {} as any, error: e?.message ?? "fetch failed" });
     } finally {
@@ -90,16 +127,43 @@ function SeoDispatchPage() {
     refresh();
   }, [refresh]);
 
+  const inputSchema = diag?.inputSchema ?? [];
+  const fieldErrors = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const s of inputSchema) {
+      const err = fieldError(s, values[s.name] ?? "");
+      if (err) out[s.name] = err;
+    }
+    return out;
+  }, [inputSchema, values]);
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+
   async function test() {
     setBusy(true);
     setResult(null);
     try {
+      // Strip empties — let the workflow's declared defaults apply.
+      const payloadInputs: Record<string, string> = {};
+      for (const [k, v] of Object.entries(values)) if (v?.length) payloadInputs[k] = v;
       const r = await fetch("/api/public/seo-dispatch", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-seo-dispatch-key": key },
-        body: JSON.stringify({ inputs: only ? { only } : {} }),
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          "x-seo-dispatch-key": key,
+          "x-csrf-token": diag?.csrfToken ?? "",
+        },
+        body: JSON.stringify({ inputs: payloadInputs }),
       });
-      setResult({ httpStatus: r.status, ...(await r.json().catch(() => ({}))) });
+      const headerMeta = {
+        "content-type": r.headers.get("content-type"),
+        "retry-after": r.headers.get("retry-after"),
+      };
+      setResult({
+        httpStatus: r.status,
+        httpHeaders: headerMeta,
+        ...(await r.json().catch(() => ({}))),
+      });
     } catch (e: any) {
       setResult({ ok: false, error: e?.message ?? "network error" });
     } finally {
@@ -123,39 +187,28 @@ function SeoDispatchPage() {
 
       <section className="rounded-xl border border-gold/20 bg-black/60 p-4 shadow-lg">
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gold mb-2">
-          Secrets & Workflow
+          Secrets &amp; Workflow
         </h2>
         {!diag ? (
           <div className="text-sm text-mist">Loading…</div>
         ) : (
           <>
-            <Row
-              ok={diag.env?.githubToken}
-              label="GITHUB_TOKEN"
-              hint="Personal access / fine-grained token with actions:write"
-            />
+            <Row ok={diag.env?.githubToken} label="GITHUB_TOKEN" hint="Token with actions:write" />
             <Row
               ok={diag.env?.githubRepository}
               label="Repository env"
               hint={
                 diag.env?.repoSource
                   ? `Resolved from ${diag.env.repoSource} → ${diag.repo}`
-                  : "Set GITHUB_REPOSITORY or GITHUB_REPO to owner/name"
+                  : "Set GITHUB_REPOSITORY or GITHUB_REPO"
               }
             />
             <Row
               ok={diag.env?.seoDispatchKey}
               label="SEO_DISPATCH_KEY"
-              hint={
-                diag.env?.seoDispatchKeyReason ??
-                "Custom shared secret (≥16 chars), e.g. ilwir-seo-dispatch-2026-emerald-gold"
-              }
+              hint={diag.env?.seoDispatchKeyReason ?? "Custom shared secret (≥16 chars)"}
             />
-            <Row
-              ok={!!diag.workflowOk}
-              label="Workflow file"
-              hint={diag.workflow ? `${diag.workflow} @ ${diag.ref}` : null}
-            />
+            <Row ok={!!diag.workflowOk} label="Workflow file" hint={diag.workflow ? `${diag.workflow} @ ${diag.ref}` : null} />
             <Row
               ok={!!diag.dispatchOk}
               label="workflow_dispatch trigger"
@@ -169,71 +222,128 @@ function SeoDispatchPage() {
         )}
       </section>
 
-      <section className="rounded-xl border border-emerald-500/20 bg-black/60 p-4 shadow-lg space-y-3">
+      <section
+        data-testid="dispatch-section"
+        className="rounded-xl border border-emerald-500/20 bg-black/60 p-4 shadow-lg space-y-3"
+      >
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400">
           Test dispatch
         </h2>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <div>
-            <label className="text-[11px] uppercase tracking-wider text-mist">
-              Dispatch key
-            </label>
-            <Input
-              type="password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="ilwir-seo-dispatch-…"
-            />
-          </div>
-          <div>
-            <label className="text-[11px] uppercase tracking-wider text-mist">
-              only= allowlist
-            </label>
-            <Input
-              value={only}
-              onChange={(e) => setOnly(e.target.value)}
-              placeholder="/sports-malaysia,/blog,/tournament/*,/u/*"
-            />
-          </div>
+
+        <div>
+          <label className="text-[11px] uppercase tracking-wider text-mist">Dispatch key</label>
+          <Input
+            data-testid="dispatch-key"
+            type="password"
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            placeholder="ilwir-seo-dispatch-…"
+          />
         </div>
-        <Button onClick={test} disabled={busy || !key} className="bg-emerald-600 hover:bg-emerald-500">
+
+        {inputSchema.length > 0 ? (
+          <div className="space-y-2">
+            <div className="text-[11px] uppercase tracking-wider text-mist">
+              Workflow inputs (from {diag?.workflow} @ {diag?.ref})
+            </div>
+            {inputSchema.map((s) => {
+              const err = fieldErrors[s.name];
+              return (
+                <div key={s.name} data-testid={`field-${s.name}`}>
+                  <label className="text-[11px] text-pearl flex items-center gap-2">
+                    <span className="font-mono">{s.name}</span>
+                    <span className="text-mist">[{s.type}]</span>
+                    {s.required && <span className="text-red-400">required</span>}
+                  </label>
+                  {s.type === "choice" && s.options ? (
+                    <select
+                      data-testid={`input-${s.name}`}
+                      className="w-full rounded border border-white/10 bg-black/60 p-2 text-sm text-pearl"
+                      value={values[s.name] ?? ""}
+                      onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
+                    >
+                      <option value="">(default)</option>
+                      {s.options.map((o) => (
+                        <option key={o} value={o}>
+                          {o}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      data-testid={`input-${s.name}`}
+                      value={values[s.name] ?? ""}
+                      onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
+                      placeholder={s.description ?? (s.default == null ? "" : String(s.default))}
+                    />
+                  )}
+                  {err && (
+                    <div data-testid={`err-${s.name}`} className="mt-1 text-[11px] text-red-400">
+                      {err}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="text-[11px] text-mist">Workflow declares no inputs.</div>
+        )}
+
+        <Button
+          data-testid="run-dispatch"
+          onClick={test}
+          disabled={busy || !key || hasFieldErrors || !diag?.csrfToken}
+          className="bg-emerald-600 hover:bg-emerald-500"
+        >
           <Rocket /> {busy ? "Dispatching…" : "TEST SEO DISPATCH"}
         </Button>
 
         {result && (
-          <div className="rounded-lg border border-white/10 bg-black/40 p-3 text-xs">
+          <div
+            data-testid="dispatch-result"
+            data-ok={result.ok ? "true" : "false"}
+            className="rounded-lg border border-white/10 bg-black/40 p-3 text-xs"
+          >
             {result.ok ? (
-              <div className="text-emerald-400 font-medium">
+              <div data-testid="dispatch-success" className="text-emerald-400 font-medium">
                 ✓ Workflow dispatched (attempts: {result.attempts})
               </div>
             ) : (
-              <div className="text-red-400 font-medium">
+              <div data-testid="dispatch-error" className="text-red-400 font-medium">
                 ✗ {result.error ?? `HTTP ${result.httpStatus}`}
+                {result.stage && <span className="text-mist"> · stage: {result.stage}</span>}
               </div>
             )}
             {result.runUrl && (
               <div className="mt-2 text-pearl">
                 Run:{" "}
                 <a
+                  data-testid="run-url"
                   className="text-gold underline"
                   href={result.runUrl}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {result.runName ?? result.workflow} · {result.runId}
+                  {result.runName ?? result.workflow} ·{" "}
+                  <span data-testid="run-id">{result.runId}</span>
                 </a>{" "}
                 <span className="text-mist">({result.status})</span>
               </div>
             )}
             <button
               type="button"
+              data-testid="toggle-debug"
               className="mt-2 text-mist underline hover:text-pearl"
               onClick={() => setShowDebug((v) => !v)}
             >
               {showDebug ? "Hide" : "Show"} debug
             </button>
             {showDebug && (
-              <pre className="mt-2 overflow-auto rounded bg-black/60 p-2 text-[10px] text-mist">
+              <pre
+                data-testid="debug-json"
+                className="mt-2 overflow-auto rounded bg-black/60 p-2 text-[10px] text-mist"
+              >
                 {JSON.stringify(result, null, 2)}
               </pre>
             )}
