@@ -153,3 +153,24 @@ function ArticleEditor() {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="text-xs uppercase text-muted-foreground">{label}</span><div className="mt-1">{children}</div></label>;
 }
+
+function FaqEditor({ faq, onChange }: { faq: FaqItem[]; onChange: (faq: FaqItem[]) => void }) {
+  const list = faq ?? [];
+  const update = (i: number, patch: Partial<FaqItem>) =>
+    onChange(list.map((item, idx) => (idx === i ? { ...item, ...patch } : item)));
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-xs uppercase text-muted-foreground">FAQ</span>
+        <button type="button" className="text-xs text-primary" onClick={() => onChange([...list, { q: "", a: "" }])}>+ Add</button>
+      </div>
+      {list.map((item, i) => (
+        <div key={i} className="rounded-md border border-border p-3 space-y-2">
+          <input className="input w-full" placeholder="Question" value={item.q} onChange={(e) => update(i, { q: e.target.value })} />
+          <textarea className="input w-full" rows={2} placeholder="Answer" value={item.a} onChange={(e) => update(i, { a: e.target.value })} />
+          <button type="button" className="text-xs text-rose-300" onClick={() => onChange(list.filter((_, idx) => idx !== i))}>Remove</button>
+        </div>
+      ))}
+    </div>
+  );
+}
