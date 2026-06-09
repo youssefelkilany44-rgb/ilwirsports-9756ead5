@@ -57,7 +57,7 @@ export const Route = createFileRoute("/blog/$slug")({
             { name: "Blog", url: `${APP_ORIGIN}/blog` },
             { name: loaderData.title, url },
           ],
-          faq: Array.isArray(loaderData.faq) ? loaderData.faq : undefined,
+          faq: Array.isArray((loaderData as any).faq) ? ((loaderData as any).faq as any[]).filter((f) => f?.question && f?.answer) : undefined,
         })),
       ],
     };
