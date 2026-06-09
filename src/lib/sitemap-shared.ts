@@ -61,8 +61,13 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/badminton-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-malaysia", changefreq: "weekly", priority: "0.95" },
   { path: "/pickleball-malaysia", changefreq: "weekly", priority: "0.95" },
+  { path: "/football-malaysia", changefreq: "weekly", priority: "0.95" },
   // City-level long-tail.
   { path: "/futsal-kuala-lumpur", changefreq: "weekly", priority: "0.95" },
+  { path: "/badminton-kuala-lumpur", changefreq: "weekly", priority: "0.95" },
+  { path: "/football-kuala-lumpur", changefreq: "weekly", priority: "0.95" },
+  { path: "/football-selangor", changefreq: "weekly", priority: "0.9" },
+  { path: "/football-johor", changefreq: "weekly", priority: "0.9" },
   { path: "/badminton-petaling-jaya", changefreq: "weekly", priority: "0.95" },
   { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
