@@ -18,7 +18,14 @@
  *
  * Emits test-results/seo-audit-report.{json,html}. Exits 1 on failure.
  */
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const FIXTURES = JSON.parse(
+  readFileSync(resolve(__dirname, "seo-fixtures.json"), "utf8"),
+).templates;
 
 const BASE = process.env.SEO_AUDIT_BASE_URL ?? "https://ilwirsports.app";
 const MIN_BODY_CHARS = 600;
