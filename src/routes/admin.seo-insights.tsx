@@ -70,7 +70,7 @@ async function fetchGsc(): Promise<{
         "X-Connection-Api-Key": ck,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 25 }),
+      body: JSON.stringify({ startDate: start, endDate: end, dimensions: ["page"], rowLimit: 200 }),
     });
     if (r.status === 429) return { rows: [], totals: { clicks: 0, impressions: 0 }, status: "rate-limited", error: "GSC rate limit (429)" };
     if (!r.ok) {
@@ -154,6 +154,39 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
     }
   });
 
+  // Derive sport/city breakdowns from page URLs. Pattern-matches both
+  // legacy flat slugs (e.g. /football-malaysia) and the new
+  // /sports/{sport}/{city} structure. Sport-agnostic — we don't
+  // hardcode a list; whatever appears in GSC bubbles up.
+  type Agg = { impressions: number; clicks: number; pages: number };
+  const sportMap = new Map<string, Agg>();
+  const cityMap = new Map<string, Agg>();
+  for (const row of gsc?.rows ?? []) {
+    let path = "";
+    try { path = new URL(row.page).pathname; } catch { continue; }
+    const newHub = path.match(/^\/sports\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?/);
+    const legacy = path.match(/^\/([a-z]+)-([a-z-]+)$/);
+    const sport = newHub?.[1] ?? legacy?.[1];
+    const city = newHub?.[2] ?? legacy?.[2];
+    if (sport) {
+      const a = sportMap.get(sport) ?? { impressions: 0, clicks: 0, pages: 0 };
+      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      sportMap.set(sport, a);
+    }
+    if (city) {
+      const a = cityMap.get(city) ?? { impressions: 0, clicks: 0, pages: 0 };
+      a.impressions += row.impressions; a.clicks += row.clicks; a.pages++;
+      cityMap.set(city, a);
+    }
+  }
+  const byImpr = (a: [string, Agg], b: [string, Agg]) => b[1].impressions - a[1].impressions;
+  const sportBreakdown = [...sportMap.entries()].sort(byImpr).map(([k, v]) => ({ key: k, ...v }));
+  const cityBreakdown = [...cityMap.entries()].sort(byImpr).map(([k, v]) => ({ key: k, ...v }));
+
+  const rows = gsc?.rows ?? [];
+  const avgCtr = rows.length ? rows.reduce((s, r) => s + r.ctr, 0) / rows.length : 0;
+  const avgPos = rows.length ? rows.reduce((s, r) => s + r.position, 0) / rows.length : 0;
+
   return {
     sitemapStaticCount,
     publicClubs: clubs.count ?? 0,
@@ -162,6 +195,10 @@ export const getSeoInsights = createServerFn({ method: "GET" }).handler(async ()
     hubs: hubPaths,
     gsc,
     hubGsc,
+    sportBreakdown,
+    cityBreakdown,
+    avgCtr,
+    avgPos,
     thin,
     orphan,
     generatedAt: new Date().toISOString(),
@@ -277,10 +314,16 @@ function SeoInsightsPage() {
             <Stat label="Total sitemap URLs" value={data.totalSitemapUrls} />
           </section>
 
-          <section className="grid gap-4 md:grid-cols-3">
+          <section className="grid gap-4 md:grid-cols-4">
             <Stat label="GSC impressions (28d)" value={data.gsc?.totals.impressions ?? 0} />
             <Stat label="GSC clicks (28d)" value={data.gsc?.totals.clicks ?? 0} />
-            <Stat label="Thin pages" value={data.thin.length} />
+            <Stat label="Avg CTR" value={Math.round((data.avgCtr ?? 0) * 1000) / 10} suffix="%" />
+            <Stat label="Avg position" value={Math.round((data.avgPos ?? 0) * 10) / 10} />
+          </section>
+
+          <section className="grid gap-4 md:grid-cols-2">
+            <Breakdown title="By sport" rows={data.sportBreakdown ?? []} />
+            <Breakdown title="By city" rows={data.cityBreakdown ?? []} />
           </section>
 
           {data.gsc?.status !== "ok" && (
@@ -375,11 +418,40 @@ function SeoInsightsPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value, suffix }: { label: string; value: number; suffix?: string }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
       <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">{label}</p>
-      <p className="mt-1 font-display text-3xl font-bold text-pearl">{value.toLocaleString()}</p>
+      <p className="mt-1 font-display text-3xl font-bold text-pearl">
+        {value.toLocaleString()}{suffix ?? ""}
+      </p>
+    </div>
+  );
+}
+
+function Breakdown({ title, rows }: { title: string; rows: Array<{ key: string; impressions: number; clicks: number; pages: number }> }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+      <h2 className="mb-3 font-display text-lg font-semibold text-pearl">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-mist">No GSC data yet for this slice.</p>
+      ) : (
+        <table className="w-full text-sm text-mist">
+          <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
+            <tr><th className="text-left">Slug</th><th className="text-right">Impr.</th><th className="text-right">Clicks</th><th className="text-right">Pages</th></tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 12).map((r) => (
+              <tr key={r.key} className="border-t border-white/5">
+                <td className="py-1.5 text-pearl">{r.key}</td>
+                <td className="py-1.5 text-right">{r.impressions.toLocaleString()}</td>
+                <td className="py-1.5 text-right">{r.clicks.toLocaleString()}</td>
+                <td className="py-1.5 text-right">{r.pages}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
