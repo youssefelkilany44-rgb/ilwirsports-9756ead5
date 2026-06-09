@@ -20,29 +20,27 @@ import { isRedirect } from "@tanstack/react-router";
 describe("admin guard preview redirect", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("redirects to /admin/login and preserves the original /admin/* path", async () => {
-    let caught: unknown;
+  async function captureRedirect(path: string) {
     try {
-      await requireAdminSession("test", "/admin/seo-findings");
+      await requireAdminSession("test", path);
     } catch (e) {
-      caught = e;
+      const opts = (e as any)?.options ?? e;
+      return { isRedirect: isRedirect(e), to: opts?.to, search: opts?.search };
     }
-    expect(caught).toBeDefined();
-    expect(isRedirect(caught)).toBe(true);
-    const r = caught as { to: string; search?: { redirect?: string } };
-    expect(r.to).toBe("/admin/login");
-    expect(r.search?.redirect).toBe("/admin/seo-findings");
+    return null;
+  }
+
+  it("redirects to /admin/login and preserves the original /admin/* path", async () => {
+    const r = await captureRedirect("/admin/seo-findings");
+    expect(r?.isRedirect).toBe(true);
+    expect(r?.to).toBe("/admin/login");
+    expect(r?.search?.redirect).toBe("/admin/seo-findings");
   });
 
-  it("does not set redirect search when source is /admin/login itself (no self-loop)", async () => {
-    let caught: unknown;
-    try {
-      await requireAdminSession("test", "/admin/login");
-    } catch (e) {
-      caught = e;
-    }
-    const r = caught as { to: string; search?: { redirect?: string } };
-    expect(r.to).toBe("/admin/login");
-    expect(r.search?.redirect).toBeUndefined();
+  it("does not set redirect search when source is /admin/login itself", async () => {
+    const r = await captureRedirect("/admin/login");
+    expect(r?.to).toBe("/admin/login");
+    expect(r?.search?.redirect).toBeUndefined();
   });
 });
+
