@@ -1630,6 +1630,48 @@ export type Database = {
           },
         ]
       }
+      gsc_snapshots: {
+        Row: {
+          by_city: Json
+          by_sport: Json
+          captured_for: string
+          clicks: number
+          created_at: string
+          ctr: number
+          id: string
+          impressions: number
+          position: number
+          source: string
+          top_pages: Json
+        }
+        Insert: {
+          by_city?: Json
+          by_sport?: Json
+          captured_for: string
+          clicks?: number
+          created_at?: string
+          ctr?: number
+          id?: string
+          impressions?: number
+          position?: number
+          source?: string
+          top_pages?: Json
+        }
+        Update: {
+          by_city?: Json
+          by_sport?: Json
+          captured_for?: string
+          clicks?: number
+          created_at?: string
+          ctr?: number
+          id?: string
+          impressions?: number
+          position?: number
+          source?: string
+          top_pages?: Json
+        }
+        Relationships: []
+      }
       invite_short_codes: {
         Row: {
           club_id: string | null
