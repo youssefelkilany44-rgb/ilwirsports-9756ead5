@@ -96,9 +96,9 @@ function AdminLoginPage() {
         if (cancelled) return;
         if (res?.isStaff) {
           await recordAttempt({
-            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: "/admin" },
+            data: { outcome: "success", method: "google", isStaff: true, roles: res.roles ?? [], redirectedTo: redirectTo },
           }).catch(() => {});
-          navigate({ to: "/admin" as any });
+          navigate({ to: redirectTo as any });
         } else {
           await recordAttempt({
             data: { outcome: "access_denied", method: "google", isStaff: false, roles: res.roles ?? [] },
