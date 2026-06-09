@@ -75,6 +75,19 @@ export const upsertArticle = createServerFn({ method: "POST" })
       .from("articles").upsert(payload, { onConflict: "id" })
       .select("*").maybeSingle();
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: (context as any).userId,
+      actorEmail: (context as any).claims?.email ?? null,
+      action: `article.${payload.status}`,
+      resourceType: "article",
+      resourceId: row?.id ?? payload.id ?? null,
+      metadata: {
+        slug: payload.slug,
+        sport_slug: payload.sport_slug ?? null,
+        country_code: payload.country_code ?? null,
+        published_at: payload.published_at ?? null,
+      },
+    });
     return row;
   });
 
@@ -85,6 +98,13 @@ export const deleteArticle = createServerFn({ method: "POST" })
     await assertAdmin((context as any).userId);
     const { error } = await supabaseAdmin.from("articles").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: (context as any).userId,
+      actorEmail: (context as any).claims?.email ?? null,
+      action: "article.delete",
+      resourceType: "article",
+      resourceId: data.id,
+    });
     return { ok: true };
   });
 
