@@ -15,6 +15,8 @@ async function assertAdmin(userId: string) {
     throw new Error("Admin access required");
 }
 
+const FaqItem = z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(2000) });
+
 const ArticleInput = z.object({
   id: z.string().uuid().optional(),
   slug: z.string().min(1).max(160).regex(/^[a-z0-9-]+$/, "lowercase + dashes only"),
@@ -26,8 +28,12 @@ const ArticleInput = z.object({
   sport_slug: z.string().max(60).optional().nullable(),
   country_code: z.string().max(8).optional().nullable(),
   city: z.string().max(120).optional().nullable(),
-  status: z.enum(["draft", "published", "archived"]).default("draft"),
+  status: z.enum(["draft", "scheduled", "published", "archived"]).default("draft"),
   published_at: z.string().nullable().optional(),
+  featured: z.boolean().default(false),
+  seo_title: z.string().max(200).optional().nullable(),
+  meta_description: z.string().max(320).optional().nullable(),
+  faq: z.array(FaqItem).max(20).default([]),
 });
 
 export const listArticles = createServerFn({ method: "GET" })
@@ -36,7 +42,8 @@ export const listArticles = createServerFn({ method: "GET" })
     await assertAdmin((context as any).userId);
     const { data, error } = await supabaseAdmin
       .from("articles")
-      .select("id, slug, title, status, sport_slug, country_code, city, published_at, updated_at")
+      .select("id, slug, title, status, sport_slug, country_code, city, published_at, updated_at, featured")
+      .order("featured", { ascending: false })
       .order("updated_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
@@ -83,11 +90,13 @@ export const deleteArticle = createServerFn({ method: "POST" })
 export const getPublicArticle = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ slug: z.string().min(1) }).parse(d))
   .handler(async ({ data }) => {
+    const nowIso = new Date().toISOString();
     const { data: row } = await supabaseAdmin
       .from("articles")
-      .select("id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at")
-      .eq("slug", data.slug).eq("status", "published")
-      .lte("published_at", new Date().toISOString())
+      .select("id, slug, title, excerpt, body_md, hero_url, author_name, sport_slug, country_code, city, published_at, updated_at, seo_title, meta_description, faq, featured")
+      .eq("slug", data.slug)
+      .in("status", ["published", "scheduled"])
+      .lte("published_at", nowIso)
       .maybeSingle();
     return row;
   });
