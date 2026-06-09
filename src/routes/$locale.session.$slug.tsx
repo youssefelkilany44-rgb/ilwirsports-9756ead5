@@ -14,6 +14,7 @@ import { previewSessionBySlug } from "@/lib/slug.functions";
 import { APP_BRAND, APP_ORIGIN } from "@/lib/routes";
 import { useAuth } from "@/lib/auth";
 import { PublicSessionPreview } from "@/components/sessions/PublicSessionPreview";
+import { RelatedContent } from "@/components/seo/RelatedContent";
 import { stashDeepLink } from "@/lib/deferred-deeplink";
 import { track } from "@/lib/analytics";
 import {
