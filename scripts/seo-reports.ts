@@ -8,7 +8,7 @@
  *   - reports/orphan-pages-report.json / .html
  */
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { SPORTS, COUNTRIES, canonicalHubPath, citySlug } from "../src/lib/seo-taxonomy";
+import { SPORTS, COUNTRIES, sportHubPath, sportCityPath, citySlug } from "../src/lib/seo-taxonomy";
 
 interface ThinRow { url: string; reason: string; severity: "WARNING" | "CRITICAL" | "BLOCKED"; }
 interface OrphanRow { url: string; reason: string; }
@@ -19,9 +19,13 @@ mkdirSync(OUT, { recursive: true });
 // Generate hub URL universe from taxonomy.
 const urls: string[] = [];
 for (const s of SPORTS) {
-  urls.push(canonicalHubPath(s.slug));
   for (const c of COUNTRIES) {
-    for (const city of c.cities) urls.push(canonicalHubPath(s.slug, citySlug(city)));
+    const sp = sportHubPath(s.slug, c.code);
+    if (sp) urls.push(sp);
+    for (const city of c.cities) {
+      const cp = sportCityPath(s.slug, city, c.code);
+      if (cp) urls.push(cp);
+    }
   }
 }
 
