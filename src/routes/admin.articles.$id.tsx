@@ -79,6 +79,7 @@ function ArticleEditor() {
   }
 
   const [heroStatus, setHeroStatus] = useState<string>("");
+  const [heroJob, setHeroJob] = useState<{ status: string | null; error: string | null; started_at: string | null } | null>(null);
 
   async function generateHero() {
     if (!form.slug) { toast.error("Save a slug first"); return; }
@@ -168,6 +169,24 @@ function ArticleEditor() {
   });
   const [form, setForm] = useState(EMPTY);
   useEffect(() => { if (data) setForm({ ...EMPTY, ...(data as any) }); }, [data]);
+
+  useEffect(() => {
+    if (!form.id) { setHeroJob(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data: sess } = await supabase.auth.getSession();
+        const token = sess.session?.access_token;
+        if (!token) return;
+        const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!s.ok || cancelled) return;
+        const row = await s.json();
+        setHeroJob({ status: row?.hero_job_status ?? null, error: row?.hero_job_error ?? null, started_at: row?.hero_job_started_at ?? null });
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [form.id, heroBusy]);
 
   const set = (k: keyof typeof EMPTY) => (e: any) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -298,6 +317,26 @@ function ArticleEditor() {
           </div>
           {heroStatus && (
             <div className="mt-1 text-[11px] text-amber-200/80">{heroStatus}</div>
+          )}
+          {heroJob && heroJob.status && (
+            <div className={
+              "mt-2 rounded-md border px-2.5 py-1.5 text-[11px] " +
+              (heroJob.status === "completed" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100" :
+               heroJob.status === "failed" ? "border-rose-500/40 bg-rose-500/10 text-rose-100" :
+               heroJob.status === "processing" ? "border-amber-500/30 bg-amber-500/10 text-amber-100" :
+               "border-border bg-card/40 text-muted-foreground")
+            }>
+              <div className="flex items-center justify-between gap-2">
+                <span>Hero job: <span className="font-semibold">{heroJob.status}</span>{heroJob.started_at && <span className="opacity-70"> · {new Date(heroJob.started_at).toLocaleString()}</span>}</span>
+                {heroJob.status === "failed" && (
+                  <button type="button" onClick={generateHero} disabled={heroBusy}
+                    className="rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-100 hover:bg-rose-500/30 disabled:opacity-50">
+                    Retry
+                  </button>
+                )}
+              </div>
+              {heroJob.error && <div className="mt-0.5 opacity-90">→ {heroJob.error}</div>}
+            </div>
           )}
         </Field>
         <Field label="Author name"><input className="input w-full" value={form.author_name ?? ""} onChange={set("author_name")} /></Field>
