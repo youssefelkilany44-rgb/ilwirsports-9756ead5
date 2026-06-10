@@ -51,9 +51,36 @@ function isCatastrophicSsrErrorBody(body: string, responseStatus: number): boole
   );
 }
 
+function isServerFnDispatcherCrash(err: unknown): boolean {
+  const msg = (err as { message?: string } | undefined)?.message ?? "";
+  const stack = (err as { stack?: string } | undefined)?.stack ?? "";
+  return (
+    msg.includes("Cannot read properties of undefined (reading 'method')") &&
+    (stack.includes("server-functions-handler") || stack.includes("handleServerAction"))
+  );
+}
+
+function serverFnLookupErrorResponse(route: string): Response {
+  const body = {
+    error: "SERVER_FN_LOOKUP_FAILED",
+    message:
+      "Server function dispatcher crashed resolving this call. This almost always means @tanstack/* package versions are out of sync. " +
+      "Run `node scripts/align-tanstack-versions.mjs` (or `bun add @tanstack/react-router@latest @tanstack/react-start@latest @tanstack/router-plugin@latest`) and redeploy.",
+    route,
+    hint: "Payload format changes between @tanstack/* minor versions.",
+  };
+  return new Response(JSON.stringify(body), {
+    status: 500,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
-async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+async function normalizeCatastrophicSsrResponse(
+  response: Response,
+  requestUrl: string,
+): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
@@ -67,13 +94,19 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const err = captured ?? new Error(`h3 swallowed SSR error: ${body}`);
   console.error(err);
   const { message, stack } = toReport(err);
+  const route = (() => {
+    try { return new URL(requestUrl).pathname; } catch { return "/"; }
+  })();
   void reportServerError({
     source: "ssr.h3-swallowed",
     message,
     stack,
-    route: new URL(response.url || "http://x/").pathname,
+    route,
     context: { status: response.status },
   });
+  if (route.startsWith("/_serverFn/") && isServerFnDispatcherCrash(err)) {
+    return serverFnLookupErrorResponse(route);
+  }
   return brandedErrorResponse();
 }
 
@@ -82,16 +115,20 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return await normalizeCatastrophicSsrResponse(response, request.url);
     } catch (error) {
       console.error(error);
       const { message, stack } = toReport(error);
+      const route = (() => { try { return new URL(request.url).pathname; } catch { return null; } })();
       void reportServerError({
         source: "ssr.wrapper-throw",
         message,
         stack,
-        route: (() => { try { return new URL(request.url).pathname; } catch { return null; } })(),
+        route,
       });
+      if (route && route.startsWith("/_serverFn/") && isServerFnDispatcherCrash(error)) {
+        return serverFnLookupErrorResponse(route);
+      }
       return brandedErrorResponse();
     }
   },
