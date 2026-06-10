@@ -6338,6 +6338,14 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      can_view_gallery_album: {
+        Args: { _album_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_view_gallery_item: {
+        Args: { _item_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_view_session: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
