@@ -1,4 +1,5 @@
 type RouteKey = { file?: string; export?: string } | null;
+type JsonDebugValue = string | number | boolean | null | JsonDebugValue[] | { [key: string]: JsonDebugValue };
 
 export type ServerFnQueryDebug = {
   table: string;
@@ -18,7 +19,9 @@ export type ServerFnFailureRecord = {
   routeName: string | null;
   routeKey: RouteKey;
   payload: string | null;
+  decodedPayload: JsonDebugValue | null;
   payloadPreview: string | null;
+  decodedPayloadPreview: string | null;
   message: string;
   stack: string | null;
   tanstackVersions?: Record<string, string>;
@@ -28,6 +31,29 @@ export type ServerFnFailureRecord = {
 
 let lastFailure: ServerFnFailureRecord | null = null;
 const MAX_PAYLOAD_PREVIEW = 4_000;
+
+function decodeSerovalPayload(payload: string | null): JsonDebugValue | null {
+  if (!payload) return null;
+  try {
+    const root = JSON.parse(payload);
+    if (root?.t?.p?.k?.includes?.("data")) {
+      const dataIndex = root.t.p.k.indexOf("data");
+      const encodedData = root.t.p.v?.[dataIndex];
+      if (encodedData?.p?.k && Array.isArray(encodedData.p.k)) {
+        const out: Record<string, JsonDebugValue> = {};
+        encodedData.p.k.forEach((key: unknown, index: number) => {
+          if (typeof key !== "string") return;
+          const value = encodedData.p.v?.[index];
+          out[key] = value && typeof value === "object" && "s" in value ? ((value as { s: JsonDebugValue }).s ?? null) : null;
+        });
+        return { data: out };
+      }
+    }
+    return { raw: payload.slice(0, MAX_PAYLOAD_PREVIEW) };
+  } catch {
+    return null;
+  }
+}
 
 export function decodeServerFnRouteKey(pathname: string): RouteKey {
   const m = pathname.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -109,6 +135,7 @@ export function recordServerFnFailure(input: {
   const url = new URL(input.request.url);
   const routeKey = decodeServerFnRouteKey(url.pathname);
   const payload = url.searchParams.get("payload");
+  const decodedPayload = decodeSerovalPayload(payload);
   const message = input.error instanceof Error ? input.error.message : String(input.error);
   const stack = input.error instanceof Error ? input.error.stack ?? null : null;
   const record: ServerFnFailureRecord = {
@@ -121,7 +148,9 @@ export function recordServerFnFailure(input: {
     routeName: getServerFnRouteName(routeKey),
     routeKey,
     payload,
+    decodedPayload,
     payloadPreview: payload ? payload.slice(0, MAX_PAYLOAD_PREVIEW) : null,
+    decodedPayloadPreview: decodedPayload ? JSON.stringify(decodedPayload, null, 2).slice(0, MAX_PAYLOAD_PREVIEW) : null,
     message,
     stack,
     tanstackVersions: input.tanstackVersions,

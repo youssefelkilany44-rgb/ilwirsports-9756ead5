@@ -38,6 +38,7 @@ import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-im
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
+import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -256,6 +257,8 @@ function RootComponent() {
   useTabSwitchTti();
 
   useEffect(() => installDynamicImportRecovery(), []);
+  useEffect(() => installServerFnBreadcrumbs(), []);
+  useEffect(() => recordVisitedRoute(`${pathname}${typeof window !== "undefined" ? window.location.search : ""}`), [pathname]);
 
   // Apply persisted theme preference (day/night) to <html> on mount and
   // whenever it changes. SSR renders night by default; the .light class is
