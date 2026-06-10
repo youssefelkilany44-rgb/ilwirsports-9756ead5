@@ -3,6 +3,21 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { reportServerError, toReport } from "./lib/error-reporter.server";
+import {
+  tanstackVersions,
+  getTanstackMinorMismatch,
+} from "./lib/tanstack-version-check";
+
+function decodeServerFnId(route: string): { file?: string; export?: string } | null {
+  const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const json = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(b64 + pad);
+    return JSON.parse(typeof json === "string" ? json : String(json));
+  } catch { return null; }
+}
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
