@@ -1,0 +1,946 @@
+{
+  "generatedAt": "2026-06-10T18:59:44.420Z",
+  "totalTables": 106,
+  "counts": {
+    "API_USED": 60,
+    "RPC_ONLY": 8,
+    "SERVICE_ROLE_ONLY": 1,
+    "ADMIN_ONLY": 4,
+    "FRONTEND_USED": 33
+  },
+  "buckets": {
+    "API_USED": [
+      "achievements",
+      "admin_audit_log",
+      "admin_email_alerts",
+      "admin_invites",
+      "admin_preview_prefs",
+      "attendance_audit_log",
+      "auth_event_log",
+      "club_announcements",
+      "club_rankings",
+      "country_sports",
+      "deep_link_test_events",
+      "dua_bookmarks",
+      "eta_predictions",
+      "invite_short_codes",
+      "mvp_audit_log",
+      "notification_campaigns",
+      "notification_deliveries",
+      "payment_audit_logs",
+      "payment_message_reports",
+      "payment_messages",
+      "payment_refund_events",
+      "payment_scan_analytics",
+      "plan_item_completions",
+      "player_shares",
+      "preview_cart_items",
+      "preview_carts",
+      "preview_order_items",
+      "preview_orders",
+      "reminder_events",
+      "reward_points_ledger",
+      "reward_unlocks",
+      "scan_audit_log",
+      "session_access_requests",
+      "session_change_log",
+      "session_email_dispatches",
+      "session_invite_joins",
+      "session_invites",
+      "session_mvp_awards",
+      "session_poll_votes",
+      "session_polls",
+      "session_views",
+      "share_referral_joins",
+      "shipping_rates",
+      "store_audit_log",
+      "store_collections",
+      "store_deployment",
+      "store_homepage_sections",
+      "store_versions",
+      "user_achievements",
+      "user_deen_settings",
+      "user_favorite_venues",
+      "user_follows",
+      "user_suspensions",
+      "venue_sports",
+      "venues",
+      "verification_events",
+      "weekly_milestone_unlocks",
+      "weekly_plans",
+      "wishlists",
+      "xp_events"
+    ],
+    "RPC_ONLY": [
+      "ai_coach_snapshots",
+      "discount_codes",
+      "product_xp_rules",
+      "reserved_slugs",
+      "session_memories",
+      "session_qr_nonces",
+      "session_qr_scan_attempts",
+      "storage_cleanup_audit"
+    ],
+    "SERVICE_ROLE_ONLY": [
+      "app_secrets"
+    ],
+    "ADMIN_ONLY": [
+      "branding_assets",
+      "feature_flag_history",
+      "push_subscriptions",
+      "splash_config"
+    ],
+    "FRONTEND_USED": [
+      "dm_message_reactions",
+      "dm_messages",
+      "dm_reads",
+      "dm_threads",
+      "email_send_log",
+      "email_send_state",
+      "email_unsubscribe_tokens",
+      "fcm_tokens",
+      "fcm_topic_subscriptions",
+      "feature_flags",
+      "gallery_comments",
+      "gallery_likes",
+      "notification_history",
+      "participant_payments",
+      "profiles_private",
+      "push_campaigns",
+      "pwa_install_config",
+      "pwa_install_events",
+      "pwa_user_install",
+      "reports",
+      "session_chat_messages",
+      "session_chat_reactions",
+      "session_chat_reads",
+      "session_dm_messages",
+      "session_dm_reads",
+      "support_messages",
+      "support_threads",
+      "suppressed_emails",
+      "tournament_mvp_votes",
+      "tournament_teams",
+      "user_blocks",
+      "user_custom_achievements",
+      "user_sport_prefs"
+    ]
+  },
+  "rows": [
+    {
+      "table": "achievements",
+      "class": "API_USED",
+      "files": [
+        "src/lib/achievements.functions.ts"
+      ]
+    },
+    {
+      "table": "admin_audit_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin-articles.functions.ts",
+        "src/lib/admin/login-audit.functions.ts"
+      ]
+    },
+    {
+      "table": "admin_email_alerts",
+      "class": "API_USED",
+      "files": [
+        "src/lib/venues.functions.ts",
+        "src/lib/admin/email-send-failures.functions.ts"
+      ]
+    },
+    {
+      "table": "admin_invites",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin.functions.ts"
+      ]
+    },
+    {
+      "table": "admin_preview_prefs",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts"
+      ]
+    },
+    {
+      "table": "ai_coach_snapshots",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260512203234_26493c8a-8092-4e08-96fd-1dbafd92eb00.sql"
+      ]
+    },
+    {
+      "table": "app_secrets",
+      "class": "SERVICE_ROLE_ONLY",
+      "files": [
+        "src/lib/invite-tokens.server.ts"
+      ]
+    },
+    {
+      "table": "attendance_audit_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/host-ops.functions.ts"
+      ]
+    },
+    {
+      "table": "auth_event_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/auth-log.functions.ts"
+      ]
+    },
+    {
+      "table": "branding_assets",
+      "class": "ADMIN_ONLY",
+      "files": [
+        "src/routes/admin.branding.tsx"
+      ]
+    },
+    {
+      "table": "club_announcements",
+      "class": "API_USED",
+      "files": [
+        "src/lib/clubs.functions.ts"
+      ]
+    },
+    {
+      "table": "club_rankings",
+      "class": "API_USED",
+      "files": [
+        "src/lib/clubs.functions.ts",
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "country_sports",
+      "class": "API_USED",
+      "files": [
+        "src/lib/venues.functions.ts",
+        "src/lib/admin-articles.functions.ts",
+        "src/routes/api/public/hooks/venue-coverage-snapshot.ts",
+        "src/lib/location.functions.ts"
+      ]
+    },
+    {
+      "table": "deep_link_test_events",
+      "class": "API_USED",
+      "files": [
+        "src/lib/deep-link-test.functions.ts"
+      ]
+    },
+    {
+      "table": "discount_codes",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260514061054_091672c5-fc96-42da-acdc-b1ce9932f3b0.sql",
+        "supabase/migrations/20260514063403_e5b7be49-49a9-4be4-9161-d9a34f5b1478.sql"
+      ]
+    },
+    {
+      "table": "dm_message_reactions",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/dm.$userId.tsx"
+      ]
+    },
+    {
+      "table": "dm_messages",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/_tabs.chats.tsx",
+        "src/routes/dm.$userId.tsx"
+      ]
+    },
+    {
+      "table": "dm_reads",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/hooks/use-message-receipts.ts",
+        "src/routes/_tabs.chats.tsx"
+      ]
+    },
+    {
+      "table": "dm_threads",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/_tabs.chats.tsx"
+      ]
+    },
+    {
+      "table": "dua_bookmarks",
+      "class": "API_USED",
+      "files": [
+        "src/lib/deen.functions.ts",
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "email_send_log",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/lovable/email/transactional/send.ts",
+        "src/routes/lovable/email/suppression.ts",
+        "src/routes/lovable/email/queue/process.ts",
+        "src/routes/lovable/email/auth/webhook.ts"
+      ]
+    },
+    {
+      "table": "email_send_state",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/lovable/email/queue/process.ts"
+      ]
+    },
+    {
+      "table": "email_unsubscribe_tokens",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/email/unsubscribe.ts",
+        "src/routes/lovable/email/transactional/send.ts"
+      ]
+    },
+    {
+      "table": "eta_predictions",
+      "class": "API_USED",
+      "files": [
+        "src/lib/eta-accuracy.functions.ts",
+        "src/lib/locked-motivation.functions.ts"
+      ]
+    },
+    {
+      "table": "fcm_tokens",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/api.public.push-dispatch.ts",
+        "src/lib/fcm.ts"
+      ]
+    },
+    {
+      "table": "fcm_topic_subscriptions",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/api.public.push-dispatch.ts"
+      ]
+    },
+    {
+      "table": "feature_flag_history",
+      "class": "ADMIN_ONLY",
+      "files": [
+        "src/routes/admin.features.tsx"
+      ]
+    },
+    {
+      "table": "feature_flags",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/lib/feature-flags.tsx"
+      ]
+    },
+    {
+      "table": "gallery_comments",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/lib/gallery.ts"
+      ]
+    },
+    {
+      "table": "gallery_likes",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/lib/gallery.ts"
+      ]
+    },
+    {
+      "table": "invite_short_codes",
+      "class": "API_USED",
+      "files": [
+        "src/lib/invite-tokens.functions.ts"
+      ]
+    },
+    {
+      "table": "mvp_audit_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/mvp.functions.ts"
+      ]
+    },
+    {
+      "table": "notification_campaigns",
+      "class": "API_USED",
+      "files": [
+        "src/lib/broadcasts.functions.ts",
+        "src/routes/api/public/hooks/broadcast-dispatch.ts"
+      ]
+    },
+    {
+      "table": "notification_deliveries",
+      "class": "API_USED",
+      "files": [
+        "src/lib/host-templates.functions.ts",
+        "src/lib/notifications-feed.functions.ts",
+        "src/routes/api/public/hooks/session-reminders.ts"
+      ]
+    },
+    {
+      "table": "notification_history",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/components/layout/TopBar.tsx",
+        "src/routes/notifications.tsx",
+        "src/routes/api.public.push-track.ts",
+        "src/routes/api.public.push-dispatch.ts"
+      ]
+    },
+    {
+      "table": "participant_payments",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/test/unlock-predicate-e2e.test.ts",
+        "src/routes/sessions.$sessionId.tsx",
+        "src/test/session-unlock-matrix.test.ts"
+      ]
+    },
+    {
+      "table": "payment_audit_logs",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "payment_message_reports",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "payment_messages",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "payment_refund_events",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "payment_scan_analytics",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "plan_item_completions",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin/xp-audit.functions.ts",
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "player_shares",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin.functions.ts",
+        "src/lib/player-share.functions.ts"
+      ]
+    },
+    {
+      "table": "preview_cart_items",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts"
+      ]
+    },
+    {
+      "table": "preview_carts",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts"
+      ]
+    },
+    {
+      "table": "preview_order_items",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts"
+      ]
+    },
+    {
+      "table": "preview_orders",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts",
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "product_xp_rules",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260514061054_091672c5-fc96-42da-acdc-b1ce9932f3b0.sql",
+        "supabase/migrations/20260514063403_e5b7be49-49a9-4be4-9161-d9a34f5b1478.sql"
+      ]
+    },
+    {
+      "table": "profiles_private",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/_tabs.profile.tsx",
+        "src/routes/settings.sports.tsx",
+        "src/routes/settings.privacy.tsx",
+        "src/routes/settings.notifications.tsx",
+        "src/routes/settings.notification-preferences.tsx"
+      ]
+    },
+    {
+      "table": "push_campaigns",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/api.public.hooks.dispatch-scheduled-campaigns.ts",
+        "src/routes/api.public.push-dispatch.ts",
+        "src/routes/api.public.push-track.ts"
+      ]
+    },
+    {
+      "table": "push_subscriptions",
+      "class": "ADMIN_ONLY",
+      "files": [
+        "src/routes/admin.notifications.tsx"
+      ]
+    },
+    {
+      "table": "pwa_install_config",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/hooks/use-pwa-update.ts",
+        "src/hooks/use-pwa-install.ts"
+      ]
+    },
+    {
+      "table": "pwa_install_events",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/hooks/use-pwa-install.ts"
+      ]
+    },
+    {
+      "table": "pwa_user_install",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/hooks/use-pwa-install.ts"
+      ]
+    },
+    {
+      "table": "reminder_events",
+      "class": "API_USED",
+      "files": [
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "reports",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/settings.privacy.tsx",
+        "src/lib/gallery.ts"
+      ]
+    },
+    {
+      "table": "reserved_slugs",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260519081027_f9afb8a6-b743-4692-ac22-08ddbf171c66.sql"
+      ]
+    },
+    {
+      "table": "reward_points_ledger",
+      "class": "API_USED",
+      "files": [
+        "src/lib/achievements.functions.ts"
+      ]
+    },
+    {
+      "table": "reward_unlocks",
+      "class": "API_USED",
+      "files": [
+        "src/lib/profile.functions.ts",
+        "src/lib/personal-motivation.functions.ts",
+        "src/lib/rewards-intelligence.functions.ts"
+      ]
+    },
+    {
+      "table": "scan_audit_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/attendance.functions.ts"
+      ]
+    },
+    {
+      "table": "session_access_requests",
+      "class": "API_USED",
+      "files": [
+        "src/lib/sessions.functions.ts",
+        "src/lib/sessions-mine.functions.ts"
+      ]
+    },
+    {
+      "table": "session_change_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/session-manage.functions.ts"
+      ]
+    },
+    {
+      "table": "session_chat_messages",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/_tabs.chats.tsx",
+        "src/routes/sessions_.$sessionId.chat.tsx",
+        "src/lib/session-unread.ts"
+      ]
+    },
+    {
+      "table": "session_chat_reactions",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/sessions_.$sessionId.chat.tsx"
+      ]
+    },
+    {
+      "table": "session_chat_reads",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/lib/session-unread.ts",
+        "src/routes/_tabs.chats.tsx",
+        "src/routes/sessions_.$sessionId.chat.tsx"
+      ]
+    },
+    {
+      "table": "session_dm_messages",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/sessions_.$sessionId.dm.$participantUserId.tsx"
+      ]
+    },
+    {
+      "table": "session_dm_reads",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/sessions_.$sessionId.dm.$participantUserId.tsx"
+      ]
+    },
+    {
+      "table": "session_email_dispatches",
+      "class": "API_USED",
+      "files": [
+        "src/lib/email/session-email.functions.ts",
+        "src/lib/admin/email-failures.functions.ts",
+        "src/routes/api/public/hooks/session-reminders.ts"
+      ]
+    },
+    {
+      "table": "session_invite_joins",
+      "class": "API_USED",
+      "files": [
+        "src/lib/sessions.functions.ts"
+      ]
+    },
+    {
+      "table": "session_invites",
+      "class": "API_USED",
+      "files": [
+        "src/lib/sessions.functions.ts",
+        "src/lib/sessions-mine.functions.ts"
+      ]
+    },
+    {
+      "table": "session_memories",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260610170614_e6870e95-ef94-4701-a1c4-ebaf6e11c1b2.sql",
+        "supabase/migrations/20260512203234_26493c8a-8092-4e08-96fd-1dbafd92eb00.sql"
+      ]
+    },
+    {
+      "table": "session_mvp_awards",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin.functions.ts",
+        "src/lib/mvp.functions.ts"
+      ]
+    },
+    {
+      "table": "session_poll_votes",
+      "class": "API_USED",
+      "files": [
+        "src/lib/host-ops.functions.ts"
+      ]
+    },
+    {
+      "table": "session_polls",
+      "class": "API_USED",
+      "files": [
+        "src/lib/host-ops.functions.ts"
+      ]
+    },
+    {
+      "table": "session_qr_nonces",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260515163835_4abc287d-f343-46be-9a8d-1131761563de.sql",
+        "supabase/migrations/20260512205650_a21a92f3-40bd-4a58-9e4a-2c7065336fec.sql"
+      ]
+    },
+    {
+      "table": "session_qr_scan_attempts",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260515174044_00eaf6dc-f51b-469d-a28b-d9866bdae2c5.sql",
+        "supabase/migrations/20260512205650_a21a92f3-40bd-4a58-9e4a-2c7065336fec.sql"
+      ]
+    },
+    {
+      "table": "session_views",
+      "class": "API_USED",
+      "files": [
+        "src/lib/ai-recommendations.functions.ts",
+        "src/lib/discovery.functions.ts",
+        "src/lib/sessions.functions.ts"
+      ]
+    },
+    {
+      "table": "share_referral_joins",
+      "class": "API_USED",
+      "files": [
+        "src/lib/player-share.functions.ts"
+      ]
+    },
+    {
+      "table": "shipping_rates",
+      "class": "API_USED",
+      "files": [
+        "src/lib/cart.functions.ts",
+        "src/lib/admin.functions.ts"
+      ]
+    },
+    {
+      "table": "splash_config",
+      "class": "ADMIN_ONLY",
+      "files": [
+        "src/routes/admin.splash.tsx"
+      ]
+    },
+    {
+      "table": "storage_cleanup_audit",
+      "class": "RPC_ONLY",
+      "files": [
+        "supabase/migrations/20260529223535_1f1b0355-03b7-4059-aa1a-8a42217dbb79.sql",
+        "supabase/migrations/20260529223418_23e6fe89-f55b-48d3-a240-77932860a25e.sql",
+        "supabase/migrations/20260530215604_7cfb9e80-c6ab-4bde-b75c-f8427890773f.sql"
+      ]
+    },
+    {
+      "table": "store_audit_log",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin.functions.ts",
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "store_collections",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts",
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "store_deployment",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "store_homepage_sections",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts",
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "store_versions",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store-preview.functions.ts",
+        "src/lib/store-admin.functions.ts"
+      ]
+    },
+    {
+      "table": "support_messages",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/components/support/SupportChat.tsx"
+      ]
+    },
+    {
+      "table": "support_threads",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/components/support/SupportChat.tsx"
+      ]
+    },
+    {
+      "table": "suppressed_emails",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/email/unsubscribe.ts",
+        "src/routes/lovable/email/transactional/send.ts",
+        "src/routes/lovable/email/suppression.ts"
+      ]
+    },
+    {
+      "table": "tournament_mvp_votes",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/tournaments.$tournamentId.matches.$matchId.tsx"
+      ]
+    },
+    {
+      "table": "tournament_teams",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/tournaments.$tournamentId.tsx",
+        "src/routes/tournaments.$tournamentId.matches.$matchId.tsx"
+      ]
+    },
+    {
+      "table": "user_achievements",
+      "class": "API_USED",
+      "files": [
+        "src/lib/achievements.functions.ts",
+        "src/lib/profile-full.functions.ts",
+        "src/lib/personal-motivation.functions.ts"
+      ]
+    },
+    {
+      "table": "user_blocks",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/settings.privacy.tsx",
+        "src/routes/settings.privacy.blocked.tsx"
+      ]
+    },
+    {
+      "table": "user_custom_achievements",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/settings.sports.tsx"
+      ]
+    },
+    {
+      "table": "user_deen_settings",
+      "class": "API_USED",
+      "files": [
+        "src/lib/deen.functions.ts"
+      ]
+    },
+    {
+      "table": "user_favorite_venues",
+      "class": "API_USED",
+      "files": [
+        "src/lib/venues.functions.ts"
+      ]
+    },
+    {
+      "table": "user_follows",
+      "class": "API_USED",
+      "files": [
+        "src/lib/discovery.functions.ts"
+      ]
+    },
+    {
+      "table": "user_sport_prefs",
+      "class": "FRONTEND_USED",
+      "files": [
+        "src/routes/settings.sports.tsx",
+        "src/routes/onboarding.tsx"
+      ]
+    },
+    {
+      "table": "user_suspensions",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin.functions.ts"
+      ]
+    },
+    {
+      "table": "venue_sports",
+      "class": "API_USED",
+      "files": [
+        "src/lib/venues.functions.ts"
+      ]
+    },
+    {
+      "table": "venues",
+      "class": "API_USED",
+      "files": [
+        "src/lib/venues.functions.ts",
+        "src/lib/sessions.functions.ts",
+        "src/routes/api/public/hooks/venue-coverage-snapshot.ts"
+      ]
+    },
+    {
+      "table": "verification_events",
+      "class": "API_USED",
+      "files": [
+        "src/lib/payments-flow.functions.ts"
+      ]
+    },
+    {
+      "table": "weekly_milestone_unlocks",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin/xp-audit.functions.ts",
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "weekly_plans",
+      "class": "API_USED",
+      "files": [
+        "src/lib/profile.functions.ts"
+      ]
+    },
+    {
+      "table": "wishlists",
+      "class": "API_USED",
+      "files": [
+        "src/lib/store.functions.ts"
+      ]
+    },
+    {
+      "table": "xp_events",
+      "class": "API_USED",
+      "files": [
+        "src/lib/admin/xp-audit.functions.ts",
+        "src/lib/athlete-stats.functions.ts",
+        "src/lib/host-ops.functions.ts",
+        "src/lib/player-insights.functions.ts",
+        "src/lib/profile.functions.ts"
+      ]
+    }
+  ]
+}

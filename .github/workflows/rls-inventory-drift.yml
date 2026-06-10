@@ -1,0 +1,28 @@
+name: RLS inventory drift
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - name: Regenerate inventory
+        run: node scripts/rls-usage-inventory.mjs
+      - name: Upload inventory artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls-usage-inventory
+          path: |
+            /tmp/rls-usage-inventory.json
+            /tmp/rls-usage-inventory.md
+      - name: Diff against baseline (fail on drift)
+        run: node scripts/rls-inventory-diff.mjs
