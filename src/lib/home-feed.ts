@@ -25,7 +25,7 @@ export type HomeFeed = {
   sponsors: any[];
   whatsapp: any[];
   profile: { display_name?: string | null } | null;
-  stats: { sessions: number; mvps: number };
+  stats: { sessions: number; mvps: number; clubs: number };
   featuredTournament: { id: string; name?: string | null; starts_at: string; banner_url?: string | null } | null;
 };
 
@@ -40,7 +40,7 @@ const EMPTY: HomeFeed = {
   sponsors: [],
   whatsapp: [],
   profile: null,
-  stats: { sessions: 0, mvps: 0 },
+  stats: { sessions: 0, mvps: 0, clubs: 0 },
   featuredTournament: null,
 };
 
@@ -87,7 +87,7 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
     sponsors: arr(r.sponsors).filter((s) => s && (s as any).id),
     whatsapp: arr(r.whatsapp).filter((w) => w && (w as any).id),
     profile,
-    stats: { sessions: num(stats.sessions), mvps: num(stats.mvps) },
+    stats: { sessions: num(stats.sessions), mvps: num(stats.mvps), clubs: num(stats.clubs) },
     featuredTournament,
   };
 }

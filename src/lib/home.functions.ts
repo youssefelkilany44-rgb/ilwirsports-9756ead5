@@ -137,6 +137,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("starts_at", { ascending: true })
         .limit(1)
         .maybeSingle(),
+      userId
+        ? supabase
+            .from("club_members")
+            .select("club_id", { count: "exact", head: true })
+            .eq("user_id", userId)
+        : noopCount,
     ]);
 
     const sessions = safe<any[]>("sessions", results[0], []);
@@ -151,6 +157,8 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     const mvpCount =
       results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
     const featuredTournament = safe<any>("tournament", results[8], null);
+    const myClubsCount =
+      results[9].status === "fulfilled" ? Number((results[9].value as any)?.count ?? 0) : 0;
 
     // live sessions = starting within next 90 minutes
     const cutoff = Date.now() + 90 * 60 * 1000;
@@ -189,7 +197,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       sponsors,
       whatsapp,
       profile,
-      stats: { sessions: myJoinsCount, mvps: mvpCount },
+      stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
       featuredTournament,
     };
   });
