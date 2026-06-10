@@ -75,7 +75,53 @@ export function scoreWeighted(
 // 6+ DB roundtrips. A short server-side cache cuts cold loader latency
 // without affecting freshness for crawlers (rails update on the next tick).
 const RAILS_CACHE_TTL_MS = 60_000;
+const RAILS_DB_TIMEOUT_MS = 2_500;
 const railsCache = new Map<string, { at: number; payload: DiscoveryRailsPayload }>();
+
+/**
+ * Minimal taxonomy-only payload. Served instantly when the DB is slow or
+ * unreachable so /discover and hub pages never hang on a cold loader.
+ */
+function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRailsPayload {
+  const currentSport = ctx.sport ? getSport(ctx.sport) : null;
+  const currentCountry = ctx.country ? getCountry(ctx.country) : null;
+  const trendingSports: RailLink[] = SPORTS.filter((s) => s.slug !== currentSport?.slug)
+    .slice(0, 8)
+    .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }));
+  const popularCountries: RailLink[] = COUNTRIES.filter((c) => c.code !== currentCountry?.code)
+    .slice(0, 8)
+    .map((c) => ({ href: `/country/${c.code}`, label: c.name }));
+  const sportSlug = currentSport?.slug ?? "football";
+  const popularCities: RailLink[] = COUNTRIES.flatMap((c) =>
+    c.primaryCities.slice(0, 2).map((city) => {
+      const href = sportCityPath(sportSlug, city, c.code) ?? `/sports/${sportSlug}`;
+      return { href, label: city };
+    }),
+  ).slice(0, 10);
+  const relatedSports: RailLink[] = currentSport
+    ? SPORTS.filter((s) => s.category === currentSport.category && s.slug !== currentSport.slug)
+        .slice(0, 6)
+        .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
+    : [];
+  const aroundTheWorld: RailLink[] = COUNTRIES.filter((c) => c.code !== currentCountry?.code)
+    .slice(0, 8)
+    .map((c) => {
+      const href = sportHubPath(sportSlug, c.code);
+      return href ? { href, label: `${getSport(sportSlug)?.name} in ${c.name}` } : null;
+    })
+    .filter((x): x is RailLink => x !== null);
+  return {
+    trendingSports,
+    popularCountries,
+    popularCities,
+    trendingClubs: [],
+    upcomingSessions: [],
+    recentArticles: [],
+    relatedSports,
+    recentlyPublished: [],
+    aroundTheWorld,
+  };
+}
 
 export const getDiscoveryRails = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => Input.parse(d ?? {}))
