@@ -218,6 +218,7 @@ import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/a
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
+import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
 import { Route as LocaleTournamentIdRouteImport } from './routes/$locale.tournament.$id'
 import { Route as LocaleSessionSlugRouteImport } from './routes/$locale.session.$slug'
@@ -1321,6 +1322,12 @@ const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AdminArticlesRoute,
 } as any)
+const AuthenticatedAdminDebugClubsRoute =
+  AuthenticatedAdminDebugClubsRouteImport.update({
+    id: '/_authenticated/admin/debug-clubs',
+    path: '/admin/debug-clubs',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
   path: '/u/$handle',
@@ -1675,6 +1682,7 @@ export interface FileRoutesByFullPath {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -1916,6 +1924,7 @@ export interface FileRoutesByTo {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2160,6 +2169,7 @@ export interface FileRoutesById {
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
   '/$locale/tournament/$id': typeof LocaleTournamentIdRoute
   '/$locale/u/$handle': typeof LocaleUHandleRoute
+  '/_authenticated/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
@@ -2405,6 +2415,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/debug-clubs'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2646,6 +2657,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/admin/debug-clubs'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2889,6 +2901,7 @@ export interface FileRouteTypes {
     | '/$locale/session/$slug'
     | '/$locale/tournament/$id'
     | '/$locale/u/$handle'
+    | '/_authenticated/admin/debug-clubs'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -3045,6 +3058,7 @@ export interface RootRouteChildren {
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
+  AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -4553,6 +4567,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesIdRouteImport
       parentRoute: typeof AdminArticlesRoute
     }
+    '/_authenticated/admin/debug-clubs': {
+      id: '/_authenticated/admin/debug-clubs'
+      path: '/admin/debug-clubs'
+      fullPath: '/admin/debug-clubs'
+      preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
       path: '/u/$handle'
@@ -5296,6 +5317,7 @@ const rootRouteChildren: RootRouteChildren = {
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
+  AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,

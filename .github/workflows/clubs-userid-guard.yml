@@ -1,0 +1,19 @@
+name: Clubs user_id guard
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "scripts/guard-club-members-queries.mjs"
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/guard-club-members-queries.mjs"
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: node scripts/guard-club-members-queries.mjs
