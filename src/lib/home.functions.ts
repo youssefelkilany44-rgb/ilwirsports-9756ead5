@@ -197,7 +197,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       sponsors,
       whatsapp,
       profile,
-      stats: { sessions: myJoinsCount, mvps: mvpCount },
+      stats: { sessions: myJoinsCount, mvps: mvpCount, clubs: myClubsCount },
       featuredTournament,
     };
   });
