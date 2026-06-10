@@ -33,8 +33,8 @@ function ArticleClustersPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">Grounded Article Clusters</h1>
         <p className="text-sm text-muted-foreground">
-          Generates draft articles only for sport+city pairs with ≥3 real sessions or ≥2 real clubs.
-          Below-threshold pairs are skipped and logged.
+          Generates draft articles only for sport+city pairs with ≥1 real session AND ≥1 real club.
+          Country-only, empty-city, and synthetic paths are blocked. Below-threshold pairs are skipped and logged.
         </p>
       </header>
 
