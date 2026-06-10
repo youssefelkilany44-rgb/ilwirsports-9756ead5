@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
+import { validateGroundedDraft } from "@/lib/article-validator";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
