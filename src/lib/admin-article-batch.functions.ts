@@ -117,8 +117,10 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
       }
 
       let generated = 0;
+      // Phase 7: strict real-data gate — require BOTH ≥1 real session AND ≥1 real club.
+      // Blocks country-only / empty / synthetic paths.
       const qualified = [...byCity.entries()]
-        .filter(([, v]) => v.sessions >= 3 || v.clubs >= 2)
+        .filter(([city, v]) => Boolean(city) && v.sessions >= 1 && v.clubs >= 1)
         .sort((a, b) => (b[1].sessions + b[1].clubs) - (a[1].sessions + a[1].clubs));
 
       for (const [city, counts] of qualified) {
@@ -165,7 +167,7 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
 
       // Below-threshold cities also recorded so the report shows the gap
       for (const [city, counts] of byCity.entries()) {
-        if (counts.sessions >= 3 || counts.clubs >= 2) continue;
+        if (counts.sessions >= 1 && counts.clubs >= 1) continue;
         rows.push({
           sport: sport.slug, city, country_code: inferCountryCode(city),
           ...counts, status: "skipped", reason: "below_threshold",
