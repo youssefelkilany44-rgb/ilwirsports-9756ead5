@@ -531,7 +531,7 @@ function HomePage() {
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
           { label: "Sessions", value: String(stats.sessions), tone: "emerald" as const },
-          { label: "Clubs", value: String(clubs.length), tone: "emerald" as const },
+          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const },
           { label: "MVPs", value: String(stats.mvps), tone: "gold" as const },
         ].map((s) => (
           <div
