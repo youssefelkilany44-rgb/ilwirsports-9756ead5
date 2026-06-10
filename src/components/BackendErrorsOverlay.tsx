@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { isDatabaseAccessFailure, parseBackendFailure } from "@/lib/backend-diagnostics";
+import { reportClientError } from "@/lib/error-reporter";
 
 /**
  * Dev-only "live preview verification" overlay.
@@ -22,6 +24,11 @@ type Failure = {
   path: string;
   tab: string;
   message: string;
+  table: string | null;
+  rule: string | null;
+  code: string | null;
+  hint: string | null;
+  rawMessage: string;
   ts: number;
 };
 
@@ -79,17 +86,37 @@ export function BackendErrorsOverlay() {
         throw err;
       }
       if (!res.ok && res.status >= 400) {
-        const isAuth = res.status === 401 || res.status === 403;
+        const bodyText = await res.clone().text().catch(() => "");
+        const diagnostic = parseBackendFailure({ status: res.status, method, url, bodyText });
         push({
           status: res.status,
           method,
           url,
-          message: isAuth
-            ? "Backend rejected the request (auth or row-level security)"
-            : res.status >= 500
-              ? "Backend error — try again"
-              : `Request failed (${res.status})`,
+          message: diagnostic.userMessage,
+          table: diagnostic.table,
+          rule: diagnostic.rule,
+          code: diagnostic.code,
+          hint: diagnostic.hint,
+          rawMessage: diagnostic.rawMessage,
         });
+        if (isDatabaseAccessFailure(diagnostic)) {
+          void reportClientError({
+            source: "backend-fetch-diagnostics",
+            message: diagnostic.userMessage,
+            route: location.pathname,
+            context: {
+              kind: diagnostic.kind,
+              status: diagnostic.status,
+              method: diagnostic.method,
+              url: diagnostic.url,
+              table: diagnostic.table,
+              rule: diagnostic.rule,
+              code: diagnostic.code,
+              hint: diagnostic.hint,
+              rawMessage: diagnostic.rawMessage,
+            },
+          });
+        }
       }
       return res;
     };
@@ -127,9 +154,14 @@ export function BackendErrorsOverlay() {
     };
     window.addEventListener("unhandledrejection", onRejection);
 
-    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab">) {
+    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab" | "table" | "rule" | "code" | "hint" | "rawMessage"> & Partial<Pick<Failure, "table" | "rule" | "code" | "hint" | "rawMessage">>) {
       const path = location.pathname;
       const entry: Failure = {
+        table: null,
+        rule: null,
+        code: null,
+        hint: null,
+        rawMessage: f.message,
         ...f,
         id: ++counter,
         ts: Date.now(),
@@ -205,9 +237,17 @@ export function BackendErrorsOverlay() {
                         <span className="truncate text-mist">{it.method}</span>
                       </div>
                       <div className="mt-1 text-pearl">{it.message}</div>
+                      {(it.table || it.rule || it.code) && (
+                        <div className="mt-1 space-y-0.5 font-mono text-[10px] text-amber-100/90">
+                          {it.table && <div>table: {it.table}</div>}
+                          {it.rule && <div>rule: {it.rule}</div>}
+                          {it.code && <div>code: {it.code}</div>}
+                        </div>
+                      )}
                       <div className="mt-0.5 truncate text-mist/70" title={it.url}>
                         {shortUrl(it.url)}
                       </div>
+                      {it.hint && <div className="mt-0.5 text-amber-200/90">hint: {it.hint}</div>}
                       {hint && <div className="mt-0.5 text-emerald-300/90">↻ {hint}</div>}
                     </li>
                   );

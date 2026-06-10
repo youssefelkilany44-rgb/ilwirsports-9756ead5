@@ -36,6 +36,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - uses: oven-sh/setup-bun@v2
+      - name: Install app dependencies
+        run: bun install --frozen-lockfile
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
@@ -49,6 +52,13 @@ jobs:
       - name: Generate blocked-migrations report
         if: always()
         run: node scripts/db-blocked-migrations-report.mjs --out=preflight-out || true
+
+      - name: Run RLS regression tests
+        run: bunx vitest run src/test/rls-regression.test.ts src/test/security-regression.test.ts src/test/backend-diagnostics.test.ts
+
+      - name: Generate RLS table mapping report
+        if: always()
+        run: node scripts/audit-rls-table-mapping.mjs --out=preflight-out --no-fail
 
       - name: Detect 42501 errors in PR migrations
         if: always()
