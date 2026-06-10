@@ -1,0 +1,151 @@
+type RouteKey = { file?: string; export?: string } | null;
+
+export type ServerFnQueryDebug = {
+  table: string;
+  operation: string;
+  filters: string[];
+  select?: string;
+  note?: string;
+};
+
+export type ServerFnFailureRecord = {
+  id: string;
+  at: string;
+  source: string;
+  method: string;
+  url: string;
+  pathname: string;
+  routeName: string | null;
+  routeKey: RouteKey;
+  payload: string | null;
+  payloadPreview: string | null;
+  message: string;
+  stack: string | null;
+  tanstackVersions?: Record<string, string>;
+  minorMismatch?: string[] | null;
+  supabaseQuery: ServerFnQueryDebug | null;
+};
+
+let lastFailure: ServerFnFailureRecord | null = null;
+const MAX_PAYLOAD_PREVIEW = 4_000;
+
+export function decodeServerFnRouteKey(pathname: string): RouteKey {
+  const m = pathname.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  try {
+    const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const decoded = (globalThis.atob ?? ((s: string) => Buffer.from(s, "base64").toString("utf8")))(b64 + pad);
+    const parsed = JSON.parse(typeof decoded === "string" ? decoded : String(decoded));
+    return {
+      file: typeof parsed?.file === "string" ? parsed.file : undefined,
+      export: typeof parsed?.export === "string" ? parsed.export : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getServerFnRouteName(routeKey: RouteKey): string | null {
+  const exp = routeKey?.export;
+  if (!exp) return null;
+  return exp.replace(/_createServerFn_handler$/, "");
+}
+
+export function inferServerFnSupabaseQuery(routeKey: RouteKey): ServerFnQueryDebug | null {
+  const routeName = getServerFnRouteName(routeKey);
+  if (!routeName) return null;
+
+  const profileQueries: Record<string, ServerFnQueryDebug> = {
+    getXpFeedPage: {
+      table: "xp_events",
+      operation: "select",
+      select: "id, amount, reason, ref_type, ref_id, metadata, created_at",
+      filters: ["user_id = auth.uid()", "reason IN reasons (optional)", "created_at before/after cursor (optional)"],
+      note: "Profile XP activity feed pagination.",
+    },
+    getIdentity: {
+      table: "profiles + profiles_private + user-scoped stats tables",
+      operation: "select",
+      filters: ["id/user_id = auth.uid()", "host_id = auth.uid()", "mvp_user_id = auth.uid()"],
+      note: "Profile identity core loads user profile, clubs, XP, sessions, rankings, and deen stats.",
+    },
+    getAiIdentityPlan: {
+      table: "weekly_plans",
+      operation: "select/insert",
+      filters: ["user_id = auth.uid()", "week_start = current ISO week"],
+      note: "Profile weekly mission plan cache/generation.",
+    },
+    getPlanCompletions: {
+      table: "plan_item_completions + weekly_milestone_unlocks",
+      operation: "select",
+      filters: ["user_id = auth.uid()", "week_start = current ISO week"],
+      note: "Profile weekly mission completion state.",
+    },
+    completeMission: {
+      table: "plan_item_completions + xp_events via award_xp RPC",
+      operation: "insert/rpc",
+      filters: ["user_id = auth.uid()", "week_start = current ISO week"],
+      note: "Profile mission completion and XP award path.",
+    },
+    updateReminderSettings: {
+      table: "profiles_private",
+      operation: "upsert",
+      filters: ["id = auth.uid()"],
+      note: "Profile reminder settings save path.",
+    },
+  };
+
+  return profileQueries[routeName] ?? null;
+}
+
+export function recordServerFnFailure(input: {
+  source: string;
+  request: Request;
+  error: unknown;
+  tanstackVersions?: Record<string, string>;
+  minorMismatch?: string[] | null;
+}): ServerFnFailureRecord {
+  const url = new URL(input.request.url);
+  const routeKey = decodeServerFnRouteKey(url.pathname);
+  const payload = url.searchParams.get("payload");
+  const message = input.error instanceof Error ? input.error.message : String(input.error);
+  const stack = input.error instanceof Error ? input.error.stack ?? null : null;
+  const record: ServerFnFailureRecord = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    at: new Date().toISOString(),
+    source: input.source,
+    method: input.request.method,
+    url: input.request.url,
+    pathname: url.pathname,
+    routeName: getServerFnRouteName(routeKey),
+    routeKey,
+    payload,
+    payloadPreview: payload ? payload.slice(0, MAX_PAYLOAD_PREVIEW) : null,
+    message,
+    stack,
+    tanstackVersions: input.tanstackVersions,
+    minorMismatch: input.minorMismatch,
+    supabaseQuery: inferServerFnSupabaseQuery(routeKey),
+  };
+  lastFailure = record;
+  console.error("[server-fn-dispatcher-failure]", {
+    id: record.id,
+    source: record.source,
+    method: record.method,
+    pathname: record.pathname,
+    routeName: record.routeName,
+    routeKey: record.routeKey,
+    payloadPreview: record.payloadPreview,
+    supabaseQuery: record.supabaseQuery,
+    message: record.message,
+    stack: record.stack,
+    tanstackVersions: record.tanstackVersions,
+    minorMismatch: record.minorMismatch,
+  });
+  return record;
+}
+
+export function getLastServerFnFailure(): ServerFnFailureRecord | null {
+  return lastFailure;
+}
