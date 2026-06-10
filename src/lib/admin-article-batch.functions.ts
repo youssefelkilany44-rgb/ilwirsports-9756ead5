@@ -43,7 +43,8 @@ type SkipReason =
   | "unknown_sport"
   | "ai_error"
   | "insert_error"
-  | "duplicate_slug";
+  | "duplicate_slug"
+  | "validator_failed";
 
 type Row = {
   sport: string;
