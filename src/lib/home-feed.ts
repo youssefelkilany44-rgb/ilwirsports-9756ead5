@@ -87,7 +87,7 @@ export function normalizeHomeFeed(raw: unknown): HomeFeed {
     sponsors: arr(r.sponsors).filter((s) => s && (s as any).id),
     whatsapp: arr(r.whatsapp).filter((w) => w && (w as any).id),
     profile,
-    stats: { sessions: num(stats.sessions), mvps: num(stats.mvps) },
+    stats: { sessions: num(stats.sessions), mvps: num(stats.mvps), clubs: num(stats.clubs) },
     featuredTournament,
   };
 }
