@@ -12,6 +12,7 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { supabase } from "./client";
 import { withTimeout } from "@/lib/timeout";
+import { recordLastServerFnUrl } from "@/lib/server-fn-client-breadcrumb";
 
 const RETRY_DELAYS_MS = [0, 50, 200];
 
@@ -69,8 +70,9 @@ export function __resetHydrationTelemetryForTests() {
 }
 
 export const attachSupabaseAuthHeader = createMiddleware({ type: "function" }).client(
-  async ({ next }) => {
+  async ({ next, request }) => {
     if (typeof window === "undefined") return next();
+    if (request?.url) recordLastServerFnUrl(request.url);
     const token = await getAccessTokenWithRetry();
     if (token) {
       return next({ headers: { Authorization: `Bearer ${token}` } });
