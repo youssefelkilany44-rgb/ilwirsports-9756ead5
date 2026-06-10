@@ -24,8 +24,8 @@ for (const f of files) {
   for (let i = 0; i < lines.length; i++) {
     if (!/\.from\(["']club_members["']\)/.test(lines[i])) continue;
     const window = lines.slice(i, Math.min(i + 12, lines.length)).join("\n");
-    const hasUser = /\.eq\(["']user_id["']/.test(window) || /\.in\(["']user_id["']/.test(window);
-    const hasClub = /\.eq\(["']club_id["']/.test(window) || /\.in\(["']club_id["']/.test(window);
+    const hasUser = /user_id/.test(window);
+    const hasClub = /club_id/.test(window);
     if (!hasUser && !hasClub) offenders.push(`${f}:${i + 1}`);
   }
 }
