@@ -334,7 +334,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
           score += 2;
         return { a, score };
       })
-      .sort((x, y) => y.score - x.score)
+      .sort((x: { score: number }, y: { score: number }) => y.score - x.score)
       .slice(0, 6);
     const recentArticles: RailLink[] = scoredArticles.map(({ a }) => ({
       href: `/blog/${a.slug}`,
