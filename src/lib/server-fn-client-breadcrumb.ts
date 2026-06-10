@@ -53,3 +53,5 @@ export function getLastServerFnBreadcrumb(): ServerFnClientBreadcrumb | null {
     return null;
   }
 }
+
+installServerFnBreadcrumbs();
