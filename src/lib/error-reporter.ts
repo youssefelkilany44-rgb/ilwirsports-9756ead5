@@ -57,6 +57,9 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       : null;
 
     const breadcrumb = getLastServerFnBreadcrumb();
+    if (breadcrumb) {
+      console.warn("[blank-screen-serverfn-breadcrumb]", breadcrumb);
+    }
     await supabase.rpc("report_client_error", {
       _source: p.source,
       _message: p.message.slice(0, 2000),
