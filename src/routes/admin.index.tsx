@@ -12,10 +12,14 @@ import { SeoNavCoverageWarning } from "@/components/admin/SeoNavCoverageWarning"
 /** Mirrors the SEO entries currently registered in src/routes/admin.tsx sidebar. */
 const SIDEBAR_SEO_ROUTES = [
   "/admin/articles",
+  "/admin/article-clusters",
+  "/admin/entity-backfill",
   "/admin/seo-insights",
   "/admin/seo-findings",
   "/admin/seo-audit",
   "/admin/seo-scan",
+  "/admin/seo-hub-qa",
+  "/admin/seo-dispatch",
 ];
 import {
   Users,
