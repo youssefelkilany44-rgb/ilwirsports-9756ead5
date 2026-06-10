@@ -30,10 +30,10 @@ const DEFAULTS: FlagMap = FEATURE_KEYS.reduce((acc, k) => {
 }, {} as FlagMap);
 DEFAULTS.clubs = {
   key: "clubs",
-  enabled: true,
+  enabled: false,
   status: "coming_soon",
   title: "Clubs",
-  message: "Clubs are live — join a chapter or start your own.",
+  message: "Clubs are being refined.",
 };
 
 const Ctx = createContext<FlagMap>(DEFAULTS);

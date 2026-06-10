@@ -543,7 +543,7 @@ async function fetchChats(): Promise<ChatRow[]> {
   const sessionCols =
     "id, title, start_at, end_at, venue_name, host_id, status, chat_status, chat_read_only, chat_locked_at";
 
-  const [hosted, joined] = await Promise.all([
+  const [hosted, joined, clubs] = await Promise.all([
     supabase
       .from("sessions")
       .select(sessionCols)
@@ -556,8 +556,12 @@ async function fetchChats(): Promise<ChatRow[]> {
       .eq("user_id", uid)
       .in("status", ["joined", "kicked"])
       .limit(60),
+    supabase
+      .from("club_members")
+      .select("club_id, clubs!inner(id, name, slug, logo_url, member_count, tags)")
+      .eq("user_id", uid)
+      .limit(40),
   ]);
-  // Clubs intentionally excluded — they live in the Clubs tab, not chats.
 
   const sessionMap = new Map<string, ChatRow>();
   (hosted.data ?? []).forEach((s: any) =>
@@ -604,8 +608,20 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
   }
 
-  const clubRows: ChatRow[] = [];
-
+  const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
+    const c = row.clubs;
+    return {
+      id: `club-${c.id}`,
+      kind: "club",
+      refId: c.id,
+      title: c.name,
+      preview: "No messages yet",
+      avatar: c.logo_url,
+      badge: "club",
+      isGroup: true,
+      lifecycle: "active",
+    };
+  });
 
   // ---- DM threads --------------------------------------------------------
   const directRows: ChatRow[] = [];
