@@ -14,18 +14,22 @@ async function signIn(page: Page) {
 test.describe("profile server-fn smoke", () => {
   test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, "ADMIN_E2E_EMAIL / ADMIN_E2E_PASSWORD env vars not set");
 
-  test("/profile loader path does not produce any GET /_serverFn 500", async ({ page }) => {
+  test("/profile loader path returns 200 for every GET /_serverFn call", async ({ page }) => {
+    const serverFns: Array<{ url: string; status: number }> = [];
     const failures: Array<{ url: string; status: number; body: string }> = [];
 
     page.on("response", async (response) => {
       const url = response.url();
       if (!url.includes("/_serverFn/") || response.request().method() !== "GET") return;
-      if (response.status() !== 500) return;
-      failures.push({
-        url,
-        status: response.status(),
-        body: (await response.text().catch(() => "")).slice(0, 2_000),
-      });
+      const status = response.status();
+      serverFns.push({ url, status });
+      if (status !== 200) {
+        failures.push({
+          url,
+          status,
+          body: (await response.text().catch(() => "")).slice(0, 2_000),
+        });
+      }
     });
 
     await signIn(page);
@@ -35,6 +39,8 @@ test.describe("profile server-fn smoke", () => {
     const bodyText = (await page.locator("body").innerText()).trim();
     expect(bodyText.length, "/profile rendered blank").toBeGreaterThan(40);
     await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-    expect(failures, `GET /_serverFn 500 failures: ${JSON.stringify(failures, null, 2)}`).toEqual([]);
+    await expect(page.getByText(/server returned an error|this page didn't load|something went wrong loading this view/i)).toHaveCount(0);
+    expect(serverFns.length, "Expected /profile to call at least one GET /_serverFn endpoint").toBeGreaterThan(0);
+    expect(failures, `GET /_serverFn non-200 failures: ${JSON.stringify(failures, null, 2)}`).toEqual([]);
   });
 });
