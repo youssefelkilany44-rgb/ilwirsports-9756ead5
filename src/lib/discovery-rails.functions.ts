@@ -310,7 +310,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         .filter((x): x is RailLink => x !== null);
     })();
 
-    return {
+    const payload: DiscoveryRailsPayload = {
       trendingSports,
       popularCountries,
       popularCities,
@@ -321,4 +321,11 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       recentlyPublished,
       aroundTheWorld,
     };
+    railsCache.set(cacheKey, { at: Date.now(), payload });
+    // Bound memory: cap cache size; evict oldest entries when over.
+    if (railsCache.size > 200) {
+      const oldest = [...railsCache.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
+      if (oldest) railsCache.delete(oldest);
+    }
+    return payload;
   });
