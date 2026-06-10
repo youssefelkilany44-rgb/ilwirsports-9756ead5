@@ -157,6 +157,8 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     const mvpCount =
       results[7].status === "fulfilled" ? Number((results[7].value as any)?.count ?? 0) : 0;
     const featuredTournament = safe<any>("tournament", results[8], null);
+    const myClubsCount =
+      results[9].status === "fulfilled" ? Number((results[9].value as any)?.count ?? 0) : 0;
 
     // live sessions = starting within next 90 minutes
     const cutoff = Date.now() + 90 * 60 * 1000;
