@@ -1,4 +1,5 @@
 type RouteKey = { file?: string; export?: string } | null;
+type JsonDebugValue = string | number | boolean | null | JsonDebugValue[] | { [key: string]: JsonDebugValue };
 
 export type ServerFnQueryDebug = {
   table: string;
@@ -18,7 +19,7 @@ export type ServerFnFailureRecord = {
   routeName: string | null;
   routeKey: RouteKey;
   payload: string | null;
-  decodedPayload: unknown | null;
+  decodedPayload: JsonDebugValue | null;
   payloadPreview: string | null;
   decodedPayloadPreview: string | null;
   message: string;
@@ -31,7 +32,7 @@ export type ServerFnFailureRecord = {
 let lastFailure: ServerFnFailureRecord | null = null;
 const MAX_PAYLOAD_PREVIEW = 4_000;
 
-function decodeSerovalPayload(payload: string | null): unknown | null {
+function decodeSerovalPayload(payload: string | null): JsonDebugValue | null {
   if (!payload) return null;
   try {
     const root = JSON.parse(payload);
@@ -39,11 +40,11 @@ function decodeSerovalPayload(payload: string | null): unknown | null {
       const dataIndex = root.t.p.k.indexOf("data");
       const encodedData = root.t.p.v?.[dataIndex];
       if (encodedData?.p?.k && Array.isArray(encodedData.p.k)) {
-        const out: Record<string, unknown> = {};
+        const out: Record<string, JsonDebugValue> = {};
         encodedData.p.k.forEach((key: unknown, index: number) => {
           if (typeof key !== "string") return;
           const value = encodedData.p.v?.[index];
-          out[key] = value && typeof value === "object" && "s" in value ? (value as { s: unknown }).s : value;
+          out[key] = value && typeof value === "object" && "s" in value ? ((value as { s: JsonDebugValue }).s ?? null) : null;
         });
         return { data: out };
       }
