@@ -46,6 +46,30 @@ const Input = z.object({
   excludeArticleSlug: z.string().optional(),
 });
 
+/**
+ * Weighted popularity score: 70% activity, 30% recency.
+ * activityNorm = activity / maxActivity (clamped to 1)
+ * recencyNorm = clamp(1 - daysSince(lastActivityAt)/30, 0, 1)
+ * Exported for tests + reuse.
+ */
+export function scoreWeighted(
+  activity: number,
+  maxActivity: number,
+  lastActivityAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): number {
+  const a = maxActivity > 0 ? Math.min(1, activity / maxActivity) : 0;
+  let r = 0;
+  if (lastActivityAt) {
+    const t = lastActivityAt instanceof Date ? lastActivityAt : new Date(lastActivityAt);
+    if (!isNaN(t.getTime())) {
+      const days = (now.getTime() - t.getTime()) / 86400000;
+      r = Math.max(0, Math.min(1, 1 - days / 30));
+    }
+  }
+  return 0.7 * a + 0.3 * r;
+}
+
 export const getDiscoveryRails = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => Input.parse(d ?? {}))
   .handler(async ({ data }): Promise<DiscoveryRailsPayload> => {
