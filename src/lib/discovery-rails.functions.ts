@@ -46,6 +46,30 @@ const Input = z.object({
   excludeArticleSlug: z.string().optional(),
 });
 
+/**
+ * Weighted popularity score: 70% activity, 30% recency.
+ * activityNorm = activity / maxActivity (clamped to 1)
+ * recencyNorm = clamp(1 - daysSince(lastActivityAt)/30, 0, 1)
+ * Exported for tests + reuse.
+ */
+export function scoreWeighted(
+  activity: number,
+  maxActivity: number,
+  lastActivityAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): number {
+  const a = maxActivity > 0 ? Math.min(1, activity / maxActivity) : 0;
+  let r = 0;
+  if (lastActivityAt) {
+    const t = lastActivityAt instanceof Date ? lastActivityAt : new Date(lastActivityAt);
+    if (!isNaN(t.getTime())) {
+      const days = (now.getTime() - t.getTime()) / 86400000;
+      r = Math.max(0, Math.min(1, 1 - days / 30));
+    }
+  }
+  return 0.7 * a + 0.3 * r;
+}
+
 export const getDiscoveryRails = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => Input.parse(d ?? {}))
   .handler(async ({ data }): Promise<DiscoveryRailsPayload> => {
@@ -93,22 +117,28 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       (a: any) => a.slug !== ctx.excludeArticleSlug,
     );
 
-    // Trending sports — bias toward sports that have content (articles or
-    // sessions). Fall back to the full taxonomy so the rail is never empty.
+    // Weighted popularity: 70% activity, 30% recency (30-day window).
     const sportCounts = new Map<string, number>();
+    const sportLatest = new Map<string, string>();
     for (const a of articles) {
       if (a.sport_slug) {
         sportCounts.set(a.sport_slug, (sportCounts.get(a.sport_slug) ?? 0) + 1);
+        if (a.published_at) {
+          const prev = sportLatest.get(a.sport_slug);
+          if (!prev || a.published_at > prev) sportLatest.set(a.sport_slug, a.published_at);
+        }
       }
     }
+    const maxSport = Math.max(1, ...sportCounts.values());
     const trendingSports: RailLink[] = SPORTS.slice()
-      .sort(
-        (a, b) =>
-          (sportCounts.get(b.slug) ?? 0) - (sportCounts.get(a.slug) ?? 0),
-      )
       .filter((s) => s.slug !== currentSport?.slug)
-      .slice(0, 8)
       .map((s) => ({
+        s,
+        score: scoreWeighted(sportCounts.get(s.slug) ?? 0, maxSport, sportLatest.get(s.slug) ?? null),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8)
+      .map(({ s }) => ({
         href: `/sports/${s.slug}`,
         label: s.name,
         meta: sportCounts.get(s.slug)
@@ -126,48 +156,58 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
           .map((s) => ({ href: `/sports/${s.slug}`, label: s.name }))
       : [];
 
-    // Popular countries — taxonomy, with article-count signal where present.
+    // Popular countries — weighted by article count + recency.
     const countryCounts = new Map<string, number>();
+    const countryLatest = new Map<string, string>();
     for (const a of articles) {
       if (a.country_code) {
-        countryCounts.set(
-          a.country_code,
-          (countryCounts.get(a.country_code) ?? 0) + 1,
-        );
+        countryCounts.set(a.country_code, (countryCounts.get(a.country_code) ?? 0) + 1);
+        if (a.published_at) {
+          const prev = countryLatest.get(a.country_code);
+          if (!prev || a.published_at > prev) countryLatest.set(a.country_code, a.published_at);
+        }
       }
     }
+    const maxCountry = Math.max(1, ...countryCounts.values());
     const popularCountries: RailLink[] = COUNTRIES.slice()
-      .sort(
-        (a, b) =>
-          (countryCounts.get(b.code) ?? 0) - (countryCounts.get(a.code) ?? 0),
-      )
       .filter((c) => c.code !== currentCountry?.code)
+      .map((c) => ({
+        c,
+        score: scoreWeighted(countryCounts.get(c.code) ?? 0, maxCountry, countryLatest.get(c.code) ?? null),
+      }))
+      .sort((a, b) => b.score - a.score)
       .slice(0, 8)
-      .map((c) => ({ href: `/country/${c.code}`, label: c.name }));
+      .map(({ c }) => ({ href: `/country/${c.code}`, label: c.name }));
 
-    // Popular cities — from articles + sessions + clubs, plus taxonomy
-    // fallback. Prefer the current country when set.
+    // Popular cities — weighted by combined activity + recency.
     const cityCounts = new Map<
       string,
-      { name: string; sport?: string; country?: string; count: number }
+      { name: string; sport?: string; country?: string; count: number; latest: string | null }
     >();
-    const bump = (name: string, sport?: string, country?: string) => {
+    const bump = (
+      name: string,
+      sport?: string,
+      country?: string,
+      latest?: string | null,
+    ) => {
       const slug = citySlug(name);
       if (!slug) return;
       const prev = cityCounts.get(slug);
+      const newLatest =
+        latest && (!prev?.latest || latest > prev.latest) ? latest : prev?.latest ?? null;
       cityCounts.set(slug, {
         name,
         sport: prev?.sport ?? sport,
         country: prev?.country ?? country,
         count: (prev?.count ?? 0) + 1,
+        latest: newLatest,
       });
     };
     for (const a of articles) {
-      if (a.city) bump(a.city, a.sport_slug ?? undefined, a.country_code ?? undefined);
+      if (a.city) bump(a.city, a.sport_slug ?? undefined, a.country_code ?? undefined, a.published_at);
     }
     for (const c of clubs) if (c.city) bump(c.city);
-    for (const s of sessions) if (s.city) bump(s.city);
-    // taxonomy fallback
+    for (const s of sessions) if (s.city) bump(s.city, undefined, undefined, s.start_at);
     if (cityCounts.size < 6) {
       for (const c of COUNTRIES) {
         for (const city of c.primaryCities) {
@@ -175,10 +215,12 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         }
       }
     }
+    const maxCity = Math.max(1, ...Array.from(cityCounts.values(), (c) => c.count));
     const popularCities: RailLink[] = Array.from(cityCounts.values())
-      .sort((a, b) => b.count - a.count)
+      .map((c) => ({ c, score: scoreWeighted(c.count, maxCity, c.latest) }))
+      .sort((a, b) => b.score - a.score)
       .slice(0, 10)
-      .map((c) => {
+      .map(({ c }) => {
         const sportForLink = currentSport?.slug ?? c.sport ?? "football";
         const countryForLink = c.country ?? currentCountry?.code ?? "my";
         const href =

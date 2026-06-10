@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
+import { validateGroundedDraft } from "@/lib/article-validator";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -42,7 +43,8 @@ type SkipReason =
   | "unknown_sport"
   | "ai_error"
   | "insert_error"
-  | "duplicate_slug";
+  | "duplicate_slug"
+  | "validator_failed";
 
 type Row = {
   sport: string;
@@ -140,6 +142,37 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
             data: { sport_slug: sport.slug, country_code: cc, city },
             context,
           });
+
+          // Strict pre-generation validator: real entities, internal links,
+          // FAQs, author attribution, JSON-LD, non-generic body.
+          const [{ data: realSessions }, { data: realClubs }] = await Promise.all([
+            supabaseAdmin
+              .from("sessions")
+              .select("id, title, slug")
+              .eq("sport_id", sport.id)
+              .eq("city", city),
+            supabaseAdmin
+              .from("clubs")
+              .select("id, name, slug")
+              .eq("sport_id", sport.id)
+              .eq("city", city),
+          ]);
+          const verdict = validateGroundedDraft(draft, {
+            sport: sport.slug,
+            city,
+            country_code: cc,
+            realSessions: (realSessions ?? []) as any,
+            realClubs: (realClubs ?? []) as any,
+          });
+          if (!verdict.ok) {
+            rows.push({
+              sport: sport.slug, city, country_code: cc, ...counts,
+              status: "skipped", reason: "validator_failed",
+              error: verdict.errors.join(","),
+            });
+            continue;
+          }
+
           const { error: insErr } = await supabaseAdmin.from("articles").insert({
             slug: draft.slug,
             title: draft.title,

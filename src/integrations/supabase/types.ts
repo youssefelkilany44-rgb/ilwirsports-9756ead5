@@ -711,6 +711,7 @@ export type Database = {
         Row: {
           banner_url: string | null
           city: string | null
+          country_code: string | null
           created_at: string
           description: string | null
           featured: boolean
@@ -730,6 +731,7 @@ export type Database = {
         Insert: {
           banner_url?: string | null
           city?: string | null
+          country_code?: string | null
           created_at?: string
           description?: string | null
           featured?: boolean
@@ -749,6 +751,7 @@ export type Database = {
         Update: {
           banner_url?: string | null
           city?: string | null
+          country_code?: string | null
           created_at?: string
           description?: string | null
           featured?: boolean
@@ -4492,6 +4495,7 @@ export type Database = {
           chat_unlocked_until: string | null
           city: string | null
           club_id: string | null
+          country_code: string | null
           created_at: string
           currency: string
           description: string | null
@@ -4542,6 +4546,7 @@ export type Database = {
           chat_unlocked_until?: string | null
           city?: string | null
           club_id?: string | null
+          country_code?: string | null
           created_at?: string
           currency?: string
           description?: string | null
@@ -4592,6 +4597,7 @@ export type Database = {
           chat_unlocked_until?: string | null
           city?: string | null
           club_id?: string | null
+          country_code?: string | null
           created_at?: string
           currency?: string
           description?: string | null
