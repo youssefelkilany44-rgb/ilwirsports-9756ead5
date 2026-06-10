@@ -76,12 +76,17 @@ function isServerFnDispatcherCrash(err: unknown): boolean {
 }
 
 function serverFnLookupErrorResponse(route: string): Response {
+  const decoded = decodeServerFnId(route);
+  const mismatch = getTanstackMinorMismatch();
   const body = {
     error: "SERVER_FN_LOOKUP_FAILED",
     message:
       "Server function dispatcher crashed resolving this call. This almost always means @tanstack/* package versions are out of sync. " +
-      "Run `node scripts/align-tanstack-versions.mjs` (or `bun add @tanstack/react-router@latest @tanstack/react-start@latest @tanstack/router-plugin@latest`) and redeploy.",
+      "Run `node scripts/align-tanstack-versions.mjs` (or `bun install --frozen-lockfile`) and redeploy.",
     route,
+    routeKey: decoded ?? undefined,
+    tanstackVersions,
+    minorMismatch: mismatch,
     hint: "Payload format changes between @tanstack/* minor versions.",
   };
   return new Response(JSON.stringify(body), {
