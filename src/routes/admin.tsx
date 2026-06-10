@@ -226,9 +226,26 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 ];
 
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    if (!q) return NAV_SECTIONS;
+    return NAV_SECTIONS
+      .map((s) => ({
+        ...s,
+        items: s.items.filter(
+          (i) =>
+            i.label.toLowerCase().includes(q) ||
+            i.to.toLowerCase().includes(q) ||
+            s.label.toLowerCase().includes(q),
+        ),
+      }))
+      .filter((s) => s.items.length > 0);
+  }, [q]);
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-5 pb-6 pt-5">
+      <div className="flex items-center gap-2 px-5 pb-4 pt-5">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-400/30 to-emerald-700/20 ring-1 ring-emerald-400/30">
           <span className="font-display text-sm font-black text-emerald-200">IL</span>
         </div>
@@ -238,8 +255,22 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
         </div>
       </div>
 
+      <div className="px-3 pb-3">
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search admin…"
+          aria-label="Search admin sections"
+          className="w-full rounded-lg border border-emerald-900/40 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/50 focus:outline-none"
+        />
+      </div>
+
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
-        {NAV_SECTIONS.map((section) => (
+        {filtered.length === 0 && (
+          <p className="px-3 py-6 text-center text-xs text-emerald-200/40">No matches for "{query}".</p>
+        )}
+        {filtered.map((section) => (
           <div key={section.label}>
             <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
               {section.label}
