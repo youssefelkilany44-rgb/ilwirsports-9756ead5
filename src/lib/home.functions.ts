@@ -137,6 +137,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("starts_at", { ascending: true })
         .limit(1)
         .maybeSingle(),
+      userId
+        ? supabase
+            .from("club_members")
+            .select("club_id", { count: "exact", head: true })
+            .eq("user_id", userId)
+        : noopCount,
     ]);
 
     const sessions = safe<any[]>("sessions", results[0], []);
