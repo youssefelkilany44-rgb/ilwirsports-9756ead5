@@ -154,15 +154,15 @@ export function BackendErrorsOverlay() {
     };
     window.addEventListener("unhandledrejection", onRejection);
 
-    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab">) {
+    function push(f: Omit<Failure, "id" | "ts" | "path" | "tab" | "table" | "rule" | "code" | "hint" | "rawMessage"> & Partial<Pick<Failure, "table" | "rule" | "code" | "hint" | "rawMessage">>) {
       const path = location.pathname;
       const entry: Failure = {
+        ...f,
         table: null,
         rule: null,
         code: null,
         hint: null,
         rawMessage: f.message,
-        ...f,
         id: ++counter,
         ts: Date.now(),
         path,
@@ -237,9 +237,17 @@ export function BackendErrorsOverlay() {
                         <span className="truncate text-mist">{it.method}</span>
                       </div>
                       <div className="mt-1 text-pearl">{it.message}</div>
+                      {(it.table || it.rule || it.code) && (
+                        <div className="mt-1 space-y-0.5 font-mono text-[10px] text-amber-100/90">
+                          {it.table && <div>table: {it.table}</div>}
+                          {it.rule && <div>rule: {it.rule}</div>}
+                          {it.code && <div>code: {it.code}</div>}
+                        </div>
+                      )}
                       <div className="mt-0.5 truncate text-mist/70" title={it.url}>
                         {shortUrl(it.url)}
                       </div>
+                      {it.hint && <div className="mt-0.5 text-amber-200/90">hint: {it.hint}</div>}
                       {hint && <div className="mt-0.5 text-emerald-300/90">↻ {hint}</div>}
                     </li>
                   );
