@@ -40,7 +40,7 @@ const EMPTY: HomeFeed = {
   sponsors: [],
   whatsapp: [],
   profile: null,
-  stats: { sessions: 0, mvps: 0 },
+  stats: { sessions: 0, mvps: 0, clubs: 0 },
   featuredTournament: null,
 };
 
