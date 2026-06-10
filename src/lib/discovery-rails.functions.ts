@@ -336,7 +336,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       })
       .sort((x: { score: number }, y: { score: number }) => y.score - x.score)
       .slice(0, 6);
-    const recentArticles: RailLink[] = scoredArticles.map(({ a }) => ({
+    const recentArticles: RailLink[] = scoredArticles.map(({ a }: { a: any }) => ({
       href: `/blog/${a.slug}`,
       label: a.title,
       meta: [a.sport_slug, a.city].filter(Boolean).join(" · ") || undefined,
