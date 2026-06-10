@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getLastServerFnBreadcrumb } from "@/lib/server-fn-client-breadcrumb";
 
 export type ReportPayload = {
   source: string;
@@ -55,6 +56,7 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       ? sess.session.access_token.slice(-12)
       : null;
 
+    const breadcrumb = getLastServerFnBreadcrumb();
     await supabase.rpc("report_client_error", {
       _source: p.source,
       _message: p.message.slice(0, 2000),
@@ -62,7 +64,7 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       _route: p.route ?? (typeof window !== "undefined" ? window.location.pathname : null),
       _user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       _session_id: sessionId,
-      _context: (p.context ?? {}) as any,
+      _context: { ...(p.context ?? {}), lastServerFnBreadcrumb: breadcrumb } as any,
       _dedupe_key: dedupeKey,
     } as any);
   } catch (e) {
