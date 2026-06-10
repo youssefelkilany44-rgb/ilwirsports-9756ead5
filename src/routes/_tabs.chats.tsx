@@ -604,20 +604,8 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
   }
 
-  const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
-    const c = row.clubs;
-    return {
-      id: `club-${c.id}`,
-      kind: "club",
-      refId: c.id,
-      title: c.name,
-      preview: "No messages yet",
-      avatar: c.logo_url,
-      badge: "club",
-      isGroup: true,
-      lifecycle: "active",
-    };
-  });
+  const clubRows: ChatRow[] = [];
+
 
   // ---- DM threads --------------------------------------------------------
   const directRows: ChatRow[] = [];
