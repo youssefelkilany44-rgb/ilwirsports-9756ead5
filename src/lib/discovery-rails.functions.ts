@@ -70,9 +70,19 @@ export function scoreWeighted(
   return 0.7 * a + 0.3 * r;
 }
 
+// In-memory TTL cache. Discovery rails are public, identical for every
+// anonymous visitor with the same context, and recompute is dominated by
+// 6+ DB roundtrips. A short server-side cache cuts cold loader latency
+// without affecting freshness for crawlers (rails update on the next tick).
+const RAILS_CACHE_TTL_MS = 60_000;
+const railsCache = new Map<string, { at: number; payload: DiscoveryRailsPayload }>();
+
 export const getDiscoveryRails = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => Input.parse(d ?? {}))
   .handler(async ({ data }): Promise<DiscoveryRailsPayload> => {
+    const cacheKey = JSON.stringify(data);
+    const hit = railsCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < RAILS_CACHE_TTL_MS) return hit.payload;
     const ctx = data;
     const currentSport = ctx.sport ? getSport(ctx.sport) : null;
     const currentCountry = ctx.country ? getCountry(ctx.country) : null;
@@ -300,7 +310,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         .filter((x): x is RailLink => x !== null);
     })();
 
-    return {
+    const payload: DiscoveryRailsPayload = {
       trendingSports,
       popularCountries,
       popularCities,
@@ -311,4 +321,11 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
       recentlyPublished,
       aroundTheWorld,
     };
+    railsCache.set(cacheKey, { at: Date.now(), payload });
+    // Bound memory: cap cache size; evict oldest entries when over.
+    if (railsCache.size > 200) {
+      const oldest = [...railsCache.entries()].sort((a, b) => a[1].at - b[1].at)[0]?.[0];
+      if (oldest) railsCache.delete(oldest);
+    }
+    return payload;
   });
