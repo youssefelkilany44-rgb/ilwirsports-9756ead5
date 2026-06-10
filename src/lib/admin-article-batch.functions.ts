@@ -167,7 +167,7 @@ export const batchGenerateArticleClusters = createServerFn({ method: "POST" })
 
       // Below-threshold cities also recorded so the report shows the gap
       for (const [city, counts] of byCity.entries()) {
-        if (counts.sessions >= 3 || counts.clubs >= 2) continue;
+        if (counts.sessions >= 1 && counts.clubs >= 1) continue;
         rows.push({
           sport: sport.slug, city, country_code: inferCountryCode(city),
           ...counts, status: "skipped", reason: "below_threshold",
