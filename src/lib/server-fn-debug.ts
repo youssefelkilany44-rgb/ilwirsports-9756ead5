@@ -172,8 +172,38 @@ export function recordServerFnFailure(input: {
     tanstackVersions: record.tanstackVersions,
     minorMismatch: record.minorMismatch,
   });
+  // Monitoring/alerting hook: if SERVERFN_ALERT_WEBHOOK_URL is configured,
+  // fire-and-forget a POST so on-call gets notified when /_serverFn 500s,
+  // especially for /profile-related routes. Silently no-op when unset.
+  try {
+    const webhook = (globalThis as any)?.process?.env?.SERVERFN_ALERT_WEBHOOK_URL as string | undefined;
+    if (webhook) {
+      const isProfile = (record.supabaseQuery?.note ?? "").toLowerCase().includes("profile")
+        || ["getXpFeedPage", "getWeeklyPlan", "getPlanCompletions", "completeMission", "updateReminderSettings"].includes(record.routeName ?? "");
+      void fetch(webhook, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          text: `🚨 /_serverFn 500 ${record.routeName ?? record.pathname} (${record.source})${isProfile ? " [PROFILE]" : ""}`,
+          record: {
+            id: record.id,
+            at: record.at,
+            source: record.source,
+            routeName: record.routeName,
+            pathname: record.pathname,
+            message: record.message,
+            supabaseQuery: record.supabaseQuery,
+            isProfile,
+          },
+        }),
+      }).catch(() => {});
+    }
+  } catch {
+    /* alerting must never break the request path */
+  }
   return record;
 }
+
 
 export function getLastServerFnFailure(): ServerFnFailureRecord | null {
   return lastFailure;
