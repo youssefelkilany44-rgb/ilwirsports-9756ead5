@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { reportServerError, toReport } from "./lib/error-reporter.server";
+import { recordServerFnFailure } from "./lib/server-fn-debug";
 import {
   tanstackVersions,
   getTanstackMinorMismatch,
@@ -95,17 +96,42 @@ function serverFnLookupErrorResponse(route: string): Response {
   });
 }
 
+function getServerFnFailureMessage(body: string): string {
+  if (body.includes("Seroval Error")) return "Seroval Error (step: 3)";
+  if (body.includes("SERVER_FN_LOOKUP_FAILED")) return "SERVER_FN_LOOKUP_FAILED";
+  try {
+    const parsed = JSON.parse(body) as any;
+    return parsed?.error?.message ?? parsed?.message ?? `Server function returned 500: ${body.slice(0, 240)}`;
+  } catch {
+    return `Server function returned 500: ${body.slice(0, 240)}`;
+  }
+}
+
 // h3 swallows in-handler throws into a normal 500 Response with body
 // {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
 async function normalizeCatastrophicSsrResponse(
   response: Response,
-  requestUrl: string,
+  request: Request,
 ): Promise<Response> {
   if (response.status < 500) return response;
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return response;
 
   const body = await response.clone().text();
+  const route = (() => {
+    try { return new URL(request.url).pathname; } catch { return "/"; }
+  })();
+
+  if (route.startsWith("/_serverFn/")) {
+    recordServerFnFailure({
+      source: "server-fn.dispatcher-response-500",
+      request,
+      error: new Error(getServerFnFailureMessage(body)),
+      tanstackVersions,
+      minorMismatch: getTanstackMinorMismatch(),
+    });
+  }
+
   if (!isCatastrophicSsrErrorBody(body, response.status)) {
     return response;
   }
@@ -114,9 +140,6 @@ async function normalizeCatastrophicSsrResponse(
   const err = captured ?? new Error(`h3 swallowed SSR error: ${body}`);
   console.error(err);
   const { message, stack } = toReport(err);
-  const route = (() => {
-    try { return new URL(requestUrl).pathname; } catch { return "/"; }
-  })();
   void reportServerError({
     source: "ssr.h3-swallowed",
     message,
@@ -135,7 +158,7 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response, request.url);
+      return await normalizeCatastrophicSsrResponse(response, request);
     } catch (error) {
       console.error(error);
       const { message, stack } = toReport(error);
@@ -147,6 +170,13 @@ export default {
         route,
       });
       if (route && route.startsWith("/_serverFn/") && isServerFnDispatcherCrash(error)) {
+        recordServerFnFailure({
+          source: "server-fn.dispatcher-throw",
+          request,
+          error,
+          tanstackVersions,
+          minorMismatch: getTanstackMinorMismatch(),
+        });
         return serverFnLookupErrorResponse(route);
       }
       return brandedErrorResponse();
