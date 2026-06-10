@@ -49,7 +49,7 @@ function decodeSerovalPayload(payload: string | null): JsonDebugValue | null {
         return { data: out };
       }
     }
-    return root;
+    return { raw: payload.slice(0, MAX_PAYLOAD_PREVIEW) };
   } catch {
     return null;
   }
