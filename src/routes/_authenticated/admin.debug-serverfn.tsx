@@ -85,8 +85,12 @@ function DebugServerFnPage() {
           </section>
 
           <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Payload</h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">Decoded payload</h2>
             <pre className="mt-4 max-h-72 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100" data-testid="serverfn-payload">
+              {failure.decodedPayloadPreview ?? "No decoded payload"}
+            </pre>
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-emerald-300/60">Raw dispatcher payload</h3>
+            <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-black/50 p-3 text-xs text-emerald-100" data-testid="serverfn-raw-payload">
               {failure.payloadPreview ?? "No payload"}
             </pre>
           </section>
