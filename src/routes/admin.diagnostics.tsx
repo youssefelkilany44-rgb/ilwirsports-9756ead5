@@ -277,9 +277,168 @@ function DiagnosticsPage() {
           </ul>
         )}
       </section>
+
+      <AdminRoutePings />
     </div>
   );
 }
+
+const ADMIN_ROUTE_REGISTRY: { path: string; label: string }[] = [
+  { path: "/admin", label: "Overview" },
+  { path: "/admin/article-clusters", label: "Article Clusters" },
+  { path: "/admin/articles", label: "Articles" },
+  { path: "/admin/entity-backfill", label: "Entity Backfill" },
+  { path: "/admin/seo-insights", label: "SEO Insights" },
+  { path: "/admin/seo-findings", label: "SEO Findings" },
+  { path: "/admin/seo-audit", label: "SEO Audit" },
+  { path: "/admin/seo-scan", label: "SEO Scan" },
+  { path: "/admin/seo-hub-qa", label: "SEO Hub QA" },
+  { path: "/admin/seo-dispatch", label: "SEO Dispatch" },
+  { path: "/admin/support", label: "Support" },
+  { path: "/admin/payments", label: "Payments" },
+  { path: "/admin/payments-health", label: "Payments Health" },
+  { path: "/admin/notifications", label: "Notifications" },
+  { path: "/admin/orders", label: "Orders" },
+  { path: "/admin/store", label: "Store" },
+  { path: "/admin/sponsors", label: "Sponsors" },
+  { path: "/admin/qr", label: "QR" },
+];
+
+type PingResult = {
+  path: string;
+  label: string;
+  status: number;
+  ok: boolean;
+  ms: number;
+  bytes: number;
+  finalUrl: string;
+  redirected: boolean;
+  error?: string;
+};
+
+function AdminRoutePings() {
+  const [results, setResults] = useState<PingResult[]>([]);
+  const [running, setRunning] = useState(false);
+
+  const runPings = useCallback(async () => {
+    setRunning(true);
+    const out: PingResult[] = [];
+    await Promise.all(
+      ADMIN_ROUTE_REGISTRY.map(async ({ path, label }) => {
+        const t0 = performance.now();
+        try {
+          const res = await fetch(path, {
+            method: "GET",
+            credentials: "include",
+            headers: { accept: "text/html" },
+          });
+          const text = await res.text();
+          const finalPath = (() => {
+            try { return new URL(res.url).pathname; } catch { return res.url; }
+          })();
+          out.push({
+            path,
+            label,
+            status: res.status,
+            ok: res.ok,
+            ms: Math.round(performance.now() - t0),
+            bytes: text.length,
+            finalUrl: res.url,
+            redirected: res.redirected || finalPath !== path,
+          });
+        } catch (e: any) {
+          out.push({
+            path,
+            label,
+            status: 0,
+            ok: false,
+            ms: Math.round(performance.now() - t0),
+            bytes: 0,
+            finalUrl: "",
+            redirected: false,
+            error: e?.message ?? String(e),
+          });
+        }
+      }),
+    );
+    out.sort((a, b) => a.path.localeCompare(b.path));
+    setResults(out);
+    setRunning(false);
+  }, []);
+
+  useEffect(() => {
+    runPings();
+  }, [runPings]);
+
+  const failing = results.filter((r) => !r.ok || r.redirected);
+
+  return (
+    <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
+          Admin route registry ({results.length})
+        </h2>
+        <button
+          onClick={runPings}
+          disabled={running}
+          className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+        >
+          {running ? "Pinging…" : "Re-ping all"}
+        </button>
+      </div>
+      {failing.length > 0 && (
+        <div className="mb-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+          {failing.length} route{failing.length === 1 ? "" : "s"} not OK or redirected — see details below.
+        </div>
+      )}
+      <ul className="space-y-2">
+        {results.map((r) => {
+          const okGreen = r.ok && !r.redirected;
+          return (
+            <li
+              key={r.path}
+              data-testid={`route-ping-${r.path}`}
+              data-ok={okGreen ? "true" : "false"}
+              className="flex items-center gap-3 rounded-lg border border-emerald-900/30 bg-black/30 p-2.5 text-sm"
+            >
+              {okGreen ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              ) : (
+                <XCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-emerald-50">{r.label}</span>
+                  <code className="font-mono text-[11px] text-emerald-200/70">{r.path}</code>
+                </div>
+                <div className="text-[11px] text-emerald-200/60 mt-0.5 break-all">
+                  {r.error
+                    ? `Error: ${r.error}`
+                    : r.redirected && r.finalUrl
+                      ? `Redirected → ${(() => { try { return new URL(r.finalUrl).pathname; } catch { return r.finalUrl; } })()}`
+                      : `${(r.bytes / 1024).toFixed(1)} kB`}
+                </div>
+              </div>
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${
+                  okGreen
+                    ? "bg-emerald-500/15 text-emerald-200"
+                    : "bg-rose-500/15 text-rose-200"
+                }`}
+              >
+                {r.status || "ERR"}
+              </span>
+              <span className="rounded px-1.5 py-0.5 text-[10px] font-mono bg-black/40 text-emerald-200/70">
+                {r.ms} ms
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 
 function Row({ k, v, mono, tone }: { k: string; v: string; mono?: boolean; tone?: "ok" | "bad" }) {
   return (
