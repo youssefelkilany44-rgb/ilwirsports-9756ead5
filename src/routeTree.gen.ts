@@ -60,6 +60,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as TabsRouteImport } from './routes/_tabs'
 import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as LocaleRouteImport } from './routes/$locale'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
@@ -506,6 +507,10 @@ const SportCityRoute = SportCityRouteImport.update({
 const LocaleRoute = LocaleRouteImport.update({
   id: '/$locale',
   path: '/$locale',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
@@ -1324,9 +1329,9 @@ const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
 } as any)
 const AuthenticatedAdminDebugClubsRoute =
   AuthenticatedAdminDebugClubsRouteImport.update({
-    id: '/_authenticated/admin/debug-clubs',
+    id: '/admin/debug-clubs',
     path: '/admin/debug-clubs',
-    getParentRoute: () => rootRouteImport,
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const LocaleUHandleRoute = LocaleUHandleRouteImport.update({
   id: '/u/$handle',
@@ -1516,9 +1521,9 @@ const AdminStorePreviewOrderIdRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/': typeof TabsIndexRoute
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
-  '/': typeof TabsIndexRoute
   '/admin': typeof AdminRouteWithChildren
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -1760,6 +1765,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof TabsIndexRoute
   '/$sportCity': typeof SportCityRoute
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
@@ -1917,7 +1923,6 @@ export interface FileRoutesByTo {
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale': typeof LocaleIndexRoute
-  '/': typeof TabsIndexRoute
   '/admin': typeof AdminIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -2002,6 +2007,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/$locale': typeof LocaleRouteWithChildren
   '/$sportCity': typeof SportCityRoute
   '/_tabs': typeof TabsRouteWithChildren
@@ -2249,9 +2255,9 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/'
     | '/$locale'
     | '/$sportCity'
-    | '/'
     | '/admin'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -2493,6 +2499,7 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/$sportCity'
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
@@ -2650,7 +2657,6 @@ export interface FileRouteTypes {
     | '/venues/$slug'
     | '/verify/$tier'
     | '/$locale'
-    | '/'
     | '/admin'
     | '/tournaments'
     | '/$locale/club/$slug'
@@ -2734,6 +2740,7 @@ export interface FileRouteTypes {
     | '/api/public/og/user/$handle'
   id:
     | '__root__'
+    | '/_authenticated'
     | '/$locale'
     | '/$sportCity'
     | '/_tabs'
@@ -2980,6 +2987,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LocaleRoute: typeof LocaleRouteWithChildren
   SportCityRoute: typeof SportCityRoute
   TabsRoute: typeof TabsRouteWithChildren
@@ -3058,7 +3066,6 @@ export interface RootRouteChildren {
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
-  AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
@@ -3459,6 +3466,13 @@ declare module '@tanstack/react-router' {
       path: '/$locale'
       fullPath: '/$locale'
       preLoaderRoute: typeof LocaleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tournaments/': {
@@ -4572,7 +4586,7 @@ declare module '@tanstack/react-router' {
       path: '/admin/debug-clubs'
       fullPath: '/admin/debug-clubs'
       preLoaderRoute: typeof AuthenticatedAdminDebugClubsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/$locale/u/$handle': {
       id: '/$locale/u/$handle'
@@ -4807,6 +4821,17 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 interface LocaleRouteChildren {
   LocaleSportCityRoute: typeof LocaleSportCityRoute
@@ -5238,6 +5263,7 @@ const TournamentsTournamentIdRouteWithChildren =
   )
 
 const rootRouteChildren: RootRouteChildren = {
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LocaleRoute: LocaleRouteWithChildren,
   SportCityRoute: SportCityRoute,
   TabsRoute: TabsRouteWithChildren,
@@ -5317,7 +5343,6 @@ const rootRouteChildren: RootRouteChildren = {
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
-  AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
@@ -5367,3 +5392,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
