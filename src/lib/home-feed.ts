@@ -25,7 +25,7 @@ export type HomeFeed = {
   sponsors: any[];
   whatsapp: any[];
   profile: { display_name?: string | null } | null;
-  stats: { sessions: number; mvps: number };
+  stats: { sessions: number; mvps: number; clubs: number };
   featuredTournament: { id: string; name?: string | null; starts_at: string; banner_url?: string | null } | null;
 };
 
