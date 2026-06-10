@@ -21,23 +21,25 @@ import { spawnSync } from "node:child_process";
 const tables = readFileSync("rls_enabled.txt", "utf8")
   .split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
 
-function rg(pattern, globs) {
-  const args = ["-l", "--hidden", "-g", "!node_modules", "-g", "!dist", "-g", "!*.gen.ts", pattern];
-  for (const g of globs) args.push("-g", g);
+function rg(pattern, paths, extraGlobs = []) {
+  const args = ["-l", "--no-ignore-vcs", "-g", "!node_modules", "-g", "!dist", "-g", "!*.gen.ts"];
+  for (const g of extraGlobs) args.push("-g", g);
+  args.push(pattern, ...paths);
   const r = spawnSync("rg", args, { encoding: "utf8" });
   return (r.stdout || "").split("\n").filter(Boolean);
 }
 
 function classify(t) {
-  // Patterns: .from('t'), "t", from t, public.t  — keep simple/strict
-  const pat = `(from\\(['\"]${t}['\"]\\)|public\\.${t}\\b|\\b${t}\\b)`;
+  const pat = `(from\\(['\"]${t}['\"]\\)|public\\.${t}\\b|\\.rpc\\([^)]*${t})`;
 
-  const adminFiles = rg(pat, ["src/components/admin/**", "src/routes/admin*/**", "src/routes/_authenticated/admin*/**"]);
-  const frontendFiles = rg(pat, ["src/components/**", "src/hooks/**", "src/routes/**"])
-    .filter((f) => !f.includes("/admin"));
-  const apiFiles = rg(pat, ["src/lib/**.functions.ts", "src/lib/**.functions.tsx", "src/routes/api/**"]);
-  const serverFiles = rg(pat, ["src/**/*.server.ts", "src/integrations/supabase/client.server.ts"]);
-  const migrationFiles = rg(pat, ["supabase/migrations/**"]);
+  const allFiles      = rg(pat, ["src", "supabase/migrations"]);
+  const adminFiles    = allFiles.filter((f) => /\/admin/i.test(f));
+  const serverFiles   = allFiles.filter((f) => /\.server\.[tj]sx?$/.test(f) || f.endsWith("client.server.ts"));
+  const apiFiles      = allFiles.filter((f) => /\.functions\.[tj]sx?$/.test(f) || f.startsWith("src/routes/api/"));
+  const migrationFiles= allFiles.filter((f) => f.startsWith("supabase/migrations/"));
+  const frontendFiles = allFiles.filter((f) =>
+    f.startsWith("src/") && !adminFiles.includes(f) && !serverFiles.includes(f) && !apiFiles.includes(f),
+  );
 
   // Strip false positives from substring matches by requiring the table name
   // appears as a whole word in at least one matched file's contents.
