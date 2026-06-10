@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { isDatabaseAccessFailure, parseBackendFailure } from "@/lib/backend-diagnostics";
+import { reportClientError } from "@/lib/error-reporter";
 
 /**
  * Dev-only "live preview verification" overlay.
@@ -22,6 +24,11 @@ type Failure = {
   path: string;
   tab: string;
   message: string;
+  table: string | null;
+  rule: string | null;
+  code: string | null;
+  hint: string | null;
+  rawMessage: string;
   ts: number;
 };
 
@@ -79,17 +86,37 @@ export function BackendErrorsOverlay() {
         throw err;
       }
       if (!res.ok && res.status >= 400) {
-        const isAuth = res.status === 401 || res.status === 403;
+        const bodyText = await res.clone().text().catch(() => "");
+        const diagnostic = parseBackendFailure({ status: res.status, method, url, bodyText });
         push({
           status: res.status,
           method,
           url,
-          message: isAuth
-            ? "Backend rejected the request (auth or row-level security)"
-            : res.status >= 500
-              ? "Backend error — try again"
-              : `Request failed (${res.status})`,
+          message: diagnostic.userMessage,
+          table: diagnostic.table,
+          rule: diagnostic.rule,
+          code: diagnostic.code,
+          hint: diagnostic.hint,
+          rawMessage: diagnostic.rawMessage,
         });
+        if (isDatabaseAccessFailure(diagnostic)) {
+          void reportClientError({
+            source: "backend-fetch-diagnostics",
+            message: diagnostic.userMessage,
+            route: location.pathname,
+            context: {
+              kind: diagnostic.kind,
+              status: diagnostic.status,
+              method: diagnostic.method,
+              url: diagnostic.url,
+              table: diagnostic.table,
+              rule: diagnostic.rule,
+              code: diagnostic.code,
+              hint: diagnostic.hint,
+              rawMessage: diagnostic.rawMessage,
+            },
+          });
+        }
       }
       return res;
     };
@@ -130,6 +157,11 @@ export function BackendErrorsOverlay() {
     function push(f: Omit<Failure, "id" | "ts" | "path" | "tab">) {
       const path = location.pathname;
       const entry: Failure = {
+        table: null,
+        rule: null,
+        code: null,
+        hint: null,
+        rawMessage: f.message,
         ...f,
         id: ++counter,
         ts: Date.now(),
