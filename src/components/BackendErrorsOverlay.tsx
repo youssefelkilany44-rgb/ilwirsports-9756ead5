@@ -157,12 +157,12 @@ export function BackendErrorsOverlay() {
     function push(f: Omit<Failure, "id" | "ts" | "path" | "tab" | "table" | "rule" | "code" | "hint" | "rawMessage"> & Partial<Pick<Failure, "table" | "rule" | "code" | "hint" | "rawMessage">>) {
       const path = location.pathname;
       const entry: Failure = {
-        ...f,
         table: null,
         rule: null,
         code: null,
         hint: null,
         rawMessage: f.message,
+        ...f,
         id: ++counter,
         ts: Date.now(),
         path,
