@@ -18,6 +18,8 @@
     "check:tanstack": "node scripts/check-tanstack-alignment.mjs",
     "verify:data-access": "node scripts/verify-user-admin-data-access.mjs",
     "verify:db-roles": "node scripts/verify-db-role-access.mjs",
+    "audit:rls-mapping": "node scripts/audit-rls-table-mapping.mjs --out=db-audit-results",
+    "test:rls-regression": "vitest run src/test/rls-regression.test.ts src/test/security-regression.test.ts src/test/backend-diagnostics.test.ts",
     "provision:e2e-accounts": "node scripts/provision-e2e-accounts.mjs",
     "e2e:seven-tabs": "RESET_E2E_DATA=1 node scripts/provision-e2e-accounts.mjs && SEVEN_TABS_ARTIFACT_DIR=test-results/seven-tabs bunx playwright test e2e/seven-tabs-smoke.spec.ts --retries=1 --trace=on --video=on --screenshot=on --reporter=line,html",
     "e2e:auth-boot:update-baselines": "node scripts/update-visual-baselines.mjs",
