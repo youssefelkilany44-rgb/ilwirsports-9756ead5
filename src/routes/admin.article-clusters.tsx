@@ -76,6 +76,54 @@ function ArticleClustersPage() {
             </CardContent>
           </Card>
 
+          {(() => {
+            const failed = report.rows.filter((r) => r.reason === "validator_failed");
+            if (failed.length === 0) return null;
+            // Group by individual error code (errors are comma-joined)
+            const byCode = new Map<string, { count: number; samples: string[] }>();
+            for (const r of failed) {
+              const codes = (r.error ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+              for (const code of codes) {
+                const cur = byCode.get(code) ?? { count: 0, samples: [] };
+                cur.count += 1;
+                if (cur.samples.length < 3) cur.samples.push(`${r.sport} · ${r.city ?? "—"}`);
+                byCode.set(code, cur);
+              }
+            }
+            const sorted = [...byCode.entries()].sort((a, b) => b[1].count - a[1].count);
+            return (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Validator blocks ({failed.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    Drafts blocked by <code>validateGroundedDraft</code>. Fix the underlying data
+                    gap (real club/session names, internal links, FAQs, author, or JSON-LD) then re-run.
+                  </p>
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-muted-foreground">
+                      <tr>
+                        <th className="py-2 pr-3">Reason code</th>
+                        <th className="py-2 pr-3">Count</th>
+                        <th className="py-2 pr-3">Sample hubs</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sorted.map(([code, info]) => (
+                        <tr key={code} className="border-t">
+                          <td className="py-2 pr-3 font-mono text-xs">{code}</td>
+                          <td className="py-2 pr-3">{info.count}</td>
+                          <td className="py-2 pr-3 text-xs text-muted-foreground">{info.samples.join(", ")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            );
+          })()}
+
           <Card>
             <CardHeader><CardTitle>Per sport+city</CardTitle></CardHeader>
             <CardContent className="overflow-x-auto">
