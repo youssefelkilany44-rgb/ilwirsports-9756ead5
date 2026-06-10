@@ -133,35 +133,51 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
     const currentSport = ctx.sport ? getSport(ctx.sport) : null;
     const currentCountry = ctx.country ? getCountry(ctx.country) : null;
 
-    const [clubsRes, sessionsRes, articlesRes, recentArticlesRes] =
-      await Promise.all([
-        supabaseAdmin
-          .from("clubs")
-          .select("id, slug, name, city, member_count")
-          .eq("is_public", true)
-          .order("member_count", { ascending: false, nullsFirst: false })
-          .limit(12),
-        supabaseAdmin
-          .from("sessions")
-          .select("id, slug, title, start_at, city, venue_name")
-          .eq("visibility", "public")
-          .eq("status", "scheduled")
-          .gte("start_at", new Date().toISOString())
-          .order("start_at", { ascending: true })
-          .limit(12),
-        supabaseAdmin
-          .from("articles")
-          .select("slug, title, sport_slug, country_code, city, published_at")
-          .eq("status", "published")
-          .order("published_at", { ascending: false, nullsFirst: false })
-          .limit(40),
-        supabaseAdmin
-          .from("articles")
-          .select("slug, title, published_at")
-          .eq("status", "published")
-          .order("published_at", { ascending: false, nullsFirst: false })
-          .limit(8),
+    const dbPromise = Promise.all([
+      supabaseAdmin
+        .from("clubs")
+        .select("id, slug, name, city, member_count")
+        .eq("is_public", true)
+        .order("member_count", { ascending: false, nullsFirst: false })
+        .limit(12),
+      supabaseAdmin
+        .from("sessions")
+        .select("id, slug, title, start_at, city, venue_name")
+        .eq("visibility", "public")
+        .eq("status", "scheduled")
+        .gte("start_at", new Date().toISOString())
+        .order("start_at", { ascending: true })
+        .limit(12),
+      supabaseAdmin
+        .from("articles")
+        .select("slug, title, sport_slug, country_code, city, published_at")
+        .eq("status", "published")
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .limit(40),
+      supabaseAdmin
+        .from("articles")
+        .select("slug, title, published_at")
+        .eq("status", "published")
+        .order("published_at", { ascending: false, nullsFirst: false })
+        .limit(8),
+    ]);
+
+    let clubsRes: any, sessionsRes: any, articlesRes: any, recentArticlesRes: any;
+    try {
+      const settled = await Promise.race([
+        dbPromise,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("rails-db-timeout")), RAILS_DB_TIMEOUT_MS),
+        ),
       ]);
+      [clubsRes, sessionsRes, articlesRes, recentArticlesRes] = settled as any;
+    } catch (err) {
+      console.warn("[discovery-rails] DB slow/unavailable — serving fallback", (err as Error).message);
+      const fallback = buildFallbackPayload(ctx);
+      // Cache the fallback for a short window so we don't re-time-out every hit.
+      railsCache.set(cacheKey, { at: Date.now(), payload: fallback });
+      return fallback;
+    }
 
     const clubs = (clubsRes.data ?? []).filter(
       (c: any) => c.id !== ctx.excludeClubId,
