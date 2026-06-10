@@ -1,44 +1,58 @@
-## Problem
+## Scope
 
-Clicking **Create first article** on `/admin/articles` does nothing visible. Root cause is the most likely of two things, and the plan fixes both at once:
+Four related tasks. They touch DB schema, server fns, one new route, and the article generator. I'll batch them in dependency order.
 
-1. The CTA is a `<Link to="/admin/articles/$id" params={{ id: "new" }}>`. The target route's `beforeLoad` calls `requireAdminSession`, which silently throws a `redirect()` to `/admin/login` when the Supabase session has lapsed. TanStack Link swallows the redirect with no UI feedback, so the user sees "nothing happens". The nested `/login?redirect=/login?redirect=...` chain currently in the URL bar confirms a session/redirect loop.
-2. Even with a valid session, the `<Link>` provides no pending/active feedback, so a slow `beforeLoad` round-trip also looks dead.
+---
 
-The same pattern is repeated on every SEO tab onboarding card (`View SEO Insights`, audit/scan quick links, etc.), so any one of them can feel dead.
+### 1. Real `country_code` on `sessions` and `clubs` (DB migration + backfill)
 
-## Scope (frontend only — no business logic changes)
+- Add `country_code text` (2-letter ISO, lowercase) to `public.sessions` and `public.clubs`.
+- Add partial indexes: `(is_public, country_code, sport_id)` on clubs; `(visibility, country_code, sport_id)` on sessions.
+- Backfill from real indexed data only — derive from existing `city` text using `COUNTRIES.primaryCities` mapping in `src/lib/seo-taxonomy.ts` (no tags, no guessing). Cities not in the taxonomy stay NULL.
+- Backfill runs as a one-shot SQL `UPDATE … FROM (VALUES …)` generated from the taxonomy map.
 
-### 1. `src/routes/admin.articles.tsx` — make the onboarding CTAs reliable
-- Replace the onboarding `<Link>` buttons with a small `<NavButton>` that:
-  - calls `useNavigate()` inside an async handler,
-  - shows a `sonner` toast "Opening editor…" on click,
-  - awaits `navigate({ to, params })`,
-  - on `redirect`-throw or thrown `Response`, surfaces a toast: "Session expired — sign in again" and routes to `/admin/login?redirect=<current>`.
-- Apply the same wrapper to the top-right `+ New article` button so both entry points behave identically.
+### 2. `/discover` page rails
 
-### 2. `src/components/admin/AdminNavButton.tsx` (new, ~40 LOC)
-- Tiny reusable component: `<AdminNavButton to params variant label />`.
-- Wraps `useNavigate`, pending state, and the session-expired toast.
-- Used by `admin.articles.tsx` first; other SEO tabs (insights/findings/audit/scan onboarding actions) get migrated in the same pass since they share the failure mode.
+- Replace the current `/discover` redirect with a real page that calls the existing `getDiscoveryRails` server fn (no context = global rails).
+- Render: Trending Sports, Popular Countries, Popular Cities, Latest Sessions, Trending Clubs, Latest Articles, Recently Published, Related Sports (hidden when no current sport), Around The World.
+- Reuse `src/components/seo/DiscoveryRails.tsx` — no new rail component. Keep `/sessions/map` reachable via a top CTA so we don't break the prior redirect target.
 
-### 3. Pre-flight session check
-- In `AdminNavButton`, before navigating call `supabase.auth.getSession()`. If absent, skip the navigation attempt and go straight to `/admin/login?redirect=<current>` with a clear toast — eliminates the silent `beforeLoad` redirect that produces "dead button" UX.
+### 3. Weighted popularity (70% activity, 30% recency)
 
-### 4. Diagnostics surface
-- In `AdminTabDiagnostics`, when the most recent navigation attempt was bounced by `requireAdminSession`, render an inline amber row "Last navigation blocked: no session" so the user can see why a button appeared inert. (`AdminNavButton` writes this via a tiny module-level signal — no global store change.)
+- Add `scoreWeighted(activity, lastActivityAt)` helper in `src/lib/discovery-rails.functions.ts`:
+  - `activityNorm = activity / maxActivity` (per rail).
+  - `recencyNorm = clamp(1 - daysSince(lastActivityAt)/30, 0, 1)`.
+  - `score = 0.7 * activityNorm + 0.3 * recencyNorm`.
+- Apply to `trendingClubs` (member_count + most-recent session at that club's city), `popularCities` and `popularCountries` (article+session+club counts + max published_at/start_at), `trendingSports` (article count + latest published_at).
+- Unit test in `src/test/discovery-weighted.test.ts` with a fixed fixture asserting expected ordering and exact scores at 3 decimals.
 
-### 5. Sweep the other SEO tabs for the same dead-button pattern
-- `admin.seo-insights.tsx`, `admin.seo-findings.tsx`, `admin.seo-audit.tsx`, `admin.seo-scan.tsx`, `admin.index.tsx`: replace onboarding/empty-state `<Link>` CTAs with `AdminNavButton` so none of them can silently fail.
+### 4. Strict pre-generation validator for articles
 
-## Out of scope
-- No backend / DB / RLS changes.
-- No changes to `requireAdminSession` semantics; we only surface its outcome.
-- No new routes.
+- New `src/lib/article-validator.ts` exporting `validateGroundedDraft(draft, ctx)` returning `{ ok, errors[] }`.
+- Hard-blocks a draft unless ALL pass:
+  - `ctx.realSessions.length >= 1` AND `ctx.realClubs.length >= 1` AND `ctx.city` truthy AND `ctx.sport` in taxonomy.
+  - Body references at least one real club name and one real session title (case-insensitive substring).
+  - At least 3 internal links to `/club/…`, `/session/…`, `/sports/…`, `/country/…`, or `/blog/…` paths that resolve to provided entities.
+  - FAQ section: ≥ 3 Q/A pairs.
+  - Author attribution: `draft.author_id` non-null OR `draft.author_name` non-empty.
+  - JSON-LD: `draft.jsonld` is valid JSON, has `@context`, `@type` in {Article, NewsArticle, SportsEvent}, `headline`, `author`, `datePublished`, and `mainEntityOfPage`.
+  - Generic-content guard: reject if body contains banned phrases ("as an AI", "in conclusion,", "the world of sports", "lorem ipsum") OR if body has < 400 words OR if > 30% of sentences match a generic-template regex set.
+- Wire it into `src/lib/admin-article-batch.functions.ts` immediately before the existing draft insert — on failure, skip the hub, log the reason into the existing batch report payload, never write a draft.
 
-## Validation checklist
-- With a valid admin session: click **Create first article** → `/admin/articles/new` editor mounts; toast "Opening editor…" appears briefly.
-- With an expired session: click **Create first article** → toast "Session expired — sign in again", land on `/admin/login?redirect=/admin/articles`, return to articles after re-auth.
-- Diagnostics row on `/admin/articles` shows "Last navigation blocked: no session" after a failed attempt.
-- Repeat for `+ New article`, `View SEO Insights`, and the matching CTAs on the other 4 SEO tabs — all must give visible feedback in both states.
-- No regressions to existing list rows (the `<Link to="/admin/articles/$id">` row links stay as `<Link>` — they already work and don't need the wrapper).
+---
+
+### Technical details
+
+- Migration file: `docs/db-dump/supabase/migrations/<ts>_country_code_columns.sql` (via supabase migration tool).
+- City→country map source: `COUNTRIES` in `src/lib/seo-taxonomy.ts` (single source of truth).
+- Discovery page: `src/routes/discover.tsx` rewritten — public route, `loader` calls `getDiscoveryRails({ data: {} })`, `head()` sets title/desc/canonical, body renders `<DiscoveryRails rails={rails} heading="DISCOVER ILWIR" />` + link to `/sessions/map`.
+- Weighted score: pure function; rails re-sort after fetching, no DB change needed.
+- Validator: pure TS, no network; the batch fn already has `realSessions` + `realClubs` in scope from the eligibility query — pass through.
+- No edits to `client.ts`, `client.server.ts`, `auth-*.ts`, `types.ts`.
+
+### Out of scope (explicit)
+
+- No Home-tab rail changes.
+- No taxonomy edits beyond reading `COUNTRIES`.
+- No new admin UI; the validator surfaces failures through the existing batch report.
+- No changes to the eligibility gate (`sessions ≥ 1 AND clubs ≥ 1` stays).
