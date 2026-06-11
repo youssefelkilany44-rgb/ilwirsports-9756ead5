@@ -72,6 +72,12 @@ function FunnelPage() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
+      <AdminTabGuide
+        title="Join Funnel"
+        storageKey="funnel"
+        summary="See where users drop off across the join → QR scan → chat → XP rewards journey. Sharp drop between two steps usually means a bug or UX regression in that specific screen."
+        bullets={["Click any step to see the segment of users who stopped there."]}
+      />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/40">
