@@ -435,15 +435,29 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     await supabaseAdmin.from("payments").update({ status: "failed" }).eq("id", payment.id);
     await supabaseAdmin.from("orders").update({ status: "pending" }).eq("id", payment.order_id!);
 
+    const rejectBody = data.reason
+      ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
+      : "Your receipt was not accepted. Please re-upload a clearer image.";
     await supabaseAdmin.rpc("create_notification", {
       _user_id: payment.user_id,
       _type: "payment_rejected",
       _title: "Payment needs another look",
-      _body: data.reason
-        ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
-        : "Your receipt was not accepted. Please re-upload a clearer image.",
+      _body: rejectBody,
       _link: `/orders`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [payment.user_id as string],
+        category: "general",
+        title: "Payment needs another look",
+        body: rejectBody,
+        url: "/orders",
+        source: "admin.rejectManualPayment",
+      });
+    } catch (e) {
+      console.warn("[rejectManualPayment] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
