@@ -93,6 +93,8 @@ export function useRealtimeNotifications() {
           action: {
             label: "Reconnect",
             onClick: () => {
+              if (reconnectingRef.current) return;
+              reconnectingRef.current = true;
               failureCountRef.current = 0;
               offlineToastShownRef.current = false;
               toast.dismiss("realtime-notifications-offline");
@@ -102,7 +104,9 @@ export function useRealtimeNotifications() {
                 channel = null;
               }
               userIdRef.current = null;
-              void subscribeFor(uid);
+              void subscribeFor(uid).finally(() => {
+                reconnectingRef.current = false;
+              });
             },
           },
         });
