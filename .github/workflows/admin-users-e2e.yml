@@ -1,0 +1,87 @@
+name: Admin Users + Nav E2E
+
+# Playwright coverage for:
+#  - /admin/users pagination / search / filters / drawer
+#  - NAV_SECTIONS regrouping (Overview/People/Play/Revenue/Growth/System)
+#  - AdminTabGuide content on guided tabs
+#  - docsHref consistency (HEAD-checks every documented link)
+#
+# Credentials are read from repo secrets; if missing the Playwright suite
+# self-skips and the docsHref linter still runs.
+
+on:
+  pull_request:
+    paths:
+      - "src/routes/admin*.tsx"
+      - "src/components/admin/**"
+      - "src/lib/admin.functions.ts"
+      - "e2e/admin-users-and-nav.spec.ts"
+      - "e2e/admin-users-drawer.spec.ts"
+      - "scripts/seed-admin-users-fixtures.mjs"
+      - "scripts/check-admin-tab-guide-docs.mjs"
+      - "playwright.config.ts"
+      - ".github/workflows/admin-users-e2e.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-href-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Check AdminTabGuide docsHref links
+        run: node scripts/check-admin-tab-guide-docs.mjs
+
+  admin-users-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+      - name: Seed deterministic admin-users fixtures
+        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/seed-admin-users-fixtures.mjs
+      - name: Start dev server
+        run: |
+          bun run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/ > /dev/null && break || sleep 2
+          done
+      - name: Run admin-users + nav Playwright suite
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+          ADMIN_E2E_EMAIL: ${{ secrets.ADMIN_E2E_EMAIL }}
+          ADMIN_E2E_PASSWORD: ${{ secrets.ADMIN_E2E_PASSWORD }}
+        run: |
+          bunx playwright test \
+            e2e/admin-users-and-nav.spec.ts \
+            e2e/admin-users-drawer.spec.ts \
+            --project=chromium
+      - name: Stop dev server
+        if: always()
+        run: kill $(cat /tmp/dev.pid) || true
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: admin-users-e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
