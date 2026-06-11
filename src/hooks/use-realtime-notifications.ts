@@ -60,6 +60,7 @@ export function useRealtimeNotifications() {
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
         if (cancelled) return;
+        reconnectingRef.current = false;
         // Tear down any half-open channel before retrying.
         if (channel) {
           supabase.removeChannel(channel);
