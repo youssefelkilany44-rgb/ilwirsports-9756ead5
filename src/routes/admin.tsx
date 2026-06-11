@@ -198,24 +198,55 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
       { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
       { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
-      { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
-      { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
-      { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
-      { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
-      { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
       { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
-      { to: "/admin/xp-audit", label: "XP Audit", icon: ShieldCheck },
-      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
-      { to: "/admin/personal-motivation-errors", label: "Motivation Errors", icon: Bell },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
       { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
-      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diag", icon: Bell },
+    ],
+  },
+  {
+    label: "Diagnostics",
+    items: [
+      { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
+      { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
+      { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
+      { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
+      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
+      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
+      { to: "/admin/personal-motivation-errors", label: "Motivation Errors", icon: Bell },
+      { to: "/admin/xp-audit", label: "XP Audit", icon: ShieldCheck },
+      { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
     ],
   },
 ];
+
+const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
+const PINNED_TABS_KEY = "admin:nav:pinned-tabs";
+
+function usePinnedTabs() {
+  const [pinned, setPinned] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(PINNED_TABS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const persist = (next: string[]) => {
+    setPinned(next);
+    try {
+      window.localStorage.setItem(PINNED_TABS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+  const toggle = (to: string) =>
+    persist(pinned.includes(to) ? pinned.filter((p) => p !== to) : [...pinned, to].slice(0, 8));
+  return { pinned, toggle, isPinned: (to: string) => pinned.includes(to) };
+}
 
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
   { label: "New product", to: "/admin/store", icon: Plus },
