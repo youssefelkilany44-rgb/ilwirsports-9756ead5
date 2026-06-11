@@ -57,9 +57,9 @@ describe("RouteErrorFallback — payload redaction", () => {
       />,
     );
     expect(reportClientError).toHaveBeenCalledTimes(1);
-    const payload = reportClientError.mock.calls[0][0] as {
-      message: string; stack: string | null;
-    };
+    const payload = (reportClientError.mock.calls[0] as unknown as [
+      { message: string; stack: string | null },
+    ])[0];
     const blob = `${payload.message}\n${payload.stack ?? ""}`;
     expect(blob).not.toContain(raw);
     expect(blob).toContain("[redacted]");
