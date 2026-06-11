@@ -204,6 +204,7 @@ import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.roo
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
 import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
+import { Route as ApiPublicSeedSmokeRouteImport } from './routes/api/public/seed-smoke'
 import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
@@ -1255,6 +1256,11 @@ const ApiPublicSeoCoverageRoute = ApiPublicSeoCoverageRouteImport.update({
   path: '/api/public/seo-coverage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSeedSmokeRoute = ApiPublicSeedSmokeRouteImport.update({
+  id: '/api/public/seed-smoke',
+  path: '/api/public/seed-smoke',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPushTrackRoute = ApiPublicPushTrackRouteImport.update({
   id: '/api/public/push-track',
   path: '/api/public/push-track',
@@ -1742,6 +1748,7 @@ export interface FileRoutesByFullPath {
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
@@ -1988,6 +1995,7 @@ export interface FileRoutesByTo {
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
@@ -2240,6 +2248,7 @@ export interface FileRoutesById {
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
+  '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
@@ -2491,6 +2500,7 @@ export interface FileRouteTypes {
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
@@ -2737,6 +2747,7 @@ export interface FileRouteTypes {
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
@@ -2988,6 +2999,7 @@ export interface FileRouteTypes {
     | '/api/public/firebase-config'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
+    | '/api/public/seed-smoke'
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
@@ -3135,6 +3147,7 @@ export interface RootRouteChildren {
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
+  ApiPublicSeedSmokeRoute: typeof ApiPublicSeedSmokeRoute
   ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
@@ -4540,6 +4553,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSeoCoverageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/seed-smoke': {
+      id: '/api/public/seed-smoke'
+      path: '/api/public/seed-smoke'
+      fullPath: '/api/public/seed-smoke'
+      preLoaderRoute: typeof ApiPublicSeedSmokeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/push-track': {
       id: '/api/public/push-track'
       path: '/api/public/push-track'
@@ -5472,6 +5492,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
+  ApiPublicSeedSmokeRoute: ApiPublicSeedSmokeRoute,
   ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,

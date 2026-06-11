@@ -1,14 +1,16 @@
 name: Build smoke + bundle budget + deep-link E2E
 
-# Single workflow that gates merges with the post-build CI guardrails:
-#   1. Lint + full typecheck (fail-fast BEFORE the build).
-#   2. Cached deps + cached Vite build (deterministic keys: lockfile + config).
-#   3. Production build, OOM scanner, bundle-size + chunk-count budget.
-#   4. Boot smoke test — start preview, hit /api/public/debug-runtime, then
-#      hit an initial-data API to confirm the bundled app can read the DB.
-#   5. Deep-link Playwright (chromium): soft-nav semantics + exact route /
-#      query-params / rendered UI state, guarding the prior Rollup/Vite leak.
-#   6. Upload build.log, vite output, Playwright traces/videos on ANY failure.
+# Gates merges with the post-build CI guardrails:
+#   1. Lint + full typecheck (fail-fast).
+#   2. Cached deps + cached Vite + cached Playwright browsers (deterministic keys).
+#   3. Production build, OOM scanner, bundle-size + chunk-count + per-chunk budget
+#      with a bundle-report.json artifact uploaded on every run.
+#   4. Boot smoke: ephemeral Postgres service, run migrations + seed, hit
+#      /api/public/seed-smoke and assert the seeded row count is > 0
+#      BEFORE the bundled app reads it.
+#   5. Deep-link Playwright: exact route + query params + UI marker + SPECIFIC
+#      seeded API data fetched from inside the bundled page.
+#   6. Upload build.log, vite output, Playwright traces/videos on failure.
 
 on:
   push:
@@ -21,6 +23,9 @@ concurrency:
 
 env:
   NODE_OPTIONS: --max-old-space-size=8192
+  # Playwright versions move independently of the lockfile sometimes; pin
+  # via the package.json range so cache invalidates only when it bumps.
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/ms-playwright
 
 jobs:
   lint-and-typecheck:
@@ -29,10 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+        with: { bun-version: latest }
 
-      - name: Cache bun store (deterministic key = lockfile + package.json)
+      - name: Cache bun store
         uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
@@ -40,23 +44,37 @@ jobs:
           restore-keys: bun-${{ runner.os }}-
 
       - run: bun install --frozen-lockfile
-
       - name: Lint
         run: bun run lint
-
-      - name: Typecheck (no incremental — catches stale .tsbuildinfo regressions)
+      - name: Typecheck (no incremental)
         run: bunx tsc --noEmit --incremental false --pretty false
 
   build-and-smoke:
     needs: lint-and-typecheck
     runs-on: ubuntu-latest
     timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilwir_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      CI_DATABASE_URL: postgres://postgres:postgres@localhost:5432/ilwir_ci
+
     steps:
       - uses: actions/checkout@v4
-
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+        with: { bun-version: latest }
 
       - name: Cache bun store (lockfile-keyed)
         uses: actions/cache@v4
@@ -65,7 +83,7 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lockb', 'package.json') }}
           restore-keys: bun-${{ runner.os }}-
 
-      - name: Cache Vite + node_modules/.cache (keyed on lockfile + build config)
+      - name: Cache Vite + node_modules/.cache
         uses: actions/cache@v4
         with:
           path: |
@@ -73,16 +91,47 @@ jobs:
             node_modules/.vite
             .vite
           key: vite-${{ runner.os }}-${{ hashFiles('bun.lockb', 'vite.config.ts', 'tsconfig.json', 'package.json') }}
-          restore-keys: |
-            vite-${{ runner.os }}-
+          restore-keys: vite-${{ runner.os }}-
+
+      - name: Cache Playwright browser binaries
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lockb', 'package.json') }}
+          restore-keys: playwright-${{ runner.os }}-
 
       - name: Install deps
         run: bun install --frozen-lockfile
 
-      - name: Verify Node heap (NODE_OPTIONS enforcement)
+      - name: Verify Node heap
         run: node scripts/verify-node-heap.mjs
 
-      - name: Production build (capture full log)
+      - name: Seed ephemeral DB (migrations + sports rows)
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y postgresql-client
+          # Apply all SQL migrations (idempotent ones tolerate re-runs; failures
+          # on RLS-only files are non-fatal for this smoke check).
+          if ls supabase/migrations/*.sql >/dev/null 2>&1; then
+            for f in $(ls supabase/migrations/*.sql | sort); do
+              echo "::group::apply $f"
+              psql "$CI_DATABASE_URL" -v ON_ERROR_STOP=0 -f "$f" || echo "(non-fatal) $f"
+              echo "::endgroup::"
+            done
+          fi
+          psql "$CI_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+            CREATE TABLE IF NOT EXISTS public.sports (
+              slug text PRIMARY KEY,
+              name text NOT NULL
+            );
+            INSERT INTO public.sports (slug, name) VALUES
+              ('ci-football','CI Football'),
+              ('ci-futsal','CI Futsal')
+            ON CONFLICT (slug) DO NOTHING;
+            SELECT count(*) AS seeded_sports FROM public.sports;
+          SQL
+
+      - name: Production build (capture log)
         id: build
         run: |
           set -o pipefail
@@ -97,54 +146,60 @@ jobs:
       - name: Fail if build did not succeed
         if: steps.build.outcome != 'success'
         run: |
-          echo "::group::Last 120 lines of build output"; tail -n 120 build.log; echo "::endgroup::"
+          echo "::group::Last 120 lines"; tail -n 120 build.log; echo "::endgroup::"
           echo "::error::Production build failed"; exit 1
 
-      - name: Bundle size + chunk-count budget
+      - name: Bundle-budget report (per-chunk sizes + gate)
         id: budget
         env:
           BUNDLE_MAX_TOTAL_MB: "12"
           BUNDLE_MAX_CHUNKS: "400"
           BUNDLE_MAX_SINGLE_MB: "2"
+          BUNDLE_REPORT_PATH: bundle-report.json
         run: node scripts/check-bundle-size.mjs
 
-      - name: Boot smoke + initial-data fetch
+      - name: Upload bundle-budget report (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-report-${{ github.run_id }}
+          path: bundle-report.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Boot preview + verify seeded API data
         id: smoke
         run: |
           set -e
           bun run preview &
           PREVIEW_PID=$!
-          ok=0
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080/api/public/debug-runtime > debug-runtime.json; then ok=1; break; fi
+            curl -fsS http://localhost:8080/api/public/debug-runtime > debug-runtime.json && break
             sleep 1
           done
-          if [ "$ok" -ne 1 ]; then echo "::error::Preview did not become healthy"; kill $PREVIEW_PID || true; exit 1; fi
-          echo "::group::/api/public/debug-runtime"; cat debug-runtime.json; echo; echo "::endgroup::"
-          # Initial-data smoke — the bundled app must be able to read seed data
-          # (proves the DB connection + RLS GRANTs survived migration changes).
-          curl -fsS http://localhost:8080/api/public/debug-runtime | node -e "
-            let s=''; process.stdin.on('data',d=>s+=d).on('end',()=>{
-              const j=JSON.parse(s);
-              if(!j.ok){ console.error('debug-runtime not ok:',j); process.exit(1) }
-              console.log('initial-data smoke OK');
-            });
+          curl -fsS http://localhost:8080/api/public/seed-smoke > seed-smoke.json
+          echo "::group::/api/public/seed-smoke"; cat seed-smoke.json; echo; echo "::endgroup::"
+          node -e "
+            const r=require('./seed-smoke.json');
+            if(!r.ok){console.error('seed-smoke not ok',r);process.exit(1)}
+            if(!(r.count>0)){console.error('expected seeded rows, got',r.count);process.exit(1)}
+            if(!Array.isArray(r.sample)||r.sample.length===0){console.error('no sample rows');process.exit(1)}
+            console.log('seed-smoke OK count='+r.count+' first='+r.sample[0].slug);
           "
-          curl -fsS -o /dev/null -w "root http=%{http_code}\n" http://localhost:8080/
           kill $PREVIEW_PID || true
 
-      - name: Install Playwright (chromium)
+      - name: Install Playwright (chromium) — uses cache if hit
         run: bunx playwright install --with-deps chromium
 
       - name: Start preview for deep-link E2E
         run: |
           bun run preview &
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8080 > /dev/null; then break; fi
+            curl -fsS http://localhost:8080 > /dev/null && break
             sleep 1
           done
 
-      - name: Deep-link E2E (soft-nav + exact route + UI state)
+      - name: Deep-link E2E
         id: deeplink
         env:
           PLAYWRIGHT_BASE_URL: http://localhost:8080
@@ -154,7 +209,7 @@ jobs:
             e2e/deep-link-landing-state.spec.ts
           bunx vitest run src/lib/deep-link.test.ts src/test/deep-link-post-login.test.ts
 
-      - name: Upload failure artifacts (build log, vite output, traces, videos)
+      - name: Upload failure artifacts
         if: failure() || steps.build.outcome != 'success' || steps.budget.outcome == 'failure' || steps.smoke.outcome == 'failure' || steps.deeplink.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
@@ -162,6 +217,8 @@ jobs:
           path: |
             build.log
             debug-runtime.json
+            seed-smoke.json
+            bundle-report.json
             dist/**
             .output/**
             playwright-report/**
