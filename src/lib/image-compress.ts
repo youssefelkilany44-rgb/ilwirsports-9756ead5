@@ -57,23 +57,33 @@ export type CompressOptions = {
   maxHeight?: number;
   quality?: number; // 0..1
   mimeType?: "image/webp" | "image/jpeg" | "image/png";
+  /** Hard cap on the input file size in bytes. Default: 10MB. */
+  maxBytes?: number;
 };
 
 export async function compressImage(
   file: File,
   opts: CompressOptions = {},
 ): Promise<File> {
-  // Don't touch vector or tiny files.
-  if (file.type === "image/svg+xml") return file;
-  if (!file.type.startsWith("image/")) return file;
-  if (file.size < 80 * 1024) return file; // <80kb already fine
-
   const {
     maxWidth = 1600,
     maxHeight = 1600,
     quality = 0.82,
     mimeType = "image/webp",
+    maxBytes = DEFAULT_MAX_IMAGE_BYTES,
   } = opts;
+
+  // 1. Size gate BEFORE any allocation — prevents browser OOM.
+  if (file.size > maxBytes) {
+    const err = new ImageTooLargeError(file.size, maxBytes);
+    notifyError(err.message, file, err);
+    return Promise.reject(err);
+  }
+
+  // Don't touch vector or tiny files.
+  if (file.type === "image/svg+xml") return file;
+  if (!file.type.startsWith("image/")) return file;
+  if (file.size < 80 * 1024) return file; // <80kb already fine
 
   try {
     const bitmap = await loadBitmap(file);
@@ -104,28 +114,15 @@ export async function compressImage(
     const base = file.name.replace(/\.[^.]+$/, "");
     return new File([blob], `${base}.${ext}`, { type: mimeType, lastModified: Date.now() });
   } catch (err) {
-    // P0 (audit 7.2): canvas allocation can OOM on huge images (especially
-    // iOS Safari). Surface a user-visible toast + report and RETHROW so the
-    // caller's failed-state UI (e.g. media-upload error bubble) still fires
-    // instead of silently uploading an oversized original.
-    if (typeof window !== "undefined") {
-      void import("sonner")
-        .then(({ toast }) =>
-          toast.error("Image too large or couldn't be processed"),
-        )
-        .catch(() => {});
-      void import("@/lib/error-reporter")
-        .then(({ reportClientError }) =>
-          reportClientError({
-            source: "image-compress",
-            message: err instanceof Error ? err.message : String(err),
-            stack: err instanceof Error ? err.stack ?? null : null,
-            context: { fileName: file.name, fileSize: file.size, fileType: file.type },
-          }),
-        )
-        .catch(() => {});
-    }
-    throw err instanceof Error ? err : new Error(String(err));
+    // Canvas/bitmap allocation can OOM on huge images (especially iOS Safari).
+    // Surface toast + report, then reject with a typed error so the caller can
+    // offer a "upload original without compression" fallback UI.
+    notifyError(
+      "Image is too large. Max size: 10MB. Please choose a smaller image.",
+      file,
+      err,
+    );
+    return Promise.reject(new ImageCompressionFailedError(file, err));
   }
 }
 
