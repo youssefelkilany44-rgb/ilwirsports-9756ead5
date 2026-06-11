@@ -1384,6 +1384,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
         body: sess.title ?? "Tap to review the request.",
         url: `/sessions/${data.session_id}/requests`,
         source: "sessions.requestSessionAccess",
+        event: "session_join_request_received",
         dedupeKey: `session_access_request:${data.session_id}:${userId}`,
       });
     } catch (e) {
