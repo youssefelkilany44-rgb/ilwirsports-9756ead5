@@ -1,8 +1,14 @@
 import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
+import {
+  getAdminNavPrefs,
+  setPinnedAdminTabs,
+  setDiagnosticsCollapsed,
+} from "@/lib/admin-nav-prefs.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { traceRedirect } from "@/lib/redirect-trace";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
