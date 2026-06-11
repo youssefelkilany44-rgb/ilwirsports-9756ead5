@@ -275,6 +275,27 @@ function MonitoringPage() {
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
+          <button
+            type="button"
+            disabled={sendingTest}
+            onClick={async () => {
+              setSendingTest(true);
+              setTestResult(null);
+              try {
+                const r = await sendTestFn({ data: {} });
+                setTestResult(r as never);
+                if (r.ok) toast.success("Test dispatched — check your devices");
+                else toast.error(`Test failed: ${r.error ?? "see steps below"}`);
+              } catch (e) {
+                toast.error((e as Error).message);
+              } finally {
+                setSendingTest(false);
+              }
+            }}
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-50"
+          >
+            {sendingTest ? "Sending…" : "Send me a test through the full pipeline"}
+          </button>
           <Link
             to={"/admin/notifications/campaigns" as never}
             className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
@@ -283,6 +304,43 @@ function MonitoringPage() {
           </Link>
         </div>
       </header>
+
+      {testResult && (
+        <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4 text-xs text-emerald-100/80">
+          <div className="mb-2 font-semibold text-emerald-50">
+            Pipeline test —{" "}
+            <span className={testResult.ok ? "text-emerald-300" : "text-rose-300"}>
+              {testResult.ok ? "OK" : "FAILED"}
+            </span>
+          </div>
+          {testResult.config && (
+            <div className="mb-3 grid grid-cols-2 gap-1 sm:grid-cols-4">
+              {Object.entries(testResult.config).map(([k, v]) => (
+                <div key={k} className="flex items-center gap-1.5">
+                  <span className={v ? "text-emerald-300" : "text-rose-300"}>{v ? "●" : "○"}</span>
+                  <span className="text-emerald-200/70">{k}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {testResult.result && (
+            <>
+              <div className="mb-2 text-emerald-200/70">
+                attempted {testResult.result.attempted} · history {testResult.result.history} ·
+                tokens {testResult.result.tokens} · pushed {testResult.result.pushed} · skipped{" "}
+                {testResult.result.skipped} · failed {testResult.result.failed}
+              </div>
+              <ol className="space-y-1 font-mono">
+                {testResult.result.steps.map((s, i) => (
+                  <li key={i} className={s.ok ? "text-emerald-200/80" : "text-rose-300"}>
+                    {s.ok ? "✓" : "✗"} {s.step} {s.detail ? `— ${s.detail}` : ""}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </section>
+      )}
 
       {/* Filters */}
       <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
