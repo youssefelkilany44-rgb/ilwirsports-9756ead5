@@ -1,10 +1,33 @@
 type ImportLoader<T> = () => Promise<T>;
 
 const RELOAD_KEY = "ilwir:dynamic-import-reload";
-// Sticky marker: if a reload has already happened for the same source/path
-// and we still hit a stale-chunk failure, stop looping and show a manual
-// "Please refresh" screen instead.
-const RELOAD_DONE_KEY = "ilwir:dynamic-import-reload-done";
+// Counter (per session) of how many consecutive auto-reloads we've performed
+// while still failing to load chunks. Once it exceeds MAX_RELOADS we stop
+// the loop and surface a manual "Please refresh" screen instead.
+const RELOAD_COUNT_KEY = "ilwir:dynamic-import-reload-count";
+const MAX_RELOADS = 2;
+
+function readReloadCount(): number {
+  try {
+    const v = Number(sessionStorage.getItem(RELOAD_COUNT_KEY) ?? "0");
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeReloadCount(n: number) {
+  try {
+    sessionStorage.setItem(RELOAD_COUNT_KEY, String(n));
+  } catch {}
+}
+
+function clearReloadState() {
+  try {
+    sessionStorage.removeItem(RELOAD_KEY);
+    sessionStorage.removeItem(RELOAD_COUNT_KEY);
+  } catch {}
+}
 
 export function isDynamicImportFailure(error: unknown): boolean {
   const message =
@@ -43,24 +66,24 @@ function showManualRefreshScreen() {
     </div>`;
   document.body.appendChild(root);
   root.querySelector("#ilwir-manual-refresh-btn")?.addEventListener("click", () => {
-    try {
-      sessionStorage.removeItem(RELOAD_KEY);
-      sessionStorage.removeItem(RELOAD_DONE_KEY);
-    } catch {}
+    clearReloadState();
     window.location.reload();
   });
 }
 
-function reportChunkLoadError(error: unknown, source: string) {
+function reportChunkLoadError(error: unknown, source: string, reloadCount: number) {
   void import("@/lib/error-reporter")
     .then(({ reportClientError }) =>
       reportClientError({
         source: "chunk-load",
-        message: error instanceof Error ? error.message : String(error),
+        message: `ChunkLoadError on route ${
+          typeof window !== "undefined" ? window.location.pathname : "unknown"
+        }: ${error instanceof Error ? error.message : String(error)}`,
         stack: error instanceof Error ? error.stack ?? null : null,
         route: typeof window !== "undefined" ? window.location.pathname : null,
         context: {
           recoverySource: source,
+          reloadCount,
           url: typeof window !== "undefined" ? window.location.href : null,
         },
       }),
@@ -72,37 +95,45 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
   if (!isDynamicImportFailure(error) || typeof window === "undefined") return false;
 
   const marker = `${source}:${window.location.pathname}`;
+  const currentCount = readReloadCount();
 
-  // If we already reloaded once for this marker and it failed again, surface
-  // a manual refresh screen instead of looping forever.
-  try {
-    if (sessionStorage.getItem(RELOAD_DONE_KEY) === marker) {
-      reportChunkLoadError(error, `${source}:post-reload`);
-      showManualRefreshScreen();
-      return true;
-    }
-    if (sessionStorage.getItem(RELOAD_KEY) === marker) {
-      // Already scheduled a reload in this runtime — don't double-fire.
-      return false;
-    }
-    sessionStorage.setItem(RELOAD_KEY, marker);
-    sessionStorage.setItem(RELOAD_DONE_KEY, marker);
-  } catch {
-    // If storage is blocked, still try the recovery once for this runtime.
+  // 1. Report BEFORE any reload so the server keeps a breadcrumb even if the
+  //    next page load never succeeds.
+  reportChunkLoadError(error, source, currentCount);
+
+  // 2. If we've already auto-reloaded MAX_RELOADS times in a row, stop the
+  //    loop and ask the user to refresh manually.
+  if (currentCount >= MAX_RELOADS) {
+    showManualRefreshScreen();
+    return true;
   }
 
-  // 1. Report BEFORE the reload so we keep a server-side breadcrumb even if
-  //    the page never comes back up.
-  reportChunkLoadError(error, source);
+  // 3. Prevent double-firing within the same runtime for the same marker.
+  try {
+    if (sessionStorage.getItem(RELOAD_KEY) === marker) return false;
+    sessionStorage.setItem(RELOAD_KEY, marker);
+  } catch {}
 
-  // 2. Brief toast 500ms before reload so the user understands the flash.
+  // 4. Increment the counter so the next failure knows this is attempt N+1.
+  writeReloadCount(currentCount + 1);
+
+  // 5. Show a brief toast 500ms before reload so the user understands the flash.
   void import("sonner")
     .then(({ toast }) =>
-      toast("Updating to the latest version…", { duration: 1500 }),
+      toast("New version available — tap to refresh", {
+        duration: 1500,
+        action: {
+          label: "Refresh",
+          onClick: () => window.location.reload(),
+        },
+      }),
     )
     .catch(() => {});
 
-  console.info("[dynamic-import] stale preview module detected; reloading once", { source });
+  console.info("[dynamic-import] stale chunk detected; reloading", {
+    source,
+    attempt: currentCount + 1,
+  });
   window.setTimeout(() => window.location.reload(), 500);
   return true;
 }
@@ -110,12 +141,9 @@ export function recoverFromDynamicImportFailure(error: unknown, source = "unknow
 export async function safeClientImport<T>(loader: ImportLoader<T>, source: string): Promise<T | null> {
   try {
     const mod = await loader();
-    if (typeof window !== "undefined") {
-      try {
-        sessionStorage.removeItem(RELOAD_KEY);
-        sessionStorage.removeItem(RELOAD_DONE_KEY);
-      } catch {}
-    }
+    // Successful import → clear the reload counter so a future stale-chunk
+    // event starts fresh from attempt 1.
+    if (typeof window !== "undefined") clearReloadState();
     return mod;
   } catch (error) {
     if (recoverFromDynamicImportFailure(error, source)) return null;
