@@ -1,58 +1,164 @@
+
 ## Scope
 
-Four related tasks. They touch DB schema, server fns, one new route, and the article generator. I'll batch them in dependency order.
+Audit (`psql` against `pg_class` + `pg_policies`) returned **23** tables — not 81 — with `relrowsecurity = true` and zero policies. All other RLS-enabled public tables already have policies and are out of scope. One migration file, no table drops, no `DISABLE RLS`, no `USING (true)` on sensitive tables.
 
----
+Helper functions available (verified): `public.has_role(uuid, app_role)`, `public.is_session_participant(uuid, uuid)`, `public.is_session_host(uuid, uuid)`.
 
-### 1. Real `country_code` on `sessions` and `clubs` (DB migration + backfill)
+## Classification (23 tables)
 
-- Add `country_code text` (2-letter ISO, lowercase) to `public.sessions` and `public.clubs`.
-- Add partial indexes: `(is_public, country_code, sport_id)` on clubs; `(visibility, country_code, sport_id)` on sessions.
-- Backfill from real indexed data only — derive from existing `city` text using `COUNTRIES.primaryCities` mapping in `src/lib/seo-taxonomy.ts` (no tags, no guessing). Cities not in the taxonomy stay NULL.
-- Backfill runs as a one-shot SQL `UPDATE … FROM (VALUES …)` generated from the taxonomy map.
+**A. Admin-only (full access via `has_role(auth.uid(),'admin')`, no client read/write):**
+admin_invites, attendance_audit_log, discount_codes, feature_flag_history, notification_campaigns, payment_audit_logs, payment_message_reports*, payment_refund_events, scan_audit_log, session_change_log, session_email_dispatches, session_qr_scan_attempts, store_audit_log, store_versions, user_suspensions, verification_events
 
-### 2. `/discover` page rails
+*`payment_message_reports` also gets owner SELECT for `reporter_id`.
 
-- Replace the current `/discover` redirect with a real page that calls the existing `getDiscoveryRails` server fn (no context = global rails).
-- Render: Trending Sports, Popular Countries, Popular Cities, Latest Sessions, Trending Clubs, Latest Articles, Recently Published, Related Sports (hidden when no current sport), Around The World.
-- Reuse `src/components/seo/DiscoveryRails.tsx` — no new rail component. Keep `/sessions/map` reachable via a top CTA so we don't break the prior redirect target.
+**B. Owner SELECT + admin ALL (writes via server functions / service_role):**
+- `payments` — owner = `user_id`
+- `invite_short_codes` — owner = `created_by`
+- `share_referral_joins` — owner = `sharer_user_id` OR `joined_user_id`
+- `session_qr_nonces` — owner = `user_id` (SELECT own only; issuance via service_role)
 
-### 3. Weighted popularity (70% activity, 30% recency)
+**C. Public catalog (published rows) + admin ALL:**
+- `store_collections` — anon/auth SELECT where `status='published'`
+- `store_homepage_sections` — anon/auth SELECT where `status='published'`
 
-- Add `scoreWeighted(activity, lastActivityAt)` helper in `src/lib/discovery-rails.functions.ts`:
-  - `activityNorm = activity / maxActivity` (per rail).
-  - `recencyNorm = clamp(1 - daysSince(lastActivityAt)/30, 0, 1)`.
-  - `score = 0.7 * activityNorm + 0.3 * recencyNorm`.
-- Apply to `trendingClubs` (member_count + most-recent session at that club's city), `popularCities` and `popularCountries` (article+session+club counts + max published_at/start_at), `trendingSports` (article count + latest published_at).
-- Unit test in `src/test/discovery-weighted.test.ts` with a fixed fixture asserting expected ordering and exact scores at 3 decimals.
+**D. Service-role only (no policies — default-deny for anon/authenticated by design):**
+- `app_secrets` — intentionally zero policies. Access only via service_role / SECURITY DEFINER functions. No GRANT to anon/authenticated. The audit will continue to list it; that is correct and we document it in the migration comment.
 
-### 4. Strict pre-generation validator for articles
+## Guardrails honored
+- No `DISABLE ROW LEVEL SECURITY`.
+- No `USING (true)` on any payments / orders / messages / support / roles / private table.
+- No `DROP TABLE` or `CREATE TABLE` — policies only.
+- Admin role gate uses existing `public.has_role(auth.uid(),'admin')`.
+- Owner writes only on `payments` / financial tables go through existing server functions (no client INSERT policy added).
 
-- New `src/lib/article-validator.ts` exporting `validateGroundedDraft(draft, ctx)` returning `{ ok, errors[] }`.
-- Hard-blocks a draft unless ALL pass:
-  - `ctx.realSessions.length >= 1` AND `ctx.realClubs.length >= 1` AND `ctx.city` truthy AND `ctx.sport` in taxonomy.
-  - Body references at least one real club name and one real session title (case-insensitive substring).
-  - At least 3 internal links to `/club/…`, `/session/…`, `/sports/…`, `/country/…`, or `/blog/…` paths that resolve to provided entities.
-  - FAQ section: ≥ 3 Q/A pairs.
-  - Author attribution: `draft.author_id` non-null OR `draft.author_name` non-empty.
-  - JSON-LD: `draft.jsonld` is valid JSON, has `@context`, `@type` in {Article, NewsArticle, SportsEvent}, `headline`, `author`, `datePublished`, and `mainEntityOfPage`.
-  - Generic-content guard: reject if body contains banned phrases ("as an AI", "in conclusion,", "the world of sports", "lorem ipsum") OR if body has < 400 words OR if > 30% of sentences match a generic-template regex set.
-- Wire it into `src/lib/admin-article-batch.functions.ts` immediately before the existing draft insert — on failure, skip the hub, log the reason into the existing batch report payload, never write a draft.
+## Full SQL (single migration)
 
----
+```sql
+-- Baseline RLS policies for 23 RLS-enabled tables with zero policies.
+-- NOTE: app_secrets intentionally has no policies; access is service_role only.
 
-### Technical details
+-- =========================================================
+-- A. Admin-only tables (full access for admins, nothing for clients)
+-- =========================================================
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'admin_invites','attendance_audit_log','discount_codes','feature_flag_history',
+    'notification_campaigns','payment_audit_logs','payment_refund_events',
+    'scan_audit_log','session_change_log','session_email_dispatches',
+    'session_qr_scan_attempts','store_audit_log','store_versions',
+    'user_suspensions','verification_events'
+  ]
+  LOOP
+    EXECUTE format($f$
+      CREATE POLICY "admin_all" ON public.%I
+      FOR ALL TO authenticated
+      USING (public.has_role(auth.uid(),'admin'::app_role))
+      WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+    $f$, t);
+  END LOOP;
+END $$;
 
-- Migration file: `docs/db-dump/supabase/migrations/<ts>_country_code_columns.sql` (via supabase migration tool).
-- City→country map source: `COUNTRIES` in `src/lib/seo-taxonomy.ts` (single source of truth).
-- Discovery page: `src/routes/discover.tsx` rewritten — public route, `loader` calls `getDiscoveryRails({ data: {} })`, `head()` sets title/desc/canonical, body renders `<DiscoveryRails rails={rails} heading="DISCOVER ILWIR" />` + link to `/sessions/map`.
-- Weighted score: pure function; rails re-sort after fetching, no DB change needed.
-- Validator: pure TS, no network; the batch fn already has `realSessions` + `realClubs` in scope from the eligibility query — pass through.
-- No edits to `client.ts`, `client.server.ts`, `auth-*.ts`, `types.ts`.
+-- payment_message_reports: admin all + reporter SELECT own
+CREATE POLICY "admin_all" ON public.payment_message_reports
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+CREATE POLICY "reporter_select_own" ON public.payment_message_reports
+  FOR SELECT TO authenticated
+  USING (reporter_id = auth.uid());
 
-### Out of scope (explicit)
+-- =========================================================
+-- B. Owner SELECT + admin ALL
+-- =========================================================
 
-- No Home-tab rail changes.
-- No taxonomy edits beyond reading `COUNTRIES`.
-- No new admin UI; the validator surfaces failures through the existing batch report.
-- No changes to the eligibility gate (`sessions ≥ 1 AND clubs ≥ 1` stays).
+-- payments: owner SELECT only; INSERT/UPDATE via server functions (service_role)
+CREATE POLICY "owner_select" ON public.payments
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+CREATE POLICY "admin_all" ON public.payments
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+-- invite_short_codes
+CREATE POLICY "owner_select" ON public.invite_short_codes
+  FOR SELECT TO authenticated
+  USING (created_by = auth.uid());
+CREATE POLICY "admin_all" ON public.invite_short_codes
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+-- share_referral_joins
+CREATE POLICY "participant_select" ON public.share_referral_joins
+  FOR SELECT TO authenticated
+  USING (sharer_user_id = auth.uid() OR joined_user_id = auth.uid());
+CREATE POLICY "admin_all" ON public.share_referral_joins
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+-- session_qr_nonces: owner SELECT only; nonce issuance via service_role
+CREATE POLICY "owner_select" ON public.session_qr_nonces
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+CREATE POLICY "admin_all" ON public.session_qr_nonces
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+-- =========================================================
+-- C. Public catalog (published rows readable by anon + authenticated)
+-- =========================================================
+CREATE POLICY "public_read_published" ON public.store_collections
+  FOR SELECT TO anon, authenticated
+  USING (status = 'published');
+CREATE POLICY "admin_all" ON public.store_collections
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+CREATE POLICY "public_read_published" ON public.store_homepage_sections
+  FOR SELECT TO anon, authenticated
+  USING (status = 'published');
+CREATE POLICY "admin_all" ON public.store_homepage_sections
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(),'admin'::app_role))
+  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
+
+-- =========================================================
+-- D. app_secrets: intentionally no policies (service_role only).
+-- Default-deny for anon/authenticated is the desired posture.
+-- =========================================================
+COMMENT ON TABLE public.app_secrets IS
+  'Service-role access only. RLS enabled with zero policies by design; no client role may read or write.';
+```
+
+## Step 0d — GitHub secrets for `db-access-guard.yml`
+
+The workflow already exists; it just needs repo secrets. Required (Repo → Settings → Secrets and variables → Actions):
+
+- `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` — Lovable Cloud DB connection (read-only pooler user recommended)
+- `DATABASE_URL` — `postgresql://USER:PASSWORD@HOST:PORT/DBNAME?sslmode=require`
+- Optional notification: `SLACK_DB_ACCESS_GUARD_WEBHOOK`, `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` / `DB_ACCESS_GUARD_NOTIFY_TO`
+
+**Lovable Cloud constraint:** the service-role key and DB password are not retrievable from this sandbox. You must paste these yourself in GitHub. Once set, the workflow runs on every PR touching `supabase/migrations/**` and blocks regressions.
+
+## Post-migration verification (I will run and paste full output)
+
+```
+node scripts/audit-db-rls-grants.mjs --out=db-audit-results
+npm run audit:db-access      || node scripts/audit-db-rls-grants.mjs
+npm run verify:data-access   || node scripts/verify-db-role-access.mjs
+```
+
+Expected: zero-policy table count drops from 23 → 1 (`app_secrets`, explicitly documented).
+
+## Risks & rollback
+- Risk: an admin UI that previously read a no-policy table via a service-role server fn keeps working; a client component that bypassed policies will now correctly be denied — flag any 401/403 after deploy and route the read through a server fn.
+- Rollback: single migration → drop the created policies in a follow-up migration (table-by-table `DROP POLICY ... ON ...`). No schema change, fully reversible.
+
+**Awaiting your approval before I apply the migration.**
