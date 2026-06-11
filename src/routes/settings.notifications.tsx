@@ -27,6 +27,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
+import { requestPushPermission, getDeviceToken, getCurrentPermission, isPushSupported, unregisterDevice } from "@/lib/fcm";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
