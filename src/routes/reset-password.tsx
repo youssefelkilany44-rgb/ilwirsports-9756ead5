@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, ShieldAlert, RefreshCw, Clock, MailCheck, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { resetSchema } from "@/lib/validators/auth";
 import {
@@ -96,11 +97,11 @@ function ResetPage() {
         }
       }
 
-      const { data } = await supabase.auth.getSession();
+      const session = await currentSession();
       if (cancelled) return;
-      if (data.session) {
+      if (session) {
         setStatus("ready");
-        checkVerification(data.session);
+        checkVerification(session);
       }
     })();
 

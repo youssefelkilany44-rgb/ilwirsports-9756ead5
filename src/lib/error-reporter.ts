@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { getLastServerFnBreadcrumb } from "@/lib/server-fn-client-breadcrumb";
 
 export type ReportPayload = {
@@ -51,9 +52,9 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
     if (last && now - last < DEDUPE_MS) return;
     recent.set(dedupeKey, now);
 
-    const { data: sess } = await supabase.auth.getSession();
-    const sessionId = sess.session?.access_token
-      ? sess.session.access_token.slice(-12)
+    const sess = await currentSession();
+    const sessionId = sess?.access_token
+      ? sess.access_token.slice(-12)
       : null;
 
     const breadcrumb = getLastServerFnBreadcrumb();

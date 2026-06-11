@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import {
   choosePayAtVenue,
   getMyPayment,
@@ -247,11 +248,11 @@ function ReceiptUploadSheet({
     }
     setBusy(true);
     try {
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error("Not signed in");
+      const uid = await currentUserId();
+      if (!uid) throw new Error("Not signed in");
       const hash = await sha256OfFile(file);
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
-      const path = `${sessionId}/${u.user.id}/${Date.now()}.${ext}`;
+      const path = `${sessionId}/${uid}/${Date.now()}.${ext}`;
       const { error } = await supabase.storage
         .from("manual-payments")
         .upload(path, file, { upsert: true, contentType: file.type });

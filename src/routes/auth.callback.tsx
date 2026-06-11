@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { FullPageLoader } from "@/components/ui/loading";
 import { safeRedirectOr } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
@@ -29,13 +30,13 @@ function CallbackPage() {
           }
         }
       }
-      const { data } = await supabase.auth.getSession();
+      const session = await currentSession();
       if (cancelled) return;
-      if (!data.session) return navigate({ to: "/login" });
+      if (!session) return navigate({ to: "/login" });
       const { data: profile } = await supabase
         .from("profiles")
         .select("onboarded")
-        .eq("id", data.session.user.id)
+        .eq("id", session.user.id)
         .maybeSingle();
       const dest = resolveNextStep({
         redirect: next,

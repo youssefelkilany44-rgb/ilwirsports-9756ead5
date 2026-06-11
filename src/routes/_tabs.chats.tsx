@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useState } from "react";
 import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, Sparkles, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -63,8 +64,7 @@ function ChatsPage() {
     let ch: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      uid = data.user?.id ?? null;
+      uid = await currentUserId();
       if (!uid || cancelled) return;
       const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
       ch = supabase

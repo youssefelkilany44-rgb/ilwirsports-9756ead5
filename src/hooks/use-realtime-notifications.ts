@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 type NotificationRow = {
   id: string;
@@ -28,8 +29,7 @@ export function useRealtimeNotifications() {
     let cancelled = false;
 
     const subscribe = async () => {
-      const { data } = await supabase.auth.getUser();
-      const uid = data.user?.id ?? null;
+      const uid = await currentUserId();
       if (!uid || cancelled) return;
       if (userIdRef.current === uid && channel) return;
       userIdRef.current = uid;

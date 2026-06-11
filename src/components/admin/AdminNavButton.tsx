@@ -14,6 +14,7 @@ import { useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 
 type NavBlock = { at: number; from: string; to: string; reason: string } | null;
 let _lastBlock: NavBlock = null;
@@ -110,9 +111,8 @@ export function AdminNavButton({
       errorMessage: null,
     });
     try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) throw error;
-      if (!data.session) {
+      const session = await currentSession();
+      if (!session) {
         setLastBlock({
           at: Date.now(),
           from,

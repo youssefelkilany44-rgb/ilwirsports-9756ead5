@@ -24,6 +24,7 @@ import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { useScrollFps } from "@/lib/perf";
@@ -401,8 +402,7 @@ function SessionsPage() {
     let cancelled = false;
     let channel: any = null;
     (async () => {
-      const { data } = await supabase.auth.getUser();
-      const uid = data.user?.id;
+      const uid = await currentUserId();
       if (!uid || cancelled) return;
       channel = supabase
         .channel(`sessions-mine-host-${uid}`)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { getStaffDiagnostics } from "@/lib/admin.functions";
 
 /**
@@ -17,8 +18,8 @@ export function useIsAdmin() {
 
     async function resolve() {
       try {
-        const { data } = await supabase.auth.getSession();
-        if (!data.session) {
+        const session = await currentSession();
+        if (!session) {
           if (!cancel) setIsAdmin(false);
           return;
         }

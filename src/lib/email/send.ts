@@ -3,6 +3,7 @@
  * Always passes the user's Supabase JWT so the route can authenticate.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 
 export interface SendTransactionalEmailParams {
   templateName: string;
@@ -12,7 +13,7 @@ export interface SendTransactionalEmailParams {
 }
 
 export async function sendTransactionalEmail(params: SendTransactionalEmailParams) {
-  const { data: { session } } = await supabase.auth.getSession();
+  const session = await currentSession();
   const res = await fetch("/lovable/email/transactional/send", {
     method: "POST",
     headers: {

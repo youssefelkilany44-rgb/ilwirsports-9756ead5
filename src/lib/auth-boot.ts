@@ -173,8 +173,10 @@ function startBoot(): Promise<void> {
         window.clearTimeout(timer);
         setState({ session: null, user: null });
         // P0 (audit 2.1): never let an auth-boot rejection silently lock the
-        // splash. Report so we get a signal, then force-ready the UI so the
-        // app falls through to the public/auth route instead of hanging.
+        // splash. Report so we get a signal, force-ready the UI, then
+        // navigate to /login so the user is never stranded on the splash
+        // when the initial session restore fails (offline, hung refresh,
+        // localStorage parse error, etc.).
         void import("@/lib/error-reporter")
           .then(({ reportClientError }) =>
             reportClientError({
@@ -185,6 +187,21 @@ function startBoot(): Promise<void> {
           )
           .catch(() => {});
         finish();
+        try {
+          const path = window.location.pathname;
+          // Don't bounce when already on a public/auth route — that would
+          // cause a flicker loop. /auth/callback handles its own recovery.
+          const isPublic =
+            path === "/login" ||
+            path === "/auth" ||
+            path.startsWith("/auth/") ||
+            path === "/reset-password";
+          if (!isPublic) {
+            window.location.assign("/login");
+          }
+        } catch {
+          /* ignore */
+        }
       });
 
     // Keep state in sync with subsequent auth changes.
