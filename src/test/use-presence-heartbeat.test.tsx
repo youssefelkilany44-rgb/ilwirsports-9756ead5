@@ -12,26 +12,27 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import React from "react";
 
-const reportMock = vi.fn();
-vi.mock("@/lib/error-reporter", () => ({ reportClientError: reportMock }));
-
-const toastFn = Object.assign(vi.fn(), {
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  dismiss: vi.fn(),
+const { reportMock, toastFn, beatMock, sessionRef } = vi.hoisted(() => {
+  const toastFn = Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  });
+  return {
+    reportMock: vi.fn(),
+    toastFn,
+    beatMock: vi.fn(),
+    sessionRef: { token: "tok-aaaaaaaaaaaa" },
+  };
 });
+
+vi.mock("@/lib/error-reporter", () => ({ reportClientError: reportMock }));
 vi.mock("sonner", () => ({ toast: toastFn }));
-
-const beatMock = vi.fn();
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => beatMock,
-}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: () => beatMock }));
 vi.mock("@/lib/social.functions", () => ({ heartbeatPresence: vi.fn() }));
-
-let sessionToken = "tok-aaaaaaaaaaaa";
 vi.mock("@/lib/current-user", () => ({
-  currentSession: async () => ({ access_token: sessionToken }),
+  currentSession: async () => ({ access_token: sessionRef.token }),
 }));
 
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
