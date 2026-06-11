@@ -594,7 +594,6 @@ function NotificationEventsDoc() {
         </table>
       </div>
     </section>
-    </div>
   );
 }
 
