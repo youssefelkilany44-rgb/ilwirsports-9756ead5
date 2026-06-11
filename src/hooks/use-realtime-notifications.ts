@@ -105,9 +105,7 @@ export function useRealtimeNotifications() {
                 channel = null;
               }
               userIdRef.current = null;
-              void subscribeFor(uid).finally(() => {
-                reconnectingRef.current = false;
-              });
+              void subscribeFor(uid);
             },
           },
         });
