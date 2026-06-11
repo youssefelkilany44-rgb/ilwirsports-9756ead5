@@ -1716,6 +1716,19 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
         _body: `Your payment was marked as ${data.status}.`,
         _link: "/orders",
       });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [payment.user_id as string],
+          category: "general",
+          title: `Payment ${data.status}`,
+          body: `Your payment was marked as ${data.status}.`,
+          url: "/orders",
+          source: "admin.updatePaymentStatus",
+        });
+      } catch (e) {
+        console.warn("[updatePaymentStatus] notify failed", (e as Error).message);
+      }
     }
     return { ok: true };
   });
