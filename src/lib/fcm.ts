@@ -123,6 +123,34 @@ export function __resetFcmRetryStateForTests() {
   registeringPromise = null;
 }
 
+/**
+ * Manual-retry entry used by the toast action. Respects the same toast
+ * cooldown + backoff schedule as auto-retries: if the user taps Retry
+ * within the cooldown window we schedule the next attempt via the backoff
+ * timer instead of firing getToken() immediately, so spamming the button
+ * cannot hammer FCM.
+ */
+function requestFcmRetry() {
+  cachedToken = null;
+  registeringPromise = null;
+  const now = Date.now();
+  const withinCooldown =
+    fcmLastToastAt > 0 && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS;
+  if (withinCooldown) {
+    if (fcmRetryTimer) return; // already scheduled
+    const attempt = Math.max(1, fcmRegistrationAttempts);
+    const delay = Math.min(FCM_BACKOFF_BASE_MS * 2 ** (attempt - 1), FCM_BACKOFF_CAP_MS);
+    fcmRetryTimer = setTimeout(() => {
+      fcmRetryTimer = null;
+      fcmFailureToastShown = false;
+      void getDeviceToken();
+    }, delay);
+    return;
+  }
+  fcmFailureToastShown = false;
+  void getDeviceToken();
+}
+
 function sanitizeFcmError(err: unknown) {
   const e = err as { name?: string; code?: string; message?: string; stack?: string } | null;
   const raw = e?.message ?? String(err ?? "");
@@ -200,12 +228,7 @@ function handleFcmRegistrationFailure(err: unknown) {
         id: "fcm-retry",
         action: {
           label: "Retry",
-          onClick: () => {
-            fcmFailureToastShown = false;
-            cachedToken = null;
-            registeringPromise = null;
-            void getDeviceToken();
-          },
+          onClick: () => requestFcmRetry(),
         },
       });
     })
