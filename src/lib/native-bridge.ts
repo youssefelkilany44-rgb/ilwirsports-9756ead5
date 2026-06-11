@@ -30,12 +30,59 @@ import type { Router } from "@tanstack/react-router";
 
 type ThemeMode = "day" | "night" | "system";
 
-function isNative(): boolean {
+/**
+ * Single source of truth for "are we running inside the Capacitor shell?".
+ * Returns false on the web, in SSR, and in the Lovable preview iframe — so
+ * callers can safely branch without ever touching `window.Capacitor`
+ * directly (which would throw under strict TS / SSR).
+ */
+export function safeIsCapacitor(): boolean {
   if (typeof window === "undefined") return false;
-  // Capacitor injects window.Capacitor at runtime in the native shell.
-  const cap = (window as any).Capacitor;
+  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
   return !!cap?.isNativePlatform?.();
 }
+
+function isNative(): boolean {
+  return safeIsCapacitor();
+}
+
+// Session-scoped flag: report misuse (e.g. a native-only API called on web)
+// exactly once per page load so we get a signal without spamming.
+let reportedNativeBridgeMisuse = false;
+function reportNativeMisuseOnce(message: string) {
+  if (reportedNativeBridgeMisuse) return;
+  reportedNativeBridgeMisuse = true;
+  void import("@/lib/error-reporter")
+    .then(({ reportClientError }) =>
+      reportClientError({
+        source: "native-bridge-misuse",
+        message,
+        route: typeof window !== "undefined" ? window.location.pathname : null,
+        context: { url: typeof window !== "undefined" ? window.location.href : null },
+      }),
+    )
+    .catch(() => {});
+}
+
+/**
+ * Web-safe haptic feedback. On native: uses @capacitor/haptics. On web:
+ * no-op (silent) and reports the misuse once per session so we know if a
+ * code path is calling a native-only API from the browser.
+ */
+export async function triggerHaptic(style: "light" | "medium" | "heavy" = "light"): Promise<void> {
+  if (!safeIsCapacitor()) {
+    reportNativeMisuseOnce(`triggerHaptic(${style}) called on web — degrading to no-op`);
+    return;
+  }
+  try {
+    const { Haptics, ImpactStyle } = await import("@capacitor/haptics");
+    const map = { light: ImpactStyle.Light, medium: ImpactStyle.Medium, heavy: ImpactStyle.Heavy };
+    await Haptics.impact({ style: map[style] });
+  } catch {
+    /* best-effort polish — never throw */
+  }
+}
+
 
 /**
  * Translate a deep link URL (universal link, app link, or custom scheme)
