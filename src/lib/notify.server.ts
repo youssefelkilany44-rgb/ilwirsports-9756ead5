@@ -171,6 +171,7 @@ export type NotifyResult = {
   history: number;
   tokens: number;
   pushed: number;
+  emailed: number;
   skipped: number;
   failed: number;
   steps: NotifyStep[];
