@@ -61,9 +61,10 @@ async function setup() {
   return mod;
 }
 
-function dispatch(payload: any) {
+async function dispatch(payload: any) {
   toastSpy.mockClear();
   onMessageHandler!(payload);
+  for (let i = 0; i < 8; i++) await Promise.resolve();
   return toastSpy.mock.calls[0]?.[0];
 }
 
