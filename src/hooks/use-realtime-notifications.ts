@@ -118,6 +118,7 @@ export function useRealtimeNotifications() {
       const wasOffline = offlineToastShownRef.current;
       const hadFailures = failureCountRef.current > 0;
       failureCountRef.current = 0;
+      reconnectingRef.current = false;
       if (wasOffline) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;
