@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
 import { listMonitoring, listRecentFailures, cancelCampaign, logMonitoringExport } from "@/lib/campaigns.functions";
+import { sendTestNotificationToSelf } from "@/lib/admin-notif-test.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/notifications/monitoring")({
@@ -115,6 +116,22 @@ function MonitoringPage() {
   const failsFn = useServerFn(listRecentFailures);
   const cancelFn = useServerFn(cancelCampaign);
   const logExportFn = useServerFn(logMonitoringExport);
+  const sendTestFn = useServerFn(sendTestNotificationToSelf);
+  const [testResult, setTestResult] = useState<{
+    ok: boolean;
+    error: string | null;
+    config: Record<string, boolean> | null;
+    result: {
+      attempted: number;
+      history: number;
+      tokens: number;
+      pushed: number;
+      skipped: number;
+      failed: number;
+      steps: { step: string; ok: boolean; detail?: string }[];
+    } | null;
+  } | null>(null);
+  const [sendingTest, setSendingTest] = useState(false);
 
   const { data, refetch } = useQuery({
     queryKey: ["mon-list"],

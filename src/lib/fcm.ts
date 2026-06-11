@@ -158,14 +158,16 @@ export async function getDeviceToken(): Promise<string | null> {
   return registeringPromise;
 }
 
+let persistFailureToasted = false;
 async function persistToken(token: string): Promise<void> {
+  let uid: string | undefined;
   try {
     const { data: sess } = await supabase.auth.getSession();
-    const uid = sess.session?.user?.id;
+    uid = sess.session?.user?.id;
     if (!uid) return;
     const platform = detectFcmPlatform();
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
-    await supabase
+    const { error } = await supabase
       .from("fcm_tokens")
       .upsert(
         {
@@ -177,8 +179,32 @@ async function persistToken(token: string): Promise<void> {
         } as never,
         { onConflict: "token" },
       );
+    if (error) throw error;
   } catch (err) {
+    const message = (err as Error)?.message ?? String(err);
     console.warn("[fcm] persist failed", err);
+    // Surface the failure once per session so push silently breaking is
+    // visible to the user instead of being swallowed.
+    if (!persistFailureToasted) {
+      persistFailureToasted = true;
+      void import("sonner").then(({ toast }) =>
+        toast.error("Push notifications setup failed", {
+          description: "We couldn't register this device. Tap to retry from Settings.",
+        }),
+      );
+    }
+    // Record to client_errors so /admin/errors picks it up.
+    try {
+      await supabase.from("client_errors").insert({
+        source: "fcm.persistToken",
+        message: message.slice(0, 500),
+        url: typeof window !== "undefined" ? window.location.href : null,
+        user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null,
+        user_id: uid ?? null,
+      } as never);
+    } catch {
+      /* last-resort: do not escalate */
+    }
   }
 }
 
