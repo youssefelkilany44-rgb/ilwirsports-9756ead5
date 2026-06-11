@@ -409,6 +409,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
         body: "Your DuitNow payment was verified. Your order is being prepared.",
         url: "/orders",
         source: "admin.approveManualPayment",
+        dedupeKey: `payment_status:${data.payment_id}:approved`,
       });
     } catch (e) {
       console.warn("[approveManualPayment] notify failed", (e as Error).message);
@@ -454,6 +455,7 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
         body: rejectBody,
         url: "/orders",
         source: "admin.rejectManualPayment",
+        dedupeKey: `payment_status:${data.payment_id}:rejected`,
       });
     } catch (e) {
       console.warn("[rejectManualPayment] notify failed", (e as Error).message);
@@ -1066,6 +1068,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
           body: `Your order status was updated to ${data.status}.`,
           url: "/orders",
           source: "admin.updateOrderStatus",
+          dedupeKey: `order_status:${data.id}:${data.status}`,
         });
       } catch (e) {
         console.warn("[updateOrderStatus] notify failed", (e as Error).message);
@@ -1725,6 +1728,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           body: `Your payment was marked as ${data.status}.`,
           url: "/orders",
           source: "admin.updatePaymentStatus",
+          dedupeKey: `payment_status:${data.id}:${data.status}`,
         });
       } catch (e) {
         console.warn("[updatePaymentStatus] notify failed", (e as Error).message);

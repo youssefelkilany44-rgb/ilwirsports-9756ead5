@@ -101,6 +101,7 @@ export const awardSessionMvp = createServerFn({ method: "POST" })
         body: (sess as any)?.title ?? "Your host recognised your performance.",
         url: `/sessions/${data.session_id}`,
         source: "mvp.awardSessionMvp",
+        dedupeKey: `mvp_award:${awardId}`,
       });
     } catch (e) {
       console.warn("[awardSessionMvp] notify failed", (e as Error).message);

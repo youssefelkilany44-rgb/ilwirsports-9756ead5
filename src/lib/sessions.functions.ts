@@ -216,6 +216,7 @@ export const cancelSession = createServerFn({ method: "POST" })
           body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
           url: `/sessions/${data.id}`,
           source: "sessions.cancelSession",
+          dedupeKey: `session_cancelled:${data.id}`,
         });
       }
     } catch (e) {
@@ -1382,6 +1383,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
         body: sess.title ?? "Tap to review the request.",
         url: `/sessions/${data.session_id}/requests`,
         source: "sessions.requestSessionAccess",
+        dedupeKey: `session_access_request:${data.session_id}:${userId}`,
       });
     } catch (e) {
       console.warn("[requestSessionAccess] notify failed", (e as Error).message);
@@ -1621,6 +1623,7 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
         body: sess.title ?? "",
         url: `/sessions/${data.session_id}`,
         source: "sessions.decideAllPending",
+        dedupeKey: `session_access_decision:${data.session_id}:bulk:${data.decision}`,
       });
     } catch (e) {
       console.warn("[decideAll] notify failed", (e as Error).message);
@@ -1692,6 +1695,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         body: sessTitle,
         url: `/sessions/${req.session_id}`,
         source: "sessions.decideAccessRequest",
+        dedupeKey: `session_access_decision:${data.request_id}:${data.decision}`,
       });
     } catch (e) {
       console.warn("[decideAccessRequest] notify failed", (e as Error).message);

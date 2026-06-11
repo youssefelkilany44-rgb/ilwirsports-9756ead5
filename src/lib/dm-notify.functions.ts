@@ -17,11 +17,12 @@ const ACTIVE_PRESENCE_WINDOW_MS = 60_000; // 60s
 
 export const notifyDmRecipient = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { thread_id: string; preview?: string | null }) =>
+  .inputValidator((d: { thread_id: string; preview?: string | null; message_id?: string | null }) =>
     z
       .object({
         thread_id: z.string().uuid(),
         preview: z.string().max(240).optional().nullable(),
+        message_id: z.string().uuid().optional().nullable(),
       })
       .parse(d),
   )
@@ -75,6 +76,9 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       body: (data.preview ?? "Sent you a message").slice(0, 200),
       url: `/dm/${userId}`,
       source: "dm.notifyDmRecipient",
+      dedupeKey: data.message_id
+        ? `dm:${data.thread_id}:${data.message_id}`
+        : null,
     });
     return { ok: result.ok, pushed: result.pushed, history: result.history } as const;
   });

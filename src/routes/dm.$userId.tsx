@@ -335,15 +335,17 @@ function DmPage() {
     setMessages(prev => [...prev, optimistic]);
     setText("");
     setReplyTo(null);
-    const { error: insErr } = await supabase.from("dm_messages")
-      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text", reply_to_id: replyId });
+    const { data: inserted, error: insErr } = await supabase.from("dm_messages")
+      .insert({ thread_id: threadId, sender_id: meId, body, kind: "text", reply_to_id: replyId })
+      .select("id")
+      .maybeSingle();
     setSending(false);
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
     } else {
       // Fire-and-forget push to recipient if they're not actively online.
-      notifyDmRecipient({ data: { thread_id: threadId, preview: body } }).catch(() => {});
+      notifyDmRecipient({ data: { thread_id: threadId, preview: body, message_id: (inserted as any)?.id ?? null } }).catch(() => {});
     }
   }
 
@@ -390,16 +392,16 @@ function DmPage() {
       toast.error(e instanceof Error ? e.message : "Upload failed");
       return;
     }
-    const { error: insErr } = await supabase.from("dm_messages").insert({
+    const { data: insertedMedia, error: insErr } = await supabase.from("dm_messages").insert({
       thread_id: threadId, sender_id: meId, kind, media_url: path,
       media_mime: file.type, media_duration_ms: extra.duration_ms ?? null,
       media_width: extra.width ?? null, media_height: extra.height ?? null,
-    });
+    }).select("id").maybeSingle();
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
     } else {
-      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message" } }).catch(() => {});
+      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message", message_id: (insertedMedia as any)?.id ?? null } }).catch(() => {});
     }
   }
 

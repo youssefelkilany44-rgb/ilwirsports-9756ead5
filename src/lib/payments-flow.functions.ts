@@ -859,6 +859,7 @@ export const decidePayment = createServerFn({ method: "POST" })
         body: aiBody?.slice(0, 240) ?? `Your session payment was ${data.decision}.`,
         url: `/sessions/${pay.session_id}`,
         source: "payments.decideParticipantPayment",
+        dedupeKey: `participant_payment:${data.payment_id}:${data.decision}`,
       });
     } catch (e) {
       console.warn("[decideParticipantPayment] notify failed", (e as Error).message);
