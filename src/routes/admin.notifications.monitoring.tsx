@@ -597,9 +597,8 @@ function NotificationEventsDoc() {
           </thead>
           <tbody className="divide-y divide-emerald-500/10 text-emerald-100/85">
             {filtered.map((r) => (
-              <>
+              <Fragment key={r.event}>
                 <tr
-                  key={r.event}
                   className="cursor-pointer hover:bg-emerald-500/5"
                   onClick={() => setExpanded((cur) => (cur === r.event ? null : r.event))}
                 >
