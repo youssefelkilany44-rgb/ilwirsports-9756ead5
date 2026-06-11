@@ -26,7 +26,7 @@ export type SwErrorRow = {
   stack: string | null;
   route: string | null;
   user_agent: string | null;
-  context: Record<string, unknown> | null;
+  context: Record<string, unknown | null> | null;
 };
 
 export const listSwErrors = createServerFn({ method: "POST" })
