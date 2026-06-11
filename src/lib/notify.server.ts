@@ -21,6 +21,8 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendFcmMessage } from "@/lib/fcm.server";
+import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+import { getEventByName } from "@/lib/notification-events";
 
 export type NotificationCategory =
   | "system"
