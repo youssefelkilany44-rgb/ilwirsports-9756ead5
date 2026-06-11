@@ -1,6 +1,57 @@
 // Client-side image resize/compression. Keeps SVGs untouched.
 // Returns a new File (or the original if compression is unnecessary / unsupported).
 
+export const DEFAULT_MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10MB
+
+export class ImageTooLargeError extends Error {
+  readonly fileSize: number;
+  readonly maxBytes: number;
+  constructor(fileSize: number, maxBytes: number) {
+    super(
+      `Image is too large. Max size: ${Math.round(maxBytes / (1024 * 1024))}MB. Please choose a smaller image.`,
+    );
+    this.name = "ImageTooLargeError";
+    this.fileSize = fileSize;
+    this.maxBytes = maxBytes;
+  }
+}
+
+export class ImageCompressionFailedError extends Error {
+  readonly cause?: unknown;
+  readonly file: File;
+  constructor(file: File, cause?: unknown) {
+    super("Image compression failed");
+    this.name = "ImageCompressionFailedError";
+    this.cause = cause;
+    this.file = file;
+  }
+}
+
+function notifyError(message: string, file: File, err: unknown) {
+  if (typeof window === "undefined") return;
+  void import("sonner")
+    .then(({ toast }) => toast.error(message))
+    .catch(() => {});
+  void import("@/lib/error-reporter")
+    .then(({ reportClientError }) =>
+      reportClientError({
+        source: "image-compression",
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack ?? null : null,
+        context: { fileName: file.name, fileSize: file.size, fileType: file.type },
+      }),
+    )
+    .catch(() => {});
+}
+
+/**
+ * Fallback path for callers when compression fails: upload the original file
+ * as-is (after the user confirms). Skips browser-based processing entirely.
+ */
+export function uploadWithoutCompression(file: File): File {
+  return file;
+}
+
 export type CompressOptions = {
   maxWidth?: number;
   maxHeight?: number;
