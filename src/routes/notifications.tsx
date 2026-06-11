@@ -126,7 +126,8 @@ function NotificationsPage() {
         </div>
       </header>
 
-      <main className="px-5 mt-6">
+      <main className="px-5 mt-6 space-y-4">
+        <PushSubscribeCard />
         {rows === null ? (
           <div className="py-20 text-center text-mist text-sm">Loading…</div>
         ) : rows.length === 0 ? (
