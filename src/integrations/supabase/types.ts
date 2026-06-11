@@ -6309,6 +6309,14 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      audit_zero_policy_tables: {
+        Args: never
+        Returns: {
+          policy_count: number
+          relname: string
+          rls_enabled: boolean
+        }[]
+      }
       award_session_mvp: {
         Args: {
           _ai_suggested?: boolean
