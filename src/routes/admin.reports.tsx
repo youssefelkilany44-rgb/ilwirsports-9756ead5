@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { listReports, resolveReport } from "@/lib/admin.functions";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { Button } from "@/components/ui/button";
@@ -249,7 +249,7 @@ function ReportsPage() {
               const isOpen = !!expanded[r.id];
               const sev = deriveSeverity(r);
               return (
-                <ReportRows key={r.id}>
+                <Fragment key={r.id}>
                   <TableRow>
                     <TableCell>
                       <input
@@ -359,7 +359,7 @@ function ReportsPage() {
                       </TableCell>
                     </TableRow>
                   )}
-                </ReportRows>
+                </Fragment>
               );
             })}
           </TableBody>
