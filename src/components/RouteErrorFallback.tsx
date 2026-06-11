@@ -5,9 +5,10 @@
  * blanking the app. Quietly reports via reportClientError — never shows the
  * raw error message to the user.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { reportClientError } from "@/lib/error-reporter";
+import { track } from "@/lib/analytics";
 
 type CtaPrimary =
   | { kind: "retry"; label?: string }
@@ -35,6 +36,7 @@ export function RouteErrorFallback({
   secondary,
 }: Props) {
   const router = useRouter();
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const e = error as { message?: string; stack?: string } | null;
@@ -44,24 +46,42 @@ export function RouteErrorFallback({
       stack: e?.stack ?? null,
       route: typeof window !== "undefined" ? window.location.pathname : null,
     });
+    track("route_error_shown", { source });
   }, [source, error]);
 
-  const handleRetry = () => {
+  // Move focus to the heading so screen readers announce the error state.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  const handleRetry = (ctaLabel: string) => {
+    track("route_error_cta_click", { source, cta: "retry", label: ctaLabel });
     reset();
     void router.invalidate();
   };
 
+  const handleLinkClick = (ctaLabel: string, to: string) => {
+    track("route_error_cta_click", { source, cta: "link", label: ctaLabel, to });
+  };
+
   const renderCta = (cta: CtaPrimary, variant: "primary" | "secondary") => {
     const base =
-      "inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition-colors";
+      "inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0A]";
     const styles =
       variant === "primary"
         ? "bg-white text-[#0A0A0A] hover:bg-white/90"
         : "border border-white/15 text-white hover:bg-white/5";
     if (cta.kind === "retry") {
+      const label = cta.label ?? "Retry";
       return (
-        <button type="button" onClick={handleRetry} className={`${base} ${styles}`}>
-          {cta.label ?? "Retry"}
+        <button
+          type="button"
+          onClick={() => handleRetry(label)}
+          className={`${base} ${styles}`}
+          aria-label={`${label} loading this page`}
+          data-testid="route-error-retry"
+        >
+          {label}
         </button>
       );
     }
@@ -70,6 +90,9 @@ export function RouteErrorFallback({
         to={cta.to as never}
         params={cta.params as never}
         className={`${base} ${styles}`}
+        aria-label={cta.label}
+        onClick={() => handleLinkClick(cta.label, cta.to)}
+        data-testid="route-error-link"
       >
         {cta.label}
       </Link>
@@ -77,12 +100,27 @@ export function RouteErrorFallback({
   };
 
   return (
-    <div className="min-h-[60vh] bg-[#0A0A0A] text-white">
+    <div
+      className="min-h-[60vh] bg-[#0A0A0A] text-white"
+      role="alert"
+      aria-live="assertive"
+      aria-labelledby="route-error-title"
+    >
       <div className="mx-auto flex max-w-md flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-2xl">
+        <div
+          className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-2xl"
+          aria-hidden="true"
+        >
           ⚠️
         </div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1
+          id="route-error-title"
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-xl font-semibold tracking-tight focus:outline-none"
+        >
+          {title}
+        </h1>
         {description ? (
           <p className="mt-2 text-sm text-white/60">{description}</p>
         ) : null}
