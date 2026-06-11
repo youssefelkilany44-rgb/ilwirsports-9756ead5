@@ -400,6 +400,19 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       _body: `Your DuitNow payment has been verified. Your order is being prepared.`,
       _link: `/orders`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [payment.user_id as string],
+        category: "general",
+        title: "Payment approved ✅",
+        body: "Your DuitNow payment was verified. Your order is being prepared.",
+        url: "/orders",
+        source: "admin.approveManualPayment",
+      });
+    } catch (e) {
+      console.warn("[approveManualPayment] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
