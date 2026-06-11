@@ -17,6 +17,8 @@ import {
   deleteAnnouncement,
 } from "@/lib/clubs.functions";
 
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+
 export const Route = createFileRoute("/clubs/$clubId")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
   loader: async ({ params }) => {
@@ -67,6 +69,26 @@ export const Route = createFileRoute("/clubs/$clubId")({
     };
   },
   component: ClubDetailPage,
+  errorComponent: ({ error, reset }) => (
+    <RouteErrorFallback
+      source="route:clubs.$clubId"
+      error={error}
+      reset={reset}
+      title="Club not found"
+      description="We couldn't load this club right now."
+      primary={{ kind: "link", to: "/clubs", label: "Discover clubs" }}
+      secondary={{ kind: "retry", label: "Retry" }}
+    />
+  ),
+  notFoundComponent: () => (
+    <RouteErrorFallback
+      source="route:clubs.$clubId:notfound"
+      error={new Error("club not found")}
+      reset={() => {}}
+      title="Club not found"
+      primary={{ kind: "link", to: "/clubs", label: "Discover clubs" }}
+    />
+  ),
 });
 
 

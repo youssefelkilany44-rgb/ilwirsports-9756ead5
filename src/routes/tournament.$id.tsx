@@ -10,6 +10,7 @@ import { PublicTournamentPage } from "@/components/seo/PublicTournamentPage";
 import { buildTournamentSeoHead } from "@/lib/seo-public-meta";
 import { getPublicTournament } from "@/lib/seo-public.functions";
 import { APP_BRAND } from "@/lib/routes";
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 
 export const Route = createFileRoute("/tournament/$id")({
   loader: async ({ params }) => {
@@ -36,6 +37,26 @@ export const Route = createFileRoute("/tournament/$id")({
     });
   },
   component: TournamentRoute,
+  errorComponent: ({ error, reset }) => (
+    <RouteErrorFallback
+      source="route:tournament.$id"
+      error={error}
+      reset={reset}
+      title="Tournament not found"
+      description="We couldn't load this tournament right now."
+      primary={{ kind: "link", to: "/tournaments", label: "Browse tournaments" }}
+      secondary={{ kind: "retry", label: "Retry" }}
+    />
+  ),
+  notFoundComponent: () => (
+    <RouteErrorFallback
+      source="route:tournament.$id:notfound"
+      error={new Error("tournament not found")}
+      reset={() => {}}
+      title="Tournament not found"
+      primary={{ kind: "link", to: "/tournaments", label: "Browse tournaments" }}
+    />
+  ),
 });
 
 function TournamentRoute() {
