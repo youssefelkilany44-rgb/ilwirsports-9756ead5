@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withAdminErrorReporting } from "./_report";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -45,7 +46,8 @@ export const getAuthEmailDiagnostics = createServerFn({ method: "POST" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "getAuthEmailDiagnostics", args: data }, async () => {
     const { userId } = context as any;
     await assertAdmin(userId);
     const sinceHours = data.sinceHours ?? 24;
@@ -101,4 +103,5 @@ export const getAuthEmailDiagnostics = createServerFn({ method: "POST" })
       deliveryRate,
       recent: recent.slice(0, data.limit ?? 50),
     };
-  });
+  }),
+  );

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withAdminErrorReporting } from "./_report";
 
 const STAFF_ROLES = ["admin", "moderator", "store_manager", "tournament_manager"] as const;
 
@@ -68,7 +69,8 @@ export const checkOnboardingForUser = createServerFn({ method: "POST" })
   .inputValidator((d: { userId?: string }) =>
     z.object({ userId: z.string().uuid().optional() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "checkOnboardingForUser", args: data }, async () => {
     const { userId: currentUserId } = context as any;
     await assertStaff(currentUserId);
     const target = data.userId ?? currentUserId;
@@ -105,11 +107,13 @@ export const checkOnboardingForUser = createServerFn({ method: "POST" })
           ? "Profile exists and onboarded=true. No redirect."
           : "Profile exists but onboarded=false. User will land on /onboarding (expected for new signups).",
     };
-  });
+  }),
+  );
 
 export const checkDataApiGrants = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) =>
+    withAdminErrorReporting({ action: "checkDataApiGrants" }, async () => {
     const { userId } = context as any;
     await assertStaff(userId);
 
@@ -178,4 +182,5 @@ export const checkDataApiGrants = createServerFn({ method: "GET" })
       tables: probes,
       all_ok: probes.every((p) => p.ok),
     };
-  });
+  }),
+  );

@@ -10,6 +10,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withAdminErrorReporting } from "./_report";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -47,7 +48,8 @@ export const listRecentEmailSendFailures = createServerFn({ method: "POST" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "listRecentEmailSendFailures", args: data }, async () => {
     const { userId } = context as any;
     await assertAdmin(userId);
     const sinceHours = data.sinceHours ?? 24;
@@ -94,7 +96,8 @@ export const listRecentEmailSendFailures = createServerFn({ method: "POST" })
       total: latest.size,
       failures: failures.slice(0, data.limit ?? 50),
     };
-  });
+  }),
+  );
 
 export const listEmailAlerts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -106,7 +109,8 @@ export const listEmailAlerts = createServerFn({ method: "POST" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "listEmailAlerts", args: data }, async () => {
     const { userId } = context as any;
     await assertAdmin(userId);
     let q = supabaseAdmin
@@ -118,14 +122,16 @@ export const listEmailAlerts = createServerFn({ method: "POST" })
     const { data: alerts, error } = await q;
     if (error) throw new Error(error.message);
     return { alerts: alerts ?? [] };
-  });
+  }),
+  );
 
 export const acknowledgeEmailAlert = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) =>
     z.object({ id: z.string().uuid() }).parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "acknowledgeEmailAlert", args: data, critical: true }, async () => {
     const { userId } = context as any;
     await assertAdmin(userId);
     const { error } = await supabaseAdmin
@@ -134,4 +140,5 @@ export const acknowledgeEmailAlert = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
-  });
+  }),
+  );

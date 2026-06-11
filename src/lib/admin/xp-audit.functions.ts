@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
+import { withAdminErrorReporting } from "./_report";
 
 const STAFF_ROLES = ["admin", "moderator"] as const;
 
@@ -40,7 +41,8 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
       userId: z.string().uuid().optional(),
     }).parse(input ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "backfillMissionXp", args: data, critical: true }, async () => {
     await assertStaff((context as any).userId);
 
     // 1. Pull all plan completions (optionally scoped to a single user).
@@ -186,7 +188,8 @@ export const backfillMissionXp = createServerFn({ method: "POST" })
       insertedMilestoneXp,
       completionsScanned: completions?.length ?? 0,
     };
-  });
+  }),
+  );
 
 /**
  * Audit a single user's XP across surfaces. Returns the raw xp_events sum,
@@ -202,7 +205,8 @@ export const getUserXpAudit = createServerFn({ method: "POST" })
       email: z.string().email().optional(),
     }).parse(input ?? {}),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "getUserXpAudit", args: data }, async () => {
     await assertStaff((context as any).userId);
 
     // Resolve userId from handle/email if needed.
@@ -289,4 +293,5 @@ export const getUserXpAudit = createServerFn({ method: "POST" })
         meta: r.metadata,
       })),
     };
-  });
+  }),
+  );
