@@ -28,13 +28,23 @@ jobs:
 
       - name: Vite build (capture logs)
         id: build
+        env:
+          # Intentionally unset — the FCM validation test below asserts that
+          # the service-account guard returns a production-friendly error
+          # when the env var is missing, instead of crashing the build.
+          FIREBASE_SERVICE_ACCOUNT_JSON: ""
         run: |
           set -o pipefail
           bun run build 2>&1 | tee build.log
         continue-on-error: true
 
-      - name: Parse Rollup/Vite errors
-        if: steps.build.outcome == 'failure'
+      - name: FCM service-account validation tests (env unset)
+        if: steps.build.outcome == 'success'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ""
+        run: |
+          set -o pipefail
+          bunx vitest run src/test/fcm-service-account-validation.test.ts 2>&1 | tee fcm-validation.log
         run: |
           echo "::group::Parsed build errors"
           # Surface Rollup error lines, Vite "Failed to resolve" lines, and
