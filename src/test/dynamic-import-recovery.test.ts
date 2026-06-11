@@ -153,10 +153,9 @@ describe("recoverFromDynamicImportFailure — reporting contract", () => {
     });
     recoverFromDynamicImportFailure(chunkError(), "safeClientImport");
     await flushMicrotasks();
-    const payload = reportClientError.mock.calls[0][0] as {
-      message: string;
-      context?: Record<string, unknown>;
-    };
+    const payload = (reportClientError.mock.calls[0] as unknown as [
+      { message: string; context?: Record<string, unknown> },
+    ])[0];
     const blob = JSON.stringify(payload);
     expect(blob).not.toContain(SECRET);
     // sanity: known token-shape regex
