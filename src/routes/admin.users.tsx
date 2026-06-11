@@ -36,7 +36,13 @@ import {
   Search,
   Shield,
   ShieldOff,
+  List as ListIcon,
+  Globe as GlobeIcon,
+  BarChart3,
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UsersGlobe } from "@/components/admin/UsersGlobe";
+import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
