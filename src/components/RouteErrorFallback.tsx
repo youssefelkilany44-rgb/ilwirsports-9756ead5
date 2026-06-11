@@ -42,8 +42,8 @@ export function RouteErrorFallback({
     const e = error as { message?: string; stack?: string } | null;
     void reportClientError({
       source,
-      message: e?.message ?? String(error ?? "route loader error"),
-      stack: e?.stack ?? null,
+      message: redactSensitive(e?.message ?? String(error ?? "route loader error")),
+      stack: redactSensitive(e?.stack ?? null),
       route: typeof window !== "undefined" ? window.location.pathname : null,
     });
     track("route_error_shown", { source });
