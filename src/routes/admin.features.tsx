@@ -225,6 +225,15 @@ function AdminFeaturesPage() {
 
   return (
     <div className="mx-auto max-w-5xl p-6 md:p-8">
+      <AdminTabGuide
+        title="Feature Control"
+        storageKey="features"
+        summary="Globally enable or disable major modules in production without a deploy. Disabling a module hides it from the bottom nav and shows a maintenance screen — no data is deleted."
+        bullets={[
+          "Changes propagate in real time via Postgres realtime.",
+          "Test in preview before disabling a flag in production.",
+        ]}
+      />
       <header className="mb-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-emerald-300/60">
           Operations
