@@ -81,7 +81,6 @@ describe("native-bridge web safety", () => {
     expect(reportMock).not.toHaveBeenCalled();
   });
 });
-});
 
 describe("reportNativeMisuseOnce fallback POST", () => {
   it("POSTs to /api/public/log-error with source/message/context when reporter import fails", async () => {
