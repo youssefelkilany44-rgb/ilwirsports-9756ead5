@@ -8,6 +8,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
