@@ -217,7 +217,9 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           if (isAuthError(error) || isAuthLapsed()) return false;
           const s = extractStatus(error);
           if (s && s >= 400 && s < 500) return false;
-          return failureCount < 2;
+          // P0 (audit 8.x): retry exactly ONCE on transient network errors.
+          // Anything beyond that just delays the user-visible failure.
+          return failureCount < 1;
         },
         retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
         // Aggressive cache: treat data as fresh for 2 minutes and keep
