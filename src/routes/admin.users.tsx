@@ -286,7 +286,7 @@ function AdminUsersPage() {
                     <div className="flex justify-end gap-2">
                       <Link
                         to={"/u/$handle" as any}
-                        params={{ handle }}
+                        params={{ handle } as any}
                         className="inline-flex items-center gap-1 text-xs text-emerald-300 underline underline-offset-2"
                       >
                         Profile <ExternalLink className="h-3 w-3" />
