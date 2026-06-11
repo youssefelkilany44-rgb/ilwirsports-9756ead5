@@ -279,7 +279,7 @@ export function usePinnedTabs() {
   useEffect(() => {
     let cancelled = false;
     getPrefsFn({})
-      .then((res) => {
+      .then((res: any) => {
         if (cancelled) return;
         hydratedRef.current = true;
         const remote = (res?.pinned ?? []) as string[];
@@ -323,7 +323,7 @@ export function useDiagnosticsCollapsed() {
   useEffect(() => {
     let cancelled = false;
     getPrefsFn({})
-      .then((res) => {
+      .then((res: any) => {
         if (cancelled) return;
         const remote = !!res?.diagnosticsCollapsed;
         setCollapsed(remote);
