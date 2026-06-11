@@ -151,6 +151,7 @@ export async function getDeviceToken(): Promise<string | null> {
       return token;
     } catch (err) {
       console.warn("[fcm] getToken failed", err);
+      handleFcmRegistrationFailure(err);
       return null;
     } finally {
       registeringPromise = null;
