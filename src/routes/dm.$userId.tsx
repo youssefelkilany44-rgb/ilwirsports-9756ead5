@@ -398,6 +398,8 @@ function DmPage() {
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
+    } else {
+      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message" } }).catch(() => {});
     }
   }
 
