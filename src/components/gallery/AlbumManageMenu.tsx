@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   MoreHorizontal, X, Pencil, Image as ImageIcon, Tag, ShieldCheck,
@@ -226,13 +226,67 @@ function visLabel(v: AlbumVisibility): string {
 function SheetShell({
   children, onClose, title, subtitle,
 }: { children: React.ReactNode; onClose: () => void; title: string; subtitle?: string }) {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId();
+  const subtitleId = useId();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
+    // Remember the element that opened the sheet so we can return focus
+    // to it on close — keyboard users must never lose their place.
+    const opener = document.activeElement as HTMLElement | null;
+
+    // Lock background scroll.
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+
+    // Move focus into the dialog (first focusable, or the dialog itself).
+    requestAnimationFrame(() => {
+      const root = dialogRef.current;
+      if (!root) return;
+      const focusables = root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
+      );
+      (focusables[0] ?? root).focus();
+    });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      // Focus trap: cycle Tab within the dialog.
+      const root = dialogRef.current;
+      if (!root) return;
+      const f: HTMLElement[] = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el: HTMLElement) => !el.hasAttribute("aria-hidden"));
+      if (f.length === 0) return;
+      const first = f[0];
+      const last = f[f.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+      // Return focus to the trigger so screen readers / keyboard users
+      // resume where they were.
+      if (opener && typeof opener.focus === "function") opener.focus();
+    };
   }, [onClose]);
+
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -240,20 +294,27 @@ function SheetShell({
       onClick={onClose}
     >
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={subtitle ? subtitleId : undefined}
+        tabIndex={-1}
         initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 28 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-[28px] border border-white/10 bg-[#0a0a0a]/95 shadow-[0_-30px_80px_-20px_rgba(16,185,129,0.35)] backdrop-blur-2xl sm:rounded-[28px]"
+        className="w-full max-w-md overflow-hidden rounded-t-[28px] border border-white/10 bg-[#0a0a0a]/95 shadow-[0_-30px_80px_-20px_rgba(16,185,129,0.35)] backdrop-blur-2xl focus:outline-none sm:rounded-[28px]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 py-4">
           <div className="min-w-0">
-            <p className="truncate font-display text-base font-bold text-pearl">{title}</p>
-            {subtitle && <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow/80">{subtitle}</p>}
+            <p id={titleId} className="truncate font-display text-base font-bold text-pearl">{title}</p>
+            {subtitle && <p id={subtitleId} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-glow/80">{subtitle}</p>}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-pearl hover:bg-white/10"
-            aria-label="Close"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-pearl hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core"
+            aria-label="Close album options"
           >
             <X className="h-4 w-4" />
           </button>
