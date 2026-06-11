@@ -1,29 +1,21 @@
-import { expect, test, type ConsoleMessage } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { collectHydrationConsoleErrors } from "./_helpers/console-hydration";
 
 /**
  * Verifies the AlbumCard → AlbumManageMenu interaction on /gallery:
- *  1. The page loads with no React hydration errors / nested-button
- *     warnings (the original failure mode this fix targets).
- *  2. Pressing the album options trigger opens the menu without throwing
- *     a console error.
- *  3. AlbumCard is keyboard-operable: it exposes role=button and the
- *     Enter key navigates into the album detail route.
+ *  1. The page loads with no React hydration / nested-interactive
+ *     warnings anywhere in the console.
+ *  2. Pressing the album options trigger opens the menu and never errors.
+ *  3. AlbumCard is keyboard-operable: role=button + Enter navigates.
  *
- * Skipped automatically when no test account is configured because /gallery
- * lives under the _authenticated layout.
+ * Skipped automatically when no test account is configured because
+ * /gallery lives under the _authenticated layout.
  */
 
 const GALLERY_E2E = {
   email: process.env.GALLERY_E2E_EMAIL ?? process.env.E2E_EMAIL,
   password: process.env.GALLERY_E2E_PASSWORD ?? process.env.E2E_PASSWORD,
 };
-
-const HYDRATION_PATTERNS = [
-  /cannot be a descendant of/i,
-  /cannot contain a nested/i,
-  /hydration/i,
-  /Warning:.*<button>/i,
-];
 
 async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/auth");
