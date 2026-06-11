@@ -17,22 +17,93 @@ type ServiceAccount = {
 type CachedToken = { token: string; expiresAt: number };
 let cachedAccessToken: CachedToken | null = null;
 
-function getServiceAccount(): ServiceAccount | null {
+/**
+ * Validates FIREBASE_SERVICE_ACCOUNT_JSON before any token exchange.
+ * Returns a structured result so callers can surface a clear,
+ * production-friendly error instead of a generic OAuth failure.
+ */
+export type ServiceAccountValidation =
+  | { ok: true; sa: ServiceAccount }
+  | { ok: false; code: ServiceAccountErrorCode; message: string };
+
+export type ServiceAccountErrorCode =
+  | "missing_env"
+  | "invalid_json"
+  | "missing_client_email"
+  | "missing_private_key"
+  | "invalid_private_key_pem"
+  | "missing_project_id";
+
+export function validateServiceAccount(): ServiceAccountValidation {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!raw) return null;
-  try {
-    const sa = JSON.parse(raw) as ServiceAccount;
-    if (!sa.client_email || !sa.private_key) return null;
-    if (sa.private_key.includes("\\n")) {
-      sa.private_key = sa.private_key.replace(/\\n/g, "\n");
-    }
-    return sa;
-  } catch {
-    return null;
+  if (!raw) {
+    return {
+      ok: false,
+      code: "missing_env",
+      message:
+        "Push notifications are not configured: FIREBASE_SERVICE_ACCOUNT_JSON is not set on the server. " +
+        "Add the Firebase service-account JSON as a server secret to enable FCM delivery.",
+    };
   }
+  let parsed: ServiceAccount;
+  try {
+    parsed = JSON.parse(raw) as ServiceAccount;
+  } catch {
+    return {
+      ok: false,
+      code: "invalid_json",
+      message:
+        "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON. Paste the entire service-account file contents (including the outer braces) without escaping or truncation.",
+    };
+  }
+  if (!parsed.client_email) {
+    return {
+      ok: false,
+      code: "missing_client_email",
+      message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'client_email' field.",
+    };
+  }
+  if (!parsed.private_key) {
+    return {
+      ok: false,
+      code: "missing_private_key",
+      message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'private_key' field.",
+    };
+  }
+  if (!parsed.project_id) {
+    return {
+      ok: false,
+      code: "missing_project_id",
+      message: "FIREBASE_SERVICE_ACCOUNT_JSON is missing the required 'project_id' field.",
+    };
+  }
+  // Normalize literal "\n" escape sequences that often appear when the JSON
+  // is pasted into a secrets UI that double-escapes newlines.
+  if (parsed.private_key.includes("\\n")) {
+    parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+  }
+  if (
+    !parsed.private_key.includes("-----BEGIN PRIVATE KEY-----") ||
+    !parsed.private_key.includes("-----END PRIVATE KEY-----")
+  ) {
+    return {
+      ok: false,
+      code: "invalid_private_key_pem",
+      message:
+        "FIREBASE_SERVICE_ACCOUNT_JSON 'private_key' is not a valid PEM block. " +
+        "It must start with '-----BEGIN PRIVATE KEY-----' and end with '-----END PRIVATE KEY-----'.",
+    };
+  }
+  return { ok: true, sa: parsed };
+}
+
+function getServiceAccount(): ServiceAccount | null {
+  const result = validateServiceAccount();
+  return result.ok ? result.sa : null;
 }
 
 export function fcmConfigStatus() {
+  const validation = validateServiceAccount();
   return {
     apiKey: !!process.env.FIREBASE_API_KEY,
     authDomain: !!process.env.FIREBASE_AUTH_DOMAIN,
@@ -40,7 +111,9 @@ export function fcmConfigStatus() {
     messagingSenderId: !!process.env.FIREBASE_MESSAGING_SENDER_ID,
     appId: !!process.env.FIREBASE_APP_ID,
     vapidKey: !!process.env.FIREBASE_VAPID_PUBLIC_KEY,
-    serviceAccount: !!getServiceAccount(),
+    serviceAccount: validation.ok,
+    serviceAccountError: validation.ok ? null : validation.message,
+    serviceAccountErrorCode: validation.ok ? null : validation.code,
   };
 }
 
