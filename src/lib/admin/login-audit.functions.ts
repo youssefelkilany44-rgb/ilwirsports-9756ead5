@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withAdminErrorReporting } from "./_report";
 
 const OUTCOMES = ["success", "access_denied", "role_check_failed", "redirected"] as const;
 
