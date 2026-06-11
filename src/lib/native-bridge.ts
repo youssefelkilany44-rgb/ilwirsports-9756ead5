@@ -49,19 +49,43 @@ function isNative(): boolean {
 // Session-scoped flag: report misuse (e.g. a native-only API called on web)
 // exactly once per page load so we get a signal without spamming.
 let reportedNativeBridgeMisuse = false;
+export function __resetNativeBridgeMisuseForTests() {
+  reportedNativeBridgeMisuse = false;
+}
 function reportNativeMisuseOnce(message: string) {
   if (reportedNativeBridgeMisuse) return;
   reportedNativeBridgeMisuse = true;
-  void import("@/lib/error-reporter")
-    .then(({ reportClientError }) =>
-      reportClientError({
-        source: "native-bridge-misuse",
-        message,
-        route: typeof window !== "undefined" ? window.location.pathname : null,
-        context: { url: typeof window !== "undefined" ? window.location.href : null },
-      }),
-    )
-    .catch(() => {});
+  const context = {
+    url: typeof window !== "undefined" ? window.location.href : null,
+  };
+  const route = typeof window !== "undefined" ? window.location.pathname : null;
+  const fallbackPost = () => {
+    try {
+      void fetch("/api/public/log-error", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          source: "native-bridge-misuse",
+          message,
+          url: typeof window !== "undefined" ? window.location.href : undefined,
+          userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : undefined,
+          phase: "native-bridge",
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      /* swallow */
+    }
+  };
+  try {
+    void import("@/lib/error-reporter")
+      .then(({ reportClientError }) =>
+        reportClientError({ source: "native-bridge-misuse", message, route, context }),
+      )
+      .catch(() => fallbackPost());
+  } catch {
+    fallbackPost();
+  }
 }
 
 /**
