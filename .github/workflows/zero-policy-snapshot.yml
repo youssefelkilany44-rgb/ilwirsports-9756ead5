@@ -1,16 +1,11 @@
+# Requires direct Postgres credentials — only usable on user-owned Supabase, not Lovable Cloud.
 name: Zero-Policy Snapshot
 
-# Fast guard that uploads the current RLS zero-policy table list on every
-# push/PR. Fails the job when any non-allowlisted table has zero policies.
+# DISABLED on Lovable Cloud (no PG creds available). The Lovable Cloud
+# equivalent is .github/workflows/rls-audit-cloud.yml, which uses the
+# `rls-policy-audit` edge function instead. Kept for user-owned Supabase.
 
 on:
-  pull_request:
-    paths:
-      - "supabase/migrations/**"
-      - "scripts/zero-policy-snapshot.mjs"
-      - ".github/workflows/zero-policy-snapshot.yml"
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

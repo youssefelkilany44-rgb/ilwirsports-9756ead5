@@ -1,16 +1,13 @@
+# Requires direct Postgres credentials — only usable on user-owned Supabase, not Lovable Cloud.
 name: Database Access Guard
 
 # Fails fast when a public table has RLS enabled with zero policies or when
 # expected Data API grants for authenticated/service_role are missing.
+#
+# DISABLED on Lovable Cloud (no PG creds available). Kept for user-owned
+# Supabase projects — run manually via workflow_dispatch.
 
 on:
-  pull_request:
-    paths:
-      - "supabase/migrations/**"
-      - "scripts/audit-db-rls-grants.mjs"
-      - ".github/workflows/db-access-guard.yml"
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

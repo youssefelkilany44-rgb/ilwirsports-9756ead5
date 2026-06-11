@@ -1,0 +1,6 @@
+[
+  {
+    "table": "app_secrets",
+    "reason": "intentional deny-all — secrets table must never be client-readable"
+  }
+]
