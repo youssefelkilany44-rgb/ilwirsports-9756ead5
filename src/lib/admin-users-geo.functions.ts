@@ -1,0 +1,153 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function assertAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (error || !data) throw new Error("Forbidden");
+}
+
+/**
+ * Aggregate-only admin geo + behavior data for /admin/users Map & Analytics
+ * tabs. Service-role read with explicit projections — never returns PII.
+ */
+export const getAdminUsersGeo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { lookupCity } = await import("@/lib/admin-cities");
+
+    const now = Date.now();
+    const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    const [profilesRes, sportsRes, prefsRes, presenceRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, city, created_at")
+        .limit(50000),
+      supabaseAdmin.from("sports").select("id, name"),
+      supabaseAdmin
+        .from("user_sport_prefs")
+        .select("user_id, favorite_sport_ids")
+        .limit(50000),
+      supabaseAdmin
+        .from("user_presence")
+        .select("user_id, last_seen_at")
+        .gte("last_seen_at", d7)
+        .limit(50000),
+    ]);
+
+    const profiles = profilesRes.data ?? [];
+    const sportsById = new Map<string, string>(
+      (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
+    );
+    const userTopSport = new Map<string, string>();
+    for (const p of prefsRes.data ?? []) {
+      const ids: string[] = (p.favorite_sport_ids as any) ?? [];
+      if (ids.length) userTopSport.set(p.user_id, sportsById.get(ids[0]) ?? "—");
+    }
+    const activeIds = new Set<string>((presenceRes.data ?? []).map((r: any) => r.user_id));
+
+    type Bucket = {
+      city: string;
+      country: string;
+      lat: number;
+      lng: number;
+      count: number;
+      active7d: number;
+      new30d: number;
+      sportTally: Record<string, number>;
+    };
+    const buckets = new Map<string, Bucket>();
+    const countrySet = new Set<string>();
+    let activeNow = 0;
+    const monthGrowth = new Map<string, number>();
+    let unmapped = 0;
+
+    for (const p of profiles) {
+      if (activeIds.has(p.id)) activeNow++;
+      if (p.created_at) {
+        const key = p.created_at.slice(0, 7); // YYYY-MM
+        monthGrowth.set(key, (monthGrowth.get(key) ?? 0) + 1);
+      }
+      const coord = lookupCity(p.city);
+      if (!coord) {
+        unmapped++;
+        continue;
+      }
+      countrySet.add(coord.country);
+      const key = (p.city as string).trim();
+      const lower = key.toLowerCase();
+      let b = buckets.get(lower);
+      if (!b) {
+        b = {
+          city: key,
+          country: coord.country,
+          lat: coord.lat,
+          lng: coord.lng,
+          count: 0,
+          active7d: 0,
+          new30d: 0,
+          sportTally: {},
+        };
+        buckets.set(lower, b);
+      }
+      b.count++;
+      if (activeIds.has(p.id)) b.active7d++;
+      if (p.created_at && p.created_at > d30) b.new30d++;
+      const sport = userTopSport.get(p.id);
+      if (sport) b.sportTally[sport] = (b.sportTally[sport] ?? 0) + 1;
+    }
+
+    const cities = Array.from(buckets.values()).map((b) => {
+      const topSport =
+        Object.entries(b.sportTally).sort((a, z) => z[1] - a[1])[0]?.[0] ?? "—";
+      return {
+        city: b.city,
+        country: b.country,
+        lat: b.lat,
+        lng: b.lng,
+        count: b.count,
+        active7d: b.active7d,
+        new30d: b.new30d,
+        topSport,
+      };
+    });
+
+    const topCity = cities.slice().sort((a, b) => b.count - a.count)[0]?.city ?? "—";
+
+    const growth = Array.from(monthGrowth.entries())
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([month, count]) => ({ month, count }));
+
+    // sport totals (analytics)
+    const sportTotals: Record<string, number> = {};
+    for (const [uid, sport] of userTopSport.entries()) {
+      if (!sport) continue;
+      void uid;
+      sportTotals[sport] = (sportTotals[sport] ?? 0) + 1;
+    }
+    const topSports = Object.entries(sportTotals)
+      .sort((a, z) => z[1] - a[1])
+      .slice(0, 10)
+      .map(([name, count]) => ({ name, count }));
+
+    return {
+      cities,
+      totals: {
+        users: profiles.length,
+        countries: countrySet.size,
+        topCity,
+        activeNow,
+        unmapped,
+      },
+      growth,
+      topSports,
+    };
+  });
