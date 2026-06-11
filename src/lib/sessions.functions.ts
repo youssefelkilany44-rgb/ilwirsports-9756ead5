@@ -1612,6 +1612,19 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
         }),
       ),
     );
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: (pending ?? []).map((r: any) => r.user_id as string),
+        category: "sessions",
+        title,
+        body: sess.title ?? "",
+        url: `/sessions/${data.session_id}`,
+        source: "sessions.decideAllPending",
+      });
+    } catch (e) {
+      console.warn("[decideAll] notify failed", (e as Error).message);
+    }
     return { ok: true, count: ids.length };
   });
 
