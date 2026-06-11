@@ -228,7 +228,7 @@ export const adminUserAction = createServerFn({ method: "POST" })
         kind: "percent" as any,
         value: pct,
         max_uses: 1,
-        status: "active" as any,
+        status: "published" as any,
         notes: `Personal offer for ${data.userId}`,
         created_by: userId,
       });
