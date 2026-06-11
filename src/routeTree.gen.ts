@@ -113,6 +113,7 @@ import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
 import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
 import { Route as AdminVenueCoverageRouteImport } from './routes/admin.venue-coverage'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminSupportRouteImport } from './routes/admin.support'
 import { Route as AdminStoreRouteImport } from './routes/admin.store'
 import { Route as AdminSponsorsRouteImport } from './routes/admin.sponsors'
@@ -781,6 +782,11 @@ const AdminVenueCoverageReportsRoute =
 const AdminVenueCoverageRoute = AdminVenueCoverageRouteImport.update({
   id: '/venue-coverage',
   path: '/venue-coverage',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSupportRoute = AdminSupportRouteImport.update({
@@ -1639,6 +1645,7 @@ export interface FileRoutesByFullPath {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
@@ -1882,6 +1889,7 @@ export interface FileRoutesByTo {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
@@ -2128,6 +2136,7 @@ export interface FileRoutesById {
   '/admin/sponsors': typeof AdminSponsorsRoute
   '/admin/store': typeof AdminStoreRouteWithChildren
   '/admin/support': typeof AdminSupportRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/venue-coverage': typeof AdminVenueCoverageRoute
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
@@ -2376,6 +2385,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/users'
     | '/admin/venue-coverage'
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
@@ -2619,6 +2629,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/users'
     | '/admin/venue-coverage'
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
@@ -2864,6 +2875,7 @@ export interface FileRouteTypes {
     | '/admin/sponsors'
     | '/admin/store'
     | '/admin/support'
+    | '/admin/users'
     | '/admin/venue-coverage'
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
@@ -3850,6 +3862,13 @@ declare module '@tanstack/react-router' {
       path: '/venue-coverage'
       fullPath: '/admin/venue-coverage'
       preLoaderRoute: typeof AdminVenueCoverageRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/support': {
@@ -5020,6 +5039,7 @@ interface AdminRouteChildren {
   AdminSponsorsRoute: typeof AdminSponsorsRoute
   AdminStoreRoute: typeof AdminStoreRouteWithChildren
   AdminSupportRoute: typeof AdminSupportRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminVenueCoverageRoute: typeof AdminVenueCoverageRoute
   AdminVenueCoverageReportsRoute: typeof AdminVenueCoverageReportsRoute
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
@@ -5081,6 +5101,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSponsorsRoute: AdminSponsorsRoute,
   AdminStoreRoute: AdminStoreRouteWithChildren,
   AdminSupportRoute: AdminSupportRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminVenueCoverageRoute: AdminVenueCoverageRoute,
   AdminVenueCoverageReportsRoute: AdminVenueCoverageReportsRoute,
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
