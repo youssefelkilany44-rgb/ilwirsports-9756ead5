@@ -72,7 +72,7 @@ describe("FCM link sources", () => {
   beforeEach(async () => { await setup(); });
 
   it("fcmOptions.link takes precedence over data.click_action and data.link", () => {
-    const c = dispatch({
+    const c = await dispatch({
       notification: { title: "T", body: "B" },
       fcmOptions: { link: "/from-fcmoptions" },
       data: { click_action: "/from-click-action", link: "/from-data-link" },
@@ -82,7 +82,7 @@ describe("FCM link sources", () => {
   });
 
   it("falls back to data.click_action when fcmOptions.link missing", () => {
-    const c = dispatch({
+    const c = await dispatch({
       notification: { title: "T", body: "B" },
       data: { click_action: "/from-click-action", link: "/from-data-link" },
     });
@@ -91,7 +91,7 @@ describe("FCM link sources", () => {
   });
 
   it("falls back to data.link when click_action missing", () => {
-    const c = dispatch({
+    const c = await dispatch({
       notification: { title: "T", body: "B" },
       data: { link: "/from-data-link" },
     });
@@ -100,12 +100,12 @@ describe("FCM link sources", () => {
   });
 
   it("no link anywhere → toast renders without Open action (graceful fallback)", () => {
-    const c = dispatch({ notification: { title: "T", body: "B" }, data: {} });
+    const c = await dispatch({ notification: { title: "T", body: "B" }, data: {} });
     expect(c.opts.action).toBeUndefined();
   });
 
   it("empty-string link is treated as missing (no Open action, no crash)", () => {
-    const c = dispatch({
+    const c = await dispatch({
       notification: { title: "T", body: "B" },
       fcmOptions: { link: "" },
       data: { click_action: "", link: "" },
@@ -114,13 +114,13 @@ describe("FCM link sources", () => {
   });
 
   it("malformed payload with only title/body still renders toast", () => {
-    const c = dispatch({ notification: { title: "Heads up" } });
+    const c = await dispatch({ notification: { title: "Heads up" } });
     expect(c.msg).toBe("Heads up");
     expect(c.opts.action).toBeUndefined();
   });
 
   it("completely empty payload → no toast (nothing to surface)", () => {
-    onMessageHandler!({ data: {} });
+    await dispatch({ data: {} });
     expect(toastSpy).not.toHaveBeenCalled();
   });
 });
