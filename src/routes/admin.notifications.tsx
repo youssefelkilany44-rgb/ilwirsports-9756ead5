@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bell, Loader2, Send, Calendar, AlertTriangle, CheckCircle2 } from "lucide-react";
