@@ -12,6 +12,25 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
+import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+
+function ProfileBellLink() {
+  const { count, hasUnread } = useUnreadNotifications();
+  return (
+    <Link
+      to="/notifications"
+      aria-label={hasUnread ? `Notifications (${count} unread)` : "Notifications"}
+      className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-emerald-glow"
+    >
+      <Bell className="h-4 w-4" />
+      {hasUnread && (
+        <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-emerald-glow px-1 text-[10px] font-bold leading-[18px] text-onyx text-center">
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
+    </Link>
+  );
+}
 import { useUserId } from "@/hooks/use-user-id";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
