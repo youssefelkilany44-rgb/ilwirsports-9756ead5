@@ -175,9 +175,11 @@ function handleFcmRegistrationFailure(err: unknown) {
     }, delay);
   }
 
-  // Rapid-retry guard: suppress toasts within the cooldown window.
+  // Rapid-retry guard: suppress toasts within the cooldown window — but the
+  // final "go to Settings" message must always be delivered.
   const now = Date.now();
-  if (fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
+  const isFinal = attempt >= FCM_RETRY_MAX;
+  if (!isFinal && fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
   fcmFailureToastShown = true;
   fcmLastToastAt = now;
 
