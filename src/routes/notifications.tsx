@@ -8,6 +8,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -125,7 +126,8 @@ function NotificationsPage() {
         </div>
       </header>
 
-      <main className="px-5 mt-6">
+      <main className="px-5 mt-6 space-y-4">
+        <PushSubscribeCard />
         {rows === null ? (
           <div className="py-20 text-center text-mist text-sm">Loading…</div>
         ) : rows.length === 0 ? (
