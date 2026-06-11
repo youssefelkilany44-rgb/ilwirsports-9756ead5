@@ -34,44 +34,60 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
   analytics: {
     title: "Analytics",
     summary:
-      "Trends across signups, sessions, orders and engagement over time. Filter by date range and export CSVs for deeper reporting.",
-    bullets: ["Most common action: pick a date range and export a CSV."],
+      "Track onboarding funnel health, sport selection, and conversion events. Use the backfill controls only when you need to recompute historical events after a schema change.",
+    bullets: [
+      "Numbers refresh in real-time as users interact.",
+      "Enable the debug overlay to see analytics events fire in the app.",
+    ],
   },
   users: {
     title: "Users",
     summary:
-      "Find any member, view their profile, sessions, orders and reports. Suspend abusive accounts or grant/revoke roles from the detail drawer.",
-    bullets: ["Most common action: search a user, open the drawer, take action."],
+      "Authoritative directory of every authenticated user. Filters narrow by name, city, signup window, or active suspension.",
+    bullets: [
+      "Row actions write to user_suspensions / user_roles and emit admin_audit_log entries.",
+      "Open the drawer for sessions, clubs, orders, reports, and notification opt-in status.",
+      "Role mutations reuse the same server functions as /admin/roles.",
+    ],
   },
   roles: {
-    title: "Roles",
+    title: "Roles & invites",
     summary:
-      "Grant or revoke staff-level roles (admin, moderator, support). Changes are written to the user_roles table and audit-logged.",
-    bullets: ["Most common action: grant a role to a verified teammate."],
+      "Grant or revoke staff roles (admin, moderator, store_manager, tournament_manager) and create invite links for new staff. Roles control access to every protected admin tab.",
+    bullets: [
+      "Granting a role takes effect on the user's next page load.",
+      "Use invites for users who don't have an account yet — the link signs them up with the role attached.",
+    ],
   },
   store: {
     title: "Store",
     summary:
-      "Manage products, collections, the storefront homepage and store-level analytics. Use the sub-tabs to edit catalog content; new orders appear under Orders.",
-    bullets: ["Most common action: publish a new product or update a featured collection."],
+      "Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. Changes are staged first and published via the Store Versions tab.",
+    bullets: [
+      "Use Store Preview to QA the customer experience without affecting live shoppers.",
+      "Every change is captured in Store Audit for rollback.",
+    ],
   },
   orders: {
     title: "Orders",
     summary:
-      "Every customer order with payment, fulfilment and shipping status. Open an order to refund, mark as shipped or contact the buyer.",
-    bullets: ["Most common action: mark paid orders as shipped."],
+      "Every store and session order across the platform with status, fulfillment, and payment links. Use filters at the top to focus on pending, paid, refunded, or cancelled orders.",
+    bullets: ["Click an order to inspect line items, shipping, and the payment trail."],
   },
   payments: {
-    title: "Payments",
+    title: "Manual payments review",
     summary:
-      "Inbound payments across the platform — orders, session deposits and refunds. Use it to reconcile transactions and investigate failed charges.",
-    bullets: ["Most common action: open a payment to verify or refund."],
+      "Approve or reject DuitNow / manual transfer receipts uploaded by players. Approval unlocks their session join; rejection notifies the player with a reason.",
+    bullets: ["Always cross-check the receipt amount against the order total before approving."],
   },
   notifications: {
-    title: "Notifications",
+    title: "Push notifications",
     summary:
-      "Push, in-app and email notifications. Send a one-off broadcast, manage campaigns and verify Firebase delivery status from one place.",
-    bullets: ["Most common action: send a targeted broadcast or campaign."],
+      "Send transactional and broadcast push notifications via FCM. Use the Campaign Center for scheduled or segmented sends, and Delivery Monitoring to debug undelivered messages.",
+    bullets: [
+      "Test on a single device before broadcasting platform-wide.",
+      "Deep links require the Deep-Link Tester to validate routing.",
+    ],
   },
   venues: {
     title: "Venues",
@@ -86,9 +102,13 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
     bullets: ["Most common action: respond to the oldest open thread."],
   },
   reports: {
-    title: "Reports",
+    title: "Moderation workflow",
     summary:
-      "User-submitted reports about sessions, profiles, comments and DMs. Triage by severity, expand the reported content and resolve or dismiss with a note.",
-    bullets: ["Most common action: resolve open reports with moderator notes."],
+      "Open → Reviewing → Resolved/Dismissed. Severity is auto-derived from the report's reason text; treat Critical as same-day.",
+    bullets: [
+      "Click a row to expand the reported content and the reporter's note.",
+      "Use type and status filters to focus a queue; pagination is 20/page.",
+      "Bulk resolve/dismiss writes one row at a time via the same server function as single actions.",
+    ],
   },
 };

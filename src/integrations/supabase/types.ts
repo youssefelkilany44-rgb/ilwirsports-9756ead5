@@ -154,16 +154,22 @@ export type Database = {
       }
       admin_preview_prefs: {
         Row: {
+          diagnostics_collapsed: boolean
+          pinned_admin_tabs: string[]
           preview_version_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          diagnostics_collapsed?: boolean
+          pinned_admin_tabs?: string[]
           preview_version_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          diagnostics_collapsed?: boolean
+          pinned_admin_tabs?: string[]
           preview_version_id?: string | null
           updated_at?: string
           user_id?: string

@@ -1,8 +1,14 @@
 import { createFileRoute, Link, Outlet, isRedirect, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
+import {
+  getAdminNavPrefs,
+  setPinnedAdminTabs,
+  setDiagnosticsCollapsed,
+} from "@/lib/admin-nav-prefs.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { traceRedirect } from "@/lib/redirect-trace";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -226,29 +232,118 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
 const PINNED_TABS_KEY = "admin:nav:pinned-tabs";
+const MAX_PINS = 8;
 
-function usePinnedTabs() {
-  const [pinned, setPinned] = useState<string[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = window.localStorage.getItem(PINNED_TABS_KEY);
-      return raw ? (JSON.parse(raw) as string[]) : [];
-    } catch {
-      return [];
-    }
-  });
+function readLocalPins(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(PINNED_TABS_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+function writeLocalPins(next: string[]) {
+  try {
+    window.localStorage.setItem(PINNED_TABS_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+}
+function readLocalDiagCollapsed(): boolean | null {
+  if (typeof window === "undefined") return null;
+  const v = window.localStorage.getItem(DIAGNOSTICS_COLLAPSED_KEY);
+  if (v == null) return null;
+  // "1" = collapsed (default), "0" = expanded
+  return v === "1";
+}
+function writeLocalDiagCollapsed(collapsed: boolean) {
+  try {
+    window.localStorage.setItem(DIAGNOSTICS_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Pinned-tabs state. localStorage is the instant cache (so the row renders
+ * before the network resolves); admin_preview_prefs is the source of truth
+ * so pins follow the admin across devices.
+ */
+export function usePinnedTabs() {
+  const [pinned, setPinned] = useState<string[]>(() => readLocalPins());
+  const hydratedRef = useRef(false);
+  const getPrefsFn = useServerFn(getAdminNavPrefs);
+  const setPinsFn = useServerFn(setPinnedAdminTabs);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPrefsFn({})
+      .then((res: any) => {
+        if (cancelled) return;
+        hydratedRef.current = true;
+        const remote = (res?.pinned ?? []) as string[];
+        setPinned(remote);
+        writeLocalPins(remote);
+      })
+      .catch(() => {
+        /* offline / unauth — keep localStorage value */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [getPrefsFn]);
+
   const persist = (next: string[]) => {
     setPinned(next);
-    try {
-      window.localStorage.setItem(PINNED_TABS_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
+    writeLocalPins(next);
+    setPinsFn({ data: { pinned: next } }).catch(() => {
+      /* swallow: local cache + next reload retries */
+    });
   };
+
   const toggle = (to: string) =>
-    persist(pinned.includes(to) ? pinned.filter((p) => p !== to) : [...pinned, to].slice(0, 8));
+    persist(
+      pinned.includes(to)
+        ? pinned.filter((p) => p !== to)
+        : [...pinned, to].slice(0, MAX_PINS),
+    );
+
   return { pinned, toggle, isPinned: (to: string) => pinned.includes(to) };
 }
+
+export function useDiagnosticsCollapsed() {
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    const v = readLocalDiagCollapsed();
+    return v == null ? true : v;
+  });
+  const getPrefsFn = useServerFn(getAdminNavPrefs);
+  const setCollapsedFn = useServerFn(setDiagnosticsCollapsed);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPrefsFn({})
+      .then((res: any) => {
+        if (cancelled) return;
+        const remote = !!res?.diagnosticsCollapsed;
+        setCollapsed(remote);
+        writeLocalDiagCollapsed(remote);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [getPrefsFn]);
+
+  const set = (next: boolean) => {
+    setCollapsed(next);
+    writeLocalDiagCollapsed(next);
+    setCollapsedFn({ data: { collapsed: next } }).catch(() => {});
+  };
+
+  return { collapsed, set, toggle: () => set(!collapsed) };
+}
+
 
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
   { label: "New product", to: "/admin/store", icon: Plus },
@@ -260,19 +355,9 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
   const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
-  const [diagOpen, setDiagOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(DIAGNOSTICS_COLLAPSED_KEY) === "0";
-  });
-  const toggleDiag = () => {
-    const next = !diagOpen;
-    setDiagOpen(next);
-    try {
-      window.localStorage.setItem(DIAGNOSTICS_COLLAPSED_KEY, next ? "0" : "1");
-    } catch {
-      /* ignore */
-    }
-  };
+  const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
+  const diagOpen = !diagCollapsed;
+
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { TabGuide } from "@/components/admin/TabGuide";
 import {
   listAdminUsers,
   getAdminUserDetail,
@@ -135,16 +135,7 @@ function AdminUsersPage() {
         </p>
       </div>
 
-      <AdminTabGuide
-        storageKey="users"
-        title="What this tab does"
-        summary="Authoritative directory of every authenticated user. Filters narrow by name, city, signup window, or active suspension."
-        bullets={[
-          "Row actions write to user_suspensions / user_roles and emit admin_audit_log entries.",
-          "Open the drawer for sessions, clubs, orders, reports, and notification opt-in status.",
-          "Role mutations reuse the same server functions as /admin/roles.",
-        ]}
-      />
+      <TabGuide tab="users" />
 
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
         <form
