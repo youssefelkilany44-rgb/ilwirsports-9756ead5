@@ -486,7 +486,7 @@ function AlbumCard({
           }}
         />
       )}
-    </motion.button>
+    </motion.div>
   );
 }
 
