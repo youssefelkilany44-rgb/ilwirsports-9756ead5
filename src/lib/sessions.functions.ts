@@ -1697,6 +1697,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         body: sessTitle,
         url: `/sessions/${req.session_id}`,
         source: "sessions.decideAccessRequest",
+        event: "session_join_request_decided",
         dedupeKey: `session_access_decision:${data.request_id}:${data.decision}`,
       });
     } catch (e) {
