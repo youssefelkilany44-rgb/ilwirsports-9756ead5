@@ -198,6 +198,15 @@ function AdminAnalyticsPage() {
 
   return (
     <div className="p-6 space-y-8">
+      <AdminTabGuide
+        title="Analytics"
+        storageKey="analytics"
+        summary="Track onboarding funnel health, sport selection, and conversion events. Use the backfill controls only when you need to recompute historical events after a schema change."
+        bullets={[
+          "Numbers refresh in real-time as users interact.",
+          "Enable the debug overlay to see analytics events fire in the app.",
+        ]}
+      />
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">
