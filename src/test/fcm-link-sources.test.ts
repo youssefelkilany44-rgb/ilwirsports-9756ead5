@@ -71,7 +71,7 @@ async function dispatch(payload: any) {
 describe("FCM link sources", () => {
   beforeEach(async () => { await setup(); });
 
-  it("fcmOptions.link takes precedence over data.click_action and data.link", () => {
+  it("fcmOptions.link takes precedence over data.click_action and data.link", async () => {
     const c = await dispatch({
       notification: { title: "T", body: "B" },
       fcmOptions: { link: "/from-fcmoptions" },
@@ -81,7 +81,7 @@ describe("FCM link sources", () => {
     expect((window.location as any).assign).toHaveBeenCalledWith("/from-fcmoptions");
   });
 
-  it("falls back to data.click_action when fcmOptions.link missing", () => {
+  it("falls back to data.click_action when fcmOptions.link missing", async () => {
     const c = await dispatch({
       notification: { title: "T", body: "B" },
       data: { click_action: "/from-click-action", link: "/from-data-link" },
@@ -90,7 +90,7 @@ describe("FCM link sources", () => {
     expect((window.location as any).assign).toHaveBeenCalledWith("/from-click-action");
   });
 
-  it("falls back to data.link when click_action missing", () => {
+  it("falls back to data.link when click_action missing", async () => {
     const c = await dispatch({
       notification: { title: "T", body: "B" },
       data: { link: "/from-data-link" },
@@ -99,12 +99,12 @@ describe("FCM link sources", () => {
     expect((window.location as any).assign).toHaveBeenCalledWith("/from-data-link");
   });
 
-  it("no link anywhere → toast renders without Open action (graceful fallback)", () => {
+  it("no link anywhere → toast renders without Open action (graceful fallback)", async () => {
     const c = await dispatch({ notification: { title: "T", body: "B" }, data: {} });
     expect(c.opts.action).toBeUndefined();
   });
 
-  it("empty-string link is treated as missing (no Open action, no crash)", () => {
+  it("empty-string link is treated as missing (no Open action, no crash)", async () => {
     const c = await dispatch({
       notification: { title: "T", body: "B" },
       fcmOptions: { link: "" },
@@ -113,13 +113,13 @@ describe("FCM link sources", () => {
     expect(c.opts.action).toBeUndefined();
   });
 
-  it("malformed payload with only title/body still renders toast", () => {
+  it("malformed payload with only title/body still renders toast", async () => {
     const c = await dispatch({ notification: { title: "Heads up" } });
     expect(c.msg).toBe("Heads up");
     expect(c.opts.action).toBeUndefined();
   });
 
-  it("completely empty payload → no toast (nothing to surface)", () => {
+  it("completely empty payload → no toast (nothing to surface)", async () => {
     await dispatch({ data: {} });
     expect(toastSpy).not.toHaveBeenCalled();
   });
