@@ -1,20 +1,26 @@
 /**
  * Central notification dispatcher.
  *
- * All notification senders (smart session reminders, host operation pushes,
- * admin broadcasts, weather alerts, MVP awards) must call `enqueueNotification`
- * instead of writing to `public.notifications` directly. The underlying
- * `enqueue_notification` RPC enforces:
- *   - user preference + Minimal Mode gates
- *   - per-user quiet hours (local timezone)
- *   - daily caps (2 promo/day, 1 admin/day)
- *   - 3-hour cooldown per category for low/medium priority
- *   - dedupe by (user, category, key)
- *   - engagement-decay suppression after 5 ignored in a row
+ * Two entry points (both server-only):
  *
- * Server-only. Uses the service role; never import from client code.
+ *  1. `enqueueNotification` — wraps the `enqueue_notification` RPC which
+ *     enforces preference + Minimal Mode gates, quiet hours, daily caps,
+ *     cooldowns, dedupe, and engagement-decay suppression. Use this for
+ *     non-critical notifications that should respect the full ladder.
+ *
+ *  2. `notifyUsers` — direct, fire-and-forget dispatch that writes one
+ *     `notification_history` row per user and sends FCM via `sendFcmMessage`,
+ *     filtering by `profiles_private.notif_<category>` + `notif_minimal_mode`.
+ *     Use this for transactional/event notifications (request approved,
+ *     payment status change, MVP awarded, order shipped, etc.) where the
+ *     existing engagement ladder is overkill but per-user prefs still apply.
+ *
+ * NEITHER throws into the caller. Failures are logged to `client_errors`
+ * with source='notify' so calling business logic (a session join, an
+ * order update, etc.) is never blocked by FCM downtime.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendFcmMessage } from "@/lib/fcm.server";
 
 export type NotificationCategory =
   | "system"
@@ -36,9 +42,7 @@ export type EnqueueArgs = {
   title: string;
   body?: string | null;
   link?: string | null;
-  /** Same (user, category, key) is delivered at most once. */
   dedupKey?: string | null;
-  /** 1 (low) – 10 (critical). 8+ bypasses cooldown; 9+ admin bypasses daily cap. */
   priority?: number;
   campaignId?: string | null;
   metadata?: Record<string, unknown>;
@@ -71,10 +75,6 @@ export async function enqueueNotification(args: EnqueueArgs): Promise<EnqueueRes
   return { sent: false, reason: row?.reason ?? "unknown" };
 }
 
-/**
- * Fan a single notification out to many users. Calls run in parallel batches
- * of 25 to keep the service role pool happy on large broadcasts.
- */
 export async function enqueueMany(
   userIds: string[],
   base: Omit<EnqueueArgs, "userId">,
@@ -93,4 +93,278 @@ export async function enqueueMany(
     }
   }
   return { sent, skipped };
+}
+
+// ---------------------------------------------------------------------------
+// notifyUsers — direct dispatch path (TASK 1)
+// ---------------------------------------------------------------------------
+
+/** Push-dispatch categories — must map to a `notif_<category>` column in
+ * `profiles_private`. Aligns with the cron drainer in
+ * `src/routes/api.public.push-dispatch.ts`. */
+export type NotifyCategory =
+  | "sessions"
+  | "clubs"
+  | "messages"
+  | "mentions"
+  | "nearby"
+  | "drops"
+  | "achievements"
+  | "general";
+
+const CRITICAL_CATEGORIES = new Set<NotifyCategory>([
+  "messages",
+  "mentions",
+  "sessions",
+]);
+
+type NotifyArgs = {
+  userIds: string[];
+  category: NotifyCategory;
+  title: string;
+  body: string;
+  url?: string | null;
+  imageUrl?: string | null;
+  iconUrl?: string | null;
+  /** Optional caller tag — included in client_errors metadata on failure. */
+  source?: string;
+};
+
+export type NotifyStep = {
+  step: string;
+  ok: boolean;
+  detail?: string;
+};
+
+export type NotifyResult = {
+  ok: boolean;
+  attempted: number;
+  history: number;
+  tokens: number;
+  pushed: number;
+  skipped: number;
+  failed: number;
+  steps: NotifyStep[];
+};
+
+async function logNotifyFailure(source: string, message: string, ctx?: unknown) {
+  try {
+    await supabaseAdmin.from("client_errors").insert({
+      source: "notify",
+      message: `[${source}] ${message}`,
+      metadata: (ctx ?? {}) as never,
+    } as never);
+  } catch {
+    // last-resort: don't escalate
+    console.error("[notify] client_errors insert failed", source, message);
+  }
+}
+
+type Prefs = {
+  id: string;
+  notif_minimal_mode: boolean | null;
+  notif_sessions: boolean | null;
+  notif_clubs: boolean | null;
+  notif_messages: boolean | null;
+  notif_mentions: boolean | null;
+  notif_nearby: boolean | null;
+  notif_drops: boolean | null;
+  notif_achievements: boolean | null;
+};
+
+function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
+  if (!p) return true; // no row → defaults allow
+  if (p.notif_minimal_mode && !CRITICAL_CATEGORIES.has(category)) return false;
+  const key = `notif_${category}` as keyof Prefs;
+  if (key in p && p[key] === false) return false;
+  return true;
+}
+
+/**
+ * Fire-and-forget transactional push.
+ *
+ * Always returns a NotifyResult — never throws. On any internal error the
+ * caller's flow proceeds and the failure is recorded in `client_errors`
+ * with source='notify' so it surfaces in /admin/errors.
+ */
+export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
+  const source = args.source ?? "notifyUsers";
+  const result: NotifyResult = {
+    ok: false,
+    attempted: args.userIds.length,
+    history: 0,
+    tokens: 0,
+    pushed: 0,
+    skipped: 0,
+    failed: 0,
+    steps: [],
+  };
+  const uniqueIds = Array.from(new Set(args.userIds.filter((u) => !!u)));
+  if (uniqueIds.length === 0) {
+    result.ok = true;
+    result.steps.push({ step: "input", ok: true, detail: "no recipients" });
+    return result;
+  }
+
+  // -------- Step 1: per-user prefs ---------------------------------------
+  let prefsByUser = new Map<string, Prefs>();
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("profiles_private")
+      .select(
+        "id,notif_minimal_mode,notif_sessions,notif_clubs,notif_messages,notif_mentions,notif_nearby,notif_drops,notif_achievements",
+      )
+      .in("id", uniqueIds);
+    if (error) throw new Error(error.message);
+    for (const p of (data ?? []) as Prefs[]) prefsByUser.set(p.id, p);
+    result.steps.push({
+      step: "load_prefs",
+      ok: true,
+      detail: `${prefsByUser.size}/${uniqueIds.length}`,
+    });
+  } catch (e) {
+    const msg = (e as Error)?.message ?? String(e);
+    result.steps.push({ step: "load_prefs", ok: false, detail: msg });
+    await logNotifyFailure(source, `load_prefs: ${msg}`, { args });
+    // Continue without prefs — default-allow
+    prefsByUser = new Map();
+  }
+
+  const eligibleIds = uniqueIds.filter((id) =>
+    allowsCategory(prefsByUser.get(id), args.category),
+  );
+  result.skipped = uniqueIds.length - eligibleIds.length;
+  if (eligibleIds.length === 0) {
+    result.ok = true;
+    result.steps.push({ step: "filter_prefs", ok: true, detail: "all filtered" });
+    return result;
+  }
+
+  // -------- Step 2: history rows -----------------------------------------
+  let historyByUser = new Map<string, string>();
+  try {
+    const rows = eligibleIds.map((uid) => ({
+      user_id: uid,
+      title: args.title,
+      body: args.body,
+      url: args.url ?? null,
+      image_url: args.imageUrl ?? null,
+      icon_url: args.iconUrl ?? null,
+      category: args.category,
+      status: "delivered",
+    }));
+    const { data, error } = await supabaseAdmin
+      .from("notification_history")
+      .insert(rows as never)
+      .select("id,user_id");
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as Array<{ id: string; user_id: string }>) {
+      historyByUser.set(r.user_id, r.id);
+    }
+    result.history = historyByUser.size;
+    result.steps.push({ step: "insert_history", ok: true, detail: `${result.history} rows` });
+  } catch (e) {
+    const msg = (e as Error)?.message ?? String(e);
+    result.steps.push({ step: "insert_history", ok: false, detail: msg });
+    await logNotifyFailure(source, `insert_history: ${msg}`, { args });
+    return result; // can't proceed without history rows
+  }
+
+  // -------- Step 3: tokens ------------------------------------------------
+  let tokens: Array<{ user_id: string; token: string }> = [];
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("fcm_tokens")
+      .select("user_id,token")
+      .in("user_id", eligibleIds);
+    if (error) throw new Error(error.message);
+    tokens = (data ?? []) as Array<{ user_id: string; token: string }>;
+    result.tokens = tokens.length;
+    result.steps.push({
+      step: "load_tokens",
+      ok: true,
+      detail: `${tokens.length} device(s)`,
+    });
+  } catch (e) {
+    const msg = (e as Error)?.message ?? String(e);
+    result.steps.push({ step: "load_tokens", ok: false, detail: msg });
+    await logNotifyFailure(source, `load_tokens: ${msg}`, { args });
+    // history was written — still partial success
+    result.ok = result.history > 0;
+    return result;
+  }
+
+  if (tokens.length === 0) {
+    result.ok = true;
+    result.steps.push({ step: "send_fcm", ok: true, detail: "no devices" });
+    return result;
+  }
+
+  // -------- Step 4: FCM send (batched, never throws) ---------------------
+  const dropTokens: string[] = [];
+  const failedHistoryIds: string[] = [];
+  const batchSize = 20;
+  for (let i = 0; i < tokens.length; i += batchSize) {
+    const slice = tokens.slice(i, i + batchSize);
+    const sendResults = await Promise.all(
+      slice.map((row) =>
+        sendFcmMessage({
+          token: row.token,
+          title: args.title,
+          body: args.body,
+          url: args.url ?? null,
+          imageUrl: args.imageUrl ?? null,
+          iconUrl: args.iconUrl ?? null,
+          notificationId: historyByUser.get(row.user_id) ?? null,
+          category: args.category,
+        })
+          .then((r) => ({ row, r }))
+          .catch((err) => ({
+            row,
+            r: { ok: false, status: 0, error: String(err?.message ?? err) } as const,
+          })),
+      ),
+    );
+    for (const { row, r } of sendResults) {
+      if (r.ok) {
+        result.pushed += 1;
+      } else {
+        result.failed += 1;
+        if ((r as { invalidToken?: boolean }).invalidToken) dropTokens.push(row.token);
+        const hid = historyByUser.get(row.user_id);
+        if (hid) failedHistoryIds.push(hid);
+      }
+    }
+  }
+
+  if (failedHistoryIds.length > 0) {
+    await supabaseAdmin
+      .from("notification_history")
+      .update({ status: "failed" } as never)
+      .in("id", failedHistoryIds)
+      .then(() => undefined, () => undefined);
+  }
+  if (dropTokens.length > 0) {
+    await supabaseAdmin
+      .from("fcm_tokens")
+      .delete()
+      .in("token", dropTokens)
+      .then(() => undefined, () => undefined);
+  }
+
+  result.steps.push({
+    step: "send_fcm",
+    ok: result.failed === 0,
+    detail: `pushed=${result.pushed} failed=${result.failed} dropped=${dropTokens.length}`,
+  });
+  result.ok = result.history > 0; // history is the source of truth
+  return result;
+}
+
+/** Convenience: notify a single user. */
+export function notifyUser(
+  userId: string,
+  rest: Omit<NotifyArgs, "userIds">,
+): Promise<NotifyResult> {
+  return notifyUsers({ ...rest, userIds: [userId] });
 }
