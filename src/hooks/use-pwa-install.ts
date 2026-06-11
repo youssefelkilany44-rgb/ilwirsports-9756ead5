@@ -141,12 +141,13 @@ if (typeof window !== "undefined") {
 
 async function logEvent(event: string, platform: Platform, browser: BrowserKind) {
   try {
-    const { data: u } = await supabase.auth.getUser();
+    const { currentUserId } = await import("@/lib/current-user");
+    const uid = await currentUserId();
     await supabase.from("pwa_install_events").insert({
       event,
       platform,
       browser,
-      user_id: u.user?.id ?? null,
+      user_id: uid,
     });
   } catch {
     /* noop */
@@ -232,8 +233,8 @@ export function usePwaInstall() {
     let cancel = false;
     (async () => {
       try {
-        const { data: u } = await supabase.auth.getUser();
-        const uid = u.user?.id;
+        const { currentUserId } = await import("@/lib/current-user");
+        const uid = await currentUserId();
         if (!uid) return;
         const { data } = await supabase
           .from("pwa_user_install")
@@ -260,8 +261,8 @@ export function usePwaInstall() {
     syncedRef.current = true;
     (async () => {
       try {
-        const { data: u } = await supabase.auth.getUser();
-        const uid = u.user?.id;
+        const { currentUserId } = await import("@/lib/current-user");
+        const uid = await currentUserId();
         if (!uid) return;
         await supabase.from("pwa_user_install").upsert(
           {
