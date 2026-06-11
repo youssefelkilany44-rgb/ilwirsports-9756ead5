@@ -66,9 +66,11 @@ describe("native-bridge web safety", () => {
   });
 
   it("does NOT report misuse on native (Capacitor.isNativePlatform() === true)", async () => {
+    (window as any).Capacitor = { isNativePlatform: () => true };
+    (globalThis as any).Capacitor = (window as any).Capacitor;
     const mod = await freshModule();
     mod.__resetNativeBridgeMisuseForTests();
-    (window as any).Capacitor = { isNativePlatform: () => true };
+    expect(mod.safeIsCapacitor()).toBe(true);
 
     // Plugin import will fail in jsdom — that's fine, triggerHaptic must
     // swallow it and must NOT call the misuse reporter on native.
@@ -77,8 +79,8 @@ describe("native-bridge web safety", () => {
     await Promise.resolve();
 
     expect(reportMock).not.toHaveBeenCalled();
-    expect(mod.safeIsCapacitor()).toBe(true);
   });
+});
 });
 
 describe("reportNativeMisuseOnce fallback POST", () => {
