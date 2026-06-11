@@ -43,7 +43,9 @@ import {
   Image as ImageIcon,
   Smartphone,
   BarChart3,
-
+  Pin,
+  PinOff,
+  ChevronDown,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
