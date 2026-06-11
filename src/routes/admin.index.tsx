@@ -156,6 +156,8 @@ function AdminDashboard() {
 
   return (
     <div className="p-5 md:p-8 lg:p-10">
+      <TabGuide tab="dashboard" />
+
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
