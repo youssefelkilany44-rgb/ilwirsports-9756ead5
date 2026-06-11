@@ -200,8 +200,12 @@ export type FcmSendResult = {
 };
 
 export async function sendFcmMessage(input: FcmSendInput): Promise<FcmSendResult> {
-  const sa = getServiceAccount();
-  if (!sa) return { ok: false, status: 0, error: "service_account_missing" };
+  const validation = validateServiceAccount();
+  if (!validation.ok) {
+    console.error("[fcm.server]", validation.code, validation.message);
+    return { ok: false, status: 0, error: validation.message };
+  }
+  const sa = validation.sa;
   const accessToken = await mintAccessToken();
   if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
 
