@@ -1,11 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, BellOff, Loader2, Moon, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { NOTIFICATION_EVENTS } from "@/lib/notification-events";
 
 export const Route = createFileRoute("/settings/notification-preferences")({
   head: () => ({
