@@ -200,6 +200,7 @@ function handleFcmRegistrationFailure(err: unknown) {
           platform,
           errorName: sanitized.name,
           errorCode: sanitized.code,
+          errorDetails: sanitized.details,
           permission: typeof Notification !== "undefined" ? Notification.permission : "unsupported",
         },
       }),
