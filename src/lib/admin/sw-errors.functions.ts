@@ -26,7 +26,8 @@ export type SwErrorRow = {
   stack: string | null;
   route: string | null;
   user_agent: string | null;
-  context: Record<string, unknown | null> | null;
+  // Matches supabase JSON column shape (indexable, non-null values).
+  context: Record<string, unknown> | null | any;
 };
 
 export const listSwErrors = createServerFn({ method: "POST" })
