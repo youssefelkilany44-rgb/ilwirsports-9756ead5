@@ -36,7 +36,13 @@ import {
   Search,
   Shield,
   ShieldOff,
+  List as ListIcon,
+  Globe as GlobeIcon,
+  BarChart3,
 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UsersGlobe } from "@/components/admin/UsersGlobe";
+import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
@@ -136,6 +142,21 @@ function AdminUsersPage() {
       </div>
 
       <TabGuide tab="users" />
+
+      <Tabs defaultValue="list" className="space-y-4">
+        <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
+          <TabsTrigger value="list" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <ListIcon className="mr-1.5 h-3.5 w-3.5" /> List
+          </TabsTrigger>
+          <TabsTrigger value="map" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Map
+          </TabsTrigger>
+          <TabsTrigger value="analytics" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Analytics
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="list" className="space-y-4">
 
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
         <form
@@ -359,6 +380,16 @@ function AdminUsersPage() {
         onRevoke={(user_id, role) => revokeMut.mutate({ user_id, role })}
         onGrant={(email, role) => grantMut.mutate({ email, role })}
       />
+        </TabsContent>
+
+        <TabsContent value="map">
+          <UsersGlobe />
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <UsersAnalytics />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
