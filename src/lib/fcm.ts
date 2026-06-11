@@ -98,50 +98,104 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null
 }
 
 /**
- * One-shot, throttled failure surface for getToken() crashes. We get a
- * single sonner toast per session with a tap-to-retry action (max 3
- * attempts/session); the third failure points users to
- * /settings/notifications instead of nagging them again.
+ * One-shot, throttled failure surface for getToken() crashes. Single sonner
+ * toast per session with tap-to-retry (max 3 attempts); the third failure
+ * points users to /settings/notifications. Retries use exponential backoff
+ * (1s → 2s → 4s, capped at 30s) so we never hammer FCM, and toasts are
+ * suppressed within a 4s cooldown so rapid consecutive failures don't spam.
  */
 const FCM_RETRY_MAX = 3;
+const FCM_BACKOFF_BASE_MS = 1_000;
+const FCM_BACKOFF_CAP_MS = 30_000;
+const FCM_TOAST_COOLDOWN_MS = 4_000;
 let fcmRegistrationAttempts = 0;
 let fcmFailureToastShown = false;
+let fcmLastToastAt = 0;
+let fcmRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function __resetFcmRetryStateForTests() {
+  fcmRegistrationAttempts = 0;
+  fcmFailureToastShown = false;
+  fcmLastToastAt = 0;
+  if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
+  fcmRetryTimer = null;
+  cachedToken = null;
+  registeringPromise = null;
+}
+
+function sanitizeFcmError(err: unknown) {
+  const e = err as { name?: string; code?: string; message?: string; stack?: string } | null;
+  const raw = e?.message ?? String(err ?? "");
+  // Strip anything that looks like a secret (long base64-ish blobs, bearer tokens, keys).
+  const message = raw
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]")
+    .slice(0, 500);
+  const stack = e?.stack ? e.stack.replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]").slice(0, 2000) : null;
+  return { name: e?.name ?? "Error", code: e?.code ?? null, message, stack };
+}
 
 function handleFcmRegistrationFailure(err: unknown) {
   fcmRegistrationAttempts += 1;
+  const sanitized = sanitizeFcmError(err);
+  const attempt = fcmRegistrationAttempts;
+  const platform = typeof navigator !== "undefined" ? detectFcmPlatform() : "web";
+
   void import("@/lib/error-reporter")
     .then(({ reportClientError }) =>
       reportClientError({
         source: "fcm-registration",
-        message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack ?? null : null,
+        message: `[attempt ${attempt}/${FCM_RETRY_MAX}] ${sanitized.message}`,
+        stack: sanitized.stack,
         context: {
-          attempt: fcmRegistrationAttempts,
-          platform: typeof navigator !== "undefined" ? detectFcmPlatform() : "web",
+          attempt,
+          maxAttempts: FCM_RETRY_MAX,
+          platform,
+          errorName: sanitized.name,
+          errorCode: sanitized.code,
+          permission: typeof Notification !== "undefined" ? Notification.permission : "unsupported",
         },
       }),
     )
     .catch(() => {});
 
   if (typeof window === "undefined") return;
-  if (fcmFailureToastShown) return;
+
+  // Schedule the next retry with exponential backoff — only when we haven't
+  // exhausted our budget. We never auto-retry past the cap; users can still
+  // tap the toast Retry action.
+  if (attempt < FCM_RETRY_MAX) {
+    const delay = Math.min(FCM_BACKOFF_BASE_MS * 2 ** (attempt - 1), FCM_BACKOFF_CAP_MS);
+    if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
+    fcmRetryTimer = setTimeout(() => {
+      fcmRetryTimer = null;
+      cachedToken = null;
+      registeringPromise = null;
+      void getDeviceToken();
+    }, delay);
+  }
+
+  // Rapid-retry guard: suppress toasts within the cooldown window.
+  const now = Date.now();
+  if (fcmFailureToastShown && now - fcmLastToastAt < FCM_TOAST_COOLDOWN_MS) return;
   fcmFailureToastShown = true;
+  fcmLastToastAt = now;
 
   void import("sonner")
     .then(({ toast }) => {
-      if (fcmRegistrationAttempts >= FCM_RETRY_MAX) {
-        toast.error("Push notifications are disabled", {
-          description: "Manage push notifications in Settings.",
+      if (attempt >= FCM_RETRY_MAX) {
+        toast.error("Push notification setup failed", {
+          id: "fcm-failed-final",
+          description: "Enable them in Settings > Notifications.",
           action: {
             label: "Open settings",
-            onClick: () => {
-              window.location.assign("/settings/notifications");
-            },
+            onClick: () => window.location.assign("/settings/notifications"),
           },
         });
         return;
       }
       toast.error("Push notifications couldn't be set up — tap to retry", {
+        id: "fcm-retry",
         action: {
           label: "Retry",
           onClick: () => {
