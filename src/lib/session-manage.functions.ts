@@ -9,7 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { enqueueMany } from "@/lib/notify.server";
+
 
 type Priority = "low" | "medium" | "high";
 type Change = {
@@ -89,6 +89,7 @@ async function notifyParticipants(
     .map((p) => p.user_id)
     .filter((u: string) => u && u !== excludeUserId);
   if (!ids.length) return;
+  const { enqueueMany } = await import("@/lib/notify.server");
   await enqueueMany(ids, {
     category: "session_reminder",
     type: payload.type,

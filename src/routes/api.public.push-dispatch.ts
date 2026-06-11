@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendFcmMessage, fcmConfigStatus } from "@/lib/fcm.server";
+type FcmModule = typeof import("@/lib/fcm.server");
+let _fcm: FcmModule | null = null;
+async function fcm(): Promise<FcmModule> {
+  if (!_fcm) _fcm = await import("@/lib/fcm.server");
+  return _fcm;
+}
 
 /**
  * Cron-callable endpoint that drains queued/scheduled push_campaigns and
@@ -53,6 +58,7 @@ type AudienceShape = {
 const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
 
 async function handler() {
+  const { sendFcmMessage, fcmConfigStatus } = await fcm();
   const status = fcmConfigStatus();
   if (!status.serviceAccount || !status.projectId) {
     return Response.json(

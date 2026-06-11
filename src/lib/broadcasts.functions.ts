@@ -19,7 +19,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { enqueueMany } from "@/lib/notify.server";
+
 
 const ADMIN_ROLES = ["admin"] as const;
 
@@ -195,6 +195,7 @@ export async function dispatchCampaign(id: string): Promise<{
     const audience = AudienceSchema.parse(claim.audience ?? {});
     const recipients = await resolveAudience(audience);
     const dedup = `broadcast:${claim.id}`;
+    const { enqueueMany } = await import("@/lib/notify.server");
     const { sent, skipped } = await enqueueMany(recipients, {
       category: "admin_broadcast",
       type: "announcement",

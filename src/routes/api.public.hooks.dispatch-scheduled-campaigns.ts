@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { fcmConfigStatus } from "@/lib/fcm.server";
+
 
 /**
  * pg_cron-callable hook. Promotes any campaign whose scheduled_at <= now()
@@ -26,6 +26,7 @@ async function guarded({ request }: { request: Request }) {
 }
 
 async function handler({ request }: { request: Request }) {
+  const { fcmConfigStatus } = await import("@/lib/fcm.server");
   const status = fcmConfigStatus();
 
   const nowIso = new Date().toISOString();
