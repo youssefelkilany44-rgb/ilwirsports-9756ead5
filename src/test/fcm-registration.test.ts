@@ -107,7 +107,7 @@ describe("FCM registration", () => {
     const fcm = await freshFcm();
 
     await fcm.getDeviceToken();
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
 
     expect(toastError).toHaveBeenCalledWith(
       "Push notifications couldn't be set up — tap to retry",
@@ -134,12 +134,12 @@ describe("FCM registration", () => {
     const fcm = await freshFcm();
 
     await fcm.getDeviceToken();
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
     expect(toastError).toHaveBeenCalledTimes(1);
 
     // 2nd auto-retry fires after ~1s backoff — toast must NOT re-appear (cooldown 4s)
     await vi.advanceTimersByTimeAsync(1_100);
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
     expect(toastError).toHaveBeenCalledTimes(1);
   });
 
@@ -149,15 +149,15 @@ describe("FCM registration", () => {
     const fcm = await freshFcm();
 
     await fcm.getDeviceToken();                  // attempt 1
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(1_000);   // backoff → attempt 2
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(2);
 
     await vi.advanceTimersByTimeAsync(2_000);   // backoff → attempt 3 (last)
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
     expect(getTokenMock).toHaveBeenCalledTimes(3);
 
     // No further auto-retry after the cap
@@ -175,7 +175,7 @@ describe("FCM registration", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     // settle the toast import after the 3rd failure (cooldown elapsed)
     await vi.advanceTimersByTimeAsync(5_000);
-    await Promise.resolve(); await Promise.resolve();
+    await flushAsync();
 
     const finalCall = toastError.mock.calls.find(
       (c) => c[0] === "Push notification setup failed",
