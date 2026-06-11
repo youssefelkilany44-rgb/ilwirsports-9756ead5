@@ -123,8 +123,8 @@ function Page() {
           >
             /admin/notifications/monitoring
           </Link>
-          : `delivered` / `skipped:<reason>` for notifications,{" "}
-          `<prev> → <new>` for payment authorization transitions.
+          {": "}
+          {"`delivered` / `skipped:<reason>` for notifications, `<prev> → <new>` for payment authorization transitions."}
         </p>
       </div>
     </div>
