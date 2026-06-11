@@ -151,16 +151,35 @@ function requestFcmRetry() {
   void getDeviceToken();
 }
 
-function sanitizeFcmError(err: unknown) {
-  const e = err as { name?: string; code?: string; message?: string; stack?: string } | null;
-  const raw = e?.message ?? String(err ?? "");
-  // Strip anything that looks like a secret (long base64-ish blobs, bearer tokens, keys).
-  const message = raw
+function redactString(s: string): string {
+  return s
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]")
-    .slice(0, 500);
-  const stack = e?.stack ? e.stack.replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]").slice(0, 2000) : null;
-  return { name: e?.name ?? "Error", code: e?.code ?? null, message, stack };
+    .replace(/[A-Za-z0-9_-]{40,}/g, "[redacted]");
+}
+function sanitizeFcmError(err: unknown) {
+  const e = err as
+    | { name?: string; code?: string; message?: string; stack?: string; [k: string]: unknown }
+    | null;
+  const raw = e?.message ?? String(err ?? "");
+  const message = redactString(raw).slice(0, 500);
+  const stack = e?.stack ? redactString(e.stack).slice(0, 2000) : null;
+  // Walk enumerable nested properties (excluding the canonical ones) and
+  // redact stringified values so we never leak token-like blobs hiding in
+  // attached error metadata (e.g. err.serverResponse, err.customData).
+  const details: Record<string, string> = {};
+  if (e && typeof e === "object") {
+    for (const k of Object.keys(e)) {
+      if (k === "name" || k === "code" || k === "message" || k === "stack") continue;
+      try {
+        const v = (e as Record<string, unknown>)[k];
+        const str = typeof v === "string" ? v : JSON.stringify(v);
+        if (str) details[k] = redactString(str).slice(0, 500);
+      } catch {
+        /* unserializable — skip */
+      }
+    }
+  }
+  return { name: e?.name ?? "Error", code: e?.code ?? null, message, stack, details };
 }
 
 function handleFcmRegistrationFailure(err: unknown) {
