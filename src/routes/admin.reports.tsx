@@ -249,8 +249,8 @@ function ReportsPage() {
               const isOpen = !!expanded[r.id];
               const sev = deriveSeverity(r);
               return (
-                <>
-                  <TableRow key={r.id}>
+                <FragmentRow key={r.id} isOpen={isOpen}>
+                  <TableRow>
                     <TableCell>
                       <input
                         type="checkbox"
