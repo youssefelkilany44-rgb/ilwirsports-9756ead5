@@ -4,8 +4,10 @@ name: RLS Audit (Lovable Cloud)
 # RLS-enabled public tables and flag zero-policy regressions against the
 # allowlist in scripts/rls-allowlist.json.
 #
-# Starts in REPORT-ONLY mode (FAIL_ON_REGRESSION=false). Flip to "true" once
-# the zero-policy backlog is restored (<5) to make this enforcing.
+# Tunable via repo/workflow env (no code changes required):
+#   FAIL_ON_REGRESSION    "true" | "false"   default "false" (report-only)
+#   REGRESSION_THRESHOLD  integer            default 0
+#   ALLOWLIST_PATH        path               default scripts/rls-allowlist.json
 #
 # Required repo secrets:
 #   AUDIT_FN_URL       — https://<project-ref>.functions.supabase.co/rls-policy-audit
@@ -19,8 +21,15 @@ on:
       - "scripts/rls-allowlist.json"
       - ".github/workflows/rls-audit-cloud.yml"
   schedule:
-    - cron: "0 3 * * *"   # nightly 03:00 UTC
+    - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      fail_on_regression:
+        description: "Fail when regressions exceed threshold"
+        default: "false"
+      regression_threshold:
+        description: "Max allowed zero-policy regressions"
+        default: "0"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,10 +42,13 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      actions: read
     env:
       AUDIT_FN_URL: ${{ secrets.AUDIT_FN_URL }}
       RLS_AUDIT_TOKEN: ${{ secrets.RLS_AUDIT_TOKEN }}
-      FAIL_ON_REGRESSION: "false"   # REPORT-ONLY until backlog is restored
+      FAIL_ON_REGRESSION: ${{ vars.FAIL_ON_REGRESSION || inputs.fail_on_regression || 'false' }}
+      REGRESSION_THRESHOLD: ${{ vars.REGRESSION_THRESHOLD || inputs.regression_threshold || '0' }}
+      ALLOWLIST_PATH: ${{ vars.ALLOWLIST_PATH || 'scripts/rls-allowlist.json' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -48,9 +60,31 @@ jobs:
             echo "::error::AUDIT_FN_URL and RLS_AUDIT_TOKEN must be configured."
             exit 1
           fi
+
+      - name: Download last successful baseline
+        id: baseline
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: rls-audit-cloud.yml
+          workflow_conclusion: success
+          name: rls-audit-cloud-snapshot
+          path: baseline
+          if_no_artifact_found: warn
+
+      - name: Set baseline path
+        run: |
+          if [ -f baseline/zero-policy-snapshot.json ]; then
+            echo "BASELINE_PATH=$PWD/baseline/zero-policy-snapshot.json" >> "$GITHUB_ENV"
+            echo "Using baseline from previous successful run."
+          else
+            echo "No baseline found — diff will be empty on first run."
+          fi
+
       - name: Run snapshot via edge function
         run: node scripts/zero-policy-snapshot.mjs --out=db-audit-results
-      - name: Upload artifact
+
+      - name: Upload artifact (JSON + CSV + MD)
         if: always()
         uses: actions/upload-artifact@v5
         with:
@@ -58,6 +92,7 @@ jobs:
           path: db-audit-results/zero-policy-snapshot.*
           if-no-files-found: error
           retention-days: 30
+
       - name: Comment on PR
         if: github.event_name == 'pull_request' && always()
         uses: marocchino/sticky-pull-request-comment@v2
