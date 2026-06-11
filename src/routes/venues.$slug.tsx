@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Calendar, Users, Sparkles } from "lucide-react";
 import { getVenueProfileBySlugFn } from "@/lib/venues.functions";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 
 export const Route = createFileRoute("/venues/$slug")({
   head: ({ params }) => ({
@@ -19,31 +20,25 @@ export const Route = createFileRoute("/venues/$slug")({
     ],
   }),
   component: VenueProfilePage,
-  errorComponent: ({ error, reset }) => {
-    const router = useRouter();
-    return (
-      <div className="mx-auto max-w-xl p-6 text-pearl">
-        <p className="text-sm text-mist">Could not load venue.</p>
-        <p className="mt-1 text-xs text-mist/70">{(error as Error)?.message}</p>
-        <button
-          onClick={() => {
-            reset();
-            router.invalidate();
-          }}
-          className="mt-3 rounded-full bg-emerald-core/15 px-3 py-1.5 text-xs font-semibold text-emerald-core"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  },
+  errorComponent: ({ error, reset }) => (
+    <RouteErrorFallback
+      source="route:venues.$slug"
+      error={error}
+      reset={reset}
+      title="Venue not found or unavailable"
+      description="We couldn't load this venue right now."
+      primary={{ kind: "link", to: "/sessions", label: "Browse all venues" }}
+      secondary={{ kind: "retry", label: "Retry" }}
+    />
+  ),
   notFoundComponent: () => (
-    <div className="mx-auto max-w-xl p-6 text-pearl">
-      <p className="text-sm">Venue not found.</p>
-      <Link to="/sessions" className="text-xs text-emerald-core">
-        Browse sessions
-      </Link>
-    </div>
+    <RouteErrorFallback
+      source="route:venues.$slug:notfound"
+      error={new Error("venue not found")}
+      reset={() => {}}
+      title="Venue not found or unavailable"
+      primary={{ kind: "link", to: "/sessions", label: "Browse all venues" }}
+    />
   ),
 });
 
