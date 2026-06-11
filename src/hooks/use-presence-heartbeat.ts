@@ -70,12 +70,18 @@ export function usePresenceHeartbeat() {
 
         if (!reportedSessionIdsRef.current.has(sessionId)) {
           reportedSessionIdsRef.current.add(sessionId);
+          const message =
+            err instanceof Error ? err.message : "Heartbeat upsert failed";
+          const dedupeKey = `presence-heartbeat:${sessionId}:${message.slice(0, 80)}`;
           void reportClientError({
             source: "presence-heartbeat",
-            message:
-              err instanceof Error ? err.message : "Heartbeat upsert failed",
+            message,
             stack: err instanceof Error ? err.stack : null,
-            context: { sessionId },
+            context: {
+              sessionId,
+              dedupeKey,
+              consecutiveFailures: consecutiveFailuresRef.current,
+            },
           });
         }
 
