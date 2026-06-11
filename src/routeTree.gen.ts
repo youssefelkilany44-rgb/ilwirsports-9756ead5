@@ -249,6 +249,7 @@ import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
+import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
@@ -1500,6 +1501,12 @@ const AdminStorePreviewCartRoute = AdminStorePreviewCartRouteImport.update({
   path: '/cart',
   getParentRoute: () => AdminStorePreviewRoute,
 } as any)
+const AdminNotificationsCampaignsCampaignIdRoute =
+  AdminNotificationsCampaignsCampaignIdRouteImport.update({
+    id: '/$campaignId',
+    path: '/$campaignId',
+    getParentRoute: () => AdminNotificationsCampaignsRoute,
+  } as any)
 const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
   id: '/api/public/og/user/$handle',
   path: '/api/public/og/user/$handle',
@@ -1713,7 +1720,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
-  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
@@ -1757,6 +1764,7 @@ export interface FileRoutesByFullPath {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -1958,7 +1966,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
-  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
@@ -2001,6 +2009,7 @@ export interface FileRoutesByTo {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -2207,7 +2216,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
-  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRoute
+  '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
@@ -2251,6 +2260,7 @@ export interface FileRoutesById {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
@@ -2500,6 +2510,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2744,6 +2755,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -2993,6 +3005,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
@@ -4829,6 +4842,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStorePreviewCartRouteImport
       parentRoute: typeof AdminStorePreviewRoute
     }
+    '/admin/notifications/campaigns/$campaignId': {
+      id: '/admin/notifications/campaigns/$campaignId'
+      path: '/$campaignId'
+      fullPath: '/admin/notifications/campaigns/$campaignId'
+      preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
+      parentRoute: typeof AdminNotificationsCampaignsRoute
+    }
     '/api/public/og/user/$handle': {
       id: '/api/public/og/user/$handle'
       path: '/api/public/og/user/$handle'
@@ -4949,14 +4969,30 @@ const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
   AdminArticlesRouteChildren,
 )
 
+interface AdminNotificationsCampaignsRouteChildren {
+  AdminNotificationsCampaignsCampaignIdRoute: typeof AdminNotificationsCampaignsCampaignIdRoute
+}
+
+const AdminNotificationsCampaignsRouteChildren: AdminNotificationsCampaignsRouteChildren =
+  {
+    AdminNotificationsCampaignsCampaignIdRoute:
+      AdminNotificationsCampaignsCampaignIdRoute,
+  }
+
+const AdminNotificationsCampaignsRouteWithChildren =
+  AdminNotificationsCampaignsRoute._addFileChildren(
+    AdminNotificationsCampaignsRouteChildren,
+  )
+
 interface AdminNotificationsRouteChildren {
-  AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRoute
+  AdminNotificationsCampaignsRoute: typeof AdminNotificationsCampaignsRouteWithChildren
   AdminNotificationsDeepLinkTesterRoute: typeof AdminNotificationsDeepLinkTesterRoute
   AdminNotificationsMonitoringRoute: typeof AdminNotificationsMonitoringRoute
 }
 
 const AdminNotificationsRouteChildren: AdminNotificationsRouteChildren = {
-  AdminNotificationsCampaignsRoute: AdminNotificationsCampaignsRoute,
+  AdminNotificationsCampaignsRoute:
+    AdminNotificationsCampaignsRouteWithChildren,
   AdminNotificationsDeepLinkTesterRoute: AdminNotificationsDeepLinkTesterRoute,
   AdminNotificationsMonitoringRoute: AdminNotificationsMonitoringRoute,
 }
