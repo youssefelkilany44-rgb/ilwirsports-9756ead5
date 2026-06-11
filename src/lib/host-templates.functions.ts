@@ -15,7 +15,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { enqueueNotification } from "@/lib/notify.server";
+
 import {
   HOST_TEMPLATES,
   TEMPLATES_BY_KEY,
@@ -120,6 +120,7 @@ export const sendHostTemplate = createServerFn({ method: "POST" })
 
     let sentCount = 0;
     let skipped = 0;
+    const { enqueueNotification } = await import("@/lib/notify.server");
     for (const uid of recipients) {
       const res = await enqueueNotification({
         userId: uid,

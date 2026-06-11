@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendFcmMessage } from "@/lib/fcm.server";
+
 import { ALL_DEEP_LINK_TYPES, resolveDeepLink, type DeepLinkTargetType } from "@/lib/deep-link";
 
 /**
@@ -129,7 +129,7 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
       } as never)
       .select("id")
       .single();
-
+    const { sendFcmMessage } = await import("@/lib/fcm.server");
     const r = await sendFcmMessage({
       token: data.token,
       title: data.title,

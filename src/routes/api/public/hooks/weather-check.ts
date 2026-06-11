@@ -16,7 +16,12 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { enqueueNotification } from "@/lib/notify.server";
+type EnqueueFn = typeof import("@/lib/notify.server")["enqueueNotification"];
+let _enqueue: EnqueueFn | null = null;
+async function enqueueNotification(...args: Parameters<EnqueueFn>): ReturnType<EnqueueFn> {
+  if (!_enqueue) _enqueue = (await import("@/lib/notify.server")).enqueueNotification;
+  return _enqueue(...args);
+}
 import {
   fetchVenueForecast,
   getWeatherCopy,

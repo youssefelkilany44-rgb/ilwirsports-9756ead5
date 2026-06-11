@@ -5,7 +5,7 @@
  * on the server because Workers don't run the Node admin SDK reliably — we
  * speak FCM HTTP v1 + IID directly with `fetch`.
  */
-import { createSign } from "crypto";
+
 
 type ServiceAccount = {
   client_email: string;
@@ -72,6 +72,7 @@ async function mintAccessToken(): Promise<string | null> {
   const signingInput = `${header}.${payload}`;
   let signature: string;
   try {
+    const { createSign } = await import("node:crypto");
     const signer = createSign("RSA-SHA256");
     signer.update(signingInput);
     signer.end();
