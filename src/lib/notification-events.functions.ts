@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NOTIFICATION_EVENTS } from "@/lib/notification-events";
+import { NOTIFICATION_EVENTS, getEventByName } from "@/lib/notification-events";
 
 export type NotificationEventRow = (typeof NOTIFICATION_EVENTS)[number] & {
   lastFiredAt: string | null;
