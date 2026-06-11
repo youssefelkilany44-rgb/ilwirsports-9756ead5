@@ -107,7 +107,9 @@ describe("reportServerError dedupe (30s window)", () => {
     // call before attempting the admin RPC. Counting those logs is a robust
     // proxy for "did dedupe collapse the call?" without needing to mock
     // the admin client (which is hard to intercept post-import).
-    const { reportServerError } = await import("@/lib/error-reporter.server");
+    const { reportServerError } = await vi.importActual<
+      typeof import("@/lib/error-reporter.server")
+    >("@/lib/error-reporter.server");
     const p = { source: "admin-rpc", message: `dedupe-${Date.now()}: boom` };
 
     await reportServerError(p);
