@@ -121,6 +121,8 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
   );
 }
 
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
@@ -133,6 +135,27 @@ export const Route = createFileRoute("/sessions/$sessionId")({
   },
   head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
   component: SessionDetailPage,
+  errorComponent: ({ error, reset }) => (
+    <RouteErrorFallback
+      source="route:sessions.$sessionId"
+      error={error}
+      reset={reset}
+      title="Couldn't load this session"
+      description="Something went wrong loading this session. Please try again."
+      primary={{ kind: "retry", label: "Retry" }}
+      secondary={{ kind: "link", to: "/sessions", label: "Go back" }}
+    />
+  ),
+  notFoundComponent: () => (
+    <RouteErrorFallback
+      source="route:sessions.$sessionId:notfound"
+      error={new Error("session not found")}
+      reset={() => {}}
+      title="Session not found"
+      description="This session may have been removed or is no longer available."
+      primary={{ kind: "link", to: "/sessions", label: "Browse sessions" }}
+    />
+  ),
 });
 
 export function SessionDetailPage() {
