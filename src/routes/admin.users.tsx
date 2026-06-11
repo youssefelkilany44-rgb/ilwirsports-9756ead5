@@ -380,6 +380,16 @@ function AdminUsersPage() {
         onRevoke={(user_id, role) => revokeMut.mutate({ user_id, role })}
         onGrant={(email, role) => grantMut.mutate({ email, role })}
       />
+        </TabsContent>
+
+        <TabsContent value="map">
+          <UsersGlobe />
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <UsersAnalytics />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
