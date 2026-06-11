@@ -127,7 +127,11 @@ async function mintAccessToken(): Promise<string | null> {
     return cachedAccessToken.token;
   }
   const sa = getServiceAccount();
-  if (!sa) return null;
+  if (!sa) {
+    const v = validateServiceAccount();
+    if (!v.ok) console.error("[fcm.server] mintAccessToken:", v.code, v.message);
+    return null;
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
