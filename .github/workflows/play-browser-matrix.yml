@@ -52,6 +52,8 @@ jobs:
       - name: Install ${{ matrix.browser }}
         run: bunx playwright install --with-deps ${{ matrix.browser }}
       - name: Start preview
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           bun run build
           bun run preview &

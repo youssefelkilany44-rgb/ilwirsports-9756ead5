@@ -66,9 +66,11 @@ jobs:
       - name: Route typing smoke tests
         run: npx vitest run src/test/routes-sessions-search.test.ts
       - name: Production build (catches bundler/route regressions)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           set -o pipefail
-          if ! npx vite build 2>&1 | tee /tmp/build.log; then
+          if ! npm run build 2>&1 | tee /tmp/build.log; then
             echo "::error::Production build failed. Check for route resolution errors, missing imports, or SSR regressions in the log above."
             exit 1
           fi
