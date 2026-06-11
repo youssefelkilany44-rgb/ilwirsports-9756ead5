@@ -57,8 +57,9 @@ export function useUnreadNotifications() {
 
   useEffect(() => {
     if (!userId) return;
+    const nonce = Math.random().toString(36).slice(2, 10);
     const ch = supabase
-      .channel(`unread-notifs:${userId}`)
+      .channel(`unread-notifs:${userId}:${nonce}`)
       .on(
         "postgres_changes",
         {
