@@ -1,0 +1,1 @@
+ALTER VIEW public.fcm_registration_failure_metrics SET (security_invoker = true);
