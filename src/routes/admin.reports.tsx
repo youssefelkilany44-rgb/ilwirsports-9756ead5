@@ -359,7 +359,7 @@ function ReportsPage() {
                       </TableCell>
                     </TableRow>
                   )}
-                </>
+                </ReportRows>
               );
             })}
           </TableBody>
