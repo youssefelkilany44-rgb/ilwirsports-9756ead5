@@ -313,6 +313,8 @@ function MonitoringPage() {
         </div>
       </header>
 
+      <FcmServiceAccountPanel status={fcmStatus} />
+
       {testResult && (
         <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4 text-xs text-emerald-100/80">
           <div className="mb-2 font-semibold text-emerald-50">
