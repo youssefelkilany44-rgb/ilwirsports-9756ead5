@@ -200,8 +200,12 @@ export const cancelSession = createServerFn({ method: "POST" })
         .select("user_id")
         .eq("session_id", data.id)
         .in("status", ["joined", "attended", "waitlisted"]);
-      const recipients = Array.from(
-        new Set((parts ?? []).map((p: any) => p.user_id).filter((id: string) => id && id !== userId)),
+      const recipients: string[] = Array.from(
+        new Set(
+          ((parts ?? []) as Array<{ user_id: string }>)
+            .map((p) => p.user_id)
+            .filter((id): id is string => !!id && id !== userId),
+        ),
       );
       if (recipients.length) {
         const { notifyUsers } = await import("@/lib/notify.server");
