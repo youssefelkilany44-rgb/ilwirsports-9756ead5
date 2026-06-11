@@ -208,6 +208,7 @@ import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/se
 import { Route as ApiPublicSeedSmokeRouteImport } from './routes/api/public/seed-smoke'
 import { Route as ApiPublicPushTrackRouteImport } from './routes/api.public.push-track'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api.public.push-dispatch'
+import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-error'
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
@@ -1277,6 +1278,11 @@ const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
   path: '/api/public/push-dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicLogErrorRoute = ApiPublicLogErrorRouteImport.update({
+  id: '/api/public/log-error',
+  path: '/api/public/log-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicFirebaseConfigRoute = ApiPublicFirebaseConfigRouteImport.update({
   id: '/api/public/firebase-config',
   path: '/api/public/firebase-config',
@@ -1752,6 +1758,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
@@ -2000,6 +2007,7 @@ export interface FileRoutesByTo {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
@@ -2254,6 +2262,7 @@ export interface FileRoutesById {
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
+  '/api/public/log-error': typeof ApiPublicLogErrorRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/push-track': typeof ApiPublicPushTrackRoute
   '/api/public/seed-smoke': typeof ApiPublicSeedSmokeRoute
@@ -2507,6 +2516,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/seed-smoke'
@@ -2755,6 +2765,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/seed-smoke'
@@ -3008,6 +3019,7 @@ export interface FileRouteTypes {
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
+    | '/api/public/log-error'
     | '/api/public/push-dispatch'
     | '/api/public/push-track'
     | '/api/public/seed-smoke'
@@ -3157,6 +3169,7 @@ export interface RootRouteChildren {
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
   ApiPublicFirebaseConfigRoute: typeof ApiPublicFirebaseConfigRoute
+  ApiPublicLogErrorRoute: typeof ApiPublicLogErrorRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicPushTrackRoute: typeof ApiPublicPushTrackRoute
   ApiPublicSeedSmokeRoute: typeof ApiPublicSeedSmokeRoute
@@ -4594,6 +4607,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/log-error': {
+      id: '/api/public/log-error'
+      path: '/api/public/log-error'
+      fullPath: '/api/public/log-error'
+      preLoaderRoute: typeof ApiPublicLogErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/firebase-config': {
       id: '/api/public/firebase-config'
       path: '/api/public/firebase-config'
@@ -5510,6 +5530,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
   ApiPublicFirebaseConfigRoute: ApiPublicFirebaseConfigRoute,
+  ApiPublicLogErrorRoute: ApiPublicLogErrorRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicPushTrackRoute: ApiPublicPushTrackRoute,
   ApiPublicSeedSmokeRoute: ApiPublicSeedSmokeRoute,
