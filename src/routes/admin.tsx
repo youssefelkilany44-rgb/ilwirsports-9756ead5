@@ -259,6 +259,21 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
+  const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
+  const [diagOpen, setDiagOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(DIAGNOSTICS_COLLAPSED_KEY) === "0";
+  });
+  const toggleDiag = () => {
+    const next = !diagOpen;
+    setDiagOpen(next);
+    try {
+      window.localStorage.setItem(DIAGNOSTICS_COLLAPSED_KEY, next ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+  };
+
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!q) return NAV_SECTIONS;
@@ -274,6 +289,11 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
       }))
       .filter((s) => s.items.length > 0);
   }, [q]);
+
+  const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
+  const pinnedItems = pinned
+    .map((to) => allItems.find((i) => i.to === to))
+    .filter((x): x is (typeof allItems)[number] => Boolean(x));
 
   return (
     <div className="flex h-full flex-col">
@@ -298,36 +318,101 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
         />
       </div>
 
+      {pinnedItems.length > 0 && !q && (
+        <div className="px-3 pb-3">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+            Pinned
+          </p>
+          <div className="flex flex-wrap gap-1.5 px-1">
+            {pinnedItems.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to as any}
+                onClick={onNavigate}
+                activeOptions={{ exact: !!n.exact }}
+                className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-emerald-950/40 px-2.5 py-1 text-[11px] font-medium text-emerald-100/70 hover:border-emerald-400/30 hover:text-emerald-50"
+                activeProps={{
+                  className: "border-emerald-400/40 bg-emerald-500/15 text-emerald-50",
+                }}
+              >
+                <n.icon className="h-3 w-3" />
+                <span className="truncate max-w-[100px]">{n.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         {filtered.length === 0 && (
           <p className="px-3 py-6 text-center text-xs text-emerald-200/40">No matches for "{query}".</p>
         )}
-        {filtered.map((section) => (
-          <div key={section.label}>
-            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
-              {section.label}
-            </p>
-            <div className="flex flex-col gap-0.5">
-              {section.items.map((n) => (
-                <Link
-                  key={n.to}
-                  to={n.to as any}
-                  onClick={onNavigate}
-                  activeOptions={{ exact: !!n.exact }}
-                  className="group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
-                  activeProps={{
-                    className:
-                      "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
-                  }}
+        {filtered.map((section) => {
+          const isDiag = section.label === "Diagnostics";
+          const showItems = !isDiag || diagOpen || !!q;
+          return (
+            <div key={section.label}>
+              {isDiag ? (
+                <button
+                  type="button"
+                  onClick={toggleDiag}
+                  className="flex w-full items-center justify-between px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40 hover:text-emerald-200/70"
+                  aria-expanded={showItems}
                 >
-                  <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
-                  <span className="truncate">{n.label}</span>
-                </Link>
-              ))}
+                  <span>{section.label}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform ${showItems ? "rotate-180" : ""}`}
+                  />
+                </button>
+              ) : (
+                <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+                  {section.label}
+                </p>
+              )}
+              {showItems && (
+                <div className="flex flex-col gap-0.5">
+                  {section.items.map((n) => {
+                    const pinnedNow = isPinned(n.to);
+                    return (
+                      <div key={n.to} className="group/row relative flex items-center">
+                        <Link
+                          to={n.to as any}
+                          onClick={onNavigate}
+                          activeOptions={{ exact: !!n.exact }}
+                          className="group relative flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
+                          activeProps={{
+                            className:
+                              "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
+                          }}
+                        >
+                          <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
+                          <span className="truncate">{n.label}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePin(n.to);
+                          }}
+                          aria-label={pinnedNow ? `Unpin ${n.label}` : `Pin ${n.label}`}
+                          title={pinnedNow ? "Unpin from top" : "Pin to top"}
+                          className={`mr-1 grid h-6 w-6 place-items-center rounded text-emerald-200/30 transition hover:bg-emerald-500/10 hover:text-emerald-200 ${
+                            pinnedNow ? "text-emerald-300" : "opacity-0 group-hover/row:opacity-100 focus:opacity-100"
+                          }`}
+                        >
+                          {pinnedNow ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
+
 
       <div className="border-t border-emerald-900/30 px-3 py-3">
         <button
