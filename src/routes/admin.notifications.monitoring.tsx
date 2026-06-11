@@ -444,7 +444,13 @@ function MonitoringPage() {
             {rows.map((c) => (
               <tr key={c.id} className={c.is_test ? "opacity-60" : ""}>
                 <td className="px-3 py-2">
-                  <div className="font-medium text-emerald-50">{c.title}</div>
+                  <Link
+                    to={"/admin/notifications/campaigns/$campaignId" as never}
+                    params={{ campaignId: c.id } as never}
+                    className="font-medium text-emerald-50 hover:text-emerald-300 underline-offset-2 hover:underline"
+                  >
+                    {c.title}
+                  </Link>
                   <div className="text-[10px] uppercase tracking-wider text-emerald-200/40">
                     {c.category ?? "general"} · {new Date(c.created_at).toLocaleString()}
                   </div>
