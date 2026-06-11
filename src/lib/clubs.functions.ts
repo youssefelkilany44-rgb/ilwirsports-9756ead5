@@ -283,6 +283,34 @@ export const postAnnouncement = createServerFn({ method: "POST" })
       pinned: !!data.pinned,
     });
     if (error) throw new Error(error.message);
+
+    // Notify all club members (except the author) via the full pipeline.
+    try {
+      const [{ data: members }, { data: club }] = await Promise.all([
+        supabaseAdmin.from("club_members").select("user_id").eq("club_id", data.clubId),
+        supabaseAdmin.from("clubs").select("name").eq("id", data.clubId).maybeSingle(),
+      ]);
+      const recipients: string[] = Array.from(
+        new Set(
+          ((members ?? []) as Array<{ user_id: string }>)
+            .map((m) => m.user_id)
+            .filter((id): id is string => !!id && id !== userId),
+        ),
+      );
+      if (recipients.length) {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: recipients,
+          category: "clubs",
+          title: `${(club as any)?.name ?? "Your club"} · ${data.title}`,
+          body: data.body ?? "New announcement from your club.",
+          url: `/clubs/${data.clubId}`,
+          source: "clubs.postAnnouncement",
+        });
+      }
+    } catch (e) {
+      console.warn("[postAnnouncement] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
