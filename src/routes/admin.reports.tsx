@@ -249,7 +249,7 @@ function ReportsPage() {
               const isOpen = !!expanded[r.id];
               const sev = deriveSeverity(r);
               return (
-                <FragmentRow key={r.id} isOpen={isOpen}>
+                <ReportRows key={r.id}>
                   <TableRow>
                     <TableCell>
                       <input
