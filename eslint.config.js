@@ -54,13 +54,19 @@ export default tseslint.config(
       ],
     },
   },
-  // Whitelist: the reporters and tests may use console.error/log freely.
+  // Whitelist: the reporters, tests, scripts, and dev files may use
+  // console.error/log freely. Supports multiple test naming conventions
+  // (*.test.ts(x), *.spec.ts(x)) in either src/test/ or co-located near
+  // source, plus __tests__ folders, e2e/, tests/, scripts/, and *.dev.*.
   {
     files: [
       "src/lib/error-reporter.ts",
       "src/lib/error-reporter.server.ts",
-      "src/test/**/*.test.ts",
-      "src/test/**/*.test.tsx",
+      "src/test/**/*.{test,spec}.{ts,tsx}",
+      "src/**/*.{test,spec}.{ts,tsx}",
+      "**/__tests__/**/*.{ts,tsx}",
+      "e2e/**/*.{ts,tsx}",
+      "tests/**/*.{ts,tsx}",
       "scripts/**/*.{ts,js,mjs}",
       "**/*.dev.{ts,tsx,js}",
     ],
