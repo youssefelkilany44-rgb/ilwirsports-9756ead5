@@ -1,0 +1,45 @@
+name: RLS Restoration Coverage
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/rls-restoration-coverage.mjs"
+      - ".github/workflows/rls-restoration-coverage.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PGHOST: ${{ secrets.PGHOST }}
+      PGPORT: ${{ secrets.PGPORT }}
+      PGDATABASE: ${{ secrets.PGDATABASE }}
+      PGUSER: ${{ secrets.PGUSER }}
+      PGPASSWORD: ${{ secrets.PGPASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Generate coverage report (fails on zero-policy regression)
+        run: node scripts/rls-restoration-coverage.mjs
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: rls-restoration-coverage
+          path: reports/rls-restoration-coverage.md
+          if-no-files-found: error
+      - name: PR comment
+        if: github.event_name == 'pull_request' && always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: rls-restoration-coverage
+          path: reports/rls-restoration-coverage.md
