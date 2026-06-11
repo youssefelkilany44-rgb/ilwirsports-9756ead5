@@ -76,6 +76,9 @@ export const notifyDmRecipient = createServerFn({ method: "POST" })
       body: (data.preview ?? "Sent you a message").slice(0, 200),
       url: `/dm/${userId}`,
       source: "dm.notifyDmRecipient",
+      dedupeKey: data.message_id
+        ? `dm:${data.thread_id}:${data.message_id}`
+        : null,
     });
     return { ok: result.ok, pushed: result.pushed, history: result.history } as const;
   });
