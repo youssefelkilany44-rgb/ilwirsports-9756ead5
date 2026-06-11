@@ -66,7 +66,7 @@ describe("usePresenceHeartbeat", () => {
     const payload = reportMock.mock.calls[0][0];
     expect(payload.source).toBe("presence-heartbeat");
     expect(payload.message).toBe("upsert exploded");
-    expect(payload.context.sessionId).toBe("tok-aaaaaaaa".slice(-12).slice(-12));
+    expect(payload.context.sessionId).toBe("aaaaaaaaaaaa");
     expect(typeof payload.context.dedupeKey).toBe("string");
     expect(payload.context.dedupeKey).toContain("presence-heartbeat:");
 
