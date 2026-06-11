@@ -112,7 +112,7 @@ export function usePersonalMotivation(surface: MotivationSurface) {
           navLog("personal-motivation", "suppressed stale session before server call", {
             surface,
             userId: user?.id ?? null,
-            freshUserId: freshUser.user?.id ?? null,
+            freshUserId: freshUid,
           });
           return null;
         }

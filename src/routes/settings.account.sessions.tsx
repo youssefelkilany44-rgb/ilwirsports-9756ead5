@@ -46,7 +46,7 @@ function SessionsPage() {
         device: parsed.device,
         icon: parsed.icon,
         signedInAt: issuedAt,
-        email: data.session?.user.email ?? null });
+        email: session?.user.email ?? null });
     })();
   }, []);
 
