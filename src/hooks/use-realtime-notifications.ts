@@ -39,6 +39,7 @@ export function useRealtimeNotifications() {
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offlineToastShownRef = useRef(false);
   const wasConnectedRef = useRef(false);
+  const reconnectingRef = useRef(false);
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
