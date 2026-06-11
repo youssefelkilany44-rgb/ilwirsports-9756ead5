@@ -113,6 +113,8 @@ describe("FCM foreground vs background/killed delivery", () => {
     const fcm = await freshFcm();
     await fcm.getDeviceToken();
     onMessageHandler!({ notification: { title: "Hello", body: "world" }, data: {} });
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 16; i++) await Promise.resolve();
     const c = toastSpy.mock.calls.find((x) => x[0].msg === "Hello");
     expect(c).toBeDefined();
     expect(c![0].opts.action).toBeUndefined();
