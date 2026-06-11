@@ -284,8 +284,11 @@ async function iidBatch(
   topic: string,
   tokens: string[],
 ): Promise<{ ok: boolean; status: number; error?: string }> {
-  const sa = getServiceAccount();
-  if (!sa) return { ok: false, status: 0, error: "service_account_missing" };
+  const validation = validateServiceAccount();
+  if (!validation.ok) {
+    console.error("[fcm.server] iidBatch:", validation.code, validation.message);
+    return { ok: false, status: 0, error: validation.message };
+  }
   const accessToken = await mintAccessToken();
   if (!accessToken) return { ok: false, status: 0, error: "oauth_failed" };
   if (!/^[a-zA-Z0-9\-_.~%]+$/.test(topic)) {
