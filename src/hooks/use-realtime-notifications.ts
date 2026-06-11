@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
+import { reportClientError } from "@/lib/error-reporter";
 
 type NotificationRow = {
   id: string;
@@ -14,23 +15,116 @@ type NotificationRow = {
   created_at: string;
 };
 
+const BACKOFF_STEPS_MS = [2000, 4000, 8000, 16000, 32000, 60000];
+const OFFLINE_THRESHOLD = 3;
+
 /**
  * Subscribes to the current user's notifications row inserts and surfaces
  * them as in-app toasts. MVP-related notifications also invalidate caches
  * so award/revoke UI reacts immediately across the app.
+ *
+ * Includes resilience: on subscription failures, retries with exponential
+ * backoff (2s → 60s), reports to error-reporter, surfaces a single
+ * "offline" toast after 3 consecutive failures, and a "restored" toast on
+ * recovery.
  */
 export function useRealtimeNotifications() {
   const qc = useQueryClient();
   const userIdRef = useRef<string | null>(null);
   const seen = useRef<Set<string>>(new Set());
 
+  // Reconnection state — stored in refs so we never leak timers or state
+  // across remounts.
+  const failureCountRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const offlineToastShownRef = useRef(false);
+  const wasConnectedRef = useRef(false);
+
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
 
-    const subscribe = async () => {
-      const uid = await currentUserId();
-      if (!uid || cancelled) return;
+    const clearRetry = () => {
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+
+    const scheduleRetry = (uid: string) => {
+      if (cancelled) return;
+      const idx = Math.min(failureCountRef.current - 1, BACKOFF_STEPS_MS.length - 1);
+      const delay = BACKOFF_STEPS_MS[Math.max(0, idx)];
+      clearRetry();
+      retryTimerRef.current = setTimeout(() => {
+        retryTimerRef.current = null;
+        if (cancelled) return;
+        // Tear down any half-open channel before retrying.
+        if (channel) {
+          supabase.removeChannel(channel);
+          channel = null;
+        }
+        userIdRef.current = null;
+        void subscribeFor(uid);
+      }, delay);
+    };
+
+    const handleFailure = (uid: string, reason: string, err?: unknown) => {
+      failureCountRef.current += 1;
+      void reportClientError({
+        source: "realtimenotifications",
+        message: `Realtime subscription ${reason}`,
+        stack: err instanceof Error ? err.stack : null,
+        context: {
+          reason,
+          consecutiveFailures: failureCountRef.current,
+          userId: uid,
+        },
+      });
+      if (
+        failureCountRef.current >= OFFLINE_THRESHOLD &&
+        !offlineToastShownRef.current
+      ) {
+        offlineToastShownRef.current = true;
+        toast.error("Notifications offline. Tap to reconnect.", {
+          duration: Infinity,
+          id: "realtime-notifications-offline",
+          action: {
+            label: "Reconnect",
+            onClick: () => {
+              failureCountRef.current = 0;
+              offlineToastShownRef.current = false;
+              toast.dismiss("realtime-notifications-offline");
+              clearRetry();
+              if (channel) {
+                supabase.removeChannel(channel);
+                channel = null;
+              }
+              userIdRef.current = null;
+              void subscribeFor(uid);
+            },
+          },
+        });
+      }
+      scheduleRetry(uid);
+    };
+
+    const handleSuccess = () => {
+      const wasOffline = offlineToastShownRef.current;
+      const hadFailures = failureCountRef.current > 0;
+      failureCountRef.current = 0;
+      if (wasOffline) {
+        toast.dismiss("realtime-notifications-offline");
+        offlineToastShownRef.current = false;
+      }
+      if ((wasOffline || (hadFailures && wasConnectedRef.current)) && !cancelled) {
+        toast.success("Notifications restored", { duration: 3000 });
+      }
+      wasConnectedRef.current = true;
+    };
+
+    const subscribeFor = async (uid: string) => {
+      if (cancelled) return;
       if (userIdRef.current === uid && channel) return;
       userIdRef.current = uid;
 
@@ -60,8 +154,6 @@ export function useRealtimeNotifications() {
                     ? toast.warning
                     : toast;
 
-            // Strip internal dedup prefix from weather alerts before display
-            // (titles are stored as `weather:<sessionId>:<tone> · <visible>`).
             const displayTitle = isWeather
               ? n.title.replace(/^weather:[^·]*·\s*/, "")
               : n.title;
@@ -81,8 +173,6 @@ export function useRealtimeNotifications() {
                 : undefined,
             });
 
-            // Refresh anything award-related so XP, rankings, history,
-            // recap, and session banners all reflect the change live.
             if (isMvp) {
               qc.invalidateQueries({ queryKey: ["mvp-awards"] });
               qc.invalidateQueries({ queryKey: ["mvp-history"] });
@@ -93,7 +183,24 @@ export function useRealtimeNotifications() {
             qc.invalidateQueries({ queryKey: ["notifications"] });
           },
         )
-        .subscribe();
+        .subscribe((status, err) => {
+          if (cancelled) return;
+          if (status === "SUBSCRIBED") {
+            handleSuccess();
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            handleFailure(uid, status, err);
+          }
+        });
+    };
+
+    const subscribe = async () => {
+      const uid = await currentUserId();
+      if (!uid || cancelled) return;
+      await subscribeFor(uid);
     };
 
     void subscribe();
@@ -101,17 +208,28 @@ export function useRealtimeNotifications() {
     const { data: authSub } = supabase.auth.onAuthStateChange((_e, session) => {
       const nextId = session?.user?.id ?? null;
       if (nextId !== userIdRef.current) {
+        clearRetry();
+        failureCountRef.current = 0;
+        if (offlineToastShownRef.current) {
+          toast.dismiss("realtime-notifications-offline");
+          offlineToastShownRef.current = false;
+        }
         if (channel) supabase.removeChannel(channel);
         channel = null;
         userIdRef.current = null;
-        if (nextId) void subscribe();
+        if (nextId) void subscribeFor(nextId);
       }
     });
 
     return () => {
       cancelled = true;
+      clearRetry();
       authSub.subscription.unsubscribe();
       if (channel) supabase.removeChannel(channel);
+      if (offlineToastShownRef.current) {
+        toast.dismiss("realtime-notifications-offline");
+        offlineToastShownRef.current = false;
+      }
     };
   }, [qc]);
 }
