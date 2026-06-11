@@ -101,6 +101,7 @@ export const awardSessionMvp = createServerFn({ method: "POST" })
         body: (sess as any)?.title ?? "Your host recognised your performance.",
         url: `/sessions/${data.session_id}`,
         source: "mvp.awardSessionMvp",
+        event: "session_mvp_awarded",
         dedupeKey: `mvp_award:${awardId}`,
       });
     } catch (e) {
