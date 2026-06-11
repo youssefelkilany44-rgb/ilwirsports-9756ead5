@@ -65,6 +65,11 @@ jobs:
           fi
       - name: Route typing smoke tests
         run: npx vitest run src/test/routes-sessions-search.test.ts
+      - name: Verify Node heap (NODE_OPTIONS)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node scripts/verify-node-heap.mjs
+
       - name: Production build (catches bundler/route regressions)
         env:
           NODE_OPTIONS: --max-old-space-size=8192

@@ -35,6 +35,11 @@ jobs:
       - name: Clean TypeScript typecheck (no incremental)
         run: bunx tsc --noEmit --incremental false --pretty false
 
+      - name: Verify Node heap (NODE_OPTIONS)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node scripts/verify-node-heap.mjs
+
       - name: Clean production build (no cache)
         env:
           NODE_OPTIONS: --max-old-space-size=8192

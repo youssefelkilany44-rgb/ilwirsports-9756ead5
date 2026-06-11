@@ -28,6 +28,11 @@ jobs:
       - name: Install deps
         run: bun install --frozen-lockfile
 
+      - name: Verify Node heap (NODE_OPTIONS)
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: node scripts/verify-node-heap.mjs
+
       - name: Vite build (capture logs)
         id: build
         env:
