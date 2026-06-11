@@ -341,6 +341,9 @@ function DmPage() {
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
+    } else {
+      // Fire-and-forget push to recipient if they're not actively online.
+      notifyDmRecipient({ data: { thread_id: threadId, preview: body } }).catch(() => {});
     }
   }
 
