@@ -201,7 +201,7 @@ type Prefs = {
   notif_achievements: boolean | null;
 };
 
-function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
+export function allowsCategory(p: Prefs | undefined, category: NotifyCategory): boolean {
   if (!p) return true; // no row → defaults allow
   if (p.notif_minimal_mode && !CRITICAL_CATEGORIES.has(category)) return false;
   const key = `notif_${category}` as keyof Prefs;
