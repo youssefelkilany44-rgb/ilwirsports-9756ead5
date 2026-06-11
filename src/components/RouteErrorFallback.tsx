@@ -67,8 +67,7 @@ export function RouteErrorFallback({
     }
     return (
       <Link
-        // @ts-expect-error — dynamic `to` from caller; routes are validated upstream.
-        to={cta.to}
+        to={cta.to as never}
         params={cta.params as never}
         className={`${base} ${styles}`}
       >
