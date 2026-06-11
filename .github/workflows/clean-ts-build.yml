@@ -37,5 +37,6 @@ jobs:
 
       - name: Clean production build (no cache)
         env:
+          NODE_OPTIONS: --max-old-space-size=8192
           VITE_DISABLE_BUILD_CACHE: "1"
         run: bun run build
