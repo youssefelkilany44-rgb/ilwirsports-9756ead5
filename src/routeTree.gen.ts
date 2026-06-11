@@ -133,6 +133,7 @@ import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
 import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admin.personal-motivation-errors'
 import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
+import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/admin.permission-denied-analytics'
 import { Route as AdminPerfRouteImport } from './routes/admin.perf'
 import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
@@ -892,6 +893,12 @@ const AdminPermissionsTestRoute = AdminPermissionsTestRouteImport.update({
   path: '/permissions-test',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminPermissionDeniedAnalyticsRoute =
+  AdminPermissionDeniedAnalyticsRouteImport.update({
+    id: '/permission-denied-analytics',
+    path: '/permission-denied-analytics',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminPerfRoute = AdminPerfRouteImport.update({
   id: '/perf',
   path: '/perf',
@@ -1673,6 +1680,7 @@ export interface FileRoutesByFullPath {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
+  '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/pwa': typeof AdminPwaRoute
@@ -1924,6 +1932,7 @@ export interface FileRoutesByTo {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
+  '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/pwa': typeof AdminPwaRoute
@@ -2178,6 +2187,7 @@ export interface FileRoutesById {
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
+  '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
   '/admin/pwa': typeof AdminPwaRoute
@@ -2434,6 +2444,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
+    | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
     | '/admin/pwa'
@@ -2685,6 +2696,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
+    | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
     | '/admin/pwa'
@@ -2938,6 +2950,7 @@ export interface FileRouteTypes {
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
+    | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
     | '/admin/pwa'
@@ -4095,6 +4108,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPermissionsTestRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/permission-denied-analytics': {
+      id: '/admin/permission-denied-analytics'
+      path: '/permission-denied-analytics'
+      fullPath: '/admin/permission-denied-analytics'
+      preLoaderRoute: typeof AdminPermissionDeniedAnalyticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/perf': {
       id: '/admin/perf'
       path: '/perf'
@@ -5181,6 +5201,7 @@ interface AdminRouteChildren {
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
   AdminPerfRoute: typeof AdminPerfRoute
+  AdminPermissionDeniedAnalyticsRoute: typeof AdminPermissionDeniedAnalyticsRoute
   AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
   AdminPersonalMotivationErrorsRoute: typeof AdminPersonalMotivationErrorsRoute
   AdminPwaRoute: typeof AdminPwaRoute
@@ -5244,6 +5265,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
   AdminPerfRoute: AdminPerfRoute,
+  AdminPermissionDeniedAnalyticsRoute: AdminPermissionDeniedAnalyticsRoute,
   AdminPermissionsTestRoute: AdminPermissionsTestRoute,
   AdminPersonalMotivationErrorsRoute: AdminPersonalMotivationErrorsRoute,
   AdminPwaRoute: AdminPwaRoute,
