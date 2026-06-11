@@ -1,0 +1,44 @@
+name: Zero-Policy Snapshot
+
+# Fast guard that uploads the current RLS zero-policy table list on every
+# push/PR. Fails the job when any non-allowlisted table has zero policies.
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/zero-policy-snapshot.mjs"
+      - ".github/workflows/zero-policy-snapshot.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PGHOST: ${{ secrets.PGHOST }}
+      PGPORT: ${{ secrets.PGPORT }}
+      PGDATABASE: ${{ secrets.PGDATABASE }}
+      PGUSER: ${{ secrets.PGUSER }}
+      PGPASSWORD: ${{ secrets.PGPASSWORD }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install psql
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Run snapshot
+        run: node scripts/zero-policy-snapshot.mjs --out=db-audit-results
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: zero-policy-snapshot
+          path: db-audit-results/zero-policy-snapshot.*
+          if-no-files-found: error
+          retention-days: 30
