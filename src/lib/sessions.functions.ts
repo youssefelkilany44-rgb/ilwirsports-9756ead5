@@ -1695,6 +1695,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         body: sessTitle,
         url: `/sessions/${req.session_id}`,
         source: "sessions.decideAccessRequest",
+        dedupeKey: `session_access_decision:${data.request_id}:${data.decision}`,
       });
     } catch (e) {
       console.warn("[decideAccessRequest] notify failed", (e as Error).message);
