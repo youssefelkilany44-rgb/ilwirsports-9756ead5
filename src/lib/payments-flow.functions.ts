@@ -850,6 +850,19 @@ export const decidePayment = createServerFn({ method: "POST" })
       body: aiBody,
       link: `/sessions/${pay.session_id}`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [pay.user_id as string],
+        category: "general",
+        title: notifTitle,
+        body: aiBody?.slice(0, 240) ?? `Your session payment was ${data.decision}.`,
+        url: `/sessions/${pay.session_id}`,
+        source: "payments.decideParticipantPayment",
+      });
+    } catch (e) {
+      console.warn("[decideParticipantPayment] notify failed", (e as Error).message);
+    }
 
     return { ok: true };
   });

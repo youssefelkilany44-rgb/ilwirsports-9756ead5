@@ -87,6 +87,24 @@ export const awardSessionMvp = createServerFn({ method: "POST" })
       _ai_suggested: data.ai_suggested ?? false,
     });
     if (error) throw error;
+    try {
+      const { data: sess } = await supabase
+        .from("sessions")
+        .select("title")
+        .eq("id", data.session_id)
+        .maybeSingle();
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [data.user_id],
+        category: "achievements",
+        title: `🏆 You were awarded ${data.category.replace(/_/g, " ")}`,
+        body: (sess as any)?.title ?? "Your host recognised your performance.",
+        url: `/sessions/${data.session_id}`,
+        source: "mvp.awardSessionMvp",
+      });
+    } catch (e) {
+      console.warn("[awardSessionMvp] notify failed", (e as Error).message);
+    }
     return { award_id: awardId as string };
   });
 

@@ -26,6 +26,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { reportDmMediaFailure } from "@/lib/dm-media-logging";
 import { createSignedReadUrl } from "@/lib/storage.functions";
 import { useMediaUpload } from "@/hooks/use-media-upload";
+import { notifyDmRecipient } from "@/lib/dm-notify.functions";
 
 const SEARCH_PAGE_SIZE = 50;
 
@@ -340,6 +341,9 @@ function DmPage() {
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
+    } else {
+      // Fire-and-forget push to recipient if they're not actively online.
+      notifyDmRecipient({ data: { thread_id: threadId, preview: body } }).catch(() => {});
     }
   }
 
@@ -394,6 +398,8 @@ function DmPage() {
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
+    } else {
+      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message" } }).catch(() => {});
     }
   }
 

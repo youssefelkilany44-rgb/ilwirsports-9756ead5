@@ -192,6 +192,35 @@ export const cancelSession = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
+
+    // Notify all joined participants via the full notification pipeline.
+    try {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.id)
+        .in("status", ["joined", "attended", "waitlisted"]);
+      const recipients: string[] = Array.from(
+        new Set(
+          ((parts ?? []) as Array<{ user_id: string }>)
+            .map((p) => p.user_id)
+            .filter((id): id is string => !!id && id !== userId),
+        ),
+      );
+      if (recipients.length) {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: recipients,
+          category: "sessions",
+          title: "Session cancelled",
+          body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
+          url: `/sessions/${data.id}`,
+          source: "sessions.cancelSession",
+        });
+      }
+    } catch (e) {
+      console.warn("[cancelSession] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
@@ -1344,6 +1373,19 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       _body: sess.title,
       _link: `/sessions/${data.session_id}`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [sess.host_id],
+        category: "sessions",
+        title: `${requesterName} requested access`,
+        body: sess.title ?? "Tap to review the request.",
+        url: `/sessions/${data.session_id}/requests`,
+        source: "sessions.requestSessionAccess",
+      });
+    } catch (e) {
+      console.warn("[requestSessionAccess] notify failed", (e as Error).message);
+    }
     return row;
   });
 
@@ -1570,6 +1612,19 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
         }),
       ),
     );
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: (pending ?? []).map((r: any) => r.user_id as string),
+        category: "sessions",
+        title,
+        body: sess.title ?? "",
+        url: `/sessions/${data.session_id}`,
+        source: "sessions.decideAllPending",
+      });
+    } catch (e) {
+      console.warn("[decideAll] notify failed", (e as Error).message);
+    }
     return { ok: true, count: ids.length };
   });
 
@@ -1617,16 +1672,30 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
       (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
     const sessTitle = (req as any).sessions?.title ?? "";
 
+    const decisionTitle =
+      data.decision === "approved"
+        ? `Access approved by ${hostName}`
+        : `Access declined by ${hostName}`;
     await supabase.rpc("create_notification", {
       _user_id: req.user_id,
       _type: "session_access_decision",
-      _title:
-        data.decision === "approved"
-          ? `Access approved by ${hostName}`
-          : `Access declined by ${hostName}`,
+      _title: decisionTitle,
       _body: sessTitle,
       _link: `/sessions/${req.session_id}`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [req.user_id as string],
+        category: "sessions",
+        title: decisionTitle,
+        body: sessTitle,
+        url: `/sessions/${req.session_id}`,
+        source: "sessions.decideAccessRequest",
+      });
+    } catch (e) {
+      console.warn("[decideAccessRequest] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 

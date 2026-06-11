@@ -400,6 +400,19 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       _body: `Your DuitNow payment has been verified. Your order is being prepared.`,
       _link: `/orders`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [payment.user_id as string],
+        category: "general",
+        title: "Payment approved ✅",
+        body: "Your DuitNow payment was verified. Your order is being prepared.",
+        url: "/orders",
+        source: "admin.approveManualPayment",
+      });
+    } catch (e) {
+      console.warn("[approveManualPayment] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
@@ -422,15 +435,29 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     await supabaseAdmin.from("payments").update({ status: "failed" }).eq("id", payment.id);
     await supabaseAdmin.from("orders").update({ status: "pending" }).eq("id", payment.order_id!);
 
+    const rejectBody = data.reason
+      ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
+      : "Your receipt was not accepted. Please re-upload a clearer image.";
     await supabaseAdmin.rpc("create_notification", {
       _user_id: payment.user_id,
       _type: "payment_rejected",
       _title: "Payment needs another look",
-      _body: data.reason
-        ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
-        : "Your receipt was not accepted. Please re-upload a clearer image.",
+      _body: rejectBody,
       _link: `/orders`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [payment.user_id as string],
+        category: "general",
+        title: "Payment needs another look",
+        body: rejectBody,
+        url: "/orders",
+        source: "admin.rejectManualPayment",
+      });
+    } catch (e) {
+      console.warn("[rejectManualPayment] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
@@ -1023,6 +1050,26 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
         _body: `Your order status was updated to ${data.status}.`,
         _link: "/orders",
       });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        const titleByStatus: Record<string, string> = {
+          paid: "Payment received ✅",
+          shipped: "📦 Your order has shipped",
+          delivered: "🎉 Your order was delivered",
+          cancelled: "Order cancelled",
+          refunded: "Refund processed",
+        };
+        await notifyUsers({
+          userIds: [order.user_id as string],
+          category: "general",
+          title: titleByStatus[data.status] ?? `Order ${data.status}`,
+          body: `Your order status was updated to ${data.status}.`,
+          url: "/orders",
+          source: "admin.updateOrderStatus",
+        });
+      } catch (e) {
+        console.warn("[updateOrderStatus] notify failed", (e as Error).message);
+      }
     }
     return { ok: true };
   });
@@ -1669,6 +1716,19 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
         _body: `Your payment was marked as ${data.status}.`,
         _link: "/orders",
       });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [payment.user_id as string],
+          category: "general",
+          title: `Payment ${data.status}`,
+          body: `Your payment was marked as ${data.status}.`,
+          url: "/orders",
+          source: "admin.updatePaymentStatus",
+        });
+      } catch (e) {
+        console.warn("[updatePaymentStatus] notify failed", (e as Error).message);
+      }
     }
     return { ok: true };
   });
