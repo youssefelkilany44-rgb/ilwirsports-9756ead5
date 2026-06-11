@@ -520,24 +520,66 @@ function MonitoringPage() {
 
 function NotificationEventsDoc() {
   const fetchEvents = useServerFn(listNotificationEvents);
+  const fetchEventRows = useServerFn(listEventNotifications);
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "notification-events"],
     queryFn: () => fetchEvents(),
     staleTime: 60_000,
   });
   const rows = data?.events ?? [];
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const categories = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.category))).sort(),
+    [rows],
+  );
+  const filtered = rows.filter(
+    (r) =>
+      (categoryFilter === "all" || r.category === categoryFilter) &&
+      (statusFilter === "all" || r.status === statusFilter),
+  );
+
+  const { data: drill, isFetching: drillLoading } = useQuery({
+    queryKey: ["admin", "notification-event-rows", expanded],
+    queryFn: () => fetchEventRows({ data: { event: expanded!, limit: 50 } }),
+    enabled: !!expanded,
+    staleTime: 30_000,
+  });
+
   return (
     <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-6">
-      <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-emerald-50">Notification Events</h2>
           <p className="text-xs text-emerald-200/60">
-            Registry of every transactional event the app can fire. Wiring status,
-            trigger location, last-fired and 24h volume are derived from
-            <code className="mx-1 rounded bg-black/30 px-1">notification_history.dedupe_key</code>.
+            Registry of every transactional event the app can fire. Click a row to inspect recent
+            <code className="mx-1 rounded bg-black/30 px-1">notification_history</code> deliveries.
           </p>
         </div>
-        {isLoading && <span className="text-xs text-emerald-200/40">Loading…</span>}
+        <div className="flex items-center gap-2 text-xs">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="rounded-md border border-emerald-500/20 bg-black/30 px-2 py-1 text-emerald-100"
+          >
+            <option value="all">All categories</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-md border border-emerald-500/20 bg-black/30 px-2 py-1 text-emerald-100"
+          >
+            <option value="all">All status</option>
+            <option value="wired">Wired</option>
+            <option value="pending">Pending</option>
+          </select>
+          {isLoading && <span className="text-emerald-200/40">Loading…</span>}
+        </div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -546,7 +588,6 @@ function NotificationEventsDoc() {
               <th className="px-3 py-2">Event</th>
               <th className="px-3 py-2">Recipient</th>
               <th className="px-3 py-2">Category</th>
-              <th className="px-3 py-2">Source</th>
               <th className="px-3 py-2">Push</th>
               <th className="px-3 py-2">Email fallback</th>
               <th className="px-3 py-2">Status</th>
@@ -555,38 +596,101 @@ function NotificationEventsDoc() {
             </tr>
           </thead>
           <tbody className="divide-y divide-emerald-500/10 text-emerald-100/85">
-            {rows.map((r) => (
-              <tr key={r.event} className="hover:bg-emerald-500/5">
-                <td className="px-3 py-2">
-                  <div className="font-medium text-emerald-50">{r.label}</div>
-                  <code className="text-[10px] text-emerald-200/40">{r.event}</code>
-                </td>
-                <td className="px-3 py-2">{r.recipient}</td>
-                <td className="px-3 py-2">{r.category}</td>
-                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/60">{r.source}</td>
-                <td className="px-3 py-2">{r.push ? "✓" : "—"}</td>
-                <td className="px-3 py-2">{r.emailTemplate ?? "—"}</td>
-                <td className="px-3 py-2">
-                  <span
-                    className={
-                      r.status === "wired"
-                        ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200"
-                        : "rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200"
-                    }
-                  >
-                    {r.status}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-emerald-200/70">
-                  {r.lastFiredAt ? new Date(r.lastFiredAt).toLocaleString() : "—"}
-                </td>
-                <td className="px-3 py-2">{r.lastDayCount}</td>
-              </tr>
+            {filtered.map((r) => (
+              <>
+                <tr
+                  key={r.event}
+                  className="cursor-pointer hover:bg-emerald-500/5"
+                  onClick={() => setExpanded((cur) => (cur === r.event ? null : r.event))}
+                >
+                  <td className="px-3 py-2">
+                    <div className="font-medium text-emerald-50">{r.label}</div>
+                    <code className="text-[10px] text-emerald-200/40">{r.event}</code>
+                  </td>
+                  <td className="px-3 py-2">{r.recipient}</td>
+                  <td className="px-3 py-2">{r.category}</td>
+                  <td className="px-3 py-2">{r.push ? "✓" : "—"}</td>
+                  <td className="px-3 py-2">{r.emailTemplate ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    <span
+                      className={
+                        r.status === "wired"
+                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200"
+                          : "rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200"
+                      }
+                    >
+                      {r.status}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-emerald-200/70">
+                    {r.lastFiredAt ? new Date(r.lastFiredAt).toLocaleString() : "—"}
+                  </td>
+                  <td className="px-3 py-2">{r.lastDayCount}</td>
+                </tr>
+                {expanded === r.event && (
+                  <tr key={`${r.event}-drill`} className="bg-black/30">
+                    <td colSpan={8} className="px-3 py-3">
+                      {drillLoading && <p className="text-emerald-200/50">Loading deliveries…</p>}
+                      {!drillLoading && (
+                        <div className="space-y-2">
+                          <p className="text-[11px] uppercase tracking-wider text-emerald-200/50">
+                            Recent {drill?.rows?.length ?? 0} deliveries (dedupe prefix:
+                            <code className="ml-1 rounded bg-black/40 px-1">{r.dedupePrefix}</code>)
+                          </p>
+                          <div className="overflow-x-auto rounded border border-emerald-500/10">
+                            <table className="w-full text-[11px]">
+                              <thead className="text-[10px] uppercase tracking-wider text-emerald-200/50">
+                                <tr>
+                                  <th className="px-2 py-1 text-left">Created</th>
+                                  <th className="px-2 py-1 text-left">User</th>
+                                  <th className="px-2 py-1 text-left">Dedupe key</th>
+                                  <th className="px-2 py-1 text-left">Status</th>
+                                  <th className="px-2 py-1 text-left">Delivered</th>
+                                  <th className="px-2 py-1 text-left">Opened</th>
+                                  <th className="px-2 py-1 text-left">Clicked</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(drill?.rows ?? []).map((h: any) => (
+                                  <tr key={h.id} className="border-t border-emerald-500/5">
+                                    <td className="px-2 py-1 text-emerald-200/70">
+                                      {new Date(h.created_at).toLocaleString()}
+                                    </td>
+                                    <td className="px-2 py-1 font-mono text-[10px] text-emerald-200/60">
+                                      {String(h.user_id).slice(0, 8)}…
+                                    </td>
+                                    <td className="px-2 py-1 font-mono text-[10px] text-emerald-200/60">
+                                      {h.dedupe_key ?? "—"}
+                                    </td>
+                                    <td className="px-2 py-1">{h.status}</td>
+                                    <td className="px-2 py-1 text-emerald-200/70">
+                                      {h.delivered_at ? new Date(h.delivered_at).toLocaleTimeString() : "—"}
+                                    </td>
+                                    <td className="px-2 py-1 text-emerald-200/70">
+                                      {h.opened_at ? new Date(h.opened_at).toLocaleTimeString() : "—"}
+                                    </td>
+                                    <td className="px-2 py-1 text-emerald-200/70">
+                                      {h.clicked_at ? new Date(h.clicked_at).toLocaleTimeString() : "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                                {(drill?.rows ?? []).length === 0 && (
+                                  <tr><td colSpan={7} className="px-2 py-3 text-center text-emerald-200/40">No deliveries yet.</td></tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </>
             ))}
-            {!isLoading && rows.length === 0 && (
+            {!isLoading && filtered.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-emerald-200/40">
-                  Registry empty.
+                <td colSpan={8} className="px-4 py-6 text-center text-emerald-200/40">
+                  No events match current filters.
                 </td>
               </tr>
             )}
