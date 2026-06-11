@@ -1050,6 +1050,26 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
         _body: `Your order status was updated to ${data.status}.`,
         _link: "/orders",
       });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        const titleByStatus: Record<string, string> = {
+          paid: "Payment received ✅",
+          shipped: "📦 Your order has shipped",
+          delivered: "🎉 Your order was delivered",
+          cancelled: "Order cancelled",
+          refunded: "Refund processed",
+        };
+        await notifyUsers({
+          userIds: [order.user_id as string],
+          category: "general",
+          title: titleByStatus[data.status] ?? `Order ${data.status}`,
+          body: `Your order status was updated to ${data.status}.`,
+          url: "/orders",
+          source: "admin.updateOrderStatus",
+        });
+      } catch (e) {
+        console.warn("[updateOrderStatus] notify failed", (e as Error).message);
+      }
     }
     return { ok: true };
   });
