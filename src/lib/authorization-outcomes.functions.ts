@@ -33,7 +33,7 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
       .select("id,user_id,sent_at,category,skipped_reason,priority,dedup_key")
       .order("sent_at", { ascending: false })
       .limit(limit);
-    if (data.category) ndq = ndq.eq("category", data.category);
+    if (data.category) ndq = ndq.eq("category", data.category as any);
     if (data.userId) ndq = ndq.eq("user_id", data.userId);
 
     let palq = context.supabase
