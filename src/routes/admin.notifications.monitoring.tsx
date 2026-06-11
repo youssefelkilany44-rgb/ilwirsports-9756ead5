@@ -552,7 +552,7 @@ function NotificationEventsDoc() {
     <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-emerald-50">Notification Events</h2>
+          <h2 className="text-sm font-semibold text-emerald-50">Notification Events <Link to={"/admin/notifications/hitpay-simulator" as never} className="ml-2 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/25">HitPay simulator →</Link></h2>
           <p className="text-xs text-emerald-200/60">
             Registry of every transactional event the app can fire. Click a row to inspect recent
             <code className="mx-1 rounded bg-black/30 px-1">notification_history</code> deliveries.
