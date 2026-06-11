@@ -275,14 +275,19 @@ export const postAnnouncement = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { error } = await supabase.from("club_announcements").insert({
-      club_id: data.clubId,
-      author_id: userId,
-      title: data.title,
-      body: data.body ?? null,
-      pinned: !!data.pinned,
-    });
+    const { data: inserted, error } = await supabase
+      .from("club_announcements")
+      .insert({
+        club_id: data.clubId,
+        author_id: userId,
+        title: data.title,
+        body: data.body ?? null,
+        pinned: !!data.pinned,
+      })
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    const announcementId = (inserted as any)?.id as string | undefined;
 
     // Notify all club members (except the author) via the full pipeline.
     try {
