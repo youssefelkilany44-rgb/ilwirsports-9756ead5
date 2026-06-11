@@ -62,10 +62,29 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           .eq("provider", "hitpay");
 
         if (newPaymentStatus === "succeeded") {
-          await supabaseAdmin
+          const { data: order } = await supabaseAdmin
             .from("orders")
             .update({ status: "paid" })
-            .eq("id", orderId);
+            .eq("id", orderId)
+            .select("user_id")
+            .maybeSingle();
+          if (order?.user_id) {
+            try {
+              const { notifyUsers } = await import("@/lib/notify.server");
+              await notifyUsers({
+                userIds: [order.user_id as string],
+                category: "general",
+                title: "Payment received ✅",
+                body: "Your order is confirmed and being prepared.",
+                url: "/orders",
+                source: "webhooks.hitpay",
+                event: "order_paid",
+                dedupeKey: `order_paid:${orderId}`,
+              });
+            } catch (e) {
+              console.warn("[hitpay] notify failed", (e as Error).message);
+            }
+          }
         } else if (newPaymentStatus === "failed") {
           await supabaseAdmin
             .from("orders")

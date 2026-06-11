@@ -78,6 +78,46 @@ export const joinClub = createServerFn({ method: "POST" })
       .from("club_members")
       .insert({ club_id: data.clubId, user_id: userId, role: "member" });
     if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+
+    // Notify owner + admins of the new member (push + email fallback).
+    try {
+      const { data: club } = await supabaseAdmin
+        .from("clubs")
+        .select("name, owner_id")
+        .eq("id", data.clubId)
+        .maybeSingle();
+      const { data: admins } = await supabaseAdmin
+        .from("club_members")
+        .select("user_id, role")
+        .eq("club_id", data.clubId)
+        .in("role", ["admin", "owner"]);
+      const recipientSet = new Set<string>();
+      if (club?.owner_id) recipientSet.add(club.owner_id as string);
+      for (const a of admins ?? []) if (a.user_id) recipientSet.add(a.user_id as string);
+      recipientSet.delete(userId);
+      const recipients = Array.from(recipientSet);
+      if (recipients.length > 0) {
+        const { data: joiner } = await supabaseAdmin
+          .from("profiles")
+          .select("display_name")
+          .eq("id", userId)
+          .maybeSingle();
+        const joinerName = (joiner as any)?.display_name ?? "A new member";
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: recipients,
+          category: "clubs",
+          title: `${joinerName} joined ${club?.name ?? "your club"}`,
+          body: "Tap to welcome them.",
+          url: `/clubs/${data.clubId}`,
+          source: "clubs.joinClub",
+          event: "club_member_joined",
+          dedupeKey: `club_member_joined:${data.clubId}:${userId}`,
+        });
+      }
+    } catch (e) {
+      console.warn("[joinClub] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
@@ -311,6 +351,7 @@ export const postAnnouncement = createServerFn({ method: "POST" })
           body: data.body ?? "New announcement from your club.",
           url: `/clubs/${data.clubId}`,
           source: "clubs.postAnnouncement",
+          event: "club_announcement",
           dedupeKey: announcementId ? `club_announcement:${announcementId}` : null,
         });
       }

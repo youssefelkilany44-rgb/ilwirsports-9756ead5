@@ -1061,6 +1061,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
           cancelled: "Order cancelled",
           refunded: "Refund processed",
         };
+        const eventByStatus: Record<string, string | undefined> = {
+          paid: "order_paid",
+          shipped: "order_shipped",
+        };
+        const prefixByStatus: Record<string, string> = {
+          paid: "order_paid",
+          shipped: "order_shipped",
+        };
+        const prefix = prefixByStatus[data.status] ?? `order_status_${data.status}`;
         await notifyUsers({
           userIds: [order.user_id as string],
           category: "general",
@@ -1068,7 +1077,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
           body: `Your order status was updated to ${data.status}.`,
           url: "/orders",
           source: "admin.updateOrderStatus",
-          dedupeKey: `order_status:${data.id}:${data.status}`,
+          event: eventByStatus[data.status],
+          dedupeKey: `${prefix}:${data.id}`,
         });
       } catch (e) {
         console.warn("[updateOrderStatus] notify failed", (e as Error).message);

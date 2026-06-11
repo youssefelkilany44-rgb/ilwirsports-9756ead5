@@ -1625,6 +1625,7 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
         body: sess.title ?? "",
         url: `/sessions/${data.session_id}`,
         source: "sessions.decideAllPending",
+        event: "session_join_request_decided",
         dedupeKey: `session_access_decision:${data.session_id}:bulk:${data.decision}`,
       });
     } catch (e) {
@@ -1697,6 +1698,7 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         body: sessTitle,
         url: `/sessions/${req.session_id}`,
         source: "sessions.decideAccessRequest",
+        event: "session_join_request_decided",
         dedupeKey: `session_access_decision:${data.request_id}:${data.decision}`,
       });
     } catch (e) {
