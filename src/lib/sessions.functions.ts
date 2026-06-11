@@ -1373,6 +1373,19 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       _body: sess.title,
       _link: `/sessions/${data.session_id}`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [sess.host_id],
+        category: "sessions",
+        title: `${requesterName} requested access`,
+        body: sess.title ?? "Tap to review the request.",
+        url: `/sessions/${data.session_id}/requests`,
+        source: "sessions.requestSessionAccess",
+      });
+    } catch (e) {
+      console.warn("[requestSessionAccess] notify failed", (e as Error).message);
+    }
     return row;
   });
 
