@@ -84,6 +84,10 @@ async function freshFcm() {
   return mod;
 }
 
+async function flushAsync(times = 8) {
+  for (let i = 0; i < times; i++) await Promise.resolve();
+}
+
 describe("FCM registration", () => {
   it("success path: getToken resolves → no error toast, no error report", async () => {
     getTokenMock.mockResolvedValue("token-abc");
