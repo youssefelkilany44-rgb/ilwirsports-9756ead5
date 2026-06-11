@@ -50,10 +50,13 @@ describe("FCM getToken failure", () => {
       value: { ...window.location, hostname: "app.example.com", assign: vi.fn() },
       writable: true,
     });
-    vi.spyOn(navigator, "serviceWorker", "get").mockReturnValue({
-      getRegistration: async () => ({}) as ServiceWorkerRegistration,
-      register: async () => ({}) as ServiceWorkerRegistration,
-    } as never);
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        getRegistration: async () => ({}) as ServiceWorkerRegistration,
+        register: async () => ({}) as ServiceWorkerRegistration,
+      },
+    });
     vi.stubGlobal("PushManager", function () {} as never);
 
     // Stub network config fetch.
