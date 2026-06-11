@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { heartbeatPresence } from "@/lib/social.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 
 const HEARTBEAT_MS = 60_000;
 
@@ -25,8 +26,8 @@ export function usePresenceHeartbeat() {
         return;
       const now = Date.now();
       if (now - lastRef.current < HEARTBEAT_MS) return;
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) return;
+      const session = await currentSession();
+      if (!session) return;
       lastRef.current = now;
       try {
         await beatRef.current({});

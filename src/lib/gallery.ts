@@ -1,5 +1,6 @@
 // Browser-side gallery helpers. All operations rely on Supabase RLS.
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import { compressImage } from "@/lib/image-compress";
 import { computeFocalPoint } from "@/lib/focal-point";
 
@@ -107,8 +108,7 @@ export async function createAlbum(input: {
   is_public?: boolean;
   coverFile?: File | null;
 }): Promise<Album> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
   let vis: AlbumVisibility =
     input.visibility ?? (input.is_public === false ? "private" : "public");
@@ -152,8 +152,7 @@ export async function createAlbum(input: {
 }
 
 export async function setAlbumCoverFromFile(albumId: string, file: File): Promise<string> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
   const compressed = await compressImage(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.85 });
   const ext = compressed.type.includes("png") ? "png" : "webp";
@@ -267,8 +266,7 @@ export async function hideAlbum(id: string, hidden: boolean): Promise<void> {
 export type AlbumLifecycleScope = "active" | "archived" | "hidden" | "deleted";
 
 export async function listAlbumsByScope(scope: AlbumLifecycleScope): Promise<Album[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return [];
   let q = supabase
     .from("gallery_albums")
@@ -304,8 +302,7 @@ export async function listAlbumsByScopePage(opts: {
   cursor?: string | null;
 }): Promise<{ items: Album[]; nextCursor: string | null }> {
   const { scope, sort = "recent", limit = 24, cursor = null } = opts;
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return { items: [], nextCursor: null };
 
   let q = supabase
@@ -382,8 +379,7 @@ export type MyReport = {
 
 /** List the current user's submitted reports (RLS already restricts to reporter). */
 export async function listMyReports(status?: MyReport["status"]): Promise<MyReport[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return [];
   let q = supabase
     .from("reports")
@@ -410,8 +406,7 @@ export async function getAlbumMediaCount(albumId: string): Promise<number> {
 export type LinkOption = { id: string; label: string; sport?: string | null };
 
 export async function listMyRecentSessions(): Promise<LinkOption[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return [];
   const { data, error } = await supabase
     .from("sessions")
@@ -427,8 +422,7 @@ export async function listMyRecentSessions(): Promise<LinkOption[]> {
 }
 
 export async function listMyClubs(): Promise<LinkOption[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return [];
   const { data, error } = await supabase
     .from("club_members")
@@ -545,8 +539,7 @@ export async function uploadItems(
   files: File[],
   opts?: { caption?: string; tags?: string[]; onProgress?: (done: number, total: number) => void },
 ): Promise<GalleryItem[]> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
 
   const out: GalleryItem[] = [];
@@ -652,8 +645,7 @@ export async function reportItem(
   reason: MediaReportReason,
   details?: string,
 ): Promise<void> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
   const { error } = await supabase.from("reports").insert({
     reporter_id: userId,
@@ -684,8 +676,7 @@ export async function listComments(itemId: string): Promise<Comment[]> {
 }
 
 export async function addComment(itemId: string, body: string): Promise<Comment> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
   const trimmed = body.trim().slice(0, 500);
   if (!trimmed) throw new Error("Empty comment");
@@ -704,8 +695,7 @@ export async function deleteComment(id: string) {
 }
 
 export async function getLikeState(itemId: string): Promise<{ count: number; liked: boolean }> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   const [{ count }, mine] = await Promise.all([
     supabase.from("gallery_likes").select("id", { count: "exact", head: true }).eq("item_id", itemId),
     userId
@@ -716,8 +706,7 @@ export async function getLikeState(itemId: string): Promise<{ count: number; lik
 }
 
 export async function toggleLike(itemId: string): Promise<boolean> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) throw new Error("Sign in required");
   const { data: existing } = await supabase
     .from("gallery_likes")

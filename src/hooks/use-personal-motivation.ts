@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { getPersonalMotivation } from "@/lib/personal-motivation.functions";
 import { navLog } from "@/lib/nav-log";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 export type MotivationSurface =
   | "profile" | "store" | "rewards" | "sessions"
@@ -101,12 +102,12 @@ export function usePersonalMotivation(surface: MotivationSurface) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       try {
-        const { data: freshUser, error: freshAuthError } = await supabase.auth.getUser();
-        if (freshAuthError || !freshUser.user || freshUser.user.id !== user?.id) {
+        const freshUid = await currentUserId();
+        if (!freshUid || freshUid !== user?.id) {
           lastErrorRef.current = {
             kind: "unauthorized",
             status: 401,
-            message: freshAuthError?.message ?? "Session is not ready",
+            message: "Session is not ready",
           };
           navLog("personal-motivation", "suppressed stale session before server call", {
             surface,

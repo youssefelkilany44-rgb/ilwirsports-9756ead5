@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Monitor, Smartphone, LogOut, ShieldAlert, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
@@ -35,11 +36,11 @@ function SessionsPage() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.auth.getSession();
+      const session = await currentSession();
       const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
       const parsed = parseUA(ua);
-      const issuedAt = data.session?.expires_at
-        ? new Date((data.session.expires_at - 3600) * 1000).toLocaleString()
+      const issuedAt = session?.expires_at
+        ? new Date((session.expires_at - 3600) * 1000).toLocaleString()
         : null;
       setInfo({
         device: parsed.device,

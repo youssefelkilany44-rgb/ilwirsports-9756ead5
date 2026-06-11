@@ -7,6 +7,7 @@
  * code is lazy-imported.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { isStandalone } from "@/hooks/use-pwa-install";
 
 export type FcmPlatform =
@@ -162,8 +163,8 @@ let persistFailureToasted = false;
 async function persistToken(token: string): Promise<void> {
   let uid: string | undefined;
   try {
-    const { data: sess } = await supabase.auth.getSession();
-    uid = sess.session?.user?.id;
+    const sess = await currentSession();
+    uid = sess?.user?.id;
     if (!uid) return;
     const platform = detectFcmPlatform();
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;

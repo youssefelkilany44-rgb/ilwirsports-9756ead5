@@ -5,6 +5,7 @@ import { getCart } from "@/lib/cart.functions";
 import { getIdentity } from "@/lib/profile.functions";
 import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { logQueryError } from "@/lib/query-logger";
 
 type IdleCb = (cb: () => void) => number;
@@ -25,12 +26,12 @@ function useAuthReady() {
   }>({ checked: false, signedIn: false, userId: null });
   useEffect(() => {
     let cancelled = false;
-    supabase.auth.getSession().then(({ data }) => {
+    currentSession().then((session) => {
       if (cancelled) return;
       setReady({
         checked: true,
-        signedIn: !!data.session,
-        userId: data.session?.user?.id ?? null,
+        signedIn: !!session,
+        userId: session?.user?.id ?? null,
       });
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {

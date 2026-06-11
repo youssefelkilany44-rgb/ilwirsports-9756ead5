@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Eye, EyeOff, KeyRound, ShieldCheck, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
 
@@ -52,8 +53,8 @@ function ChangePasswordPage() {
       return;
     }
     setBusy(true);
-    const { data: sess } = await supabase.auth.getSession();
-    const email = sess.session?.user.email;
+    const sess = await currentSession();
+    const email = sess?.user.email;
     if (!email) {
       setBusy(false);
       toast.error("Session expired — please sign in again.");

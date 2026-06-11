@@ -7,6 +7,7 @@
 // the badge.
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 export function useSessionsUnread(sessionIds: string[]): Record<string, number> {
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -21,8 +22,7 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
     let meId: string | null = null;
 
     const compute = async () => {
-      const { data: u } = await supabase.auth.getUser();
-      meId = u.user?.id ?? null;
+      meId = await currentUserId();
       if (!meId) return;
       const { data: reads } = await supabase
         .from("session_chat_reads")

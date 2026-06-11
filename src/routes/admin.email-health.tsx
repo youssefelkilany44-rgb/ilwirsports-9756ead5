@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
 import {
@@ -171,8 +172,8 @@ function EmailHealthPage() {
     setTestRunning(true);
     setTestResult(null);
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
+      const sess = await currentSession();
+      const token = sess?.access_token;
       const res = await fetch("/api/public/hooks/session-reminders-test", {
         method: "POST",
         headers: {

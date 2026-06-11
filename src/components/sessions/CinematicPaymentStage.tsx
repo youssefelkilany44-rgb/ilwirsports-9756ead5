@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import {
   choosePayAtVenue,
   decidePayment,
@@ -198,12 +199,12 @@ export function CinematicPaymentStage({
       setUploadStep("hashing");
       const hash = await sha256OfFile(file);
       const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Please sign in to upload a receipt.");
+      const uid = await currentUserId();
+      if (!uid) throw new Error("Please sign in to upload a receipt.");
       // Path must be `${sessionId}/${userId}/...` to satisfy RLS:
       // "manual payments insert own" requires foldername[2] = auth.uid(),
       // and "manual payments read host" reads foldername[1] = sessionId.
-      const path = `${sessionId}/${auth.user.id}/${crypto.randomUUID()}.${ext}`;
+      const path = `${sessionId}/${uid}/${crypto.randomUUID()}.${ext}`;
       setUploadStep("uploading");
       const up = await supabase.storage
         .from("manual-payments")

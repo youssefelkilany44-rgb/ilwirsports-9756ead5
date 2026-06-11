@@ -6,6 +6,7 @@
  * `analytics_events` table in Supabase for funnel dashboards.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 export type AnalyticsEvent = {
   name: string;
@@ -131,11 +132,11 @@ export function trackOnce(
 
 async function persist(event: AnalyticsEvent) {
   try {
-    const { data } = await supabase.auth.getUser();
+    const uid = await currentUserId();
     await supabase.from("analytics_events").insert({
       name: event.name,
       props: (event.props ?? {}) as any,
-      user_id: data.user?.id ?? null,
+      user_id: uid,
       session_id: getSessionId(),
       path: typeof location !== "undefined" ? location.pathname : null,
     });
