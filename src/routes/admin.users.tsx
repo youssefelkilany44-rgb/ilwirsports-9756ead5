@@ -143,6 +143,21 @@ function AdminUsersPage() {
 
       <TabGuide tab="users" />
 
+      <Tabs defaultValue="list" className="space-y-4">
+        <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
+          <TabsTrigger value="list" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <ListIcon className="mr-1.5 h-3.5 w-3.5" /> List
+          </TabsTrigger>
+          <TabsTrigger value="map" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Map
+          </TabsTrigger>
+          <TabsTrigger value="analytics" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Analytics
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="list" className="space-y-4">
+
       <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
         <form
           className="flex items-end gap-2"
