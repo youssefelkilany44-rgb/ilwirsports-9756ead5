@@ -1,0 +1,90 @@
+name: permission-denied-visual
+
+on:
+  pull_request:
+    paths:
+      - "src/components/PermissionDeniedView.tsx"
+      - "src/lib/data-errors.ts"
+      - "src/lib/permission-denied-analytics.ts"
+      - "src/routes/dev.permission-denied.tsx"
+      - "e2e/permission-denied-visual.spec.ts"
+      - "e2e/__screenshots__/permission-denied-visual.spec.ts/**"
+      - ".github/workflows/permission-denied-visual.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: permission-denied-visual-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Visual diff budget. Anything above this fails the PR.
+      PLAYWRIGHT_MAX_DIFF_PIXEL_RATIO: "0.01"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-pw-${{ hashFiles('bun.lockb', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pw-
+
+      - name: Install Playwright (chromium)
+        run: bunx playwright install --with-deps chromium
+
+      - name: Build app
+        run: bun run build
+
+      - name: Run permission-denied visual specs
+        run: |
+          bunx playwright test e2e/permission-denied-visual.spec.ts \
+            --project=chromium \
+            --reporter=line \
+            --max-failures=8
+
+      - name: Upload diff artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: permission-denied-visual-diffs
+          path: |
+            test-results/**
+            playwright-report/**
+          retention-days: 14
+
+      - name: Comment on PR with how to update baselines
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = [
+              "❌ **Permission-denied visual regression failed.**",
+              "",
+              "If the diff is an intentional design change, refresh the baselines locally:",
+              "",
+              "```bash",
+              "bunx playwright test e2e/permission-denied-visual.spec.ts --update-snapshots",
+              "```",
+              "",
+              `Diff threshold: \`maxDiffPixelRatio = ${process.env.PLAYWRIGHT_MAX_DIFF_PIXEL_RATIO}\`.`,
+              "Snapshots live under `e2e/__screenshots__/permission-denied-visual.spec.ts/`.",
+            ].join("\n");
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
