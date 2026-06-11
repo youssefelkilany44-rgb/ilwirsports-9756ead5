@@ -350,11 +350,65 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     return result;
   }
 
+  // -------- Step 3b: email fallback for users with zero tokens -----------
+  // Mutually exclusive with push — a user receives EITHER push OR email
+  // for the same event, never both.
+  const tokenUserIds = new Set(tokens.map((t) => t.user_id));
+  const emailFallbackUserIds = Array.from(historyByUser.keys()).filter(
+    (uid) => !tokenUserIds.has(uid),
+  );
+  const eventDef = args.event ? getEventByName(args.event) : undefined;
+  const emailTemplate = eventDef?.emailTemplate ?? null;
+
+  if (emailFallbackUserIds.length > 0 && emailTemplate) {
+    try {
+      const { data: emails, error } = await supabaseAdmin
+        .from("profiles_private")
+        .select("id,email")
+        .in("id", emailFallbackUserIds);
+      if (error) throw new Error(error.message);
+      const emailByUser = new Map<string, string>();
+      for (const row of (emails ?? []) as Array<{ id: string; email: string | null }>) {
+        if (row.email) emailByUser.set(row.id, row.email);
+      }
+      for (const uid of emailFallbackUserIds) {
+        const to = emailByUser.get(uid);
+        if (!to) continue;
+        const templateData = args.emailDataBuilder
+          ? args.emailDataBuilder(uid)
+          : { title: args.title, body: args.body, url: args.url ?? null };
+        const r = await sendTransactionalEmailServer({
+          templateName: emailTemplate,
+          recipientEmail: to,
+          templateData,
+          idempotencyKey: args.dedupeKey ? `${args.dedupeKey}:${uid}` : undefined,
+        });
+        if (r.sent) result.emailed += 1;
+      }
+      result.steps.push({
+        step: "email_fallback",
+        ok: true,
+        detail: `${result.emailed}/${emailFallbackUserIds.length} via ${emailTemplate}`,
+      });
+    } catch (e) {
+      const msg = (e as Error)?.message ?? String(e);
+      result.steps.push({ step: "email_fallback", ok: false, detail: msg });
+      await logNotifyFailure(source, `email_fallback: ${msg}`, { args });
+    }
+  } else if (emailFallbackUserIds.length > 0) {
+    result.steps.push({
+      step: "email_fallback",
+      ok: true,
+      detail: `${emailFallbackUserIds.length} user(s) with no devices; no template configured`,
+    });
+  }
+
   if (tokens.length === 0) {
     result.ok = true;
     result.steps.push({ step: "send_fcm", ok: true, detail: "no devices" });
     return result;
   }
+
 
   // -------- Step 4: FCM send (batched, never throws) ---------------------
   const dropTokens: string[] = [];
