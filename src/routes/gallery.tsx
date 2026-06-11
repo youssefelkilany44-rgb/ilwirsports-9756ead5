@@ -354,14 +354,22 @@ function AlbumCard({
   const Icon = cat?.icon ?? Sparkles;
 
   return (
-    <motion.button
+    <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       whileTap={{ scale: 0.97 }}
       whileHover={{ y: -3 }}
       onClick={onClick}
-      className="group relative aspect-[4/5] overflow-hidden rounded-[28px] border border-border/60 bg-card text-left shadow-elegant transition-[box-shadow,border-color] duration-300 hover:border-emerald-core/50 hover:shadow-[0_24px_60px_-22px_rgba(16,185,129,0.45)] transform-gpu"
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-[28px] border border-border/60 bg-card text-left shadow-elegant transition-[box-shadow,border-color] duration-300 hover:border-emerald-core/50 hover:shadow-[0_24px_60px_-22px_rgba(16,185,129,0.45)] transform-gpu focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60"
     >
       {/* LAYER 1 — full-bleed cinematic cover */}
       <div className="absolute inset-0">
