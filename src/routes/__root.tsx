@@ -18,6 +18,7 @@ import { AnalyticsDebugOverlay } from "@/components/AnalyticsDebugOverlay";
 import { SeoDiagnosticsPanel } from "@/components/seo/SeoDiagnosticsPanel";
 import { PerfLoggerOverlay } from "@/components/PerfLoggerOverlay";
 import { BackendErrorsOverlay } from "@/components/BackendErrorsOverlay";
+import { NetworkStatusIndicator } from "@/components/NetworkStatusIndicator";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { IntroSplash } from "@/components/intro/IntroSplash";
 import { FeatureFlagsProvider } from "@/lib/feature-flags";
