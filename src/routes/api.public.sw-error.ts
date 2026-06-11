@@ -32,6 +32,10 @@ export const Route = createFileRoute("/api/public/sw-error")({
             userAgent: z.string().max(500).optional(),
             swVersion: z.string().max(64).optional(),
             failedUrl: z.string().max(500).optional(),
+            status: z.number().int().optional(),
+            responseBody: z.string().max(500).optional(),
+            permissionState: z.string().max(32).optional(),
+            context: z.string().max(64).optional(),
             kind: z
               .enum([
                 "error",
@@ -62,6 +66,10 @@ export const Route = createFileRoute("/api/public/sw-error")({
               colno: parsed.data.colno ?? null,
               swVersion: parsed.data.swVersion ?? null,
               failedUrl: parsed.data.failedUrl ?? null,
+              status: parsed.data.status ?? null,
+              responseBody: parsed.data.responseBody ?? null,
+              permissionState: parsed.data.permissionState ?? null,
+              context: parsed.data.context ?? null,
               kind: parsed.data.kind ?? "error",
             } as never,
             _dedupe_key: `firebase-sw:${parsed.data.kind ?? "error"}:${parsed.data.message.slice(0, 120)}`,
