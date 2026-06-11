@@ -216,6 +216,7 @@ export const cancelSession = createServerFn({ method: "POST" })
           body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
           url: `/sessions/${data.id}`,
           source: "sessions.cancelSession",
+          event: "session_cancelled",
           dedupeKey: `session_cancelled:${data.id}`,
         });
       }
