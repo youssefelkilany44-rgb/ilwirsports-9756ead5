@@ -4,7 +4,7 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 // Bump on every SW change so error reports are versioned end-to-end.
-const SW_VERSION = "fcm-sw@2026.06.11-1";
+const SW_VERSION = "fcm-sw@2026.06.11-2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
