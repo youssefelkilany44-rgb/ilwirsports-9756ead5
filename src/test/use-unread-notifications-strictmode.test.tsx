@@ -116,9 +116,9 @@ describe("useUnreadNotifications under StrictMode", () => {
       expect(ch.subscribed).toBe(true);
     }
 
-    // The StrictMode discarded-mount's cleanup must have removed its own
-    // channel. After full unmount, all channels are removed.
+    // After full unmount of both hook instances, all channels are removed.
     unmount();
+    second.unmount();
     for (const ch of created) expect(ch.removed).toBe(true);
 
     // Subscribe-guard never fired (no duplicate-topic collision).
