@@ -1916,6 +1916,7 @@ export type Database = {
           category: string | null
           clicked_at: string | null
           created_at: string
+          dedupe_key: string | null
           delivered_at: string
           icon_url: string | null
           id: string
@@ -1932,6 +1933,7 @@ export type Database = {
           category?: string | null
           clicked_at?: string | null
           created_at?: string
+          dedupe_key?: string | null
           delivered_at?: string
           icon_url?: string | null
           id?: string
@@ -1948,6 +1950,7 @@ export type Database = {
           category?: string | null
           clicked_at?: string | null
           created_at?: string
+          dedupe_key?: string | null
           delivered_at?: string
           icon_url?: string | null
           id?: string
