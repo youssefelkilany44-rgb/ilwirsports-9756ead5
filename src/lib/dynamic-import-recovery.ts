@@ -81,12 +81,12 @@ function reportChunkLoadError(error: unknown, source: string, reloadCount: numbe
         }: ${error instanceof Error ? error.message : String(error)}`,
         stack: error instanceof Error ? error.stack ?? null : null,
         route: typeof window !== "undefined" ? window.location.pathname : null,
-        url: typeof window !== "undefined" ? window.location.href : null,
         context: {
           recoverySource: source,
           reloadCount,
+          url: typeof window !== "undefined" ? window.location.href : null,
         },
-      } as Parameters<typeof reportClientError>[0]),
+      }),
     )
     .catch(() => {});
 }
