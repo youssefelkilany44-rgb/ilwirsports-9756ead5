@@ -118,7 +118,54 @@ for (const r of rows) {
 }
 writeFileSync(`${OUT}/zero-policy-snapshot.csv`, csvLines.join("\n") + "\n");
 
-// Markdown
+// Artifact / run links (for PR comment)
+const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID } = process.env;
+const runUrl =
+  GITHUB_SERVER_URL && GITHUB_REPOSITORY && GITHUB_RUN_ID
+    ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`
+    : null;
+const artifactsUrl = runUrl ? `${runUrl}#artifacts` : null;
+const baselineRunUrl = process.env.BASELINE_RUN_URL ?? null;
+
+// History (append-only JSONL for trend chart)
+const historyRows = [];
+if (HISTORY_PATH && existsSync(HISTORY_PATH)) {
+  try {
+    for (const line of readFileSync(HISTORY_PATH, "utf8").split("\n").filter(Boolean)) {
+      historyRows.push(JSON.parse(line));
+    }
+  } catch (e) {
+    console.warn(`history parse failed: ${e.message}`);
+  }
+}
+historyRows.push({
+  generatedAt,
+  runUrl,
+  totalRlsTables: rows.length,
+  zeroPolicyCount: zero.length,
+  newRegressions: newRegressions.length,
+  resolvedRegressions: resolvedRegressions.length,
+});
+writeFileSync(`${OUT}/zero-policy-history.jsonl`, historyRows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+
+// Trend chart (self-contained HTML — opens in any browser, no deps)
+const trendLabels = historyRows.map((r) => r.generatedAt);
+const trendValues = historyRows.map((r) => r.zeroPolicyCount);
+const trendHtml = `<!doctype html><meta charset="utf-8"><title>Zero-policy trend</title>
+<style>body{font-family:system-ui;margin:24px;color:#111}h1{margin:0 0 8px}small{color:#666}</style>
+<h1>Zero-policy tables over time</h1>
+<small>Generated ${generatedAt} · ${historyRows.length} runs</small>
+<canvas id="c" width="900" height="360"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+new Chart(document.getElementById('c'),{type:'line',data:{
+  labels:${JSON.stringify(trendLabels)},
+  datasets:[{label:'Zero-policy tables',data:${JSON.stringify(trendValues)},borderColor:'#dc2626',backgroundColor:'rgba(220,38,38,.15)',tension:.25,fill:true}]
+},options:{scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+</script>`;
+writeFileSync(`${OUT}/zero-policy-trend.html`, trendHtml);
+
+// Markdown (PR comment body)
 const lines = [
   `# Zero-policy snapshot`,
   `Generated: ${generatedAt}`,
@@ -127,6 +174,14 @@ const lines = [
   `Zero-policy regressions: **${zero.length}**`,
   ``,
 ];
+if (artifactsUrl || baselineRunUrl) {
+  lines.push(
+    `## 📥 Snapshots`,
+    artifactsUrl ? `- **Current run artifact:** [download](${artifactsUrl})` : "",
+    baselineRunUrl ? `- **Baseline artifact:** [download](${baselineRunUrl}#artifacts)` : "",
+    ``,
+  );
+}
 if (baseline) {
   lines.push(
     `## Diff vs baseline (${baseline.generatedAt ?? "unknown"})`,
@@ -160,7 +215,36 @@ lines.push(
   `| --- | ---: | --- |`,
   ...rows.map((r) => `| ${r.relname} | ${r.policy_count} | ${allowMap.get(r.relname) ?? ""} |`),
 );
-writeFileSync(`${OUT}/zero-policy-snapshot.md`, lines.join("\n") + "\n");
+writeFileSync(`${OUT}/zero-policy-snapshot.md`, lines.filter((l) => l !== "").concat([""]).join("\n"));
+
+// Slack notification (only when diff is non-trivial)
+if (SLACK_WEBHOOK && (newRegressions.length || resolvedRegressions.length)) {
+  const emoji = newRegressions.length ? ":rotating_light:" : ":white_check_mark:";
+  const newList = newRegressions.length
+    ? newRegressions
+        .map((t) => {
+          const cur = rows.find((r) => r.relname === t);
+          return `• \`${t}\` — policies: ${cur?.policy_count ?? "?"}`;
+        })
+        .join("\n")
+    : "_none_";
+  const resolvedList = resolvedRegressions.length ? resolvedRegressions.map((t) => `• \`${t}\``).join("\n") : "_none_";
+  const text =
+    `${emoji} *RLS zero-policy diff*\n` +
+    `Newly regressed (${newRegressions.length}):\n${newList}\n` +
+    `Resolved (${resolvedRegressions.length}):\n${resolvedList}` +
+    (runUrl ? `\n<${runUrl}|workflow run>` : "");
+  try {
+    const res = await fetch(SLACK_WEBHOOK, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    console.log(`slack notify: ${res.status}`);
+  } catch (e) {
+    console.warn(`slack notify failed: ${e.message}`);
+  }
+}
 
 console.log(`zero-policy regressions: ${zero.length} (threshold ${THRESHOLD})`);
 if (baseline) console.log(`newly regressed: ${newRegressions.length}, resolved: ${resolvedRegressions.length}`);
