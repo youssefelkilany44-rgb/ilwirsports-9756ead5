@@ -1,0 +1,66 @@
+name: RLS Audit (Lovable Cloud)
+
+# Calls the `rls-policy-audit` edge function (no DB creds needed) to snapshot
+# RLS-enabled public tables and flag zero-policy regressions against the
+# allowlist in scripts/rls-allowlist.json.
+#
+# Starts in REPORT-ONLY mode (FAIL_ON_REGRESSION=false). Flip to "true" once
+# the zero-policy backlog is restored (<5) to make this enforcing.
+#
+# Required repo secrets:
+#   AUDIT_FN_URL       — https://<project-ref>.functions.supabase.co/rls-policy-audit
+#   RLS_AUDIT_TOKEN    — must match the edge function secret of the same name
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**"
+      - "scripts/zero-policy-snapshot.mjs"
+      - "scripts/rls-allowlist.json"
+      - ".github/workflows/rls-audit-cloud.yml"
+  schedule:
+    - cron: "0 3 * * *"   # nightly 03:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rls-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      AUDIT_FN_URL: ${{ secrets.AUDIT_FN_URL }}
+      RLS_AUDIT_TOKEN: ${{ secrets.RLS_AUDIT_TOKEN }}
+      FAIL_ON_REGRESSION: "false"   # REPORT-ONLY until backlog is restored
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Gate on secrets
+        run: |
+          if [ -z "$AUDIT_FN_URL" ] || [ -z "$RLS_AUDIT_TOKEN" ]; then
+            echo "::error::AUDIT_FN_URL and RLS_AUDIT_TOKEN must be configured."
+            exit 1
+          fi
+      - name: Run snapshot via edge function
+        run: node scripts/zero-policy-snapshot.mjs --out=db-audit-results
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: rls-audit-cloud-snapshot
+          path: db-audit-results/zero-policy-snapshot.*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Comment on PR
+        if: github.event_name == 'pull_request' && always()
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: rls-audit-cloud
+          path: db-audit-results/zero-policy-snapshot.md

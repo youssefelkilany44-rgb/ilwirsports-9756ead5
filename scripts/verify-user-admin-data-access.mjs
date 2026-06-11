@@ -16,10 +16,27 @@ const normalPassword = process.env.NON_STAFF_E2E_PASSWORD;
 const adminEmail = process.env.ADMIN_E2E_EMAIL;
 const adminPassword = process.env.ADMIN_E2E_PASSWORD;
 
+const ENV_MAP = {
+  url: "VITE_SUPABASE_URL (or SUPABASE_URL)",
+  anonKey: "VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_PUBLISHABLE_KEY / SUPABASE_ANON_KEY)",
+  normalEmail: "NON_STAFF_E2E_EMAIL",
+  normalPassword: "NON_STAFF_E2E_PASSWORD",
+  adminEmail: "ADMIN_E2E_EMAIL",
+  adminPassword: "ADMIN_E2E_PASSWORD",
+};
 const required = { url, anonKey, normalEmail, normalPassword, adminEmail, adminPassword };
 const missing = Object.entries(required).filter(([, v]) => !v).map(([k]) => k);
 if (missing.length) {
-  console.error(`Missing required env: ${missing.join(", ")}`);
+  console.error("\n❌ verify:data-access is missing required environment variables:\n");
+  for (const k of missing) console.error(`   • ${ENV_MAP[k]}`);
+  console.error("\n📋 Ready-to-paste export block (fill in real values):\n");
+  console.error("export VITE_SUPABASE_URL='https://<project-ref>.supabase.co'");
+  console.error("export VITE_SUPABASE_PUBLISHABLE_KEY='<publishable-anon-key>'");
+  console.error("export NON_STAFF_E2E_EMAIL='non-staff@example.com'");
+  console.error("export NON_STAFF_E2E_PASSWORD='<password>'");
+  console.error("export ADMIN_E2E_EMAIL='admin@example.com'");
+  console.error("export ADMIN_E2E_PASSWORD='<password>'");
+  console.error("\nThen re-run: npm run verify:data-access\n");
   process.exit(2);
 }
 
