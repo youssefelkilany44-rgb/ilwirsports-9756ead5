@@ -109,6 +109,15 @@ function AdminRolesPage() {
 
   return (
     <div className="p-6 space-y-8">
+      <AdminTabGuide
+        title="Roles & invites"
+        storageKey="roles"
+        summary="Grant or revoke staff roles (admin, moderator, store_manager, tournament_manager) and create invite links for new staff. Roles control access to every protected admin tab."
+        bullets={[
+          "Granting a role takes effect on the user's next page load.",
+          "Use invites for users who don't have an account yet — the link signs them up with the role attached.",
+        ]}
+      />
       <header className="flex items-center gap-3">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">
           <Shield className="h-5 w-5 text-emerald-300" />
