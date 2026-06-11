@@ -227,6 +227,7 @@ import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
+import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
 import { Route as AuthenticatedAdminDebugClubsRouteImport } from './routes/_authenticated/admin.debug-clubs'
 import { Route as LocaleUHandleRouteImport } from './routes/$locale.u.$handle'
@@ -1381,6 +1382,12 @@ const AuthenticatedAdminSwErrorsRoute =
     path: '/admin/sw-errors',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminRpcErrorsRoute =
+  AuthenticatedAdminRpcErrorsRouteImport.update({
+    id: '/admin/rpc-errors',
+    path: '/admin/rpc-errors',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminDebugServerfnRoute =
   AuthenticatedAdminDebugServerfnRouteImport.update({
     id: '/admin/debug-serverfn',
@@ -1765,6 +1772,7 @@ export interface FileRoutesByFullPath {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
+  '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2018,6 +2026,7 @@ export interface FileRoutesByTo {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
+  '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2275,6 +2284,7 @@ export interface FileRoutesById {
   '/$locale/u/$handle': typeof LocaleUHandleRoute
   '/_authenticated/admin/debug-clubs': typeof AuthenticatedAdminDebugClubsRoute
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
+  '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2532,6 +2542,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
+    | '/admin/rpc-errors'
     | '/admin/sw-errors'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -2785,6 +2796,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/admin/debug-clubs'
     | '/admin/debug-serverfn'
+    | '/admin/rpc-errors'
     | '/admin/sw-errors'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -3041,6 +3053,7 @@ export interface FileRouteTypes {
     | '/$locale/u/$handle'
     | '/_authenticated/admin/debug-clubs'
     | '/_authenticated/admin/debug-serverfn'
+    | '/_authenticated/admin/rpc-errors'
     | '/_authenticated/admin/sw-errors'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -4779,6 +4792,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSwErrorsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/rpc-errors': {
+      id: '/_authenticated/admin/rpc-errors'
+      path: '/admin/rpc-errors'
+      fullPath: '/admin/rpc-errors'
+      preLoaderRoute: typeof AuthenticatedAdminRpcErrorsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/debug-serverfn': {
       id: '/_authenticated/admin/debug-serverfn'
       path: '/admin/debug-serverfn'
@@ -5044,6 +5064,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
+  AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
   AuthenticatedAdminSwErrorsRoute: typeof AuthenticatedAdminSwErrorsRoute
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
@@ -5051,6 +5072,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
+  AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
   AuthenticatedAdminSwErrorsRoute: AuthenticatedAdminSwErrorsRoute,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
