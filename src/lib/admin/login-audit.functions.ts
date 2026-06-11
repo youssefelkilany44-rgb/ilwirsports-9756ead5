@@ -93,41 +93,43 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
 /** Debug snapshot for the /admin/debug panel. */
 export const getAdminDebugSnapshot = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { userId, claims, supabase } = context as any;
-    const { data: rolesRow, error: rolesErr } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
-    const roles = (rolesRow ?? []).map((r: any) => r.role);
-    const STAFF = ["admin", "moderator", "store_manager", "tournament_manager"];
-    const staff = roles.filter((r: string) => STAFF.includes(r));
+  .handler(async ({ context }) =>
+    withAdminErrorReporting({ action: "getAdminDebugSnapshot" }, async () => {
+      const { userId, claims, supabase } = context as any;
+      const { data: rolesRow, error: rolesErr } = await supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId);
+      const roles = (rolesRow ?? []).map((r: any) => r.role);
+      const STAFF = ["admin", "moderator", "store_manager", "tournament_manager"];
+      const staff = roles.filter((r: string) => STAFF.includes(r));
 
-    // Probe profile read via the user-scoped client (RLS) so the panel
-    // surfaces the same shape the app guards see.
-    const { data: profile, error: profileErr } = await supabase
-      .from("profiles")
-      .select("id, display_name, onboarded, created_at")
-      .eq("id", userId)
-      .maybeSingle();
+      // Probe profile read via the user-scoped client (RLS) so the panel
+      // surfaces the same shape the app guards see.
+      const { data: profile, error: profileErr } = await supabase
+        .from("profiles")
+        .select("id, display_name, onboarded, created_at")
+        .eq("id", userId)
+        .maybeSingle();
 
-    return {
-      userId,
-      email: claims?.email ?? null,
-      claims: {
-        aud: claims?.aud ?? null,
-        role: claims?.role ?? null,
-        exp: claims?.exp ?? null,
-        iat: claims?.iat ?? null,
-        provider: claims?.app_metadata?.provider ?? null,
-      },
-      roles,
-      staffRoles: staff,
-      isStaff: staff.length > 0,
-      isAdmin: roles.includes("admin"),
-      rolesError: rolesErr?.message ?? null,
-      profile: profile ?? null,
-      profileError: profileErr?.message ?? null,
-      generatedAt: new Date().toISOString(),
-    };
-  });
+      return {
+        userId,
+        email: claims?.email ?? null,
+        claims: {
+          aud: claims?.aud ?? null,
+          role: claims?.role ?? null,
+          exp: claims?.exp ?? null,
+          iat: claims?.iat ?? null,
+          provider: claims?.app_metadata?.provider ?? null,
+        },
+        roles,
+        staffRoles: staff,
+        isStaff: staff.length > 0,
+        isAdmin: roles.includes("admin"),
+        rolesError: rolesErr?.message ?? null,
+        profile: profile ?? null,
+        profileError: profileErr?.message ?? null,
+        generatedAt: new Date().toISOString(),
+      };
+    }),
+  );
