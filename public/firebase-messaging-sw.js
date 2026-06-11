@@ -182,11 +182,28 @@ self.addEventListener("notificationclick", (event) => {
           type: "route_resolved",
         });
       } catch (e) {
+        reportSwError({
+          kind: "notificationclick",
+          message: (e && e.message) || "notificationclick failed",
+          stack: e && e.stack,
+          failedUrl: url,
+        });
         await track({
           campaignId: campaignId || undefined,
           notificationId: notificationId || undefined,
           type: "route_failed",
         });
+        // Fallback notification so the user knows the tap was received and
+        // can retry manually (the original notification was already closed).
+        try {
+          await self.registration.showNotification("ILWIR Sports", {
+            body: "We couldn't open that notification. Tap to try again.",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            tag: "sw-notif-fallback",
+            data: { url },
+          });
+        } catch {}
       }
     })(),
   );
