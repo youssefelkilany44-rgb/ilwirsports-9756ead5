@@ -52,7 +52,27 @@ export async function compressImage(
     const ext = mimeType === "image/webp" ? "webp" : mimeType === "image/png" ? "png" : "jpg";
     const base = file.name.replace(/\.[^.]+$/, "");
     return new File([blob], `${base}.${ext}`, { type: mimeType, lastModified: Date.now() });
-  } catch {
+  } catch (err) {
+    // P0 (audit 7.2): canvas allocation can OOM on huge images (especially
+    // iOS Safari). Surface a user-visible toast + report so we get signal,
+    // then fall back to the original file so the upload still proceeds.
+    const sizeMb = (file.size / 1024 / 1024).toFixed(1);
+    const message = `Image too large (${sizeMb} MB) — uploading original`;
+    if (typeof window !== "undefined") {
+      void import("sonner")
+        .then(({ toast }) => toast.error(message))
+        .catch(() => {});
+      void import("@/lib/error-reporter")
+        .then(({ reportClientError }) =>
+          reportClientError({
+            source: "image-compress",
+            message: err instanceof Error ? err.message : String(err),
+            stack: err instanceof Error ? err.stack ?? null : null,
+            context: { fileName: file.name, fileSize: file.size, fileType: file.type },
+          }),
+        )
+        .catch(() => {});
+    }
     return file;
   }
 }

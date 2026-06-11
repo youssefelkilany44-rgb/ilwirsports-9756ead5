@@ -1,3 +1,8 @@
+// P0 (audit 9.1): arm globalThis error + unhandledrejection listeners FIRST,
+// before any other import. This guarantees pre-React module-init crashes (and
+// server-side bootstrap failures) reach `reportClientError`/the captured-error
+// buffer instead of being swallowed by the Worker host.
+import "./lib/error-capture";
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
 import "./lib/tanstack-version-check";
