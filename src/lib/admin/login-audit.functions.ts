@@ -29,25 +29,30 @@ export const recordAdminLoginAttempt = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { userId, claims } = context as any;
-    const email = claims?.email ?? null;
-    await supabaseAdmin.from("admin_audit_log").insert({
-      actor_id: userId,
-      actor_email: email,
-      action: "admin_login_attempt",
-      resource_type: "admin_login",
-      resource_id: null,
-      metadata: {
-        outcome: data.outcome,
-        method: data.method,
-        isStaff: data.isStaff,
-        roles: data.roles,
-        redirectedTo: data.redirectedTo ?? null,
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting(
+      { action: "recordAdminLoginAttempt", args: data, critical: true },
+      async () => {
+        const { userId, claims } = context as any;
+        const email = claims?.email ?? null;
+        await supabaseAdmin.from("admin_audit_log").insert({
+          actor_id: userId,
+          actor_email: email,
+          action: "admin_login_attempt",
+          resource_type: "admin_login",
+          resource_id: null,
+          metadata: {
+            outcome: data.outcome,
+            method: data.method,
+            isStaff: data.isStaff,
+            roles: data.roles,
+            redirectedTo: data.redirectedTo ?? null,
+          },
+        } as never);
+        return { ok: true };
       },
-    } as never);
-    return { ok: true };
-  });
+    ),
+  );
 
 /** List recent admin audit entries (admin-only). */
 export const listAdminAuditLog = createServerFn({ method: "POST" })
