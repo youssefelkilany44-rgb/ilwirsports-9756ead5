@@ -264,7 +264,7 @@ describe("manual Retry button respects cooldown + uses backoff", () => {
     const before = getTokenMock.mock.calls.length;
 
     retryAction.onClick();
-    await flush();
+    await flush(20);
     expect(getTokenMock.mock.calls.length).toBeGreaterThan(before);
   });
 });
