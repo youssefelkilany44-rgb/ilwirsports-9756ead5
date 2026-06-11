@@ -65,25 +65,30 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
-    const { userId } = context as any;
-    const { data: rolesRow } = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId);
-    const roles = (rolesRow ?? []).map((r: any) => r.role);
-    if (!roles.includes("admin")) throw new Error("Admin access required");
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting(
+      { action: "listAdminAuditLog", args: data },
+      async () => {
+        const { userId } = context as any;
+        const { data: rolesRow } = await supabaseAdmin
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId);
+        const roles = (rolesRow ?? []).map((r: any) => r.role);
+        if (!roles.includes("admin")) throw new Error("Admin access required");
 
-    let q = supabaseAdmin
-      .from("admin_audit_log")
-      .select("id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at")
-      .order("created_at", { ascending: false })
-      .limit(data.limit ?? 200);
-    if (data.action) q = q.eq("action", data.action);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return { rows: rows ?? [] };
-  });
+        let q = supabaseAdmin
+          .from("admin_audit_log")
+          .select("id, actor_id, actor_email, action, resource_type, resource_id, metadata, created_at")
+          .order("created_at", { ascending: false })
+          .limit(data.limit ?? 200);
+        if (data.action) q = q.eq("action", data.action);
+        const { data: rows, error } = await q;
+        if (error) throw new Error(error.message);
+        return { rows: rows ?? [] };
+      },
+    ),
+  );
 
 /** Debug snapshot for the /admin/debug panel. */
 export const getAdminDebugSnapshot = createServerFn({ method: "GET" })
