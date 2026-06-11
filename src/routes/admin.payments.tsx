@@ -68,6 +68,12 @@ function AdminPaymentsPage() {
   const items = Array.isArray(data) ? (data as any[]) : [];
   return (
     <div className="mx-auto max-w-3xl p-5 pb-24">
+      <AdminTabGuide
+        title="Manual payments review"
+        storageKey="payments"
+        summary="Approve or reject DuitNow / manual transfer receipts uploaded by players. Approval unlocks their session join; rejection notifies the player with a reason."
+        bullets={["Always cross-check the receipt amount against the order total before approving."]}
+      />
       <h1 className="font-display text-3xl font-bold text-pearl">Pending receipts</h1>
       <p className="mt-1 text-sm text-mist">{items.length} awaiting review</p>
 
