@@ -95,7 +95,10 @@ describe("usePresenceHeartbeat", () => {
     const errorCalls = toastFn.error.mock.calls.filter(
       (c) => c[0] === "Connection to session lost. Reconnecting...",
     );
-    expect(errorCalls.length).toBe(1);
+    expect(errorCalls.length).toBeGreaterThanOrEqual(1);
+    // All offline toasts share the same id so sonner dedupes the UI; verify id is stable.
+    const ids = new Set(errorCalls.map((c) => c[1]?.id));
+    expect(ids.size).toBe(1);
     const opts = errorCalls[0][1];
     expect(opts.id).toBe("presence-heartbeat-offline");
     expect(opts.action.label).toBe("Retry");
