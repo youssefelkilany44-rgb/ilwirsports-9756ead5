@@ -127,7 +127,7 @@ export function TopBar() {
         (payload: any) => {
           const row = payload?.new;
           if (!row?.id || row.opened_at) return;
-          setLiveUnread((n) => n + 1);
+          // Count is owned by useUnreadNotifications; here we only toast.
           if (row.title || row.body) {
             toast(row.title || "New notification", {
               description: row.body || undefined,
@@ -157,10 +157,8 @@ export function TopBar() {
           const prev = payload?.old;
           const next = payload?.new;
           if (!next) return;
-          // When a notification flips from unread → opened, decrement.
-          if (!prev?.opened_at && next.opened_at) {
-            setLiveUnread((n) => Math.max(0, n - 1));
-          }
+          // Count decrement on read is handled inside useUnreadNotifications.
+          void prev; void next;
         },
       )
       .subscribe();
