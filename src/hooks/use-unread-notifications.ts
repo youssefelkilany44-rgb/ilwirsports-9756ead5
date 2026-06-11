@@ -8,9 +8,10 @@
  * Returns `{ count, hasUnread, reset }`. `reset` lets callers refresh after
  * marking everything as read.
  */
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
+import { reportClientError } from "@/lib/error-reporter";
 
 export function useUnreadNotifications() {
   const userId = useUserId();
