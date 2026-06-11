@@ -39,6 +39,7 @@ export function useRealtimeNotifications() {
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offlineToastShownRef = useRef(false);
   const wasConnectedRef = useRef(false);
+  const reconnectingRef = useRef(false);
 
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
@@ -59,6 +60,7 @@ export function useRealtimeNotifications() {
       retryTimerRef.current = setTimeout(() => {
         retryTimerRef.current = null;
         if (cancelled) return;
+        reconnectingRef.current = false;
         // Tear down any half-open channel before retrying.
         if (channel) {
           supabase.removeChannel(channel);
@@ -92,6 +94,8 @@ export function useRealtimeNotifications() {
           action: {
             label: "Reconnect",
             onClick: () => {
+              if (reconnectingRef.current) return;
+              reconnectingRef.current = true;
               failureCountRef.current = 0;
               offlineToastShownRef.current = false;
               toast.dismiss("realtime-notifications-offline");
@@ -113,6 +117,7 @@ export function useRealtimeNotifications() {
       const wasOffline = offlineToastShownRef.current;
       const hadFailures = failureCountRef.current > 0;
       failureCountRef.current = 0;
+      reconnectingRef.current = false;
       if (wasOffline) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;
