@@ -46,6 +46,7 @@ jobs:
     env:
       AUDIT_FN_URL: ${{ secrets.AUDIT_FN_URL }}
       RLS_AUDIT_TOKEN: ${{ secrets.RLS_AUDIT_TOKEN }}
+      SLACK_DB_MIGRATION_WEBHOOK: ${{ secrets.SLACK_DB_MIGRATION_WEBHOOK }}
       FAIL_ON_REGRESSION: ${{ vars.FAIL_ON_REGRESSION || inputs.fail_on_regression || 'false' }}
       REGRESSION_THRESHOLD: ${{ vars.REGRESSION_THRESHOLD || inputs.regression_threshold || '0' }}
       ALLOWLIST_PATH: ${{ vars.ALLOWLIST_PATH || 'scripts/rls-allowlist.json' }}
@@ -72,7 +73,18 @@ jobs:
           path: baseline
           if_no_artifact_found: warn
 
-      - name: Set baseline path
+      - name: Download history (for trend chart)
+        id: history
+        continue-on-error: true
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: rls-audit-cloud.yml
+          workflow_conclusion: success
+          name: rls-audit-cloud-history
+          path: history
+          if_no_artifact_found: warn
+
+      - name: Set baseline + history paths
         run: |
           if [ -f baseline/zero-policy-snapshot.json ]; then
             echo "BASELINE_PATH=$PWD/baseline/zero-policy-snapshot.json" >> "$GITHUB_ENV"
@@ -80,18 +92,42 @@ jobs:
           else
             echo "No baseline found — diff will be empty on first run."
           fi
+          if [ -f history/zero-policy-history.jsonl ]; then
+            mkdir -p db-audit-results
+            cp history/zero-policy-history.jsonl db-audit-results/zero-policy-history.jsonl
+            echo "HISTORY_PATH=$PWD/db-audit-results/zero-policy-history.jsonl" >> "$GITHUB_ENV"
+          else
+            mkdir -p db-audit-results
+            echo "HISTORY_PATH=$PWD/db-audit-results/zero-policy-history.jsonl" >> "$GITHUB_ENV"
+          fi
+          # Best-effort baseline run URL for PR comment
+          BRID="${{ steps.baseline.outputs.artifact-build-url }}"
+          if [ -n "$BRID" ]; then echo "BASELINE_RUN_URL=$BRID" >> "$GITHUB_ENV"; fi
 
       - name: Run snapshot via edge function
         run: node scripts/zero-policy-snapshot.mjs --out=db-audit-results
 
-      - name: Upload artifact (JSON + CSV + MD)
+      - name: Upload snapshot artifact (JSON + CSV + MD + trend HTML)
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: rls-audit-cloud-snapshot
-          path: db-audit-results/zero-policy-snapshot.*
+          path: |
+            db-audit-results/zero-policy-snapshot.json
+            db-audit-results/zero-policy-snapshot.csv
+            db-audit-results/zero-policy-snapshot.md
+            db-audit-results/zero-policy-trend.html
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload history artifact (JSONL, for trend continuity)
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: rls-audit-cloud-history
+          path: db-audit-results/zero-policy-history.jsonl
+          if-no-files-found: warn
+          retention-days: 90
 
       - name: Comment on PR
         if: github.event_name == 'pull_request' && always()
