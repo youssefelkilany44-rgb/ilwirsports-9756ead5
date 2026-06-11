@@ -34,6 +34,38 @@ export default tseslint.config(
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // Funnel all error logging through the centralized reporter.
+      // Whitelisted files (the reporters themselves + test files) get an
+      // override below that disables this rule.
+      "no-restricted-syntax": [
+        "warn",
+        {
+          selector:
+            "CallExpression[callee.object.name='console'][callee.property.name='error']",
+          message:
+            "Use reportClientError() (src/lib/error-reporter.ts) or reportServerError() (src/lib/error-reporter.server.ts) instead of console.error.",
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='console'][callee.property.name='log']",
+          message:
+            "Bare console.log is banned in production code. Remove it, or move the script under scripts/ / *.dev.* where it is allowed.",
+        },
+      ],
+    },
+  },
+  // Whitelist: the reporters and tests may use console.error/log freely.
+  {
+    files: [
+      "src/lib/error-reporter.ts",
+      "src/lib/error-reporter.server.ts",
+      "src/test/**/*.test.ts",
+      "src/test/**/*.test.tsx",
+      "scripts/**/*.{ts,js,mjs}",
+      "**/*.dev.{ts,tsx,js}",
+    ],
+    rules: {
+      "no-restricted-syntax": "off",
     },
   },
   eslintPluginPrettier,
