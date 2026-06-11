@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { TrendingDown, Users, Trophy, Loader2, Download, RefreshCw, AlertTriangle, Bug } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UsersEngagementAnalytics } from "@/components/admin/UsersEngagementAnalytics";
 import {
   isAnalyticsDebugEnabled,
   setAnalyticsDebugEnabled,
@@ -263,11 +265,18 @@ function AdminAnalyticsPage() {
         </div>
       </header>
 
-      <DebugOverlayToggle />
+      <Tabs defaultValue="onboarding">
+        <TabsList>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
+          <TabsTrigger value="users">Users</TabsTrigger>
+        </TabsList>
 
-      <FunnelHealthPanel />
+        <TabsContent value="onboarding" className="space-y-8">
+          <DebugOverlayToggle />
 
-      <UserDebugPanel />
+          <FunnelHealthPanel />
+
+          <UserDebugPanel />
 
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -379,6 +388,12 @@ function AdminAnalyticsPage() {
           </table>
         </div>
       </section>
+        </TabsContent>
+
+        <TabsContent value="users">
+          <UsersEngagementAnalytics />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
