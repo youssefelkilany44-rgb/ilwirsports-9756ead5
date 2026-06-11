@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { template as eventNotificationTemplate } from './event-notification'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -13,11 +14,10 @@ export interface TemplateEntry {
  * Template registry — maps template names to their React Email components.
  * Import and register new templates here after creating them in this directory.
  *
- * Example:
- *   import { template as welcomeTemplate } from './welcome'
- *   // then add to TEMPLATES: 'welcome': welcomeTemplate
+ * `event-notification` is the shared fallback used by `notifyUsers` when a
+ * recipient has zero active fcm_tokens. The push and email paths are
+ * mutually exclusive per event.
  */
 export const TEMPLATES: Record<string, TemplateEntry> = {
-  // Add templates here as they are created, e.g.:
-  // 'welcome': welcomeTemplate,
+  'event-notification': eventNotificationTemplate,
 }

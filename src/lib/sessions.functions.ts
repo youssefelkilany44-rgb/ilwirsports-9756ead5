@@ -216,6 +216,7 @@ export const cancelSession = createServerFn({ method: "POST" })
           body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
           url: `/sessions/${data.id}`,
           source: "sessions.cancelSession",
+          event: "session_cancelled",
           dedupeKey: `session_cancelled:${data.id}`,
         });
       }
@@ -1383,6 +1384,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
         body: sess.title ?? "Tap to review the request.",
         url: `/sessions/${data.session_id}/requests`,
         source: "sessions.requestSessionAccess",
+        event: "session_join_request_received",
         dedupeKey: `session_access_request:${data.session_id}:${userId}`,
       });
     } catch (e) {
