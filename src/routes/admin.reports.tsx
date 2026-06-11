@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useMemo, useState } from "react";
 import { listReports, resolveReport } from "@/lib/admin.functions";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { TabGuide } from "@/components/admin/TabGuide";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -141,16 +141,7 @@ function ReportsPage() {
         moderator note. Bulk-actions apply the same decision to every selected row.
       </p>
 
-      <AdminTabGuide
-        storageKey="reports"
-        title="Moderation workflow"
-        summary="Open → Reviewing → Resolved/Dismissed. Severity is auto-derived from the report's reason text; treat Critical as same-day."
-        bullets={[
-          "Click a row to expand the reported content and the reporter's note.",
-          "Use type and status filters to focus a queue; pagination is 20/page.",
-          "Bulk resolve/dismiss writes one row at a time via the same server function as single actions.",
-        ]}
-      />
+      <TabGuide tab="reports" />
 
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
         <div className="flex flex-wrap gap-1">

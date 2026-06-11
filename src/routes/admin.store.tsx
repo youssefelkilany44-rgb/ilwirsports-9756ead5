@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -51,15 +51,7 @@ function StoreShell() {
 
       <div className="border-b border-emerald-900/30 bg-black/30 px-4 md:px-10">
         <div className="pt-4">
-          <AdminTabGuide
-            title="Store"
-            storageKey="store"
-            summary="Manage the entire commerce surface: products, collections, homepage, deployments, and analytics. Changes are staged first and published via the Store Versions tab."
-            bullets={[
-              "Use Store Preview to QA the customer experience without affecting live shoppers.",
-              "Every change is captured in Store Audit for rollback.",
-            ]}
-          />
+          <TabGuide tab="store" />
         </div>
         <div className="flex items-center gap-2 overflow-x-auto pt-4">
           <div className="mr-4 flex items-center gap-2 pb-3">
