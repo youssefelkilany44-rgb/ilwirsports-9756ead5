@@ -100,27 +100,30 @@ describe("withAdminErrorReporting", () => {
 });
 
 describe("reportServerError dedupe (30s window)", () => {
-  it("collapses identical failures within window", async () => {
-    // Use the real reporter for this test; the supabase admin call is the
-    // last step inside try/catch and a failure there is swallowed — so we
-    // just assert dedupe by spying on the underlying admin client import.
-    vi.resetModules();
+  it("collapses identical failures within window, then re-fires after", async () => {
     vi.useFakeTimers();
-    const adminCall = vi.fn().mockResolvedValue({ error: null });
-    vi.doMock("@/integrations/supabase/client.server", () => ({
-      supabaseAdmin: { rpc: adminCall },
-    }));
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The real reporter logs structured `[server-error]` once per non-deduped
+    // call before attempting the admin RPC. Counting those logs is a robust
+    // proxy for "did dedupe collapse the call?" without needing to mock
+    // the admin client (which is hard to intercept post-import).
     const { reportServerError } = await import("@/lib/error-reporter.server");
-    const p = { source: "admin-rpc", message: "same: boom" };
+    const p = { source: "admin-rpc", message: `dedupe-${Date.now()}: boom` };
 
     await reportServerError(p);
     await reportServerError(p);
-    expect(adminCall).toHaveBeenCalledTimes(1);
+    const firstWindow = consoleSpy.mock.calls.filter(
+      (c) => typeof c[0] === "string" && c[0].startsWith("[server-error]"),
+    ).length;
+    expect(firstWindow).toBe(1);
 
-    // Advance past dedupe window → new RPC call.
     vi.setSystemTime(Date.now() + 31_000);
     await reportServerError(p);
-    expect(adminCall).toHaveBeenCalledTimes(2);
+    const secondWindow = consoleSpy.mock.calls.filter(
+      (c) => typeof c[0] === "string" && c[0].startsWith("[server-error]"),
+    ).length;
+    expect(secondWindow).toBe(2);
+    consoleSpy.mockRestore();
     vi.useRealTimers();
   });
 });
