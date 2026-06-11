@@ -1672,16 +1672,30 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
       (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
     const sessTitle = (req as any).sessions?.title ?? "";
 
+    const decisionTitle =
+      data.decision === "approved"
+        ? `Access approved by ${hostName}`
+        : `Access declined by ${hostName}`;
     await supabase.rpc("create_notification", {
       _user_id: req.user_id,
       _type: "session_access_decision",
-      _title:
-        data.decision === "approved"
-          ? `Access approved by ${hostName}`
-          : `Access declined by ${hostName}`,
+      _title: decisionTitle,
       _body: sessTitle,
       _link: `/sessions/${req.session_id}`,
     });
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [req.user_id as string],
+        category: "sessions",
+        title: decisionTitle,
+        body: sessTitle,
+        url: `/sessions/${req.session_id}`,
+        source: "sessions.decideAccessRequest",
+      });
+    } catch (e) {
+      console.warn("[decideAccessRequest] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
