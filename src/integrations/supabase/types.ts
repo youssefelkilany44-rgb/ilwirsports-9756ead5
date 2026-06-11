@@ -6582,6 +6582,17 @@ export type Database = {
         }
         Returns: number
       }
+      permission_denied_breakdown: {
+        Args: { _days?: number }
+        Returns: {
+          code: string
+          event_count: number
+          intent: string
+          last_seen: string
+          route: string
+          unique_users: number
+        }[]
+      }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
       purge_expired_albums: { Args: never; Returns: number }
