@@ -72,6 +72,7 @@ async function mintAccessToken(): Promise<string | null> {
   const signingInput = `${header}.${payload}`;
   let signature: string;
   try {
+    const { createSign } = await import("node:crypto");
     const signer = createSign("RSA-SHA256");
     signer.update(signingInput);
     signer.end();
