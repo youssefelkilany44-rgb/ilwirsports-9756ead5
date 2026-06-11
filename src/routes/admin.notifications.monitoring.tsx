@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
 import { listMonitoring, listRecentFailures, cancelCampaign, logMonitoringExport } from "@/lib/campaigns.functions";
 import { sendTestNotificationToSelf } from "@/lib/admin-notif-test.functions";
-import { listNotificationEvents } from "@/lib/notification-events.functions";
+import { listNotificationEvents, listEventNotifications } from "@/lib/notification-events.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/notifications/monitoring")({
