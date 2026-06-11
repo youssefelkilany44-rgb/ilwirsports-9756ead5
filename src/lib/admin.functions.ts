@@ -455,6 +455,7 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
         body: rejectBody,
         url: "/orders",
         source: "admin.rejectManualPayment",
+        dedupeKey: `payment_status:${data.payment_id}:rejected`,
       });
     } catch (e) {
       console.warn("[rejectManualPayment] notify failed", (e as Error).message);
