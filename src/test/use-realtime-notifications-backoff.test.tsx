@@ -16,13 +16,22 @@ vi.mock("@/lib/current-user", () => ({
 }));
 vi.mock("@/lib/error-reporter", () => ({ reportClientError: vi.fn() }));
 
-const toastFn = Object.assign(vi.fn(), {
-  success: vi.fn(),
-  error: vi.fn(),
-  warning: vi.fn(),
-  dismiss: vi.fn(),
+vi.mock("sonner", () => {
+  const fn = Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  });
+  return { toast: fn };
 });
-vi.mock("sonner", () => ({ toast: toastFn }));
+import { toast as toastImport } from "sonner";
+const toastFn = toastImport as unknown as ReturnType<typeof vi.fn> & {
+  success: ReturnType<typeof vi.fn>;
+  error: ReturnType<typeof vi.fn>;
+  warning: ReturnType<typeof vi.fn>;
+  dismiss: ReturnType<typeof vi.fn>;
+};
 
 type Cb = (status: string, err?: unknown) => void;
 const subscribeCallbacks: Cb[] = [];
