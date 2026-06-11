@@ -365,10 +365,11 @@ export function SessionInvitesSection({
     extra?: Record<string, unknown>,
   ) {
     try {
-      const { data: u } = await supabase.auth.getUser();
+      const { currentUserId } = await import("@/lib/current-user");
+      const uid = await currentUserId();
       await supabase.from("analytics_events").insert({
         name: "invite_share",
-        user_id: u?.user?.id ?? null,
+        user_id: uid,
         path: typeof window !== "undefined" ? window.location.pathname : null,
         props: {
           session_id: sessionId,
@@ -753,11 +754,12 @@ export function SessionInvitesSection({
         // Best-effort in-app notification record (RLS: user inserts own).
         void (async () => {
           try {
-            const { data: u } = await supabase.auth.getUser();
-            if (!u?.user?.id) return;
+            const { currentUserId } = await import("@/lib/current-user");
+            const uid = await currentUserId();
+            if (!uid) return;
             await supabase.from("analytics_events").insert({
               name: "invite_redeemed_observed",
-              user_id: u.user.id,
+              user_id: uid,
               path:
                 typeof window !== "undefined" ? window.location.pathname : null,
               props: {

@@ -149,9 +149,9 @@ function ArticleEditor() {
     setHeroBusy(true);
     setHeroStatus("Claiming job…");
     try {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
+      const { currentSession } = await import("@/lib/current-user");
+      const sess = await currentSession();
+      const token = sess?.access_token;
       if (!token) throw new Error("Not signed in");
       const auth = { Authorization: `Bearer ${token}` };
       const res = await fetch("/api/admin/generate-hero", {
@@ -237,9 +237,9 @@ function ArticleEditor() {
     let cancelled = false;
     (async () => {
       try {
-        const { supabase } = await import("@/integrations/supabase/client");
-        const { data: sess } = await supabase.auth.getSession();
-        const token = sess.session?.access_token;
+        const { currentSession } = await import("@/lib/current-user");
+        const sess = await currentSession();
+        const token = sess?.access_token;
         if (!token) return;
         const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, { headers: { Authorization: `Bearer ${token}` } });
         if (!s.ok || cancelled) return;

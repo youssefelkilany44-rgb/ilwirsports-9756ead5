@@ -70,9 +70,9 @@ function DmThreadPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data: u } = await supabase.auth.getUser();
+      const { currentUserId } = await import("@/lib/current-user");
+      const uid = await currentUserId();
       if (!active) return;
-      const uid = u.user?.id ?? null;
       setMeId(uid);
 
       const { data: s } = await supabase

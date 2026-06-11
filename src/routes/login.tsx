@@ -558,7 +558,8 @@ function LoginPage() {
           // Resolve the real next step (onboarding gate + safe redirect)
           // instead of trusting ?redirect= blindly — prevents redirect
           // loops where a not-yet-onboarded user is dumped on a deep link.
-          const { data: { user } } = await supabase.auth.getUser();
+          const { currentSession } = await import("@/lib/current-user");
+          const user = (await currentSession())?.user ?? null;
           let onboarded: boolean | null = null;
           if (user) {
             const { data: profile } = await supabase
