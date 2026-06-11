@@ -2,20 +2,37 @@
  * Lightweight presence heartbeat: pings server when the app is focused.
  * Throttled to one ping per 60s. Used by the social graph to show "active
  * today" dots on player avatars and quick sheet.
+ *
+ * Failure handling (best-effort — never throws):
+ *  1. Catches every heartbeat rejection.
+ *  2. Reports the first failure per session via reportClientError, using a
+ *     dedupe Set keyed by session id so a flaky network can't spam reports.
+ *  3. After 3 consecutive failures for the same session, surfaces a single
+ *     toast: "Connection to session lost. Reconnecting..." with a Retry
+ *     action that resets the counter and fires another ping.
  */
 import { useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { heartbeatPresence } from "@/lib/social.functions";
-import { supabase } from "@/integrations/supabase/client";
 import { currentSession } from "@/lib/current-user";
+import { reportClientError } from "@/lib/error-reporter";
 
 const HEARTBEAT_MS = 60_000;
+const FAILURE_TOAST_THRESHOLD = 3;
+const TOAST_ID = "presence-heartbeat-offline";
 
 export function usePresenceHeartbeat() {
   const beat = useServerFn(heartbeatPresence);
   const lastRef = useRef(0);
   const beatRef = useRef(beat);
   beatRef.current = beat;
+
+  // Failure-tracking refs (don't trigger re-renders, survive ticks).
+  const currentSessionIdRef = useRef<string | null>(null);
+  const consecutiveFailuresRef = useRef(0);
+  const reportedSessionIdsRef = useRef<Set<string>>(new Set());
+  const toastShownForSessionRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,11 +45,60 @@ export function usePresenceHeartbeat() {
       if (now - lastRef.current < HEARTBEAT_MS) return;
       const session = await currentSession();
       if (!session) return;
+
+      const sessionId = session.access_token.slice(-12);
+      // Session rotated → reset failure tracking for the new session.
+      if (sessionId !== currentSessionIdRef.current) {
+        currentSessionIdRef.current = sessionId;
+        consecutiveFailuresRef.current = 0;
+        toastShownForSessionRef.current = null;
+      }
+
       lastRef.current = now;
       try {
         await beatRef.current({});
-      } catch {
+        // Success — clear transient state, dismiss any offline toast.
+        if (consecutiveFailuresRef.current > 0 || toastShownForSessionRef.current) {
+          toast.dismiss(TOAST_ID);
+          toastShownForSessionRef.current = null;
+        }
+        consecutiveFailuresRef.current = 0;
+      } catch (err) {
+        // Best-effort: never re-throw, never crash the app.
         lastRef.current = 0;
+        consecutiveFailuresRef.current += 1;
+
+        if (!reportedSessionIdsRef.current.has(sessionId)) {
+          reportedSessionIdsRef.current.add(sessionId);
+          void reportClientError({
+            source: "presence-heartbeat",
+            message:
+              err instanceof Error ? err.message : "Heartbeat upsert failed",
+            stack: err instanceof Error ? err.stack : null,
+            context: { sessionId },
+          });
+        }
+
+        if (
+          consecutiveFailuresRef.current >= FAILURE_TOAST_THRESHOLD &&
+          toastShownForSessionRef.current !== sessionId
+        ) {
+          toastShownForSessionRef.current = sessionId;
+          toast.error("Connection to session lost. Reconnecting...", {
+            id: TOAST_ID,
+            duration: Infinity,
+            action: {
+              label: "Retry",
+              onClick: () => {
+                consecutiveFailuresRef.current = 0;
+                toastShownForSessionRef.current = null;
+                toast.dismiss(TOAST_ID);
+                lastRef.current = 0;
+                void ping();
+              },
+            },
+          });
+        }
       }
     };
 
