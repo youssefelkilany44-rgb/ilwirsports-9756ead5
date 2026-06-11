@@ -92,6 +92,7 @@ import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
+import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -675,6 +676,11 @@ const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
 const DmUserIdRoute = DmUserIdRouteImport.update({
   id: '/dm/$userId',
   path: '/dm/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
+  id: '/dev/permission-denied',
+  path: '/dev/permission-denied',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
@@ -1707,6 +1713,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -1957,6 +1964,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2210,6 +2218,7 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
@@ -2465,6 +2474,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/permission-denied'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -2715,6 +2725,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/permission-denied'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -2967,6 +2978,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/permission-denied'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery_/$albumId'
@@ -3147,6 +3159,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
+  DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
   DmUserIdRoute: typeof DmUserIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
@@ -3793,6 +3806,13 @@ declare module '@tanstack/react-router' {
       path: '/dm/$userId'
       fullPath: '/dm/$userId'
       preLoaderRoute: typeof DmUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/permission-denied': {
+      id: '/dev/permission-denied'
+      path: '/dev/permission-denied'
+      fullPath: '/dev/permission-denied'
+      preLoaderRoute: typeof DevPermissionDeniedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/country/$code': {
@@ -5508,6 +5528,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
+  DevPermissionDeniedRoute: DevPermissionDeniedRoute,
   DmUserIdRoute: DmUserIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
