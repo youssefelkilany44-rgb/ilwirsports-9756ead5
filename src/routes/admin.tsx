@@ -355,19 +355,9 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
   const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
-  const [diagOpen, setDiagOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem(DIAGNOSTICS_COLLAPSED_KEY) === "0";
-  });
-  const toggleDiag = () => {
-    const next = !diagOpen;
-    setDiagOpen(next);
-    try {
-      window.localStorage.setItem(DIAGNOSTICS_COLLAPSED_KEY, next ? "0" : "1");
-    } catch {
-      /* ignore */
-    }
-  };
+  const { collapsed: diagCollapsed, toggle: toggleDiag } = useDiagnosticsCollapsed();
+  const diagOpen = !diagCollapsed;
+
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
