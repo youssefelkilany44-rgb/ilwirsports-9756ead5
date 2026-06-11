@@ -72,10 +72,17 @@ self.addEventListener("fetch", (event) => {
       try {
         const res = await fetch(req.clone());
         if (!res.ok) {
+          let responseBody = null;
+          try {
+            const txt = await res.clone().text();
+            responseBody = txt.slice(0, 500);
+          } catch {}
           reportSwError({
             kind: "fetch",
-            message: `SW fetch ${res.status} ${res.statusText}`,
+            message: `SW fetch ${res.status} ${res.statusText} ${req.url}`,
             failedUrl: req.url,
+            status: res.status,
+            responseBody,
           });
         }
       } catch (e) {
