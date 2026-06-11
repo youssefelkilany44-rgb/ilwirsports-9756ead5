@@ -119,6 +119,12 @@ function MonitoringPage() {
   const cancelFn = useServerFn(cancelCampaign);
   const logExportFn = useServerFn(logMonitoringExport);
   const sendTestFn = useServerFn(sendTestNotificationToSelf);
+  const fcmStatusFn = useServerFn(getFcmStatus);
+  const { data: fcmStatus } = useQuery({
+    queryKey: ["fcm-config-status"],
+    queryFn: () => fcmStatusFn(),
+    refetchInterval: 60_000,
+  });
   const [testResult, setTestResult] = useState<{
     ok: boolean;
     error: string | null;
