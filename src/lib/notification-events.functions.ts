@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NOTIFICATION_EVENTS } from "@/lib/notification-events";
+import { NOTIFICATION_EVENTS, getEventByName } from "@/lib/notification-events";
 
 export type NotificationEventRow = (typeof NOTIFICATION_EVENTS)[number] & {
   lastFiredAt: string | null;
@@ -49,4 +50,34 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       });
     }
     return { events: rows };
+  });
+
+/**
+ * Admin-only: latest notification_history rows for a single registry event,
+ * matched via `dedupe_key LIKE '<prefix>:%'`. Returns push status + email
+ * delivery + opened/clicked progression so admins can audit a campaign or
+ * a specific order end-to-end.
+ */
+export const listEventNotifications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { event: string; limit?: number }) =>
+    z.object({ event: z.string().min(1), limit: z.number().min(1).max(200).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (!isAdmin) throw new Error("Forbidden");
+    const def = getEventByName(data.event);
+    if (!def) return { event: data.event, rows: [] as any[] };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const prefix = `${def.dedupePrefix}:`;
+    const { data: hist } = await supabaseAdmin
+      .from("notification_history")
+      .select(
+        "id,user_id,title,body,url,category,status,dedupe_key,created_at,delivered_at,opened_at,clicked_at",
+      )
+      .like("dedupe_key", `${prefix}%`)
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 50);
+    return { event: data.event, registry: def, rows: hist ?? [] };
   });

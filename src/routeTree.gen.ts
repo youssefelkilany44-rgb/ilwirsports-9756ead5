@@ -250,6 +250,7 @@ import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/ap
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
+import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
@@ -1507,6 +1508,12 @@ const AdminNotificationsCampaignsCampaignIdRoute =
     path: '/$campaignId',
     getParentRoute: () => AdminNotificationsCampaignsRoute,
   } as any)
+const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
+  AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
+    id: '/admin/notifications/hitpay-simulator',
+    path: '/admin/notifications/hitpay-simulator',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
   id: '/api/public/og/user/$handle',
   path: '/api/public/og/user/$handle',
@@ -1764,6 +1771,7 @@ export interface FileRoutesByFullPath {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2009,6 +2017,7 @@ export interface FileRoutesByTo {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2260,6 +2269,7 @@ export interface FileRoutesById {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
+  '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2510,6 +2520,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -2755,6 +2766,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3005,6 +3017,7 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
+    | '/_authenticated/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -4849,6 +4862,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
       parentRoute: typeof AdminNotificationsCampaignsRoute
     }
+    '/_authenticated/admin/notifications/hitpay-simulator': {
+      id: '/_authenticated/admin/notifications/hitpay-simulator'
+      path: '/admin/notifications/hitpay-simulator'
+      fullPath: '/admin/notifications/hitpay-simulator'
+      preLoaderRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/og/user/$handle': {
       id: '/api/public/og/user/$handle'
       path: '/api/public/og/user/$handle'
@@ -4904,11 +4924,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
+  AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
+  AuthenticatedAdminNotificationsHitpaySimulatorRoute:
+    AuthenticatedAdminNotificationsHitpaySimulatorRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
