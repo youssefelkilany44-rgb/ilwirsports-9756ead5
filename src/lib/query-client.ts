@@ -216,16 +216,20 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
           // Hard stop on auth lapse — never retry 401/403 anywhere in the app.
           if (isAuthError(error) || isAuthLapsed()) return false;
           const s = extractStatus(error);
-          if (s && s >= 400 && s < 500) return false;
-          // P0 (audit 8.x): retry exactly ONCE on transient network errors.
-          // Anything beyond that just delays the user-visible failure.
-          return failureCount < 1;
+          // Don't waste retries on deterministic 4xx (except 408/429).
+          if (s && s >= 400 && s < 500 && s !== 408 && s !== 429) return false;
+          // Poor-network strategy: up to 3 retries on transient failures.
+          return failureCount < 3;
         },
-        retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
-        // Aggressive cache: treat data as fresh for 2 minutes and keep
-        // unused cache for 30 minutes. Switching tabs / returning to a screen
-        // within this window paints instantly from cache while a quiet
-        // background refetch keeps things up to date — no spinner flashes.
+        // Exponential backoff capped at 30s: 1s, 2s, 4s, 8s … max 30s.
+        retryDelay: (attemptIndex) =>
+          Math.min(1000 * 2 ** attemptIndex, 30_000),
+        // Offline-first: keep firing even when the browser reports offline so
+        // queued queries resolve from cache / resume on reconnect instead of
+        // sitting in `paused` forever and painting blank screens.
+        networkMode: "always",
+        // Sports app: data changes frequently but tab-switching shouldn't
+        // re-spin. Fresh for 2 min, kept in memory for 30 min.
         staleTime: 2 * 60_000,
         gcTime: 30 * 60_000,
         refetchOnWindowFocus: false,
@@ -241,10 +245,12 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
       mutations: {
         retry: (failureCount, error) => {
           const s = extractStatus(error);
-          if (s && s >= 400 && s < 500) return false;
+          if (s && s >= 400 && s < 500 && s !== 408 && s !== 429) return false;
           return failureCount < 1;
         },
-        retryDelay: 1000,
+        retryDelay: (attemptIndex) =>
+          Math.min(1000 * 2 ** attemptIndex, 30_000),
+        networkMode: "always",
         throwOnError: (error) => !isAuthError(error),
       },
     },
