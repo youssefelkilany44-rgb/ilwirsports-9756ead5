@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
 import { listMonitoring, listRecentFailures, cancelCampaign, logMonitoringExport } from "@/lib/campaigns.functions";
 import { sendTestNotificationToSelf } from "@/lib/admin-notif-test.functions";
+import { listNotificationEvents } from "@/lib/notification-events.functions";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/notifications/monitoring")({
@@ -511,7 +512,88 @@ function MonitoringPage() {
           )}
         </ul>
       </section>
+
+      <NotificationEventsDoc />
     </div>
+  );
+}
+
+function NotificationEventsDoc() {
+  const fetchEvents = useServerFn(listNotificationEvents);
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin", "notification-events"],
+    queryFn: () => fetchEvents(),
+    staleTime: 60_000,
+  });
+  const rows = data?.events ?? [];
+  return (
+    <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-6">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-emerald-50">Notification Events</h2>
+          <p className="text-xs text-emerald-200/60">
+            Registry of every transactional event the app can fire. Wiring status,
+            trigger location, last-fired and 24h volume are derived from
+            <code className="mx-1 rounded bg-black/30 px-1">notification_history.dedupe_key</code>.
+          </p>
+        </div>
+        {isLoading && <span className="text-xs text-emerald-200/40">Loading…</span>}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="text-[10px] uppercase tracking-wider text-emerald-200/50">
+            <tr>
+              <th className="px-3 py-2">Event</th>
+              <th className="px-3 py-2">Recipient</th>
+              <th className="px-3 py-2">Category</th>
+              <th className="px-3 py-2">Source</th>
+              <th className="px-3 py-2">Push</th>
+              <th className="px-3 py-2">Email fallback</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Last fired</th>
+              <th className="px-3 py-2">24h</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-emerald-500/10 text-emerald-100/85">
+            {rows.map((r) => (
+              <tr key={r.event} className="hover:bg-emerald-500/5">
+                <td className="px-3 py-2">
+                  <div className="font-medium text-emerald-50">{r.label}</div>
+                  <code className="text-[10px] text-emerald-200/40">{r.event}</code>
+                </td>
+                <td className="px-3 py-2">{r.recipient}</td>
+                <td className="px-3 py-2">{r.category}</td>
+                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/60">{r.source}</td>
+                <td className="px-3 py-2">{r.push ? "✓" : "—"}</td>
+                <td className="px-3 py-2">{r.emailTemplate ?? "—"}</td>
+                <td className="px-3 py-2">
+                  <span
+                    className={
+                      r.status === "wired"
+                        ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200"
+                        : "rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200"
+                    }
+                  >
+                    {r.status}
+                  </span>
+                </td>
+                <td className="px-3 py-2 text-emerald-200/70">
+                  {r.lastFiredAt ? new Date(r.lastFiredAt).toLocaleString() : "—"}
+                </td>
+                <td className="px-3 py-2">{r.lastDayCount}</td>
+              </tr>
+            ))}
+            {!isLoading && rows.length === 0 && (
+              <tr>
+                <td colSpan={9} className="px-4 py-6 text-center text-emerald-200/40">
+                  Registry empty.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
