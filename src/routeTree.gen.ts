@@ -158,6 +158,7 @@ import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
+import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
 import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
@@ -1011,6 +1012,12 @@ const AdminBrandingRoute = AdminBrandingRouteImport.update({
   path: '/branding',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAuthorizationOutcomesRoute =
+  AdminAuthorizationOutcomesRouteImport.update({
+    id: '/authorization-outcomes',
+    path: '/authorization-outcomes',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminAuthEmailsRoute = AdminAuthEmailsRouteImport.update({
   id: '/auth-emails',
   path: '/auth-emails',
@@ -1601,6 +1608,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
+  '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -1845,6 +1853,7 @@ export interface FileRoutesByTo {
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
+  '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -2092,6 +2101,7 @@ export interface FileRoutesById {
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
+  '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -2341,6 +2351,7 @@ export interface FileRouteTypes {
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
+    | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/debug'
@@ -2585,6 +2596,7 @@ export interface FileRouteTypes {
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
+    | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/debug'
@@ -2831,6 +2843,7 @@ export interface FileRouteTypes {
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
+    | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/control-center'
     | '/admin/debug'
@@ -4179,6 +4192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminBrandingRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/authorization-outcomes': {
+      id: '/admin/authorization-outcomes'
+      path: '/authorization-outcomes'
+      fullPath: '/admin/authorization-outcomes'
+      preLoaderRoute: typeof AdminAuthorizationOutcomesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/auth-emails': {
       id: '/admin/auth-emails'
       path: '/auth-emails'
@@ -4995,6 +5015,7 @@ interface AdminRouteChildren {
   AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
+  AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminDebugRoute: typeof AdminDebugRoute
@@ -5057,6 +5078,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
+  AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminControlCenterRoute: AdminControlCenterRoute,
   AdminDebugRoute: AdminDebugRoute,
