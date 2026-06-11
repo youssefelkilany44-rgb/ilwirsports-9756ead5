@@ -57,7 +57,8 @@ function reportNativeMisuseOnce(message: string) {
       reportClientError({
         source: "native-bridge-misuse",
         message,
-        url: typeof window !== "undefined" ? window.location.href : null,
+        route: typeof window !== "undefined" ? window.location.pathname : null,
+        context: { url: typeof window !== "undefined" ? window.location.href : null },
       }),
     )
     .catch(() => {});
