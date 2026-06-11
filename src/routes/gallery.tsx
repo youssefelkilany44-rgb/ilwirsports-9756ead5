@@ -363,13 +363,14 @@ function AlbumCard({
       onClick={onClick}
       role="button"
       tabIndex={0}
+      aria-label={`Open album ${album.title}`}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           onClick();
         }
       }}
-      className="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-[28px] border border-border/60 bg-card text-left shadow-elegant transition-[box-shadow,border-color] duration-300 hover:border-emerald-core/50 hover:shadow-[0_24px_60px_-22px_rgba(16,185,129,0.45)] transform-gpu focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core/60"
+      className="group relative aspect-[4/5] cursor-pointer overflow-hidden rounded-[28px] border border-border/60 bg-card text-left shadow-elegant transition-[box-shadow,border-color,transform] duration-300 hover:border-emerald-core/60 hover:shadow-[0_24px_60px_-22px_rgba(16,185,129,0.45)] active:scale-[0.98] active:border-emerald-core/80 transform-gpu focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-core focus-visible:ring-offset-2 focus-visible:ring-offset-onyx"
     >
       {/* LAYER 1 — full-bleed cinematic cover */}
       <div className="absolute inset-0">
