@@ -684,7 +684,7 @@ function NotificationEventsDoc() {
                     </td>
                   </tr>
                 )}
-              </>
+              </Fragment>
             ))}
             {!isLoading && filtered.length === 0 && (
               <tr>
