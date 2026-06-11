@@ -262,6 +262,31 @@ export const submitReceipt = createServerFn({ method: "POST" })
       console.error("[submitReceipt] notice failed:", (e as Error).message);
     }
 
+    // Notify host that a receipt arrived (push + email fallback). Mutually
+    // exclusive per recipient — never both push and email.
+    try {
+      const { data: sessHost } = await supabase
+        .from("sessions")
+        .select("host_id, title")
+        .eq("id", data.session_id)
+        .single();
+      if (sessHost?.host_id && sessHost.host_id !== userId) {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [sessHost.host_id as string],
+          category: "general",
+          title: "💸 New payment receipt",
+          body: `A player uploaded a receipt for ${sessHost.title ?? "your session"}.`,
+          url: `/sessions/${data.session_id}`,
+          source: "payments.submitReceipt",
+          event: "payment_received",
+          dedupeKey: `payment_received:${row.id}`,
+        });
+      }
+    } catch (e) {
+      console.warn("[submitReceipt] host notify failed", (e as Error).message);
+    }
+
     if (!verifyOn) return row;
 
     // Fire AI receipt analysis inline (best-effort, ~3-8s).
