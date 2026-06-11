@@ -265,11 +265,18 @@ function AdminAnalyticsPage() {
         </div>
       </header>
 
-      <DebugOverlayToggle />
+      <Tabs defaultValue="onboarding">
+        <TabsList>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
+          <TabsTrigger value="users">Users</TabsTrigger>
+        </TabsList>
 
-      <FunnelHealthPanel />
+        <TabsContent value="onboarding" className="space-y-8">
+          <DebugOverlayToggle />
 
-      <UserDebugPanel />
+          <FunnelHealthPanel />
+
+          <UserDebugPanel />
 
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -381,6 +388,12 @@ function AdminAnalyticsPage() {
           </table>
         </div>
       </section>
+        </TabsContent>
+
+        <TabsContent value="users">
+          <UsersEngagementAnalytics />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
