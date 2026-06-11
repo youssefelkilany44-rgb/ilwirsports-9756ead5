@@ -48,7 +48,7 @@ beforeEach(() => {
   toastFn.error.mockClear();
   toastFn.dismiss.mockClear();
   beatMock.mockReset();
-  sessionToken = "tok-aaaaaaaaaaaa";
+  sessionRef.token = "tok-aaaaaaaaaaaa";
   vi.useFakeTimers({ shouldAdvanceTime: true });
 });
 
