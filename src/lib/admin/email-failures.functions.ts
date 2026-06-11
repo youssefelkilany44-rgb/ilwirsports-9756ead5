@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { withAdminErrorReporting } from "./_report";
 
 async function assertAdmin(userId: string) {
   const { data } = await supabaseAdmin
@@ -37,7 +38,8 @@ export const listEmailDispatches = createServerFn({ method: "POST" })
       })
       .parse(d),
   )
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) =>
+    withAdminErrorReporting({ action: "listEmailDispatches", args: data }, async () => {
     const { userId } = context as any;
     await assertAdmin(userId);
     const since = new Date(
@@ -82,4 +84,5 @@ export const listEmailDispatches = createServerFn({ method: "POST" })
     ).sort();
 
     return { rows: rows ?? [], counts, templates, since };
-  });
+  }),
+  );
