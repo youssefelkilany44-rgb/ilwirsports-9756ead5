@@ -1068,6 +1068,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
           body: `Your order status was updated to ${data.status}.`,
           url: "/orders",
           source: "admin.updateOrderStatus",
+          dedupeKey: `order_status:${data.id}:${data.status}`,
         });
       } catch (e) {
         console.warn("[updateOrderStatus] notify failed", (e as Error).message);
