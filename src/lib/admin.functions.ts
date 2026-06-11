@@ -1728,6 +1728,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           body: `Your payment was marked as ${data.status}.`,
           url: "/orders",
           source: "admin.updatePaymentStatus",
+          dedupeKey: `payment_status:${data.id}:${data.status}`,
         });
       } catch (e) {
         console.warn("[updatePaymentStatus] notify failed", (e as Error).message);
