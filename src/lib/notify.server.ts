@@ -362,14 +362,11 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
 
   if (emailFallbackUserIds.length > 0 && emailTemplate) {
     try {
-      const { data: emails, error } = await supabaseAdmin
-        .from("profiles_private")
-        .select("id,email")
-        .in("id", emailFallbackUserIds);
-      if (error) throw new Error(error.message);
       const emailByUser = new Map<string, string>();
-      for (const row of (emails ?? []) as Array<{ id: string; email: string | null }>) {
-        if (row.email) emailByUser.set(row.id, row.email);
+      for (const uid of emailFallbackUserIds) {
+        const { data } = await supabaseAdmin.auth.admin.getUserById(uid);
+        const e = data?.user?.email ?? null;
+        if (e) emailByUser.set(uid, e);
       }
       for (const uid of emailFallbackUserIds) {
         const to = emailByUser.get(uid);
