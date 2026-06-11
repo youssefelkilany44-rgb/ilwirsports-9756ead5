@@ -6277,6 +6277,17 @@ export type Database = {
         }
         Relationships: []
       }
+      fcm_registration_failure_metrics: {
+        Row: {
+          bucket_hour: string | null
+          distinct_users: number | null
+          error_code_breakdown: Json | null
+          failure_count: number | null
+          platform_breakdown: Json | null
+          total_occurrences: number | null
+        }
+        Relationships: []
+      }
       reward_points_balance: {
         Row: {
           balance: number | null
@@ -6414,6 +6425,14 @@ export type Database = {
           _user_id: string
         }
         Returns: Json
+      }
+      fcm_registration_alert: {
+        Args: { _threshold?: number }
+        Returns: {
+          failure_count: number
+          top_code: string
+          triggered: boolean
+        }[]
       }
       gen_participant_reference: {
         Args: { _session_id: string }
