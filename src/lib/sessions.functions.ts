@@ -1623,6 +1623,7 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
         body: sess.title ?? "",
         url: `/sessions/${data.session_id}`,
         source: "sessions.decideAllPending",
+        dedupeKey: `session_access_decision:${data.session_id}:bulk:${data.decision}`,
       });
     } catch (e) {
       console.warn("[decideAll] notify failed", (e as Error).message);
