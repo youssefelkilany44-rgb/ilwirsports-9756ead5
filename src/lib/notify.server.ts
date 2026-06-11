@@ -144,6 +144,19 @@ type NotifyArgs = {
    *       `dm:<thread_id>:<message_id>`.
    */
   dedupeKey?: string | null;
+  /**
+   * Optional registry event name. When set, notifyUsers will:
+   *  - look up the event in NOTIFICATION_EVENTS,
+   *  - apply its `emailTemplate` for users with zero active fcm_tokens,
+   *  - record the event in the `source` breadcrumb.
+   * Per-event preference checks still go through `category`.
+   */
+  event?: string;
+  /**
+   * Per-recipient template data for the email fallback. Called only for
+   * users that end up on the email path. Defaults to `{ title, body, url }`.
+   */
+  emailDataBuilder?: (userId: string) => Record<string, unknown>;
 };
 
 export type NotifyStep = {
