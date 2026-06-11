@@ -30,6 +30,17 @@ export const Route = createFileRoute("/api/public/sw-error")({
             stack: z.string().max(8000).optional(),
             url: z.string().max(500).optional(),
             userAgent: z.string().max(500).optional(),
+            swVersion: z.string().max(64).optional(),
+            failedUrl: z.string().max(500).optional(),
+            kind: z
+              .enum([
+                "error",
+                "unhandledrejection",
+                "fetch",
+                "notificationclick",
+                "backgroundmessage",
+              ])
+              .optional(),
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
@@ -49,8 +60,11 @@ export const Route = createFileRoute("/api/public/sw-error")({
               filename: parsed.data.filename ?? null,
               lineno: parsed.data.lineno ?? null,
               colno: parsed.data.colno ?? null,
+              swVersion: parsed.data.swVersion ?? null,
+              failedUrl: parsed.data.failedUrl ?? null,
+              kind: parsed.data.kind ?? "error",
             } as never,
-            _dedupe_key: `firebase-sw:${parsed.data.message.slice(0, 120)}`,
+            _dedupe_key: `firebase-sw:${parsed.data.kind ?? "error"}:${parsed.data.message.slice(0, 120)}`,
           } as never);
         } catch (e) {
           // Best-effort: never throw from the ingestion endpoint.
