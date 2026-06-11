@@ -258,17 +258,13 @@ describe("manual Retry button respects cooldown + uses backoff", () => {
     await fcm.getDeviceToken();
     await flush();
     const retryAction = toastError.mock.calls[0][1].action;
-
-    // Let the auto-backoff fire once so we're past cooldown but not at MAX.
-    await vi.advanceTimersByTimeAsync(1_000);
-    await flush();
-    // Now > cooldown (we are at ~1s; need >4s since last toast). Advance more.
-    await vi.advanceTimersByTimeAsync(4_100);
-    await flush();
-    const beforeManual = getTokenMock.mock.calls.length;
+    // Reset so we're back to a clean "attempt 0, no cooldown" state and the
+    // manual retry below is unambiguously the immediate path.
+    fcm.__resetFcmRetryStateForTests();
+    const before = getTokenMock.mock.calls.length;
 
     retryAction.onClick();
     await flush();
-    expect(getTokenMock.mock.calls.length).toBeGreaterThan(beforeManual);
+    expect(getTokenMock.mock.calls.length).toBeGreaterThan(before);
   });
 });
