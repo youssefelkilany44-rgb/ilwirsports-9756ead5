@@ -296,12 +296,30 @@ export async function getDeviceToken(): Promise<string | null> {
       cachedToken = token;
 
       // Foreground messages → toast (lazy import to avoid sonner SSR weight).
+      // When the push payload includes a deep-link target (`fcm_options.link`
+      // or `data.click_action` / `data.link`), surface it as a tap action so
+      // both web and native shells navigate to the same in-app route.
       onMessage(messaging, (payload) => {
         const t = payload.notification?.title || payload.data?.title;
         const b = payload.notification?.body || payload.data?.body;
         if (!t && !b) return;
+        const link =
+          (payload as { fcmOptions?: { link?: string } })?.fcmOptions?.link ||
+          payload.data?.click_action ||
+          payload.data?.link ||
+          null;
         void import("sonner").then(({ toast }) =>
-          toast(t || "Notification", { description: b || undefined }),
+          toast(t || "Notification", {
+            description: b || undefined,
+            action: link
+              ? {
+                  label: "Open",
+                  onClick: () => {
+                    if (typeof window !== "undefined") window.location.assign(link);
+                  },
+                }
+              : undefined,
+          }),
         );
       });
 
