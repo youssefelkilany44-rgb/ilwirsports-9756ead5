@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
+import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
@@ -31,27 +32,8 @@ export function TopBar() {
     staleTime: 30_000,
   });
 
-  // Live unread notification count from notification_history. Seeded from the
-  // server on mount, then incremented in realtime as new rows arrive.
-  const [liveUnread, setLiveUnread] = useState(0);
-  useEffect(() => {
-    if (!user?.id) {
-      setLiveUnread(0);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      const { count } = await supabase
-        .from("notification_history")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .is("opened_at", null);
-      if (!cancelled) setLiveUnread(count ?? 0);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
+  // Live unread notification count from notification_history.
+  const { count: liveUnread } = useUnreadNotifications();
 
   const accessUnread = Array.isArray(notifData)
     ? (notifData as Array<{ status: string }>).filter(
@@ -60,6 +42,7 @@ export function TopBar() {
     : 0;
   const unreadCount = accessUnread + liveUnread;
   const hasUnread = unreadCount > 0;
+
 
   // Realtime: toast the player when the host approves/declines any of their
   // access requests, regardless of which page they're on. Filtered by user_id
@@ -144,7 +127,7 @@ export function TopBar() {
         (payload: any) => {
           const row = payload?.new;
           if (!row?.id || row.opened_at) return;
-          setLiveUnread((n) => n + 1);
+          // Count is owned by useUnreadNotifications; here we only toast.
           if (row.title || row.body) {
             toast(row.title || "New notification", {
               description: row.body || undefined,
@@ -174,10 +157,8 @@ export function TopBar() {
           const prev = payload?.old;
           const next = payload?.new;
           if (!next) return;
-          // When a notification flips from unread → opened, decrement.
-          if (!prev?.opened_at && next.opened_at) {
-            setLiveUnread((n) => Math.max(0, n - 1));
-          }
+          // Count decrement on read is handled inside useUnreadNotifications.
+          void prev; void next;
         },
       )
       .subscribe();

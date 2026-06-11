@@ -223,13 +223,8 @@ function ProfilePage() {
             Athlete Identity
           </h1>
         </div>
-        <Link
-          to="/notifications"
-          aria-label="Notifications"
-          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-core/40 hover:text-emerald-glow"
-        >
-          <Bell className="h-4 w-4" />
-        </Link>
+        <ProfileBellLink />
+
         <Link
           to="/deen"
           aria-label="Barakah"
