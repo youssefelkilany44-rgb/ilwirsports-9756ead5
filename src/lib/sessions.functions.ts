@@ -1383,6 +1383,7 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
         body: sess.title ?? "Tap to review the request.",
         url: `/sessions/${data.session_id}/requests`,
         source: "sessions.requestSessionAccess",
+        dedupeKey: `session_access_request:${data.session_id}:${userId}`,
       });
     } catch (e) {
       console.warn("[requestSessionAccess] notify failed", (e as Error).message);
