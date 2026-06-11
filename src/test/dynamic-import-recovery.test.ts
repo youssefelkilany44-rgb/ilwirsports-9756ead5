@@ -29,8 +29,8 @@ import {
 
 const reloadSpy = vi.fn();
 
-function flushMicrotasks() {
-  return new Promise((r) => setTimeout(r, 0));
+async function flushMicrotasks() {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
 function chunkError(extra = "") {
