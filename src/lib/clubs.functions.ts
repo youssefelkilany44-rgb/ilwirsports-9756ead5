@@ -311,6 +311,7 @@ export const postAnnouncement = createServerFn({ method: "POST" })
           body: data.body ?? "New announcement from your club.",
           url: `/clubs/${data.clubId}`,
           source: "clubs.postAnnouncement",
+          dedupeKey: announcementId ? `club_announcement:${announcementId}` : null,
         });
       }
     } catch (e) {
