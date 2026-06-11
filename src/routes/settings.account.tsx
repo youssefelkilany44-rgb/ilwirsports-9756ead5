@@ -136,7 +136,8 @@ interface ProfileData {
 async function fetchProfile(): Promise<ProfileData | null> {
   const __uid = getClientUserId();
   if (!__uid) return null;
-  const { data: auth } = await supabase.auth.getUser();
+  const { currentSession } = await import("@/lib/current-user");
+  const sessUser = (await currentSession())?.user ?? null;
   const { data } = await supabase
     .from("profiles")
     .select("id, display_name, username, avatar_url, onboarded")
@@ -145,7 +146,7 @@ async function fetchProfile(): Promise<ProfileData | null> {
   if (!data) {
     return {
       id: __uid,
-      display_name: auth.user?.email?.split("@")[0] ?? null,
+      display_name: sessUser?.email?.split("@")[0] ?? null,
       username: null,
       avatar_url: null,
       onboarded: false };
