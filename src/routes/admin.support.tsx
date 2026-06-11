@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { TabGuide } from "@/components/admin/TabGuide";
 
 export const Route = createFileRoute("/admin/support")({
   beforeLoad: async ({ location }) => {
