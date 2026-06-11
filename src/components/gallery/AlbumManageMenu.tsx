@@ -259,11 +259,11 @@ function SheetShell({
       // Focus trap: cycle Tab within the dialog.
       const root = dialogRef.current;
       if (!root) return;
-      const f = Array.from(
+      const f: HTMLElement[] = Array.from(
         root.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
-      ).filter((el) => !el.hasAttribute("aria-hidden"));
+      ).filter((el: HTMLElement) => !el.hasAttribute("aria-hidden"));
       if (f.length === 0) return;
       const first = f[0];
       const last = f[f.length - 1];
