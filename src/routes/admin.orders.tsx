@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -65,6 +66,12 @@ function OrdersPage() {
 
   return (
     <div className="p-6 md:p-10">
+      <AdminTabGuide
+        title="Orders"
+        storageKey="orders"
+        summary="Every store and session order across the platform with status, fulfillment, and payment links. Use filters at the top to focus on pending, paid, refunded, or cancelled orders."
+        bullets={["Click an order to inspect line items, shipping, and the payment trail."]}
+      />
       <div className="flex items-center gap-3">
         <Receipt className="h-6 w-6 text-emerald-300" />
         <h1 className="font-display text-3xl font-bold text-emerald-50">Orders</h1>

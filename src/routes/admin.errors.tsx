@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,7 +89,13 @@ function ClientErrorsPage() {
   }, []);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-4 md:p-6">
+      <AdminTabGuide
+        title="Client errors"
+        storageKey="errors"
+        summary="Frontend crashes captured from the app, grouped by source, message, and normalized stack. A spike usually correlates with a recent deploy or a third-party SDK outage."
+        bullets={["Click a group to see affected users, browsers, and recent occurrences."]}
+      />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Client errors</h1>

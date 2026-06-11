@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Bell, Loader2, Send, Calendar, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -111,6 +112,15 @@ function NotificationsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 p-6 pb-24">
+      <AdminTabGuide
+        title="Push notifications"
+        storageKey="notifications"
+        summary="Send transactional and broadcast push notifications via FCM. Use the Campaign Center for scheduled or segmented sends, and Delivery Monitoring to debug undelivered messages."
+        bullets={[
+          "Test on a single device before broadcasting platform-wide.",
+          "Deep links require the Deep-Link Tester to validate routing.",
+        ]}
+      />
       <header className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="grid h-12 w-12 place-items-center rounded-2xl bg-rose-500/15 text-rose-200 ring-1 ring-rose-400/30">

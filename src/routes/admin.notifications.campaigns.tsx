@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -411,6 +412,15 @@ function CampaignCenter() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6 pb-24">
+      <AdminTabGuide
+        title="Campaign Center"
+        storageKey="campaigns"
+        summary="Compose, schedule, and segment notification campaigns. Campaigns can target topics, user segments, or individual devices and support staggered rollouts."
+        bullets={[
+          "Always preview the payload — emojis and rich media render differently on iOS vs Android.",
+          "Use a small test segment before scheduling a broad send.",
+        ]}
+      />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-black text-emerald-50">

@@ -1943,3 +1943,233 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       .maybeSingle();
     return { ok: true, user_id: foundId };
   });
+
+// ============ USERS DIRECTORY ============
+
+export const listAdminUsers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    search?: string;
+    role?: string;     // "all" | "admin" | "moderator" | "store_manager" | "tournament_manager" | "user" | "suspended"
+    suspended?: boolean;
+    city?: string;
+    signupSince?: string; // ISO date
+    limit?: number;
+    offset?: number;
+  }) =>
+    z
+      .object({
+        search: z.string().optional(),
+        role: z.string().optional(),
+        suspended: z.boolean().optional(),
+        city: z.string().optional(),
+        signupSince: z.string().optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+        offset: z.number().int().min(0).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const limit = data.limit ?? 25;
+    const offset = data.offset ?? 0;
+
+    // Pre-resolve filter user_id sets
+    let restrictIds: string[] | null = null;
+    if (data.role && data.role !== "all" && data.role !== "user") {
+      const { data: roleRows, error } = await supabaseAdmin
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", data.role as any);
+      if (error) throw new Error(error.message);
+      restrictIds = (roleRows ?? []).map((r: any) => r.user_id);
+      if (restrictIds.length === 0) {
+        return { rows: [], total: 0, limit, offset };
+      }
+    }
+    if (data.suspended) {
+      const { data: suspRows, error } = await supabaseAdmin
+        .from("user_suspensions")
+        .select("user_id")
+        .is("lifted_at", null);
+      if (error) throw new Error(error.message);
+      const suspIds = (suspRows ?? []).map((r: any) => r.user_id);
+      restrictIds = restrictIds
+        ? restrictIds.filter((id) => suspIds.includes(id))
+        : suspIds;
+      if (restrictIds.length === 0) {
+        return { rows: [], total: 0, limit, offset };
+      }
+    }
+
+    let q = supabaseAdmin
+      .from("profiles")
+      .select("id, username, display_name, avatar_url, city, created_at, updated_at, onboarded", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(offset, offset + limit - 1);
+
+    if (restrictIds) q = q.in("id", restrictIds);
+    if (data.city) q = q.ilike("city", `%${data.city}%`);
+    if (data.signupSince) q = q.gte("created_at", data.signupSince);
+    if (data.search) {
+      const s = data.search.replace(/[%_]/g, "");
+      q = q.or(`username.ilike.%${s}%,display_name.ilike.%${s}%`);
+    }
+
+    const { data: rows, error, count } = await q;
+    if (error) throw new Error(error.message);
+
+    const ids = (rows ?? []).map((r: any) => r.id);
+    // Pull roles + active suspensions for visible page
+    const [{ data: roles }, { data: susp }] = await Promise.all([
+      ids.length
+        ? supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids)
+        : Promise.resolve({ data: [] as any[] }),
+      ids.length
+        ? supabaseAdmin
+            .from("user_suspensions")
+            .select("user_id, reason, suspended_at, expires_at")
+            .in("user_id", ids)
+            .is("lifted_at", null)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const roleMap = new Map<string, string[]>();
+    for (const r of roles ?? []) {
+      const list = roleMap.get(r.user_id) ?? [];
+      list.push(r.role);
+      roleMap.set(r.user_id, list);
+    }
+    const suspMap = new Map<string, any>();
+    for (const s of susp ?? []) suspMap.set(s.user_id, s);
+
+    return {
+      rows: (rows ?? []).map((r: any) => ({
+        ...r,
+        roles: roleMap.get(r.id) ?? [],
+        suspension: suspMap.get(r.id) ?? null,
+      })),
+      total: count ?? 0,
+      limit,
+      offset,
+    };
+  });
+
+export const getAdminUserDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) =>
+    z.object({ userId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    const target = data.userId;
+
+    const [
+      profileRes,
+      authRes,
+      rolesRes,
+      suspRes,
+      hostedRes,
+      joinedRes,
+      paymentsRes,
+    ] = await Promise.all([
+      supabaseAdmin.from("profiles").select("*").eq("id", target).maybeSingle(),
+      supabaseAdmin.auth.admin.getUserById(target),
+      supabaseAdmin.from("user_roles").select("role, created_at").eq("user_id", target),
+      supabaseAdmin
+        .from("user_suspensions")
+        .select("*")
+        .eq("user_id", target)
+        .order("suspended_at", { ascending: false }),
+      supabaseAdmin
+        .from("sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("host_id", target),
+      supabaseAdmin
+        .from("session_participants")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", target),
+      supabaseAdmin
+        .from("payments")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", target),
+    ]);
+
+    if (profileRes.error) throw new Error(profileRes.error.message);
+
+    const authUser = (authRes as any)?.data?.user ?? null;
+    const activeSuspension =
+      (suspRes.data ?? []).find((s: any) => !s.lifted_at) ?? null;
+
+    return {
+      profile: profileRes.data,
+      email: authUser?.email ?? null,
+      lastSignInAt: authUser?.last_sign_in_at ?? null,
+      createdAt: authUser?.created_at ?? profileRes.data?.created_at ?? null,
+      roles: (rolesRes.data ?? []).map((r: any) => r.role),
+      suspensionHistory: suspRes.data ?? [],
+      activeSuspension,
+      counts: {
+        sessionsHosted: hostedRes.count ?? 0,
+        sessionsJoined: joinedRes.count ?? 0,
+        payments: paymentsRes.count ?? 0,
+      },
+    };
+  });
+
+export const setUserSuspension = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: {
+    userId: string;
+    action: "suspend" | "lift";
+    reason?: string;
+    expiresAt?: string | null;
+  }) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        action: z.enum(["suspend", "lift"]),
+        reason: z.string().max(500).optional(),
+        expiresAt: z.string().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+
+    if (data.action === "suspend") {
+      // Lift any existing active suspension first to avoid duplicates
+      await supabaseAdmin
+        .from("user_suspensions")
+        .update({ lifted_at: new Date().toISOString() })
+        .eq("user_id", data.userId)
+        .is("lifted_at", null);
+
+      const { data: row, error } = await supabaseAdmin
+        .from("user_suspensions")
+        .insert({
+          user_id: data.userId,
+          reason: data.reason ?? null,
+          suspended_by: userId,
+          expires_at: data.expiresAt ?? null,
+        })
+        .select()
+        .single();
+      if (error) throw new Error(error.message);
+      return { ok: true, suspension: row };
+    }
+
+    // lift
+    const { error } = await supabaseAdmin
+      .from("user_suspensions")
+      .update({ lifted_at: new Date().toISOString() })
+      .eq("user_id", data.userId)
+      .is("lifted_at", null);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
