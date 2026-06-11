@@ -84,6 +84,8 @@ describe("FCM foreground vs background/killed delivery", () => {
       notification: { title: "New match", body: "Tap to view" },
       data: { click_action: "/sessions/abc" },
     });
+    await new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 16; i++) await Promise.resolve();
     const toastCall = toastSpy.mock.calls.find((c) => c[0].msg === "New match");
     expect(toastCall).toBeDefined();
     toastCall![0].opts.action.onClick();
