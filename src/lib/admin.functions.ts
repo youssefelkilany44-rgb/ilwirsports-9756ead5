@@ -409,6 +409,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
         body: "Your DuitNow payment was verified. Your order is being prepared.",
         url: "/orders",
         source: "admin.approveManualPayment",
+        dedupeKey: `payment_status:${data.payment_id}:approved`,
       });
     } catch (e) {
       console.warn("[approveManualPayment] notify failed", (e as Error).message);
