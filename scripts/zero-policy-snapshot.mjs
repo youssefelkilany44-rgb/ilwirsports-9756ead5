@@ -30,6 +30,18 @@ const ALLOWLIST_PATH = process.env.ALLOWLIST_PATH
   ? resolve(process.env.ALLOWLIST_PATH)
   : join(__dirname, "rls-allowlist.json");
 const BASELINE_PATH = process.env.BASELINE_PATH ? resolve(process.env.BASELINE_PATH) : null;
+const HISTORY_PATH = process.env.HISTORY_PATH ? resolve(process.env.HISTORY_PATH) : null;
+const SLACK_WEBHOOK = process.env.SLACK_DB_MIGRATION_WEBHOOK ?? "";
+
+// Resolved-config banner (visible in CI logs)
+console.log("── zero-policy-snapshot config ─────────────────────────────");
+console.log(`  FAIL_ON_REGRESSION   = ${FAIL}`);
+console.log(`  REGRESSION_THRESHOLD = ${THRESHOLD}`);
+console.log(`  ALLOWLIST_PATH       = ${ALLOWLIST_PATH}`);
+console.log(`  BASELINE_PATH        = ${BASELINE_PATH ?? "(none)"}`);
+console.log(`  HISTORY_PATH         = ${HISTORY_PATH ?? "(none)"}`);
+console.log(`  SLACK notifications  = ${SLACK_WEBHOOK ? "enabled" : "disabled"}`);
+console.log("─────────────────────────────────────────────────────────────");
 
 let allowlist = [];
 if (existsSync(ALLOWLIST_PATH)) allowlist = JSON.parse(readFileSync(ALLOWLIST_PATH, "utf8"));
