@@ -516,3 +516,71 @@ export const listRecentFailures = createServerFn({ method: "POST" })
     const { data: rows } = await q;
     return { rows: rows ?? [] };
   });
+
+/**
+ * Per-campaign delivery rows for the admin tracking drill-down.
+ * Returns notification_history rows joined with the recipient's display name
+ * so admins can audit delivered → opened → clicked progression per user.
+ */
+export const listCampaignDeliveries = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        campaignId: z.string().uuid(),
+        limit: z.number().int().min(1).max(500).default(200),
+        status: z.enum(["all", "delivered", "failed", "opened", "clicked"]).default("all"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase as never, context.userId);
+
+    let q = supabaseAdmin
+      .from("notification_history")
+      .select(
+        "id,user_id,title,body,url,category,status,delivered_at,opened_at,clicked_at",
+      )
+      .eq("campaign_id", data.campaignId)
+      .order("delivered_at", { ascending: false })
+      .limit(data.limit);
+
+    if (data.status === "delivered") q = q.eq("status", "delivered");
+    else if (data.status === "failed") q = q.eq("status", "failed");
+    else if (data.status === "opened") q = q.not("opened_at", "is", null);
+    else if (data.status === "clicked") q = q.not("clicked_at", "is", null);
+
+    const { data: rows, error } = await q;
+    if (error) throw error;
+
+    const userIds = Array.from(new Set((rows ?? []).map((r) => r.user_id))).slice(0, 500);
+    let nameMap: Record<string, string> = {};
+    if (userIds.length > 0) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id,display_name,username")
+        .in("id", userIds);
+      nameMap = Object.fromEntries(
+        (profs ?? []).map((p: { id: string; display_name: string | null; username: string | null }) => [
+          p.id,
+          p.display_name || p.username || p.id.slice(0, 8),
+        ]),
+      );
+    }
+
+    const enriched = (rows ?? []).map((r) => ({
+      ...r,
+      recipient_name: nameMap[r.user_id] ?? r.user_id.slice(0, 8),
+    }));
+
+    // Funnel for the progression header.
+    const totals = {
+      total: enriched.length,
+      delivered: enriched.filter((r) => r.status === "delivered").length,
+      failed: enriched.filter((r) => r.status === "failed").length,
+      opened: enriched.filter((r) => r.opened_at).length,
+      clicked: enriched.filter((r) => r.clicked_at).length,
+    };
+
+    return { rows: enriched, totals };
+  });
