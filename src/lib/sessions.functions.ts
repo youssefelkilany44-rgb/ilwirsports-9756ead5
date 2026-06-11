@@ -192,6 +192,31 @@ export const cancelSession = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
+
+    // Notify all joined participants via the full notification pipeline.
+    try {
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.id)
+        .in("status", ["joined", "attended", "waitlisted"]);
+      const recipients = Array.from(
+        new Set((parts ?? []).map((p: any) => p.user_id).filter((id: string) => id && id !== userId)),
+      );
+      if (recipients.length) {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: recipients,
+          category: "sessions",
+          title: "Session cancelled",
+          body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
+          url: `/sessions/${data.id}`,
+          source: "sessions.cancelSession",
+        });
+      }
+    } catch (e) {
+      console.warn("[cancelSession] notify failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
