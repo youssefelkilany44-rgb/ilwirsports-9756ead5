@@ -54,13 +54,14 @@ export async function compressImage(
     return new File([blob], `${base}.${ext}`, { type: mimeType, lastModified: Date.now() });
   } catch (err) {
     // P0 (audit 7.2): canvas allocation can OOM on huge images (especially
-    // iOS Safari). Surface a user-visible toast + report so we get signal,
-    // then fall back to the original file so the upload still proceeds.
-    const sizeMb = (file.size / 1024 / 1024).toFixed(1);
-    const message = `Image too large (${sizeMb} MB) — uploading original`;
+    // iOS Safari). Surface a user-visible toast + report and RETHROW so the
+    // caller's failed-state UI (e.g. media-upload error bubble) still fires
+    // instead of silently uploading an oversized original.
     if (typeof window !== "undefined") {
       void import("sonner")
-        .then(({ toast }) => toast.error(message))
+        .then(({ toast }) =>
+          toast.error("Image too large or couldn't be processed"),
+        )
         .catch(() => {});
       void import("@/lib/error-reporter")
         .then(({ reportClientError }) =>
@@ -73,7 +74,7 @@ export async function compressImage(
         )
         .catch(() => {});
     }
-    return file;
+    throw err instanceof Error ? err : new Error(String(err));
   }
 }
 

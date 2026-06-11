@@ -98,6 +98,65 @@ async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null
 }
 
 /**
+ * One-shot, throttled failure surface for getToken() crashes. We get a
+ * single sonner toast per session with a tap-to-retry action (max 3
+ * attempts/session); the third failure points users to
+ * /settings/notifications instead of nagging them again.
+ */
+const FCM_RETRY_MAX = 3;
+let fcmRegistrationAttempts = 0;
+let fcmFailureToastShown = false;
+
+function handleFcmRegistrationFailure(err: unknown) {
+  fcmRegistrationAttempts += 1;
+  void import("@/lib/error-reporter")
+    .then(({ reportClientError }) =>
+      reportClientError({
+        source: "fcm-registration",
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack ?? null : null,
+        context: {
+          attempt: fcmRegistrationAttempts,
+          platform: typeof navigator !== "undefined" ? detectFcmPlatform() : "web",
+        },
+      }),
+    )
+    .catch(() => {});
+
+  if (typeof window === "undefined") return;
+  if (fcmFailureToastShown) return;
+  fcmFailureToastShown = true;
+
+  void import("sonner")
+    .then(({ toast }) => {
+      if (fcmRegistrationAttempts >= FCM_RETRY_MAX) {
+        toast.error("Push notifications are disabled", {
+          description: "Manage push notifications in Settings.",
+          action: {
+            label: "Open settings",
+            onClick: () => {
+              window.location.assign("/settings/notifications");
+            },
+          },
+        });
+        return;
+      }
+      toast.error("Push notifications couldn't be set up — tap to retry", {
+        action: {
+          label: "Retry",
+          onClick: () => {
+            fcmFailureToastShown = false;
+            cachedToken = null;
+            registeringPromise = null;
+            void getDeviceToken();
+          },
+        },
+      });
+    })
+    .catch(() => {});
+}
+
+/**
  * Initialize FCM and obtain the device token. Idempotent — repeated calls
  * resolve to the cached token. Returns null when push is unsupported, the
  * user has not granted permission, or Firebase config is incomplete.
@@ -151,6 +210,7 @@ export async function getDeviceToken(): Promise<string | null> {
       return token;
     } catch (err) {
       console.warn("[fcm] getToken failed", err);
+      handleFcmRegistrationFailure(err);
       return null;
     } finally {
       registeringPromise = null;

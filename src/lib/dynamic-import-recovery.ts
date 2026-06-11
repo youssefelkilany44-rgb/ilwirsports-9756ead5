@@ -1,6 +1,10 @@
 type ImportLoader<T> = () => Promise<T>;
 
 const RELOAD_KEY = "ilwir:dynamic-import-reload";
+// Sticky marker: if a reload has already happened for the same source/path
+// and we still hit a stale-chunk failure, stop looping and show a manual
+// "Please refresh" screen instead.
+const RELOAD_DONE_KEY = "ilwir:dynamic-import-reload-done";
 
 export function isDynamicImportFailure(error: unknown): boolean {
   const message =
@@ -18,19 +22,88 @@ export function isDynamicImportFailure(error: unknown): boolean {
   );
 }
 
+function showManualRefreshScreen() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("ilwir-manual-refresh")) return;
+  const root = document.createElement("div");
+  root.id = "ilwir-manual-refresh";
+  root.setAttribute("role", "alert");
+  root.style.cssText =
+    "position:fixed;inset:0;z-index:2147483647;background:#0b0b0e;color:#f6f5f1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;";
+  root.innerHTML = `
+    <div style="max-width:380px">
+      <h1 style="font-size:22px;font-weight:700;margin:0 0 8px">A new version is available</h1>
+      <p style="font-size:15px;line-height:1.5;color:#bdbcb6;margin:0 0 20px">
+        We couldn't load the latest update automatically. Please refresh the page to continue.
+      </p>
+      <button id="ilwir-manual-refresh-btn"
+        style="min-height:44px;padding:0 20px;border-radius:9999px;border:0;background:#f6f5f1;color:#0b0b0e;font-weight:700;font-size:14px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer">
+        Refresh now
+      </button>
+    </div>`;
+  document.body.appendChild(root);
+  root.querySelector("#ilwir-manual-refresh-btn")?.addEventListener("click", () => {
+    try {
+      sessionStorage.removeItem(RELOAD_KEY);
+      sessionStorage.removeItem(RELOAD_DONE_KEY);
+    } catch {}
+    window.location.reload();
+  });
+}
+
+function reportChunkLoadError(error: unknown, source: string) {
+  void import("@/lib/error-reporter")
+    .then(({ reportClientError }) =>
+      reportClientError({
+        source: "chunk-load",
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack ?? null : null,
+        route: typeof window !== "undefined" ? window.location.pathname : null,
+        context: {
+          recoverySource: source,
+          url: typeof window !== "undefined" ? window.location.href : null,
+        },
+      }),
+    )
+    .catch(() => {});
+}
+
 export function recoverFromDynamicImportFailure(error: unknown, source = "unknown"): boolean {
   if (!isDynamicImportFailure(error) || typeof window === "undefined") return false;
 
   const marker = `${source}:${window.location.pathname}`;
+
+  // If we already reloaded once for this marker and it failed again, surface
+  // a manual refresh screen instead of looping forever.
   try {
-    if (sessionStorage.getItem(RELOAD_KEY) === marker) return false;
+    if (sessionStorage.getItem(RELOAD_DONE_KEY) === marker) {
+      reportChunkLoadError(error, `${source}:post-reload`);
+      showManualRefreshScreen();
+      return true;
+    }
+    if (sessionStorage.getItem(RELOAD_KEY) === marker) {
+      // Already scheduled a reload in this runtime — don't double-fire.
+      return false;
+    }
     sessionStorage.setItem(RELOAD_KEY, marker);
+    sessionStorage.setItem(RELOAD_DONE_KEY, marker);
   } catch {
     // If storage is blocked, still try the recovery once for this runtime.
   }
 
+  // 1. Report BEFORE the reload so we keep a server-side breadcrumb even if
+  //    the page never comes back up.
+  reportChunkLoadError(error, source);
+
+  // 2. Brief toast 500ms before reload so the user understands the flash.
+  void import("sonner")
+    .then(({ toast }) =>
+      toast("Updating to the latest version…", { duration: 1500 }),
+    )
+    .catch(() => {});
+
   console.info("[dynamic-import] stale preview module detected; reloading once", { source });
-  window.location.reload();
+  window.setTimeout(() => window.location.reload(), 500);
   return true;
 }
 
@@ -40,6 +113,7 @@ export async function safeClientImport<T>(loader: ImportLoader<T>, source: strin
     if (typeof window !== "undefined") {
       try {
         sessionStorage.removeItem(RELOAD_KEY);
+        sessionStorage.removeItem(RELOAD_DONE_KEY);
       } catch {}
     }
     return mod;
