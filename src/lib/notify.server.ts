@@ -128,6 +128,20 @@ type NotifyArgs = {
   iconUrl?: string | null;
   /** Optional caller tag — included in client_errors metadata on failure. */
   source?: string;
+  /**
+   * Idempotency key. When set, the unique partial index on
+   * (user_id, dedupe_key) ensures ONE history row per user per logical
+   * event, and only that first row triggers an FCM push. Re-invocations
+   * are silently no-ops.
+   * Convention: `<flow>:<entity_id>[:<state>]`
+   *  e.g. `session_request_decided:<request_id>:approved`,
+   *       `payment_status:<payment_id>:paid`,
+   *       `order_status:<order_id>:shipped`,
+   *       `club_announcement:<announcement_id>`,
+   *       `mvp_awarded:<award_id>`,
+   *       `dm:<thread_id>:<message_id>`.
+   */
+  dedupeKey?: string | null;
 };
 
 export type NotifyStep = {
@@ -240,7 +254,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     return result;
   }
 
-  // -------- Step 2: history rows -----------------------------------------
+  // -------- Step 2: history rows (idempotent on dedupe_key) --------------
   let historyByUser = new Map<string, string>();
   try {
     const rows = eligibleIds.map((uid) => ({
@@ -252,17 +266,42 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
       icon_url: args.iconUrl ?? null,
       category: args.category,
       status: "delivered",
+      dedupe_key: args.dedupeKey ?? null,
     }));
-    const { data, error } = await supabaseAdmin
-      .from("notification_history")
-      .insert(rows as never)
-      .select("id,user_id");
+    // With a dedupeKey we upsert+ignoreDuplicates so the unique partial
+    // index `(user_id, dedupe_key) WHERE dedupe_key IS NOT NULL` silently
+    // drops repeats. .select() returns ONLY the rows actually inserted —
+    // i.e. recipients that should receive an FCM push this time.
+    const q = args.dedupeKey
+      ? supabaseAdmin
+          .from("notification_history")
+          .upsert(rows as never, {
+            onConflict: "user_id,dedupe_key",
+            ignoreDuplicates: true,
+          })
+          .select("id,user_id")
+      : supabaseAdmin
+          .from("notification_history")
+          .insert(rows as never)
+          .select("id,user_id");
+    const { data, error } = await q;
     if (error) throw new Error(error.message);
     for (const r of (data ?? []) as Array<{ id: string; user_id: string }>) {
       historyByUser.set(r.user_id, r.id);
     }
     result.history = historyByUser.size;
-    result.steps.push({ step: "insert_history", ok: true, detail: `${result.history} rows` });
+    const dedupedOut = eligibleIds.length - historyByUser.size;
+    if (dedupedOut > 0) result.skipped += dedupedOut;
+    result.steps.push({
+      step: "insert_history",
+      ok: true,
+      detail: `${result.history} new${dedupedOut > 0 ? `, ${dedupedOut} deduped` : ""}`,
+    });
+    if (historyByUser.size === 0) {
+      result.ok = true;
+      result.steps.push({ step: "send_fcm", ok: true, detail: "all deduped" });
+      return result;
+    }
   } catch (e) {
     const msg = (e as Error)?.message ?? String(e);
     result.steps.push({ step: "insert_history", ok: false, detail: msg });
