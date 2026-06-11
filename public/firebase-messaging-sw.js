@@ -114,38 +114,92 @@ async function track(payload) {
   } catch {}
 }
 
+// Check Notification permission once at boot and report if denied — this is
+// the #1 reason "push isn't working" reports come in.
+function checkNotificationPermission(context) {
+  try {
+    const perm =
+      (self.Notification && self.Notification.permission) || "unknown";
+    if (perm !== "granted") {
+      reportSwError({
+        kind: "backgroundmessage",
+        message: `Notification permission not granted: ${perm}`,
+        permissionState: perm,
+        context: context || "boot",
+      });
+      return false;
+    }
+    return true;
+  } catch (e) {
+    reportSwError({
+      kind: "backgroundmessage",
+      message: "Notification permission check threw",
+      stack: e && e.stack,
+    });
+    return false;
+  }
+}
+
 bootstrap().then((messaging) => {
   if (!messaging) return;
-  messaging.onBackgroundMessage((payload) => {
-    const n = payload.notification || {};
-    const data = payload.data || {};
-    const title = n.title || data.title || "ILWIR Sports";
-    const body = n.body || data.body || "";
-    const url = data.url || n.click_action || "/";
-    const icon = n.icon || data.icon || "/icon-192.png";
-    const image = n.image || data.image;
-    self.registration.showNotification(title, {
-      body,
-      icon,
-      image,
-      badge: "/icon-192.png",
-      data: {
-        url,
-        campaignId: data.campaignId || null,
-        notificationId: data.notificationId || null,
-        category: data.category || null,
-        targetType: data.targetType || null,
-        targetId: data.targetId || null,
-      },
-      tag: data.tag || data.campaignId || undefined,
-    });
-    // Stamp delivered on a best-effort basis (FCM normally only fires this in the background).
-    track({
-      campaignId: data.campaignId || undefined,
-      notificationId: data.notificationId || undefined,
-      type: "delivered",
-    });
+  checkNotificationPermission("bootstrap");
+  messaging.onBackgroundMessage(async (payload) => {
+    try {
+      const n = payload.notification || {};
+      const data = payload.data || {};
+      const title = n.title || data.title || "ILWIR Sports";
+      const body = n.body || data.body || "";
+      const url = data.url || n.click_action || "/";
+      const icon = n.icon || data.icon || "/icon-192.png";
+      const image = n.image || data.image;
+      if (!checkNotificationPermission("onBackgroundMessage")) return;
+      await self.registration.showNotification(title, {
+        body,
+        icon,
+        image,
+        badge: "/icon-192.png",
+        data: {
+          url,
+          campaignId: data.campaignId || null,
+          notificationId: data.notificationId || null,
+          category: data.category || null,
+          targetType: data.targetType || null,
+          targetId: data.targetId || null,
+        },
+        tag: data.tag || data.campaignId || undefined,
+      });
+      track({
+        campaignId: data.campaignId || undefined,
+        notificationId: data.notificationId || undefined,
+        type: "delivered",
+      });
+    } catch (e) {
+      reportSwError({
+        kind: "backgroundmessage",
+        message: (e && e.message) || "onBackgroundMessage failed",
+        stack: e && e.stack,
+        failedUrl: (payload && payload.data && payload.data.url) || null,
+      });
+    }
   });
+});
+
+// Raw push listener — fires even when FCM SDK isn't initialized (e.g. config
+// fetch failed). Surfaces push payload parse errors that would otherwise be
+// invisible.
+self.addEventListener("push", (event) => {
+  try {
+    if (!checkNotificationPermission("push")) return;
+    if (event.data) {
+      try { event.data.json(); } catch { event.data.text(); }
+    }
+  } catch (e) {
+    reportSwError({
+      kind: "backgroundmessage",
+      message: (e && e.message) || "push event handler failed",
+      stack: e && e.stack,
+    });
+  }
 });
 
 self.addEventListener("notificationclick", (event) => {
