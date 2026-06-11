@@ -26,6 +26,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { reportDmMediaFailure } from "@/lib/dm-media-logging";
 import { createSignedReadUrl } from "@/lib/storage.functions";
 import { useMediaUpload } from "@/hooks/use-media-upload";
+import { notifyDmRecipient } from "@/lib/dm-notify.functions";
 
 const SEARCH_PAGE_SIZE = 50;
 
