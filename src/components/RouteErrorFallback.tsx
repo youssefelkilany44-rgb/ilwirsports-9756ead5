@@ -14,6 +14,27 @@ type CtaPrimary =
   | { kind: "retry"; label?: string }
   | { kind: "link"; to: string; label: string; params?: Record<string, string> };
 
+/**
+ * Strip token-like substrings (JWTs, bearer tokens, long hex/base64 secrets,
+ * URL query secrets) from any string before it is sent to the error reporter.
+ * Always returns `[redacted]` for the masked spans so payloads never include
+ * raw error messages with embedded credentials.
+ */
+function redactSensitive<T extends string | null | undefined>(value: T): T {
+  if (value == null) return value;
+  let out = String(value);
+  // JWT-shaped: xxx.yyy.zzz
+  out = out.replace(/\b[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, "[redacted]");
+  // bearer/authorization headers
+  out = out.replace(/\b(bearer|token|authorization|apikey|api[-_ ]?key)\s*[:=]\s*[^\s'"`]+/gi, "$1=[redacted]");
+  // long opaque tokens (24+ chars, alnum + _-)
+  out = out.replace(/\b[A-Za-z0-9_-]{24,}\b/g, "[redacted]");
+  // common secret query params
+  out = out.replace(/([?&](?:access_token|refresh_token|api_key|token|key)=)[^&\s]+/gi, "$1[redacted]");
+  return out as T;
+}
+
+
 interface Props {
   source: string;
   error: unknown;
