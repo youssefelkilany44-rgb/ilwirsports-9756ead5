@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { TrendingDown, Users, Trophy, Loader2, Download, RefreshCw, AlertTriangle, Bug } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UsersEngagementAnalytics } from "@/components/admin/UsersEngagementAnalytics";
 import {
   isAnalyticsDebugEnabled,
   setAnalyticsDebugEnabled,
