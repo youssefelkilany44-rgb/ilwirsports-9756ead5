@@ -392,16 +392,16 @@ function DmPage() {
       toast.error(e instanceof Error ? e.message : "Upload failed");
       return;
     }
-    const { error: insErr } = await supabase.from("dm_messages").insert({
+    const { data: insertedMedia, error: insErr } = await supabase.from("dm_messages").insert({
       thread_id: threadId, sender_id: meId, kind, media_url: path,
       media_mime: file.type, media_duration_ms: extra.duration_ms ?? null,
       media_width: extra.width ?? null, media_height: extra.height ?? null,
-    });
+    }).select("id").maybeSingle();
     if (insErr) {
       setMessages(prev => prev.map(m => m.id === tempId ? { ...m, failed: true, pending: false } : m));
       toast.error(insErr.message);
     } else {
-      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message" } }).catch(() => {});
+      notifyDmRecipient({ data: { thread_id: threadId, preview: kind === "image" ? "📷 Photo" : "🎙 Voice message", message_id: (insertedMedia as any)?.id ?? null } }).catch(() => {});
     }
   }
 
