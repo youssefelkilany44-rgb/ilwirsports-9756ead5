@@ -1,0 +1,144 @@
+name: Build smoke + bundle budget + deep-link E2E
+
+# Single workflow that covers the post-build CI guardrails:
+#   1. Cached deps + cached Vite build (with NODE_OPTIONS verification).
+#   2. Production build, OOM log scanner, bundle-size + chunk-count budget.
+#   3. Boot smoke test — start the preview server and hit a health endpoint.
+#   4. Deep-link E2E (chromium) to prevent regressions of the Rollup/Vite
+#      server-only-import leak that previously broke deep-link routes.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache bun store
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lockb', 'package.json') }}
+          restore-keys: |
+            bun-${{ runner.os }}-
+
+      - name: Cache Vite + node_modules/.cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite
+            .vite
+          key: vite-${{ runner.os }}-${{ hashFiles('vite.config.ts', 'package.json', 'bun.lockb') }}-${{ github.sha }}
+          restore-keys: |
+            vite-${{ runner.os }}-${{ hashFiles('vite.config.ts', 'package.json', 'bun.lockb') }}-
+            vite-${{ runner.os }}-
+
+      - name: Install deps
+        run: bun install --frozen-lockfile
+
+      - name: Verify Node heap (NODE_OPTIONS enforcement)
+        run: node scripts/verify-node-heap.mjs
+
+      - name: Production build (capture logs)
+        id: build
+        run: |
+          set -o pipefail
+          bun run build 2>&1 | tee build.log
+        continue-on-error: true
+
+      - name: Scan build log for OOM signatures
+        if: always()
+        run: node scripts/scan-oom.mjs build.log
+        continue-on-error: true
+
+      - name: Fail if build did not succeed
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "::group::Last 80 lines of build output"
+          tail -n 80 build.log
+          echo "::endgroup::"
+          echo "::error::Production build failed — see logs above"
+          exit 1
+
+      - name: Bundle size + chunk-count budget
+        env:
+          BUNDLE_MAX_TOTAL_MB: "12"
+          BUNDLE_MAX_CHUNKS: "400"
+          BUNDLE_MAX_SINGLE_MB: "2"
+        run: node scripts/check-bundle-size.mjs
+
+      - name: Boot smoke test (preview + health endpoint)
+        run: |
+          set -e
+          bun run preview &
+          PREVIEW_PID=$!
+          echo "preview pid=$PREVIEW_PID"
+          # Poll for readiness up to ~30s
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/api/public/debug-runtime > debug-runtime.json; then
+              ok=1; break
+            fi
+            sleep 1
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Preview server did not become healthy in 30s"
+            kill $PREVIEW_PID || true
+            exit 1
+          fi
+          echo "::group::/api/public/debug-runtime"
+          cat debug-runtime.json
+          echo
+          echo "::endgroup::"
+          # Also verify root HTML responds 200
+          curl -fsS -o /dev/null -w "root http=%{http_code}\n" http://localhost:8080/
+          kill $PREVIEW_PID || true
+
+      - name: Install Playwright (chromium)
+        run: bunx playwright install --with-deps chromium
+
+      - name: Start preview for deep-link E2E
+        run: |
+          bun run preview &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080 > /dev/null; then break; fi
+            sleep 1
+          done
+
+      - name: Deep-link E2E (regression guard for Rollup/Vite leak)
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: |
+          bunx playwright test --project=chromium \
+            e2e/deep-link-tab-switch.spec.ts \
+            && bunx vitest run \
+              src/lib/deep-link.test.ts \
+              src/test/deep-link-post-login.test.ts
+
+      - name: Upload logs + report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-smoke-artifacts
+          path: |
+            build.log
+            debug-runtime.json
+            playwright-report
+          retention-days: 14
