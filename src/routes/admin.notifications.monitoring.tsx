@@ -113,6 +113,112 @@ function downloadCSV(filename: string, rows: Row[]) {
   URL.revokeObjectURL(url);
 }
 
+type FcmStatus = {
+  apiKey: boolean;
+  authDomain: boolean;
+  projectId: boolean;
+  messagingSenderId: boolean;
+  appId: boolean;
+  vapidKey: boolean;
+  serviceAccount: boolean;
+  serviceAccountError: string | null;
+  serviceAccountErrorCode: string | null;
+};
+
+const SA_ERROR_HINTS: Record<string, string> = {
+  missing_env:
+    "Add FIREBASE_SERVICE_ACCOUNT_JSON as a server secret. Paste the full Firebase service-account JSON file contents (including the outer braces) — do not base64-encode it.",
+  invalid_json:
+    "FIREBASE_SERVICE_ACCOUNT_JSON exists but isn't valid JSON. Re-paste the file contents without escaping; ensure no surrounding quotes were added by the secrets UI.",
+  missing_client_email:
+    "Service-account JSON is missing 'client_email'. Re-download the service-account key from Firebase Console → Project settings → Service accounts → Generate new private key.",
+  missing_private_key:
+    "Service-account JSON is missing 'private_key'. Re-download the key file from Firebase Console; do not edit it by hand.",
+  missing_project_id:
+    "Service-account JSON is missing 'project_id'. Ensure the JSON you pasted is a service-account file, not an OAuth client config.",
+  invalid_private_key_pem:
+    "The 'private_key' field is not a valid PEM block. If you copy-pasted it through a UI that escaped newlines, the runtime auto-unescapes '\\n' — but the original key must still start with '-----BEGIN PRIVATE KEY-----' and end with '-----END PRIVATE KEY-----'.",
+};
+
+function FcmServiceAccountPanel({ status }: { status: FcmStatus | undefined }) {
+  if (!status) return null;
+  const healthy = status.serviceAccount;
+  const code = status.serviceAccountErrorCode ?? "";
+  const hint = code && SA_ERROR_HINTS[code]
+    ? SA_ERROR_HINTS[code]
+    : "Inspect server logs for [fcm.server] entries and verify all FIREBASE_* secrets are present.";
+
+  return (
+    <section
+      className={`rounded-2xl border p-4 text-xs ${
+        healthy
+          ? "border-emerald-500/15 bg-[#04100c] text-emerald-100/80"
+          : "border-rose-500/30 bg-rose-950/30 text-rose-100/90"
+      }`}
+      aria-live="polite"
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <div className="font-semibold">
+          FCM service account —{" "}
+          <span className={healthy ? "text-emerald-300" : "text-rose-300"}>
+            {healthy ? "OK" : "BLOCKED"}
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-x-3 gap-y-1 text-[10px] sm:grid-cols-7">
+          {(
+            [
+              ["apiKey", status.apiKey],
+              ["authDomain", status.authDomain],
+              ["projectId", status.projectId],
+              ["senderId", status.messagingSenderId],
+              ["appId", status.appId],
+              ["vapidKey", status.vapidKey],
+              ["serviceAccount", status.serviceAccount],
+            ] as const
+          ).map(([k, v]) => (
+            <span key={k} className="inline-flex items-center gap-1">
+              <span className={v ? "text-emerald-300" : "text-rose-300"}>{v ? "●" : "○"}</span>
+              <span className="opacity-70">{k}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      {!healthy && (
+        <div className="space-y-2">
+          <div className="rounded-lg border border-rose-500/30 bg-rose-950/40 p-2">
+            <div className="mb-1 flex items-center gap-2">
+              <span className="rounded bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-rose-200">
+                {code || "unknown_error"}
+              </span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const blob = `${code}: ${status.serviceAccountError}\n\nHint: ${hint}`;
+                  try {
+                    await navigator.clipboard.writeText(blob);
+                    toast.success("Copied troubleshooting details");
+                  } catch {
+                    toast.error("Clipboard unavailable");
+                  }
+                }}
+                className="rounded border border-rose-400/30 px-2 py-0.5 text-[10px] text-rose-100 hover:bg-rose-500/20"
+              >
+                Copy for ops
+              </button>
+            </div>
+            <div className="font-mono text-[11px] leading-snug text-rose-100/90">
+              {status.serviceAccountError}
+            </div>
+          </div>
+          <div className="text-[11px] text-rose-100/80">
+            <span className="font-semibold">Fix:</span> {hint}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MonitoringPage() {
   const monFn = useServerFn(listMonitoring);
   const failsFn = useServerFn(listRecentFailures);
