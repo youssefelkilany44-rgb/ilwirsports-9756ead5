@@ -225,6 +225,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
     history: 0,
     tokens: 0,
     pushed: 0,
+    emailed: 0,
     skipped: 0,
     failed: 0,
     steps: [],
