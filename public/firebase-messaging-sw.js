@@ -6,6 +6,43 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-com
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
+// P0 (audit 9.2): surface SW runtime crashes to our error pipeline. Without
+// this, any throw inside the FCM background handler is silently lost and
+// users just stop receiving pushes. Mirrors the push-track fire-and-forget
+// shape — no auth, no awaiting, keepalive so it survives SW termination.
+function reportSwError(payload) {
+  try {
+    fetch("/api/public/sw-error", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {}
+}
+self.addEventListener("error", (event) => {
+  reportSwError({
+    message: (event && event.message) || "Unknown SW error",
+    filename: event && event.filename,
+    lineno: event && event.lineno,
+    colno: event && event.colno,
+    stack: event && event.error && event.error.stack,
+    url: self.location && self.location.href,
+    userAgent: (self.navigator && self.navigator.userAgent) || "service-worker",
+  });
+});
+self.addEventListener("unhandledrejection", (event) => {
+  const reason = event && event.reason;
+  reportSwError({
+    message:
+      (reason && (reason.message || String(reason))) ||
+      "Unhandled SW promise rejection",
+    stack: reason && reason.stack,
+    url: self.location && self.location.href,
+    userAgent: (self.navigator && self.navigator.userAgent) || "service-worker",
+  });
+});
+
 async function bootstrap() {
   try {
     const res = await fetch("/api/public/firebase-config", { cache: "no-store" });

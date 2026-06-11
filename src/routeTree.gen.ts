@@ -201,6 +201,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
+import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
 import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
@@ -1241,6 +1242,11 @@ const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   path: '/clubs/$clubId/room',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
+  id: '/api/public/sw-error',
+  path: '/api/public/sw-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
   id: '/api/public/seo-jsonld-check',
   path: '/api/public/seo-jsonld-check',
@@ -1752,6 +1758,7 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -1999,6 +2006,7 @@ export interface FileRoutesByTo {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2252,6 +2260,7 @@ export interface FileRoutesById {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2504,6 +2513,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/sw-error'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -2751,6 +2761,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/sw-error'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3003,6 +3014,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/sw-error'
     | '/clubs_/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3151,6 +3163,7 @@ export interface RootRouteChildren {
   ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
+  ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
@@ -4532,6 +4545,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sw-error': {
+      id: '/api/public/sw-error'
+      path: '/api/public/sw-error'
+      fullPath: '/api/public/sw-error'
+      preLoaderRoute: typeof ApiPublicSwErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/seo-jsonld-check': {
       id: '/api/public/seo-jsonld-check'
       path: '/api/public/seo-jsonld-check'
@@ -5496,6 +5516,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
+  ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
