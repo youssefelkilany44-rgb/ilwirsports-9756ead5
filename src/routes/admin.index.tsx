@@ -8,6 +8,7 @@ import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SeoNavCoverageWarning } from "@/components/admin/SeoNavCoverageWarning";
+import { TabGuide } from "@/components/admin/TabGuide";
 
 /** Mirrors the SEO entries currently registered in src/routes/admin.tsx sidebar. */
 const SIDEBAR_SEO_ROUTES = [
@@ -156,6 +157,8 @@ function AdminDashboard() {
 
   return (
     <div className="p-5 md:p-8 lg:p-10">
+      <TabGuide tab="dashboard" />
+
       {/* Page header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>

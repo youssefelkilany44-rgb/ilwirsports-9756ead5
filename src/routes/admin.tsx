@@ -43,7 +43,9 @@ import {
   Image as ImageIcon,
   Smartphone,
   BarChart3,
-
+  Pin,
+  PinOff,
+  ChevronDown,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
@@ -198,24 +200,55 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/pwa", label: "Install & Update", icon: Smartphone },
       { to: "/admin/branding", label: "App Identity", icon: ImageIcon },
       { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
-      { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
-      { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
-      { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
-      { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
-      { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
       { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
-      { to: "/admin/xp-audit", label: "XP Audit", icon: ShieldCheck },
-      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
-      { to: "/admin/personal-motivation-errors", label: "Motivation Errors", icon: Bell },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
       { to: "/admin/auth-emails", label: "Auth Emails", icon: Bell },
-      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diag", icon: Bell },
+    ],
+  },
+  {
+    label: "Diagnostics",
+    items: [
+      { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
+      { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
+      { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
+      { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
+      { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
+      { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
+      { to: "/admin/personal-motivation-errors", label: "Motivation Errors", icon: Bell },
+      { to: "/admin/xp-audit", label: "XP Audit", icon: ShieldCheck },
+      { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
     ],
   },
 ];
+
+const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
+const PINNED_TABS_KEY = "admin:nav:pinned-tabs";
+
+function usePinnedTabs() {
+  const [pinned, setPinned] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = window.localStorage.getItem(PINNED_TABS_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const persist = (next: string[]) => {
+    setPinned(next);
+    try {
+      window.localStorage.setItem(PINNED_TABS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+  const toggle = (to: string) =>
+    persist(pinned.includes(to) ? pinned.filter((p) => p !== to) : [...pinned, to].slice(0, 8));
+  return { pinned, toggle, isPinned: (to: string) => pinned.includes(to) };
+}
 
 const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }[] = [
   { label: "New product", to: "/admin/store", icon: Plus },
@@ -226,6 +259,21 @@ const QUICK_ACTIONS: { label: string; to: string; icon: any; shortcut?: string }
 
 function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogout: () => void }) {
   const [query, setQuery] = useState("");
+  const { pinned, toggle: togglePin, isPinned } = usePinnedTabs();
+  const [diagOpen, setDiagOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(DIAGNOSTICS_COLLAPSED_KEY) === "0";
+  });
+  const toggleDiag = () => {
+    const next = !diagOpen;
+    setDiagOpen(next);
+    try {
+      window.localStorage.setItem(DIAGNOSTICS_COLLAPSED_KEY, next ? "0" : "1");
+    } catch {
+      /* ignore */
+    }
+  };
+
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
     if (!q) return NAV_SECTIONS;
@@ -241,6 +289,11 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
       }))
       .filter((s) => s.items.length > 0);
   }, [q]);
+
+  const allItems = useMemo(() => NAV_SECTIONS.flatMap((s) => s.items), []);
+  const pinnedItems = pinned
+    .map((to) => allItems.find((i) => i.to === to))
+    .filter((x): x is (typeof allItems)[number] => Boolean(x));
 
   return (
     <div className="flex h-full flex-col">
@@ -265,36 +318,101 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
         />
       </div>
 
+      {pinnedItems.length > 0 && !q && (
+        <div className="px-3 pb-3">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+            Pinned
+          </p>
+          <div className="flex flex-wrap gap-1.5 px-1">
+            {pinnedItems.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to as any}
+                onClick={onNavigate}
+                activeOptions={{ exact: !!n.exact }}
+                className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-emerald-950/40 px-2.5 py-1 text-[11px] font-medium text-emerald-100/70 hover:border-emerald-400/30 hover:text-emerald-50"
+                activeProps={{
+                  className: "border-emerald-400/40 bg-emerald-500/15 text-emerald-50",
+                }}
+              >
+                <n.icon className="h-3 w-3" />
+                <span className="truncate max-w-[100px]">{n.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         {filtered.length === 0 && (
           <p className="px-3 py-6 text-center text-xs text-emerald-200/40">No matches for "{query}".</p>
         )}
-        {filtered.map((section) => (
-          <div key={section.label}>
-            <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
-              {section.label}
-            </p>
-            <div className="flex flex-col gap-0.5">
-              {section.items.map((n) => (
-                <Link
-                  key={n.to}
-                  to={n.to as any}
-                  onClick={onNavigate}
-                  activeOptions={{ exact: !!n.exact }}
-                  className="group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
-                  activeProps={{
-                    className:
-                      "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
-                  }}
+        {filtered.map((section) => {
+          const isDiag = section.label === "Diagnostics";
+          const showItems = !isDiag || diagOpen || !!q;
+          return (
+            <div key={section.label}>
+              {isDiag ? (
+                <button
+                  type="button"
+                  onClick={toggleDiag}
+                  className="flex w-full items-center justify-between px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40 hover:text-emerald-200/70"
+                  aria-expanded={showItems}
                 >
-                  <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
-                  <span className="truncate">{n.label}</span>
-                </Link>
-              ))}
+                  <span>{section.label}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform ${showItems ? "rotate-180" : ""}`}
+                  />
+                </button>
+              ) : (
+                <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+                  {section.label}
+                </p>
+              )}
+              {showItems && (
+                <div className="flex flex-col gap-0.5">
+                  {section.items.map((n) => {
+                    const pinnedNow = isPinned(n.to);
+                    return (
+                      <div key={n.to} className="group/row relative flex items-center">
+                        <Link
+                          to={n.to as any}
+                          onClick={onNavigate}
+                          activeOptions={{ exact: !!n.exact }}
+                          className="group relative flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
+                          activeProps={{
+                            className:
+                              "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
+                          }}
+                        >
+                          <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
+                          <span className="truncate">{n.label}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            togglePin(n.to);
+                          }}
+                          aria-label={pinnedNow ? `Unpin ${n.label}` : `Pin ${n.label}`}
+                          title={pinnedNow ? "Unpin from top" : "Pin to top"}
+                          className={`mr-1 grid h-6 w-6 place-items-center rounded text-emerald-200/30 transition hover:bg-emerald-500/10 hover:text-emerald-200 ${
+                            pinnedNow ? "text-emerald-300" : "opacity-0 group-hover/row:opacity-100 focus:opacity-100"
+                          }`}
+                        >
+                          {pinnedNow ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
+
 
       <div className="border-t border-emerald-900/30 px-3 py-3">
         <button
