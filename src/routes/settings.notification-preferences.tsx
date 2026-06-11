@@ -208,6 +208,8 @@ function NotificationPreferencesPage() {
           </div>
         </section>
 
+        <DeliveryPreview prefs={prefs} />
+
         <div className="mt-6 flex justify-end">
           <button
             onClick={save}
@@ -220,5 +222,91 @@ function NotificationPreferencesPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Mirrors the server-side CRITICAL_CATEGORIES set in notify.server.ts.
+const CRITICAL = new Set(["messages", "mentions", "sessions"]);
+
+function previewVerdict(prefs: Prefs, category: string): {
+  state: "deliver" | "suppressed_category" | "suppressed_minimal";
+  reason: string;
+} {
+  const key = `notif_${category}` as keyof Prefs;
+  if (key in prefs && (prefs as any)[key] === false) {
+    return { state: "suppressed_category", reason: `${category} toggle is off` };
+  }
+  if (prefs.notif_minimal_mode && !CRITICAL.has(category)) {
+    return { state: "suppressed_minimal", reason: "Minimal mode suppresses non-critical events" };
+  }
+  return { state: "deliver", reason: "Will be delivered" };
+}
+
+function DeliveryPreview({ prefs }: { prefs: Prefs }) {
+  const grouped = useMemo(() => {
+    const byCat = new Map<string, typeof NOTIFICATION_EVENTS>();
+    for (const ev of NOTIFICATION_EVENTS) {
+      const arr = (byCat.get(ev.category) ?? []) as any;
+      arr.push(ev);
+      byCat.set(ev.category, arr);
+    }
+    return Array.from(byCat.entries()).sort();
+  }, []);
+
+  return (
+    <section className="mt-6 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-5">
+      <h2 className="font-display text-base font-bold text-emerald-50">Delivery preview</h2>
+      <p className="mb-3 text-xs text-emerald-100/55">
+        How your current settings affect each notification we send. Sessions, messages, and mentions
+        always cut through Minimal mode.
+      </p>
+      <div className="space-y-3">
+        {grouped.map(([cat, events]) => (
+          <div key={cat} className="rounded-lg border border-emerald-500/10 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-emerald-200/70">
+                {cat}
+                {CRITICAL.has(cat) && (
+                  <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] tracking-normal text-emerald-200">
+                    always on
+                  </span>
+                )}
+              </span>
+            </div>
+            <ul className="space-y-1.5 text-xs">
+              {events.map((ev) => {
+                const v = previewVerdict(prefs, ev.category);
+                const color =
+                  v.state === "deliver"
+                    ? "bg-emerald-500/15 text-emerald-200"
+                    : v.state === "suppressed_category"
+                      ? "bg-rose-500/15 text-rose-200"
+                      : "bg-amber-500/15 text-amber-200";
+                const labelMap = {
+                  deliver: "Delivered",
+                  suppressed_category: "Blocked (category)",
+                  suppressed_minimal: "Blocked (minimal mode)",
+                };
+                return (
+                  <li key={ev.event} className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-emerald-50">{ev.label}</div>
+                      <code className="text-[10px] text-emerald-200/40">{ev.event}</code>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${color}`}>
+                      {labelMap[v.state]}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11px] text-emerald-100/40">
+        Email fallback applies only to recipients with no registered devices — for you that's the same
+        push verdict above.
+      </p>
+    </section>
   );
 }
