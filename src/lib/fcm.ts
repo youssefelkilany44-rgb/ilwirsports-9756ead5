@@ -200,12 +200,7 @@ function handleFcmRegistrationFailure(err: unknown) {
         id: "fcm-retry",
         action: {
           label: "Retry",
-          onClick: () => {
-            fcmFailureToastShown = false;
-            cachedToken = null;
-            registeringPromise = null;
-            void getDeviceToken();
-          },
+          onClick: () => requestFcmRetry(),
         },
       });
     })
