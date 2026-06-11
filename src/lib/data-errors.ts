@@ -13,6 +13,15 @@ export type DataErrorCode =
   | "UNAUTHENTICATED"
   | "UNKNOWN";
 
+/** UI intent hints for permission-denied sub-cases. The renderer can pick
+ *  a tailored CTA (e.g. show a "Join club" button) based on the intent. */
+export type DataErrorIntent =
+  | "login"
+  | "join-club"
+  | "host-only"
+  | "contact-support"
+  | "back";
+
 const PREFIX = "[DataError]";
 
 export interface DataErrorShape {
@@ -42,13 +51,28 @@ export function decodeDataError(err: unknown): DataErrorShape | null {
   };
 }
 
+/** Extract a Postgres SQLSTATE code from a raw supabase/pg error object. */
+function pgCode(err: unknown): string | null {
+  if (!err || typeof err !== "object") return null;
+  const c = (err as any).code;
+  return typeof c === "string" ? c : null;
+}
+
 /** Pattern-match a raw PostgREST / pg error and classify it. Also recognizes
  *  the user-friendly RAISE EXCEPTION strings thrown by our SECURITY DEFINER
  *  functions (host_*, join_session, redeem_session_invite, ...). */
-function classify(rawMessage: string): DataErrorCode {
+function classify(rawMessage: string, sqlstate?: string | null): DataErrorCode {
   const m = rawMessage.toLowerCase();
-  if (m.includes("not authenticated")) return "UNAUTHENTICATED";
-  if (m.includes("jwt") && m.includes("expired")) return "UNAUTHENTICATED";
+  // Auth must be checked BEFORE the generic 42501/permission-denied branch:
+  // SECURITY DEFINER functions often raise "User must be authenticated" with
+  // sqlstate 42501, but we want a login redirect, not a generic denial.
+  if (
+    m.includes("not authenticated") ||
+    m.includes("must be authenticated") ||
+    (m.includes("jwt") && m.includes("expired"))
+  )
+    return "UNAUTHENTICATED";
+  if (sqlstate === "42501") return "PERMISSION_DENIED";
   if (m.includes("permission denied")) return "PERMISSION_DENIED";
   if (m.includes("row-level security") || m.includes("violates row-level"))
     return "RLS_VIOLATION";
@@ -57,6 +81,8 @@ function classify(rawMessage: string): DataErrorCode {
   if (
     m.includes("only host") ||
     m.includes("only the host") ||
+    m.includes("only the session host") ||
+    m.includes("must be a member") ||
     m.includes("admin access required") ||
     m.includes("host approval required") ||
     m.includes("not allowed") ||
@@ -67,9 +93,80 @@ function classify(rawMessage: string): DataErrorCode {
   return "UNKNOWN";
 }
 
+/** Pick a more specific intent + copy for permission-denied sub-cases. */
+function detailFor(code: DataErrorCode, rawMessage: string): {
+  heading: string;
+  userMessage: string;
+  intent: DataErrorIntent;
+  actionLabel: string;
+} {
+  const m = rawMessage.toLowerCase();
+  if (code === "UNAUTHENTICATED") {
+    return {
+      heading: "Sign in required",
+      userMessage: "Please sign in to continue.",
+      intent: "login",
+      actionLabel: "Sign in",
+    };
+  }
+  if (code === "PERMISSION_DENIED") {
+    if (m.includes("must be a member") || m.includes("join this club")) {
+      return {
+        heading: "Members only",
+        userMessage: "Join this club to access this content.",
+        intent: "join-club",
+        actionLabel: "Join club",
+      };
+    }
+    if (
+      m.includes("only host") ||
+      m.includes("only the host") ||
+      m.includes("only the session host")
+    ) {
+      return {
+        heading: "Host only",
+        userMessage: "Only the session host can do this.",
+        intent: "host-only",
+        actionLabel: "Go back",
+      };
+    }
+    return {
+      heading: "Access Denied",
+      userMessage:
+        "You don't have access to this. If you think this is a mistake, contact support.",
+      intent: "contact-support",
+      actionLabel: "Contact Support",
+    };
+  }
+  if (code === "RLS_VIOLATION") {
+    return {
+      heading: "Action not allowed",
+      userMessage:
+        "You can't perform this action with your current role. Contact an admin if you need access.",
+      intent: "contact-support",
+      actionLabel: "Contact Support",
+    };
+  }
+  if (code === "NOT_FOUND") {
+    return {
+      heading: "Not found",
+      userMessage: "That data could not be found.",
+      intent: "back",
+      actionLabel: "Go back",
+    };
+  }
+  return {
+    heading: "Something went wrong",
+    userMessage: "We hit a snag loading this. Please try again in a moment.",
+    intent: "back",
+    actionLabel: "Go back",
+  };
+}
+
+// Back-compat: simple message lookup used by older callers and tests.
 const FRIENDLY: Record<DataErrorCode, string> = {
   PERMISSION_DENIED:
-    "You don't have permission to view this data. If you believe this is a mistake, sign out and back in or contact an admin.",
+    "You don't have access to this. If you think this is a mistake, contact support.",
   NOT_FOUND: "That data could not be found.",
   RLS_VIOLATION:
     "You can't perform this action with your current role. Contact an admin if you need access.",
@@ -84,7 +181,7 @@ export function throwFriendlyDataError(resource: string, err: unknown): never {
     (err as any)?.message ??
     (typeof err === "string" ? err : "") ??
     "Unknown error";
-  const code = classify(String(raw));
+  const code = classify(String(raw), pgCode(err));
   throw new Error(encode({ code, resource, message: String(raw) }));
 }
 
@@ -100,27 +197,35 @@ export function getFriendlyDataError(err: unknown): {
   resource: string | null;
   userMessage: string;
   rawMessage: string;
+  heading: string;
+  intent: DataErrorIntent;
+  actionLabel: string;
 } {
   const decoded = decodeDataError(err);
-  if (decoded) {
-    return {
-      code: decoded.code,
-      resource: decoded.resource,
-      userMessage: FRIENDLY[decoded.code],
-      rawMessage: decoded.message,
-    };
-  }
-  const raw =
-    (err as any)?.message ?? (typeof err === "string" ? err : "Unknown error");
-  const code = classify(String(raw));
+  const code = decoded ? decoded.code : classify(
+    String((err as any)?.message ?? (typeof err === "string" ? err : "Unknown error")),
+    pgCode(err),
+  );
+  const rawMessage = decoded
+    ? decoded.message
+    : String((err as any)?.message ?? (typeof err === "string" ? err : "Unknown error"));
+  const detail = detailFor(code, rawMessage);
   return {
     code,
-    resource: null,
-    userMessage: FRIENDLY[code],
-    rawMessage: String(raw),
+    resource: decoded?.resource ?? null,
+    userMessage: detail.userMessage,
+    rawMessage,
+    heading: detail.heading,
+    intent: detail.intent,
+    actionLabel: detail.actionLabel,
   };
 }
 
 export function isPermissionDenied(err: unknown): boolean {
   return getFriendlyDataError(err).code === "PERMISSION_DENIED";
+}
+
+/** Back-compat export for callers that just want the canonical short string. */
+export function friendlyMessageFor(code: DataErrorCode): string {
+  return FRIENDLY[code];
 }
