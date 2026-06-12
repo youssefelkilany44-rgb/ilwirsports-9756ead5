@@ -169,6 +169,7 @@ export function __resetFcmRetryStateForTests() {
  * cannot hammer FCM.
  */
 function requestFcmRetry() {
+  if (!lastRegistrationRetryable) return;
   cachedToken = null;
   registeringPromise = null;
   const now = Date.now();
@@ -493,6 +494,7 @@ export async function requestPushPermission(): Promise<NotificationPermission> {
   }
   if (Notification.permission === "denied") return "denied";
   const result = await Notification.requestPermission();
+  emitPushStateChange();
   if (result === "granted") void getDeviceToken();
   return result;
 }
