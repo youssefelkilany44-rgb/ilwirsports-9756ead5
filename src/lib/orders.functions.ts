@@ -37,6 +37,78 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(a
   return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
 });
 
+const REWARDS = [
+  { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
+  { level: 6,  code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
+  { level: 12, code: "VANG15",  percent: 15, label: "Vanguard Drop" },
+  { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
+  { level: 30, code: "LGND25",  percent: 25, label: "Legend Status" },
+] as const;
+type RewardDef = typeof REWARDS[number];
+
+async function resolveRewardCode(
+  supabase: any,
+  userId: string,
+  rawCode: string,
+): Promise<
+  | { ok: true; reward: RewardDef }
+  | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: RewardDef }
+> {
+  const code = rawCode.trim().toUpperCase();
+  const def = REWARDS.find((r) => r.code === code);
+  if (!def) return { ok: false, reason: "unknown", message: `Code ${code} is not recognised.` };
+
+  const { data: unlock } = await supabase
+    .from("reward_unlocks")
+    .select("reward_code, expires_at")
+    .eq("user_id", userId)
+    .eq("reward_code", def.code)
+    .maybeSingle();
+
+  if (!unlock) {
+    return {
+      ok: false,
+      reason: "locked",
+      message: `Reach Level ${def.level} to unlock ${def.code}.`,
+      reward: def,
+    };
+  }
+  if (unlock.expires_at && new Date(unlock.expires_at).getTime() <= Date.now()) {
+    return {
+      ok: false,
+      reason: "expired",
+      message: "This reward expired — keep playing to unlock it again.",
+      reward: def,
+    };
+  }
+  return { ok: true, reward: def };
+}
+
+export const validateRewardCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { code: string }) =>
+    z.object({ code: z.string().trim().min(2).max(40) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const res = await resolveRewardCode(supabase, userId, data.code);
+    if (res.ok) {
+      return {
+        valid: true as const,
+        code: res.reward.code,
+        percent: res.reward.percent,
+        label: res.reward.label,
+        level: res.reward.level,
+      };
+    }
+    return {
+      valid: false as const,
+      reason: res.reason,
+      message: res.message,
+      code: res.reward?.code ?? data.code.trim().toUpperCase(),
+    };
+  });
+
 const ShippingSchema = z.object({
   shipping_name: z.string().trim().min(2).max(120),
   shipping_phone: z.string().trim().min(6).max(30),
@@ -45,7 +117,9 @@ const ShippingSchema = z.object({
   shipping_postcode: z.string().trim().min(3).max(20),
   shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
   notes: z.string().max(500).optional().nullable(),
+  reward_code: z.string().trim().min(2).max(40).optional().nullable(),
 });
+
 
 export const createOrderFromCart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
