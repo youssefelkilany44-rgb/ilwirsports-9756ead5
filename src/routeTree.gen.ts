@@ -215,6 +215,7 @@ import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
+import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
 import { Route as AdminStorePreviewRouteImport } from './routes/admin.store.preview'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
@@ -1318,6 +1319,11 @@ const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   path: '/versions',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreSettingsRoute = AdminStoreSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreProductsRoute = AdminStoreProductsRouteImport.update({
   id: '/products',
   path: '/products',
@@ -1785,6 +1791,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
@@ -2038,6 +2045,7 @@ export interface FileRoutesByTo {
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
@@ -2297,6 +2305,7 @@ export interface FileRoutesById {
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
   '/admin/store/preview': typeof AdminStorePreviewRouteWithChildren
   '/admin/store/products': typeof AdminStoreProductsRoute
+  '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
@@ -2555,6 +2564,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/preview'
     | '/admin/store/products'
+    | '/admin/store/settings'
     | '/admin/store/versions'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
@@ -2808,6 +2818,7 @@ export interface FileRouteTypes {
     | '/admin/store/collections'
     | '/admin/store/homepage'
     | '/admin/store/products'
+    | '/admin/store/settings'
     | '/admin/store/versions'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
@@ -3066,6 +3077,7 @@ export interface FileRouteTypes {
     | '/admin/store/homepage'
     | '/admin/store/preview'
     | '/admin/store/products'
+    | '/admin/store/settings'
     | '/admin/store/versions'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
@@ -4708,6 +4720,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreVersionsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/settings': {
+      id: '/admin/store/settings'
+      path: '/settings'
+      fullPath: '/admin/store/settings'
+      preLoaderRoute: typeof AdminStoreSettingsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/products': {
       id: '/admin/store/products'
       path: '/products'
@@ -5193,6 +5212,7 @@ interface AdminStoreRouteChildren {
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
   AdminStorePreviewRoute: typeof AdminStorePreviewRouteWithChildren
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
+  AdminStoreSettingsRoute: typeof AdminStoreSettingsRoute
   AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
 }
 
@@ -5203,6 +5223,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
   AdminStorePreviewRoute: AdminStorePreviewRouteWithChildren,
   AdminStoreProductsRoute: AdminStoreProductsRoute,
+  AdminStoreSettingsRoute: AdminStoreSettingsRoute,
   AdminStoreVersionsRoute: AdminStoreVersionsRoute,
 }
 
