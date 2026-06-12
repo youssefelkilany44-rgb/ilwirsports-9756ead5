@@ -9,6 +9,7 @@ import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
+import { OrderTimeline } from "@/components/orders/OrderTimeline";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -140,6 +141,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                 <span className="text-xs text-mist">Total</span>
                 <span className="font-bold text-pearl">{fmt(o.total_cents, o.currency)}</span>
               </div>
+              <OrderTimeline orderId={o.id} />
             </div>
           </div>
         );

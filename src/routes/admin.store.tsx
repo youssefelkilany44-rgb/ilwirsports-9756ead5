@@ -78,8 +78,39 @@ function StoreShell() {
       </div>
 
       <div className="flex-1">
-        {isRoot ? <StoreOverview /> : <Outlet />}
+        {isRoot ? <StoreOverview /> : (
+          <>
+            <SubTabGuidance pathname={pathname} />
+            <Outlet />
+          </>
+        )}
       </div>
+    </div>
+  );
+}
+
+const SUB_TAB_NOTE: Record<string, string> = {
+  "/admin/store/products":
+    "Edits here create a DRAFT. Customers only see products after you click Deploy live above.",
+  "/admin/store/collections":
+    "Collection changes are DRAFT-only until Deploy live. Customers keep seeing the current live version meanwhile.",
+  "/admin/store/homepage":
+    "Homepage edits sit in DRAFT. Use Preview to see what shoppers will see, then Deploy live to publish.",
+  "/admin/store/preview":
+    "Preview shows the staged DRAFT — what customers WILL see after the next Deploy live. The current live site is unchanged.",
+  "/admin/store/analytics": "Analytics reflect the live store only — drafts don't generate traffic.",
+  "/admin/store/versions":
+    "Each deploy creates an immutable snapshot here. Rollback points the live store back to a previous version instantly.",
+  "/admin/store/audit": "Read-only trail of every store change — products, prices, deploys, rollbacks, order transitions.",
+  "/admin/store/settings": "Settings apply immediately — they are not part of the draft/deploy pipeline.",
+};
+
+function SubTabGuidance({ pathname }: { pathname: string }) {
+  const key = Object.keys(SUB_TAB_NOTE).find((k) => pathname.startsWith(k));
+  if (!key) return null;
+  return (
+    <div className="mx-4 mt-4 rounded-xl border border-emerald-900/30 bg-emerald-500/5 px-4 py-2 text-[11px] text-emerald-100/80 md:mx-10">
+      {SUB_TAB_NOTE[key]}
     </div>
   );
 }

@@ -1023,43 +1023,85 @@ export const listOrders = createServerFn({ method: "GET" })
 
 export const updateOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; status: string; notes?: string }) =>
+  .inputValidator((d: { id: string; status: string; notes?: string; tracking_number?: string }) =>
     z
       .object({
         id: z.string().uuid(),
         status: z.string().min(1).max(40),
         notes: z.string().max(1000).optional(),
+        tracking_number: z.string().trim().max(120).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+
+    const { data: prev } = await supabaseAdmin
+      .from("orders")
+      .select("status, tracking_number")
+      .eq("id", data.id)
+      .maybeSingle();
+
     const update: any = { status: data.status };
     if (data.notes !== undefined) update.notes = data.notes;
+    if (data.tracking_number !== undefined && data.tracking_number !== "") {
+      update.tracking_number = data.tracking_number;
+    }
     const { data: order, error } = await supabaseAdmin
       .from("orders")
       .update(update)
       .eq("id", data.id)
-      .select("user_id, status")
+      .select("user_id, status, tracking_number")
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (order) {
+      // Audit trail — every transition with actor + timestamp.
+      await supabaseAdmin.from("store_audit_log").insert({
+        actor: userId,
+        action: "order_status_change",
+        entity: "order",
+        entity_id: data.id,
+        before: {
+          status: (prev as any)?.status ?? null,
+          tracking_number: (prev as any)?.tracking_number ?? null,
+        },
+        after: {
+          status: order.status,
+          tracking_number: (order as any).tracking_number ?? null,
+          at: new Date().toISOString(),
+        },
+      } as any);
+
+      // Extra support-thread line when a tracking number ships out.
+      if (data.status === "shipped" && update.tracking_number) {
+        await supabaseAdmin.rpc("post_order_support_message", {
+          _user_id: order.user_id,
+          _order_id: data.id,
+          _body: `tracking number ${update.tracking_number}`,
+        });
+      }
+
       await supabaseAdmin.rpc("create_notification", {
         _user_id: order.user_id,
         _type: "order_update",
         _title: `Order ${data.status}`,
-        _body: `Your order status was updated to ${data.status}.`,
+        _body:
+          data.status === "shipped" && update.tracking_number
+            ? `Your order has shipped. Tracking: ${update.tracking_number}`
+            : `Your order status was updated to ${data.status}.`,
         _link: "/orders",
       });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");
         const titleByStatus: Record<string, string> = {
           paid: "Payment received ✅",
-          shipped: "📦 Your order has shipped",
+          packed: "📦 Your order is packed",
+          shipped: "🚚 Your order has shipped",
           delivered: "🎉 Your order was delivered",
           cancelled: "Order cancelled",
           refunded: "Refund processed",
+          refund_requested: "Refund requested",
         };
         const eventByStatus: Record<string, string | undefined> = {
           paid: "order_paid",
@@ -1074,7 +1116,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
           userIds: [order.user_id as string],
           category: "general",
           title: titleByStatus[data.status] ?? `Order ${data.status}`,
-          body: `Your order status was updated to ${data.status}.`,
+          body:
+            data.status === "shipped" && update.tracking_number
+              ? `Tracking number: ${update.tracking_number}`
+              : `Your order status was updated to ${data.status}.`,
           url: "/orders",
           source: "admin.updateOrderStatus",
           event: eventByStatus[data.status],
@@ -1085,6 +1130,43 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       }
     }
     return { ok: true };
+  });
+
+export const getMyOrderTimeline = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string }) =>
+    z.object({ order_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id, user_id, status, created_at, tracking_number")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (!order || order.user_id !== userId) throw new Error("Order not found");
+
+    const { data: rows } = await supabaseAdmin
+      .from("store_audit_log")
+      .select("action, before, after, created_at")
+      .eq("entity", "order")
+      .eq("entity_id", data.order_id)
+      .eq("action", "order_status_change")
+      .order("created_at", { ascending: true });
+
+    const events = [
+      { status: "created", at: order.created_at as string, tracking_number: null as string | null },
+      ...(rows ?? []).map((r: any) => ({
+        status: (r.after?.status as string) ?? "updated",
+        at: r.created_at as string,
+        tracking_number: (r.after?.tracking_number as string | null) ?? null,
+      })),
+    ];
+    return {
+      current: order.status as string,
+      tracking_number: (order as any).tracking_number as string | null,
+      events,
+    };
   });
 
 // ============ FEATURED ============
