@@ -144,8 +144,9 @@ export function __resetFcmRetryStateForTests() {
   if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
   fcmRetryTimer = null;
   cachedToken = null;
+  lastRegistrationError = null;
   registeringPromise = null;
-}
+  emitPushStateChange();
 
 /**
  * Manual-retry entry used by the toast action. Respects the same toast
