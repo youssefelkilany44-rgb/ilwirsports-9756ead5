@@ -204,7 +204,10 @@ function startBoot(): Promise<void> {
             path === "/admin/forgot-password" ||
             path === "/admin/reset-password";
           if (!isPublic) {
-            window.location.assign("/login");
+            // Admin routes bounce to /admin/login (never /login) so non-staff
+            // recovery flows still reach the correct sign-in surface.
+            const target = path.startsWith("/admin") ? "/admin/login" : "/login";
+            window.location.assign(target);
           }
         } catch {
           /* ignore */
