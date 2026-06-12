@@ -21,6 +21,30 @@ export const tanstackVersions: Record<string, string> = {
 };
 const versions = tanstackVersions;
 
+export type TanstackRuntimePreflight = {
+  ok: boolean;
+  expectedVersion: string;
+  versions: Record<string, string>;
+  mismatches: Array<{ name: string; version: string; expected: string }>;
+  message: string;
+};
+
+export function getTanstackRuntimePreflight(): TanstackRuntimePreflight {
+  const expectedVersion = reactStartPkg.version;
+  const mismatches = Object.entries(versions)
+    .filter(([, version]) => version !== expectedVersion)
+    .map(([name, version]) => ({ name, version, expected: expectedVersion }));
+  return {
+    ok: mismatches.length === 0,
+    expectedVersion,
+    versions,
+    mismatches,
+    message: mismatches.length === 0
+      ? `TanStack runtime packages are aligned at ${expectedVersion}.`
+      : `TanStack runtime package mismatch: expected every critical runtime package to match @tanstack/react-start ${expectedVersion}.`,
+  };
+}
+
 export function getTanstackMinorMismatch(): string[] | null {
   const minors = new Set(
     Object.values(versions).map(minor).filter((m): m is string => !!m),
@@ -52,6 +76,11 @@ export function checkTanstackVersionsOnce(): void {
           "Fix: bun add @tanstack/react-router@latest @tanstack/react-start@latest @tanstack/router-plugin@latest",
         versions,
       );
+    }
+    const preflight = getTanstackRuntimePreflight();
+    if (!preflight.ok) {
+      // eslint-disable-next-line no-console
+      console.error("[tanstack-version-check] runtime preflight failed", preflight);
     }
   } catch {
     /* never fatal */

@@ -57,6 +57,7 @@ import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
@@ -98,11 +99,13 @@ function ProfilePage() {
   const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
     queryFn: () => fn(),
     enabled: !!user,
     staleTime: 30_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
 
   const signOut = async () => {
@@ -138,6 +141,8 @@ function ProfilePage() {
     queryFn: () => statsFn({}),
     enabled: !!user,
     staleTime: 30_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -205,12 +210,16 @@ function ProfilePage() {
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const completionsQ = useQuery({
     queryKey: ["plan-completions", user?.id],
     queryFn: () => fetchPlanCompletions(),
     enabled: !!user,
     staleTime: 30_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const weeklyProgress = useMemo(() => {
     const plan = (planQ.data as any)?.plan;
@@ -223,6 +232,10 @@ function ProfilePage() {
     const done = items.length;
     return { done, total };
   }, [planQ.data, completionsQ.data]);
+
+  if (!isLoading && error && !data) {
+    return <ProfileServerFnError error={error} isFetching={isFetching} onRetry={() => void refetch()} />;
+  }
 
   return (
     <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
@@ -560,6 +573,29 @@ function ProfilePage() {
   );
 }
 
+function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; isFetching: boolean; onRetry: () => void }) {
+  const title = isServerHiccupError(error) ? "Server hiccup" : "Profile unavailable";
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+      <section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 text-center shadow-elegant">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
+          <RefreshCw className="h-5 w-5" />
+        </div>
+        <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
+        <p className="mt-2 text-sm text-mist">We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.</p>
+        <button
+          onClick={onRetry}
+          disabled={isFetching}
+          className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core px-4 py-3 font-display text-sm font-semibold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+        >
+          <RefreshCw className="h-4 w-4" />
+          {isFetching ? "Retrying" : "Retry"}
+        </button>
+      </section>
+    </div>
+  );
+}
+
 export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
@@ -574,12 +610,16 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
     queryFn: () => completionsFn(),
     enabled: !!user,
     staleTime: 30_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const doneSet = useMemo(() => {
     const s = new Set<string>();
@@ -1112,6 +1152,8 @@ function XpActivityFeed() {
       fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }),
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 15_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
 
   const items: FeedItem[] = useMemo(

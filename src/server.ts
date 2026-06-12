@@ -7,6 +7,7 @@ import { recordServerFnFailure } from "./lib/server-fn-debug";
 import {
   tanstackVersions,
   getTanstackMinorMismatch,
+  getTanstackRuntimePreflight,
 } from "./lib/tanstack-version-check";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
@@ -39,6 +40,13 @@ function brandedErrorResponse(): Response {
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
+function tanstackPreflightErrorResponse(preflight = getTanstackRuntimePreflight()): Response {
+  return new Response(JSON.stringify({ error: "TANSTACK_RUNTIME_VERSION_MISMATCH", ...preflight }), {
+    status: 500,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
@@ -155,6 +163,11 @@ async function normalizeCatastrophicSsrResponse(
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const preflight = getTanstackRuntimePreflight();
+    if (!preflight.ok) {
+      console.error("[startup-preflight] TanStack runtime version mismatch", preflight);
+      return tanstackPreflightErrorResponse(preflight);
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
