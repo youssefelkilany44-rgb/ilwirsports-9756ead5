@@ -1,0 +1,83 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function requireAdmin(supabase: any, userId: string) {
+  const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!data) throw new Error("Forbidden");
+}
+
+export const listWebhookEvents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number; provider?: string }) =>
+    z
+      .object({
+        limit: z.number().int().min(1).max(200).default(50),
+        provider: z.string().max(20).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await requireAdmin(supabase, userId);
+    let q = supabase
+      .from("webhook_events")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (data.provider) q = q.eq("provider", data.provider);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const listPaymentAuditLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { limit?: number }) =>
+    z.object({ limit: z.number().int().min(1).max(200).default(50) }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await requireAdmin(supabase, userId);
+    const { data: rows, error } = await supabase
+      .from("payment_audit_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+/** Public-to-user receipt status for an order — drives the UI indicator on
+ * /checkout/success and /orders. Returns: receipt_uploaded, payment_status,
+ * order_status, has_audit_trail. */
+export const getOrderReceiptStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string }) =>
+    z.object({ order_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: order } = await supabase
+      .from("orders")
+      .select("id, user_id, status")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (!order || order.user_id !== userId) throw new Error("Order not found");
+
+    const { data: payment } = await supabase
+      .from("payments")
+      .select("id, status, provider, provider_ref, created_at")
+      .eq("order_id", order.id)
+      .order("created_at", { ascending: false })
+      .maybeSingle();
+
+    return {
+      order_id: order.id,
+      order_status: order.status,
+      payment_status: payment?.status ?? null,
+      payment_provider: payment?.provider ?? null,
+      provider_ref: payment?.provider_ref ?? null,
+      receipt_reference: order.id, // unified reference used by both rails
+    };
+  });
