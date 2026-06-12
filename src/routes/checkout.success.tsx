@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { z } from "zod";
 import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
+import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
