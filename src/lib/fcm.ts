@@ -446,6 +446,8 @@ export async function unregisterDevice(): Promise<void> {
   try {
     const token = cachedToken;
     cachedToken = null;
+    lastRegistrationError = null;
+    emitPushStateChange();
     if (token) {
       try {
         const [{ initializeApp, getApps }, { getMessaging, deleteToken }] = await Promise.all([
