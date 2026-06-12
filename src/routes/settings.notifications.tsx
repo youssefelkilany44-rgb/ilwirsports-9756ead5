@@ -27,10 +27,11 @@ import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
-import { requestPushPermission, getDeviceToken, getCurrentPermission, isPushSupported, unregisterDevice } from "@/lib/fcm";
+import { requestPushPermission, getDeviceToken, unregisterDevice } from "@/lib/fcm";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
+import { usePushState } from "@/hooks/use-push-state";
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -712,25 +713,24 @@ function SaveBadge({ state }: { state: SaveState }) {
 }
 
 function TestPushRow() {
-  const [mounted, setMounted] = useState(false);
-  const [status, setStatus] = useState<NotificationPermission | "unsupported">("default");
+  const push = usePushState();
   const [sending, setSending] = useState(false);
   const [registering, setRegistering] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-    setStatus(isPushSupported() ? getCurrentPermission() : "unsupported");
-  }, []);
-
   async function enableAndRegister() {
-    if (status === "unsupported") {
+    if (!push.supported) {
       toast.error("This browser doesn't support notifications");
+      return;
+    }
+    if (!push.retryable) {
+      toast.error("Push setup needs configuration", {
+        description: push.errorMessage ?? "Retry will work after notification setup is corrected.",
+      });
       return;
     }
     setRegistering(true);
     try {
       const perm = await requestPushPermission();
-      setStatus(perm);
       if (perm === "granted") {
         // Re-runs the FCM register flow → getDeviceToken → persistToken (upsert fcm_tokens).
         const tok = await getDeviceToken();
@@ -751,6 +751,12 @@ function TestPushRow() {
   }
 
   async function reRegister() {
+    if (!push.retryable) {
+      toast.error("Push setup needs configuration", {
+        description: push.errorMessage ?? "Retry will work after notification setup is corrected.",
+      });
+      return;
+    }
     setRegistering(true);
     try {
       // Force a fresh token even if cached, then persist.
@@ -766,7 +772,7 @@ function TestPushRow() {
   }
 
   async function sendTest() {
-    if (status !== "granted") {
+    if (!push.enabled) {
       await enableAndRegister();
       return;
     }
@@ -786,23 +792,30 @@ function TestPushRow() {
     }
   }
 
+  const status = push.permission;
   const statusLabel =
-    status === "unsupported"
+    !push.supported
       ? "Unavailable on this device"
       : status === "denied"
         ? "Blocked — enable in browser settings"
-        : status === "granted"
+        : push.enabled
           ? "Permission granted · device registered"
+          : push.setupIncomplete
+            ? push.retryable
+              ? "Permission granted · device registration incomplete"
+              : "Permission granted · notification setup needs configuration"
           : "Permission not requested yet";
 
   const statusColor =
-    status === "granted"
+    push.enabled
       ? "text-emerald-glow"
-      : status === "denied" || status === "unsupported"
+      : status === "denied" || !push.supported
         ? "text-rose-300"
+        : push.setupIncomplete
+          ? "text-amber-300"
         : "text-mist";
 
-  if (!mounted) return null;
+  if (!push.mounted) return null;
 
   return (
     <div className="px-5 py-4 space-y-3">
@@ -820,18 +833,18 @@ function TestPushRow() {
           whileTap={{ scale: 0.97 }}
           type="button"
           onClick={sendTest}
-          disabled={sending || registering || status === "unsupported" || status === "denied"}
+          disabled={sending || registering || !push.supported || status === "denied" || (push.setupIncomplete && !push.retryable)}
           className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-emerald-glow/40 bg-emerald-glow/15 px-4 py-2.5 text-sm font-semibold text-pearl shadow-[0_0_22px_-8px_var(--emerald-glow)] transition disabled:opacity-50"
         >
           {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-          {status === "granted" ? "Send test notification" : "Allow & register device"}
+          {push.enabled ? "Send test notification" : "Allow & register device"}
         </motion.button>
         {status === "granted" && (
           <motion.button
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={reRegister}
-            disabled={registering}
+            disabled={registering || !push.retryable}
             className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2.5 text-sm font-semibold text-mist hover:text-pearl disabled:opacity-50"
           >
             {registering && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

@@ -15,77 +15,24 @@
  *                       (max 3 attempts/session; reuses fcm.ts retry budget)
  *   - default         → "Enable" CTA
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { Bell, BellOff, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  getCachedFcmToken,
-  getCurrentPermission,
-  getFcmRegistrationAttempts,
-  getLastFcmRegistrationError,
   isPushSupported,
   requestPushPermission,
-  subscribePushState,
   unregisterDevice,
   getDeviceToken,
 } from "@/lib/fcm";
+import { usePushState } from "@/hooks/use-push-state";
 
 const RETRY_MAX = 3;
 
-type PushSnapshot = {
-  permission: NotificationPermission | "unsupported";
-  hasToken: boolean;
-  errorMessage: string | null;
-  attempts: number;
-};
-
-function readSnapshot(): PushSnapshot {
-  return {
-    permission: getCurrentPermission(),
-    hasToken: !!getCachedFcmToken(),
-    errorMessage: getLastFcmRegistrationError(),
-    attempts: getFcmRegistrationAttempts(),
-  };
-}
-
-function subscribe(onChange: () => void): () => void {
-  const unsub = subscribePushState(onChange);
-  // Permission can change in browser settings without firing our events;
-  // listen for visibility so we re-derive on tab focus.
-  const visHandler = () => onChange();
-  if (typeof window !== "undefined") {
-    window.addEventListener("visibilitychange", visHandler);
-    window.addEventListener("focus", visHandler);
-  }
-  return () => {
-    unsub();
-    if (typeof window !== "undefined") {
-      window.removeEventListener("visibilitychange", visHandler);
-      window.removeEventListener("focus", visHandler);
-    }
-  };
-}
-
-// Stable empty snapshot for SSR — useSyncExternalStore requires referential
-// stability across SSR calls.
-const SSR_SNAPSHOT: PushSnapshot = {
-  permission: "default",
-  hasToken: false,
-  errorMessage: null,
-  attempts: 0,
-};
-
 export function PushSubscribeCard() {
-  const [mounted, setMounted] = useState(false);
-  const snapshot = useSyncExternalStore(
-    subscribe,
-    readSnapshot,
-    () => SSR_SNAPSHOT,
-  );
+  const snapshot = usePushState();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
+  if (!snapshot.mounted) return null;
 
   if (!isPushSupported() || snapshot.permission === "unsupported") {
     return (
@@ -101,7 +48,11 @@ export function PushSubscribeCard() {
     setBusy(true);
     try {
       const r = await requestPushPermission();
-      if (r === "granted") toast.success("Push enabled on this device");
+      if (r === "granted") {
+        const token = await getDeviceToken();
+        if (token) toast.success("Push enabled on this device");
+        else toast.error("Push setup is incomplete", { description: "This device could not be registered yet." });
+      }
       else if (r === "denied")
         toast.warning("Permission denied. Enable in your browser settings to receive alerts.");
     } finally {
@@ -120,6 +71,12 @@ export function PushSubscribeCard() {
   }
 
   async function retry() {
+    if (!snapshot.retryable) {
+      toast.error("Push setup needs configuration", {
+        description: snapshot.errorMessage ?? "Retry will work after the notification config is corrected.",
+      });
+      return;
+    }
     if (snapshot.attempts >= RETRY_MAX) {
       toast.error("Setup keeps failing", {
         description: "Check Settings > Notifications for this site, then try again.",
@@ -149,7 +106,9 @@ export function PushSubscribeCard() {
             <p className="mt-0.5 text-[11px] text-mist">
               We have permission but couldn't register this device
               {snapshot.errorMessage ? ` (${snapshot.errorMessage.slice(0, 80)})` : ""}.
-              {attemptsLeft > 0
+              {!snapshot.retryable
+                ? " This needs a notification configuration update before retry will work."
+                : attemptsLeft > 0
                 ? ` Tap to retry — ${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} left.`
                 : " Retry limit reached for this session — reload the page to try again."}
             </p>
@@ -157,7 +116,7 @@ export function PushSubscribeCard() {
           <button
             type="button"
             onClick={retry}
-            disabled={busy || attemptsLeft === 0}
+            disabled={busy || attemptsLeft === 0 || !snapshot.retryable}
             className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-pearl disabled:opacity-50"
           >
             {busy && <Loader2 className="h-3 w-3 animate-spin" />}

@@ -20,6 +20,8 @@ export type FcmPlatform =
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
 let lastRegistrationError: string | null = null;
+let lastRegistrationFailureKind: "config" | "registration" | null = null;
+let lastRegistrationRetryable = true;
 let registeringPromise: Promise<string | null> | null = null;
 type PushStateListener = () => void;
 const pushStateListeners = new Set<PushStateListener>();
@@ -40,6 +42,12 @@ export function getCachedFcmToken(): string | null {
 }
 export function getLastFcmRegistrationError(): string | null {
   return lastRegistrationError;
+}
+export function getLastFcmRegistrationFailureKind(): "config" | "registration" | null {
+  return lastRegistrationFailureKind;
+}
+export function isLastFcmRegistrationRetryable(): boolean {
+  return lastRegistrationRetryable;
 }
 export function getFcmRegistrationAttempts(): number {
   return fcmRegistrationAttempts;
@@ -145,6 +153,8 @@ export function __resetFcmRetryStateForTests() {
   fcmRetryTimer = null;
   cachedToken = null;
   lastRegistrationError = null;
+    lastRegistrationFailureKind = null;
+    lastRegistrationRetryable = true;
   registeringPromise = null;
   emitPushStateChange();
 }
@@ -159,6 +169,7 @@ export function __resetFcmRetryStateForTests() {
  * cannot hammer FCM.
  */
 function requestFcmRetry() {
+  if (!lastRegistrationRetryable) return;
   cachedToken = null;
   registeringPromise = null;
   const now = Date.now();
@@ -210,11 +221,43 @@ function sanitizeFcmError(err: unknown) {
   return { name: e?.name ?? "Error", code: e?.code ?? null, message, stack, details };
 }
 
+function classifyFcmFailure(error: ReturnType<typeof sanitizeFcmError>): {
+  kind: "config" | "registration";
+  retryable: boolean;
+  displayMessage: string;
+} {
+  const haystack = [error.code, error.message, ...Object.values(error.details)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (
+    haystack.includes("api key not valid") ||
+    haystack.includes("invalid api key") ||
+    haystack.includes("invalid vapid") ||
+    haystack.includes("sender id") ||
+    haystack.includes("project id")
+  ) {
+    return {
+      kind: "config",
+      retryable: false,
+      displayMessage: "Push provider config is invalid. Update the notification API key, then reload.",
+    };
+  }
+
+  return { kind: "registration", retryable: true, displayMessage: error.message };
+}
+
 function handleFcmRegistrationFailure(err: unknown) {
   fcmRegistrationAttempts += 1;
   const sanitized = sanitizeFcmError(err);
+  const classification = classifyFcmFailure(sanitized);
+  lastRegistrationFailureKind = classification.kind;
+  lastRegistrationRetryable = classification.retryable;
+  lastRegistrationError = classification.displayMessage;
   const attempt = fcmRegistrationAttempts;
   const platform = typeof navigator !== "undefined" ? detectFcmPlatform() : "web";
+  emitPushStateChange();
 
   void import("@/lib/error-reporter")
     .then(({ reportClientError }) =>
@@ -240,7 +283,7 @@ function handleFcmRegistrationFailure(err: unknown) {
   // Schedule the next retry with exponential backoff — only when we haven't
   // exhausted our budget. We never auto-retry past the cap; users can still
   // tap the toast Retry action.
-  if (attempt < FCM_RETRY_MAX) {
+  if (classification.retryable && attempt < FCM_RETRY_MAX) {
     const delay = Math.min(FCM_BACKOFF_BASE_MS * 2 ** (attempt - 1), FCM_BACKOFF_CAP_MS);
     if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
     fcmRetryTimer = setTimeout(() => {
@@ -261,6 +304,13 @@ function handleFcmRegistrationFailure(err: unknown) {
 
   void import("sonner")
     .then(({ toast }) => {
+      if (!classification.retryable) {
+        toast.error("Push notification setup failed", {
+          id: "fcm-config-failed",
+          description: classification.displayMessage,
+        });
+        return;
+      }
       if (attempt >= FCM_RETRY_MAX) {
         toast.error("Push notification setup failed", {
           id: "fcm-failed-final",
@@ -289,7 +339,14 @@ function handleFcmRegistrationFailure(err: unknown) {
  * user has not granted permission, or Firebase config is incomplete.
  */
 export async function getDeviceToken(): Promise<string | null> {
-  if (!isPushSupported() || isLovablePreview()) return null;
+  if (!isPushSupported()) return null;
+  if (isLovablePreview()) {
+    lastRegistrationFailureKind = "config";
+    lastRegistrationRetryable = false;
+    lastRegistrationError = "Push registration is disabled in preview. Use the installed app or custom domain.";
+    emitPushStateChange();
+    return null;
+  }
   if (Notification.permission !== "granted") return null;
   if (cachedToken) return cachedToken;
   if (registeringPromise) return registeringPromise;
@@ -297,7 +354,13 @@ export async function getDeviceToken(): Promise<string | null> {
   registeringPromise = (async () => {
     try {
       const cfg = await loadConfig();
-      if (!cfg) return null;
+      if (!cfg) {
+        lastRegistrationFailureKind = "config";
+        lastRegistrationRetryable = false;
+        lastRegistrationError = "Push provider config is incomplete.";
+        emitPushStateChange();
+        return null;
+      }
       const vapidKey =
         cfg.vapidKey ||
         "BCkCgOChVJcgJnJ3N41cRJZnUxpCphLW2_H887EeNLX3K2UclgZqQPuQ6qvEtrvl88rk1TQ9Jwzsjr5LDZDk_bo";
@@ -401,7 +464,11 @@ async function persistToken(token: string): Promise<void> {
     if (error) throw error;
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);
-    console.warn("[fcm] persist failed", err);
+    cachedToken = null;
+    lastRegistrationFailureKind = "registration";
+    lastRegistrationRetryable = true;
+    lastRegistrationError = message;
+    emitPushStateChange();
     // Surface the failure once per session so push silently breaking is
     // visible to the user instead of being swallowed.
     if (!persistFailureToasted) {
@@ -424,6 +491,7 @@ async function persistToken(token: string): Promise<void> {
     } catch {
       /* last-resort: do not escalate */
     }
+    throw err;
   }
 }
 
@@ -439,6 +507,7 @@ export async function requestPushPermission(): Promise<NotificationPermission> {
   }
   if (Notification.permission === "denied") return "denied";
   const result = await Notification.requestPermission();
+  emitPushStateChange();
   if (result === "granted") void getDeviceToken();
   return result;
 }
