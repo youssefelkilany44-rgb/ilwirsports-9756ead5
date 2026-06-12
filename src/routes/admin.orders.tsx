@@ -67,6 +67,11 @@ function OrdersPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
 
+  const orderMut = useMutation({
+    mutationFn: (v: { id: string; status: string; tracking_number?: string }) => updOrder({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+  });
+
   const shipMut = useMutation({
     mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
       assignShip({ data: v }),
