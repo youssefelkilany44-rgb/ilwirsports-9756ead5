@@ -220,11 +220,43 @@ function sanitizeFcmError(err: unknown) {
   return { name: e?.name ?? "Error", code: e?.code ?? null, message, stack, details };
 }
 
+function classifyFcmFailure(error: ReturnType<typeof sanitizeFcmError>): {
+  kind: "config" | "registration";
+  retryable: boolean;
+  displayMessage: string;
+} {
+  const haystack = [error.code, error.message, ...Object.values(error.details)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (
+    haystack.includes("api key not valid") ||
+    haystack.includes("invalid api key") ||
+    haystack.includes("invalid vapid") ||
+    haystack.includes("sender id") ||
+    haystack.includes("project id")
+  ) {
+    return {
+      kind: "config",
+      retryable: false,
+      displayMessage: "Push provider config is invalid. Update the notification API key, then reload.",
+    };
+  }
+
+  return { kind: "registration", retryable: true, displayMessage: error.message };
+}
+
 function handleFcmRegistrationFailure(err: unknown) {
   fcmRegistrationAttempts += 1;
   const sanitized = sanitizeFcmError(err);
+  const classification = classifyFcmFailure(sanitized);
+  lastRegistrationFailureKind = classification.kind;
+  lastRegistrationRetryable = classification.retryable;
+  lastRegistrationError = classification.displayMessage;
   const attempt = fcmRegistrationAttempts;
   const platform = typeof navigator !== "undefined" ? detectFcmPlatform() : "web";
+  emitPushStateChange();
 
   void import("@/lib/error-reporter")
     .then(({ reportClientError }) =>
@@ -250,7 +282,7 @@ function handleFcmRegistrationFailure(err: unknown) {
   // Schedule the next retry with exponential backoff — only when we haven't
   // exhausted our budget. We never auto-retry past the cap; users can still
   // tap the toast Retry action.
-  if (attempt < FCM_RETRY_MAX) {
+  if (classification.retryable && attempt < FCM_RETRY_MAX) {
     const delay = Math.min(FCM_BACKOFF_BASE_MS * 2 ** (attempt - 1), FCM_BACKOFF_CAP_MS);
     if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
     fcmRetryTimer = setTimeout(() => {
@@ -271,6 +303,13 @@ function handleFcmRegistrationFailure(err: unknown) {
 
   void import("sonner")
     .then(({ toast }) => {
+      if (!classification.retryable) {
+        toast.error("Push notification setup failed", {
+          id: "fcm-config-failed",
+          description: classification.displayMessage,
+        });
+        return;
+      }
       if (attempt >= FCM_RETRY_MAX) {
         toast.error("Push notification setup failed", {
           id: "fcm-failed-final",
