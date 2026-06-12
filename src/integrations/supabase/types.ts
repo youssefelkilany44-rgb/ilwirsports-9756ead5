@@ -6114,6 +6114,45 @@ export type Database = {
           },
         ]
       }
+      webhook_events: {
+        Row: {
+          created_at: string
+          error: string | null
+          event_type: string | null
+          http_status: number | null
+          id: string
+          order_id: string | null
+          payload: Json | null
+          payment_id: string | null
+          provider: string
+          signature_valid: boolean | null
+        }
+        Insert: {
+          created_at?: string
+          error?: string | null
+          event_type?: string | null
+          http_status?: number | null
+          id?: string
+          order_id?: string | null
+          payload?: Json | null
+          payment_id?: string | null
+          provider: string
+          signature_valid?: boolean | null
+        }
+        Update: {
+          created_at?: string
+          error?: string | null
+          event_type?: string | null
+          http_status?: number | null
+          id?: string
+          order_id?: string | null
+          payload?: Json | null
+          payment_id?: string | null
+          provider?: string
+          signature_valid?: boolean | null
+        }
+        Relationships: []
+      }
       weekly_milestone_unlocks: {
         Row: {
           id: string

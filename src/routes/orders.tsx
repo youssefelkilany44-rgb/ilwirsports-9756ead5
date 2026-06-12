@@ -8,6 +8,7 @@ import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
+import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -119,6 +120,11 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                   {o.status.replace("_", " ")}
                 </p>
               </div>
+              {o.status === "pending_review" || o.status === "pending" ? (
+                <div className="mt-3">
+                  <ReceiptStatusIndicator orderId={o.id} />
+                </div>
+              ) : null}
               <ul className="mt-2 space-y-1 text-sm text-pearl">
                 {(o.order_items ?? []).map((it: any) => (
                   <li key={it.id} className="flex justify-between">

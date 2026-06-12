@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
-// HitPay HMAC: SHA256 over key=value& sorted alphabetically (excluding hmac field), key = salt
+// HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
 function verifyHmac(payload: Record<string, string>, salt: string): boolean {
   const sig = payload.hmac;
   if (!sig) return false;
@@ -21,12 +21,62 @@ function verifyHmac(payload: Record<string, string>, salt: string): boolean {
   }
 }
 
+async function logEvent(row: {
+  event_type?: string | null;
+  order_id?: string | null;
+  payment_id?: string | null;
+  signature_valid?: boolean | null;
+  http_status: number;
+  payload: any;
+  error?: string | null;
+}) {
+  try {
+    await supabaseAdmin.from("webhook_events").insert({
+      provider: "hitpay",
+      event_type: row.event_type ?? null,
+      order_id: row.order_id ?? null,
+      payment_id: row.payment_id ?? null,
+      signature_valid: row.signature_valid ?? null,
+      http_status: row.http_status,
+      payload: row.payload ?? null,
+      error: row.error ?? null,
+    });
+  } catch (e) {
+    console.warn("[hitpay] webhook_events insert failed", (e as Error).message);
+  }
+}
+
+async function logAudit(row: {
+  payment_id?: string | null;
+  actor_id?: string | null;
+  action: string;
+  previous_status?: string | null;
+  new_status?: string | null;
+  reason?: string | null;
+}) {
+  try {
+    await supabaseAdmin.from("payment_audit_logs").insert({
+      payment_id: row.payment_id ?? null,
+      actor_id: row.actor_id ?? null,
+      action: row.action,
+      previous_status: row.previous_status ?? null,
+      new_status: row.new_status ?? null,
+      reason: row.reason ?? null,
+    } as any);
+  } catch (e) {
+    console.warn("[hitpay] payment_audit_logs insert failed", (e as Error).message);
+  }
+}
+
 export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         const salt = process.env.HITPAY_SALT;
-        if (!salt) return new Response("Not configured", { status: 500 });
+        if (!salt) {
+          await logEvent({ http_status: 500, payload: null, error: "HITPAY_SALT missing" });
+          return new Response("Not configured", { status: 500 });
+        }
 
         const ct = request.headers.get("content-type") || "";
         let payload: Record<string, string> = {};
@@ -39,27 +89,64 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           });
         }
 
-        if (!verifyHmac(payload, salt)) {
+        const valid = verifyHmac(payload, salt);
+        const orderId = payload.reference_number || null;
+        const eventType = (payload.status || "").toLowerCase() || null;
+        const providerRef = payload.payment_request_id || payload.id || null;
+
+        if (!valid) {
+          await logEvent({
+            event_type: eventType,
+            order_id: orderId,
+            signature_valid: false,
+            http_status: 401,
+            payload,
+            error: "Invalid HMAC",
+          });
           return new Response("Invalid signature", { status: 401 });
         }
 
-        const orderId = payload.reference_number;
-        const status = (payload.status || "").toLowerCase();
-        const providerRef = payload.payment_request_id || payload.id;
-        if (!orderId) return new Response("ok");
+        if (!orderId) {
+          await logEvent({
+            event_type: eventType,
+            signature_valid: true,
+            http_status: 200,
+            payload,
+            error: "Missing reference_number",
+          });
+          return new Response("ok");
+        }
 
         const newPaymentStatus =
-          status === "completed" || status === "succeeded"
+          eventType === "completed" || eventType === "succeeded"
             ? "succeeded"
-            : status === "failed"
+            : eventType === "failed"
               ? "failed"
               : "pending";
+
+        // Read prior status for audit
+        const { data: priorPayment } = await supabaseAdmin
+          .from("payments")
+          .select("id, status")
+          .eq("order_id", orderId)
+          .eq("provider", "hitpay")
+          .maybeSingle();
 
         await supabaseAdmin
           .from("payments")
           .update({ status: newPaymentStatus })
           .eq("order_id", orderId)
           .eq("provider", "hitpay");
+
+        if (priorPayment && priorPayment.status !== newPaymentStatus) {
+          await logAudit({
+            payment_id: priorPayment.id,
+            action: "webhook_status_change",
+            previous_status: priorPayment.status,
+            new_status: newPaymentStatus,
+            reason: `hitpay webhook ref=${providerRef ?? ""}`,
+          });
+        }
 
         if (newPaymentStatus === "succeeded") {
           const { data: order } = await supabaseAdmin
@@ -92,8 +179,15 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .eq("id", orderId);
         }
 
-        // log idempotency hint
-        void providerRef;
+        await logEvent({
+          event_type: eventType,
+          order_id: orderId,
+          payment_id: priorPayment?.id ?? null,
+          signature_valid: true,
+          http_status: 200,
+          payload,
+        });
+
         return new Response("ok");
       },
     },

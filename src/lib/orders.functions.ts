@@ -162,7 +162,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
 
-    const { error: payErr } = await supabase.from("payments").insert({
+    const { data: paymentRow, error: payErr } = await supabase.from("payments").insert({
       user_id: userId,
       order_id: order.id,
       provider: "duitnow",
@@ -170,7 +170,7 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       currency: order.currency,
       status: "pending_review",
       provider_ref: data.receipt_path,
-    });
+    }).select("id").single();
     if (payErr) throw new Error(payErr.message);
 
     const { error: oErr } = await supabase
@@ -178,6 +178,16 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       .update({ status: "pending_review" })
       .eq("id", order.id);
     if (oErr) throw new Error(oErr.message);
+
+    // Audit trail: receipt submission
+    await supabaseAdmin.from("payment_audit_logs").insert({
+      payment_id: paymentRow?.id ?? null,
+      actor_id: userId,
+      action: "receipt_submitted",
+      previous_status: "pending",
+      new_status: "pending_review",
+      reason: `duitnow receipt ${data.receipt_path}`,
+    } as any);
 
     // Notify the customer in-app
     await supabaseAdmin.rpc("create_notification", {

@@ -110,6 +110,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
+import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as AdminVenueSignalsRouteImport } from './routes/admin.venue-signals'
 import { Route as AdminVenueCoverageReportsRouteImport } from './routes/admin.venue-coverage-reports'
@@ -126,6 +127,7 @@ import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
 import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
+import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
@@ -779,6 +781,11 @@ const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
   path: '/xp-audit',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWebhookLogsRoute = AdminWebhookLogsRouteImport.update({
+  id: '/webhook-logs',
+  path: '/webhook-logs',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVenuesRoute = AdminVenuesRouteImport.update({
   id: '/venues',
   path: '/venues',
@@ -858,6 +865,11 @@ const AdminSeoDispatchRoute = AdminSeoDispatchRouteImport.update({
 const AdminSeoAuditRoute = AdminSeoAuditRouteImport.update({
   id: '/seo-audit',
   path: '/seo-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSandboxChecklistRoute = AdminSandboxChecklistRouteImport.update({
+  id: '/sandbox-checklist',
+  path: '/sandbox-checklist',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminRolesRoute = AdminRolesRouteImport.update({
@@ -1708,6 +1720,7 @@ export interface FileRoutesByFullPath {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -1724,6 +1737,7 @@ export interface FileRoutesByFullPath {
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
+  '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -1963,6 +1977,7 @@ export interface FileRoutesByTo {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -1979,6 +1994,7 @@ export interface FileRoutesByTo {
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
+  '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -2221,6 +2237,7 @@ export interface FileRoutesById {
   '/admin/reports': typeof AdminReportsRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
+  '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -2237,6 +2254,7 @@ export interface FileRoutesById {
   '/admin/venue-coverage-reports': typeof AdminVenueCoverageReportsRoute
   '/admin/venue-signals': typeof AdminVenueSignalsRoute
   '/admin/venues': typeof AdminVenuesRoute
+  '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -2481,6 +2499,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reset-password'
     | '/admin/roles'
+    | '/admin/sandbox-checklist'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -2497,6 +2516,7 @@ export interface FileRouteTypes {
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
+    | '/admin/webhook-logs'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -2736,6 +2756,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reset-password'
     | '/admin/roles'
+    | '/admin/sandbox-checklist'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -2752,6 +2773,7 @@ export interface FileRouteTypes {
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
+    | '/admin/webhook-logs'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -2993,6 +3015,7 @@ export interface FileRouteTypes {
     | '/admin/reports'
     | '/admin/reset-password'
     | '/admin/roles'
+    | '/admin/sandbox-checklist'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -3009,6 +3032,7 @@ export interface FileRouteTypes {
     | '/admin/venue-coverage-reports'
     | '/admin/venue-signals'
     | '/admin/venues'
+    | '/admin/webhook-logs'
     | '/admin/xp-audit'
     | '/auth/callback'
     | '/authors/$slug'
@@ -3985,6 +4009,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminXpAuditRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/webhook-logs': {
+      id: '/admin/webhook-logs'
+      path: '/webhook-logs'
+      fullPath: '/admin/webhook-logs'
+      preLoaderRoute: typeof AdminWebhookLogsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/venues': {
       id: '/admin/venues'
       path: '/venues'
@@ -4095,6 +4126,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-audit'
       fullPath: '/admin/seo-audit'
       preLoaderRoute: typeof AdminSeoAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sandbox-checklist': {
+      id: '/admin/sandbox-checklist'
+      path: '/sandbox-checklist'
+      fullPath: '/admin/sandbox-checklist'
+      preLoaderRoute: typeof AdminSandboxChecklistRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/roles': {
@@ -5274,6 +5312,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminRolesRoute: typeof AdminRolesRoute
+  AdminSandboxChecklistRoute: typeof AdminSandboxChecklistRoute
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
   AdminSeoDispatchRoute: typeof AdminSeoDispatchRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
@@ -5290,6 +5329,7 @@ interface AdminRouteChildren {
   AdminVenueCoverageReportsRoute: typeof AdminVenueCoverageReportsRoute
   AdminVenueSignalsRoute: typeof AdminVenueSignalsRoute
   AdminVenuesRoute: typeof AdminVenuesRoute
+  AdminWebhookLogsRoute: typeof AdminWebhookLogsRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
@@ -5338,6 +5378,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminRolesRoute: AdminRolesRoute,
+  AdminSandboxChecklistRoute: AdminSandboxChecklistRoute,
   AdminSeoAuditRoute: AdminSeoAuditRoute,
   AdminSeoDispatchRoute: AdminSeoDispatchRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
@@ -5354,6 +5395,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminVenueCoverageReportsRoute: AdminVenueCoverageReportsRoute,
   AdminVenueSignalsRoute: AdminVenueSignalsRoute,
   AdminVenuesRoute: AdminVenuesRoute,
+  AdminWebhookLogsRoute: AdminWebhookLogsRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
