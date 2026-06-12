@@ -182,12 +182,23 @@ function CartPage() {
             );
           })}
 
+          {bestReward && (
+            <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-pearl">
+              <Gift className="mt-0.5 h-4 w-4 text-gold" />
+              <p className="text-[12px] leading-snug">
+                Level {level}: your <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
+                <span className="font-mono font-bold">{bestReward.code}</span> is active — apply it at checkout.
+              </p>
+            </div>
+          )}
+
           <div className="mt-5 rounded-2xl border border-border bg-card p-4 space-y-2">
             <Row label="Subtotal" value={fmt(data?.subtotal ?? 0)} />
             <Row label="Shipping" value={data?.shipping ? fmt(data.shipping) : "Free"} />
             <div className="my-2 h-px bg-border" />
             <Row label="Total" value={fmt(data?.total ?? 0)} bold />
           </div>
+
 
           <Button
             className="mt-5 w-full"
