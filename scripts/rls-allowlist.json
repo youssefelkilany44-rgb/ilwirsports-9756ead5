@@ -2,5 +2,10 @@
   {
     "table": "app_secrets",
     "reason": "intentional deny-all — secrets table must never be client-readable"
+  },
+  {
+    "table": "user_suspensions",
+    "policy": "rls_restore_us_select_own",
+    "reason": "intentional — a user may SELECT their OWN suspension row so the app can render 'your account is suspended until {date}' instead of a generic mystery failure. Do NOT 'tighten' this to admin-only; tighten what leaks other people's data, not self-transparency."
   }
 ]
