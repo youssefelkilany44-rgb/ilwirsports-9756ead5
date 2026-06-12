@@ -19,7 +19,31 @@ export type FcmPlatform =
 
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
+let lastRegistrationError: string | null = null;
 let registeringPromise: Promise<string | null> | null = null;
+type PushStateListener = () => void;
+const pushStateListeners = new Set<PushStateListener>();
+function emitPushStateChange() {
+  for (const fn of pushStateListeners) {
+    try { fn(); } catch { /* ignore */ }
+  }
+  if (typeof window !== "undefined") {
+    try { window.dispatchEvent(new Event("ilwir:fcm-state")); } catch { /* ignore */ }
+  }
+}
+export function subscribePushState(fn: PushStateListener): () => void {
+  pushStateListeners.add(fn);
+  return () => pushStateListeners.delete(fn);
+}
+export function getCachedFcmToken(): string | null {
+  return cachedToken;
+}
+export function getLastFcmRegistrationError(): string | null {
+  return lastRegistrationError;
+}
+export function getFcmRegistrationAttempts(): number {
+  return fcmRegistrationAttempts;
+}
 
 export function isPushSupported(): boolean {
   if (typeof window === "undefined") return false;
