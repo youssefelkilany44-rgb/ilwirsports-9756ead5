@@ -24,11 +24,28 @@ function fmt(cents: number, c = "MYR") {
 
 function CartPage() {
   const fetchCart = useServerFn(getCart);
+  const fetchRewards = useServerFn(getRewards);
   const updateItem = useServerFn(updateCartItem);
   const qc = useQueryClient();
   const nav = useNavigate();
+  const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
   const goCheckout = useOnceAction(() => nav({ to: "/checkout" }), 900);
+
+  const rewards = useQuery({
+    queryKey: ["rewards", user?.id],
+    queryFn: () => fetchRewards({}),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const bestReward = (() => {
+    const list = (rewards.data?.rewards ?? []) as any[];
+    const active = list.filter((r) => r.unlocked && !r.expired);
+    if (!active.length) return null;
+    return active.reduce((a, b) => (b.percent > a.percent ? b : a));
+  })();
+  const level = rewards.data?.level ?? 0;
+
 
   const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
