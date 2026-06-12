@@ -20,6 +20,8 @@ export type FcmPlatform =
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
 let lastRegistrationError: string | null = null;
+let lastRegistrationFailureKind: "config" | "registration" | null = null;
+let lastRegistrationRetryable = true;
 let registeringPromise: Promise<string | null> | null = null;
 type PushStateListener = () => void;
 const pushStateListeners = new Set<PushStateListener>();
@@ -40,6 +42,12 @@ export function getCachedFcmToken(): string | null {
 }
 export function getLastFcmRegistrationError(): string | null {
   return lastRegistrationError;
+}
+export function getLastFcmRegistrationFailureKind(): "config" | "registration" | null {
+  return lastRegistrationFailureKind;
+}
+export function isLastFcmRegistrationRetryable(): boolean {
+  return lastRegistrationRetryable;
 }
 export function getFcmRegistrationAttempts(): number {
   return fcmRegistrationAttempts;
@@ -145,6 +153,8 @@ export function __resetFcmRetryStateForTests() {
   fcmRetryTimer = null;
   cachedToken = null;
   lastRegistrationError = null;
+    lastRegistrationFailureKind = null;
+    lastRegistrationRetryable = true;
   registeringPromise = null;
   emitPushStateChange();
 }
