@@ -63,11 +63,6 @@ function OrdersPage() {
   });
 
   const orderMut = useMutation({
-    mutationFn: (v: { id: string; status: string }) => updOrder({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
-  });
-
-  const orderMut = useMutation({
     mutationFn: (v: { id: string; status: string; tracking_number?: string }) => updOrder({ data: v }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
   });
