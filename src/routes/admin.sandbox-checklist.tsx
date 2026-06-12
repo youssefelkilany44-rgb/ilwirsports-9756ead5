@@ -2,7 +2,24 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { getMyOrders } from "@/lib/orders.functions";
-import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, Download } from "lucide-react";
+
+function downloadChecklistCsv(rows: Array<Record<string, any>>) {
+  const cols = ["rail", "step", "done", "order_id", "order_status", "payment_status", "payment_provider", "provider_ref"];
+  const esc = (v: any) => {
+    if (v == null) return "";
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sandbox-checklist-${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export const Route = createFileRoute("/admin/sandbox-checklist")({
   head: () => ({ meta: [{ title: "Sandbox Checklist — Admin" }] }),
@@ -41,16 +58,35 @@ function SandboxChecklist() {
   const hpPayment = latestHitpay?.payments?.find((p: any) => p.provider === "hitpay");
   const dnPayment = latestDuitnow?.payments?.find((p: any) => p.provider === "duitnow");
 
+  const checklistRows = [
+    { rail: "hitpay", step: "checkout submitted", done: !!latestHitpay, order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
+    { rail: "hitpay", step: "payment row created", done: !!hpPayment, order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
+    { rail: "hitpay", step: "payment succeeded", done: hpPayment?.status === "succeeded", order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
+    { rail: "hitpay", step: "order paid", done: latestHitpay?.status === "paid", order_id: latestHitpay?.id, order_status: latestHitpay?.status, payment_status: hpPayment?.status, payment_provider: hpPayment?.provider, provider_ref: hpPayment?.provider_ref },
+    { rail: "duitnow", step: "receipt uploaded", done: !!latestDuitnow, order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
+    { rail: "duitnow", step: "payment row created", done: !!dnPayment, order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
+    { rail: "duitnow", step: "order pending_review", done: latestDuitnow?.status === "pending_review", order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
+    { rail: "duitnow", step: "order paid", done: latestDuitnow?.status === "paid", order_id: latestDuitnow?.id, order_status: latestDuitnow?.status, payment_status: dnPayment?.status, payment_provider: dnPayment?.provider, provider_ref: dnPayment?.provider_ref },
+  ];
+
   return (
     <div className="mx-auto max-w-3xl space-y-8 p-6">
-      <header>
-        <h1 className="font-display text-2xl font-bold text-emerald-50">
-          Sandbox Test Checklist
-        </h1>
-        <p className="text-sm text-emerald-100/60">
-          Polls your most recent orders every 4s. Each step ticks itself when the corresponding
-          DB row appears.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-emerald-50">
+            Sandbox Test Checklist
+          </h1>
+          <p className="text-sm text-emerald-100/60">
+            Polls your most recent orders every 4s. Each step ticks itself when the corresponding
+            DB row appears.
+          </p>
+        </div>
+        <button
+          onClick={() => downloadChecklistCsv(checklistRows)}
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-600/30"
+        >
+          <Download className="h-3 w-3" /> Export CSV
+        </button>
       </header>
 
       <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
