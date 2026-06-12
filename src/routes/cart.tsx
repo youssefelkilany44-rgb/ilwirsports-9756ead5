@@ -3,12 +3,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getCart, updateCartItem } from "@/lib/cart.functions";
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw } from "lucide-react";
+import { getRewards } from "@/lib/profile.functions";
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { useAuth } from "@/lib/auth";
+
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
