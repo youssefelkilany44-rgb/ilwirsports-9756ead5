@@ -191,11 +191,18 @@ function startBoot(): Promise<void> {
           const path = window.location.pathname;
           // Don't bounce when already on a public/auth route — that would
           // cause a flicker loop. /auth/callback handles its own recovery.
+          // Admin sign-in surfaces are public too — bouncing them to the
+          // user-facing /login makes /admin unreachable on cold-boot when
+          // Supabase getSession() times out (BUG 1 root cause).
           const isPublic =
             path === "/login" ||
             path === "/auth" ||
             path.startsWith("/auth/") ||
-            path === "/reset-password";
+            path === "/reset-password" ||
+            path === "/forgot-password" ||
+            path === "/admin/login" ||
+            path === "/admin/forgot-password" ||
+            path === "/admin/reset-password";
           if (!isPublic) {
             window.location.assign("/login");
           }
