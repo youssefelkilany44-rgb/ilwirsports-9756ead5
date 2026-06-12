@@ -6635,6 +6635,10 @@ export type Database = {
           unique_users: number
         }[]
       }
+      post_order_support_message: {
+        Args: { _body: string; _order_id: string; _user_id: string }
+        Returns: undefined
+      }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
       purge_expired_albums: { Args: never; Returns: number }
