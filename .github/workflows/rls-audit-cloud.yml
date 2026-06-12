@@ -47,7 +47,7 @@ jobs:
       AUDIT_FN_URL: ${{ secrets.AUDIT_FN_URL }}
       RLS_AUDIT_TOKEN: ${{ secrets.RLS_AUDIT_TOKEN }}
       SLACK_DB_MIGRATION_WEBHOOK: ${{ secrets.SLACK_DB_MIGRATION_WEBHOOK }}
-      FAIL_ON_REGRESSION: ${{ vars.FAIL_ON_REGRESSION || inputs.fail_on_regression || 'true' }}
+      FAIL_ON_REGRESSION: "true"
       REGRESSION_THRESHOLD: ${{ vars.REGRESSION_THRESHOLD || inputs.regression_threshold || '0' }}
       ALLOWLIST_PATH: ${{ vars.ALLOWLIST_PATH || 'scripts/rls-allowlist.json' }}
     steps:
