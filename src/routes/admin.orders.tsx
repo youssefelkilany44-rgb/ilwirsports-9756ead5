@@ -171,18 +171,34 @@ function OrdersPage() {
                     </option>
                   ))}
                 </select>
-                <button
-                  onClick={() => setOpen(open === o.id ? null : o.id)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
-                >
-                  <CreditCard className="h-3.5 w-3.5" />
-                  Payments
-                  {open === o.id ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
+
+                <TrackingField order={o} onSave={(tn) => orderMut.mutate({ id: o.id, status: o.status, tracking_number: tn })} pending={orderMut.isPending} />
+
+                <div className="mt-1 flex items-center gap-2">
+                  {waLink(o.shipping_phone, o.id) && (
+                    <a
+                      href={waLink(o.shipping_phone, o.id) as string}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp
+                    </a>
                   )}
-                </button>
+                  <button
+                    onClick={() => setOpen(open === o.id ? null : o.id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Payments
+                    {open === o.id ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
 
