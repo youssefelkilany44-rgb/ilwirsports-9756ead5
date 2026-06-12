@@ -160,7 +160,17 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
 
     const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
 
-    // Create draft order
+    // Validate reward code (one per order, not combinable)
+    let rewardCode: string | null = null;
+    let rewardPercent: number | null = null;
+    if (data.reward_code) {
+      const res = await resolveRewardCode(supabase, userId, data.reward_code);
+      if (!res.ok) throw new Error(res.message);
+      rewardCode = res.reward.code;
+      rewardPercent = res.reward.percent;
+    }
+
+    // Create draft order (reward populated up-front so the totals trigger discounts on item insert)
     const { data: order, error: orderErr } = await supabase
       .from("orders")
       .insert({
@@ -174,6 +184,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         shipping_country: country,
         notes: data.notes ?? null,
         currency: items[0].product_variants?.products?.currency ?? "MYR",
+        reward_code: rewardCode,
+        reward_percent: rewardPercent,
       })
       .select("id")
       .single();
@@ -193,6 +205,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);
+
 
     // Clear cart
     await supabase.from("cart_items").delete().eq("cart_id", cart.id);
