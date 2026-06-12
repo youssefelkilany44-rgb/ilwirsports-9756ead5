@@ -265,3 +265,34 @@ function PaymentsPanel({ orderId }: { orderId: string }) {
     </div>
   );
 }
+
+function TrackingField({
+  order,
+  onSave,
+  pending,
+}: {
+  order: any;
+  onSave: (tn: string) => void;
+  pending: boolean;
+}) {
+  const [value, setValue] = useState<string>(order.tracking_number ?? "");
+  const dirty = value.trim() !== (order.tracking_number ?? "");
+  return (
+    <div className="mt-1 flex w-full max-w-[260px] items-center gap-2">
+      <Truck className="h-3.5 w-3.5 text-emerald-300" />
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Tracking #"
+        className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+      />
+      <button
+        onClick={() => onSave(value.trim())}
+        disabled={!dirty || pending}
+        className="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
+      >
+        Save
+      </button>
+    </div>
+  );
+}
