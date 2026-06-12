@@ -5025,18 +5025,21 @@ export type Database = {
           id: boolean
           updated_at: string
           updated_by: string | null
+          whatsapp_order_number: string | null
         }
         Insert: {
           active_version_id?: string | null
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          whatsapp_order_number?: string | null
         }
         Update: {
           active_version_id?: string | null
           id?: boolean
           updated_at?: string
           updated_by?: string | null
+          whatsapp_order_number?: string | null
         }
         Relationships: [
           {
