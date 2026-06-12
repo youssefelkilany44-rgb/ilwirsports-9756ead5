@@ -450,7 +450,11 @@ async function persistToken(token: string): Promise<void> {
     if (error) throw error;
   } catch (err) {
     const message = (err as Error)?.message ?? String(err);
-    console.warn("[fcm] persist failed", err);
+    cachedToken = null;
+    lastRegistrationFailureKind = "registration";
+    lastRegistrationRetryable = true;
+    lastRegistrationError = message;
+    emitPushStateChange();
     // Surface the failure once per session so push silently breaking is
     // visible to the user instead of being swallowed.
     if (!persistFailureToasted) {
@@ -473,6 +477,7 @@ async function persistToken(token: string): Promise<void> {
     } catch {
       /* last-resort: do not escalate */
     }
+    throw err;
   }
 }
 
