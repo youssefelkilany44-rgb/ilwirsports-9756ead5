@@ -579,7 +579,7 @@ function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; 
     <div className="flex min-h-[70vh] items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 text-center shadow-elegant">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
-          <RefreshCw className={cn("h-5 w-5", isFetching && "animate-spin")} />
+          <RefreshCw className="h-5 w-5" />
         </div>
         <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
         <p className="mt-2 text-sm text-mist">We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.</p>
@@ -588,7 +588,7 @@ function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; 
           disabled={isFetching}
           className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core px-4 py-3 font-display text-sm font-semibold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
         >
-          <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+          <RefreshCw className="h-4 w-4" />
           {isFetching ? "Retrying" : "Retry"}
         </button>
       </section>
@@ -610,12 +610,16 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
     queryFn: () => completionsFn(),
     enabled: !!user,
     staleTime: 30_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
   const doneSet = useMemo(() => {
     const s = new Set<string>();
@@ -1148,6 +1152,8 @@ function XpActivityFeed() {
       fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }),
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 15_000,
+    retry: serverFnRetry,
+    retryDelay: serverFnRetryDelay,
   });
 
   const items: FeedItem[] = useMemo(

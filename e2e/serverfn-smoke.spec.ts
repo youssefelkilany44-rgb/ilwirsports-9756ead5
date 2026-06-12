@@ -1,4 +1,6 @@
 import { test, expect, request } from "@playwright/test";
+import { encode } from "@tanstack/router-core";
+import { toJSONAsync } from "seroval";
 
 // Smoke tests across multiple /_serverFn endpoints. We don't need
 // authenticated payloads — we just need to prove the dispatcher
@@ -13,6 +15,11 @@ const CASES: Case[] = [
     name: "getXpFeedPage",
     file: "/src/lib/profile.functions.ts?tss-serverfn-split",
     export: "getXpFeedPage_createServerFn_handler",
+  },
+  {
+    name: "getPlanCompletions",
+    file: "/src/lib/profile.functions.ts?tss-serverfn-split",
+    export: "getPlanCompletions_createServerFn_handler",
   },
   {
     name: "logAuthEvent",
@@ -37,15 +44,20 @@ function encodeFnId(file: string, exp: string): string {
   return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-const EMPTY_PAYLOAD = encodeURIComponent(
-  JSON.stringify({ t: { t: 10, i: 0, p: { k: ["data"], v: [] }, o: 0 }, f: 63, m: [] }),
-);
+async function payloadQuery(data?: unknown) {
+  if (data === undefined) return "";
+  return encode({ payload: JSON.stringify(await toJSONAsync({ data })) });
+}
 
 for (const c of CASES) {
   test(`server-fn dispatcher: ${c.name} does not 500`, async ({ baseURL }) => {
     const ctx = await request.newContext({ baseURL });
     const fnId = encodeFnId(c.file, c.export);
-    const res = await ctx.get(`/_serverFn/${fnId}?payload=${EMPTY_PAYLOAD}`, {
+    const representativeData = c.name === "getXpFeedPage"
+      ? { cursor: null, limit: 1, reasons: null, sort: "newest" }
+      : undefined;
+    const query = await payloadQuery(representativeData);
+    const res = await ctx.get(`/_serverFn/${fnId}${query ? `?${query}` : ""}`, {
       maxRedirects: 0,
       failOnStatusCode: false,
     });
