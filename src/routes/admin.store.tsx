@@ -27,6 +27,7 @@ import {
   LineChart,
   CalendarClock,
   Zap,
+  Settings,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
@@ -39,6 +40,7 @@ const TABS = [
   { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
   { to: "/admin/store/versions", label: "Versions", icon: History },
   { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
+  { to: "/admin/store/settings", label: "Settings", icon: Settings },
 ];
 
 function StoreShell() {

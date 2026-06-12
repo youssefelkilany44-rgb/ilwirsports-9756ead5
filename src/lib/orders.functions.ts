@@ -203,7 +203,12 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
       });
     }
 
-    return { ok: true, whatsapp_number: process.env.WHATSAPP_ORDER_NUMBER ?? null };
+    const { data: dep } = await supabaseAdmin
+      .from("store_deployment")
+      .select("whatsapp_order_number")
+      .eq("id", true)
+      .maybeSingle();
+    return { ok: true, whatsapp_number: dep?.whatsapp_order_number ?? null };
   });
 
 export const startHitpayCheckout = createServerFn({ method: "POST" })
