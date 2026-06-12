@@ -19,7 +19,31 @@ export type FcmPlatform =
 
 let cachedConfig: Record<string, string> | null = null;
 let cachedToken: string | null = null;
+let lastRegistrationError: string | null = null;
 let registeringPromise: Promise<string | null> | null = null;
+type PushStateListener = () => void;
+const pushStateListeners = new Set<PushStateListener>();
+function emitPushStateChange() {
+  for (const fn of pushStateListeners) {
+    try { fn(); } catch { /* ignore */ }
+  }
+  if (typeof window !== "undefined") {
+    try { window.dispatchEvent(new Event("ilwir:fcm-state")); } catch { /* ignore */ }
+  }
+}
+export function subscribePushState(fn: PushStateListener): () => void {
+  pushStateListeners.add(fn);
+  return () => pushStateListeners.delete(fn);
+}
+export function getCachedFcmToken(): string | null {
+  return cachedToken;
+}
+export function getLastFcmRegistrationError(): string | null {
+  return lastRegistrationError;
+}
+export function getFcmRegistrationAttempts(): number {
+  return fcmRegistrationAttempts;
+}
 
 export function isPushSupported(): boolean {
   if (typeof window === "undefined") return false;
@@ -120,8 +144,12 @@ export function __resetFcmRetryStateForTests() {
   if (fcmRetryTimer) clearTimeout(fcmRetryTimer);
   fcmRetryTimer = null;
   cachedToken = null;
+  lastRegistrationError = null;
   registeringPromise = null;
+  emitPushStateChange();
 }
+
+
 
 /**
  * Manual-retry entry used by the toast action. Respects the same toast
@@ -292,8 +320,15 @@ export async function getDeviceToken(): Promise<string | null> {
         vapidKey,
         serviceWorkerRegistration: swReg,
       });
-      if (!token) return null;
+      if (!token) {
+        lastRegistrationError = "getToken returned empty";
+        emitPushStateChange();
+        return null;
+      }
       cachedToken = token;
+      lastRegistrationError = null;
+      fcmRegistrationAttempts = 0;
+      emitPushStateChange();
 
       // Foreground messages → toast (lazy import to avoid sonner SSR weight).
       // When the push payload includes a deep-link target (`fcm_options.link`
@@ -326,7 +361,13 @@ export async function getDeviceToken(): Promise<string | null> {
       await persistToken(token);
       return token;
     } catch (err) {
-      console.warn("[fcm] getToken failed", err);
+      // No more silent console.warn — handleFcmRegistrationFailure routes
+      // this to reportClientError ({ source: "fcm-registration" }) and the
+      // user-visible retry toast. Update push-state so the UI card flips
+      // out of "Enabled" when getToken() actually failed.
+      lastRegistrationError = (err as Error)?.message ?? String(err);
+      cachedToken = null;
+      emitPushStateChange();
       handleFcmRegistrationFailure(err);
       return null;
     } finally {
@@ -409,6 +450,8 @@ export async function unregisterDevice(): Promise<void> {
   try {
     const token = cachedToken;
     cachedToken = null;
+    lastRegistrationError = null;
+    emitPushStateChange();
     if (token) {
       try {
         const [{ initializeApp, getApps }, { getMessaging, deleteToken }] = await Promise.all([
