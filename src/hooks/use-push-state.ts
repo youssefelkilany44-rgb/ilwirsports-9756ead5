@@ -34,13 +34,29 @@ const SSR_SNAPSHOT: PushSnapshot = {
   setupIncomplete: false,
 };
 
+let cachedSnapshot: PushSnapshot | null = null;
+
+function sameSnapshot(a: PushSnapshot, b: PushSnapshot): boolean {
+  return (
+    a.permission === b.permission &&
+    a.hasToken === b.hasToken &&
+    a.errorMessage === b.errorMessage &&
+    a.failureKind === b.failureKind &&
+    a.retryable === b.retryable &&
+    a.attempts === b.attempts &&
+    a.supported === b.supported &&
+    a.enabled === b.enabled &&
+    a.setupIncomplete === b.setupIncomplete
+  );
+}
+
 function readSnapshot(): PushSnapshot {
   const permission = getCurrentPermission();
   const supported = isPushSupported() && permission !== "unsupported";
   const hasToken = !!getCachedFcmToken();
   const setupIncomplete = supported && permission === "granted" && !hasToken;
 
-  return {
+  const next = {
     permission,
     hasToken,
     errorMessage: getLastFcmRegistrationError(),
@@ -51,6 +67,10 @@ function readSnapshot(): PushSnapshot {
     enabled: supported && permission === "granted" && hasToken,
     setupIncomplete,
   };
+
+  if (cachedSnapshot && sameSnapshot(cachedSnapshot, next)) return cachedSnapshot;
+  cachedSnapshot = next;
+  return next;
 }
 
 function subscribe(onChange: () => void): () => void {
