@@ -85,6 +85,23 @@ export function userMessage(err: unknown, fallback: string) {
   return fallback;
 }
 
+export function isServerHiccupError(err: unknown): boolean {
+  const status = extractStatus(err);
+  const msg = (err as any)?.message?.toString().toLowerCase() ?? "";
+  return status === 500 || msg.includes("server hiccup") || msg.includes("server function returned 500");
+}
+
+export function serverFnRetry(failureCount: number, error: unknown): boolean {
+  if (isAuthError(error) || isAuthLapsed()) return false;
+  const status = extractStatus(error);
+  if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
+  return isServerHiccupError(error) ? failureCount < 4 : failureCount < 3;
+}
+
+export function serverFnRetryDelay(attemptIndex: number): number {
+  return Math.min(750 * 2 ** attemptIndex, 8_000);
+}
+
 async function toastError(message: string) {
   if (typeof window === "undefined") return;
   try {
@@ -212,18 +229,9 @@ export function createAppQueryClient(opts?: { onToast?: (msg: string) => void })
     }),
     defaultOptions: {
       queries: {
-        retry: (failureCount, error) => {
-          // Hard stop on auth lapse — never retry 401/403 anywhere in the app.
-          if (isAuthError(error) || isAuthLapsed()) return false;
-          const s = extractStatus(error);
-          // Don't waste retries on deterministic 4xx (except 408/429).
-          if (s && s >= 400 && s < 500 && s !== 408 && s !== 429) return false;
-          // Poor-network strategy: up to 3 retries on transient failures.
-          return failureCount < 3;
-        },
+        retry: serverFnRetry,
         // Exponential backoff capped at 30s: 1s, 2s, 4s, 8s … max 30s.
-        retryDelay: (attemptIndex) =>
-          Math.min(1000 * 2 ** attemptIndex, 30_000),
+        retryDelay: serverFnRetryDelay,
         // Offline-first: keep firing even when the browser reports offline so
         // queued queries resolve from cache / resume on reconnect instead of
         // sitting in `paused` forever and painting blank screens.
