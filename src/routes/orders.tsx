@@ -141,6 +141,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                 <span className="text-xs text-mist">Total</span>
                 <span className="font-bold text-pearl">{fmt(o.total_cents, o.currency)}</span>
               </div>
+              <OrderTimeline orderId={o.id} />
             </div>
           </div>
         );
