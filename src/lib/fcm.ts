@@ -302,15 +302,14 @@ function handleFcmRegistrationFailure(err: unknown) {
   fcmFailureToastShown = true;
   fcmLastToastAt = now;
 
+  // Config failures are surfaced in-place on the Settings > Notifications
+  // card (single source of truth via use-push-state). A global toast on
+  // every app load is noisy and not actionable mid-flow, so we suppress it
+  // here and only toast for retryable/registration failures.
+  if (!classification.retryable) return;
+
   void import("sonner")
     .then(({ toast }) => {
-      if (!classification.retryable) {
-        toast.error("Push notification setup failed", {
-          id: "fcm-config-failed",
-          description: classification.displayMessage,
-        });
-        return;
-      }
       if (attempt >= FCM_RETRY_MAX) {
         toast.error("Push notification setup failed", {
           id: "fcm-failed-final",
