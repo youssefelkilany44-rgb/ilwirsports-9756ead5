@@ -64,11 +64,25 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(price_cents, size, color, products:product_id(title, price_cents, currency))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(title, price_cents, currency))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
     if (!items || items.length === 0) throw new Error("Your cart is empty");
+
+    // Stock guard — refuse checkout if any item is out of stock
+    for (const it of items as any[]) {
+      const available = it.product_variants?.stock ?? 0;
+      const title = it.product_variants?.products?.title ?? "Item";
+      if (available <= 0) {
+        throw new Error(`Out of stock: ${title}. Please remove it from your cart.`);
+      }
+      if (it.quantity > available) {
+        throw new Error(
+          `Only ${available} left in stock for ${title}. Please reduce the quantity.`,
+        );
+      }
+    }
 
     const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
 
