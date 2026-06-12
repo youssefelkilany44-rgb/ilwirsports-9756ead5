@@ -209,8 +209,14 @@ jobs:
             e2e/deep-link-landing-state.spec.ts
           bunx vitest run src/lib/deep-link.test.ts src/test/deep-link-post-login.test.ts
 
+      - name: Critical server-fn smoke E2E
+        id: serverfn
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: bunx playwright test e2e/serverfn-smoke.spec.ts e2e/profile-serverfn-smoke.spec.ts --project=chromium
+
       - name: Upload failure artifacts
-        if: failure() || steps.build.outcome != 'success' || steps.budget.outcome == 'failure' || steps.smoke.outcome == 'failure' || steps.deeplink.outcome == 'failure'
+        if: failure() || steps.build.outcome != 'success' || steps.budget.outcome == 'failure' || steps.smoke.outcome == 'failure' || steps.deeplink.outcome == 'failure' || steps.serverfn.outcome == 'failure'
         uses: actions/upload-artifact@v4
         with:
           name: build-smoke-failure-${{ github.run_id }}

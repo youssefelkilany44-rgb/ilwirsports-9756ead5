@@ -1,0 +1,21 @@
+name: Post-publish TanStack Runtime Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Published URL to verify
+        required: false
+        default: https://ilwirsports.lovable.app
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: node scripts/verify-published-tanstack-runtime.mjs "${{ inputs.url }}"
