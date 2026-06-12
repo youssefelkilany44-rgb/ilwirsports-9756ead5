@@ -339,7 +339,14 @@ function handleFcmRegistrationFailure(err: unknown) {
  * user has not granted permission, or Firebase config is incomplete.
  */
 export async function getDeviceToken(): Promise<string | null> {
-  if (!isPushSupported() || isLovablePreview()) return null;
+  if (!isPushSupported()) return null;
+  if (isLovablePreview()) {
+    lastRegistrationFailureKind = "config";
+    lastRegistrationRetryable = false;
+    lastRegistrationError = "Push registration is disabled in preview. Use the installed app or custom domain.";
+    emitPushStateChange();
+    return null;
+  }
   if (Notification.permission !== "granted") return null;
   if (cachedToken) return cachedToken;
   if (registeringPromise) return registeringPromise;
@@ -347,7 +354,13 @@ export async function getDeviceToken(): Promise<string | null> {
   registeringPromise = (async () => {
     try {
       const cfg = await loadConfig();
-      if (!cfg) return null;
+      if (!cfg) {
+        lastRegistrationFailureKind = "config";
+        lastRegistrationRetryable = false;
+        lastRegistrationError = "Push provider config is incomplete.";
+        emitPushStateChange();
+        return null;
+      }
       const vapidKey =
         cfg.vapidKey ||
         "BCkCgOChVJcgJnJ3N41cRJZnUxpCphLW2_H887EeNLX3K2UclgZqQPuQ6qvEtrvl88rk1TQ9Jwzsjr5LDZDk_bo";
