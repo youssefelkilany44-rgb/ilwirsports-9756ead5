@@ -147,6 +147,9 @@ export function __resetFcmRetryStateForTests() {
   lastRegistrationError = null;
   registeringPromise = null;
   emitPushStateChange();
+}
+
+
 
 /**
  * Manual-retry entry used by the toast action. Respects the same toast
