@@ -11,7 +11,7 @@ import {
   listShippingRates,
   assignOrderShipping,
 } from "@/lib/admin.functions";
-import { Receipt, CreditCard, ChevronDown, ChevronUp } from "lucide-react";
+import { Receipt, CreditCard, ChevronDown, ChevronUp, MessageCircle, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
