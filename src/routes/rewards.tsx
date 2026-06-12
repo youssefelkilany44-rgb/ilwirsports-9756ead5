@@ -359,9 +359,18 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
           <Check className="h-3 w-3" /> Active · No expiry
         </div>
       )}
+      {reward.unlocked && !expired && (
+        <Link
+          to="/checkout"
+          className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:text-emerald-400"
+        >
+          Use at checkout →
+        </Link>
+      )}
     </div>
   );
 }
+
 
 function estimateXpToLevel(target: number): number {
   let need = 200, acc = 0;
