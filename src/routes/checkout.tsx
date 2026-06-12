@@ -221,12 +221,66 @@ function CheckoutPage() {
               onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-            <Row label="Subtotal" value={fmt(cart.data.subtotal)} />
-            <Row label="Shipping" value={cart.data.shipping ? fmt(cart.data.shipping) : "Free"} />
-            <div className="my-2 h-px bg-border" />
-            <Row label="Total" value={fmt(cart.data.total)} bold />
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div>
+              <Label htmlFor="reward">Reward code</Label>
+              <div className="mt-1 flex gap-2">
+                <Input
+                  id="reward"
+                  value={rewardInput}
+                  placeholder="e.g. ILWIR10"
+                  onChange={(e) => { setRewardInput(e.target.value.toUpperCase()); setRewardError(null); }}
+                  disabled={!!appliedReward}
+                  className="font-mono uppercase"
+                />
+                {appliedReward ? (
+                  <Button type="button" variant="outline" onClick={() => { setAppliedReward(null); setRewardInput(""); setRewardError(null); }}>
+                    Remove
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!rewardInput.trim() || applyRewardMut.isPending}
+                    onClick={() => applyRewardMut.mutate(rewardInput.trim())}
+                  >
+                    {applyRewardMut.isPending ? "…" : "Apply"}
+                  </Button>
+                )}
+              </div>
+              {appliedReward && (
+                <p className="mt-2 text-[11px] text-emerald-400">
+                  {appliedReward.code} active · {appliedReward.percent}% off subtotal
+                </p>
+              )}
+              {rewardError && (
+                <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>
+              )}
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                One reward per order · not combinable
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <Row label="Subtotal" value={fmt(cart.data.subtotal)} />
+              {appliedReward && (
+                <Row
+                  label={`Reward ${appliedReward.code} (-${appliedReward.percent}%)`}
+                  value={`- ${fmt(Math.round((cart.data.subtotal * appliedReward.percent) / 100))}`}
+                />
+              )}
+              <Row label="Shipping" value={cart.data.shipping ? fmt(cart.data.shipping) : "Free"} />
+              <div className="my-2 h-px bg-border" />
+              <Row
+                label="Total"
+                value={fmt(
+                  Math.max(0, cart.data.subtotal - (appliedReward ? Math.round((cart.data.subtotal * appliedReward.percent) / 100) : 0)) + cart.data.shipping,
+                )}
+                bold
+              />
+            </div>
           </div>
+
 
           <Button type="submit" className="w-full" disabled={orderMut.isPending}>
             {orderMut.isPending ? "Creating order…" : "Continue to payment"}
