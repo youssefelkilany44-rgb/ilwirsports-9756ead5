@@ -3,12 +3,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getCart, updateCartItem } from "@/lib/cart.functions";
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw } from "lucide-react";
+import { getRewards } from "@/lib/profile.functions";
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, RefreshCw, Gift } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { useAuth } from "@/lib/auth";
+
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Cart — ILWIR" }] }),
@@ -21,11 +24,28 @@ function fmt(cents: number, c = "MYR") {
 
 function CartPage() {
   const fetchCart = useServerFn(getCart);
+  const fetchRewards = useServerFn(getRewards);
   const updateItem = useServerFn(updateCartItem);
   const qc = useQueryClient();
   const nav = useNavigate();
+  const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
   const goCheckout = useOnceAction(() => nav({ to: "/checkout" }), 900);
+
+  const rewards = useQuery({
+    queryKey: ["rewards", user?.id],
+    queryFn: () => fetchRewards({}),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const bestReward = (() => {
+    const list = (rewards.data?.rewards ?? []) as any[];
+    const active = list.filter((r) => r.unlocked && !r.expired);
+    if (!active.length) return null;
+    return active.reduce((a, b) => (b.percent > a.percent ? b : a));
+  })();
+  const level = rewards.data?.level ?? 0;
+
 
   const EMPTY_CART = { cartId: null, items: [], subtotal: 0, shipping: 0, total: 0 };
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
@@ -162,12 +182,23 @@ function CartPage() {
             );
           })}
 
+          {bestReward && (
+            <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-pearl">
+              <Gift className="mt-0.5 h-4 w-4 text-gold" />
+              <p className="text-[12px] leading-snug">
+                Level {level}: your <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
+                <span className="font-mono font-bold">{bestReward.code}</span> is active — apply it at checkout.
+              </p>
+            </div>
+          )}
+
           <div className="mt-5 rounded-2xl border border-border bg-card p-4 space-y-2">
             <Row label="Subtotal" value={fmt(data?.subtotal ?? 0)} />
             <Row label="Shipping" value={data?.shipping ? fmt(data.shipping) : "Free"} />
             <div className="my-2 h-px bg-border" />
             <Row label="Total" value={fmt(data?.total ?? 0)} bold />
           </div>
+
 
           <Button
             className="mt-5 w-full"

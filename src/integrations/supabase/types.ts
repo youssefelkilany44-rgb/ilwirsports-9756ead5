@@ -2053,6 +2053,8 @@ export type Database = {
           currency: string
           id: string
           notes: string | null
+          reward_code: string | null
+          reward_percent: number | null
           shipping_address: string | null
           shipping_cents: number
           shipping_city: string | null
@@ -2073,6 +2075,8 @@ export type Database = {
           currency?: string
           id?: string
           notes?: string | null
+          reward_code?: string | null
+          reward_percent?: number | null
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
@@ -2093,6 +2097,8 @@ export type Database = {
           currency?: string
           id?: string
           notes?: string | null
+          reward_code?: string | null
+          reward_percent?: number | null
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
