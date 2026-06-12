@@ -8,6 +8,7 @@ import { withAuthFallbackArray } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
+import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),

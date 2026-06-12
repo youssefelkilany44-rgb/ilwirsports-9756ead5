@@ -27,6 +27,7 @@ function SuccessPage() {
       icon={Sparkles}
     >
       <div className="flex flex-col gap-3">
+        {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
         <PremiumButton
           variant="gold"
           onClick={() => nav({ to: "/orders" })}
