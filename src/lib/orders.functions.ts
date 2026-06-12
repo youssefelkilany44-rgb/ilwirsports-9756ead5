@@ -217,8 +217,23 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       .eq("id", order.id)
       .single();
 
+    // Analytics: reward_code_applied (best-effort, never blocks order creation)
+    if (rewardCode && rewardPercent && full) {
+      await supabaseAdmin.from("analytics_events").insert({
+        name: "reward_code_applied",
+        user_id: userId,
+        props: {
+          code: rewardCode,
+          percent: rewardPercent,
+          order_subtotal: full.subtotal_cents,
+          order_id: full.id,
+        },
+      }).then(() => {}, () => {});
+    }
+
     return full;
   });
+
 
 export const getMyOrders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
