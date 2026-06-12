@@ -49,6 +49,7 @@ function CheckoutPage() {
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
   const getUploadUrl = useServerFn(getReceiptUploadUrl);
+  const validateReward = useServerFn(validateRewardCode);
 
   const cart = useQuery({ queryKey: ["cart"], queryFn: () => fetchCart() });
   const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
@@ -65,8 +66,29 @@ function CheckoutPage() {
     shipping_country: "Malaysia",
     notes: "",
   });
+  const [rewardInput, setRewardInput] = useState("");
+  const [appliedReward, setAppliedReward] = useState<{ code: string; percent: number; label: string } | null>(null);
+  const [rewardError, setRewardError] = useState<string | null>(null);
   const [receiptPath, setReceiptPath] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  const applyRewardMut = useMutation({
+    mutationFn: (code: string) => validateReward({ data: { code } }),
+    onSuccess: (res: any) => {
+      if (res.valid) {
+        setAppliedReward({ code: res.code, percent: res.percent, label: res.label });
+        setRewardError(null);
+        toast.success(`${res.code} applied — ${res.percent}% off subtotal`);
+      } else {
+        setAppliedReward(null);
+        setRewardError(res.message);
+      }
+    },
+    onError: (e: any) => {
+      setAppliedReward(null);
+      setRewardError(e?.message ?? "Could not validate code");
+    },
+  });
 
   const orderMut = useMutation({
     mutationFn: (data: any) => createOrder({ data }),
@@ -84,8 +106,9 @@ function CheckoutPage() {
       toast.error(parsed.error.issues[0]?.message ?? "Please complete the form");
       return;
     }
-    orderMut.mutate(parsed.data);
+    orderMut.mutate({ ...parsed.data, reward_code: appliedReward?.code ?? null });
   };
+
 
   const startHitpayMut = useMutation({
     mutationFn: () => startHitpay({ data: { order_id: order.id } }),
