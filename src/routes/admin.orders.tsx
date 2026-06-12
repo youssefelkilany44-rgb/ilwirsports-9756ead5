@@ -23,12 +23,21 @@ const ORDER_STATUSES = [
   "shipped",
   "delivered",
   "cancelled",
+  "refund_requested",
   "refunded",
 ] as const;
 
 const FILTERS = ["all", ...ORDER_STATUSES] as const;
 
 const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded", "pending_review"] as const;
+
+function waLink(phone?: string | null, orderId?: string) {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  const text = encodeURIComponent(`Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `);
+  return `https://wa.me/${digits}?text=${text}`;
+}
 
 function money(c: number, cur = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format((c ?? 0) / 100);
