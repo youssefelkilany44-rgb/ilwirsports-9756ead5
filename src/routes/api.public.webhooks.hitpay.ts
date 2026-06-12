@@ -62,7 +62,7 @@ async function logAudit(row: {
       previous_status: row.previous_status ?? null,
       new_status: row.new_status ?? null,
       reason: row.reason ?? null,
-    });
+    } as any);
   } catch (e) {
     console.warn("[hitpay] payment_audit_logs insert failed", (e as Error).message);
   }
