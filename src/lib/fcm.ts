@@ -316,8 +316,15 @@ export async function getDeviceToken(): Promise<string | null> {
         vapidKey,
         serviceWorkerRegistration: swReg,
       });
-      if (!token) return null;
+      if (!token) {
+        lastRegistrationError = "getToken returned empty";
+        emitPushStateChange();
+        return null;
+      }
       cachedToken = token;
+      lastRegistrationError = null;
+      fcmRegistrationAttempts = 0;
+      emitPushStateChange();
 
       // Foreground messages → toast (lazy import to avoid sonner SSR weight).
       // When the push payload includes a deep-link target (`fcm_options.link`
@@ -350,7 +357,13 @@ export async function getDeviceToken(): Promise<string | null> {
       await persistToken(token);
       return token;
     } catch (err) {
-      console.warn("[fcm] getToken failed", err);
+      // No more silent console.warn — handleFcmRegistrationFailure routes
+      // this to reportClientError ({ source: "fcm-registration" }) and the
+      // user-visible retry toast. Update push-state so the UI card flips
+      // out of "Enabled" when getToken() actually failed.
+      lastRegistrationError = (err as Error)?.message ?? String(err);
+      cachedToken = null;
+      emitPushStateChange();
       handleFcmRegistrationFailure(err);
       return null;
     } finally {
