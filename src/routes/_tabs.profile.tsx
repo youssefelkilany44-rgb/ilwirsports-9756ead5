@@ -469,6 +469,13 @@ function ProfilePage() {
           </div>
 
           <AchievementBadges items={athleteStatsQ.data.achievements} />
+        </section>
+      )}
+
+      <ProfileTopAchievements />
+
+      {athleteStatsQ.data && (
+        <section className="mx-5 mt-2 space-y-4">
           <SessionHeatmap cells={athleteStatsQ.data.heatmap} />
           <ProgressionChart data={athleteStatsQ.data.progression} />
         </section>
