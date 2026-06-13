@@ -44,6 +44,7 @@ export function useSessionParticipation(opts: {
   const [joined, setJoined] = useState<number>(joinedSeed ?? 0);
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
