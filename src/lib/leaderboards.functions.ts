@@ -150,12 +150,30 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
     const scopeType = data.scopeType ?? "global";
     const scopeValue = data.scopeValue ?? "all";
 
-    const { data: follows } = await supabase
-      .from("user_follows")
-      .select("followed_id")
-      .eq("follower_id", userId);
+    // Friends = (a) one-way follows the user has made, PLUS
+    // (b) accepted mutual friendships in either direction.
+    // The previous version only read user_follows, so accepted friends who
+    // hadn't also been "followed" never appeared on the Friends board.
+    const [{ data: follows }, { data: friendsA }, { data: friendsB }] = await Promise.all([
+      supabase.from("user_follows").select("followed_id").eq("follower_id", userId),
+      supabase
+        .from("friendships")
+        .select("addressee_id")
+        .eq("requester_id", userId)
+        .eq("status", "accepted"),
+      supabase
+        .from("friendships")
+        .select("requester_id")
+        .eq("addressee_id", userId)
+        .eq("status", "accepted"),
+    ]);
     const ids = Array.from(
-      new Set([userId, ...(follows ?? []).map((f: any) => f.followed_id)]),
+      new Set([
+        userId,
+        ...(follows ?? []).map((f: any) => f.followed_id),
+        ...(friendsA ?? []).map((f: any) => f.addressee_id),
+        ...(friendsB ?? []).map((f: any) => f.requester_id),
+      ]),
     );
 
     const { data: rows } = await supabase

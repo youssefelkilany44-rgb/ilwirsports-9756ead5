@@ -14,12 +14,12 @@ import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 const STORAGE_PREFIX = "ilwir.xp-guide.dismissed.";
 
 const EARN_ROWS: { label: string; xp: number; note?: string }[] = [
-  { label: "Join a session", xp: 40 },
-  { label: "Attend (QR check-in)", xp: 20 },
+  { label: "Join a session", xp: 20 },
+  { label: "Attend (QR check-in)", xp: 40 },
   { label: "Host a session", xp: 80 },
   { label: "Earn MVP", xp: 120 },
   { label: "Complete a weekly plan", xp: 26 },
-  { label: "Log a prayer", xp: 15, note: "personal growth — never ranked" },
+  { label: "Log a prayer", xp: 15, note: "Personal Barakah — never ranked" },
 ];
 
 type Props = {
