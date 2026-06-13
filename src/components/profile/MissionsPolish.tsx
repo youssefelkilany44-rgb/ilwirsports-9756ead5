@@ -123,9 +123,8 @@ export function MembersOnlyMissionsSlot({ userId }: { userId?: string | null }) 
     let cancelled = false;
     (async () => {
       try {
-        const mod: any = await import(
-          /* @vite-ignore */ "@/lib/membership-perks"
-        ).catch(() => null);
+        const modPath = "@/lib/membership-perks";
+        const mod: any = await import(/* @vite-ignore */ modPath).catch(() => null);
         if (!mod || cancelled) return;
         const slot = mod.membersMissionsSlot ?? mod.default;
         if (typeof slot === "function") {
