@@ -2965,6 +2965,7 @@ export type Database = {
           drop_at: string | null
           id: string
           is_active: boolean
+          metadata: Json
           preorder: boolean
           price_cents: number
           publish_at: string | null
@@ -2987,6 +2988,7 @@ export type Database = {
           drop_at?: string | null
           id?: string
           is_active?: boolean
+          metadata?: Json
           preorder?: boolean
           price_cents: number
           publish_at?: string | null
@@ -3009,6 +3011,7 @@ export type Database = {
           drop_at?: string | null
           id?: string
           is_active?: boolean
+          metadata?: Json
           preorder?: boolean
           price_cents?: number
           publish_at?: string | null
