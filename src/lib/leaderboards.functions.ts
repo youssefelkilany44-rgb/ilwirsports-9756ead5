@@ -1,0 +1,277 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export type BoardType = "xp" | "sessions_hosted" | "attendance" | "mvp" | "streak" | "club";
+export type Period = "weekly" | "monthly" | "all_time";
+export type ScopeType = "global" | "city" | "sport" | "club";
+
+export type LeaderboardRow = {
+  user_id: string;
+  rank: number;
+  prev_rank: number | null;
+  score: number;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  is_self: boolean;
+};
+
+export type LeaderboardResult = {
+  rows: LeaderboardRow[];
+  selfRow: LeaderboardRow | null;
+  computedAt: string | null;
+  total: number;
+};
+
+export type FilterOptions = {
+  cities: string[];
+  sports: { id: string; name: string }[];
+  clubs: { id: string; name: string }[];
+  myCity: string | null;
+  myPrimarySport: string | null;
+  myClubs: { id: string; name: string }[];
+};
+
+export type MyRank = {
+  board_type: BoardType;
+  period: Period;
+  scope_type: ScopeType;
+  scope_value: string;
+  rank: number;
+  score: number;
+};
+
+export type DeenCounter = {
+  weekTotal: number;
+  monthTotal: number;
+  weekStart: string;
+};
+
+const LIMIT = 100;
+
+export const getLeaderboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      board: BoardType;
+      period: Period;
+      scopeType: ScopeType;
+      scopeValue: string;
+    }) => d,
+  )
+  .handler(async ({ data, context }): Promise<LeaderboardResult> => {
+    const { supabase, userId } = context;
+    const { board, period, scopeType, scopeValue } = data;
+    const effectivePeriod =
+      board === "streak" || board === "club" ? "all_time" : period;
+
+    const { data: rows } = await supabase
+      .from("leaderboard_entries")
+      .select("user_id, rank, prev_rank, score, computed_at")
+      .eq("board_type", board)
+      .eq("period", effectivePeriod)
+      .eq("scope_type", scopeType)
+      .eq("scope_value", scopeValue)
+      .order("rank", { ascending: true })
+      .limit(LIMIT);
+
+    const list = rows ?? [];
+    const userIds = Array.from(new Set(list.map((r) => r.user_id)));
+
+    // self row (may be outside top 100)
+    let selfEntry = list.find((r) => r.user_id === userId) ?? null;
+    if (!selfEntry) {
+      const { data: self } = await supabase
+        .from("leaderboard_entries")
+        .select("user_id, rank, prev_rank, score, computed_at")
+        .eq("board_type", board)
+        .eq("period", effectivePeriod)
+        .eq("scope_type", scopeType)
+        .eq("scope_value", scopeValue)
+        .eq("user_id", userId)
+        .maybeSingle();
+      selfEntry = self ?? null;
+      if (selfEntry) userIds.push(userId);
+    }
+
+    const { data: profs } = userIds.length
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, username, avatar_url, is_public")
+          .in("id", userIds)
+      : { data: [] as any[] };
+
+    const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+
+    const decorate = (r: any): LeaderboardRow => {
+      const p = pmap.get(r.user_id);
+      const isSelf = r.user_id === userId;
+      const visible = isSelf || (p?.is_public ?? true);
+      return {
+        user_id: r.user_id,
+        rank: r.rank,
+        prev_rank: r.prev_rank,
+        score: Number(r.score),
+        display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
+        username: visible ? p?.username ?? null : null,
+        avatar_url: visible ? p?.avatar_url ?? null : null,
+        is_self: isSelf,
+      };
+    };
+
+    const decorated = list.map(decorate);
+    const selfRow = selfEntry ? decorate(selfEntry) : null;
+
+    return {
+      rows: decorated,
+      selfRow,
+      computedAt: list[0]?.computed_at ?? selfEntry?.computed_at ?? null,
+      total: decorated.length,
+    };
+  });
+
+export const getFriendsLeaderboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { board: BoardType; period: Period }) => d)
+  .handler(async ({ data, context }): Promise<LeaderboardResult> => {
+    const { supabase, userId } = context;
+    const effectivePeriod =
+      data.board === "streak" || data.board === "club" ? "all_time" : data.period;
+
+    const { data: follows } = await supabase
+      .from("user_follows")
+      .select("followed_id")
+      .eq("follower_id", userId);
+    const ids = Array.from(
+      new Set([userId, ...(follows ?? []).map((f: any) => f.followed_id)]),
+    );
+
+    const { data: rows } = await supabase
+      .from("leaderboard_entries")
+      .select("user_id, rank, prev_rank, score, computed_at")
+      .eq("board_type", data.board)
+      .eq("period", effectivePeriod)
+      .eq("scope_type", "global")
+      .eq("scope_value", "all")
+      .in("user_id", ids);
+
+    const list = (rows ?? []).slice().sort((a: any, b: any) => b.score - a.score);
+
+    const { data: profs } = ids.length
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, username, avatar_url, is_public")
+          .in("id", ids)
+      : { data: [] as any[] };
+    const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+
+    const decorated: LeaderboardRow[] = list.map((r: any, i: number) => {
+      const p = pmap.get(r.user_id);
+      const isSelf = r.user_id === userId;
+      const visible = isSelf || (p?.is_public ?? true);
+      return {
+        user_id: r.user_id,
+        rank: i + 1,
+        prev_rank: null,
+        score: Number(r.score),
+        display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
+        username: visible ? p?.username ?? null : null,
+        avatar_url: visible ? p?.avatar_url ?? null : null,
+        is_self: isSelf,
+      };
+    });
+
+    return {
+      rows: decorated,
+      selfRow: decorated.find((r) => r.is_self) ?? null,
+      computedAt: list[0]?.computed_at ?? null,
+      total: decorated.length,
+    };
+  });
+
+export const getLeaderboardFilterOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<FilterOptions> => {
+    const { supabase, userId } = context;
+
+    const [{ data: cityRows }, { data: sportRows }, { data: myProfile }, { data: myPrefs }, { data: myMemberships }] =
+      await Promise.all([
+        supabase
+          .from("leaderboard_entries")
+          .select("scope_value")
+          .eq("scope_type", "city"),
+        supabase.from("sports").select("id, name").order("name"),
+        supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
+        supabase
+          .from("user_sport_prefs")
+          .select("favorite_sport_ids")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("club_members")
+          .select("club_id, clubs(id, name)")
+          .eq("user_id", userId),
+      ]);
+
+    const cities = Array.from(
+      new Set((cityRows ?? []).map((r: any) => r.scope_value).filter(Boolean)),
+    ).sort();
+
+    const myClubs = (myMemberships ?? [])
+      .map((m: any) => m.clubs)
+      .filter(Boolean)
+      .map((c: any) => ({ id: c.id, name: c.name }));
+
+    return {
+      cities,
+      sports: (sportRows ?? []).map((s: any) => ({ id: s.id, name: s.name })),
+      clubs: myClubs,
+      myCity: myProfile?.city ? String(myProfile.city).toLowerCase().trim() : null,
+      myPrimarySport:
+        (myPrefs?.favorite_sport_ids as string[] | null)?.[0] ?? null,
+      myClubs,
+    };
+  });
+
+export const getMyLeaderboardRanks = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<MyRank[]> => {
+    const { data } = await context.supabase
+      .from("leaderboard_entries")
+      .select("board_type, period, scope_type, scope_value, rank, score")
+      .eq("user_id", context.userId)
+      .eq("scope_type", "global")
+      .in("period", ["all_time"])
+      .order("rank", { ascending: true });
+    return (data ?? []) as MyRank[];
+  });
+
+export const getDeenCommunityCounter = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<DeenCounter> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const now = new Date();
+    const weekStart = new Date(now);
+    const day = weekStart.getUTCDay();
+    const diff = (day + 6) % 7; // Monday start
+    weekStart.setUTCDate(weekStart.getUTCDate() - diff);
+    weekStart.setUTCHours(0, 0, 0, 0);
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+
+    const [{ count: weekCount }, { count: monthCount }] = await Promise.all([
+      supabaseAdmin
+        .from("prayer_logs")
+        .select("id", { count: "exact", head: true })
+        .gte("prayed_at", weekStart.toISOString()),
+      supabaseAdmin
+        .from("prayer_logs")
+        .select("id", { count: "exact", head: true })
+        .gte("prayed_at", monthStart.toISOString()),
+    ]);
+
+    return {
+      weekTotal: weekCount ?? 0,
+      monthTotal: monthCount ?? 0,
+      weekStart: weekStart.toISOString(),
+    };
+  });
