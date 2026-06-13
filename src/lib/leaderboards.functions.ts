@@ -309,3 +309,121 @@ export const getDeenCommunityCounter = createServerFn({ method: "GET" })
       weekStart: weekStart.toISOString(),
     };
   });
+
+// Top Movers — biggest rank improvements on the weekly XP global board.
+export type TopMover = {
+  user_id: string;
+  rank: number;
+  prev_rank: number;
+  delta: number;
+  score: number;
+  display_name: string | null;
+  avatar_url: string | null;
+};
+
+export const getTopMovers = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<TopMover[]> => {
+    const { supabase } = context;
+    let { data: rows } = await supabase
+      .from("leaderboard_entries")
+      .select("user_id, rank, prev_rank, score")
+      .eq("board_type", "xp")
+      .eq("period", "weekly")
+      .eq("scope_type", "global")
+      .eq("scope_value", "all")
+      .not("prev_rank", "is", null)
+      .limit(200);
+    if (!rows || rows.length === 0) {
+      const fb = await supabase
+        .from("leaderboard_entries")
+        .select("user_id, rank, prev_rank, score")
+        .eq("board_type", "xp")
+        .eq("period", "all_time")
+        .eq("scope_type", "global")
+        .eq("scope_value", "all")
+        .not("prev_rank", "is", null)
+        .limit(200);
+      rows = fb.data ?? [];
+    }
+    const movers = (rows ?? [])
+      .map((r: any) => ({
+        user_id: r.user_id as string,
+        rank: r.rank as number,
+        prev_rank: r.prev_rank as number,
+        score: Number(r.score),
+        delta: (r.prev_rank as number) - (r.rank as number),
+      }))
+      .filter((m) => m.delta > 0)
+      .sort((a, b) => b.delta - a.delta)
+      .slice(0, 8);
+    if (movers.length === 0) return [];
+    const ids = movers.map((m) => m.user_id);
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, is_public")
+      .in("id", ids);
+    const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    return movers.map((m) => {
+      const p = pmap.get(m.user_id);
+      const visible = p?.is_public ?? true;
+      return {
+        ...m,
+        display_name: visible ? p?.display_name ?? "Player" : "Anonymous",
+        avatar_url: visible ? p?.avatar_url ?? null : null,
+      };
+    });
+  });
+
+// Club XP standings — live aggregate from xp_events for club members.
+export type ClubStanding = {
+  user_id: string;
+  total_xp: number;
+  rank: number;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_self: boolean;
+};
+
+export const getClubXpStandings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string }) => d)
+  .handler(async ({ data, context }): Promise<ClubStanding[]> => {
+    const { supabase, userId } = context;
+    const { data: members } = await supabase
+      .from("club_members")
+      .select("user_id")
+      .eq("club_id", data.clubId);
+    const ids = (members ?? []).map((m: any) => m.user_id);
+    if (ids.length === 0) return [];
+    const { data: events } = await supabase
+      .from("xp_events")
+      .select("user_id, amount")
+      .in("user_id", ids);
+    const totals = new Map<string, number>();
+    for (const id of ids) totals.set(id, 0);
+    for (const e of (events ?? []) as any[]) {
+      totals.set(e.user_id, (totals.get(e.user_id) ?? 0) + Number(e.amount ?? 0));
+    }
+    const { data: profs } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url, is_public")
+      .in("id", ids);
+    const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    return [...totals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 50)
+      .map(([uid, total], i) => {
+        const p = pmap.get(uid);
+        const isSelf = uid === userId;
+        const visible = isSelf || (p?.is_public ?? true);
+        return {
+          user_id: uid,
+          total_xp: total,
+          rank: i + 1,
+          display_name: visible ? p?.display_name ?? "Player" : "Anonymous",
+          avatar_url: visible ? p?.avatar_url ?? null : null,
+          is_self: isSelf,
+        };
+      });
+  });
