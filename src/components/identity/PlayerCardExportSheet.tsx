@@ -20,6 +20,7 @@ import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
+import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
