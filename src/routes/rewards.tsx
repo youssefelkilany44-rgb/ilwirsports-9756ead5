@@ -17,6 +17,7 @@ import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligen
 import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { ScratchReveal } from "@/components/rewards/ScratchReveal";
+import { LockTile } from "@/components/rewards/LockTile";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
@@ -355,9 +356,7 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
             </button>
           </ScratchReveal>
         ) : (
-          <div className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-widest text-mist">
-            <Lock className="h-3 w-3" /> Locked
-          </div>
+          <LockTile level={reward.level} />
         )}
       </div>
       {reward.unlocked && exp && (
