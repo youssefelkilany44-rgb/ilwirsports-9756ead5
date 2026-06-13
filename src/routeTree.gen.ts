@@ -255,6 +255,7 @@ import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
+import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
@@ -1542,6 +1543,12 @@ const ApiPublicHooksGscSnapshotRoute =
     path: '/api/public/hooks/gsc-snapshot',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGoldenSessionPickRoute =
+  ApiPublicHooksGoldenSessionPickRouteImport.update({
+    id: '/api/public/hooks/golden-session-pick',
+    path: '/api/public/hooks/golden-session-pick',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDispatchScheduledCampaignsRoute =
   ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
     id: '/api/public/hooks/dispatch-scheduled-campaigns',
@@ -1850,6 +1857,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
@@ -2106,6 +2114,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
@@ -2368,6 +2377,7 @@ export interface FileRoutesById {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
@@ -2629,6 +2639,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/publish-scheduled'
@@ -2885,6 +2896,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/publish-scheduled'
@@ -3146,6 +3158,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/publish-scheduled'
@@ -3277,6 +3290,7 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  ApiPublicHooksGoldenSessionPickRoute: typeof ApiPublicHooksGoldenSessionPickRoute
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
@@ -5024,6 +5038,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGscSnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/golden-session-pick': {
+      id: '/api/public/hooks/golden-session-pick'
+      path: '/api/public/hooks/golden-session-pick'
+      fullPath: '/api/public/hooks/golden-session-pick'
+      preLoaderRoute: typeof ApiPublicHooksGoldenSessionPickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/dispatch-scheduled-campaigns': {
       id: '/api/public/hooks/dispatch-scheduled-campaigns'
       path: '/api/public/hooks/dispatch-scheduled-campaigns'
@@ -5701,6 +5722,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
+  ApiPublicHooksGoldenSessionPickRoute: ApiPublicHooksGoldenSessionPickRoute,
   ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
