@@ -42,6 +42,7 @@ import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
+import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
