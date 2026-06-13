@@ -454,6 +454,10 @@ function DeenPage() {
         </div>
       </section>
 
+      <CommunityPrayerCounter />
+
+
+
       {!barakah && (
         <section className="relative mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-active-gold)] bg-gradient-onyx p-5 text-center shadow-depth-2 glow-gold-sm">
           <div
