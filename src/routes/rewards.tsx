@@ -285,6 +285,13 @@ function RewardsPage() {
       >
         <Sparkles className="h-4 w-4" /> Visit Store
       </Link>
+      <Link
+        to="/play"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core/10 px-4 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/20"
+      >
+        Open Play Hub
+      </Link>
+
     </div>
   );
 }
