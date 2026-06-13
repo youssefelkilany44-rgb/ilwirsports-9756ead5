@@ -16,6 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
+import { LiveBadge } from "@/components/leaderboards/LiveBadge";
+import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
@@ -42,16 +44,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: "all_time", label: "All-time" },
 ];
 
-function fmtAgo(iso: string | null): string {
-  if (!iso) return "—";
-  const ms = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(ms / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.floor(hr / 24)}d ago`;
-}
 
 function Movement({ rank, prev }: { rank: number; prev: number | null }) {
   if (prev == null) return <Minus className="size-3 text-muted-foreground" aria-label="new" />;
@@ -164,10 +156,23 @@ function LeaderboardsPage() {
     staleTime: 60_000,
   });
 
-  const rows = data?.rows ?? [];
+  const liveSelfXp = useMyTotalXp();
+  // Live self override: between 5-min snapshot refreshes, recompute the
+  // signed-in user's own XP score client-side so their row never lags.
+  const rows: LeaderboardRow[] = useMemo(() => {
+    const base = data?.rows ?? [];
+    if (board !== "xp" || !user) return base;
+    return base.map((r) =>
+      r.is_self ? { ...r, score: Math.max(r.score, liveSelfXp) } : r,
+    );
+  }, [data?.rows, board, user, liveSelfXp]);
+  const liveSelfRow: LeaderboardRow | null = useMemo(() => {
+    if (!data?.selfRow) return null;
+    if (board !== "xp") return data.selfRow;
+    return { ...data.selfRow, score: Math.max(data.selfRow.score, liveSelfXp) };
+  }, [data?.selfRow, board, liveSelfXp]);
   const visible = rows.slice(0, visibleCount);
-  const showSelfPin =
-    data?.selfRow && !visible.some((r) => r.is_self);
+  const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);
 
   // Hide Club board entirely if user has no clubs
   const boardList = useMemo(
@@ -183,8 +188,8 @@ function LeaderboardsPage() {
             <ArrowLeft className="size-5" />
           </Link>
           <h1 className="text-base font-semibold">Leaderboards</h1>
-          <div className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">
-            Updated {fmtAgo(data?.computedAt ?? null)}
+          <div className="ml-auto">
+            <LiveBadge />
           </div>
         </div>
       </header>
@@ -319,10 +324,10 @@ function LeaderboardsPage() {
         </div>
 
         {/* Self pin */}
-        {showSelfPin && data?.selfRow && (
+        {showSelfPin && liveSelfRow && (
           <div className="sticky bottom-20 z-20 pt-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">Your rank</div>
-            <Row r={data.selfRow} board={board} />
+            <Row r={liveSelfRow} board={board} />
           </div>
         )}
       </main>
