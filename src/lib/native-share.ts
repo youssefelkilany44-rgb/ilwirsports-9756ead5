@@ -74,10 +74,9 @@ async function isNative(): Promise<boolean> {
 
 async function nativeShare(payload: ShareImagePayload): Promise<boolean> {
   try {
-    const [{ Filesystem, Directory }, { Share }, { App }] = await Promise.all([
+    const [{ Filesystem, Directory }, { Share }] = await Promise.all([
       import("@capacitor/filesystem"),
       import("@capacitor/share"),
-      import("@capacitor/app"),
     ]);
     const base64 = await blobToBase64(payload.blob);
     const written = await Filesystem.writeFile({
