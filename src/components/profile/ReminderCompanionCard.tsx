@@ -594,8 +594,7 @@ export function ReminderCompanionCard({
                           className="mt-1 w-full rounded-xl border border-border bg-background/60 px-2 py-2 text-sm text-pearl disabled:opacity-50"
                         >
                           <option value="in_app">In-app only</option>
-                          <option value="email" disabled>Email (coming soon)</option>
-                          <option value="push" disabled>Push (coming soon)</option>
+
                         </select>
                       </label>
                     </div>

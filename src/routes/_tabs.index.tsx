@@ -505,14 +505,25 @@ function HomePage() {
           Your <span className="text-gradient-emerald">sports ecosystem</span> for prayer-aware sessions, brotherhood, and venues.
         </h1>
         <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
-        <Link
-          to="/sessions/map"
-          aria-label="Open Discovery Map"
-          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
-        >
-          <Radar className="h-3.5 w-3.5 text-emerald-glow" />
-          Open Discovery Map
-        </Link>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Link
+            to="/sessions/map"
+            aria-label="Open Discovery Map"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
+          >
+            <Radar className="h-3.5 w-3.5 text-emerald-glow" />
+            Open Discovery Map
+          </Link>
+          <Link
+            to="/discover"
+            aria-label="Discover trending sports, cities, sessions and clubs"
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow backdrop-blur-md transition hover:bg-emerald-core/20 active:scale-[0.97]"
+          >
+            <Radar className="h-3.5 w-3.5" />
+            Discover ILWIR
+          </Link>
+        </div>
+
       </section>
 
       <LocationConfirmPrompt className="mx-5 mt-4" />

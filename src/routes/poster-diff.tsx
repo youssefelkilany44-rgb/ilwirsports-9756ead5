@@ -27,10 +27,14 @@ import {
 import { renderSharePoster, type SessionLite } from "@/lib/share-poster";
 import { generateInviteImage, type InviteImageInput } from "@/lib/invite-image";
 
+import { requireStaffClient } from "@/lib/require-staff-client";
+
 export const Route = createFileRoute("/poster-diff")({
-  head: () => ({ meta: [{ title: "Poster Parity QA — ILWIR" }] }),
+  beforeLoad: () => requireStaffClient(),
+  head: () => ({ meta: [{ title: "Poster Parity QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: PosterDiffPage,
 });
+
 
 type MoodCase = { key: string; label: string; sport: string };
 const CASES: MoodCase[] = [
