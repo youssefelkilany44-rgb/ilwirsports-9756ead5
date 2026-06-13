@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
+import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 
 import {
   getClubDetail,
@@ -303,28 +304,34 @@ function ClubDetailPage() {
         )}
 
         {tab === "Rankings" && (
-          <ul className="space-y-2">
-            {(data.rankings as any[]).length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-                No matches played yet.
-              </p>
-            ) : (
-              (data.rankings as any[]).map((r, i) => (
-                <li key={r.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
-                    {i + 1}
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-sm text-pearl">{r.profiles?.display_name ?? "Player"}</p>
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                      {r.wins}W · {r.losses}L · {r.mvp_count} MVP
-                    </p>
-                  </div>
-                  <span className="font-display text-base font-bold text-emerald-glow">{r.points}</span>
-                </li>
-              ))
-            )}
-          </ul>
+          <div className="space-y-4">
+            <ClubXpStandings clubId={clubId} />
+            <ul className="space-y-2">
+              {(data.rankings as any[]).length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                  No matches played yet.
+                </p>
+              ) : (
+                <>
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-mist px-1">Match Record</p>
+                  {(data.rankings as any[]).map((r, i) => (
+                    <li key={r.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                      <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
+                        {i + 1}
+                      </span>
+                      <div className="flex-1">
+                        <p className="text-sm text-pearl">{r.profiles?.display_name ?? "Player"}</p>
+                        <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                          {r.wins}W · {r.losses}L · {r.mvp_count} MVP
+                        </p>
+                      </div>
+                      <span className="font-display text-base font-bold text-emerald-glow">{r.points}</span>
+                    </li>
+                  ))}
+                </>
+              )}
+            </ul>
+          </div>
         )}
 
         {tab === "Announcements" && (

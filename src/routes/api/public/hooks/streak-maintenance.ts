@@ -298,6 +298,68 @@ async function handler() {
     console.warn("[streak-maintenance] rarity refresh failed", (e as Error).message);
   }
 
+  // === Rank-change push notifications ===================================
+  // Compare current rank vs prev_rank on the precomputed leaderboard
+  // snapshot. Fires a single dedup'd notification per (user, board, period,
+  // scope, computed_at) so re-running the hook never spams.
+  let rankNotified = 0;
+  try {
+    const { data: changes } = await supabaseAdmin
+      .from("leaderboard_entries")
+      .select("user_id, board_type, period, scope_type, scope_value, rank, prev_rank, computed_at")
+      .not("prev_rank", "is", null)
+      .lte("rank", 100);
+    const BOARD_NAME: Record<string, string> = {
+      xp: "XP",
+      sessions_hosted: "Sessions Hosted",
+      attendance: "Attendance",
+      mvp: "MVPs",
+      streak: "Streak",
+    };
+    for (const c of (changes ?? []) as any[]) {
+      if (c.rank === c.prev_rank) continue;
+      const diff = c.prev_rank - c.rank;
+      if (Math.abs(diff) < 1) continue;
+      const up = diff > 0;
+      const boardLabel = BOARD_NAME[c.board_type] ?? c.board_type;
+      const scopeNote =
+        c.scope_type === "global"
+          ? "global"
+          : `${c.scope_type} ${c.scope_value}`;
+      const dateKey = String(c.computed_at).slice(0, 10);
+      try {
+        const res = await enqueueNotification({
+          userId: c.user_id,
+          category: "achievement",
+          type: up ? "rank_up" : "rank_down",
+          title: up
+            ? `You climbed to #${c.rank} on ${boardLabel}`
+            : `You dropped to #${c.rank} on ${boardLabel}`,
+          body: up
+            ? `Up ${Math.abs(diff)} on the ${scopeNote} board — keep the momentum.`
+            : `Down ${Math.abs(diff)} on the ${scopeNote} board — climb back tonight.`,
+          link: "/leaderboards",
+          dedupKey: `rank_change:${c.user_id}:${c.board_type}:${c.period}:${c.scope_type}:${c.scope_value}:${dateKey}`,
+          priority: up ? 5 : 4,
+          metadata: {
+            board: c.board_type,
+            period: c.period,
+            scope_type: c.scope_type,
+            scope_value: c.scope_value,
+            rank: c.rank,
+            prev_rank: c.prev_rank,
+            delta: diff,
+          },
+        });
+        if ((res as any)?.sent) rankNotified++;
+      } catch (e) {
+        // never block hook on a single user
+      }
+    }
+  } catch (e) {
+    console.warn("[streak-maintenance] rank-change detect failed", (e as Error).message);
+  }
+
   return Response.json({
     ok: true,
     users: userIds.length,
@@ -307,5 +369,6 @@ async function handler() {
     streaksReset,
     achievementsUnlocked,
     usersWithNewBadges,
+    rankNotified,
   });
 }

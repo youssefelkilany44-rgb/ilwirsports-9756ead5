@@ -269,6 +269,7 @@ import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } fr
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
+import { Route as ApiPublicOgRankUserIdRouteImport } from './routes/api/public/og/rank.$userId'
 import { Route as ApiPublicOgJoinSlugRouteImport } from './routes/api.public.og.join.$slug'
 import { Route as ApiPublicOgInviteCodeRouteImport } from './routes/api.public.og.invite.$code'
 import { Route as ApiPublicOgBadgeCodeRouteImport } from './routes/api/public/og/badge.$code'
@@ -1629,6 +1630,11 @@ const ApiPublicOgSessionSlugSlugRoute =
     path: '/api/public/og/session-slug/$slug',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOgRankUserIdRoute = ApiPublicOgRankUserIdRouteImport.update({
+  id: '/api/public/og/rank/$userId',
+  path: '/api/public/og/rank/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOgJoinSlugRoute = ApiPublicOgJoinSlugRouteImport.update({
   id: '/api/public/og/join/$slug',
   path: '/api/public/og/join/$slug',
@@ -1918,6 +1924,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/rank/$userId': typeof ApiPublicOgRankUserIdRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
@@ -2180,6 +2187,7 @@ export interface FileRoutesByTo {
   '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/rank/$userId': typeof ApiPublicOgRankUserIdRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
@@ -2448,6 +2456,7 @@ export interface FileRoutesById {
   '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
+  '/api/public/og/rank/$userId': typeof ApiPublicOgRankUserIdRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
@@ -2715,6 +2724,7 @@ export interface FileRouteTypes {
     | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
+    | '/api/public/og/rank/$userId'
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
@@ -2977,6 +2987,7 @@ export interface FileRouteTypes {
     | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
+    | '/api/public/og/rank/$userId'
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
@@ -3244,6 +3255,7 @@ export interface FileRouteTypes {
     | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
+    | '/api/public/og/rank/$userId'
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
@@ -3377,6 +3389,7 @@ export interface RootRouteChildren {
   ApiPublicOgBadgeCodeRoute: typeof ApiPublicOgBadgeCodeRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
   ApiPublicOgJoinSlugRoute: typeof ApiPublicOgJoinSlugRoute
+  ApiPublicOgRankUserIdRoute: typeof ApiPublicOgRankUserIdRoute
   ApiPublicOgSessionSlugSlugRoute: typeof ApiPublicOgSessionSlugSlugRoute
   ApiPublicOgSessionSessionIdRoute: typeof ApiPublicOgSessionSessionIdRoute
   ApiPublicOgUserHandleRoute: typeof ApiPublicOgUserHandleRoute
@@ -5204,6 +5217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgSessionSlugSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/rank/$userId': {
+      id: '/api/public/og/rank/$userId'
+      path: '/api/public/og/rank/$userId'
+      fullPath: '/api/public/og/rank/$userId'
+      preLoaderRoute: typeof ApiPublicOgRankUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/og/join/$slug': {
       id: '/api/public/og/join/$slug'
       path: '/api/public/og/join/$slug'
@@ -5852,6 +5872,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOgBadgeCodeRoute: ApiPublicOgBadgeCodeRoute,
   ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
   ApiPublicOgJoinSlugRoute: ApiPublicOgJoinSlugRoute,
+  ApiPublicOgRankUserIdRoute: ApiPublicOgRankUserIdRoute,
   ApiPublicOgSessionSlugSlugRoute: ApiPublicOgSessionSlugSlugRoute,
   ApiPublicOgSessionSessionIdRoute: ApiPublicOgSessionSessionIdRoute,
   ApiPublicOgUserHandleRoute: ApiPublicOgUserHandleRoute,
