@@ -208,8 +208,7 @@ function SheetBody({
         <StatTile label="Clubs" value={profile.clubs.length} />
       </div>
 
-      {/* Mini reputation radar (self-only — depth without leaking other users' stats) */}
-      <QuickSheetRadarMini userId={profile.id} isSelf={profile.mutual.is_self} />
+      {/* Radar moved above — kept here intentionally blank to avoid a duplicate render. */}
 
       {/* Share card (self-only) */}
       {profile.mutual.is_self && handle && (
