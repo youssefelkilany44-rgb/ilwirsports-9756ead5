@@ -983,6 +983,48 @@ export const getProductImageUploadUrl = createServerFn({ method: "POST" })
     return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
   });
 
+export const updateProductImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string; position?: number; alt?: string | null }) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        position: z.number().int().optional(),
+        alt: z.string().max(200).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { id, ...patch } = data;
+    const { error } = await supabaseAdmin.from("product_images").update(patch).eq("id", id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { folder: string; ext: string }) =>
+    z
+      .object({
+        folder: z.string().regex(/^[a-z0-9-]{2,40}$/),
+        ext: z.string().regex(/^[a-z0-9]{2,5}$/),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const path = `${data.folder}/${crypto.randomUUID()}.${data.ext}`;
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("store-assets")
+      .createSignedUploadUrl(path);
+    if (error) throw new Error(error.message);
+    const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
+    return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
+  });
+
 // ============ ORDERS ============
 
 export const listOrders = createServerFn({ method: "GET" })
