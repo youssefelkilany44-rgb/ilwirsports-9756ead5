@@ -14,6 +14,7 @@ import { UpdatedBadge } from "@/components/seo/UpdatedBadge";
 
 interface Props {
   club: {
+    id: string;
     slug: string;
     name: string;
     description: string | null;
@@ -199,7 +200,7 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
           <h2 className="font-display text-2xl font-bold">Join {club.name} on {APP_BRAND}</h2>
           <p className="mt-2 text-sm text-mist">Private chapter. Founder-led. Entry is by invitation or quiet apply.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
-            <Link to="/clubs/$clubId" params={{ clubId: club.slug }} className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90">Apply</Link>
+            <Link to="/clubs/$clubId" params={{ clubId: club.id }} className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90">Apply</Link>
             <a href="/login" className="inline-flex items-center justify-center rounded-2xl border border-gold/30 bg-background/30 px-5 py-3 text-sm font-semibold text-pearl transition hover:bg-card/60">Create free account</a>
           </div>
         </section>
