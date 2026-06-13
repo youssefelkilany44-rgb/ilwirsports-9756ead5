@@ -86,22 +86,21 @@ async function nativeShare(payload: ShareImagePayload): Promise<boolean> {
     });
 
     if (payload.target === "instagram_story") {
-      // Try the dedicated IG Stories intent first.
+      // Try the dedicated IG Stories deep link first. If IG isn't installed
+      // or the scheme is denied we fall through to the system share sheet.
       try {
-        // iOS: instagram://library?LocalIdentifier=... requires Photos id, so
-        // we go through story-camera which lets the user pick the just-saved
-        // background. Android: ADD_TO_STORY intent w/ file uri.
         const ua = navigator.userAgent || "";
         const isAndroid = /Android/i.test(ua);
-        if (isAndroid) {
-          await App.openUrl({
-            url: `intent://share#Intent;package=com.instagram.android;action=com.instagram.share.ADD_TO_STORY;type=image/png;S.source_application=ilwirsports;end`,
-          });
-        } else {
-          await App.openUrl({ url: "instagram://story-camera" });
+        const url = isAndroid
+          ? `intent://share#Intent;package=com.instagram.android;action=com.instagram.share.ADD_TO_STORY;type=image/png;S.source_application=ilwirsports;end`
+          : "instagram://story-camera";
+        // Use window.open as a universal opener — works inside Capacitor's
+        // webview and on the web. If it returns null we fall through.
+        const w = window.open(url, "_blank");
+        if (w) {
+          await copyCaption(payload.caption);
+          return true;
         }
-        await copyCaption(payload.caption);
-        return true;
       } catch {
         // fall through to share sheet
       }
