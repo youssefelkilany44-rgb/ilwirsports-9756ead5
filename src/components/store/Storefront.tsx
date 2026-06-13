@@ -130,14 +130,14 @@ export function Storefront({ source, mode }: StorefrontProps) {
             <p className="mt-1 text-sm text-mist">Wear the code. Carry the crest.</p>
           </div>
           <div className="flex gap-2">
-            <button aria-label="Open wishlist" className="grid h-10 w-10 place-items-center rounded-full border border-hairline bg-card/60 text-mist backdrop-blur-md transition hover:text-gold">
+            <button aria-label="Open wishlist" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold">
               <Heart className="h-4 w-4" />
               <span className="sr-only">Wishlist</span>
             </button>
             <Link
               to={cartHref as any}
               aria-label="Open shopping cart"
-              className="relative grid h-10 w-10 place-items-center rounded-full border border-hairline bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+              className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <ShoppingBag className="h-4 w-4" />
               <span className="sr-only">Cart</span>
@@ -147,7 +147,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
         <PersonalMotivation surface="store" className="mt-4" />
 
-        <div className="mt-3 flex items-center gap-2 rounded-full border border-hairline bg-card/70 px-4 py-2.5 backdrop-blur-md">
+        <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
           <Search className="h-4 w-4 text-mist" />
           <input placeholder="Search jerseys, hoodies, accessories" className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none" />
         </div>
@@ -159,7 +159,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
               className={
                 i === 0
                   ? "shrink-0 rounded-full bg-gradient-gold px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
-                  : "shrink-0 rounded-full border border-hairline bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md"
+                  : "shrink-0 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md"
               }
             >
               {t}
@@ -181,7 +181,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       <SectionHeader eyebrow="Latest Drop" title="The Drop" hint="Limited release · numbered" />
 
       {isError ? (
-        <div role="alert" data-testid="store-error" className="mx-5 mt-3 rounded-2xl border border-hairline bg-card p-4 text-sm text-mist">
+        <div role="alert" data-testid="store-error" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
           <p className="font-semibold text-pearl">Couldn't load the store</p>
           <p className="mt-1 text-xs">{(error as Error)?.message ?? "Please try again."}</p>
           <button
@@ -196,7 +196,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       ) : isLoading ? (
         <StorefrontSkeleton />
       ) : products.length === 0 ? (
-        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-hairline bg-card p-4 text-sm text-mist">
+        <div data-testid="store-empty" className="mx-5 mt-3 rounded-2xl border border-border bg-card p-4 text-sm text-mist">
           <p className="font-semibold text-pearl">No products yet</p>
           <p className="mt-1 text-xs">Check back soon — new drops land weekly.</p>
         </div>
@@ -386,7 +386,7 @@ function HeroBanner({
               </span>
             )}
             {fallback && (
-              <span className="rounded-full border border-hairline bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
+              <span className="rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl backdrop-blur-md">
                 {(fallback.currency || "USD").toUpperCase()} {Math.round(fallback.price_cents / 100)}
               </span>
             )}
@@ -399,8 +399,8 @@ function HeroBanner({
 
 function PillarStrip() {
   return (
-    <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-hairline bg-card/60 backdrop-blur-md">
-      <div className="grid grid-cols-2 divide-x divide-y divide-hairline sm:grid-cols-5 sm:divide-y-0">
+    <section className="mx-5 mt-10 overflow-hidden rounded-2xl border border-border bg-card/60 backdrop-blur-md">
+      <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-5 sm:divide-y-0">
         {PILLARS.map((p) => (
           <div key={p} className="px-3 py-4 text-center">
             <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold/90">{p}</p>
@@ -413,7 +413,7 @@ function PillarStrip() {
 
 function StoryBlock() {
   return (
-    <section className="relative mx-5 mt-10 overflow-hidden rounded-[28px] border border-hairline bg-gradient-to-br from-card to-onyx p-8 text-center">
+    <section className="relative mx-5 mt-10 overflow-hidden rounded-[28px] border border-border bg-gradient-to-br from-card to-onyx p-8 text-center">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.08]"
@@ -444,7 +444,7 @@ function MembersStrip({ cartHref }: { cartHref: string }) {
         </div>
         <Link
           to={cartHref as any}
-          className="hidden shrink-0 rounded-full border border-hairline bg-card/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md sm:inline-block"
+          className="hidden shrink-0 rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-pearl backdrop-blur-md sm:inline-block"
         >
           Locker
         </Link>
@@ -455,7 +455,7 @@ function MembersStrip({ cartHref }: { cartHref: string }) {
 
 function CollectionTile({ c }: { c: StorefrontCollection }) {
   return (
-    <div className="group relative block aspect-[4/5] overflow-hidden rounded-2xl border border-hairline bg-card transition hover:border-gold/40">
+    <div className="group relative block aspect-[4/5] overflow-hidden rounded-2xl border border-border bg-card transition hover:border-gold/40">
       {c.image_url ? (
         <SmartImage
           src={c.image_url}
@@ -482,7 +482,7 @@ function StorefrontSkeleton() {
     <div data-testid="store-loading" role="status" aria-label="Loading store products" className="mt-3 px-5">
       <div className="grid grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="aspect-[4/5] rounded-2xl border border-hairline bg-card/60" />
+          <div key={i} className="aspect-[4/5] rounded-2xl border border-border bg-card/60" />
         ))}
       </div>
     </div>
@@ -522,7 +522,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
     <ProductLink
       source={source}
       slug={p.slug}
-      className="group relative block overflow-hidden rounded-2xl border border-hairline bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm"
+      className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm"
     >
       <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
         {img ? (
