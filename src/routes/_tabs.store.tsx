@@ -20,9 +20,12 @@ export const Route = createFileRoute("/_tabs/store")({
   ),
 });
 
-// Re-exports kept so existing store-error/empty tests that import these still pass.
+// Back-compat exports for existing tests that imported these symbols.
 export const STORE_MAX_RETRIES = 3;
 export function storeRetryDelay(attempt: number) {
   const base = Math.min(15_000, 500 * 2 ** attempt);
   return base + Math.floor(Math.random() * 250);
+}
+export function StorePage() {
+  return <Storefront source="live" mode="real" />;
 }
