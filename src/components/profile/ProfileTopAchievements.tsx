@@ -1,0 +1,72 @@
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
+import { Trophy, Sparkles, ArrowRight } from "lucide-react";
+import { getMyAchievements } from "@/lib/achievements.functions";
+
+/**
+ * Profile section: top 3 most recently unlocked badges from the real
+ * achievements engine. Click-through opens the full /rewards/achievements grid.
+ */
+export function ProfileTopAchievements() {
+  const fn = useServerFn(getMyAchievements);
+  const { data } = useQuery({
+    queryKey: ["achievements-rewards"], // share cache with rewards page
+    queryFn: () => fn(),
+    staleTime: 60_000,
+  });
+
+  const top = React.useMemo(() => {
+    const earned = (data?.achievements ?? []).filter((a: any) => a.unlocked);
+    earned.sort((a: any, b: any) => {
+      const ta = a.unlocked_at ? new Date(a.unlocked_at).getTime() : 0;
+      const tb = b.unlocked_at ? new Date(b.unlocked_at).getTime() : 0;
+      return tb - ta;
+    });
+    return earned.slice(0, 3);
+  }, [data?.achievements]);
+
+  if (!top.length) return null;
+
+  return (
+    <section className="mx-5 mt-4">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          Top Badges
+        </p>
+        <Link
+          to="/rewards/achievements"
+          className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow"
+        >
+          View all <ArrowRight className="h-3 w-3" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {top.map((a: any) => (
+          <div
+            key={a.code}
+            className="relative overflow-hidden rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3"
+            title={a.description}
+          >
+            <div className="flex items-start gap-2">
+              <div className="grid h-8 w-8 place-items-center rounded-xl bg-gold/20 text-gold">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[12px] font-bold text-pearl">
+                  {a.title}
+                </p>
+                {a.tier && (
+                  <p className="text-[8px] font-bold uppercase tracking-[0.22em] text-gold">
+                    {a.tier}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

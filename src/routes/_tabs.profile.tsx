@@ -55,6 +55,7 @@ import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
+import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getMyStreak } from "@/lib/user-streaks.functions";
@@ -468,6 +469,13 @@ function ProfilePage() {
           </div>
 
           <AchievementBadges items={athleteStatsQ.data.achievements} />
+        </section>
+      )}
+
+      <ProfileTopAchievements />
+
+      {athleteStatsQ.data && (
+        <section className="mx-5 mt-2 space-y-4">
           <SessionHeatmap cells={athleteStatsQ.data.heatmap} />
           <ProgressionChart data={athleteStatsQ.data.progression} />
         </section>

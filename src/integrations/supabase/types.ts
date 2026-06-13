@@ -22,6 +22,7 @@ export type Database = {
           description: string
           icon: string | null
           threshold_amount: number | null
+          tier: string | null
           title: string
         }
         Insert: {
@@ -31,6 +32,7 @@ export type Database = {
           description: string
           icon?: string | null
           threshold_amount?: number | null
+          tier?: string | null
           title: string
         }
         Update: {
@@ -40,6 +42,7 @@ export type Database = {
           description?: string
           icon?: string | null
           threshold_amount?: number | null
+          tier?: string | null
           title?: string
         }
         Relationships: []
