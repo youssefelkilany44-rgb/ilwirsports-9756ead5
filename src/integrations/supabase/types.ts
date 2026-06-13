@@ -5798,6 +5798,39 @@ export type Database = {
           },
         ]
       }
+      user_streaks: {
+        Row: {
+          current_days: number
+          freezes_available: number
+          freezes_refilled_month: string | null
+          last_active_date: string | null
+          last_freeze_used_at: string | null
+          longest_days: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          current_days?: number
+          freezes_available?: number
+          freezes_refilled_month?: string | null
+          last_active_date?: string | null
+          last_freeze_used_at?: string | null
+          longest_days?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          current_days?: number
+          freezes_available?: number
+          freezes_refilled_month?: string | null
+          last_active_date?: string | null
+          last_freeze_used_at?: string | null
+          longest_days?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_suspensions: {
         Row: {
           expires_at: string | null

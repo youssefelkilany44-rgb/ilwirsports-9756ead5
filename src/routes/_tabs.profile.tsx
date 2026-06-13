@@ -57,6 +57,7 @@ import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { getMyStreak } from "@/lib/user-streaks.functions";
 import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
@@ -144,6 +145,15 @@ function ProfilePage() {
     retry: serverFnRetry,
     retryDelay: serverFnRetryDelay,
   });
+  const streakFn = useServerFn(getMyStreak);
+  const streakQ = useQuery({
+    queryKey: ["user-streak", user?.id],
+    queryFn: () => streakFn({}),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const streakCurrent = streakQ.data?.current_days ?? 0;
+  const streakLongest = streakQ.data?.longest_days ?? 0;
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!user?.id) return;
@@ -409,7 +419,14 @@ function ProfilePage() {
           {/* consistency rings */}
           <div className="relative mt-5 grid grid-cols-3 gap-3">
             <Ring label="Consistency" value={id?.consistency ?? 0} suffix="%" tone="emerald" icon={Target} />
-            <Ring label="Streak" value={stats?.streak ?? 0} suffix="d" tone="gold" icon={Flame} />
+            <div>
+              <Ring label="Streak 🔥" value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
+              {streakLongest > 0 && (
+                <p className="mt-1 text-center text-[10px] uppercase tracking-[0.18em] text-mist">
+                  Longest {streakLongest}d
+                </p>
+              )}
+            </div>
             <Ring label="Wins" value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
           </div>
         </motion.div>

@@ -249,6 +249,7 @@ import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public
 import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
 import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
+import { Route as ApiPublicHooksStreakMaintenanceRouteImport } from './routes/api/public/hooks/streak-maintenance'
 import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
 import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/public/hooks/sitemap-health'
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
@@ -1509,6 +1510,12 @@ const ApiPublicHooksVenueCoverageSnapshotRoute =
     path: '/api/public/hooks/venue-coverage-snapshot',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksStreakMaintenanceRoute =
+  ApiPublicHooksStreakMaintenanceRouteImport.update({
+    id: '/api/public/hooks/streak-maintenance',
+    path: '/api/public/hooks/streak-maintenance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksStorageCleanupRoute =
   ApiPublicHooksStorageCleanupRouteImport.update({
     id: '/api/public/hooks/storage-cleanup',
@@ -1880,6 +1887,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
@@ -2139,6 +2147,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
@@ -2404,6 +2413,7 @@ export interface FileRoutesById {
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
   '/api/public/hooks/sitemap-health': typeof ApiPublicHooksSitemapHealthRoute
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
+  '/api/public/hooks/streak-maintenance': typeof ApiPublicHooksStreakMaintenanceRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
@@ -2668,6 +2678,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
@@ -2927,6 +2938,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
@@ -3191,6 +3203,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/session-reminders-test'
     | '/api/public/hooks/sitemap-health'
     | '/api/public/hooks/storage-cleanup'
+    | '/api/public/hooks/streak-maintenance'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
@@ -3325,6 +3338,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
   ApiPublicHooksSitemapHealthRoute: typeof ApiPublicHooksSitemapHealthRoute
   ApiPublicHooksStorageCleanupRoute: typeof ApiPublicHooksStorageCleanupRoute
+  ApiPublicHooksStreakMaintenanceRoute: typeof ApiPublicHooksStreakMaintenanceRoute
   ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicHooksWeeklyRecapRoute: typeof ApiPublicHooksWeeklyRecapRoute
@@ -5024,6 +5038,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksVenueCoverageSnapshotRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/streak-maintenance': {
+      id: '/api/public/hooks/streak-maintenance'
+      path: '/api/public/hooks/streak-maintenance'
+      fullPath: '/api/public/hooks/streak-maintenance'
+      preLoaderRoute: typeof ApiPublicHooksStreakMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/storage-cleanup': {
       id: '/api/public/hooks/storage-cleanup'
       path: '/api/public/hooks/storage-cleanup'
@@ -5774,6 +5795,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksSessionRemindersTestRoute,
   ApiPublicHooksSitemapHealthRoute: ApiPublicHooksSitemapHealthRoute,
   ApiPublicHooksStorageCleanupRoute: ApiPublicHooksStorageCleanupRoute,
+  ApiPublicHooksStreakMaintenanceRoute: ApiPublicHooksStreakMaintenanceRoute,
   ApiPublicHooksVenueCoverageSnapshotRoute:
     ApiPublicHooksVenueCoverageSnapshotRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
