@@ -74,6 +74,10 @@ export function PlayerQuickSheet({ userId, open, onOpenChange }: Props) {
           "max-h-[88vh] overflow-y-auto rounded-t-3xl border-gold/15 bg-onyx/95 px-0 pb-[calc(env(safe-area-inset-bottom)+1rem)]",
         )}
       >
+        <VisuallyHidden.Root>
+          <SheetTitle>{data?.display_name ?? "Player profile"}</SheetTitle>
+          <SheetDescription>Quick profile preview</SheetDescription>
+        </VisuallyHidden.Root>
         {/* grab handle */}
         <div className="mx-auto mb-2 mt-1 h-1.5 w-12 rounded-full bg-white/15" aria-hidden />
 
