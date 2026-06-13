@@ -190,7 +190,9 @@ function LeaderboardsPage() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
+        <XpGuidanceCard storageId="leaderboards" variant="inline" />
         {/* Board picker */}
+
         <div className="flex gap-2 overflow-x-auto -mx-4 px-4 scrollbar-hide">
           {boardList.map((b) => {
             const Icon = b.icon;
