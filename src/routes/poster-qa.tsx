@@ -11,10 +11,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Check, AlertTriangle } from "lucide-react";
 import { renderPlayerSharePoster } from "@/components/sessions/PlayerShareSheet";
 
+import { requireStaffClient } from "@/lib/require-staff-client";
+
 export const Route = createFileRoute("/poster-qa")({
-  head: () => ({ meta: [{ title: "Poster QA — ILWIR" }] }),
+  beforeLoad: () => requireStaffClient(),
+  head: () => ({ meta: [{ title: "Poster QA — ILWIR" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: PosterQaPage,
 });
+
 
 type Mood = "joined" | "squad_needed" | "last_spots" | "live" | "mvp_completed";
 const MOODS: Mood[] = ["joined", "squad_needed", "last_spots", "live", "mvp_completed"];
