@@ -103,9 +103,10 @@ export function Checkout({
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
   const cartKey = source === "live" ? ["cart"] : ["preview-cart"];
-  const cartQuery = useQuery({
+  const cartQuery = useQuery<any>({
     queryKey: cartKey,
-    queryFn: () => (source === "live" ? fetchLive() : fetchPreview()),
+    queryFn: () =>
+      source === "live" ? (fetchLive() as Promise<any>) : (fetchPreview() as Promise<any>),
   });
   const cart: NormalizedCart | null = cartQuery.data
     ? source === "live"
