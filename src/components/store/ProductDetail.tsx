@@ -67,12 +67,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
+  const extrasFn = useServerFn(getProductExtras);
+  const saveSize = useServerFn(updateMySizePref);
   const { reduced } = useMotionPreference();
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const [autoApplied, setAutoApplied] = useState(false);
+
+  // Sideload XP, reward, size pre-fill, verified reviewer ids.
+  const reviewerIds = useMemo(
+    () => Array.from(new Set((reviews ?? []).map((r) => r.user_id).filter(Boolean))).slice(0, 50),
+    [reviews],
+  );
+  const extras = useQuery({
+    queryKey: ["product-extras", source, product?.id, reviewerIds.join(",")],
+    enabled: !!product?.id && source === "live",
+    staleTime: 60_000,
+    queryFn: () =>
+      extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
+  });
 
   const add = useMutation({
     mutationFn: async (vid: string) => {
@@ -87,6 +104,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       setTimeout(() => setAdded(false), 1600);
     },
   });
+
 
   if (isLoading) {
     return (
