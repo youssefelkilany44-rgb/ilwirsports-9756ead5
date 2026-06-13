@@ -198,8 +198,8 @@ function LeaderboardsPage() {
             <ArrowLeft className="size-5" />
           </Link>
           <h1 className="text-base font-semibold">Leaderboards</h1>
-          <div className="ml-auto text-[10px] uppercase tracking-wider text-muted-foreground">
-            Updated {fmtAgo(data?.computedAt ?? null)}
+          <div className="ml-auto">
+            <LiveBadge />
           </div>
         </div>
       </header>
