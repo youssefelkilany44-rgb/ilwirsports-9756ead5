@@ -1,0 +1,503 @@
+/**
+ * PlayerCardArtwork — the pixel-perfect, fixed-size DOM the share/download
+ * flow rasterizes to PNG via html-to-image.
+ *
+ * Two layouts share the same identity data:
+ *   - aspect="square" → 1080×1080 (feed / chat)
+ *   - aspect="story"  → 1080×1920 (Instagram / status)
+ *
+ * Pure presentation. No data fetching, no Framer. Static styling so
+ * html-to-image captures a deterministic frame.
+ */
+import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import type { StatBlock } from "@/lib/athlete-stats.functions";
+
+export type PlayerCardData = {
+  name: string;
+  handle: string;
+  avatarUrl: string | null;
+  level: number;
+  tierName: string; // Rookie / Rising / ...
+  totalXp: number;
+  streakDays: number;
+  bestRank: number | null;
+  achievementsCount: number;
+  pinnedBadges: Array<{ label: string; tier: "bronze" | "silver" | "gold" }>;
+  stats: StatBlock[] | null; // null when private (other-user view)
+  qrDataUrl: string | null;
+  membershipTier: MembershipTier;
+};
+
+type Props = PlayerCardData & {
+  aspect: "square" | "story";
+};
+
+const SIZE = {
+  square: { w: 1080, h: 1080 },
+  story: { w: 1080, h: 1920 },
+} as const;
+
+function fmtXp(n: number) {
+  if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+  return String(n);
+}
+
+function MiniRadar({ stats, size }: { stats: StatBlock[] | null; size: number }) {
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 36;
+  const keys: Array<{ key: string; value: number }> =
+    stats && stats.length === 6
+      ? stats.map((s) => ({ key: s.key, value: s.value }))
+      : ["ATT", "PAC", "STA", "ENG", "DIS", "IMM"].map((k) => ({ key: k, value: 55 }));
+  const n = keys.length;
+  const point = (i: number, v: number) => {
+    const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+    const rad = (v / 99) * r;
+    return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad];
+  };
+  const ring = (frac: number) =>
+    keys
+      .map((_, i) => {
+        const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+        return `${i === 0 ? "M" : "L"}${(cx + Math.cos(a) * r * frac).toFixed(1)},${(cy + Math.sin(a) * r * frac).toFixed(1)}`;
+      })
+      .join(" ") + " Z";
+  const path =
+    keys
+      .map((s, i) => {
+        const [x, y] = point(i, s.value);
+        return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ") + " Z";
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ overflow: "visible" }}>
+      <defs>
+        <radialGradient id="cardRadarFill" cx="50%" cy="50%" r="70%">
+          <stop offset="0%" stopColor="oklch(0.78 0.17 156 / 0.55)" />
+          <stop offset="100%" stopColor="oklch(0.78 0.12 82 / 0.18)" />
+        </radialGradient>
+      </defs>
+      {[0.25, 0.5, 0.75, 1].map((f) => (
+        <path key={f} d={ring(f)} fill="none" stroke="oklch(0.78 0.12 82 / 0.22)" strokeWidth={1} />
+      ))}
+      {keys.map((_, i) => {
+        const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+        return (
+          <line
+            key={i}
+            x1={cx}
+            y1={cy}
+            x2={cx + Math.cos(a) * r}
+            y2={cy + Math.sin(a) * r}
+            stroke="oklch(0.78 0.12 82 / 0.18)"
+            strokeWidth={1}
+          />
+        );
+      })}
+      <path
+        d={path}
+        fill="url(#cardRadarFill)"
+        stroke="oklch(0.86 0.08 84)"
+        strokeWidth={2}
+      />
+      {keys.map((s, i) => {
+        const a = (Math.PI * 2 * i) / n - Math.PI / 2;
+        const lx = cx + Math.cos(a) * (r + 22);
+        const ly = cy + Math.sin(a) * (r + 22);
+        return (
+          <text
+            key={s.key}
+            x={lx}
+            y={ly}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            style={{
+              font: "700 18px ui-monospace, monospace",
+              letterSpacing: "0.18em",
+              fill: "oklch(0.86 0.10 84)",
+            }}
+          >
+            {s.key}
+          </text>
+        );
+      })}
+    </svg>
+  );
+}
+
+function StatPill({ label, value, accent }: { label: string; value: string; accent?: string }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: "18px 22px",
+        background: "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))",
+        border: "1px solid oklch(0.78 0.12 82 / 0.24)",
+        borderRadius: 22,
+        minWidth: 130,
+      }}
+    >
+      <div
+        style={{
+          font: "800 32px system-ui, -apple-system, sans-serif",
+          color: accent ?? "oklch(0.94 0.04 84)",
+          letterSpacing: "-0.01em",
+        }}
+      >
+        {value}
+      </div>
+      <div
+        style={{
+          marginTop: 4,
+          font: "700 11px ui-monospace, monospace",
+          color: "oklch(0.78 0.06 84 / 0.85)",
+          letterSpacing: "0.22em",
+          textTransform: "uppercase",
+        }}
+      >
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function Badge({ label, tier }: { label: string; tier: "bronze" | "silver" | "gold" }) {
+  const color =
+    tier === "gold"
+      ? "oklch(0.88 0.16 84)"
+      : tier === "silver"
+        ? "oklch(0.82 0.02 240)"
+        : "oklch(0.72 0.12 60)";
+  return (
+    <div
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "10px 16px",
+        borderRadius: 999,
+        border: `1.5px solid ${color}`,
+        background: `color-mix(in oklab, ${color} 10%, transparent)`,
+        font: "700 13px system-ui, sans-serif",
+        color,
+        letterSpacing: "0.04em",
+      }}
+    >
+      <span style={{ width: 8, height: 8, borderRadius: 999, background: color }} />
+      {label}
+    </div>
+  );
+}
+
+export function PlayerCardArtwork(props: Props) {
+  const { aspect } = props;
+  const { w, h } = SIZE[aspect];
+  const visuals = TIER_VISUALS[props.membershipTier];
+  const isStory = aspect === "story";
+
+  return (
+    <div
+      style={{
+        width: w,
+        height: h,
+        position: "relative",
+        background:
+          "radial-gradient(120% 80% at 50% -10%, oklch(0.22 0.04 160 / 0.55), transparent 60%), linear-gradient(180deg, oklch(0.14 0.01 240) 0%, oklch(0.10 0.01 240) 100%)",
+        overflow: "hidden",
+        fontFamily: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        color: "oklch(0.95 0.02 84)",
+      }}
+    >
+      {/* Tier frame */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 22,
+          borderRadius: 36,
+          padding: 2,
+          background: visuals.frame,
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: 34,
+            background:
+              "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)",
+            padding: isStory ? 56 : 48,
+            display: "flex",
+            flexDirection: "column",
+            position: "relative",
+            overflow: "hidden",
+          }}
+        >
+          {visuals.innerTint ? (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                borderRadius: 34,
+                background: visuals.innerTint,
+                pointerEvents: "none",
+              }}
+            />
+          ) : null}
+
+          {/* Top brand row */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            <div
+              style={{
+                font: "900 22px ui-monospace, monospace",
+                letterSpacing: "0.36em",
+                color: "oklch(0.88 0.16 84)",
+              }}
+            >
+              ILWIR
+            </div>
+            <div
+              style={{
+                font: "700 12px ui-monospace, monospace",
+                letterSpacing: "0.28em",
+                color: "oklch(0.86 0.10 84 / 0.7)",
+                textTransform: "uppercase",
+              }}
+            >
+              {visuals.label} · Player Card
+            </div>
+          </div>
+
+          {/* Identity */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 28,
+              marginTop: isStory ? 64 : 40,
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            <div
+              style={{
+                width: isStory ? 200 : 168,
+                height: isStory ? 200 : 168,
+                borderRadius: 999,
+                padding: 3,
+                background: visuals.frame,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  borderRadius: 999,
+                  overflow: "hidden",
+                  background: "oklch(0.18 0.02 160)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {props.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={props.avatarUrl}
+                    alt=""
+                    crossOrigin="anonymous"
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      font: "800 64px system-ui",
+                      color: "oklch(0.88 0.16 84)",
+                    }}
+                  >
+                    {(props.name?.[0] ?? "I").toUpperCase()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  font: `900 ${isStory ? 64 : 56}px system-ui`,
+                  letterSpacing: "-0.02em",
+                  lineHeight: 1.02,
+                  color: "oklch(0.96 0.02 84)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {props.name}
+              </div>
+              <div
+                style={{
+                  marginTop: 8,
+                  font: "600 22px ui-monospace, monospace",
+                  color: "oklch(0.86 0.10 84 / 0.85)",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                @{props.handle}
+              </div>
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 10,
+                  marginTop: 18,
+                  padding: "10px 16px",
+                  borderRadius: 999,
+                  border: "1.5px solid oklch(0.88 0.16 84 / 0.6)",
+                  background: "oklch(0.88 0.16 84 / 0.08)",
+                  font: "800 16px ui-monospace, monospace",
+                  letterSpacing: "0.18em",
+                  textTransform: "uppercase",
+                  color: "oklch(0.92 0.16 84)",
+                }}
+              >
+                Lv {props.level} · {props.tierName}
+              </div>
+            </div>
+          </div>
+
+          {/* Stat pills */}
+          <div
+            style={{
+              display: "flex",
+              gap: 14,
+              marginTop: isStory ? 56 : 36,
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            <StatPill label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
+            <StatPill
+              label="Streak"
+              value={`${props.streakDays}d`}
+              accent="oklch(0.86 0.16 40)"
+            />
+            <StatPill
+              label="Best Rank"
+              value={props.bestRank ? `#${props.bestRank}` : "—"}
+              accent="oklch(0.86 0.14 156)"
+            />
+            <StatPill
+              label="Trophies"
+              value={String(props.achievementsCount)}
+              accent="oklch(0.94 0.04 84)"
+            />
+          </div>
+
+          {/* Radar */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              marginTop: isStory ? 56 : 28,
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            <MiniRadar stats={props.stats} size={isStory ? 460 : 340} />
+          </div>
+
+          {/* Pinned badges */}
+          {props.pinnedBadges.length > 0 ? (
+            <div
+              style={{
+                display: "flex",
+                gap: 12,
+                justifyContent: "center",
+                flexWrap: "wrap",
+                marginTop: isStory ? 32 : 16,
+                position: "relative",
+                zIndex: 1,
+              }}
+            >
+              {props.pinnedBadges.slice(0, 3).map((b, i) => (
+                <Badge key={i} label={b.label} tier={b.tier} />
+              ))}
+            </div>
+          ) : null}
+
+          {/* Spacer */}
+          <div style={{ flex: 1 }} />
+
+          {/* Footer brand */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 24,
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  font: `900 ${isStory ? 36 : 28}px system-ui`,
+                  letterSpacing: "-0.01em",
+                  color: "oklch(0.96 0.04 84)",
+                }}
+              >
+                No Ego. Just ILWIR.
+              </div>
+              <div
+                style={{
+                  marginTop: 6,
+                  font: "700 14px ui-monospace, monospace",
+                  letterSpacing: "0.24em",
+                  color: "oklch(0.86 0.10 84 / 0.7)",
+                  textTransform: "uppercase",
+                }}
+              >
+                ilwirsports.app/play
+              </div>
+            </div>
+            {props.qrDataUrl ? (
+              <div
+                style={{
+                  background: "oklch(0.96 0.02 84)",
+                  padding: 10,
+                  borderRadius: 14,
+                  width: isStory ? 140 : 116,
+                  height: isStory ? 140 : 116,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={props.qrDataUrl}
+                  alt=""
+                  style={{ width: "100%", height: "100%", display: "block" }}
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,290 @@
+/**
+ * PlayerCardExportSheet — premium download flow for the player card.
+ *
+ * Replaces the SVG-fetch flow. Fetches identity + (self-only) athlete stats,
+ * generates a QR for /u/{handle}, renders <PlayerCardArtwork> off-screen at
+ * either 1080×1080 or 1080×1920, and rasterizes via html-to-image. Downloads
+ * the PNG and copies the selected caption to the clipboard.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+// html-to-image is dynamically imported in the click handler so its
+// browser-only globals never run during SSR.
+import QRCode from "qrcode";
+import { Download, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { useUserId } from "@/hooks/use-user-id";
+import { shareUrl } from "@/lib/routes";
+import { cn } from "@/lib/utils";
+import {
+  PlayerCardArtwork,
+  type PlayerCardData,
+} from "@/components/identity/PlayerCardArtwork";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  userId: string;
+  handle: string;
+  displayName: string;
+};
+
+type Aspect = "square" | "story";
+
+const CAPTIONS = (data: { level: number; streak: number }) => [
+  `Level ${data.level} and climbing 🔥 No ego, just ILWIR. Come play → ilwirsports.app/play`,
+  `${data.streak}-day streak. Built with purpose, driven by passion. Join the movement → ilwirsports.app/play`,
+  `Sport. Brotherhood. Identity. This is my ILWIR card. Come build yours → ilwirsports.app/play`,
+];
+
+export function PlayerCardExportSheet({
+  open,
+  onOpenChange,
+  userId,
+  handle,
+  displayName,
+}: Props) {
+  const viewerId = useUserId();
+  const isSelf = !!viewerId && viewerId === userId;
+
+  const fetchQuick = useServerFn(getPlayerQuickProfile);
+  const fetchStats = useServerFn(getAthleteStats);
+
+  const quick = useQuery({
+    queryKey: ["card-export-quick", userId],
+    enabled: open,
+    staleTime: 60_000,
+    queryFn: () => fetchQuick({ data: { userId } }),
+  });
+  const stats = useQuery({
+    queryKey: ["card-export-stats", userId],
+    enabled: open && isSelf,
+    staleTime: 60_000,
+    queryFn: () => fetchStats(),
+  });
+
+  const [aspect, setAspect] = useState<Aspect>("square");
+  const [captionIdx, setCaptionIdx] = useState(0);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  // Generate QR once we know the handle.
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    QRCode.toDataURL(shareUrl.user(handle), {
+      margin: 0,
+      width: 280,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0a0a0a", light: "#00000000" },
+    })
+      .then((u) => {
+        if (alive) setQrDataUrl(u);
+      })
+      .catch(() => {
+        /* QR is optional */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, handle]);
+
+  const cardData: PlayerCardData | null = useMemo(() => {
+    if (!quick.data) return null;
+    const q = quick.data;
+    const s = isSelf ? stats.data : null;
+    const achievementsCount = s?.achievements?.filter((a) => a.unlocked).length ?? 0;
+    const pinned = (s?.achievements ?? [])
+      .filter((a) => a.unlocked)
+      .slice(0, 3)
+      .map((a) => ({ label: a.title, tier: a.tier }));
+    return {
+      name: q.display_name ?? handle,
+      handle: q.username ?? handle,
+      avatarUrl: q.avatar_url,
+      level: q.identity.level,
+      tierName: q.identity.tier_name,
+      totalXp: q.identity.total_xp,
+      streakDays: s?.streak?.current ?? 0,
+      bestRank: q.identity.best_rank,
+      achievementsCount,
+      pinnedBadges: pinned,
+      stats: s?.stats ?? null,
+      qrDataUrl,
+      membershipTier: "free",
+    };
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl]);
+
+  const captions = useMemo(
+    () =>
+      CAPTIONS({
+        level: cardData?.level ?? 1,
+        streak: cardData?.streakDays ?? 0,
+      }),
+    [cardData?.level, cardData?.streakDays],
+  );
+
+  const onDownload = async () => {
+    if (!stageRef.current || !cardData) return;
+    setBusy(true);
+    try {
+      // Wait a tick for images (avatar/QR) to settle
+      await new Promise((r) => setTimeout(r, 80));
+      const node = stageRef.current.firstElementChild as HTMLElement | null;
+      if (!node) throw new Error("Card not mounted");
+      const { toPng } = await import("html-to-image");
+      const dataUrl = await toPng(node, {
+        cacheBust: true,
+        pixelRatio: 1, // node is already 1080px wide
+        backgroundColor: "#0a0a0a",
+        skipFonts: false,
+      });
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      // Copy caption alongside the download
+      try {
+        await navigator.clipboard.writeText(captions[captionIdx] ?? captions[0]);
+        toast.success("Card downloaded — caption copied", {
+          description: "Paste it into your post or status.",
+        });
+      } catch {
+        toast.success("Card downloaded");
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Couldn't export card");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md overflow-hidden border-gold/30 bg-card p-0">
+        <DialogHeader className="border-b border-gold/15 px-5 pt-5 pb-4">
+          <DialogTitle className="font-display text-base tracking-wide">
+            Your ILWIR Card
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 p-5">
+          {/* Aspect toggle */}
+          <div className="grid grid-cols-2 gap-2">
+            {(["square", "story"] as Aspect[]).map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => setAspect(a)}
+                className={cn(
+                  "rounded-2xl border px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] transition active:scale-[0.98]",
+                  aspect === a
+                    ? "border-gold/60 bg-gold/15 text-gold"
+                    : "border-white/10 bg-white/[0.03] text-foreground/70 hover:text-foreground",
+                )}
+              >
+                {a === "square" ? "Square · 1:1" : "Story · 9:16"}
+              </button>
+            ))}
+          </div>
+
+          {/* Live preview — fixed 320px wide, scaled from 1080px artwork */}
+          {(() => {
+            const PREVIEW_W = 320;
+            const SCALE = PREVIEW_W / 1080;
+            const previewH = aspect === "square" ? PREVIEW_W : Math.round(PREVIEW_W * (1920 / 1080));
+            return (
+              <div
+                className="relative mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black/40"
+                style={{ width: PREVIEW_W, height: previewH }}
+              >
+                {quick.isLoading || !cardData ? (
+                  <div className="flex h-full w-full items-center justify-center text-foreground/60">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      transformOrigin: "top left",
+                      transform: `scale(${SCALE})`,
+                      width: 1080,
+                      height: aspect === "square" ? 1080 : 1920,
+                    }}
+                  >
+                    <PlayerCardArtwork aspect={aspect} {...cardData} />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Captions */}
+          {cardData ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold/80">
+                <Sparkles className="h-3.5 w-3.5" /> Ready captions
+              </div>
+              <div className="space-y-1.5">
+                {captions.map((c, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setCaptionIdx(i)}
+                    className={cn(
+                      "w-full rounded-xl border px-3 py-2 text-left text-[12px] leading-snug transition",
+                      captionIdx === i
+                        ? "border-gold/50 bg-gold/10 text-foreground"
+                        : "border-white/10 bg-white/[0.02] text-foreground/70 hover:text-foreground",
+                    )}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Download */}
+          <button
+            type="button"
+            onClick={onDownload}
+            disabled={busy || !cardData}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Download PNG
+          </button>
+          <p className="text-center text-[10px] text-foreground/50">
+            Saved to your device first. Open WhatsApp / Instagram and attach the image.
+          </p>
+        </div>
+
+        {/* Off-screen full-resolution stage used for capture (1080px wide) */}
+        <div
+          ref={stageRef}
+          aria-hidden
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            pointerEvents: "none",
+            opacity: 0,
+            zIndex: -1,
+          }}
+        >
+          {cardData ? <PlayerCardArtwork aspect={aspect} {...cardData} /> : null}
+        </div>
+        {/* Suppress unused-name reference */}
+        <span className="sr-only">{displayName}</span>
+      </DialogContent>
+    </Dialog>
+  );
+}
