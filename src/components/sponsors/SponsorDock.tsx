@@ -226,14 +226,14 @@ function SponsorMarquee({ sponsors, animate }: { sponsors: SponsorDTO[]; animate
   return (
     <div className="relative mx-auto flex w-full flex-col items-center">
       <div className="relative flex w-full items-center justify-center" style={{ minHeight: 168 }}>
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           <motion.div
             key={current.id}
             initial={{ opacity: 0, y: 14, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -14, scale: 0.985 }}
             transition={{ duration: 1.1, ease: FADE_EASE }}
-            className="flex flex-col items-center"
+            className="absolute inset-0 flex flex-col items-center justify-center"
           >
             <SponsorPlate sponsor={current} size="hero" />
             {current.tagline && (
