@@ -104,6 +104,18 @@ async function computeMetrics(supabase: any, userId: string) {
   // Prefer share_referral_joins count when present (actual referrals); fall back to xp count
   const referrals = (referralRes as any)?.count ?? invited;
 
+  // Best (lowest) global all-time XP rank — null if not on the board yet.
+  const { data: rankRow } = await supabase
+    .from("leaderboard_entries")
+    .select("rank")
+    .eq("user_id", userId)
+    .eq("board_type", "xp")
+    .eq("period", "all_time")
+    .eq("scope_type", "global")
+    .eq("scope_value", "all")
+    .maybeSingle();
+  const bestXpRank: number | null = (rankRow as any)?.rank ?? null;
+
   return {
     attended,
     lateNight,
@@ -116,6 +128,7 @@ async function computeMetrics(supabase: any, userId: string) {
     streakLongest: (streakRes as any)?.data?.longest_days ?? 0,
     clubsJoined: (clubMemRes as any)?.count ?? 0,
     clubsFounded: (clubOwnRes as any)?.count ?? 0,
+    bestXpRank,
   };
 }
 
