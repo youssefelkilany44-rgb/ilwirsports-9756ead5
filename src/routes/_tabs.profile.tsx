@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useApp } from "@/lib/store";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { MilestoneCelebration, MilestoneShareButton, NextWeekPreview, MembersOnlyMissionsSlot } from "@/components/profile/MissionsPolish";
 import {
   getCommunityBuilderStats,
   getPlayerShareBreakdown,
