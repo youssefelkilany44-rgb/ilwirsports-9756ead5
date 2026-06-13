@@ -16,6 +16,7 @@ import { MotionPreferenceSettings } from "@/components/settings/MotionPreference
 import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligencePanel";
 import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
+import { ScratchReveal } from "@/components/rewards/ScratchReveal";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
@@ -316,21 +317,23 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
           </p>
         </div>
         {reward.unlocked ? (
-          <button
-            type="button"
-            onClick={() => { copy(); onJump?.(reward.code); }}
-            disabled={expired}
-            aria-label={`Copy code ${reward.code} and jump to history`}
-            title="Copy code · jump to history"
-            className={cn(
-              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition",
-              expired
-                ? "border-border text-mist line-through opacity-60"
-                : "border-gold/40 bg-gold/10 text-gold hover:bg-gold/20",
-            )}
-          >
-            {reward.code} <Copy className="h-3 w-3" />
-          </button>
+          <ScratchReveal code={reward.code} label={reward.label}>
+            <button
+              type="button"
+              onClick={() => { copy(); onJump?.(reward.code); }}
+              disabled={expired}
+              aria-label={`Copy code ${reward.code} and jump to history`}
+              title="Copy code · jump to history"
+              className={cn(
+                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-widest transition",
+                expired
+                  ? "border-border text-mist line-through opacity-60"
+                  : "border-gold/40 bg-gold/10 text-gold hover:bg-gold/20",
+              )}
+            >
+              {reward.code} <Copy className="h-3 w-3" />
+            </button>
+          </ScratchReveal>
         ) : (
           <div className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-widest text-mist">
             <Lock className="h-3 w-3" /> Locked
