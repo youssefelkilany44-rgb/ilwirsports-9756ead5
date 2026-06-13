@@ -27,6 +27,27 @@ function AchievementsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["achievements-rewards"],
     queryFn: () => fn() });
+  const { reduced } = useMotionPreference();
+
+  // Celebrate freshly-unlocked badges (once per response).
+  const celebratedRef = React.useRef<string>("");
+  React.useEffect(() => {
+    const nu = data?.newlyUnlocked ?? [];
+    if (!nu.length) return;
+    const key = nu.slice().sort().join(",");
+    if (celebratedRef.current === key) return;
+    celebratedRef.current = key;
+    const titles = (data?.achievements ?? [])
+      .filter((a: any) => nu.includes(a.code))
+      .map((a: any) => a.title);
+    toast.success(
+      nu.length === 1 ? `🏅 ${titles[0]} unlocked!` : `🏅 ${nu.length} badges unlocked!`,
+      { description: titles.slice(0, 3).join(" · ") },
+    );
+    if (!reduced && typeof navigator !== "undefined" && (navigator as any).vibrate) {
+      try { (navigator as any).vibrate([12, 40, 12]); } catch {}
+    }
+  }, [data?.newlyUnlocked, data?.achievements, reduced]);
 
   const grouped: Record<string, any[]> = (data?.achievements ?? []).reduce(
     (acc: Record<string, any[]>, a: any) => {
