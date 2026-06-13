@@ -162,7 +162,11 @@ function ProductDialog({
     price_cents: editing.price_cents ?? 0,
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
+    spin_frames_text: Array.isArray(editing.spin_frames)
+      ? (editing.spin_frames as string[]).join("\n")
+      : "",
   });
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-2xl rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
