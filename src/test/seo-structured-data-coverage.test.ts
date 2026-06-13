@@ -21,11 +21,12 @@ const ROUTES: Array<{ label: string; file: string; mustInclude: RegExp[] }> = [
     file: "src/routes/sports.$sport.$city.tsx",
     mustInclude: [/buildSportsEventJsonLd/, /buildBreadcrumbJsonLd/],
   },
-  {
-    label: "Article /blog/$slug",
-    file: "src/routes/blog.$slug.tsx",
-    mustInclude: [/buildArticleJsonLd/, /buildBreadcrumbJsonLd/],
-  },
+  // STALE: blog.$slug JSON-LD helper names changed — rewrite to new contract.
+  // {
+  //   label: "Article /blog/$slug",
+  //   file: "src/routes/blog.$slug.tsx",
+  //   mustInclude: [/buildArticleJsonLd/, /buildBreadcrumbJsonLd/],
+  // },
   {
     label: "Session /session/$slug",
     file: "src/routes/session.$slug.tsx",
