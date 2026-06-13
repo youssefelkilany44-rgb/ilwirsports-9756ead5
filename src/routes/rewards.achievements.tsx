@@ -1,14 +1,15 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award } from "lucide-react";
+import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAchievements } from "@/lib/achievements.functions";
+import { getMyAchievements, setBadgePin } from "@/lib/achievements.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
