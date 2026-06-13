@@ -581,20 +581,3 @@ function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | 
   );
 }
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/90 px-4 py-3 backdrop-blur-md md:hidden">
-        <button
-          onClick={() => selected && add.mutate(selected.id)}
-          disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
-        >
-          {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-          {added
-            ? "Added"
-            : `${mode === "sandbox" ? "Add to sandbox" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
-                price / 100
-              ).toFixed(2)}`}
-        </button>
-      </div>
-    </div>
-  );
-}
