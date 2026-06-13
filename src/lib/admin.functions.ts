@@ -850,7 +850,9 @@ const productSchema = z.object({
   currency: z.string().length(3).default("MYR"),
   is_active: z.boolean().optional(),
   club_id: z.string().uuid().nullable().optional(),
+  collection_id: z.string().uuid().nullable().optional(),
   spin_frames: z.array(z.string().url()).max(72).nullable().optional(),
+  metadata: z.record(z.any()).nullable().optional(),
 });
 
 
