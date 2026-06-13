@@ -12,14 +12,17 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import { Download, Loader2, Sparkles } from "lucide-react";
+import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
