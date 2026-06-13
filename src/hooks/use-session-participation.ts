@@ -13,7 +13,7 @@
  * - Falls back gracefully to the seed values passed in (joinedSeed,
  *   capacitySeed) so the UI never flickers while the first fetch resolves.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { computeCapacity, type CapacityState } from "@/lib/capacity";
@@ -44,6 +44,7 @@ export function useSessionParticipation(opts: {
   const [joined, setJoined] = useState<number>(joinedSeed ?? 0);
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
@@ -80,8 +81,12 @@ export function useSessionParticipation(opts: {
     };
 
     refetch();
+    // Unique per-instance suffix: if two surfaces on the same page mount
+    // this hook for the same session, they'd otherwise collide on
+    // `participation:${sessionId}` and Realtime would reject the second
+    // `.on()` with "cannot add postgres_changes callbacks after subscribe()".
     const ch = supabase
-      .channel(`participation:${sessionId}`)
+      .channel(`participation:${sessionId}:${instanceIdRef.current}`)
       .on(
         "postgres_changes",
         {
