@@ -47,11 +47,12 @@ export function XpRealtimeWatcher() {
   const totalXp = useMyTotalXp();
   const seenIdsRef = useRef<Set<string>>(new Set());
 
+  const watcherIdRef = useRef<string>(Math.random().toString(36).slice(2));
   // ---- Realtime "+XP" micro-toasts ----
   useEffect(() => {
     if (!userId || !session?.access_token) return;
     const ch = supabase
-      .channel(`xp-watcher:${userId}`)
+      .channel(`xp-watcher:${userId}:${watcherIdRef.current}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
