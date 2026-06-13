@@ -991,7 +991,9 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
               All six missions complete. <span className="font-semibold text-gold">+150 XP</span> awarded.
             </p>
           </div>
+          <MilestoneShareButton xp={150} />
         </div>
+        <MilestoneCelebration active={animateEntry} reduced={reduced} />
       </div>
     </motion.div>
   );
