@@ -121,9 +121,9 @@ export function PlayerCardExportSheet({
       pinnedBadges: pinned,
       stats: s?.stats ?? null,
       qrDataUrl,
-      membershipTier: "free",
+      membershipTier: tierOverride ?? "free",
     };
-  }, [quick.data, stats.data, isSelf, handle, qrDataUrl]);
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride]);
 
   const captions = useMemo(
     () =>
@@ -134,41 +134,54 @@ export function PlayerCardExportSheet({
     [cardData?.level, cardData?.streakDays],
   );
 
-  const onDownload = async () => {
-    if (!stageRef.current || !cardData) return;
-    setBusy(true);
-    try {
-      // Wait a tick for images (avatar/QR) to settle
-      await new Promise((r) => setTimeout(r, 80));
-      const node = stageRef.current.firstElementChild as HTMLElement | null;
-      if (!node) throw new Error("Card not mounted");
-      const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(node, {
-        cacheBust: true,
-        pixelRatio: 1, // node is already 1080px wide
-        backgroundColor: "#0a0a0a",
-        skipFonts: false,
-      });
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+  const rasterize = async (): Promise<Blob> => {
+    if (!stageRef.current) throw new Error("Stage not ready");
+    await new Promise((r) => setTimeout(r, 80));
+    const node = stageRef.current.firstElementChild as HTMLElement | null;
+    if (!node) throw new Error("Card not mounted");
+    const { toBlob } = await import("html-to-image");
+    const blob = await toBlob(node, {
+      cacheBust: true,
+      pixelRatio: 1,
+      backgroundColor: "#0a0a0a",
+      skipFonts: false,
+    });
+    if (!blob) throw new Error("Couldn't render image");
+    return blob;
+  };
 
-      // Copy caption alongside the download
-      try {
-        await navigator.clipboard.writeText(captions[captionIdx] ?? captions[0]);
-        toast.success("Card downloaded — caption copied", {
-          description: "Paste it into your post or status.",
+  const filename = () =>
+    `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
+
+  const runShare = async (target: ShareTarget | "download") => {
+    if (!cardData) return;
+    setBusy(target);
+    try {
+      const blob = await rasterize();
+      const caption = captions[captionIdx] ?? captions[0];
+      if (target === "download") {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename();
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        try { await navigator.clipboard.writeText(caption); } catch {}
+        toast.success("Card downloaded — caption copied");
+      } else {
+        await shareImageWithCaption({
+          blob,
+          filename: filename(),
+          caption,
+          target,
         });
-      } catch {
-        toast.success("Card downloaded");
       }
     } catch (e: any) {
       toast.error(e?.message ?? "Couldn't export card");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
