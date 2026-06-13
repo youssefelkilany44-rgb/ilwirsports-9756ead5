@@ -319,7 +319,7 @@ function ProductDialog({
                 .filter(Boolean);
               const benefits = v.benefits_text
                 .split(",")
-                .map((s) => s.trim())
+                .map((s: string) => s.trim())
                 .filter(Boolean);
               const { spin_frames_text, benefits_text, limited, seo_title, seo_description, showSpinAdvanced, collection_id, ...rest } = v;
               const metadata = {
