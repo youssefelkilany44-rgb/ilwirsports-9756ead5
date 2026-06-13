@@ -199,7 +199,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
           {variants.length > 0 && (
             <div className="mt-7">
-              <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+                <button
+                  onClick={() => setShowGuide(true)}
+                  className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] text-amber-300 hover:text-amber-200"
+                >
+                  <Ruler className="h-3 w-3" /> Size guide
+                </button>
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants.map((v) => {
                   const label = [v.size, v.color].filter(Boolean).join(" · ") || v.sku || "One";
@@ -221,8 +229,51 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   );
                 })}
               </div>
+              {autoApplied && extras.data?.jersey_size && (
+                <p className="mt-2 text-[11px] text-amber-300/80">
+                  Your size — saved from your profile ({extras.data.jersey_size}).
+                </p>
+              )}
+              {extras.data && !extras.data.jersey_size && (
+                <SizeCalculator
+                  onSave={async (size) => {
+                    await saveSize({ data: { jersey_size: size as any } });
+                    await extras.refetch();
+                    const match = variants.find(
+                      (v) => (v.size ?? "").toUpperCase() === size && (v.stock ?? 0) > 0,
+                    );
+                    if (match) {
+                      setVariantId(match.id);
+                      setAutoApplied(true);
+                    }
+                  }}
+                />
+              )}
             </div>
           )}
+
+          {/* XP + reward strip — read-only */}
+          {source === "live" && extras.data && (extras.data.xp_points > 0 || extras.data.reward) && (
+            <div className="mt-5 space-y-2">
+              {extras.data.xp_points > 0 && (
+                <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+                  <Sparkle className="h-4 w-4 text-amber-300" />
+                  Earn <b className="font-display text-amber-200">{extras.data.xp_points} XP</b> with this purchase
+                </div>
+              )}
+              {extras.data.reward && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
+                  <BadgeCheck className="h-4 w-4 text-emerald-300" />
+                  Level {extras.data.reward.level}: your {extras.data.reward.percent}% code{" "}
+                  <code className="rounded bg-onyx/60 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
+                    {extras.data.reward.code}
+                  </code>{" "}
+                  works at checkout.
+                </div>
+              )}
+            </div>
+          )}
+
 
           {/* CTA — desktop inline */}
           <div className="mt-8 hidden gap-3 md:flex">
