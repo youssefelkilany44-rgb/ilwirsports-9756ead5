@@ -12,4 +12,18 @@ export default defineConfig({
   tanstackStart: {
     server: { entry: "server" },
   },
+  vite: {
+    optimizeDeps: {
+      // Pre-bundle deps that are otherwise discovered lazily by dynamic imports.
+      // Without this Vite re-optimizes mid-request and returns 504 on the
+      // in-flight deps chunk (chunk-XXXX.js) until reload.
+      include: [
+        "qrcode",
+        "html-to-image",
+        "@capacitor/core",
+        "@capacitor/share",
+        "@capacitor/filesystem",
+      ],
+    },
+  },
 });
