@@ -42,10 +42,10 @@ export function GoldenBadge({
       {!reduced && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-gold/40 to-transparent motion-safe:animate-[shimmer_1.6s_ease-out_1]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-gold/40 to-transparent"
           style={{
             // one-shot only; no infinite loop
-            animationFillMode: "forwards",
+            animation: "ilwir-shimmer-sweep 1.6s ease-out 1 forwards",
           }}
         />
       )}
