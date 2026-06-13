@@ -15,6 +15,7 @@ import {
 } from "@/lib/leaderboards.functions";
 import { cn } from "@/lib/utils";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
