@@ -327,6 +327,7 @@ function ProfileView({
         <div className="relative px-4 pt-4">
           <EliteIdentityCard
             variant="full"
+            tier="free"
             name={name}
             handle={handle}
             avatarUrl={profile.avatar_url}

@@ -28,6 +28,17 @@ export type PlayerQuickProfile = {
     sessions_joined: number;
     sessions_hosted: number;
   };
+  /**
+   * Public-safe identity snapshot — sourced from `leaderboard_entries`
+   * (RLS-readable to all authenticated users). Powers IdentityStatsStrip
+   * on PlayerQuickSheet + the full /u/$handle hero. Read-only.
+   */
+  identity: {
+    total_xp: number;
+    level: number;
+    tier_name: string; // Rookie / Rising / Vanguard / Champion / Legend
+    best_rank: number | null; // min rank across all-time boards
+  };
   edge: {
     friend_status: "pending" | "accepted" | "blocked" | null;
     friend_direction: "out" | "in" | null;
@@ -37,6 +48,34 @@ export type PlayerQuickProfile = {
   };
 };
 
+function tierNameFromLevel(level: number): string {
+  if (level >= 20) return "Legend";
+  if (level >= 12) return "Champion";
+  if (level >= 6)  return "Vanguard";
+  if (level >= 3)  return "Rising";
+  return "Rookie";
+}
+
+function levelFromTotalXp(xp: number): number {
+  // Mirror of `src/lib/xp-utils.ts` levelFromXp — kept inline here to avoid
+  // pulling client utils into the server-fn module graph. Single source of
+  // truth still lives in xp-utils.ts; if the curve changes, update both.
+  const safe = Math.max(0, xp | 0);
+  let level = 1, acc = 0;
+  const costForLevel = (l: number): number => {
+    if (l < 10) {
+      let n = 200;
+      for (let i = 1; i < l; i++) n = Math.round(n * 1.25);
+      return n;
+    }
+    if (l < 20) return 1400;
+    return 2200;
+  };
+  let need = costForLevel(1);
+  while (acc + need <= safe) { acc += need; level++; need = costForLevel(level); }
+  return level;
+}
+
 export const getPlayerQuickProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof Input>) => Input.parse(d))
@@ -45,7 +84,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
     const targetId = data.userId;
     const isSelf = targetId === viewerId;
 
-    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes] =
+    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes, lbRes] =
       await Promise.all([
         supabase
           .from("profiles")
@@ -104,6 +143,12 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .select("last_seen_at")
           .eq("user_id", targetId)
           .maybeSingle(),
+        // Public-safe identity signals (leaderboard_entries RLS = read-all).
+        supabase
+          .from("leaderboard_entries")
+          .select("board_type, period, scope_type, scope_value, score, rank")
+          .eq("user_id", targetId)
+          .limit(64),
       ]);
 
     if (!profileRes.data) {
@@ -159,6 +204,21 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       .filter(Boolean)
       .map((c: any) => ({ id: c.id, name: c.name, avatar_url: c.avatar_url ?? null }));
 
+    // Identity snapshot from leaderboard_entries (public-readable).
+    // Use the all-time global XP board as the canonical "total XP" — falls
+    // back to 0 if the target has no entries yet. Best rank scans all-time
+    // boards for the lowest (best) rank achieved.
+    const lbRows: any[] = (lbRes as any)?.data ?? [];
+    const xpRow = lbRows.find(
+      (r) => r.board_type === "xp" && r.period === "all_time" && r.scope_type === "global" && r.scope_value === "all",
+    );
+    const totalXp = Number(xpRow?.score ?? 0) | 0;
+    const level = levelFromTotalXp(totalXp);
+    const allTimeRanks = lbRows
+      .filter((r) => r.period === "all_time" && typeof r.rank === "number" && r.rank > 0)
+      .map((r) => r.rank as number);
+    const bestRank = allTimeRanks.length ? Math.min(...allTimeRanks) : null;
+
     return {
       id: profile.id,
       display_name: profile.display_name,
@@ -177,6 +237,12 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       stats: {
         sessions_joined: joinedRes.count ?? 0,
         sessions_hosted: hostedRes.count ?? 0,
+      },
+      identity: {
+        total_xp: totalXp,
+        level,
+        tier_name: tierNameFromLevel(level),
+        best_rank: bestRank,
       },
       edge: {
         friend_status: (friendshipRes as any)?.data?.status ?? null,

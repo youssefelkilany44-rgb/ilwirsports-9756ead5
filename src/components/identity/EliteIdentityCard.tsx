@@ -13,6 +13,7 @@ import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar } from "lucide-react
 import { SmartImage } from "@/components/SmartImage";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 
 export type EliteCardStats = {
   sessions_joined: number;
@@ -37,6 +38,8 @@ type Props = {
   topSport?: EliteCardSport | null;
   stats?: EliteCardStats;
   variant?: "sheet" | "full";
+  /** Membership tier — defaults to "free". Drives foil/holo/elite frame. */
+  tier?: MembershipTier;
   className?: string;
 };
 
@@ -78,6 +81,7 @@ function EliteIdentityCardInner({
   topSport,
   stats,
   variant = "sheet",
+  tier = "free",
   className,
 }: Props) {
   const { reduced } = useMotionPreference();
@@ -89,18 +93,19 @@ function EliteIdentityCardInner({
   const skillTone = topSport ? SKILL_RING[topSport.skill_level] ?? SKILL_RING.beginner : "text-mist";
   // 6-char "serial" derived from handle for that elite-card look
   const serial = (handle || "ILWIR").replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6).padEnd(6, "0");
+  const visuals = TIER_VISUALS[tier] ?? TIER_VISUALS.free;
 
   return (
     <div
       className={cn(
         "elite-card relative isolate overflow-hidden",
         isFull ? "rounded-[28px]" : "rounded-3xl",
+        tier === "elite" && "ring-2 ring-gold/60",
         className,
       )}
+      data-tier={tier}
       style={{
-        // Outer metallic frame: gold → onyx → emerald
-        background:
-          "linear-gradient(135deg, oklch(0.78 0.12 82 / 0.85) 0%, oklch(0.55 0.08 82 / 0.55) 22%, oklch(0.18 0 0) 50%, oklch(0.42 0.12 160 / 0.55) 82%, oklch(0.78 0.17 156 / 0.75) 100%)",
+        background: visuals.frame,
         padding: 1.5,
       }}
     >
@@ -109,7 +114,8 @@ function EliteIdentityCardInner({
         className="relative overflow-hidden rounded-[inherit] px-5 py-5"
         style={{
           background:
-            // Brushed-metal layered gradients on deep onyx
+            // Tier tint layered ON TOP of the deep brushed-metal base.
+            (visuals.innerTint ? `${visuals.innerTint},` : "") +
             "radial-gradient(120% 80% at 100% 0%, oklch(0.78 0.12 82 / 0.16), transparent 55%)," +
             "radial-gradient(120% 80% at 0% 100%, oklch(0.42 0.12 160 / 0.22), transparent 55%)," +
             "linear-gradient(160deg, oklch(0.16 0.01 160) 0%, oklch(0.10 0 0) 60%, oklch(0.13 0.01 82) 100%)",

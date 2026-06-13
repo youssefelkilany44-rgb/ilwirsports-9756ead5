@@ -37,7 +37,28 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
     refetchOnWindowFocus: false,
   });
 
-  if (!enabled) return null;
+  // For non-self viewers, render a privacy-safe placeholder showing the 6
+  // stat keys — keeps the radar slot present on every preview while
+  // respecting `xp_events` owner-only RLS.
+  if (!enabled) {
+    const KEYS: Array<"ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"> = ["ATT","PAC","STA","ENG","DIS","IMM"];
+    return (
+      <div className="mt-4 rounded-2xl border border-gold/20 bg-background/40 px-3 py-3 backdrop-blur-md">
+        <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          Reputation
+        </p>
+        <div className="mt-2 grid grid-cols-6 gap-1.5">
+          {KEYS.map((k) => (
+            <div key={k} className="rounded-lg border border-border bg-card/40 px-1 py-1.5 text-center">
+              <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">{k}</p>
+              <p className="mt-0.5 font-display text-sm font-black leading-none text-pearl/60">··</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-[10px] text-mist">Private — only visible to this player.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-4 rounded-2xl border border-gold/20 bg-background/40 px-3 py-3 backdrop-blur-md">

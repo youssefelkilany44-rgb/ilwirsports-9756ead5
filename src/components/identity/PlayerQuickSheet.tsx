@@ -39,7 +39,9 @@ import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { QuickSheetRadarMini } from "@/components/identity/QuickSheetRadarMini";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { IdentityStatsStrip } from "@/components/identity/IdentityStatsStrip";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
+import { getMembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -132,6 +134,7 @@ function SheetBody({
     >
       <EliteIdentityCard
         variant="sheet"
+        tier={getMembershipTier(profile.id)}
         name={profile.display_name ?? "Player"}
         handle={handle}
         avatarUrl={profile.avatar_url}
@@ -152,6 +155,17 @@ function SheetBody({
           sessions_hosted: profile.stats.sessions_hosted,
         }}
       />
+
+      {/* Identity snapshot — Level / Tier / XP / Streak / Best rank. */}
+      <IdentityStatsStrip
+        identity={profile.identity}
+        tier={getMembershipTier(profile.id)}
+      />
+
+      {/* Reputation radar — placed near the top identity card, above the
+          sport/role line. Self sees full data; non-self gets a privacy-safe
+          placeholder (xp_events RLS is owner-only). */}
+      <QuickSheetRadarMini userId={profile.id} isSelf={profile.mutual.is_self} />
 
       {/* Dynamic sports title chip */}
       <div className="mt-3 flex items-center justify-center">
@@ -194,8 +208,7 @@ function SheetBody({
         <StatTile label="Clubs" value={profile.clubs.length} />
       </div>
 
-      {/* Mini reputation radar (self-only — depth without leaking other users' stats) */}
-      <QuickSheetRadarMini userId={profile.id} isSelf={profile.mutual.is_self} />
+      {/* Radar moved above — kept here intentionally blank to avoid a duplicate render. */}
 
       {/* Share card (self-only) */}
       {profile.mutual.is_self && handle && (
