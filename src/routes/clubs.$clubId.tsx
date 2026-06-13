@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
+import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 
 import {
   getClubDetail,
