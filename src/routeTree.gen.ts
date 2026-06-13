@@ -230,6 +230,7 @@ import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/a
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
+import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
@@ -1406,6 +1407,11 @@ const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AdminArticlesRoute,
 } as any)
+const TabsProductSlugRoute = TabsProductSlugRouteImport.update({
+  id: '/product/$slug',
+  path: '/product/$slug',
+  getParentRoute: () => TabsRoute,
+} as any)
 const AuthenticatedAdminSwErrorsRoute =
   AuthenticatedAdminSwErrorsRouteImport.update({
     id: '/admin/sw-errors',
@@ -1841,6 +1847,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -2105,6 +2112,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -2373,6 +2381,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -2641,6 +2650,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -2905,6 +2915,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -3172,6 +3183,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
     | '/_authenticated/admin/sw-errors'
+    | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
     | '/admin/notifications/campaigns'
@@ -4944,6 +4956,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesIdRouteImport
       parentRoute: typeof AdminArticlesRoute
     }
+    '/_tabs/product/$slug': {
+      id: '/_tabs/product/$slug'
+      path: '/product/$slug'
+      fullPath: '/product/$slug'
+      preLoaderRoute: typeof TabsProductSlugRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/_authenticated/admin/sw-errors': {
       id: '/_authenticated/admin/sw-errors'
       path: '/admin/sw-errors'
@@ -5311,6 +5330,7 @@ interface TabsRouteChildren {
   TabsSessionsRoute: typeof TabsSessionsRoute
   TabsStoreRoute: typeof TabsStoreRoute
   TabsIndexRoute: typeof TabsIndexRoute
+  TabsProductSlugRoute: typeof TabsProductSlugRoute
 }
 
 const TabsRouteChildren: TabsRouteChildren = {
@@ -5321,6 +5341,7 @@ const TabsRouteChildren: TabsRouteChildren = {
   TabsSessionsRoute: TabsSessionsRoute,
   TabsStoreRoute: TabsStoreRoute,
   TabsIndexRoute: TabsIndexRoute,
+  TabsProductSlugRoute: TabsProductSlugRoute,
 }
 
 const TabsRouteWithChildren = TabsRoute._addFileChildren(TabsRouteChildren)
@@ -5880,13 +5901,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
