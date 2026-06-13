@@ -1,0 +1,279 @@
+/**
+ * Streak Engine — daily maintenance hook.
+ *
+ * Runs once a day. For every user with at least one qualifying activity
+ * event ever, recomputes their streak from EXISTING xp_events (reasons
+ * 'session_attended' OR 'session_hosted'). Updates user_streaks, applies
+ * the 48h grace + freeze rules, awards milestone XP via the EXISTING
+ * award_xp(user, amount, 'streak_bonus', 'streak_milestone_{N}', user_id).
+ *
+ * READ-ONLY: award_xp body, all triggers, REWARDS, reward_unlocks,
+ *   levelFromXp, earning amounts.
+ *
+ * IDEMPOTENT — milestone awards rely on the existing
+ *   `xp_events_dedupe_idx`
+ *     UNIQUE (user_id, reason, ref_type, ref_id) WHERE ref_id IS NOT NULL
+ * and we always call award_xp with ref_id = user_id and
+ * ref_type = `streak_milestone_{N}`. `award_xp` does `INSERT … ON CONFLICT
+ * DO NOTHING`, so the second-and-later call for the same milestone is a
+ * guaranteed no-op. The hook can run any number of times per day and
+ * NEVER double-awards.
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { enqueueNotification } from "@/lib/notify.server";
+
+const QUALIFYING_REASONS = ["session_attended", "session_hosted"];
+const MILESTONES: { days: number; xp: number }[] = [
+  { days: 3, xp: 50 },
+  { days: 7, xp: 100 },
+  { days: 14, xp: 200 },
+  { days: 30, xp: 500 },
+  { days: 60, xp: 1000 },
+  { days: 100, xp: 2000 },
+];
+const DEFAULT_FREEZE_ALLOWANCE = 1;
+
+export const Route = createFileRoute("/api/public/hooks/streak-maintenance")({
+  server: {
+    handlers: {
+      POST: handler,
+      GET: handler,
+    },
+  },
+});
+
+// Today's date string (YYYY-MM-DD) in the given IANA timezone.
+function todayInTz(tz: string, now: Date): string {
+  try {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return fmt.format(now); // en-CA yields YYYY-MM-DD
+  } catch {
+    return new Date(now.toISOString().slice(0, 10)).toISOString().slice(0, 10);
+  }
+}
+
+function dateKeyInTz(iso: string, tz: string): string {
+  return todayInTz(tz, new Date(iso));
+}
+
+function addDays(yyyyMmDd: string, delta: number): string {
+  const [y, m, d] = yyyyMmDd.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  t.setUTCDate(t.getUTCDate() + delta);
+  return t.toISOString().slice(0, 10);
+}
+
+function daysBetween(a: string, b: string): number {
+  const [ay, am, ad] = a.split("-").map(Number);
+  const [by, bm, bd] = b.split("-").map(Number);
+  const ta = Date.UTC(ay, am - 1, ad);
+  const tb = Date.UTC(by, bm - 1, bd);
+  return Math.round((ta - tb) / 86_400_000);
+}
+
+// Walk back from anchor, counting consecutive active days.
+// Allows ONE skipped day (48h grace).
+function computeNaturalStreak(activeDays: Set<string>, anchor: string): number {
+  let count = 0;
+  let cursor = anchor;
+  let graceUsed = false;
+  // Guardrail: 400 days max walk.
+  for (let i = 0; i < 400; i++) {
+    if (activeDays.has(cursor)) {
+      count++;
+      cursor = addDays(cursor, -1);
+    } else if (!graceUsed) {
+      graceUsed = true;
+      cursor = addDays(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return count;
+}
+
+async function handler() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const now = new Date();
+  const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const since = new Date(now.getTime() - 200 * 86_400_000).toISOString();
+
+  // 1) Pull qualifying activity for the last 200 days for ALL users.
+  const { data: events, error } = await supabaseAdmin
+    .from("xp_events")
+    .select("user_id, created_at, reason")
+    .in("reason", QUALIFYING_REASONS)
+    .gte("created_at", since)
+    .limit(200_000);
+
+  if (error) {
+    console.error("[streak-maintenance] events select failed", error);
+    return Response.json({ ok: false, error: error.message }, { status: 500 });
+  }
+
+  // Group days per user (UTC by default; we'll re-bucket per user with their tz below)
+  const userEvents = new Map<string, { iso: string }[]>();
+  for (const e of events ?? []) {
+    const uid = (e as any).user_id as string;
+    if (!userEvents.has(uid)) userEvents.set(uid, []);
+    userEvents.get(uid)!.push({ iso: (e as any).created_at });
+  }
+
+  if (userEvents.size === 0) {
+    return Response.json({ ok: true, users: 0 });
+  }
+
+  // 2) Pull timezones + existing streak rows in batch
+  const userIds = Array.from(userEvents.keys());
+  const [{ data: tzRows }, { data: streakRows }] = await Promise.all([
+    supabaseAdmin
+      .from("profiles_private")
+      .select("id, reminder_timezone")
+      .in("id", userIds),
+    supabaseAdmin
+      .from("user_streaks")
+      .select("user_id, current_days, longest_days, last_active_date, freezes_available, freezes_refilled_month")
+      .in("user_id", userIds),
+  ]);
+
+  const tzByUser = new Map<string, string>();
+  for (const r of tzRows ?? []) {
+    tzByUser.set((r as any).id, (r as any).reminder_timezone || "UTC");
+  }
+  const streakByUser = new Map<string, any>();
+  for (const r of streakRows ?? []) {
+    streakByUser.set((r as any).user_id, r);
+  }
+
+  let updated = 0;
+  let milestonesAwarded = 0;
+  let freezesUsed = 0;
+  let streaksReset = 0;
+
+  for (const userId of userIds) {
+    const tz = tzByUser.get(userId) || "UTC";
+    const today = todayInTz(tz, now);
+
+    // Build active-day set in this user's tz
+    const activeDays = new Set<string>();
+    for (const e of userEvents.get(userId)!) {
+      activeDays.add(dateKeyInTz(e.iso, tz));
+    }
+    if (activeDays.size === 0) continue;
+
+    const prev = streakByUser.get(userId) as
+      | {
+          current_days: number;
+          longest_days: number;
+          last_active_date: string | null;
+          freezes_available: number;
+          freezes_refilled_month: string | null;
+        }
+      | undefined;
+
+    // Monthly freeze refill (free-tier baseline; could be raised by membership-perks if/when added)
+    let freezesAvailable = prev?.freezes_available ?? DEFAULT_FREEZE_ALLOWANCE;
+    let refilledMonth = prev?.freezes_refilled_month ?? null;
+    if (refilledMonth !== monthKey) {
+      freezesAvailable = Math.max(freezesAvailable, DEFAULT_FREEZE_ALLOWANCE);
+      refilledMonth = monthKey;
+    }
+
+    const naturalStreak = computeNaturalStreak(activeDays, today);
+
+    // The most recent active day on or before today
+    let lastActive: string | null = null;
+    {
+      let cursor = today;
+      for (let i = 0; i < 30; i++) {
+        if (activeDays.has(cursor)) {
+          lastActive = cursor;
+          break;
+        }
+        cursor = addDays(cursor, -1);
+      }
+    }
+
+    const prevCurrent = prev?.current_days ?? 0;
+    let newCurrent = naturalStreak;
+    let usedFreeze = false;
+
+    // 48h grace + freeze guard: only kick in when natural streak is 0 but
+    // the user previously had a streak — meaning > 1 day of inactivity broke it.
+    if (naturalStreak === 0 && prevCurrent > 0) {
+      const gap = lastActive ? daysBetween(today, lastActive) : 999;
+      if (gap >= 2 && freezesAvailable > 0) {
+        // Consume a freeze: preserve previous streak.
+        freezesAvailable -= 1;
+        usedFreeze = true;
+        newCurrent = prevCurrent;
+        freezesUsed++;
+        // Notify (respects prefs/quiet-hours/digest via central RPC)
+        enqueueNotification({
+          userId,
+          category: "achievement",
+          type: "streak_freeze_used",
+          title: "Streak freeze used",
+          body: `Your ${prevCurrent}-day streak is safe 🔥`,
+          link: "/profile",
+          dedupKey: `streak_freeze:${userId}:${today}`,
+          priority: 6,
+          metadata: { current_days: prevCurrent, freezes_available: freezesAvailable },
+        }).catch(() => {});
+      } else {
+        streaksReset++;
+        newCurrent = 0;
+      }
+    }
+
+    const longestDays = Math.max(prev?.longest_days ?? 0, newCurrent);
+
+    // Upsert
+    const { error: upErr } = await supabaseAdmin.from("user_streaks").upsert(
+      {
+        user_id: userId,
+        current_days: newCurrent,
+        longest_days: longestDays,
+        last_active_date: lastActive,
+        freezes_available: freezesAvailable,
+        freezes_refilled_month: refilledMonth,
+        last_freeze_used_at: usedFreeze ? now.toISOString() : prev ? (prev as any).last_freeze_used_at ?? null : null,
+        updated_at: now.toISOString(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (upErr) {
+      console.error("[streak-maintenance] upsert failed", userId, upErr);
+      continue;
+    }
+    updated++;
+
+    // Milestone awards — idempotent via xp_events_dedupe_idx
+    for (const m of MILESTONES) {
+      if (newCurrent >= m.days) {
+        const { error: aErr } = await supabaseAdmin.rpc("award_xp", {
+          _user_id: userId,
+          _amount: m.xp,
+          _reason: "streak_bonus",
+          _ref_type: `streak_milestone_${m.days}`,
+          _ref_id: userId,
+        });
+        if (!aErr) milestonesAwarded++;
+      }
+    }
+  }
+
+  return Response.json({
+    ok: true,
+    users: userIds.length,
+    updated,
+    milestonesAwarded,
+    freezesUsed,
+    streaksReset,
+  });
+}
