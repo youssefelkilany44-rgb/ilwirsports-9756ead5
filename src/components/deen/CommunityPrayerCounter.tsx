@@ -1,0 +1,41 @@
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Heart } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { getDeenCommunityCounter } from "@/lib/leaderboards.functions";
+
+/**
+ * Anonymous, aggregate community prayer counter. No names, no ranking.
+ * The only "social" treatment Deen receives — by design.
+ */
+export function CommunityPrayerCounter() {
+  const { user } = useAuth();
+  const fn = useServerFn(getDeenCommunityCounter);
+  const { data } = useQuery({
+    queryKey: ["deen-community-counter"],
+    queryFn: () => fn({}),
+    enabled: !!user,
+    staleTime: 5 * 60_000,
+  });
+
+  if (!data || data.weekTotal === 0) return null;
+
+  return (
+    <section className="mx-5 mt-4 rounded-2xl border border-border bg-gradient-to-br from-emerald-500/5 to-amber-500/5 p-4">
+      <div className="flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-muted-foreground mb-2">
+        <Heart className="size-3.5 text-emerald-500" />
+        Together this week
+      </div>
+      <div className="text-2xl font-bold tabular-nums">
+        {data.weekTotal.toLocaleString()} 🤲
+      </div>
+      <div className="text-sm text-muted-foreground mt-1">
+        prayers logged by the ILWIR community
+      </div>
+      <p className="text-[11px] text-muted-foreground/80 mt-3 italic leading-relaxed">
+        These nudges are for consistency — the real reward is with Allah.
+        Keep your intention for Him alone.
+      </p>
+    </section>
+  );
+}
