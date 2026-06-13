@@ -132,11 +132,20 @@ export const getLeaderboard = createServerFn({ method: "POST" })
 
 export const getFriendsLeaderboard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { board: BoardType; period: Period }) => d)
+  .inputValidator(
+    (d: {
+      board: BoardType;
+      period: Period;
+      scopeType?: ScopeType;
+      scopeValue?: string;
+    }) => d,
+  )
   .handler(async ({ data, context }): Promise<LeaderboardResult> => {
     const { supabase, userId } = context;
     const effectivePeriod =
       data.board === "streak" || data.board === "club" ? "all_time" : data.period;
+    const scopeType = data.scopeType ?? "global";
+    const scopeValue = data.scopeValue ?? "all";
 
     const { data: follows } = await supabase
       .from("user_follows")
@@ -151,8 +160,8 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
       .select("user_id, rank, prev_rank, score, computed_at")
       .eq("board_type", data.board)
       .eq("period", effectivePeriod)
-      .eq("scope_type", "global")
-      .eq("scope_value", "all")
+      .eq("scope_type", scopeType)
+      .eq("scope_value", scopeValue)
       .in("user_id", ids);
 
     const list = (rows ?? []).slice().sort((a: any, b: any) => b.score - a.score);
