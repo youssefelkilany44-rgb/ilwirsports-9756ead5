@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { useApp } from "@/lib/store";
 import { getIdentity, getAiIdentityPlan, getPlanCompletions, completeMission, updateReminderSettings, getXpFeedPage } from "@/lib/profile.functions";
+import { MilestoneCelebration, MilestoneShareButton, NextWeekPreview, MembersOnlyMissionsSlot } from "@/components/profile/MissionsPolish";
 import {
   getCommunityBuilderStats,
   getPlayerShareBreakdown,
@@ -941,6 +942,9 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
           <MilestoneCard reduced={!!reduced} animateEntry={milestoneJustUnlocked && !milestoneSeen} />
         )}
       </motion.div>
+
+      <NextWeekPreview countdown={planLocked ? refreshCountdown : null} />
+      <MembersOnlyMissionsSlot userId={user?.id} />
     </section>
   );
 }
@@ -987,7 +991,9 @@ function MilestoneCard({ reduced, animateEntry }: { reduced: boolean; animateEnt
               All six missions complete. <span className="font-semibold text-gold">+150 XP</span> awarded.
             </p>
           </div>
+          <MilestoneShareButton xp={150} />
         </div>
+        <MilestoneCelebration active={animateEntry} reduced={reduced} />
       </div>
     </motion.div>
   );

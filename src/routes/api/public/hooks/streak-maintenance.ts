@@ -21,6 +21,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { enqueueNotification } from "@/lib/notify.server";
+import { detectAndUnlockAchievementsFor } from "@/lib/achievements.functions";
 
 const QUALIFYING_REASONS = ["session_attended", "session_hosted"] as const;
 const MILESTONES: { days: number; xp: number }[] = [
@@ -268,6 +269,28 @@ async function handler() {
     }
   }
 
+  // === Daily achievement + rank-badge detection ===========================
+  // Idempotent via user_achievements PK — re-runs grant nothing twice. We
+  // intentionally run this for every user with recent activity so badges
+  // (incl. rank_top_*, streak_*) unlock + notify within a day even when
+  // the user never opens /rewards or /profile.
+  let achievementsUnlocked = 0;
+  let usersWithNewBadges = 0;
+  for (const userId of userIds) {
+    try {
+      const { newlyUnlocked } = await detectAndUnlockAchievementsFor(
+        supabaseAdmin,
+        userId,
+      );
+      if (newlyUnlocked.length > 0) {
+        achievementsUnlocked += newlyUnlocked.length;
+        usersWithNewBadges++;
+      }
+    } catch (e) {
+      console.warn("[streak-maintenance] achievement detect failed", userId, (e as Error).message);
+    }
+  }
+
   return Response.json({
     ok: true,
     users: userIds.length,
@@ -275,5 +298,7 @@ async function handler() {
     milestonesAwarded,
     freezesUsed,
     streaksReset,
+    achievementsUnlocked,
+    usersWithNewBadges,
   });
 }
