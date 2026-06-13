@@ -55,6 +55,7 @@ import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
+import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getMyStreak } from "@/lib/user-streaks.functions";
