@@ -21,7 +21,9 @@ export type StorefrontProduct = {
   status?: string | null;
   product_images: StorefrontImage[];
   product_variants?: StorefrontVariant[];
+  spin_frames?: string[] | null;
 };
+
 
 export type StorefrontReview = {
   id: string;

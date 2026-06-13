@@ -2970,6 +2970,7 @@ export type Database = {
           publish_at: string | null
           slug: string
           sort: number
+          spin_frames: Json | null
           status: Database["public"]["Enums"]["store_entity_status"]
           title: string
           updated_at: string
@@ -2991,6 +2992,7 @@ export type Database = {
           publish_at?: string | null
           slug: string
           sort?: number
+          spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
           title: string
           updated_at?: string
@@ -3012,6 +3014,7 @@ export type Database = {
           publish_at?: string | null
           slug?: string
           sort?: number
+          spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
           title?: string
           updated_at?: string
@@ -3049,8 +3052,10 @@ export type Database = {
           city: string | null
           created_at: string
           display_name: string | null
+          fit_pref: string | null
           id: string
           is_public: boolean
+          jersey_size: string | null
           onboarded: boolean
           updated_at: string
           username: string | null
@@ -3062,8 +3067,10 @@ export type Database = {
           city?: string | null
           created_at?: string
           display_name?: string | null
+          fit_pref?: string | null
           id: string
           is_public?: boolean
+          jersey_size?: string | null
           onboarded?: boolean
           updated_at?: string
           username?: string | null
@@ -3075,8 +3082,10 @@ export type Database = {
           city?: string | null
           created_at?: string
           display_name?: string | null
+          fit_pref?: string | null
           id?: string
           is_public?: boolean
+          jersey_size?: string | null
           onboarded?: boolean
           updated_at?: string
           username?: string | null
@@ -3649,6 +3658,7 @@ export type Database = {
           body: string | null
           created_at: string
           id: string
+          photo_url: string | null
           product_id: string
           rating: number
           user_id: string
@@ -3657,6 +3667,7 @@ export type Database = {
           body?: string | null
           created_at?: string
           id?: string
+          photo_url?: string | null
           product_id: string
           rating: number
           user_id: string
@@ -3665,6 +3676,7 @@ export type Database = {
           body?: string | null
           created_at?: string
           id?: string
+          photo_url?: string | null
           product_id?: string
           rating?: number
           user_id?: string

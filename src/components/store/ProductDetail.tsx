@@ -1,12 +1,28 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
-// Never fork.
+// Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Sparkles, ShoppingBag, Check } from "lucide-react";
+import {
+  Sparkles,
+  ShoppingBag,
+  Check,
+  Shield,
+  Truck,
+  Undo2,
+  Wind,
+  Feather,
+  Droplets,
+  Trophy,
+  Snowflake,
+  ChevronDown,
+} from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
+import { ProductSpinViewer } from "./ProductSpinViewer";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import type { StorefrontSource, StorefrontMode } from "./types";
 
 export interface ProductDetailProps {
@@ -15,23 +31,48 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
 }
 
+const BENEFITS = [
+  { icon: Feather, label: "Lightweight" },
+  { icon: Wind, label: "Breathable" },
+  { icon: Droplets, label: "Quick Dry" },
+  { icon: Trophy, label: "Elite Comfort" },
+  { icon: Snowflake, label: "Anti Sweat" },
+] as const;
+
+const FAQS = [
+  {
+    q: "How does the ILWIR kit fit?",
+    a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
+  },
+  {
+    q: "What's the fabric made of?",
+    a: "Performance polyester engineered for moisture-wicking, four-way stretch, and rapid dry-down between sets.",
+  },
+  {
+    q: "Care instructions?",
+    a: "Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.",
+  },
+] as const;
+
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { data, isLoading, isError, error } = useStorefrontProduct(source, slug);
   const product = data?.product;
+  const reviews = data?.reviews ?? [];
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
+  const { reduced } = useMotionPreference();
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   const add = useMutation({
     mutationFn: async (vid: string) => {
       if (mode === "sandbox") {
         return addPreview({ data: { variant_id: vid, quantity: 1 } });
       }
-      // Live cart wiring lands in Phase 2 (real cart functions).
       throw new Error("Live cart coming in Phase 2");
     },
     onSuccess: () => {
@@ -41,9 +82,19 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     },
   });
 
-  if (isLoading) return <p className="p-10 text-mist">Loading…</p>;
+  if (isLoading) {
+    return (
+      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-mist">
+        Loading the drop…
+      </div>
+    );
+  }
   if (isError || !product) {
-    return <p className="p-10 text-rose-300">{(error as Error)?.message ?? "Not found"}</p>;
+    return (
+      <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-rose-300">
+        {(error as Error)?.message ?? "Not found"}
+      </div>
+    );
   }
 
   const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
@@ -52,97 +103,283 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const price = selected?.price_cents ?? product.price_cents;
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
+  const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+  const reveal = reduced
+    ? { initial: false, animate: { opacity: 1, y: 0 } }
+    : {
+        initial: { opacity: 0, y: 16 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: "-60px" },
+        transition: { duration: 0.5, ease: "easeOut" as const },
+      };
 
   return (
-    <div className="grid gap-8 px-4 pb-16 pt-6 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-8">
-      <div>
-        <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
-          {heroUrl ? (
-            <img src={heroUrl} alt={product.title} className="h-full w-full object-cover" />
+    <div className="relative min-h-screen bg-onyx pb-32 text-pearl">
+      {/* gold ambient — static, no animation */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18),transparent_70%)]"
+      />
+
+      {/* === Hero: viewer + gallery + buy box === */}
+      <section className="relative grid gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-12">
+        <div>
+          {hasSpin ? (
+            <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
-            <div className="grid h-full place-items-center">
-              <Sparkles className="h-10 w-10 text-mist" />
+            <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
+              {heroUrl ? (
+                <img src={heroUrl} alt={product.title} className="h-full w-full object-cover" />
+              ) : (
+                <div className="grid h-full place-items-center">
+                  <Sparkles className="h-10 w-10 text-mist" />
+                </div>
+              )}
+            </div>
+          )}
+          {images.length > 1 && (
+            <div className="mt-3 flex gap-2 overflow-x-auto">
+              {images.map((img, i) => (
+                <button
+                  key={`${img.url}-${i}`}
+                  onClick={() => setActiveImage(img.url)}
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
+                    (activeImage ?? images[0]?.url) === img.url
+                      ? "ring-amber-400"
+                      : "ring-border hover:ring-amber-400/40"
+                  }`}
+                >
+                  <img src={img.url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
             </div>
           )}
         </div>
-        {images.length > 1 && (
-          <div className="mt-3 flex gap-2 overflow-x-auto">
-            {images.map((img, i) => (
-              <button
-                key={`${img.url}-${i}`}
-                onClick={() => setActiveImage(img.url)}
-                className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 ${
-                  (activeImage ?? images[0]?.url) === img.url ? "ring-emerald-400" : "ring-border"
-                }`}
-              >
-                <img src={img.url} alt="" className="h-full w-full object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
 
-      <div>
-        {product.status && (
-          <span className="inline-block rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200 ring-1 ring-emerald-400/30">
-            {product.status}
+        <div>
+          <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
+            ILWIR Edition
           </span>
-        )}
-        <h1 className="mt-3 font-display text-3xl font-black text-pearl md:text-4xl">
-          {product.title}
-        </h1>
-        <p className="mt-2 font-display text-2xl text-emerald-200">
-          {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
+          <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
+            {product.title}
+          </h1>
+          <p className="mt-3 font-display text-2xl text-amber-200">
+            {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
+          </p>
+
+          {product.description && (
+            <p className="mt-5 max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/75">
+              {product.description}
+            </p>
+          )}
+
+          {variants.length > 0 && (
+            <div className="mt-7">
+              <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {variants.map((v) => {
+                  const label = [v.size, v.color].filter(Boolean).join(" · ") || v.sku || "One";
+                  const out = (v.stock ?? 0) <= 0;
+                  const isActive = (selected?.id ?? null) === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      disabled={out}
+                      onClick={() => setVariantId(v.id)}
+                      className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
+                        isActive
+                          ? "border-amber-400 bg-amber-400/15 text-pearl"
+                          : "border-border text-mist hover:border-amber-400/40"
+                      } ${out ? "opacity-40" : ""}`}
+                    >
+                      {label} {out && "· out"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* CTA — desktop inline */}
+          <div className="mt-8 hidden gap-3 md:flex">
+            <button
+              onClick={() => selected && add.mutate(selected.id)}
+              disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+            >
+              {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+              {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+            </button>
+            <button
+              onClick={() => navigate({ to: cartHref as any })}
+              className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
+            >
+              View cart
+            </button>
+          </div>
+          {add.error && (
+            <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
+          )}
+        </div>
+      </section>
+
+      {/* === Benefits strip === */}
+      <motion.section
+        {...reveal}
+        className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
+      >
+        {BENEFITS.map(({ icon: Icon, label }) => (
+          <div
+            key={label}
+            className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
+              <Icon className="h-4 w-4" />
+            </span>
+            <span className="font-medium tracking-wide">{label}</span>
+          </div>
+        ))}
+      </motion.section>
+
+      {/* === Complete the Kit (placeholder slot — wired in ST-3) === */}
+      <motion.section
+        {...reveal}
+        className="relative mx-4 mt-10 rounded-3xl border border-border bg-gradient-to-br from-graphite/80 to-card p-6 md:mx-10 md:p-8"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-xl font-bold text-pearl md:text-2xl">
+            Complete the Kit
+          </h2>
+          <span className="text-[10px] uppercase tracking-[0.25em] text-amber-300/80">
+            Coming
+          </span>
+        </div>
+        <p className="mt-2 max-w-prose text-sm text-pearl/65">
+          Pair this piece with the rest of the ILWIR matchday set. Bundle-builder unlocks shortly.
         </p>
+      </motion.section>
 
-        {product.description && (
-          <p className="mt-4 whitespace-pre-line text-sm text-pearl/70">{product.description}</p>
+      {/* === Story / pillars === */}
+      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+        <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+          Built on the ILWIR pillars
+        </h2>
+        <div className="mt-5 grid gap-3 md:grid-cols-4">
+          {[
+            { t: "Iman", d: "Worn with intention. Sport is worship in motion." },
+            { t: "Leadership", d: "Engineered for the player others follow." },
+            { t: "Brotherhood", d: "Same kit. Same standard. One side." },
+            { t: "Excellence", d: "Tested, refined, never rushed." },
+          ].map((p) => (
+            <div
+              key={p.t}
+              className="rounded-2xl border border-border bg-card/60 p-5"
+            >
+              <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
+                {p.t}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-pearl/75">{p.d}</p>
+            </div>
+          ))}
+        </div>
+      </motion.section>
+
+      {/* === Reviews (read-only list) === */}
+      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
+            Player reviews
+          </h2>
+          <span className="text-xs text-mist">{reviews.length} total</span>
+        </div>
+        {reviews.length === 0 ? (
+          <p className="mt-3 text-sm text-pearl/55">
+            No reviews yet — be the first once you've trained in it.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {reviews.slice(0, 6).map((r) => (
+              <li
+                key={r.id}
+                className="rounded-2xl border border-border bg-card/50 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-sm font-semibold text-pearl">
+                    {r.profiles?.display_name ?? "ILWIR player"}
+                  </span>
+                  <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
+                </div>
+                {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
+              </li>
+            ))}
+          </ul>
         )}
+      </motion.section>
 
-        {variants.length > 0 && (
-          <div className="mt-6">
-            <p className="text-[11px] uppercase tracking-widest text-mist">Choose variant</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {variants.map((v) => {
-                const label = [v.size, v.color].filter(Boolean).join(" · ") || v.sku || "Default";
-                const out = (v.stock ?? 0) <= 0;
-                const isActive = (selected?.id ?? null) === v.id;
-                return (
-                  <button
-                    key={v.id}
-                    disabled={out}
-                    onClick={() => setVariantId(v.id)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs transition ${
-                      isActive
-                        ? "border-emerald-400 bg-emerald-500/15 text-pearl"
-                        : "border-border text-mist hover:border-emerald-500/40"
-                    } ${out ? "opacity-40" : ""}`}
-                  >
-                    {label} {out && "· out"}
-                  </button>
-                );
-              })}
+      {/* === FAQ === */}
+      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+        <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">FAQ</h2>
+        <div className="mt-4 divide-y divide-border rounded-2xl border border-border bg-card/40">
+          {FAQS.map((f, i) => {
+            const open = openFaq === i;
+            return (
+              <button
+                key={f.q}
+                onClick={() => setOpenFaq(open ? null : i)}
+                className="block w-full px-5 py-4 text-left"
+                aria-expanded={open}
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-medium text-pearl">{f.q}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 text-amber-300 transition-transform ${
+                      open ? "rotate-180" : ""
+                    }`}
+                  />
+                </div>
+                {open && <p className="mt-2 text-sm leading-relaxed text-pearl/70">{f.a}</p>}
+              </button>
+            );
+          })}
+        </div>
+      </motion.section>
+
+      {/* === Shipping / returns === */}
+      <motion.section
+        {...reveal}
+        className="relative mx-4 mt-10 grid gap-3 md:mx-10 md:grid-cols-3"
+      >
+        {[
+          { icon: Truck, t: "Worldwide shipping", d: "Tracked dispatch within 48h." },
+          { icon: Undo2, t: "14-day returns", d: "Unworn, with tags — full refund." },
+          { icon: Shield, t: "ILWIR guarantee", d: "Built to last a season of matches." },
+        ].map(({ icon: Icon, t, d }) => (
+          <div key={t} className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
+              <Icon className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-pearl">{t}</p>
+              <p className="mt-0.5 text-xs text-pearl/65">{d}</p>
             </div>
           </div>
-        )}
+        ))}
+      </motion.section>
 
-        <div className="mt-8 flex gap-3">
-          <button
-            onClick={() => selected && add.mutate(selected.id)}
-            disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-500 px-5 py-3 text-sm font-semibold text-emerald-950 shadow-[0_0_28px_rgba(52,211,153,0.4)] transition hover:bg-emerald-400 disabled:opacity-50"
-          >
-            {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-            {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
-          </button>
-          <button
-            onClick={() => navigate({ to: cartHref as any })}
-            className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-emerald-500/10"
-          >
-            View cart
-          </button>
-        </div>
-        {add.error && <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>}
+      {/* === Sticky mobile CTA === */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/90 px-4 py-3 backdrop-blur-md md:hidden">
+        <button
+          onClick={() => selected && add.mutate(selected.id)}
+          disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+        >
+          {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+          {added
+            ? "Added"
+            : `${mode === "sandbox" ? "Add to sandbox" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
+                price / 100
+              ).toFixed(2)}`}
+        </button>
       </div>
     </div>
   );
