@@ -13,6 +13,62 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type Progress = { current: number; target: number };
 
+/**
+ * Shared detector — also called by the daily maintenance hook so badges
+ * unlock + notify within a day even when the user never opens /rewards.
+ * Pass a service-role client (supabaseAdmin) when invoked server-side.
+ * Idempotent via the user_achievements PK (re-runs grant nothing twice).
+ */
+export async function detectAndUnlockAchievementsFor(
+  supabase: any,
+  userId: string,
+): Promise<{ newlyUnlocked: string[]; titles: string[] }> {
+  const [allRes, mineRes, metrics] = await Promise.all([
+    supabase.from("achievements").select("code, title").order("category", { ascending: true }),
+    supabase.from("user_achievements").select("code").eq("user_id", userId),
+    computeMetrics(supabase, userId),
+  ]);
+
+  const already = new Set<string>((mineRes.data ?? []).map((r: any) => r.code));
+  const rules = evaluateRules(metrics);
+  const toInsert = rules
+    .filter((rr) => rr.unlocked && !already.has(rr.code))
+    .map((rr) => ({ user_id: userId, code: rr.code }));
+
+  const newlyUnlocked: string[] = [];
+  if (toInsert.length > 0) {
+    const { data: inserted } = await supabase
+      .from("user_achievements")
+      .upsert(toInsert, { onConflict: "user_id,code", ignoreDuplicates: true })
+      .select("code");
+    for (const row of (inserted ?? []) as any[]) newlyUnlocked.push(row.code);
+  }
+
+  const titleByCode = new Map<string, string>(
+    (allRes.data ?? []).map((a: any) => [a.code, a.title]),
+  );
+  const titles = newlyUnlocked.map((c) => titleByCode.get(c) ?? c);
+
+  if (newlyUnlocked.length > 0) {
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [userId],
+        category: "achievements",
+        title: newlyUnlocked.length === 1 ? `Badge unlocked 🏅` : `${newlyUnlocked.length} badges unlocked 🏅`,
+        body: titles.slice(0, 3).join(" · "),
+        url: "/rewards/achievements",
+        source: "achievements.detection",
+        dedupeKey: `ach:${userId}:${newlyUnlocked.sort().join(",")}`,
+      });
+    } catch (e) {
+      console.warn("[achievements] notify failed", (e as Error).message);
+    }
+  }
+
+  return { newlyUnlocked, titles };
+}
+
 async function computeMetrics(supabase: any, userId: string) {
   const [
     partsRes,
