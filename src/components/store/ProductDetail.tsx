@@ -466,7 +466,121 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         ))}
       </motion.section>
 
-      {/* === Sticky mobile CTA === */}
+      {/* === Size-guide drawer === */}
+      {showGuide && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 md:items-center"
+          onClick={() => setShowGuide(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl border border-border bg-onyx p-6 md:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-pearl">Size guide (cm)</h3>
+              <button onClick={() => setShowGuide(false)} className="text-mist">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <table className="mt-4 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-widest text-mist">
+                  <th className="py-2">Size</th>
+                  <th>Chest</th>
+                  <th>Waist</th>
+                  <th>Height</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-pearl/85">
+                {[
+                  ["XS", "84–88", "68–72", "160–166"],
+                  ["S", "89–94", "73–78", "166–172"],
+                  ["M", "95–100", "79–84", "172–178"],
+                  ["L", "101–107", "85–91", "178–184"],
+                  ["XL", "108–115", "92–99", "184–190"],
+                  ["XXL", "116–124", "100–108", "190–196"],
+                ].map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((c, i) => (
+                      <td key={i} className="py-2">
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[11px] text-mist">
+              Measurements are body measurements, not garment. Athletic fit; size up for relaxed drape.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function recommendSize(heightCm: number, weightKg: number): "XS" | "S" | "M" | "L" | "XL" | "XXL" {
+  // Crude BMI-style heuristic — good enough to seed; user can override.
+  if (heightCm < 165 && weightKg < 60) return "XS";
+  if (heightCm < 172 && weightKg < 70) return "S";
+  if (heightCm < 178 && weightKg < 80) return "M";
+  if (heightCm < 185 && weightKg < 92) return "L";
+  if (heightCm < 192 && weightKg < 105) return "XL";
+  return "XXL";
+}
+
+function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | void }) {
+  const [h, setH] = useState("");
+  const [w, setW] = useState("");
+  const [saving, setSaving] = useState(false);
+  const suggestion =
+    Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
+      <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
+        Not sure? Save your size
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          inputMode="numeric"
+          placeholder="Height cm"
+          value={h}
+          onChange={(e) => setH(e.target.value)}
+          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
+        />
+        <input
+          inputMode="numeric"
+          placeholder="Weight kg"
+          value={w}
+          onChange={(e) => setW(e.target.value)}
+          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
+        />
+        {suggestion && (
+          <span className="text-xs text-pearl/75">
+            Suggested: <b className="text-amber-200">{suggestion}</b>
+          </span>
+        )}
+        <button
+          disabled={!suggestion || saving}
+          onClick={async () => {
+            if (!suggestion) return;
+            setSaving(true);
+            try {
+              await onSave(suggestion);
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="ml-auto rounded-full bg-amber-400 px-4 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300 disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save to profile"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-onyx/90 px-4 py-3 backdrop-blur-md md:hidden">
         <button
           onClick={() => selected && add.mutate(selected.id)}
