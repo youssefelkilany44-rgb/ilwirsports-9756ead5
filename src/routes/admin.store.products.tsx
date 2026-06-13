@@ -162,7 +162,11 @@ function ProductDialog({
     price_cents: editing.price_cents ?? 0,
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
+    spin_frames_text: Array.isArray(editing.spin_frames)
+      ? (editing.spin_frames as string[]).join("\n")
+      : "",
   });
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="w-full max-w-2xl rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
@@ -212,6 +216,18 @@ function ProductDialog({
               className={inputCls}
             />
           </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              360° spin frames — one image URL per line (leave empty to use the standard gallery)
+            </span>
+            <textarea
+              rows={4}
+              placeholder="https://…/frame-01.jpg&#10;https://…/frame-02.jpg"
+              value={v.spin_frames_text}
+              onChange={(e) => setV({ ...v, spin_frames_text: e.target.value })}
+              className={inputCls}
+            />
+          </label>
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 sm:col-span-2">
             <span className="text-sm text-emerald-100">Active</span>
             <input
@@ -227,13 +243,21 @@ function ProductDialog({
             Cancel
           </button>
           <button
-            onClick={() => onSave(v)}
+            onClick={() => {
+              const frames = v.spin_frames_text
+                .split(/\r?\n/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const { spin_frames_text, ...rest } = v;
+              onSave({ ...rest, spin_frames: frames.length > 0 ? frames : null });
+            }}
             disabled={saving || !v.title || !v.slug}
             className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save draft"}
           </button>
         </div>
+
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
       </div>
     </div>

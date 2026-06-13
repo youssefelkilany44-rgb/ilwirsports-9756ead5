@@ -1,8 +1,8 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -18,12 +18,18 @@ import {
   Trophy,
   Snowflake,
   ChevronDown,
+  Ruler,
+  X,
+  Sparkle,
+  BadgeCheck,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
+import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import type { StorefrontSource, StorefrontMode } from "./types";
+
 
 export interface ProductDetailProps {
   slug: string;
@@ -61,12 +67,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const addPreview = useServerFn(addPreviewCartItem);
+  const extrasFn = useServerFn(getProductExtras);
+  const saveSize = useServerFn(updateMySizePref);
   const { reduced } = useMotionPreference();
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const [autoApplied, setAutoApplied] = useState(false);
+
+  // Sideload XP, reward, size pre-fill, verified reviewer ids.
+  const reviewerIds = useMemo(
+    () => Array.from(new Set((reviews ?? []).map((r) => r.user_id).filter(Boolean))).slice(0, 50),
+    [reviews],
+  );
+  const extras = useQuery({
+    queryKey: ["product-extras", source, product?.id, reviewerIds.join(",")],
+    enabled: !!product?.id && source === "live",
+    staleTime: 60_000,
+    queryFn: () =>
+      extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
+  });
 
   const add = useMutation({
     mutationFn: async (vid: string) => {
@@ -81,6 +104,21 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       setTimeout(() => setAdded(false), 1600);
     },
   });
+
+  // Auto pre-select the saved jersey size once extras + product are ready.
+  useEffect(() => {
+    const size = extras.data?.jersey_size;
+    const vs = data?.product?.product_variants ?? [];
+    if (!size || variantId || autoApplied || vs.length === 0) return;
+    const match = vs.find(
+      (v) => (v.size ?? "").toUpperCase() === size.toUpperCase() && (v.stock ?? 0) > 0,
+    );
+    if (match) {
+      setVariantId(match.id);
+      setAutoApplied(true);
+    }
+  }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
+
 
   if (isLoading) {
     return (
@@ -175,7 +213,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
           {variants.length > 0 && (
             <div className="mt-7">
-              <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] uppercase tracking-[0.25em] text-mist">Select size</p>
+                <button
+                  onClick={() => setShowGuide(true)}
+                  className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.2em] text-amber-300 hover:text-amber-200"
+                >
+                  <Ruler className="h-3 w-3" /> Size guide
+                </button>
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 {variants.map((v) => {
                   const label = [v.size, v.color].filter(Boolean).join(" · ") || v.sku || "One";
@@ -197,8 +243,51 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   );
                 })}
               </div>
+              {autoApplied && extras.data?.jersey_size && (
+                <p className="mt-2 text-[11px] text-amber-300/80">
+                  Your size — saved from your profile ({extras.data.jersey_size}).
+                </p>
+              )}
+              {extras.data && !extras.data.jersey_size && (
+                <SizeCalculator
+                  onSave={async (size) => {
+                    await saveSize({ data: { jersey_size: size as any } });
+                    await extras.refetch();
+                    const match = variants.find(
+                      (v) => (v.size ?? "").toUpperCase() === size && (v.stock ?? 0) > 0,
+                    );
+                    if (match) {
+                      setVariantId(match.id);
+                      setAutoApplied(true);
+                    }
+                  }}
+                />
+              )}
             </div>
           )}
+
+          {/* XP + reward strip — read-only */}
+          {source === "live" && extras.data && (extras.data.xp_points > 0 || extras.data.reward) && (
+            <div className="mt-5 space-y-2">
+              {extras.data.xp_points > 0 && (
+                <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+                  <Sparkle className="h-4 w-4 text-amber-300" />
+                  Earn <b className="font-display text-amber-200">{extras.data.xp_points} XP</b> with this purchase
+                </div>
+              )}
+              {extras.data.reward && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
+                  <BadgeCheck className="h-4 w-4 text-emerald-300" />
+                  Level {extras.data.reward.level}: your {extras.data.reward.percent}% code{" "}
+                  <code className="rounded bg-onyx/60 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
+                    {extras.data.reward.code}
+                  </code>{" "}
+                  works at checkout.
+                </div>
+              )}
+            </div>
+          )}
+
 
           {/* CTA — desktop inline */}
           <div className="mt-8 hidden gap-3 md:flex">
@@ -298,20 +387,31 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {reviews.slice(0, 6).map((r) => (
-              <li
-                key={r.id}
-                className="rounded-2xl border border-border bg-card/50 p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-sm font-semibold text-pearl">
-                    {r.profiles?.display_name ?? "ILWIR player"}
-                  </span>
-                  <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
-                </div>
-                {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
-              </li>
-            ))}
+            {reviews.slice(0, 6).map((r) => {
+              const verified =
+                source === "live" &&
+                extras.data?.verified_reviewer_ids?.includes(r.user_id);
+              return (
+                <li
+                  key={r.id}
+                  className="rounded-2xl border border-border bg-card/50 p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 font-display text-sm font-semibold text-pearl">
+                      {r.profiles?.display_name ?? "ILWIR player"}
+                      {verified && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
+                          <BadgeCheck className="h-3 w-3" /> Verified ILWIR player
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
+                  </div>
+                  {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
+                </li>
+              );
+            })}
+
           </ul>
         )}
       </motion.section>
@@ -381,6 +481,120 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               ).toFixed(2)}`}
         </button>
       </div>
+
+
+      {/* === Size-guide drawer === */}
+      {showGuide && (
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 md:items-center"
+          onClick={() => setShowGuide(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-3xl border border-border bg-onyx p-6 md:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-pearl">Size guide (cm)</h3>
+              <button onClick={() => setShowGuide(false)} className="text-mist">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <table className="mt-4 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-widest text-mist">
+                  <th className="py-2">Size</th>
+                  <th>Chest</th>
+                  <th>Waist</th>
+                  <th>Height</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-pearl/85">
+                {[
+                  ["XS", "84–88", "68–72", "160–166"],
+                  ["S", "89–94", "73–78", "166–172"],
+                  ["M", "95–100", "79–84", "172–178"],
+                  ["L", "101–107", "85–91", "178–184"],
+                  ["XL", "108–115", "92–99", "184–190"],
+                  ["XXL", "116–124", "100–108", "190–196"],
+                ].map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((c, i) => (
+                      <td key={i} className="py-2">
+                        {c}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[11px] text-mist">
+              Measurements are body measurements, not garment. Athletic fit; size up for relaxed drape.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
+function recommendSize(heightCm: number, weightKg: number): "XS" | "S" | "M" | "L" | "XL" | "XXL" {
+  // Crude BMI-style heuristic — good enough to seed; user can override.
+  if (heightCm < 165 && weightKg < 60) return "XS";
+  if (heightCm < 172 && weightKg < 70) return "S";
+  if (heightCm < 178 && weightKg < 80) return "M";
+  if (heightCm < 185 && weightKg < 92) return "L";
+  if (heightCm < 192 && weightKg < 105) return "XL";
+  return "XXL";
+}
+
+function SizeCalculator({ onSave }: { onSave: (size: string) => Promise<void> | void }) {
+  const [h, setH] = useState("");
+  const [w, setW] = useState("");
+  const [saving, setSaving] = useState(false);
+  const suggestion =
+    Number(h) > 0 && Number(w) > 0 ? recommendSize(Number(h), Number(w)) : null;
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-card/40 p-4">
+      <p className="text-[11px] uppercase tracking-[0.2em] text-amber-300">
+        Not sure? Save your size
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          inputMode="numeric"
+          placeholder="Height cm"
+          value={h}
+          onChange={(e) => setH(e.target.value)}
+          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
+        />
+        <input
+          inputMode="numeric"
+          placeholder="Weight kg"
+          value={w}
+          onChange={(e) => setW(e.target.value)}
+          className="w-28 rounded-full border border-border bg-onyx/60 px-3 py-1.5 text-sm text-pearl outline-none focus:border-amber-400/50"
+        />
+        {suggestion && (
+          <span className="text-xs text-pearl/75">
+            Suggested: <b className="text-amber-200">{suggestion}</b>
+          </span>
+        )}
+        <button
+          disabled={!suggestion || saving}
+          onClick={async () => {
+            if (!suggestion) return;
+            setSaving(true);
+            try {
+              await onSave(suggestion);
+            } finally {
+              setSaving(false);
+            }
+          }}
+          className="ml-auto rounded-full bg-amber-400 px-4 py-1.5 text-xs font-semibold text-onyx hover:bg-amber-300 disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save to profile"}
+        </button>
+      </div>
+    </div>
+  );
+}
+

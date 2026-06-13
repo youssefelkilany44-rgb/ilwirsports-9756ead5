@@ -26,7 +26,9 @@ const CHILDREN = [
   "/sitemap-blog.xml",
   "/sitemap-articles.xml",
   "/sitemap-sports.xml",
+  "/sitemap-products.xml",
 ];
+
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
