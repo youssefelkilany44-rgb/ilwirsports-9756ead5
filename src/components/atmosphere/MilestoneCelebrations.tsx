@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Sparkles, Trophy, Zap } from "lucide-react";
+import { Gift, Sparkles, Trophy, Zap } from "lucide-react";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Watches the user's personal motivation snapshot (tier / Lv / next unlock)
