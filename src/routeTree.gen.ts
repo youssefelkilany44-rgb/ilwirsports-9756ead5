@@ -271,6 +271,7 @@ import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.pu
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
 import { Route as ApiPublicOgJoinSlugRouteImport } from './routes/api.public.og.join.$slug'
 import { Route as ApiPublicOgInviteCodeRouteImport } from './routes/api.public.og.invite.$code'
+import { Route as ApiPublicOgBadgeCodeRouteImport } from './routes/api/public/og/badge.$code'
 import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
 import { Route as AdminStorePreviewOrderIdRouteImport } from './routes/admin.store.preview.order.$id'
 
@@ -1638,6 +1639,11 @@ const ApiPublicOgInviteCodeRoute = ApiPublicOgInviteCodeRouteImport.update({
   path: '/api/public/og/invite/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOgBadgeCodeRoute = ApiPublicOgBadgeCodeRouteImport.update({
+  id: '/api/public/og/badge/$code',
+  path: '/api/public/og/badge/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStorePreviewProductSlugRoute =
   AdminStorePreviewProductSlugRouteImport.update({
     id: '/product/$slug',
@@ -1909,6 +1915,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
@@ -2170,6 +2177,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
@@ -2437,6 +2445,7 @@ export interface FileRoutesById {
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
   '/admin/store/preview/order/$id': typeof AdminStorePreviewOrderIdRoute
   '/admin/store/preview/product/$slug': typeof AdminStorePreviewProductSlugRoute
+  '/api/public/og/badge/$code': typeof ApiPublicOgBadgeCodeRoute
   '/api/public/og/invite/$code': typeof ApiPublicOgInviteCodeRoute
   '/api/public/og/join/$slug': typeof ApiPublicOgJoinSlugRoute
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
@@ -2703,6 +2712,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
     | '/api/public/og/session-slug/$slug'
@@ -2964,6 +2974,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
     | '/api/public/og/session-slug/$slug'
@@ -3230,6 +3241,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/'
     | '/admin/store/preview/order/$id'
     | '/admin/store/preview/product/$slug'
+    | '/api/public/og/badge/$code'
     | '/api/public/og/invite/$code'
     | '/api/public/og/join/$slug'
     | '/api/public/og/session-slug/$slug'
@@ -3362,6 +3374,7 @@ export interface RootRouteChildren {
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
   LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
   SessionsSessionIdDmParticipantUserIdRoute: typeof SessionsSessionIdDmParticipantUserIdRoute
+  ApiPublicOgBadgeCodeRoute: typeof ApiPublicOgBadgeCodeRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
   ApiPublicOgJoinSlugRoute: typeof ApiPublicOgJoinSlugRoute
   ApiPublicOgSessionSlugSlugRoute: typeof ApiPublicOgSessionSlugSlugRoute
@@ -5205,6 +5218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgInviteCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/badge/$code': {
+      id: '/api/public/og/badge/$code'
+      path: '/api/public/og/badge/$code'
+      fullPath: '/api/public/og/badge/$code'
+      preLoaderRoute: typeof ApiPublicOgBadgeCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/preview/product/$slug': {
       id: '/admin/store/preview/product/$slug'
       path: '/product/$slug'
@@ -5829,6 +5849,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
   SessionsSessionIdDmParticipantUserIdRoute:
     SessionsSessionIdDmParticipantUserIdRoute,
+  ApiPublicOgBadgeCodeRoute: ApiPublicOgBadgeCodeRoute,
   ApiPublicOgInviteCodeRoute: ApiPublicOgInviteCodeRoute,
   ApiPublicOgJoinSlugRoute: ApiPublicOgJoinSlugRoute,
   ApiPublicOgSessionSlugSlugRoute: ApiPublicOgSessionSlugSlugRoute,
