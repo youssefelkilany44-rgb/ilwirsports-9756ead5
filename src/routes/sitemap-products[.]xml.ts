@@ -7,7 +7,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 const BASE_URL = "https://ilwirsports.app";
 
-export const Route = createFileRoute("/sitemap-products/xml")({
+export const Route = createFileRoute("/sitemap-products.xml")({
   server: {
     handlers: {
       GET: async () => {

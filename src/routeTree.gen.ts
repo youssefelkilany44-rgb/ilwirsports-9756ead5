@@ -16,6 +16,7 @@ import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malay
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
 import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
+import { Route as SitemapProductsDotxmlRouteImport } from './routes/sitemap-products[.]xml'
 import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.]xml'
 import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
@@ -310,6 +311,11 @@ const SitemapSportsDotxmlRoute = SitemapSportsDotxmlRouteImport.update({
 const SitemapSessionsDotxmlRoute = SitemapSessionsDotxmlRouteImport.update({
   id: '/sitemap-sessions.xml',
   path: '/sitemap-sessions.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapProductsDotxmlRoute = SitemapProductsDotxmlRouteImport.update({
+  id: '/sitemap-products.xml',
+  path: '/sitemap-products.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapPagesDotxmlRoute = SitemapPagesDotxmlRouteImport.update({
@@ -1715,6 +1721,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -1980,6 +1987,7 @@ export interface FileRoutesByTo {
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -2248,6 +2256,7 @@ export interface FileRoutesById {
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
   '/sitemap-pages.xml': typeof SitemapPagesDotxmlRoute
+  '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -2518,6 +2527,7 @@ export interface FileRouteTypes {
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
+    | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap.xml'
@@ -2783,6 +2793,7 @@ export interface FileRouteTypes {
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
+    | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap.xml'
@@ -3050,6 +3061,7 @@ export interface FileRouteTypes {
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
     | '/sitemap-pages.xml'
+    | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
     | '/sitemap.xml'
@@ -3320,6 +3332,7 @@ export interface RootRouteChildren {
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
   SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
   SitemapPagesDotxmlRoute: typeof SitemapPagesDotxmlRoute
+  SitemapProductsDotxmlRoute: typeof SitemapProductsDotxmlRoute
   SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
   SitemapSportsDotxmlRoute: typeof SitemapSportsDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -3456,6 +3469,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap-sessions.xml'
       fullPath: '/sitemap-sessions.xml'
       preLoaderRoute: typeof SitemapSessionsDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-products.xml': {
+      id: '/sitemap-products.xml'
+      path: '/sitemap-products.xml'
+      fullPath: '/sitemap-products.xml'
+      preLoaderRoute: typeof SitemapProductsDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-pages.xml': {
@@ -5807,6 +5827,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
   SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
   SitemapPagesDotxmlRoute: SitemapPagesDotxmlRoute,
+  SitemapProductsDotxmlRoute: SitemapProductsDotxmlRoute,
   SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
   SitemapSportsDotxmlRoute: SitemapSportsDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
