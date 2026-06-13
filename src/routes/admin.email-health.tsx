@@ -152,8 +152,27 @@ function EmailHealthPage() {
       )
       .subscribe();
 
+    // Polling fallback (~20s, paused when tab hidden) — covers cases where the
+    // realtime broadcast is dropped (e.g. admin_email_alerts no longer in the
+    // supabase_realtime publication).
+    const poll = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        load();
+        loadFailures();
+      }
+    }, 20000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        load();
+        loadFailures();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+
     return () => {
       supabase.removeChannel(ch);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVis);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
