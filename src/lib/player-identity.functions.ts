@@ -84,7 +84,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
     const targetId = data.userId;
     const isSelf = targetId === viewerId;
 
-    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes] =
+    const [profileRes, privateRes, sportsRes, clubsRes, joinedRes, hostedRes, friendshipRes, followingRes, followedByRes, presenceRes, lbRes] =
       await Promise.all([
         supabase
           .from("profiles")
