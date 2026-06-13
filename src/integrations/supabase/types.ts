@@ -3078,6 +3078,7 @@ export type Database = {
           privacy_accepted_at: string | null
           privacy_version_accepted: string | null
           ramadan_auto_detect: boolean
+          recalibration_seen: boolean
           reminder_frequency: string
           reminder_personality: string
           reminder_time: string
@@ -3137,6 +3138,7 @@ export type Database = {
           privacy_accepted_at?: string | null
           privacy_version_accepted?: string | null
           ramadan_auto_detect?: boolean
+          recalibration_seen?: boolean
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string
@@ -3196,6 +3198,7 @@ export type Database = {
           privacy_accepted_at?: string | null
           privacy_version_accepted?: string | null
           ramadan_auto_detect?: boolean
+          recalibration_seen?: boolean
           reminder_frequency?: string
           reminder_personality?: string
           reminder_time?: string

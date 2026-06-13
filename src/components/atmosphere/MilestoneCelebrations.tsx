@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Sparkles, Trophy, Zap } from "lucide-react";
+import { Gift, Sparkles, Trophy, Zap } from "lucide-react";
 import { usePersonalMotivation } from "@/hooks/use-personal-motivation";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Watches the user's personal motivation snapshot (tier / Lv / next unlock)
@@ -73,6 +74,34 @@ export function MilestoneCelebrations() {
         });
       }
     }
+
+    // One-time Season Recalibration celebration after the L10+ curve update.
+    // Stored XP is unchanged; only the displayed level may rise. Fire once
+    // per user, then persist `recalibration_seen = true` so it never refires.
+    (async () => {
+      try {
+        const { data: row } = await supabase
+          .from("profiles_private")
+          .select("recalibration_seen")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (row && row.recalibration_seen === false) {
+          if (!reduced) {
+            toast("Season Recalibration 🎁", {
+              description: `You're now Level ${level}.`,
+              icon: <Gift className="h-4 w-4 text-gold" />,
+              duration: 7000,
+            });
+          }
+          await supabase
+            .from("profiles_private")
+            .update({ recalibration_seen: true })
+            .eq("id", user.id);
+        }
+      } catch {
+        /* non-fatal */
+      }
+    })();
 
     fired.current = true;
     try {
