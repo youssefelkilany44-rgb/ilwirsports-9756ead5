@@ -206,24 +206,12 @@ export const verifyAdminAccess = createServerFn({ method: "GET" })
       detail: perms.length ? `${perms.length} permission(s)` : "no permissions",
     });
 
-    const email = userRow?.user?.email?.toLowerCase() ?? "";
-    const allowlisted = ADMIN_EMAIL_ALLOWLIST.has(email);
     const isAdmin = roles.includes("admin");
     steps.push({
       name: "Effective admin status",
       pass: isAdmin,
       detail: isAdmin ? "admin" : "non-admin",
     });
-
-    if (allowlisted) {
-      steps.push({
-        name: "Allow-list match",
-        pass: isAdmin,
-        detail: isAdmin
-          ? "matches DB admin role"
-          : "WARNING: email is allow-listed but DB role is not admin",
-      });
-    }
 
     return { allPassed: steps.every((s) => s.pass), steps };
   });
