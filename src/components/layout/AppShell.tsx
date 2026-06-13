@@ -5,6 +5,7 @@ import { BarakahBackdrop } from "@/components/barakah/BarakahBackdrop";
 import { PillarsBackdrop } from "@/components/feature/PillarsBackdrop";
 import { AtmosphereLayer } from "@/components/atmosphere/AtmosphereLayer";
 import { MilestoneCelebrations } from "@/components/atmosphere/MilestoneCelebrations";
+import { LevelUpTakeover } from "@/components/profile/LevelUpTakeover";
 import { useApp } from "@/lib/store";
 import { useFeatureFlags, FEATURE_KEYS } from "@/lib/feature-flags";
 import { rememberTab } from "@/lib/last-tab";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isAdmin && <PillarsBackdrop />}
       {!isAdmin && <AtmosphereLayer />}
       {!isAdmin && <MilestoneCelebrations />}
+      {!isAdmin && <LevelUpTakeover />}
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
         <main
