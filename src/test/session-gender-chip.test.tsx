@@ -25,7 +25,7 @@ vi.mock("@/lib/sessions.functions", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
+    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: () => ({ on: () => ({ subscribe: () => ({}) }) }),
     removeChannel: () => {},
   },
 }));

@@ -39,7 +39,7 @@ const channels: { removed: boolean }[] = [];
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    channel: () => {
+    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, channel: () => {
       const ch = {
         removed: false,
         on() {
