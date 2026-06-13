@@ -171,6 +171,11 @@ function evaluateRules(m: Awaited<ReturnType<typeof computeMetrics>>): RuleResul
     r("streak_30", m.streakLongest, 30),
     // Deen
     r("deen_dawn_breaker", m.fajrWindow, 1),
+    // Leaderboard rank badges (inverted — unlocked when bestXpRank <= N)
+    r("rank_top_100", m.bestXpRank !== null && m.bestXpRank <= 100 ? 100 : 0, 100),
+    r("rank_top_10",  m.bestXpRank !== null && m.bestXpRank <= 10  ? 10  : 0, 10),
+    r("rank_top_3",   m.bestXpRank !== null && m.bestXpRank <= 3   ? 3   : 0, 3),
+    r("rank_top_1",   m.bestXpRank === 1 ? 1 : 0, 1),
   ];
 }
 
