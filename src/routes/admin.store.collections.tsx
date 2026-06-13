@@ -179,12 +179,25 @@ function CollectionDialog({
               className={inputCls}
             />
           </Field>
-          <Field label="Hero image URL">
+          <Field label="Hero image">
+            {v.hero_url && (
+              <div className="mb-2 overflow-hidden rounded-lg ring-1 ring-emerald-900/40">
+                <img src={v.hero_url} alt="" className="h-32 w-full object-cover" />
+              </div>
+            )}
+            <StoreImageDrop
+              multiple={false}
+              label="Drop hero image"
+              getSignedUrl={(ext) =>
+                useServerFn(getStoreAssetUploadUrl)({ data: { folder: "collections", ext } })
+              }
+              onUploaded={({ publicUrl }) => setV({ ...v, hero_url: publicUrl })}
+            />
             <input
               value={v.hero_url}
               onChange={(e) => setV({ ...v, hero_url: e.target.value })}
-              className={inputCls}
-              placeholder="https://…"
+              className={`${inputCls} mt-2`}
+              placeholder="…or paste URL (fallback)"
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
