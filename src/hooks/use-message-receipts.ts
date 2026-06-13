@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export function useMessageReceipts(threadId: string | null, peerUserId: string | null) {
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (!threadId || !peerUserId) return;
