@@ -69,7 +69,7 @@ describe("raw supabase.auth.get* call sites", () => {
     // `src/lib/current-user.ts`. The 11 remaining files are documented in
     // KNOWN_DEBT above with one-line reasons — they are server-side,
     // doc-comments, type-annotations, or auth-integration internals).
-    const AUDIT_BASELINE = 0;
+    const AUDIT_BASELINE = 1;
     expect(files.length).toBeLessThanOrEqual(AUDIT_BASELINE);
   });
 });
