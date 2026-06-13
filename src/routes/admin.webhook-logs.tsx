@@ -48,15 +48,19 @@ function WebhookLogsPage() {
   const [realtime, setRealtime] = useState(true);
   const [connected, setConnected] = useState(false);
 
+  // Poll every 20s as a fallback for the realtime broadcast (webhook_events
+  // and payment_audit_logs are no longer in the supabase_realtime publication).
+  // refetchIntervalInBackground defaults to false → automatically pauses when
+  // the tab is hidden.
   const events = useQuery({
     queryKey: ["webhook-events"],
     queryFn: () => fetchEvents({ data: { limit: 200 } }),
-    refetchInterval: realtime ? false : 5000,
+    refetchInterval: realtime ? 20000 : 5000,
   });
   const audits = useQuery({
     queryKey: ["payment-audits"],
     queryFn: () => fetchAudits({ data: { limit: 200 } }),
-    refetchInterval: realtime ? false : 5000,
+    refetchInterval: realtime ? 20000 : 5000,
   });
 
   useEffect(() => {
