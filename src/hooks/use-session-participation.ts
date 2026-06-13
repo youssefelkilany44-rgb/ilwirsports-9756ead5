@@ -80,8 +80,12 @@ export function useSessionParticipation(opts: {
     };
 
     refetch();
+    // Unique per-instance suffix: if two surfaces on the same page mount
+    // this hook for the same session, they'd otherwise collide on
+    // `participation:${sessionId}` and Realtime would reject the second
+    // `.on()` with "cannot add postgres_changes callbacks after subscribe()".
     const ch = supabase
-      .channel(`participation:${sessionId}`)
+      .channel(`participation:${sessionId}:${instanceIdRef.current}`)
       .on(
         "postgres_changes",
         {
