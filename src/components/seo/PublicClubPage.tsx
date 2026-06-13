@@ -14,6 +14,7 @@ import { UpdatedBadge } from "@/components/seo/UpdatedBadge";
 
 interface Props {
   club: {
+    id: string;
     slug: string;
     name: string;
     description: string | null;
