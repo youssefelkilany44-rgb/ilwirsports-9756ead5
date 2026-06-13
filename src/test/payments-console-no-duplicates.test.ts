@@ -9,7 +9,7 @@ import { resolve } from "node:path";
  */
 describe("Payments Console route source", () => {
   const source = readFileSync(
-    resolve(__dirname, "../routes/sessions.$sessionId.payments.tsx"),
+    resolve(__dirname, "../routes/sessions_.$sessionId.payments.tsx"),
     "utf8",
   );
 

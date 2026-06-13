@@ -22,6 +22,15 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: () => listProductsMock,
+  createMiddleware: () => ({ server: () => ({}) }),
+  createServerFn: () => ({
+    middleware: () => ({
+      inputValidator: () => ({ handler: () => () => {} }),
+      handler: () => () => {},
+    }),
+    inputValidator: () => ({ handler: () => () => {} }),
+    handler: () => () => {},
+  }),
 }));
 
 vi.mock("@/lib/store.functions", () => ({

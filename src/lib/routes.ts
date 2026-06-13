@@ -36,7 +36,7 @@ export const PREMIUM_PATHS = {
   host: "/host",         // /host           — host hub
   verify: "/verify",     // /verify/elite   — verification tier landing
   elite: "/elite",       // /elite          — premium membership teaser
-  discover: "/sessions/map", // /discover → canonical lives at /sessions/map
+  discover: "/discover",     // /discover is a real page (DiscoveryRails); self-canonical
   saved: "/saved",       // /saved
   privacy: "/privacy",
   terms: "/terms",

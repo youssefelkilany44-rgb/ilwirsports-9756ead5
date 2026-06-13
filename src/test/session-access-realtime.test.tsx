@@ -10,6 +10,15 @@ import React from "react";
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: () => ({}) }),
+  createServerFn: () => ({
+    middleware: () => ({
+      inputValidator: () => ({ handler: () => () => {} }),
+      handler: () => () => {},
+    }),
+    inputValidator: () => ({ handler: () => () => {} }),
+    handler: () => () => {},
+  }),
 }));
 
 // Shared, mutable state the mocked server fn reads from. The realtime
