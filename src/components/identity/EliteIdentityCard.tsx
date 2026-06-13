@@ -13,6 +13,7 @@ import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar } from "lucide-react
 import { SmartImage } from "@/components/SmartImage";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 
 export type EliteCardStats = {
   sessions_joined: number;
@@ -37,6 +38,8 @@ type Props = {
   topSport?: EliteCardSport | null;
   stats?: EliteCardStats;
   variant?: "sheet" | "full";
+  /** Membership tier — defaults to "free". Drives foil/holo/elite frame. */
+  tier?: MembershipTier;
   className?: string;
 };
 
