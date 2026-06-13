@@ -18,6 +18,26 @@ const EMPTY_FEED = {
   featuredTournament: null as any,
 };
 
+// Part 1 — module-level cache so global stats don't run on every request.
+const STAT_TTL_MS = 60_000;
+const statCache = new Map<string, { v: number; exp: number }>();
+function cachedGlobalStat(
+  key: string,
+  run: () => PromiseLike<{ count: number | null; error: unknown }>,
+) {
+  const hit = statCache.get(key);
+  const now = Date.now();
+  if (hit && hit.exp > now) {
+    return Promise.resolve({ count: hit.v, error: null, data: null });
+  }
+  return Promise.resolve(run()).then((res: any) => {
+    const c = Number(res?.count ?? 0);
+    if (!res?.error) statCache.set(key, { v: c, exp: now + STAT_TTL_MS });
+    return res;
+  });
+}
+
+
 /**
  * Home feed loader.
  *
@@ -57,7 +77,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
 
   const nowIso = new Date().toISOString();
   const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
-  const noopCount = Promise.resolve({ count: 0, error: null, data: null });
+  void 0;
   const noopMaybe = Promise.resolve({ data: null, error: null });
 
     // Helper: unwrap an allSettled result, returning `fallback` on rejection
@@ -116,19 +136,21 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("members_estimate", { ascending: false })
         .limit(5),
       userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
-      userId
-        ? supabase
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", userId)
-            .in("status", ["joined", "attended"])
-        : noopCount,
-      userId
-        ? supabase
-            .from("tournament_matches")
-            .select("id", { count: "exact", head: true })
-            .eq("mvp_user_id", userId)
-        : noopCount,
+      // Part 1 — Home global stats: counts are app-wide, not personal.
+      // Cached for 60s to avoid full scans on every home load.
+      cachedGlobalStat("sessions_upcoming", () =>
+        supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .gte("start_at", nowIso)
+          .neq("status", "cancelled"),
+      ),
+      cachedGlobalStat("mvps_total", () =>
+        supabase
+          .from("tournament_matches")
+          .select("id", { count: "exact", head: true })
+          .not("mvp_user_id", "is", null),
+      ),
       supabase
         .from("tournaments")
         .select("id,name,starts_at,banner_url")
@@ -137,13 +159,14 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("starts_at", { ascending: true })
         .limit(1)
         .maybeSingle(),
-      userId
-        ? supabase
-            .from("club_members")
-            .select("club_id", { count: "exact", head: true })
-            .eq("user_id", userId)
-        : noopCount,
+      cachedGlobalStat("clubs_joinable", () =>
+        supabase
+          .from("clubs")
+          .select("id", { count: "exact", head: true })
+          .eq("is_public", true),
+      ),
     ]);
+
 
     const sessions = safe<any[]>("sessions", results[0], []);
     const clubs = safe<any[]>("clubs", results[1], []);
