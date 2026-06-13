@@ -77,7 +77,7 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
 
   const nowIso = new Date().toISOString();
   const weekIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
-  const noopCount = Promise.resolve({ count: 0, error: null, data: null });
+  void 0;
   const noopMaybe = Promise.resolve({ data: null, error: null });
 
     // Helper: unwrap an allSettled result, returning `fallback` on rejection
