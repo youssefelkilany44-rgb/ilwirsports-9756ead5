@@ -258,6 +258,9 @@ function evaluateRules(m: Awaited<ReturnType<typeof computeMetrics>>): RuleResul
     r("streak_30", m.streakLongest, 30),
     // Deen
     r("deen_dawn_breaker", m.fajrWindow, 1),
+    r("deen_spiritual_athlete", m.spiritualAthlete, 1),
+    // Weather / resilience
+    r("weather_rain_or_shine", m.rainShine, 1),
     // Leaderboard rank badges (inverted — unlocked when bestXpRank <= N)
     r("rank_top_100", m.bestXpRank !== null && m.bestXpRank <= 100 ? 100 : 0, 100),
     r("rank_top_10",  m.bestXpRank !== null && m.bestXpRank <= 10  ? 10  : 0, 10),
