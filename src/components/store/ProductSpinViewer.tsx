@@ -98,11 +98,12 @@ export function ProductSpinViewer({ frames, alt, className }: Props) {
         className="h-full w-full select-none object-cover will-change-[opacity]"
         style={{ pointerEvents: "none" }}
       />
-      {!reduced && safeFrames.length > 1 && (
+      {safeFrames.length > 1 && (
         <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-onyx/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-amber-200 ring-1 ring-amber-400/30 backdrop-blur-md">
           Drag to spin · 360°
         </div>
       )}
+
     </div>
   );
 }
