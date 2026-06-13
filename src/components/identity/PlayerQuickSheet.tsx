@@ -218,12 +218,20 @@ function SheetBody({
       {/* Mutual context */}
       {!profile.mutual.is_self &&
         (profile.mutual.sessions_together > 0 ||
-          profile.mutual.shared_clubs.length > 0) && (
+          profile.mutual.shared_clubs.length > 0 ||
+          profile.mutual.mutual_friends > 0) && (
           <div className="mt-4 rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5">
             <p className="font-display text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
               Shared ground
             </p>
             <div className="mt-1.5 space-y-1 text-[12px] text-pearl/90">
+              {profile.mutual.mutual_friends > 0 && (
+                <p className="flex items-center gap-1.5">
+                  <UserCheck className="h-3 w-3 text-gold" />
+                  {profile.mutual.mutual_friends} mutual{" "}
+                  {profile.mutual.mutual_friends === 1 ? "friend" : "friends"}
+                </p>
+              )}
               {profile.mutual.sessions_together > 0 && (
                 <p className="flex items-center gap-1.5">
                   <Users className="h-3 w-3 text-emerald-glow" />
