@@ -78,6 +78,10 @@ async function computeMetrics(supabase: any, userId: string) {
     clubMemRes,
     clubOwnRes,
     referralRes,
+    rainShineRes,
+    prayerDaysRes,
+    duaBookmarksRes,
+    weeklyPlansRes,
   ] = await Promise.all([
     supabase
       .from("session_participants")
@@ -112,6 +116,26 @@ async function computeMetrics(supabase: any, userId: string) {
       .select("id", { count: "exact", head: true })
       .eq("sharer_user_id", userId)
       .then((r: any) => r, () => ({ count: 0 })),
+    supabase
+      .from("session_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("status", "attended")
+      .eq("venue_type_at_attended", "outdoor")
+      .in("weather_tone_at_attended", ["medium", "high", "storm"]),
+    supabase
+      .from("prayer_logs")
+      .select("prayer_date")
+      .eq("user_id", userId)
+      .limit(2000),
+    supabase
+      .from("dua_bookmarks")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
+    supabase
+      .from("weekly_plans")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
   ]);
 
   // Sessions attended + deen / night-owl breakdowns
@@ -128,10 +152,6 @@ async function computeMetrics(supabase: any, userId: string) {
       const h = new Date(startAt).getUTCHours();
       if (h >= 21 || h < 2) lateNight++;
       if (h >= 3 && h <= 6) fajrWindow++;
-    }
-    const hostId = r?.session?.host_id;
-    if (hostId && hostId === userId) {
-      // attendee at one of MY hosted sessions (could be host themselves)
     }
   }
 
@@ -157,7 +177,6 @@ async function computeMetrics(supabase: any, userId: string) {
     if (e.reason === "session_hosted") hosted++;
     if (e.reason === "player_shared") invited++;
   }
-  // Prefer share_referral_joins count when present (actual referrals); fall back to xp count
   const referrals = (referralRes as any)?.count ?? invited;
 
   // Best (lowest) global all-time XP rank — null if not on the board yet.
@@ -172,6 +191,16 @@ async function computeMetrics(supabase: any, userId: string) {
     .maybeSingle();
   const bestXpRank: number | null = (rankRow as any)?.rank ?? null;
 
+  // Spiritual Athlete composite
+  const prayerDates = new Set<string>(
+    ((prayerDaysRes as any)?.data ?? []).map((r: any) => r.prayer_date),
+  );
+  const prayerDayCount = prayerDates.size;
+  const duaBookmarks = (duaBookmarksRes as any)?.count ?? 0;
+  const weeklyPlans = (weeklyPlansRes as any)?.count ?? 0;
+  const spiritualAthlete =
+    prayerDayCount >= 7 && duaBookmarks >= 1 && weeklyPlans >= 1 ? 1 : 0;
+
   return {
     attended,
     lateNight,
@@ -185,6 +214,8 @@ async function computeMetrics(supabase: any, userId: string) {
     clubsJoined: (clubMemRes as any)?.count ?? 0,
     clubsFounded: (clubOwnRes as any)?.count ?? 0,
     bestXpRank,
+    rainShine: (rainShineRes as any)?.count ?? 0,
+    spiritualAthlete,
   };
 }
 
