@@ -291,6 +291,13 @@ async function handler() {
     }
   }
 
+  // Refresh achievement rarity cache (slow-moving stat; once a day is plenty).
+  try {
+    await supabaseAdmin.rpc("refresh_achievement_rarity");
+  } catch (e) {
+    console.warn("[streak-maintenance] rarity refresh failed", (e as Error).message);
+  }
+
   return Response.json({
     ok: true,
     users: userIds.length,
