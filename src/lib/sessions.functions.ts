@@ -486,7 +486,7 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     if (!ok) throw new Error("Invalid QR token");
     const { data: sess, error: e1 } = await supabase
       .from("sessions")
-      .select("id, start_at, end_at, host_id")
+      .select("id, start_at, end_at, host_id, venue_type, lat, lng")
       .eq("id", data.id)
       .single();
     if (e1) throw new Error(e1.message);
@@ -501,9 +501,35 @@ export const checkInWithQr = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!existing) throw new Error("You are not a participant");
+
+    // Capture weather tone at attendance time for the Rain-or-Shine badge.
+    // Best-effort: an Open-Meteo timeout never blocks check-in.
+    let weatherTone: string | null = null;
+    const venueType: string | null = (sess as any).venue_type ?? null;
+    if (venueType === "outdoor" && (sess as any).lat != null && (sess as any).lng != null) {
+      try {
+        const { fetchVenueForecast } = await import("@/lib/weather");
+        const ac = new AbortController();
+        const to = setTimeout(() => ac.abort(), 2000);
+        const fc = await fetchVenueForecast({
+          lat: (sess as any).lat,
+          lng: (sess as any).lng,
+          at: sess.start_at,
+          signal: ac.signal,
+        });
+        clearTimeout(to);
+        weatherTone = fc?.tone ?? null;
+      } catch { /* swallow — non-blocking */ }
+    }
+
     const { error } = await supabase
       .from("session_participants")
-      .update({ status: "attended" })
+      .update({
+        status: "attended",
+        attended_at: new Date().toISOString(),
+        venue_type_at_attended: venueType,
+        weather_tone_at_attended: weatherTone,
+      })
       .eq("id", existing.id);
     if (error) throw new Error(error.message);
     return { ok: true };
