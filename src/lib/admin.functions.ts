@@ -125,11 +125,8 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
 
 // ============ DIAGNOSTICS ============
 
-// Hardcoded admin allow-list (DB user_roles remains source of truth; this list
-// only drives the self-heal + warning in the diagnostics panel).
-const ADMIN_EMAIL_ALLOWLIST = new Set<string>([
-  "youssefelkilany44@gmail.com",
-]);
+// SECURITY: admin status is now sourced exclusively from public.user_roles.
+// The previous hardcoded email allow-list has been removed.
 
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   admin: [
@@ -158,13 +155,7 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
     const provider =
       (userRow?.user?.app_metadata?.provider as string | undefined) ?? "email";
     const roles = await getRoles(null, userId);
-    const allowlisted = email ? ADMIN_EMAIL_ALLOWLIST.has(email.toLowerCase()) : false;
     const isAdmin = roles.includes("admin");
-    // SECURITY: We no longer auto-grant admin from the allow-list. Admin role
-    // assignment must happen via an explicit admin action (grantRole). The
-    // `mismatch` flag is surfaced so the diagnostics panel can warn a human
-    // operator, but no privilege escalation happens here.
-    const mismatch = allowlisted && !isAdmin;
 
     const isStaff = roles.some((r) => (STAFF_ROLES as readonly string[]).includes(r));
     const permissions = computePermissions(roles);
@@ -178,8 +169,8 @@ export const getStaffDiagnostics = createServerFn({ method: "GET" })
       permissions,
       isAdmin,
       isStaff,
-      allowlisted,
-      mismatch,
+      allowlisted: false,
+      mismatch: false,
       lastSyncAt: new Date().toISOString(),
     };
   });
