@@ -22,7 +22,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { enqueueNotification } from "@/lib/notify.server";
 
-const QUALIFYING_REASONS = ["session_attended", "session_hosted"];
+const QUALIFYING_REASONS = ["session_attended", "session_hosted"] as const;
 const MILESTONES: { days: number; xp: number }[] = [
   { days: 3, xp: 50 },
   { days: 7, xp: 100 },
