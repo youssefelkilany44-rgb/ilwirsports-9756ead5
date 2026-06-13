@@ -230,7 +230,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
           .map((a: any) => a.title);
         await notifyUsers({
           userIds: [userId],
-          category: "general",
+          category: "achievements",
           title: newlyUnlocked.length === 1 ? `Badge unlocked 🏅` : `${newlyUnlocked.length} badges unlocked 🏅`,
           body: titles.slice(0, 3).join(" · "),
           url: "/rewards/achievements",
