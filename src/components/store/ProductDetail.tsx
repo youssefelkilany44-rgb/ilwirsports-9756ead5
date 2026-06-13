@@ -105,6 +105,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     },
   });
 
+  // Auto pre-select the saved jersey size once extras + product are ready.
+  useEffect(() => {
+    const size = extras.data?.jersey_size;
+    const vs = data?.product?.product_variants ?? [];
+    if (!size || variantId || autoApplied || vs.length === 0) return;
+    const match = vs.find(
+      (v) => (v.size ?? "").toUpperCase() === size.toUpperCase() && (v.stock ?? 0) > 0,
+    );
+    if (match) {
+      setVariantId(match.id);
+      setAutoApplied(true);
+    }
+  }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
+
 
   if (isLoading) {
     return (
