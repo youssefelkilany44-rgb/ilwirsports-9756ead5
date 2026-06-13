@@ -1,8 +1,8 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -18,12 +18,18 @@ import {
   Trophy,
   Snowflake,
   ChevronDown,
+  Ruler,
+  X,
+  Sparkle,
+  BadgeCheck,
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
+import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import type { StorefrontSource, StorefrontMode } from "./types";
+
 
 export interface ProductDetailProps {
   slug: string;
