@@ -1,0 +1,901 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import {
+  Download,
+  Upload,
+  CheckCircle2,
+  QrCode,
+  CreditCard,
+  Loader2,
+  XCircle,
+} from "lucide-react";
+
+import { getCart } from "@/lib/cart.functions";
+import {
+  createOrderFromCart,
+  startHitpayCheckout,
+  submitDuitNowProof,
+  getReceiptUploadUrl,
+  getDuitnowQrPublicUrl,
+  validateRewardCode,
+} from "@/lib/orders.functions";
+import {
+  getPreviewCart,
+  createPreviewCheckout,
+  simulatePreviewPayment,
+} from "@/lib/store-preview.functions";
+
+import { openWhatsAppShare } from "@/lib/external-open";
+import { useOnceAction } from "@/hooks/use-once-action";
+
+export type CheckoutSource = "live" | "preview";
+export type CheckoutMode = "real" | "sandbox";
+
+const ShippingSchema = z.object({
+  shipping_name: z.string().trim().min(2).max(120),
+  shipping_phone: z.string().trim().min(6).max(40),
+  shipping_address: z.string().trim().min(5).max(500),
+  shipping_city: z.string().trim().min(2).max(120),
+  shipping_postcode: z.string().trim().min(2).max(20),
+  shipping_country: z.string().trim().min(2).max(80),
+  notes: z.string().max(500).optional(),
+});
+
+function fmt(cents: number, c = "MYR") {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
+}
+
+type NormalizedCart = {
+  items: Array<{ id: string; title: string; quantity: number; line_cents: number }>;
+  subtotal: number;
+  shipping: number;
+  currency: string;
+};
+
+function normalizeLive(raw: any): NormalizedCart {
+  return {
+    items: (raw?.items ?? []).map((it: any) => ({
+      id: it.id,
+      title: it.product?.title ?? it.title ?? "Item",
+      quantity: it.quantity,
+      line_cents: it.line_cents ?? it.line_total ?? 0,
+    })),
+    subtotal: raw?.subtotal ?? 0,
+    shipping: raw?.shipping ?? 0,
+    currency: raw?.currency ?? "MYR",
+  };
+}
+
+function normalizePreview(raw: any): NormalizedCart {
+  const subtotal = raw?.subtotal_cents ?? 0;
+  const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
+  return {
+    items: (raw?.items ?? []).map((it: any) => ({
+      id: it.id,
+      title: it.product?.title ?? "Item",
+      quantity: it.quantity,
+      line_cents: it.line_cents,
+    })),
+    subtotal,
+    shipping,
+    currency: "MYR",
+  };
+}
+
+export function Checkout({
+  source,
+  mode,
+}: {
+  source: CheckoutSource;
+  mode: CheckoutMode;
+}) {
+  const nav = useNavigate();
+  const qc = useQueryClient();
+
+  const fetchLive = useServerFn(getCart);
+  const fetchPreview = useServerFn(getPreviewCart);
+  const cartKey = source === "live" ? ["cart"] : ["preview-cart"];
+  const cartQuery = useQuery<any>({
+    queryKey: cartKey,
+    queryFn: () =>
+      source === "live" ? (fetchLive() as Promise<any>) : (fetchPreview() as Promise<any>),
+  });
+  const cart: NormalizedCart | null = cartQuery.data
+    ? source === "live"
+      ? normalizeLive(cartQuery.data)
+      : normalizePreview(cartQuery.data)
+    : null;
+
+  const validateReward = useServerFn(validateRewardCode);
+  const createOrder = useServerFn(createOrderFromCart);
+  const createPreviewOrder = useServerFn(createPreviewCheckout);
+
+  const [step, setStep] = useState<"ship" | "pay">("ship");
+  const [order, setOrder] = useState<any>(null);
+  const [form, setForm] = useState({
+    shipping_name: "",
+    shipping_phone: "",
+    shipping_address: "",
+    shipping_city: "",
+    shipping_postcode: "",
+    shipping_country: source === "preview" ? "MY" : "Malaysia",
+    notes: "",
+  });
+  const [rewardInput, setRewardInput] = useState("");
+  const [appliedReward, setAppliedReward] = useState<{
+    code: string;
+    percent: number;
+    label: string;
+  } | null>(null);
+  const [rewardError, setRewardError] = useState<string | null>(null);
+  const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
+
+  const applyRewardMut = useMutation({
+    mutationFn: (code: string) => validateReward({ data: { code } }),
+    onSuccess: (res: any) => {
+      if (res.valid) {
+        setAppliedReward({ code: res.code, percent: res.percent, label: res.label });
+        setRewardError(null);
+        toast.success(
+          mode === "sandbox"
+            ? `${res.code} — ${res.percent}% off (simulated)`
+            : `${res.code} applied — ${res.percent}% off subtotal`,
+        );
+      } else {
+        setAppliedReward(null);
+        setRewardError(res.message);
+      }
+    },
+    onError: (e: any) => {
+      setAppliedReward(null);
+      setRewardError(e?.message ?? "Could not validate code");
+    },
+  });
+
+  const liveOrderMut = useMutation({
+    mutationFn: (data: any) => createOrder({ data }),
+    onSuccess: (o) => {
+      setOrder(o);
+      setStep("pay");
+    },
+    onError: (e: any) => toast.error(e.message ?? "Failed to create order"),
+  });
+
+  const submitShipping = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = ShippingSchema.safeParse(form);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please complete the form");
+      return;
+    }
+    if (source === "live") {
+      liveOrderMut.mutate({
+        ...parsed.data,
+        reward_code: appliedReward?.code ?? null,
+      });
+    } else {
+      // sandbox: defer order creation until payment step (needs payment_method)
+      setStep("pay");
+    }
+  };
+
+  if (cartQuery.isLoading) {
+    return <div className="p-8 text-center text-mist">Loading…</div>;
+  }
+  if (!cart || cart.items.length === 0) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-mist">Your cart is empty.</p>
+        <Link
+          to={source === "preview" ? "/admin/store/preview" : "/store"}
+          className="mt-3 inline-block text-emerald-400"
+        >
+          Browse store
+        </Link>
+      </div>
+    );
+  }
+
+  const discount = appliedReward
+    ? Math.round((cart.subtotal * appliedReward.percent) / 100)
+    : 0;
+  const total = Math.max(0, cart.subtotal - discount) + cart.shipping;
+
+  return (
+    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <h1 className="font-display text-3xl font-bold text-pearl">Checkout</h1>
+      <div className="mt-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-mist">
+        <span className={step === "ship" ? "text-emerald-400" : ""}>1 · Ship</span>
+        <span>·</span>
+        <span className={step === "pay" ? "text-emerald-400" : ""}>2 · Pay</span>
+      </div>
+
+      {step === "ship" && (
+        <form onSubmit={submitShipping} className="mt-6 space-y-4">
+          <Field id="shipping_name" label="Full name" value={form.shipping_name}
+            onChange={(v) => setForm({ ...form, shipping_name: v })} />
+          <Field id="shipping_phone" label="Phone" value={form.shipping_phone}
+            onChange={(v) => setForm({ ...form, shipping_phone: v })} />
+          <div>
+            <Label htmlFor="addr">Address</Label>
+            <Textarea id="addr" value={form.shipping_address}
+              onChange={(e) => setForm({ ...form, shipping_address: e.target.value })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field id="city" label="City" value={form.shipping_city}
+              onChange={(v) => setForm({ ...form, shipping_city: v })} />
+            <Field id="post" label="Postcode" value={form.shipping_postcode}
+              onChange={(v) => setForm({ ...form, shipping_postcode: v })} />
+          </div>
+          <Field id="country" label="Country" value={form.shipping_country}
+            onChange={(v) => setForm({ ...form, shipping_country: v })} />
+          <div>
+            <Label htmlFor="notes">Notes (optional)</Label>
+            <Textarea id="notes" value={form.notes}
+              onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div>
+              <Label htmlFor="reward">Reward code</Label>
+              <div className="mt-1 flex gap-2">
+                <Input
+                  id="reward"
+                  value={rewardInput}
+                  placeholder="e.g. ILWIR10"
+                  onChange={(e) => {
+                    setRewardInput(e.target.value.toUpperCase());
+                    setRewardError(null);
+                  }}
+                  disabled={!!appliedReward}
+                  className="font-mono uppercase"
+                />
+                {appliedReward ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setAppliedReward(null);
+                      setRewardInput("");
+                      setRewardError(null);
+                    }}
+                  >
+                    Remove
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!rewardInput.trim() || applyRewardMut.isPending}
+                    onClick={() => applyRewardMut.mutate(rewardInput.trim())}
+                  >
+                    {applyRewardMut.isPending ? "…" : "Apply"}
+                  </Button>
+                )}
+              </div>
+              {appliedReward && (
+                <p className="mt-2 text-[11px] text-emerald-400">
+                  {appliedReward.code} active · {appliedReward.percent}% off subtotal
+                  {mode === "sandbox" && " · simulated, not consumed"}
+                </p>
+              )}
+              {rewardError && (
+                <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>
+              )}
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
+                One reward per order · not combinable
+              </p>
+            </div>
+
+            <Summary cart={cart} appliedReward={appliedReward} discount={discount} total={total} />
+          </div>
+
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={source === "live" && liveOrderMut.isPending}
+          >
+            {source === "live" && liveOrderMut.isPending
+              ? "Creating order…"
+              : "Continue to payment"}
+          </Button>
+        </form>
+      )}
+
+      {step === "pay" && (
+        <PaymentStep
+          mode={mode}
+          source={source}
+          form={form}
+          cart={cart}
+          total={total}
+          appliedReward={appliedReward}
+          liveOrder={order}
+          onSandboxComplete={(orderId) => {
+            qc.invalidateQueries({ queryKey: ["preview-cart"] });
+            nav({
+              to: "/admin/store/preview/order/$id" as any,
+              params: { id: orderId } as any,
+            });
+          }}
+          onLiveDuitNowComplete={(orderId) => {
+            nav({
+              to: "/checkout/success",
+              search: { order_id: orderId } as any,
+            });
+          }}
+          setMethod={setMethod}
+          method={method}
+        />
+      )}
+    </div>
+  );
+}
+
+function Summary({
+  cart,
+  appliedReward,
+  discount,
+  total,
+}: {
+  cart: NormalizedCart;
+  appliedReward: { code: string; percent: number } | null;
+  discount: number;
+  total: number;
+}) {
+  return (
+    <div className="space-y-1">
+      <Row label="Subtotal" value={fmt(cart.subtotal, cart.currency)} />
+      {appliedReward && (
+        <Row
+          label={`Reward ${appliedReward.code} (-${appliedReward.percent}%)`}
+          value={`- ${fmt(discount, cart.currency)}`}
+        />
+      )}
+      <Row
+        label="Shipping"
+        value={cart.shipping ? fmt(cart.shipping, cart.currency) : "Free"}
+      />
+      <div className="my-2 h-px bg-border" />
+      <Row label="Total" value={fmt(total, cart.currency)} bold />
+    </div>
+  );
+}
+
+function PaymentStep({
+  mode,
+  source,
+  form,
+  cart,
+  total,
+  appliedReward,
+  liveOrder,
+  method,
+  setMethod,
+  onSandboxComplete,
+  onLiveDuitNowComplete,
+}: {
+  mode: CheckoutMode;
+  source: CheckoutSource;
+  form: any;
+  cart: NormalizedCart;
+  total: number;
+  appliedReward: { code: string; percent: number } | null;
+  liveOrder: any;
+  method: "hitpay" | "duitnow";
+  setMethod: (m: "hitpay" | "duitnow") => void;
+  onSandboxComplete: (orderId: string) => void;
+  onLiveDuitNowComplete: (orderId: string) => void;
+}) {
+  if (mode === "real") {
+    return (
+      <RealPaymentStep
+        order={liveOrder}
+        method={method}
+        setMethod={setMethod}
+        onDuitNowComplete={onLiveDuitNowComplete}
+      />
+    );
+  }
+  return (
+    <SandboxPaymentStep
+      form={form}
+      cart={cart}
+      total={total}
+      appliedReward={appliedReward}
+      onComplete={onSandboxComplete}
+    />
+  );
+}
+
+function RealPaymentStep({
+  order,
+  method,
+  setMethod,
+  onDuitNowComplete,
+}: {
+  order: any;
+  method: "hitpay" | "duitnow";
+  setMethod: (m: "hitpay" | "duitnow") => void;
+  onDuitNowComplete: (orderId: string) => void;
+}) {
+  const startHitpay = useServerFn(startHitpayCheckout);
+  const submitProof = useServerFn(submitDuitNowProof);
+  const getQr = useServerFn(getDuitnowQrPublicUrl);
+  const getUploadUrl = useServerFn(getReceiptUploadUrl);
+
+  const qr = useQuery({ queryKey: ["duitnow-qr"], queryFn: () => getQr() });
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const startHitpayMut = useMutation({
+    mutationFn: () => startHitpay({ data: { order_id: order.id } }),
+    onSuccess: ({ url }) => {
+      window.location.href = url;
+    },
+    onError: (e: any) => toast.error(e.message ?? "Could not start payment"),
+  });
+
+  const onReceiptFile = async (file: File) => {
+    if (!order) return;
+    const lower = file.name.toLowerCase();
+    const looksImage =
+      file.type === "image/png" ||
+      file.type === "image/jpeg" ||
+      file.type === "image/jpg" ||
+      file.type === "image/heic" ||
+      file.type === "image/heif" ||
+      /\.(png|jpe?g|heic|heif)$/.test(lower);
+    if (!looksImage) {
+      toast.error("Screenshots only — PNG, JPG, or HEIC");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Receipt must be under 10 MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const { signedUrl, path } = await getUploadUrl({
+        data: { order_id: order.id, ext },
+      });
+      const res = await fetch(signedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      setReceiptPath(path);
+      toast.success("Receipt uploaded");
+    } catch (e: any) {
+      toast.error(e.message ?? "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const submitProofMut = useMutation({
+    mutationFn: () =>
+      submitProof({ data: { order_id: order.id, receipt_path: receiptPath! } }),
+    onSuccess: (res: any) => {
+      const wa = res?.whatsapp_number;
+      if (wa) {
+        const msg = `Salam, I just submitted a DuitNow payment for order ${order.id.slice(0, 8)} (${fmt(order.total_cents, order.currency)}). Receipt uploaded in app.`;
+        openWhatsAppShare(msg, { context: "duitnow_proof" });
+      }
+      onDuitNowComplete(order.id);
+    },
+    onError: (e: any) => toast.error(e.message ?? "Could not submit"),
+  });
+
+  const onStartHitpay = useOnceAction(() => startHitpayMut.mutate(), 900);
+  const onSubmitProof = useOnceAction(() => submitProofMut.mutate(), 900);
+
+  if (!order) return null;
+
+  return (
+    <div className="mt-6 space-y-5">
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <p className="text-xs uppercase tracking-[0.2em] text-mist">Order</p>
+        <p className="font-mono text-sm text-pearl">{order.id.slice(0, 8)}</p>
+        <p className="mt-1 text-2xl font-bold text-pearl">
+          {fmt(order.total_cents, order.currency)}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <PayOpt
+          active={method === "hitpay"}
+          title="Card / FPX / e-wallet"
+          sub="Powered by HitPay"
+          onClick={() => setMethod("hitpay")}
+        />
+        <PayOpt
+          active={method === "duitnow"}
+          title="DuitNow QR"
+          sub="Manual transfer"
+          onClick={() => setMethod("duitnow")}
+        />
+      </div>
+
+      {method === "hitpay" && (
+        <Button
+          className="w-full"
+          onClick={onStartHitpay}
+          disabled={startHitpayMut.isPending}
+        >
+          {startHitpayMut.isPending ? "Redirecting…" : "Pay securely"}
+        </Button>
+      )}
+
+      {method === "duitnow" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-emerald-500/30 bg-card p-5 text-center">
+            <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+              <QrCode className="h-4 w-4" />
+            </div>
+            <p className="mt-2 text-xs uppercase tracking-[0.2em] text-mist">
+              Scan & pay {fmt(order.total_cents, order.currency)}
+            </p>
+            <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl bg-white p-3">
+              <img
+                src={qr.data?.url ?? "/duitnow-qr.png"}
+                alt="DuitNow QR"
+                className="block w-full"
+              />
+            </div>
+            <a
+              href={qr.data?.url ?? "/duitnow-qr.png"}
+              download="duitnow-qr.png"
+              className="mt-3 inline-flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-emerald-400"
+            >
+              <Download className="h-3 w-3" /> Download QR
+            </a>
+            <p className="mt-3 text-xs text-mist">
+              Use the reference{" "}
+              <span className="font-mono text-pearl">{order.id.slice(0, 8)}</span> in
+              your transfer note.
+            </p>
+          </div>
+
+          <div>
+            <Label className="mb-2 block">Upload receipt</Label>
+            <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-dashed border-border bg-card p-4">
+              <div className="flex items-center gap-3">
+                {receiptPath ? (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                ) : (
+                  <Upload className="h-5 w-5 text-mist" />
+                )}
+                <span className="text-sm text-pearl">
+                  {uploading
+                    ? "Uploading…"
+                    : receiptPath
+                      ? "Receipt attached — tap to replace"
+                      : "Tap to choose a screenshot (PNG, JPG, HEIC · max 10 MB)"}
+                </span>
+              </div>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/jpg,image/heic,image/heif"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onReceiptFile(f);
+                }}
+              />
+            </label>
+          </div>
+
+          <Button
+            className="w-full"
+            disabled={!receiptPath || submitProofMut.isPending}
+            onClick={onSubmitProof}
+          >
+            {submitProofMut.isPending ? "Submitting…" : "Submit for review"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SandboxPaymentStep({
+  form,
+  cart,
+  total,
+  appliedReward,
+  onComplete,
+}: {
+  form: any;
+  cart: NormalizedCart;
+  total: number;
+  appliedReward: { code: string; percent: number } | null;
+  onComplete: (orderId: string) => void;
+}) {
+  const createOrder = useServerFn(createPreviewCheckout);
+  const simulate = useServerFn(simulatePreviewPayment);
+
+  const [payMethod, setPayMethod] = useState<
+    "hitpay_card" | "hitpay_duitnow" | "manual"
+  >("hitpay_card");
+  const [terminal, setTerminal] = useState<{
+    orderId: string;
+    total: number;
+  } | null>(null);
+  const [terminalState, setTerminalState] = useState<
+    "idle" | "processing" | "success" | "failed"
+  >("idle");
+
+  const create = useMutation({
+    mutationFn: () =>
+      createOrder({
+        data: {
+          shipping_name: form.shipping_name,
+          shipping_phone: form.shipping_phone,
+          shipping_address: form.shipping_address,
+          shipping_city: form.shipping_city,
+          shipping_postcode: form.shipping_postcode,
+          shipping_country: form.shipping_country || "MY",
+          notes: form.notes,
+          payment_method: payMethod,
+        },
+      }),
+    onSuccess: (res: any) => {
+      setTerminal({ orderId: res.order_id, total: res.total_cents });
+      setTerminalState("idle");
+    },
+    onError: (e: any) => toast.error(e.message ?? "Could not create sandbox order"),
+  });
+
+  const pay = useMutation({
+    mutationFn: (outcome: "success" | "failure") =>
+      simulate({ data: { order_id: terminal!.orderId, outcome } }),
+    onMutate: () => setTerminalState("processing"),
+    onSuccess: (res: any) => {
+      setTimeout(() => {
+        if (res.status === "paid") {
+          setTerminalState("success");
+          setTimeout(() => onComplete(terminal!.orderId), 900);
+        } else {
+          setTerminalState("failed");
+        }
+      }, 1200);
+    },
+  });
+
+  return (
+    <div className="mt-6 space-y-5">
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3 text-center text-[11px] uppercase tracking-[0.2em] text-amber-300">
+        Sandbox · simulated terminal · no real charges
+        {appliedReward && ` · ${appliedReward.code} display-only`}
+      </div>
+
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <p className="text-xs uppercase tracking-[0.2em] text-mist">Amount</p>
+        <p className="mt-1 text-2xl font-bold text-pearl">{fmt(total, cart.currency)}</p>
+      </div>
+
+      <div>
+        <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">
+          Payment method
+        </p>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              { id: "hitpay_card", label: "Card" },
+              { id: "hitpay_duitnow", label: "DuitNow" },
+              { id: "manual", label: "Manual" },
+            ] as const
+          ).map((m) => (
+            <PayOpt
+              key={m.id}
+              active={payMethod === m.id}
+              title={m.label}
+              sub="Sandbox"
+              onClick={() => setPayMethod(m.id)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <Button
+        className="w-full"
+        onClick={() => create.mutate()}
+        disabled={create.isPending}
+      >
+        {create.isPending ? "Preparing terminal…" : "Open simulated terminal"}
+      </Button>
+      {create.error && (
+        <p className="text-xs text-rose-400">{(create.error as any).message}</p>
+      )}
+
+      {terminal && (
+        <HitPayTerminal
+          total={terminal.total}
+          method={payMethod}
+          state={terminalState}
+          onApprove={() => pay.mutate("success")}
+          onDecline={() => pay.mutate("failure")}
+          onClose={() => {
+            setTerminal(null);
+            setTerminalState("idle");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function HitPayTerminal({
+  total,
+  method,
+  state,
+  onApprove,
+  onDecline,
+  onClose,
+}: {
+  total: number;
+  method: string;
+  state: "idle" | "processing" | "success" | "failed";
+  onApprove: () => void;
+  onDecline: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-900/50 bg-gradient-to-b from-[#02080a] to-[#04130f] p-6 shadow-[0_0_60px_rgba(52,211,153,0.2)]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 ring-1 ring-emerald-400/30">
+              <CreditCard className="h-4 w-4 text-emerald-200" />
+            </div>
+            <div>
+              <p className="font-display text-xs font-bold text-emerald-100">
+                HitPay Terminal
+              </p>
+              <p className="text-[10px] uppercase tracking-widest text-amber-200/70">
+                Sandbox
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30">
+            {method.replace("hitpay_", "")}
+          </span>
+        </div>
+
+        <div className="mt-6 text-center">
+          <p className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+            Amount due
+          </p>
+          <p className="mt-1 font-display text-4xl font-black text-emerald-50">
+            MYR {(total / 100).toFixed(2)}
+          </p>
+        </div>
+
+        <div className="mt-6 grid h-32 place-items-center rounded-2xl border border-emerald-900/40 bg-black/60">
+          {state === "idle" && (
+            <p className="text-xs text-emerald-200/60">Tap, insert, or scan to pay…</p>
+          )}
+          {state === "processing" && (
+            <div className="flex items-center gap-2 text-emerald-200">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="text-sm">Authorising…</span>
+            </div>
+          )}
+          {state === "success" && (
+            <div className="flex flex-col items-center gap-2 text-emerald-200">
+              <CheckCircle2 className="h-10 w-10 text-emerald-300" />
+              <span className="text-sm font-semibold">Approved</span>
+            </div>
+          )}
+          {state === "failed" && (
+            <div className="flex flex-col items-center gap-2 text-rose-200">
+              <XCircle className="h-10 w-10 text-rose-300" />
+              <span className="text-sm font-semibold">Declined</span>
+            </div>
+          )}
+        </div>
+
+        {state === "idle" && (
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <button
+              onClick={onApprove}
+              className="rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
+            >
+              Simulate success
+            </button>
+            <button
+              onClick={onDecline}
+              className="rounded-full border border-rose-400/30 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/25"
+            >
+              Simulate failure
+            </button>
+          </div>
+        )}
+        {state === "failed" && (
+          <button
+            onClick={onClose}
+            className="mt-4 w-full rounded-full border border-emerald-900/40 px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-500/10"
+          >
+            Try a different payment
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function PayOpt({
+  active,
+  title,
+  sub,
+  onClick,
+}: {
+  active: boolean;
+  title: string;
+  sub: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-2xl border p-3 text-left transition ${
+        active ? "border-emerald-500/60 bg-emerald-500/10" : "border-border bg-card"
+      }`}
+    >
+      <p className="text-sm font-semibold text-pearl">{title}</p>
+      <p className="text-[11px] text-mist">{sub}</p>
+    </button>
+  );
+}
+
+function Row({
+  label,
+  value,
+  bold,
+}: {
+  label: string;
+  value: string;
+  bold?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>
+        {label}
+      </span>
+      <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>
+        {value}
+      </span>
+    </div>
+  );
+}
