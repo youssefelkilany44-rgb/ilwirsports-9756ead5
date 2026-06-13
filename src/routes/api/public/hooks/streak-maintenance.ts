@@ -21,6 +21,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { enqueueNotification } from "@/lib/notify.server";
+import { detectAndUnlockAchievementsFor } from "@/lib/achievements.functions";
 
 const QUALIFYING_REASONS = ["session_attended", "session_hosted"] as const;
 const MILESTONES: { days: number; xp: number }[] = [
