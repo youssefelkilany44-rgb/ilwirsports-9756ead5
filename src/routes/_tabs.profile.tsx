@@ -419,7 +419,14 @@ function ProfilePage() {
           {/* consistency rings */}
           <div className="relative mt-5 grid grid-cols-3 gap-3">
             <Ring label="Consistency" value={id?.consistency ?? 0} suffix="%" tone="emerald" icon={Target} />
-            <Ring label="Streak" value={stats?.streak ?? 0} suffix="d" tone="gold" icon={Flame} />
+            <div>
+              <Ring label="Streak 🔥" value={streakCurrent} suffix="d" tone="gold" icon={Flame} />
+              {streakLongest > 0 && (
+                <p className="mt-1 text-center text-[10px] uppercase tracking-[0.18em] text-mist">
+                  Longest {streakLongest}d
+                </p>
+              )}
+            </div>
             <Ring label="Wins" value={stats?.wins ?? 0} tone="emerald" icon={Trophy} />
           </div>
         </motion.div>
