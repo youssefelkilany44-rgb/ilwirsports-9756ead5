@@ -53,6 +53,62 @@ export function useStorefrontProducts(source: StorefrontSource) {
   });
 }
 
+export type StorefrontSection = {
+  id: string;
+  kind?: string | null;
+  headline?: string | null;
+  sub?: string | null;
+  image_url?: string | null;
+  cta_label?: string | null;
+  cta_href?: string | null;
+  sort?: number | null;
+};
+
+export type StorefrontCollection = {
+  id: string;
+  slug?: string | null;
+  title?: string | null;
+  image_url?: string | null;
+  sort?: number | null;
+};
+
+/**
+ * Combined storefront home payload: products + collections + sections.
+ * Preview reads from getPreviewStorefront (draft/pinned). Live reads products
+ * only — collections/sections come back empty until a public-facing fn ships,
+ * so the shared <Storefront> renders gracefully in both modes.
+ */
+export function useStorefrontHome(source: StorefrontSource) {
+  const live = useServerFn(listProducts);
+  const preview = useServerFn(getPreviewStorefront);
+  return useQuery({
+    queryKey: ["storefront", source, "home"],
+    queryFn: async (): Promise<{
+      products: StorefrontProduct[];
+      collections: StorefrontCollection[];
+      sections: StorefrontSection[];
+    }> => {
+      if (source === "preview") {
+        const res: any = await preview();
+        return {
+          products: (res?.products ?? []).map(normalizeProduct),
+          collections: (res?.collections ?? []) as StorefrontCollection[],
+          sections: (res?.sections ?? []) as StorefrontSection[],
+        };
+      }
+      const rows: any = await live({ data: { sort: "new", limit: 40 } });
+      return {
+        products: (rows ?? []).map(normalizeProduct),
+        collections: [],
+        sections: [],
+      };
+    },
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useStorefrontProduct(source: StorefrontSource, slug: string) {
   const live = useServerFn(getProduct);
   const preview = useServerFn(getPreviewProduct);
