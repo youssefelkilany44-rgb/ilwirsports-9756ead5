@@ -60,10 +60,13 @@ export function useLevelUpDetector() {
   }, [total]);
 
   // Realtime: any new xp_events row for this user triggers a refetch.
+  // Per-instance suffix so multiple mounts (StrictMode, or this hook used
+  // alongside XpRealtimeWatcher) never collide on the same channel.
+  const detectorIdRef = useRef<string>(Math.random().toString(36).slice(2));
   useEffect(() => {
     if (!userId) return;
     const channel = supabase
-      .channel(`xp-detector:${userId}`)
+      .channel(`xp-detector:${userId}:${detectorIdRef.current}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
