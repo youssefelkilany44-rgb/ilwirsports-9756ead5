@@ -17,6 +17,7 @@ import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligen
 import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { ScratchReveal } from "@/components/rewards/ScratchReveal";
+import { LockTile } from "@/components/rewards/LockTile";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
