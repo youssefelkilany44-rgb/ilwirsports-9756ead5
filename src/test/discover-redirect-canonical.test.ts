@@ -1,6 +1,9 @@
 /**
- * Guards that /discover always redirects to /sessions/map and the canonical /
- * og:url meta tags resolve to the same canonical destination.
+ * Guards that /discover is a real page that self-canonicals to /discover,
+ * and that PREMIUM_PATHS.discover / shareUrl.discover() agree.
+ *
+ * Previously /discover redirected to /sessions/map; the page is now a
+ * full DiscoveryRails surface and must self-reference in canonical + og:url.
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
@@ -13,16 +16,16 @@ const discoverSrc = fs.readFileSync(
 );
 
 describe("/discover canonical wiring", () => {
-  it("PREMIUM_PATHS.discover points to /sessions/map", () => {
-    expect(PREMIUM_PATHS.discover).toBe("/sessions/map");
+  it("PREMIUM_PATHS.discover points to /discover", () => {
+    expect(PREMIUM_PATHS.discover).toBe("/discover");
   });
 
-  it("shareUrl.discover() ends with /sessions/map", () => {
-    expect(shareUrl.discover().endsWith("/sessions/map")).toBe(true);
+  it("shareUrl.discover() ends with /discover", () => {
+    expect(shareUrl.discover().endsWith("/discover")).toBe(true);
   });
 
-  it("route component navigates to /sessions/map", () => {
-    expect(discoverSrc).toMatch(/<Navigate\s+to=["']\/sessions\/map["']/);
+  it("route component renders DiscoveryRails (not a redirect)", () => {
+    expect(discoverSrc).toMatch(/<DiscoveryRails\b/);
   });
 
   it("canonical link uses shareUrl.discover()", () => {

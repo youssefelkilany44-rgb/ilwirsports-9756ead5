@@ -36,6 +36,9 @@ const KNOWN_DEBT: string[] = [
   "src/lib/native-bridge.ts", // app-resume forced session refresh (Capacitor lifecycle)
   // Type-annotation-only reference (no runtime call):
   "src/routes/sessions.$sessionId.qr.tsx",
+  // Event handler reads user metadata for share text — runs after mount,
+  // not at module load, so cold-start race is not in play.
+  "src/routes/rewards.achievements.tsx",
   // Tests that intentionally reference the API by name in fixtures/assertions:
   "src/test/cold-start-flash.test.ts",
   "src/test/hydration-telemetry.test.ts",
