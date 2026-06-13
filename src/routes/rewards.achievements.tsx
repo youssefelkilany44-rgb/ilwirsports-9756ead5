@@ -122,9 +122,12 @@ function AchievementsPage() {
         {!isLoading &&
           Object.entries(grouped).map(([cat, items]) => (
             <div key={cat} className="mt-4">
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
-                {cat}
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
+                  {cat}
+                </p>
+                {cat === "barakah" && <DeenVisibilityToggle />}
+              </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map((a: any) => (
                   <AchievementTile key={a.code} a={a} />
