@@ -40,6 +40,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
 import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
+import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
