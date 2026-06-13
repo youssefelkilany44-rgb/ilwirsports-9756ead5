@@ -257,6 +257,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       mutual: {
         sessions_together: sessionsTogether,
         shared_clubs: sharedClubs,
+        mutual_friends: mutualFriends,
         is_self: isSelf,
       },
       stats: {
