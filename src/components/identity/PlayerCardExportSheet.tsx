@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { toPng } from "html-to-image";
+// html-to-image is dynamically imported in the click handler so its
+// browser-only globals never run during SSR.
 import QRCode from "qrcode";
 import { Download, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
