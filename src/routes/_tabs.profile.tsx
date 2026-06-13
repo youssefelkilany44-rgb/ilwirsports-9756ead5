@@ -942,6 +942,9 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
           <MilestoneCard reduced={!!reduced} animateEntry={milestoneJustUnlocked && !milestoneSeen} />
         )}
       </motion.div>
+
+      <NextWeekPreview countdown={planLocked ? refreshCountdown : null} />
+      <MembersOnlyMissionsSlot userId={user?.id} />
     </section>
   );
 }
