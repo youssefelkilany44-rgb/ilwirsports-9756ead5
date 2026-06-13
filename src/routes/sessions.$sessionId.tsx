@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-ro
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
+import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
@@ -724,6 +725,12 @@ function SessionDetailPageInner() {
           <span className="truncate">{s.title}</span>
           {(s as any).is_golden && <GoldenBadge showTooltip />}
         </h1>
+        <GoldenStaffToggle
+          sessionId={sessionId}
+          isGolden={!!(s as any).is_golden}
+          goldenSource={(s as any).golden_source ?? null}
+          onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+        />
         {isHost && (
           <button
             onClick={() => setShowPrivacy(true)}

@@ -73,9 +73,9 @@ async function handler() {
     const candidate = list[Math.floor(Math.random() * list.length)];
     const { error: upErr } = await supabaseAdmin
       .from("sessions")
-      .update({ is_golden: true })
+      .update({ is_golden: true, golden_source: "auto" } as never)
       .eq("id", candidate.id)
-      .eq("is_golden", false); // race-safe
+      .eq("is_golden", false); // race-safe; never overrides admin picks (they already have is_golden=true and are skipped above via cityHasGolden)
     if (upErr) {
       console.error("[golden-session-pick] update failed", city, upErr);
       continue;

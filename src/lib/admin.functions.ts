@@ -2329,3 +2329,60 @@ export const setUserSuspension = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+// ============ GOLDEN SESSION ADMIN OVERRIDE ============
+
+/**
+ * Staff-only: toggle is_golden on a specific session.
+ * - Setting golden=true sets golden_source='admin' (auto picker will never override).
+ * - Setting golden=false clears both flags (a future weekly run may re-pick that city — fine).
+ * - Writes an admin_audit_log row capturing before/after.
+ * The +60 XP award hook is untouched and already pays out for ANY golden session.
+ */
+export const setSessionGolden = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; golden: boolean }) =>
+    z.object({ sessionId: z.string().uuid(), golden: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "moderator"]);
+
+    const { data: before, error: bErr } = await supabaseAdmin
+      .from("sessions")
+      .select("id, title, city, is_golden, golden_source")
+      .eq("id", data.sessionId)
+      .maybeSingle();
+    if (bErr) throw new Error(bErr.message);
+    if (!before) throw new Error("Session not found");
+
+    const patch = data.golden
+      ? { is_golden: true, golden_source: "admin" }
+      : { is_golden: false, golden_source: null };
+
+    const { data: after, error: uErr } = await supabaseAdmin
+      .from("sessions")
+      .update(patch as never)
+      .eq("id", data.sessionId)
+      .select("id, is_golden, golden_source")
+      .single();
+    if (uErr) throw new Error(uErr.message);
+
+    const { recordAdminAudit } = await import("@/lib/admin-audit.server");
+    const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(userId);
+    await recordAdminAudit({
+      actorId: userId,
+      actorEmail: userRow?.user?.email ?? null,
+      action: "golden_override",
+      resourceType: "session",
+      resourceId: data.sessionId,
+      metadata: {
+        before: { is_golden: (before as any).is_golden, golden_source: (before as any).golden_source },
+        after: { is_golden: (after as any).is_golden, golden_source: (after as any).golden_source },
+        city: (before as any).city,
+        title: (before as any).title,
+      },
+    });
+
+    return { ok: true, session: after };
+  });

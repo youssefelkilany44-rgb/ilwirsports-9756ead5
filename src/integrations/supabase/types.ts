@@ -4525,6 +4525,7 @@ export type Database = {
           fee_cents: number
           game_template: string | null
           gender: string | null
+          golden_source: string | null
           host_id: string
           id: string
           include_host: boolean
@@ -4577,6 +4578,7 @@ export type Database = {
           fee_cents?: number
           game_template?: string | null
           gender?: string | null
+          golden_source?: string | null
           host_id: string
           id?: string
           include_host?: boolean
@@ -4629,6 +4631,7 @@ export type Database = {
           fee_cents?: number
           game_template?: string | null
           gender?: string | null
+          golden_source?: string | null
           host_id?: string
           id?: string
           include_host?: boolean
