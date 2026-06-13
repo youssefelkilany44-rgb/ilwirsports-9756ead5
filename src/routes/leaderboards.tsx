@@ -16,6 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
+import { LiveBadge } from "@/components/leaderboards/LiveBadge";
+import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
