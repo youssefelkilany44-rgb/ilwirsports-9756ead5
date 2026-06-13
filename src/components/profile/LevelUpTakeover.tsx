@@ -55,11 +55,16 @@ export function LevelUpTakeover() {
 
   const onShare = async () => {
     const text = `I just hit Level ${displayLevel} on ILWIR Sports 🔥 — built through workrate.`;
+    if (typeof navigator === "undefined") return;
+    const nav = navigator as Navigator & {
+      share?: (data: ShareData) => Promise<void>;
+      clipboard?: { writeText: (s: string) => Promise<void> };
+    };
     try {
-      if (typeof navigator !== "undefined" && "share" in navigator) {
-        await navigator.share({ title: "ILWIR Sports", text, url: SHARE_URL });
-      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(`${text} ${SHARE_URL}`);
+      if (typeof nav.share === "function") {
+        await nav.share({ title: "ILWIR Sports", text, url: SHARE_URL });
+      } else if (nav.clipboard) {
+        await nav.clipboard.writeText(`${text} ${SHARE_URL}`);
       }
     } catch {
       /* user cancelled or share unsupported */
