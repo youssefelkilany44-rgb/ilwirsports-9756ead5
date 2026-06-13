@@ -665,3 +665,16 @@ body.modal-open .leaflet-container * {
 /* Hide scrollbars but keep scrollability — used by chat scope strips */
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Pure-metal gold "Live" indicator on /leaderboards — diamond-glint breathing
+ * shimmer. Static (no animation) when reduced-motion is active; the class is
+ * only attached when motion is allowed. */
+@keyframes ilwir-live-glint {
+  0%   { background-position: 0% 50%; filter: brightness(1); }
+  50%  { background-position: 100% 50%; filter: brightness(1.25); }
+  100% { background-position: 0% 50%; filter: brightness(1); }
+}
+.ilwir-live-shimmer {
+  background-size: 200% 100%;
+  animation: ilwir-live-glint 3.4s ease-in-out infinite;
+}
