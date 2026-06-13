@@ -143,7 +143,14 @@ function LeaderboardsPage() {
     queryKey: ["leaderboard", board, period, effectiveScope.scopeType, effectiveScope.scopeValue, friendsView, user?.id],
     queryFn: () =>
       friendsView
-        ? friendsFn({ data: { board, period } })
+        ? friendsFn({
+            data: {
+              board,
+              period,
+              scopeType: effectiveScope.scopeType,
+              scopeValue: effectiveScope.scopeValue,
+            },
+          })
         : boardFn({
             data: {
               board,
