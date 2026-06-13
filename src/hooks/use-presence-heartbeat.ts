@@ -43,11 +43,19 @@ export function usePresenceHeartbeat() {
 
     const ping = async () => {
       if (cancelled) return;
+      // Gate: never fire unless auth has hydrated AND we have a signed-in user.
+      // Prevents [object Response] from server fn during cold-load / signed-out.
+      if (!authGateRef.current.isReady || !authGateRef.current.userId) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden")
         return;
       const now = Date.now();
       if (now - lastRef.current < HEARTBEAT_MS) return;
-      const session = await currentSession();
+      let session: Awaited<ReturnType<typeof currentSession>> = null;
+      try {
+        session = await currentSession();
+      } catch {
+        return; // auth lapse — fail silent
+      }
       if (!session) return;
 
       const sessionId = session.access_token.slice(-12);
