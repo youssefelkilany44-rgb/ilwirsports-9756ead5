@@ -39,7 +39,9 @@ import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { QuickSheetRadarMini } from "@/components/identity/QuickSheetRadarMini";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { IdentityStatsStrip } from "@/components/identity/IdentityStatsStrip";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
+import { getMembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 
 type Props = {
