@@ -17,6 +17,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { heartbeatPresence } from "@/lib/social.functions";
 import { currentSession } from "@/lib/current-user";
 import { reportClientError } from "@/lib/error-reporter";
+import { useAuthReady } from "@/hooks/use-user-id";
 
 const HEARTBEAT_MS = 60_000;
 const FAILURE_TOAST_THRESHOLD = 3;
@@ -24,9 +25,12 @@ const TOAST_ID = "presence-heartbeat-offline";
 
 export function usePresenceHeartbeat() {
   const beat = useServerFn(heartbeatPresence);
+  const { user, isReady } = useAuthReady();
   const lastRef = useRef(0);
   const beatRef = useRef(beat);
   beatRef.current = beat;
+  const authGateRef = useRef({ isReady, userId: user?.id ?? null });
+  authGateRef.current = { isReady, userId: user?.id ?? null };
 
   // Failure-tracking refs (don't trigger re-renders, survive ticks).
   const currentSessionIdRef = useRef<string | null>(null);
