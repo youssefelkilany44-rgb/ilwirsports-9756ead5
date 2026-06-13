@@ -1,0 +1,41 @@
+// Single source of truth for the storefront — rendered live (public) and preview (admin).
+// Never fork.
+export type StorefrontImage = { url: string; position: number };
+
+export type StorefrontVariant = {
+  id: string;
+  size?: string | null;
+  color?: string | null;
+  stock: number;
+  price_cents?: number | null;
+  sku?: string | null;
+};
+
+export type StorefrontProduct = {
+  id: string;
+  slug: string;
+  title: string;
+  description?: string | null;
+  price_cents: number;
+  currency: string;
+  status?: string | null;
+  product_images: StorefrontImage[];
+  product_variants?: StorefrontVariant[];
+};
+
+export type StorefrontReview = {
+  id: string;
+  rating: number;
+  body?: string | null;
+  created_at: string;
+  user_id: string;
+  profiles?: { display_name?: string | null; avatar_url?: string | null } | null;
+};
+
+export type StorefrontSource = "live" | "preview";
+export type StorefrontMode = "real" | "sandbox";
+
+export function pickImage(p: { product_images?: StorefrontImage[] | null }): string {
+  const imgs = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  return imgs[0]?.url ?? "";
+}
