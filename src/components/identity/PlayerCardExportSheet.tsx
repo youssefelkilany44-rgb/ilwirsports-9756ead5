@@ -270,22 +270,83 @@ export function PlayerCardExportSheet({
             </div>
           ) : null}
 
-          {/* Download */}
-          <button
-            type="button"
-            onClick={onDownload}
-            disabled={busy || !cardData}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            Download PNG
-          </button>
-          <p className="text-center text-[10px] text-foreground/50">
-            Saved to your device first. Open WhatsApp / Instagram and attach the image.
-          </p>
-        </div>
+          {/* Staff-only tier preview override (Stage 5 readiness). */}
+          {isAdmin && (
+            <div className="rounded-2xl border border-gold/20 bg-gold/[0.04] px-3 py-2.5">
+              <p className="mb-1.5 font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold/80">
+                Staff · tier preview
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {TIER_ORDER.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTierOverride(t)}
+                    className={cn(
+                      "rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] transition",
+                      (tierOverride ?? "free") === t
+                        ? "border-gold/60 bg-gold/15 text-gold"
+                        : "border-white/10 bg-white/[0.02] text-foreground/60 hover:text-foreground",
+                    )}
+                  >
+                    {TIER_LABEL[t]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
-        {/* Off-screen full-resolution stage used for capture (1080px wide) */}
+          {/* Share / Download actions */}
+          <div className="grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              onClick={() => runShare("whatsapp")}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-onyx transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "whatsapp" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <MessageCircle className="h-4 w-4" />
+              )}
+              Share to WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAspect("story");
+                // give state a tick so the off-screen stage re-renders at 9:16
+                setTimeout(() => void runShare("instagram_story"), 50);
+              }}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-white transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "instagram_story" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Instagram className="h-4 w-4" />
+              )}
+              Share to Instagram Story
+            </button>
+            <button
+              type="button"
+              onClick={() => runShare("download")}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "download" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              Download PNG
+            </button>
+          </div>
+          <p className="text-center text-[10px] text-foreground/50">
+            Image is saved to your device first, then the share sheet opens with caption attached.
+          </p>
+          {/* Unused-import guard so Share2 stays imported for future surfaces */}
+          <span className="hidden"><Share2 /></span>
         <div
           ref={stageRef}
           aria-hidden
