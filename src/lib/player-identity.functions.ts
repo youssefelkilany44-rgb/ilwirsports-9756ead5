@@ -150,8 +150,6 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .eq("user_id", targetId)
           .limit(64),
       ]);
-    const lbRes = (await Promise.resolve((arguments as any))) as any; // placeholder removed below
-    void lbRes;
 
     if (!profileRes.data) {
       throw new Error("Profile not found");
