@@ -556,6 +556,10 @@ function HomePage() {
       {/* Home → Leaderboards entry card (Part 2) */}
       <HomeLeaderboardCard />
 
+      {/* Weekly Top Movers — players climbing the XP board fastest */}
+      <HomeTopMoversRail />
+
+
 
       {/* Smart Discovery rails */}
       <DiscoveryFeed />
