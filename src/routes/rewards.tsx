@@ -355,9 +355,7 @@ function RewardRow({ reward, now, onJump }: { reward: { code: string; percent: n
             </button>
           </ScratchReveal>
         ) : (
-          <div className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-widest text-mist">
-            <Lock className="h-3 w-3" /> Locked
-          </div>
+          <LockTile level={reward.level} />
         )}
       </div>
       {reward.unlocked && exp && (
