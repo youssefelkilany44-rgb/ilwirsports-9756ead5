@@ -44,16 +44,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: "all_time", label: "All-time" },
 ];
 
-function fmtAgo(iso: string | null): string {
-  if (!iso) return "—";
-  const ms = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(ms / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return `${Math.floor(hr / 24)}d ago`;
-}
 
 function Movement({ rank, prev }: { rank: number; prev: number | null }) {
   if (prev == null) return <Minus className="size-3 text-muted-foreground" aria-label="new" />;
