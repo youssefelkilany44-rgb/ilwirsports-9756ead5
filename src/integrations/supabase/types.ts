@@ -4528,6 +4528,7 @@ export type Database = {
           host_id: string
           id: string
           include_host: boolean
+          is_golden: boolean
           joins_locked: boolean
           lat: number | null
           lng: number | null
@@ -4579,6 +4580,7 @@ export type Database = {
           host_id: string
           id?: string
           include_host?: boolean
+          is_golden?: boolean
           joins_locked?: boolean
           lat?: number | null
           lng?: number | null
@@ -4630,6 +4632,7 @@ export type Database = {
           host_id?: string
           id?: string
           include_host?: boolean
+          is_golden?: boolean
           joins_locked?: boolean
           lat?: number | null
           lng?: number | null
@@ -6886,6 +6889,7 @@ export type Database = {
         | "community_builder_bonus"
         | "weekly_mission"
         | "weekly_milestone"
+        | "golden_session"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -7158,6 +7162,7 @@ export const Constants = {
         "community_builder_bonus",
         "weekly_mission",
         "weekly_milestone",
+        "golden_session",
       ],
     },
   },

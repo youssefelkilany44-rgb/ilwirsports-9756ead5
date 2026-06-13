@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
@@ -719,8 +720,9 @@ function SessionDetailPageInner() {
         <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">
-          {s.title}
+        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl flex items-center gap-2 min-w-0">
+          <span className="truncate">{s.title}</span>
+          {(s as any).is_golden && <GoldenBadge showTooltip />}
         </h1>
         {isHost && (
           <button
