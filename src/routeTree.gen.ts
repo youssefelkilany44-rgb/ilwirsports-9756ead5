@@ -246,6 +246,7 @@ import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/e
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
 import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
 import { Route as ApiPublicHooksStorageCleanupRouteImport } from './routes/api/public/hooks/storage-cleanup'
@@ -1490,6 +1491,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWeeklyRecapRoute =
+  ApiPublicHooksWeeklyRecapRouteImport.update({
+    id: '/api/public/hooks/weekly-recap',
+    path: '/api/public/hooks/weekly-recap',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWeatherCheckRoute =
   ApiPublicHooksWeatherCheckRouteImport.update({
     id: '/api/public/hooks/weather-check',
@@ -1875,6 +1882,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
+  '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -2133,6 +2141,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
+  '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -2397,6 +2406,7 @@ export interface FileRoutesById {
   '/api/public/hooks/storage-cleanup': typeof ApiPublicHooksStorageCleanupRoute
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
+  '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -2660,6 +2670,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
+    | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -2918,6 +2929,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
+    | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -3181,6 +3193,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/storage-cleanup'
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
+    | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -3314,6 +3327,7 @@ export interface RootRouteChildren {
   ApiPublicHooksStorageCleanupRoute: typeof ApiPublicHooksStorageCleanupRoute
   ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
+  ApiPublicHooksWeeklyRecapRoute: typeof ApiPublicHooksWeeklyRecapRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -4989,6 +5003,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/weekly-recap': {
+      id: '/api/public/hooks/weekly-recap'
+      path: '/api/public/hooks/weekly-recap'
+      fullPath: '/api/public/hooks/weekly-recap'
+      preLoaderRoute: typeof ApiPublicHooksWeeklyRecapRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/weather-check': {
       id: '/api/public/hooks/weather-check'
       path: '/api/public/hooks/weather-check'
@@ -5756,6 +5777,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksVenueCoverageSnapshotRoute:
     ApiPublicHooksVenueCoverageSnapshotRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
+  ApiPublicHooksWeeklyRecapRoute: ApiPublicHooksWeeklyRecapRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
@@ -5773,13 +5795,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
