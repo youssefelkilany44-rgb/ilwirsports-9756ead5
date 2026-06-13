@@ -23,8 +23,15 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }));
 
+const serverFnChain: any = {
+  middleware: () => serverFnChain,
+  inputValidator: () => serverFnChain,
+  handler: () => () => {},
+};
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: () => ({}) }),
+  createServerFn: () => serverFnChain,
 }));
 
 const queryState: { data: any } = { data: null };
