@@ -73,7 +73,9 @@ export function PlayerCardExportSheet({
   const [aspect, setAspect] = useState<Aspect>("square");
   const [captionIdx, setCaptionIdx] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | ShareTarget | "download">(null);
+  const isAdmin = useIsAdmin();
+  const [tierOverride, setTierOverride] = useState<MembershipTier | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
   // Generate QR once we know the handle.
