@@ -116,19 +116,21 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("members_estimate", { ascending: false })
         .limit(5),
       userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
-      userId
-        ? supabase
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", userId)
-            .in("status", ["joined", "attended"])
-        : noopCount,
-      userId
-        ? supabase
-            .from("tournament_matches")
-            .select("id", { count: "exact", head: true })
-            .eq("mvp_user_id", userId)
-        : noopCount,
+      // Part 1 — Home global stats: counts are app-wide, not personal.
+      // Cached for 60s to avoid full scans on every home load.
+      cachedGlobalStat("sessions_upcoming", () =>
+        supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .gte("start_at", nowIso)
+          .neq("status", "cancelled"),
+      ),
+      cachedGlobalStat("mvps_total", () =>
+        supabase
+          .from("tournament_matches")
+          .select("id", { count: "exact", head: true })
+          .not("mvp_user_id", "is", null),
+      ),
       supabase
         .from("tournaments")
         .select("id,name,starts_at,banner_url")
@@ -137,13 +139,14 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
         .order("starts_at", { ascending: true })
         .limit(1)
         .maybeSingle(),
-      userId
-        ? supabase
-            .from("club_members")
-            .select("club_id", { count: "exact", head: true })
-            .eq("user_id", userId)
-        : noopCount,
+      cachedGlobalStat("clubs_joinable", () =>
+        supabase
+          .from("clubs")
+          .select("id", { count: "exact", head: true })
+          .eq("is_public", true),
+      ),
     ]);
+
 
     const sessions = safe<any[]>("sessions", results[0], []);
     const clubs = safe<any[]>("clubs", results[1], []);
