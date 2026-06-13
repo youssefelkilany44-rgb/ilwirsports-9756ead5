@@ -109,6 +109,26 @@ function RewardsPage() {
     }
   }, [data]);
 
+  // One-time bootstrap: any code unlocked before the scratch-reveal feature
+  // shipped is considered "already seen" — we never want to retroactively
+  // cover historical codes. Subsequent unlocks (no localStorage key yet)
+  // will render under the foil.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const flagKey = "ilwir.reward.revealed.__bootstrapped";
+    try {
+      if (window.localStorage.getItem(flagKey) === "1") return;
+      const items: any[] = data?.rewards ?? [];
+      if (!items.length) return;
+      for (const r of items) {
+        if (r.unlocked) {
+          window.localStorage.setItem(`ilwir.reward.revealed.${r.code}`, "1");
+        }
+      }
+      window.localStorage.setItem(flagKey, "1");
+    } catch { /* ignore quota */ }
+  }, [data]);
+
   const reducedMotion = useReducedMotion();
   const [highlightCode, setHighlightCode] = useState<string | null>(null);
   const jumpToHistory = (code: string) => {
