@@ -18,7 +18,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: (...args: unknown[]) => rpcMock(...args) },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: null } }) }, rpc: vi.fn() },
+  supabase: {
+    auth: {
+      getSession: async () => ({ data: { session: null } }),
+      getUser: async () => ({ data: { user: null } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+    rpc: vi.fn(),
+  },
 }));
 
 import { reportServerError } from "@/lib/error-reporter.server";

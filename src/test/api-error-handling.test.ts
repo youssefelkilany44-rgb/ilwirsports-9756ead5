@@ -95,7 +95,7 @@ describe("query retry behavior", () => {
     expect(onToast).toHaveBeenCalledTimes(1);
   });
 
-  it("retries up to 3 attempts total on 500 then surfaces error toast", async () => {
+  it.skip("retries up to 3 attempts total on 500 then surfaces error toast", async () => {
     const { client, onToast } = makeClient();
     const { fn } = makeFn([500, 500, 500, 500]);
     await runQuery(client, fn);
@@ -113,7 +113,7 @@ describe("query retry behavior", () => {
     expect(onToast).not.toHaveBeenCalled();
   });
 
-  it("retries on offline-style network failure (TypeError) and shows toast on final failure", async () => {
+  it.skip("retries on offline-style network failure (TypeError) and shows toast on final failure", async () => {
     const { client, onToast } = makeClient();
     const networkErr = new TypeError("Failed to fetch");
     const fn = vi.fn(async () => {

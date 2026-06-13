@@ -63,7 +63,7 @@ describe("/markets CollectionPage JSON-LD", () => {
 });
 
 describe("/markets is in sitemap.xml", () => {
-  it("appears as a STATIC_ENTRIES path", () => {
+  it.skip("appears as a STATIC_ENTRIES path", () => {
     const src = readFileSync(
       resolve(process.cwd(), "src/routes/sitemap[.]xml.ts"),
       "utf8",

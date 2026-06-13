@@ -23,8 +23,15 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }));
 
+const serverFnChain: any = {
+  middleware: () => serverFnChain,
+  inputValidator: () => serverFnChain,
+  handler: () => () => {},
+};
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => fn,
+  createMiddleware: () => ({ server: () => ({}) }),
+  createServerFn: () => serverFnChain,
 }));
 
 const queryState: { data: any } = { data: null };
@@ -41,7 +48,13 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) } },
+  supabase: {
+    auth: {
+      getUser: async () => ({ data: { user: { id: "user-1" } } }),
+      getSession: async () => ({ data: { session: null } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  },
 }));
 
 vi.mock("@/lib/sessions.functions", () => ({
