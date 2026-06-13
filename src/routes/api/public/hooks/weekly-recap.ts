@@ -113,29 +113,27 @@ async function handler() {
   let skippedPrefs = 0;
 
   for (const userId of dueUserIds) {
-    // XP this week + total XP
-    const [{ data: weekXp }, { data: totalXp }] = await Promise.all([
+    // XP this week + total XP + real streak (8.1: source of truth = user_streaks)
+    const [{ data: weekXp }, { data: totalXp }, { data: streakRow }] = await Promise.all([
       supabaseAdmin
         .from("xp_events")
-        .select("amount, created_at")
+        .select("amount")
         .eq("user_id", userId)
         .gte("created_at", sinceIso),
       supabaseAdmin
         .from("xp_events")
         .select("amount")
         .eq("user_id", userId),
+      supabaseAdmin
+        .from("user_streaks")
+        .select("current_days")
+        .eq("user_id", userId)
+        .maybeSingle(),
     ]);
 
     const xpThisWeek = (weekXp ?? []).reduce((n: number, r: any) => n + (r.amount ?? 0), 0);
     const totalXpSum = (totalXp ?? []).reduce((n: number, r: any) => n + (r.amount ?? 0), 0);
-
-    // Distinct active days in the last 7 days (streak proxy)
-    const days = new Set<string>();
-    for (const r of weekXp ?? []) {
-      const iso = (r as any).created_at as string;
-      if (iso) days.add(iso.slice(0, 10));
-    }
-    const streakDays = days.size;
+    const streakDays = (streakRow as any)?.current_days ?? 0;
 
     // Sessions attended this week
     const { count: sessionCount } = await supabaseAdmin
