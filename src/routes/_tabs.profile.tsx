@@ -57,6 +57,7 @@ import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { getMyStreak } from "@/lib/user-streaks.functions";
 import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
