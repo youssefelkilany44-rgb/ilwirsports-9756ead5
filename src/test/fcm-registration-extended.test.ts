@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({
   toast: { error: (msg: string, opts?: any) => toastError(msg, opts) },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }) },
+  supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, from: () => ({ upsert: vi.fn(), delete: () => ({ eq: vi.fn() }), insert: vi.fn() }) },
 }));
 vi.mock("@/lib/current-user", () => ({ currentSession: vi.fn().mockResolvedValue(null) }));
 

@@ -39,7 +39,7 @@ vi.mock("@tanstack/react-router", () => ({
   useRouterState: () => "/admin",
 }));
 vi.mock("@/components/auth/AuthBootGate", () => ({ AuthBootGate: ({ children }: any) => children }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: async () => {} } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, auth: { signOut: async () => {} } } }));
 vi.mock("@/lib/admin.functions", () => ({ getStaffRole: async () => null }));
 vi.mock("@/lib/admin-guard", () => ({ requireAdminSession: async () => {} }));
 vi.mock("@/lib/redirect-trace", () => ({ traceRedirect: () => {} }));

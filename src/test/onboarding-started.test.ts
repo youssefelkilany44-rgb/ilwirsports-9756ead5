@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // Mock the supabase client so analytics persistence is a no-op.
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getUser: async () => ({ data: { user: null } }) },
+    auth: { getSession: async () => ({ data: { session: null }, error: null }), getUser: async () => ({ data: { user: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) }, auth: { getUser: async () => ({ data: { user: null } }) },
     from: () => ({ insert: async () => ({ data: null, error: null }) }),
   },
 }));
