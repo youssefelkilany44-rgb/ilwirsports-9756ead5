@@ -724,6 +724,12 @@ function SessionDetailPageInner() {
           <span className="truncate">{s.title}</span>
           {(s as any).is_golden && <GoldenBadge showTooltip />}
         </h1>
+        <GoldenStaffToggle
+          sessionId={sessionId}
+          isGolden={!!(s as any).is_golden}
+          goldenSource={(s as any).golden_source ?? null}
+          onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
+        />
         {isHost && (
           <button
             onClick={() => setShowPrivacy(true)}
