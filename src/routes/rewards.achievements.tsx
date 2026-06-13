@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAchievements, setBadgePin } from "@/lib/achievements.functions";
+import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPublic } from "@/lib/achievements.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/rewards/achievements")({
