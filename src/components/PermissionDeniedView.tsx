@@ -30,7 +30,7 @@ export function PermissionDeniedView({
       case "login":
         return (
           <Link
-            to="/auth"
+            to="/login"
             data-testid="permission-cta-login"
             className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-pearl px-6 font-display text-sm font-bold uppercase tracking-[0.18em] text-ink"
           >
