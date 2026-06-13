@@ -10,9 +10,13 @@ import {
   deleteVariant,
   addProductImage,
   removeProductImage,
+  updateProductImage,
   getProductImageUploadUrl,
+  getStoreAssetUploadUrl,
 } from "@/lib/admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { listCollections } from "@/lib/store-admin.functions";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight } from "lucide-react";
+import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 
@@ -154,6 +158,13 @@ function ProductDialog({
   saving: boolean;
   error?: string;
 }) {
+  const listColls = useServerFn(listCollections);
+  const { data: collections } = useQuery({
+    queryKey: ["admin-collections-options"],
+    queryFn: () => listColls(),
+  });
+
+  const meta = editing.metadata ?? {};
   const [v, setV] = useState({
     id: editing.id,
     title: editing.title || "",
@@ -162,42 +173,34 @@ function ProductDialog({
     price_cents: editing.price_cents ?? 0,
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
+    collection_id: editing.collection_id ?? "",
+    benefits_text: Array.isArray(meta.benefits) ? meta.benefits.join(", ") : "",
+    limited: !!meta.limited,
+    seo_title: meta.seo_title || "",
+    seo_description: meta.seo_description || "",
     spin_frames_text: Array.isArray(editing.spin_frames)
       ? (editing.spin_frames as string[]).join("\n")
       : "",
+    showSpinAdvanced: false,
   });
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-2xl rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
         <h2 className="font-display text-xl font-bold text-emerald-50">
           {v.id ? "Edit product" : "New product"}
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
-              Title
-            </span>
-            <input
-              value={v.title}
-              onChange={(e) => setV({ ...v, title: e.target.value })}
-              className={inputCls}
-            />
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Title</span>
+            <input value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} className={inputCls} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
-              Slug
-            </span>
-            <input
-              value={v.slug}
-              onChange={(e) => setV({ ...v, slug: e.target.value })}
-              className={inputCls}
-            />
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Slug</span>
+            <input value={v.slug} onChange={(e) => setV({ ...v, slug: e.target.value })} className={inputCls} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
-              Price (cents)
-            </span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Price (cents)</span>
             <input
               type="number"
               value={v.price_cents}
@@ -206,9 +209,7 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
-              Description
-            </span>
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Description</span>
             <textarea
               rows={4}
               value={v.description}
@@ -216,19 +217,45 @@ function ProductDialog({
               className={inputCls}
             />
           </label>
+
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">Collection</span>
+            <select
+              value={v.collection_id || ""}
+              onChange={(e) => setV({ ...v, collection_id: e.target.value })}
+              className={inputCls}
+            >
+              <option value="">— none —</option>
+              {(collections ?? []).map((c: any) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
-              360° spin frames — one image URL per line (leave empty to use the standard gallery)
+              Benefits (comma-separated — e.g. Lightweight, Breathable, Quick Dry)
             </span>
-            <textarea
-              rows={4}
-              placeholder="https://…/frame-01.jpg&#10;https://…/frame-02.jpg"
-              value={v.spin_frames_text}
-              onChange={(e) => setV({ ...v, spin_frames_text: e.target.value })}
+            <input
+              value={v.benefits_text}
+              onChange={(e) => setV({ ...v, benefits_text: e.target.value })}
               className={inputCls}
+              placeholder="Lightweight, Breathable, Quick Dry, Elite Comfort, Anti Sweat"
             />
           </label>
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 sm:col-span-2">
+
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
+            <span className="text-sm text-emerald-100">Limited edition badge</span>
+            <input
+              type="checkbox"
+              checked={v.limited}
+              onChange={(e) => setV({ ...v, limited: e.target.checked })}
+              className="accent-emerald-500"
+            />
+          </label>
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
             <span className="text-sm text-emerald-100">Active</span>
             <input
               type="checkbox"
@@ -237,6 +264,48 @@ function ProductDialog({
               className="accent-emerald-500"
             />
           </label>
+
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO meta title</span>
+            <input
+              value={v.seo_title}
+              onChange={(e) => setV({ ...v, seo_title: e.target.value })}
+              className={inputCls}
+              placeholder="Falls back to product title"
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">SEO meta description</span>
+            <textarea
+              rows={2}
+              value={v.seo_description}
+              onChange={(e) => setV({ ...v, seo_description: e.target.value })}
+              className={inputCls}
+              placeholder="Falls back to product description"
+            />
+          </label>
+
+          <div className="sm:col-span-2">
+            <button
+              type="button"
+              onClick={() => setV({ ...v, showSpinAdvanced: !v.showSpinAdvanced })}
+              className="text-[11px] uppercase tracking-widest text-emerald-300/70 hover:text-emerald-200"
+            >
+              {v.showSpinAdvanced ? "▾" : "▸"} 360° spin frames — advanced URL fallback
+            </button>
+            {v.showSpinAdvanced && (
+              <textarea
+                rows={4}
+                placeholder={"https://…/frame-01.jpg\nhttps://…/frame-02.jpg"}
+                value={v.spin_frames_text}
+                onChange={(e) => setV({ ...v, spin_frames_text: e.target.value })}
+                className={`${inputCls} mt-2`}
+              />
+            )}
+            <p className="mt-1 text-[10px] text-emerald-200/40">
+              Prefer the drag-drop spin uploader in the product detail view below the list.
+            </p>
+          </div>
         </div>
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
@@ -248,8 +317,24 @@ function ProductDialog({
                 .split(/\r?\n/)
                 .map((s) => s.trim())
                 .filter(Boolean);
-              const { spin_frames_text, ...rest } = v;
-              onSave({ ...rest, spin_frames: frames.length > 0 ? frames : null });
+              const benefits = v.benefits_text
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const { spin_frames_text, benefits_text, limited, seo_title, seo_description, showSpinAdvanced, collection_id, ...rest } = v;
+              const metadata = {
+                ...(editing.metadata ?? {}),
+                benefits,
+                limited,
+                seo_title: seo_title || null,
+                seo_description: seo_description || null,
+              };
+              onSave({
+                ...rest,
+                collection_id: collection_id || null,
+                spin_frames: frames.length > 0 ? frames : null,
+                metadata,
+              });
             }}
             disabled={saving || !v.title || !v.slug}
             className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
@@ -269,6 +354,8 @@ function ProductDetails({ product }: { product: any }) {
   const delV = useServerFn(deleteVariant);
   const addImg = useServerFn(addProductImage);
   const rmImg = useServerFn(removeProductImage);
+  const updImg = useServerFn(updateProductImage);
+  const upsertP = useServerFn(upsertProduct);
   const getUpload = useServerFn(getProductImageUploadUrl);
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
@@ -298,13 +385,59 @@ function ProductDetails({ product }: { product: any }) {
     mutationFn: (id: string) => rmImg({ data: { id } }),
     onSuccess: refresh,
   });
+  const repositionImage = useMutation({
+    mutationFn: ({ id, position }: { id: string; position: number }) =>
+      updImg({ data: { id, position } }),
+    onSuccess: refresh,
+  });
 
-  async function uploadImage(file: File) {
-    const ext = (file.name.split(".").pop() || "png").toLowerCase();
-    const { signedUrl, publicUrl } = await getUpload({ data: { ext } });
-    await fetch(signedUrl, { method: "PUT", body: file });
-    await addImg({ data: { product_id: product.id, url: publicUrl } });
+  const sortedImages = [...(product.product_images ?? [])].sort(
+    (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
+  );
+
+  async function setPrimary(imgId: string) {
+    // Renumber so chosen image gets position 0, others increment.
+    const others = sortedImages.filter((i: any) => i.id !== imgId);
+    await Promise.all([
+      updImg({ data: { id: imgId, position: 0 } }),
+      ...others.map((img: any, idx: number) =>
+        updImg({ data: { id: img.id, position: idx + 1 } }),
+      ),
+    ]);
     refresh();
+  }
+
+  async function moveImage(imgId: string, dir: -1 | 1) {
+    const idx = sortedImages.findIndex((i: any) => i.id === imgId);
+    const swap = sortedImages[idx + dir];
+    if (!swap) return;
+    await Promise.all([
+      updImg({ data: { id: imgId, position: swap.position ?? idx + dir } }),
+      updImg({ data: { id: swap.id, position: sortedImages[idx].position ?? idx } }),
+    ]);
+    refresh();
+  }
+
+  // Spin frames
+  const spinFrames: string[] = Array.isArray(product.spin_frames) ? product.spin_frames : [];
+  const saveSpin = useMutation({
+    mutationFn: (frames: string[]) =>
+      upsertP({
+        data: {
+          id: product.id,
+          title: product.title,
+          slug: product.slug,
+          price_cents: product.price_cents,
+          currency: product.currency,
+          is_active: product.is_active,
+          spin_frames: frames.length > 0 ? frames : null,
+        },
+      }),
+    onSuccess: refresh,
+  });
+
+  async function getProductSignedUrl(ext: string) {
+    return await getUpload({ data: { ext } });
   }
 
   return (
@@ -315,7 +448,7 @@ function ProductDetails({ product }: { product: any }) {
         </h3>
         <div className="mt-3 space-y-2">
           {(product.product_variants ?? []).map((v: any) => (
-            <div key={v.id} className="flex items-center gap-2 rounded-lg bg-emerald-950/30 p-2 text-xs">
+            <div key={v.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-emerald-950/30 p-2 text-xs">
               <input
                 defaultValue={v.size ?? ""}
                 onBlur={(e) =>
@@ -369,38 +502,11 @@ function ProductDetails({ product }: { product: any }) {
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-emerald-900/40 p-2">
-            <input
-              value={nv.size}
-              onChange={(e) => setNv({ ...nv, size: e.target.value })}
-              placeholder="size"
-              className={`${inputCls} max-w-[80px]`}
-            />
-            <input
-              value={nv.color}
-              onChange={(e) => setNv({ ...nv, color: e.target.value })}
-              placeholder="color"
-              className={`${inputCls} max-w-[100px]`}
-            />
-            <input
-              value={nv.sku}
-              onChange={(e) => setNv({ ...nv, sku: e.target.value })}
-              placeholder="sku"
-              className={`${inputCls} max-w-[120px]`}
-            />
-            <input
-              type="number"
-              value={nv.stock}
-              onChange={(e) => setNv({ ...nv, stock: Number(e.target.value) || 0 })}
-              placeholder="stock"
-              className={`${inputCls} max-w-[80px]`}
-            />
-            <input
-              type="number"
-              value={nv.price_cents}
-              onChange={(e) => setNv({ ...nv, price_cents: e.target.value })}
-              placeholder="price¢"
-              className={`${inputCls} max-w-[100px]`}
-            />
+            <input value={nv.size} onChange={(e) => setNv({ ...nv, size: e.target.value })} placeholder="size" className={`${inputCls} max-w-[80px]`} />
+            <input value={nv.color} onChange={(e) => setNv({ ...nv, color: e.target.value })} placeholder="color" className={`${inputCls} max-w-[100px]`} />
+            <input value={nv.sku} onChange={(e) => setNv({ ...nv, sku: e.target.value })} placeholder="sku" className={`${inputCls} max-w-[120px]`} />
+            <input type="number" value={nv.stock} onChange={(e) => setNv({ ...nv, stock: Number(e.target.value) || 0 })} placeholder="stock" className={`${inputCls} max-w-[80px]`} />
+            <input type="number" value={nv.price_cents} onChange={(e) => setNv({ ...nv, price_cents: e.target.value })} placeholder="price¢" className={`${inputCls} max-w-[100px]`} />
             <button
               onClick={() => saveVariant.mutate(nv)}
               disabled={saveVariant.isPending}
@@ -413,11 +519,43 @@ function ProductDetails({ product }: { product: any }) {
       </section>
 
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">Images</h3>
+        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">Gallery images</h3>
+        <p className="mt-1 text-[10px] text-emerald-200/40">First image is the primary — used as cover.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {(product.product_images ?? []).map((img: any) => (
-            <div key={img.id} className="relative h-20 w-20 overflow-hidden rounded-lg ring-1 ring-emerald-900/40">
-              <img src={img.url} alt="" className="h-full w-full object-cover" />
+          {sortedImages.map((img: any, idx: number) => (
+            <div
+              key={img.id}
+              className="relative h-24 w-24 overflow-hidden rounded-lg ring-1 ring-emerald-900/40"
+            >
+              <img src={img.url} alt={img.alt ?? ""} className="h-full w-full object-cover" />
+              {idx === 0 && (
+                <span className="absolute left-1 top-1 rounded-full bg-amber-400/90 px-1.5 py-0.5 text-[9px] font-semibold text-amber-950">
+                  Primary
+                </span>
+              )}
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 px-1 py-0.5">
+                <button
+                  onClick={() => moveImage(img.id, -1)}
+                  disabled={idx === 0}
+                  className="text-emerald-100 disabled:opacity-30"
+                  title="Move earlier"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                </button>
+                {idx !== 0 && (
+                  <button onClick={() => setPrimary(img.id)} className="text-amber-300" title="Set primary">
+                    <Star className="h-3 w-3" />
+                  </button>
+                )}
+                <button
+                  onClick={() => moveImage(img.id, 1)}
+                  disabled={idx === sortedImages.length - 1}
+                  className="text-emerald-100 disabled:opacity-30"
+                  title="Move later"
+                >
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
               <button
                 onClick={() => removeImage.mutate(img.id)}
                 className="absolute right-1 top-1 rounded-full bg-rose-500/80 p-1 text-white"
@@ -426,15 +564,63 @@ function ProductDetails({ product }: { product: any }) {
               </button>
             </div>
           ))}
-          <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border border-dashed border-emerald-900/40 text-emerald-200/50 hover:bg-emerald-500/5">
-            <Plus className="h-5 w-5" />
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && uploadImage(e.target.files[0])}
+          <div className="h-24 w-24">
+            <StoreImageDrop
+              compact
+              multiple
+              getSignedUrl={getProductSignedUrl}
+              onUploaded={async ({ publicUrl }) => {
+                await addImg({
+                  data: {
+                    product_id: product.id,
+                    url: publicUrl,
+                    position: sortedImages.length + 1,
+                  },
+                });
+                refresh();
+              }}
             />
-          </label>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+          360° Spin frames ({spinFrames.length})
+        </h3>
+        <p className="mt-1 text-[10px] text-emerald-200/40">
+          Drop frames in order. They'll be appended in the order you drop them.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {spinFrames.map((url, idx) => (
+            <div key={`${url}-${idx}`} className="relative h-16 w-16 overflow-hidden rounded ring-1 ring-emerald-900/40">
+              <img src={url} alt={`frame ${idx + 1}`} className="h-full w-full object-cover" />
+              <span className="absolute left-0 top-0 bg-black/60 px-1 text-[9px] text-emerald-100">
+                {idx + 1}
+              </span>
+              <button
+                onClick={() => {
+                  const next = spinFrames.filter((_, i) => i !== idx);
+                  saveSpin.mutate(next);
+                }}
+                className="absolute right-0 top-0 bg-rose-500/80 p-0.5 text-white"
+                title="Remove frame"
+              >
+                <Trash2 className="h-2.5 w-2.5" />
+              </button>
+            </div>
+          ))}
+          <div className="h-16 w-16">
+            <StoreImageDrop
+              compact
+              multiple
+              getSignedUrl={getProductSignedUrl}
+              onUploaded={({ publicUrl }) => {
+                const next = [...spinFrames, publicUrl];
+                saveSpin.mutate(next);
+              }}
+            />
+          </div>
         </div>
       </section>
     </div>
