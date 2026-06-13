@@ -7,7 +7,9 @@ import {
   upsertCollection,
   deleteCollection,
 } from "@/lib/store-admin.functions";
+import { getStoreAssetUploadUrl } from "@/lib/admin.functions";
 import { Plus, Trash2, X, LayoutGrid } from "lucide-react";
+import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 
 export const Route = createFileRoute("/admin/store/collections")({ component: CollectionsPage });
 
