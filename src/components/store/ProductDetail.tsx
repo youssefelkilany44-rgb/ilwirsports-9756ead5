@@ -373,20 +373,31 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           </p>
         ) : (
           <ul className="mt-4 space-y-3">
-            {reviews.slice(0, 6).map((r) => (
-              <li
-                key={r.id}
-                className="rounded-2xl border border-border bg-card/50 p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-sm font-semibold text-pearl">
-                    {r.profiles?.display_name ?? "ILWIR player"}
-                  </span>
-                  <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
-                </div>
-                {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
-              </li>
-            ))}
+            {reviews.slice(0, 6).map((r) => {
+              const verified =
+                source === "live" &&
+                extras.data?.verified_reviewer_ids?.includes(r.user_id);
+              return (
+                <li
+                  key={r.id}
+                  className="rounded-2xl border border-border bg-card/50 p-4"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 font-display text-sm font-semibold text-pearl">
+                      {r.profiles?.display_name ?? "ILWIR player"}
+                      {verified && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
+                          <BadgeCheck className="h-3 w-3" /> Verified ILWIR player
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
+                  </div>
+                  {r.body && <p className="mt-2 text-sm text-pearl/75">{r.body}</p>}
+                </li>
+              );
+            })}
+
           </ul>
         )}
       </motion.section>
