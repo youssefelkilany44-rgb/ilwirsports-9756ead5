@@ -28,6 +28,17 @@ export type PlayerQuickProfile = {
     sessions_joined: number;
     sessions_hosted: number;
   };
+  /**
+   * Public-safe identity snapshot — sourced from `leaderboard_entries`
+   * (RLS-readable to all authenticated users). Powers IdentityStatsStrip
+   * on PlayerQuickSheet + the full /u/$handle hero. Read-only.
+   */
+  identity: {
+    total_xp: number;
+    level: number;
+    tier_name: string; // Rookie / Rising / Vanguard / Champion / Legend
+    best_rank: number | null; // min rank across all-time boards
+  };
   edge: {
     friend_status: "pending" | "accepted" | "blocked" | null;
     friend_direction: "out" | "in" | null;
@@ -36,6 +47,34 @@ export type PlayerQuickProfile = {
     last_seen_at: string | null;
   };
 };
+
+function tierNameFromLevel(level: number): string {
+  if (level >= 20) return "Legend";
+  if (level >= 12) return "Champion";
+  if (level >= 6)  return "Vanguard";
+  if (level >= 3)  return "Rising";
+  return "Rookie";
+}
+
+function levelFromTotalXp(xp: number): number {
+  // Mirror of `src/lib/xp-utils.ts` levelFromXp — kept inline here to avoid
+  // pulling client utils into the server-fn module graph. Single source of
+  // truth still lives in xp-utils.ts; if the curve changes, update both.
+  const safe = Math.max(0, xp | 0);
+  let level = 1, acc = 0;
+  const costForLevel = (l: number): number => {
+    if (l < 10) {
+      let n = 200;
+      for (let i = 1; i < l; i++) n = Math.round(n * 1.25);
+      return n;
+    }
+    if (l < 20) return 1400;
+    return 2200;
+  };
+  let need = costForLevel(1);
+  while (acc + need <= safe) { acc += need; level++; need = costForLevel(level); }
+  return level;
+}
 
 export const getPlayerQuickProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
