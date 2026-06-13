@@ -850,7 +850,9 @@ const productSchema = z.object({
   currency: z.string().length(3).default("MYR"),
   is_active: z.boolean().optional(),
   club_id: z.string().uuid().nullable().optional(),
+  spin_frames: z.array(z.string().url()).max(72).nullable().optional(),
 });
+
 
 export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
