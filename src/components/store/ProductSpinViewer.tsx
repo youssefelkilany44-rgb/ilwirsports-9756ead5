@@ -42,23 +42,9 @@ export function ProductSpinViewer({ frames, alt, className }: Props) {
     };
   }, [safeFrames]);
 
-  // Idle auto-rotate (slow, pauses while user interacts or reduced-motion)
-  useEffect(() => {
-    if (!ready || reduced || interacting || safeFrames.length < 2) return;
-    let last = performance.now();
-    const PERIOD_MS = 90; // ~11fps idle spin
-    const tick = (now: number) => {
-      if (now - last >= PERIOD_MS) {
-        setIdx((i) => (i + 1) % safeFrames.length);
-        last = now;
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [ready, reduced, interacting, safeFrames.length]);
+  // Static-premium policy (ILWIR memory: no ambient/infinite animations).
+  // Spin only on user drag/touch; idle = first frame.
+
 
   const onDown = (clientX: number) => {
     setInteracting(true);
