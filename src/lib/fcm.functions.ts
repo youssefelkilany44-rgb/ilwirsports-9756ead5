@@ -100,7 +100,9 @@ export const unsubscribeFcmTopic = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-export const getFcmStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const { fcmConfigStatus } = await import("./fcm.server");
-  return fcmConfigStatus();
-});
+export const getFcmStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { fcmConfigStatus } = await import("./fcm.server");
+    return fcmConfigStatus();
+  });
