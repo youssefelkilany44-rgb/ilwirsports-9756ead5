@@ -189,9 +189,7 @@ function CollectionDialog({
             <StoreImageDrop
               multiple={false}
               label="Drop hero image"
-              getSignedUrl={(ext) =>
-                useServerFn(getStoreAssetUploadUrl)({ data: { folder: "collections", ext } })
-              }
+              getSignedUrl={(ext) => getUpload({ data: { folder: "collections", ext } })}
               onUploaded={({ publicUrl }) => setV({ ...v, hero_url: publicUrl })}
             />
             <input
