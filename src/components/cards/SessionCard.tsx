@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MapPin, Users, Clock, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import type { VenueSocial } from "@/components/sessions/VenueSocialProof";
 import type { VenueBadgeKind } from "@/lib/venues-utils";
 
@@ -22,6 +23,7 @@ type Session = {
   venue_badge?: VenueBadgeKind;
   venue_social?: VenueSocial;
   venue_id?: string;
+  is_golden?: boolean;
 };
 
 function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean }) {
