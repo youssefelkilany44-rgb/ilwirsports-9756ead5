@@ -37,6 +37,7 @@ import { Route as MyReportsRouteImport } from './routes/my-reports'
 import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
 import { Route as MarketsRouteImport } from './routes/markets'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LeaderboardsRouteImport } from './routes/leaderboards'
 import { Route as HostRouteImport } from './routes/host'
 import { Route as GuidelinesRouteImport } from './routes/guidelines'
 import { Route as GalleryRouteImport } from './routes/gallery'
@@ -411,6 +412,11 @@ const MarketsRoute = MarketsRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardsRoute = LeaderboardsRouteImport.update({
+  id: '/leaderboards',
+  path: '/leaderboards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HostRoute = HostRouteImport.update({
@@ -1669,6 +1675,7 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
+  '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
@@ -1930,6 +1937,7 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
+  '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
@@ -2194,6 +2202,7 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/guidelines': typeof GuidelinesRoute
   '/host': typeof HostRoute
+  '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
@@ -2460,6 +2469,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/guidelines'
     | '/host'
+    | '/leaderboards'
     | '/login'
     | '/markets'
     | '/muslim-sports-app'
@@ -2721,6 +2731,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/guidelines'
     | '/host'
+    | '/leaderboards'
     | '/login'
     | '/markets'
     | '/muslim-sports-app'
@@ -2984,6 +2995,7 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/guidelines'
     | '/host'
+    | '/leaderboards'
     | '/login'
     | '/markets'
     | '/muslim-sports-app'
@@ -3250,6 +3262,7 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   GuidelinesRoute: typeof GuidelinesRoute
   HostRoute: typeof HostRoute
+  LeaderboardsRoute: typeof LeaderboardsRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
@@ -3552,6 +3565,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboards': {
+      id: '/leaderboards'
+      path: '/leaderboards'
+      fullPath: '/leaderboards'
+      preLoaderRoute: typeof LeaderboardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/host': {
@@ -5704,6 +5724,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   GuidelinesRoute: GuidelinesRoute,
   HostRoute: HostRoute,
+  LeaderboardsRoute: LeaderboardsRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
   MuslimSportsAppRoute: MuslimSportsAppRoute,
