@@ -194,45 +194,35 @@ export function PlayerCardExportSheet({
             ))}
           </div>
 
-          {/* Live preview */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black/40">
-            {quick.isLoading || !cardData ? (
-              <div className="flex aspect-square items-center justify-center text-foreground/60">
-                <Loader2 className="h-5 w-5 animate-spin" />
-              </div>
-            ) : (
+          {/* Live preview — fixed 320px wide, scaled from 1080px artwork */}
+          {(() => {
+            const PREVIEW_W = 320;
+            const SCALE = PREVIEW_W / 1080;
+            const previewH = aspect === "square" ? PREVIEW_W : Math.round(PREVIEW_W * (1920 / 1080));
+            return (
               <div
-                className="origin-top-left"
-                style={{
-                  width: "100%",
-                  aspectRatio: aspect === "square" ? "1 / 1" : "9 / 16",
-                  position: "relative",
-                }}
+                className="relative mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black/40"
+                style={{ width: PREVIEW_W, height: previewH }}
               >
-                <div
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    transformOrigin: "top left",
-                    transform: `scale(calc(100% / ${aspect === "square" ? 1080 : 1080}))`,
-                    width: aspect === "square" ? 1080 : 1080,
-                    height: aspect === "square" ? 1080 : 1920,
-                  }}
-                >
-                  {/* Visible scaled preview */}
+                {quick.isLoading || !cardData ? (
+                  <div className="flex h-full w-full items-center justify-center text-foreground/60">
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  </div>
+                ) : (
                   <div
                     style={{
-                      width: aspect === "square" ? 1080 : 1080,
+                      transformOrigin: "top left",
+                      transform: `scale(${SCALE})`,
+                      width: 1080,
                       height: aspect === "square" ? 1080 : 1920,
                     }}
                   >
                     <PlayerCardArtwork aspect={aspect} {...cardData} />
                   </div>
-                </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Captions */}
           {cardData ? (
