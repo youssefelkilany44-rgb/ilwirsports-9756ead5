@@ -218,6 +218,31 @@ function AchievementTile({ a }: { a: any }) {
           </p>
         </div>
       </div>
+      {a.tier && (
+        <span
+          className={`relative mt-2 inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${
+            a.tier === "platinum" ? "bg-pearl/20 text-pearl"
+            : a.tier === "gold" ? "bg-gold/20 text-gold"
+            : a.tier === "silver" ? "bg-mist/20 text-mist"
+            : "bg-amber-900/30 text-amber-300"
+          }`}
+        >
+          {a.tier}
+        </span>
+      )}
+      {!a.unlocked && a.progress && a.progress.target > 0 && a.progress.current > 0 && (
+        <div className="relative mt-2">
+          <div className="h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-gradient-emerald"
+              style={{ width: `${Math.min(100, (a.progress.current / a.progress.target) * 100)}%` }}
+            />
+          </div>
+          <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-mist">
+            {a.progress.current} / {a.progress.target}
+          </p>
+        </div>
+      )}
       {a.unlocked && a.unlocked_at && (
         <p className="relative mt-2 flex items-center gap-1 text-[9px] uppercase tracking-[0.22em] text-gold">
           <Award className="h-3 w-3" />
