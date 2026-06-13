@@ -334,10 +334,10 @@ function LeaderboardsPage() {
         </div>
 
         {/* Self pin */}
-        {showSelfPin && data?.selfRow && (
+        {showSelfPin && liveSelfRow && (
           <div className="sticky bottom-20 z-20 pt-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">Your rank</div>
-            <Row r={data.selfRow} board={board} />
+            <Row r={liveSelfRow} board={board} />
           </div>
         )}
       </main>
