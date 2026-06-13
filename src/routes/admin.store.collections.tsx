@@ -143,6 +143,7 @@ function CollectionDialog({
   saving: boolean;
   error?: string;
 }) {
+  const getUpload = useServerFn(getStoreAssetUploadUrl);
   const [v, setV] = useState({
     id: editing.id,
     slug: editing.slug || "",
