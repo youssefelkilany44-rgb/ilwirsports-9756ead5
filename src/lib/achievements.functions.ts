@@ -88,10 +88,7 @@ async function computeMetrics(supabase: any, userId: string) {
     .limit(5000);
   for (const r of (hostedAttended ?? []) as any[]) {
     const sid = r.session_id;
-    hostedAttendees: {
-      hostedSessionAttendees.set(sid, (hostedSessionAttendees.get(sid) ?? 0) + 1);
-      break hostedAttendees;
-    }
+    hostedSessionAttendees.set(sid, (hostedSessionAttendees.get(sid) ?? 0) + 1);
   }
   const maxAttendees = hostedSessionAttendees.size
     ? Math.max(...hostedSessionAttendees.values())
