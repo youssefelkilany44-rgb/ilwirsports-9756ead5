@@ -12,6 +12,10 @@ import type {
 } from "./types";
 
 function normalizeProduct(p: any): StorefrontProduct {
+  const rawSpin = p.spin_frames;
+  const spin = Array.isArray(rawSpin)
+    ? rawSpin.filter((u: any) => typeof u === "string" && u.length > 0)
+    : null;
   return {
     id: p.id,
     slug: p.slug,
@@ -32,8 +36,10 @@ function normalizeProduct(p: any): StorefrontProduct {
       price_cents: v.price_cents ?? null,
       sku: v.sku ?? null,
     })),
+    spin_frames: spin && spin.length > 0 ? spin : null,
   };
 }
+
 
 export function useStorefrontProducts(source: StorefrontSource) {
   const live = useServerFn(listProducts);
