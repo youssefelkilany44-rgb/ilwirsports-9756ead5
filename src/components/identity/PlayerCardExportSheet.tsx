@@ -137,6 +137,7 @@ export function PlayerCardExportSheet({
       await new Promise((r) => setTimeout(r, 80));
       const node = stageRef.current.firstElementChild as HTMLElement | null;
       if (!node) throw new Error("Card not mounted");
+      const { toPng } = await import("html-to-image");
       const dataUrl = await toPng(node, {
         cacheBust: true,
         pixelRatio: 1, // node is already 1080px wide
