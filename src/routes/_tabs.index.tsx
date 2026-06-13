@@ -527,17 +527,19 @@ function HomePage() {
         liveSessionId={liveSessionId ?? undefined}
       />
 
-      {/* Quick stats */}
+      {/* Quick stats — global, app-wide totals (Part 1). Each tile is tappable. */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: String(stats.sessions), tone: "emerald" as const },
-          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const },
-          { label: "MVPs", value: String(stats.mvps), tone: "gold" as const },
+          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
+          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs" },
+          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards" },
         ].map((s) => (
-          <div
+          <Link
             key={s.label}
+            to={s.to}
+            aria-label={`${s.value} ${s.label}`}
             className={
-              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-md shadow-depth-1 transition-[box-shadow,border-color] duration-[var(--dur-base)] ease-[var(--ease-spring)] " +
+              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-md shadow-depth-1 transition-[box-shadow,border-color,transform] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:-translate-y-0.5 " +
               (s.tone === "gold"
                 ? "border-[var(--border-active-gold)] glow-gold-sm"
                 : "border-[var(--border-active-emerald)] glow-emerald-sm")
@@ -545,9 +547,13 @@ function HomePage() {
           >
             <p className={"font-display text-xl font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.value}</p>
             <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
-          </div>
+          </Link>
         ))}
       </section>
+
+      {/* Home → Leaderboards entry card (Part 2) */}
+      <HomeLeaderboardCard />
+
 
       {/* Smart Discovery rails */}
       <DiscoveryFeed />
