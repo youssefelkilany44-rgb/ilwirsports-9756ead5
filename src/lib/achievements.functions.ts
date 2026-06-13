@@ -395,3 +395,32 @@ export const setBadgePin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
+/**
+ * Per-user Deen-badge visibility on the public profile.
+ * Default false (sincerity-first). The user always sees their own Deen badges.
+ */
+export const setDeenBadgesPublic = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { value: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("profiles_private")
+      .update({ deen_badges_public: data.value })
+      .eq("id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getDeenBadgesPublic = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data } = await supabase
+      .from("profiles_private")
+      .select("deen_badges_public")
+      .eq("id", userId)
+      .maybeSingle();
+    return { value: !!(data as any)?.deen_badges_public };
+  });
