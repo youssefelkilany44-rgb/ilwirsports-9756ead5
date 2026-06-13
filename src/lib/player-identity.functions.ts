@@ -238,6 +238,12 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
         sessions_joined: joinedRes.count ?? 0,
         sessions_hosted: hostedRes.count ?? 0,
       },
+      identity: {
+        total_xp: totalXp,
+        level,
+        tier_name: tierNameFromLevel(level),
+        best_rank: bestRank,
+      },
       edge: {
         friend_status: (friendshipRes as any)?.data?.status ?? null,
         friend_direction: (friendshipRes as any)?.data
