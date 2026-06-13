@@ -38,8 +38,11 @@ export type MyRank = {
   scope_type: ScopeType;
   scope_value: string;
   rank: number;
+  prev_rank: number | null;
   score: number;
+  next_score: number | null; // score of the rank above (rank-1), null if #1 or unknown
 };
+
 
 export type DeenCounter = {
   weekTotal: number;
