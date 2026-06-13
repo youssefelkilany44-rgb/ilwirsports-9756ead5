@@ -28,7 +28,7 @@ export function useMessageReceipts(threadId: string | null, peerUserId: string |
     void refetch();
 
     const ch = supabase
-      .channel(`dm-reads-${threadId}`)
+      .channel(`dm-reads-${threadId}-${instanceIdRef.current}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${threadId}` },
