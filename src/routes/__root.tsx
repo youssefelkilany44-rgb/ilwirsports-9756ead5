@@ -528,6 +528,7 @@ function RootComponent() {
         <SessionExpiredSheet />
         <IntroSplash />
         <RealtimeNotifications />
+        <XpRealtimeWatcher />
         <AuthIdentityBridge />
         <I18nDirEffect />
         <LegalConsentGate />
