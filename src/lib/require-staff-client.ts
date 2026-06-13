@@ -18,13 +18,7 @@ export async function requireStaffClient() {
   }
   try {
     const diag = await getStaffDiagnostics();
-    const isStaff =
-      !!diag &&
-      (diag.isAdmin ||
-        (diag as any).isModerator ||
-        (diag as any).isSupport ||
-        (diag as any).isStaff);
-    if (!isStaff) {
+    if (!diag?.isStaff && !diag?.isAdmin) {
       throw redirect({ to: "/" as "/" });
     }
   } catch (e) {
