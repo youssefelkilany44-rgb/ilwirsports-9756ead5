@@ -22,6 +22,7 @@ export type PlayerQuickProfile = {
   mutual: {
     sessions_together: number;
     shared_clubs: Array<{ id: string; name: string }>;
+    mutual_friends: number;
     is_self: boolean;
   };
   stats: {
