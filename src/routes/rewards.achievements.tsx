@@ -351,3 +351,44 @@ function AchievementTile({ a }: { a: any }) {
     </motion.div>
   );
 }
+
+function DeenVisibilityToggle() {
+  const getFn = useServerFn(getDeenBadgesPublic);
+  const setFn = useServerFn(setDeenBadgesPublic);
+  const { data, refetch } = useQuery({
+    queryKey: ["deen-badges-public"],
+    queryFn: () => getFn(),
+    staleTime: 60_000,
+  });
+  const [busy, setBusy] = React.useState(false);
+  const value = !!data?.value;
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await setFn({ data: { value: !value } });
+      toast.success(!value ? "Deen badges visible to others" : "Deen badges set to private");
+      refetch();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy}
+      className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.22em] ${
+        value
+          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+          : "border-border bg-card text-mist hover:text-pearl"
+      }`}
+      aria-pressed={value}
+      title="Show your Deen badges on your public profile"
+    >
+      {value ? "Public" : "Private"}
+    </button>
+  );
+}
