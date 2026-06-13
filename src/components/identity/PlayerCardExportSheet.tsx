@@ -156,6 +156,15 @@ export function PlayerCardExportSheet({
   const runShare = async (target: ShareTarget | "download") => {
     if (!cardData) return;
     setBusy(target);
+    const t0 = Date.now();
+    // Analytics: which surface is the user reaching for?
+    track("player_card_share_clicked", {
+      channel: target,
+      aspect,
+      caption_idx: captionIdx,
+      level: cardData.level,
+      tier: cardData.membershipTier,
+    });
     try {
       const blob = await rasterize();
       const caption = captions[captionIdx] ?? captions[0];
@@ -178,7 +187,20 @@ export function PlayerCardExportSheet({
           target,
         });
       }
+      track("player_card_share_completed", {
+        channel: target,
+        aspect,
+        duration_ms: Date.now() - t0,
+        ok: true,
+      });
     } catch (e: any) {
+      track("player_card_share_completed", {
+        channel: target,
+        aspect,
+        duration_ms: Date.now() - t0,
+        ok: false,
+        reason: e?.message ?? "unknown",
+      });
       toast.error(e?.message ?? "Couldn't export card");
     } finally {
       setBusy(null);
