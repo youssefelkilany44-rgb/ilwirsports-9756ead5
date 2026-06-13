@@ -22,6 +22,7 @@ export type PlayerQuickProfile = {
   mutual: {
     sessions_together: number;
     shared_clubs: Array<{ id: string; name: string }>;
+    mutual_friends: number;
     is_self: boolean;
   };
   stats: {
@@ -190,6 +191,30 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       }
     }
 
+    // Mutual friends: intersect viewer's accepted friends with target's
+    // accepted friends. Cheap, no schema change. Self-view skipped.
+    let mutualFriends = 0;
+    if (!isSelf) {
+      const accepted = async (uid: string) => {
+        const { data } = await supabase
+          .from("friendships")
+          .select("requester_id, addressee_id, status")
+          .or(`requester_id.eq.${uid},addressee_id.eq.${uid}`)
+          .eq("status", "accepted");
+        return new Set<string>(
+          (data ?? []).map((r: any) =>
+            r.requester_id === uid ? r.addressee_id : r.requester_id,
+          ),
+        );
+      };
+      const [a, b] = await Promise.all([accepted(viewerId), accepted(targetId)]);
+      a.delete(targetId);
+      b.delete(viewerId);
+      let n = 0;
+      for (const id of a) if (b.has(id)) n++;
+      mutualFriends = n;
+    }
+
     const sports = (sportsRes.data ?? [])
       .map((r: any) => ({
         id: r.sports?.id ?? r.sport_id,
@@ -232,6 +257,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       mutual: {
         sessions_together: sessionsTogether,
         shared_clubs: sharedClubs,
+        mutual_friends: mutualFriends,
         is_self: isSelf,
       },
       stats: {

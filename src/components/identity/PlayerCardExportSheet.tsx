@@ -12,14 +12,17 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import { Download, Loader2, Sparkles } from "lucide-react";
+import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
@@ -70,7 +73,9 @@ export function PlayerCardExportSheet({
   const [aspect, setAspect] = useState<Aspect>("square");
   const [captionIdx, setCaptionIdx] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | ShareTarget | "download">(null);
+  const isAdmin = useIsAdmin();
+  const [tierOverride, setTierOverride] = useState<MembershipTier | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
   // Generate QR once we know the handle.
@@ -116,9 +121,9 @@ export function PlayerCardExportSheet({
       pinnedBadges: pinned,
       stats: s?.stats ?? null,
       qrDataUrl,
-      membershipTier: "free",
+      membershipTier: tierOverride ?? "free",
     };
-  }, [quick.data, stats.data, isSelf, handle, qrDataUrl]);
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride]);
 
   const captions = useMemo(
     () =>
@@ -129,41 +134,54 @@ export function PlayerCardExportSheet({
     [cardData?.level, cardData?.streakDays],
   );
 
-  const onDownload = async () => {
-    if (!stageRef.current || !cardData) return;
-    setBusy(true);
-    try {
-      // Wait a tick for images (avatar/QR) to settle
-      await new Promise((r) => setTimeout(r, 80));
-      const node = stageRef.current.firstElementChild as HTMLElement | null;
-      if (!node) throw new Error("Card not mounted");
-      const { toPng } = await import("html-to-image");
-      const dataUrl = await toPng(node, {
-        cacheBust: true,
-        pixelRatio: 1, // node is already 1080px wide
-        backgroundColor: "#0a0a0a",
-        skipFonts: false,
-      });
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+  const rasterize = async (): Promise<Blob> => {
+    if (!stageRef.current) throw new Error("Stage not ready");
+    await new Promise((r) => setTimeout(r, 80));
+    const node = stageRef.current.firstElementChild as HTMLElement | null;
+    if (!node) throw new Error("Card not mounted");
+    const { toBlob } = await import("html-to-image");
+    const blob = await toBlob(node, {
+      cacheBust: true,
+      pixelRatio: 1,
+      backgroundColor: "#0a0a0a",
+      skipFonts: false,
+    });
+    if (!blob) throw new Error("Couldn't render image");
+    return blob;
+  };
 
-      // Copy caption alongside the download
-      try {
-        await navigator.clipboard.writeText(captions[captionIdx] ?? captions[0]);
-        toast.success("Card downloaded — caption copied", {
-          description: "Paste it into your post or status.",
+  const filename = () =>
+    `${handle}-ilwir-${aspect === "story" ? "story" : "card"}.png`;
+
+  const runShare = async (target: ShareTarget | "download") => {
+    if (!cardData) return;
+    setBusy(target);
+    try {
+      const blob = await rasterize();
+      const caption = captions[captionIdx] ?? captions[0];
+      if (target === "download") {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename();
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        try { await navigator.clipboard.writeText(caption); } catch {}
+        toast.success("Card downloaded — caption copied");
+      } else {
+        await shareImageWithCaption({
+          blob,
+          filename: filename(),
+          caption,
+          target,
         });
-      } catch {
-        toast.success("Card downloaded");
       }
     } catch (e: any) {
       toast.error(e?.message ?? "Couldn't export card");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -252,19 +270,83 @@ export function PlayerCardExportSheet({
             </div>
           ) : null}
 
-          {/* Download */}
-          <button
-            type="button"
-            onClick={onDownload}
-            disabled={busy || !cardData}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            Download PNG
-          </button>
+          {/* Staff-only tier preview override (Stage 5 readiness). */}
+          {isAdmin && (
+            <div className="rounded-2xl border border-gold/20 bg-gold/[0.04] px-3 py-2.5">
+              <p className="mb-1.5 font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold/80">
+                Staff · tier preview
+              </p>
+              <div className="grid grid-cols-4 gap-1.5">
+                {TIER_ORDER.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTierOverride(t)}
+                    className={cn(
+                      "rounded-lg border px-2 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] transition",
+                      (tierOverride ?? "free") === t
+                        ? "border-gold/60 bg-gold/15 text-gold"
+                        : "border-white/10 bg-white/[0.02] text-foreground/60 hover:text-foreground",
+                    )}
+                  >
+                    {TIER_LABEL[t]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Share / Download actions */}
+          <div className="grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              onClick={() => runShare("whatsapp")}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-onyx transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "whatsapp" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <MessageCircle className="h-4 w-4" />
+              )}
+              Share to WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAspect("story");
+                // give state a tick so the off-screen stage re-renders at 9:16
+                setTimeout(() => void runShare("instagram_story"), 50);
+              }}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-white transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "instagram_story" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Instagram className="h-4 w-4" />
+              )}
+              Share to Instagram Story
+            </button>
+            <button
+              type="button"
+              onClick={() => runShare("download")}
+              disabled={!!busy || !cardData}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gold/50 bg-gradient-to-r from-gold/20 to-gold/10 px-3 py-3 font-display text-[12px] font-bold uppercase tracking-[0.2em] text-gold transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy === "download" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              Download PNG
+            </button>
+          </div>
           <p className="text-center text-[10px] text-foreground/50">
-            Saved to your device first. Open WhatsApp / Instagram and attach the image.
+            Image is saved to your device first, then the share sheet opens with caption attached.
           </p>
+          {/* Unused-import guard so Share2 stays imported for future surfaces */}
+          <span className="hidden"><Share2 /></span>
         </div>
 
         {/* Off-screen full-resolution stage used for capture (1080px wide) */}
