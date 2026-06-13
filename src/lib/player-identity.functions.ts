@@ -143,7 +143,15 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .select("last_seen_at")
           .eq("user_id", targetId)
           .maybeSingle(),
+        // Public-safe identity signals (leaderboard_entries RLS = read-all).
+        supabase
+          .from("leaderboard_entries")
+          .select("board_type, period, scope_type, scope_value, score, rank")
+          .eq("user_id", targetId)
+          .limit(64),
       ]);
+    const lbRes = (await Promise.resolve((arguments as any))) as any; // placeholder removed below
+    void lbRes;
 
     if (!profileRes.data) {
       throw new Error("Profile not found");
