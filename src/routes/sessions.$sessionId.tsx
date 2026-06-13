@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
