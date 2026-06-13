@@ -1758,6 +1758,42 @@ export type Database = {
           },
         ]
       }
+      leaderboard_entries: {
+        Row: {
+          board_type: string
+          computed_at: string
+          period: string
+          prev_rank: number | null
+          rank: number
+          scope_type: string
+          scope_value: string
+          score: number
+          user_id: string
+        }
+        Insert: {
+          board_type: string
+          computed_at?: string
+          period: string
+          prev_rank?: number | null
+          rank: number
+          scope_type: string
+          scope_value: string
+          score?: number
+          user_id: string
+        }
+        Update: {
+          board_type?: string
+          computed_at?: string
+          period?: string
+          prev_rank?: number | null
+          rank?: number
+          scope_type?: string
+          scope_value?: string
+          score?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       mvp_audit_log: {
         Row: {
           action: string
@@ -6719,6 +6755,7 @@ export type Database = {
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
+      refresh_leaderboards: { Args: never; Returns: undefined }
       refresh_venue_signals:
         | { Args: never; Returns: number }
         | { Args: { _triggered_by?: string }; Returns: number }
