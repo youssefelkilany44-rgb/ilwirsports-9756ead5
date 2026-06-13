@@ -123,7 +123,11 @@ export function useRealtimeNotifications() {
         offlineToastShownRef.current = false;
       }
       if ((wasOffline || (hadFailures && wasConnectedRef.current)) && !cancelled) {
-        toast.success("Notifications restored", { duration: 3000 });
+        // Stable id so a flapping reconnect can't stack duplicate toasts.
+        toast.success("Notifications restored", {
+          id: "realtime-notifications-restored",
+          duration: 3000,
+        });
       }
       wasConnectedRef.current = true;
     };
