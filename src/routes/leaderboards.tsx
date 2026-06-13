@@ -239,7 +239,7 @@ function LeaderboardsPage() {
         </div>
 
         {/* Period + scope (hidden when friends/streak/club) */}
-        {!friendsView && board !== "streak" && board !== "club" && (
+        {board !== "streak" && board !== "club" && (
           <div className="space-y-2">
             <div className="flex gap-2">
               {PERIODS.map((p) => (
