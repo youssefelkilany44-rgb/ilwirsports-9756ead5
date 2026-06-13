@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAchievements, setBadgePin } from "@/lib/achievements.functions";
+import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPublic } from "@/lib/achievements.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/rewards/achievements")({
@@ -122,9 +122,12 @@ function AchievementsPage() {
         {!isLoading &&
           Object.entries(grouped).map(([cat, items]) => (
             <div key={cat} className="mt-4">
-              <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
-                {cat}
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
+                  {cat}
+                </p>
+                {cat === "barakah" && <DeenVisibilityToggle />}
+              </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {items.map((a: any) => (
                   <AchievementTile key={a.code} a={a} />
@@ -346,5 +349,46 @@ function AchievementTile({ a }: { a: any }) {
         </div>
       )}
     </motion.div>
+  );
+}
+
+function DeenVisibilityToggle() {
+  const getFn = useServerFn(getDeenBadgesPublic);
+  const setFn = useServerFn(setDeenBadgesPublic);
+  const { data, refetch } = useQuery({
+    queryKey: ["deen-badges-public"],
+    queryFn: () => getFn(),
+    staleTime: 60_000,
+  });
+  const [busy, setBusy] = React.useState(false);
+  const value = !!data?.value;
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await setFn({ data: { value: !value } });
+      toast.success(!value ? "Deen badges visible to others" : "Deen badges set to private");
+      refetch();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy}
+      className={`rounded-full border px-2 py-1 text-[9px] font-bold uppercase tracking-[0.22em] ${
+        value
+          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+          : "border-border bg-card text-mist hover:text-pearl"
+      }`}
+      aria-pressed={value}
+      title="Show your Deen badges on your public profile"
+    >
+      {value ? "Public" : "Private"}
+    </button>
   );
 }

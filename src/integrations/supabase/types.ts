@@ -3087,6 +3087,7 @@ export type Database = {
         Row: {
           barakah_mode: boolean
           checkin_reminders_enabled: boolean
+          deen_badges_public: boolean
           deletion_requested_at: string | null
           dominant_foot: string | null
           expiry_alert_channel: string
@@ -3147,6 +3148,7 @@ export type Database = {
         Insert: {
           barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
+          deen_badges_public?: boolean
           deletion_requested_at?: string | null
           dominant_foot?: string | null
           expiry_alert_channel?: string
@@ -3207,6 +3209,7 @@ export type Database = {
         Update: {
           barakah_mode?: boolean
           checkin_reminders_enabled?: boolean
+          deen_badges_public?: boolean
           deletion_requested_at?: string | null
           dominant_foot?: string | null
           expiry_alert_channel?: string
@@ -4340,6 +4343,8 @@ export type Database = {
           session_id: string
           status: Database["public"]["Enums"]["participant_status"]
           user_id: string
+          venue_type_at_attended: string | null
+          weather_tone_at_attended: string | null
         }
         Insert: {
           attended_at?: string | null
@@ -4355,6 +4360,8 @@ export type Database = {
           session_id: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id: string
+          venue_type_at_attended?: string | null
+          weather_tone_at_attended?: string | null
         }
         Update: {
           attended_at?: string | null
@@ -4370,6 +4377,8 @@ export type Database = {
           session_id?: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id?: string
+          venue_type_at_attended?: string | null
+          weather_tone_at_attended?: string | null
         }
         Relationships: [
           {

@@ -78,6 +78,10 @@ async function computeMetrics(supabase: any, userId: string) {
     clubMemRes,
     clubOwnRes,
     referralRes,
+    rainShineRes,
+    prayerDaysRes,
+    duaBookmarksRes,
+    weeklyPlansRes,
   ] = await Promise.all([
     supabase
       .from("session_participants")
@@ -112,6 +116,26 @@ async function computeMetrics(supabase: any, userId: string) {
       .select("id", { count: "exact", head: true })
       .eq("sharer_user_id", userId)
       .then((r: any) => r, () => ({ count: 0 })),
+    supabase
+      .from("session_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("status", "attended")
+      .eq("venue_type_at_attended", "outdoor")
+      .in("weather_tone_at_attended", ["medium", "high", "storm"]),
+    supabase
+      .from("prayer_logs")
+      .select("prayer_date")
+      .eq("user_id", userId)
+      .limit(2000),
+    supabase
+      .from("dua_bookmarks")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
+    supabase
+      .from("weekly_plans")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId),
   ]);
 
   // Sessions attended + deen / night-owl breakdowns
@@ -128,10 +152,6 @@ async function computeMetrics(supabase: any, userId: string) {
       const h = new Date(startAt).getUTCHours();
       if (h >= 21 || h < 2) lateNight++;
       if (h >= 3 && h <= 6) fajrWindow++;
-    }
-    const hostId = r?.session?.host_id;
-    if (hostId && hostId === userId) {
-      // attendee at one of MY hosted sessions (could be host themselves)
     }
   }
 
@@ -157,7 +177,6 @@ async function computeMetrics(supabase: any, userId: string) {
     if (e.reason === "session_hosted") hosted++;
     if (e.reason === "player_shared") invited++;
   }
-  // Prefer share_referral_joins count when present (actual referrals); fall back to xp count
   const referrals = (referralRes as any)?.count ?? invited;
 
   // Best (lowest) global all-time XP rank — null if not on the board yet.
@@ -172,6 +191,16 @@ async function computeMetrics(supabase: any, userId: string) {
     .maybeSingle();
   const bestXpRank: number | null = (rankRow as any)?.rank ?? null;
 
+  // Spiritual Athlete composite
+  const prayerDates = new Set<string>(
+    ((prayerDaysRes as any)?.data ?? []).map((r: any) => r.prayer_date),
+  );
+  const prayerDayCount = prayerDates.size;
+  const duaBookmarks = (duaBookmarksRes as any)?.count ?? 0;
+  const weeklyPlans = (weeklyPlansRes as any)?.count ?? 0;
+  const spiritualAthlete =
+    prayerDayCount >= 7 && duaBookmarks >= 1 && weeklyPlans >= 1 ? 1 : 0;
+
   return {
     attended,
     lateNight,
@@ -185,6 +214,8 @@ async function computeMetrics(supabase: any, userId: string) {
     clubsJoined: (clubMemRes as any)?.count ?? 0,
     clubsFounded: (clubOwnRes as any)?.count ?? 0,
     bestXpRank,
+    rainShine: (rainShineRes as any)?.count ?? 0,
+    spiritualAthlete,
   };
 }
 
@@ -227,6 +258,9 @@ function evaluateRules(m: Awaited<ReturnType<typeof computeMetrics>>): RuleResul
     r("streak_30", m.streakLongest, 30),
     // Deen
     r("deen_dawn_breaker", m.fajrWindow, 1),
+    r("deen_spiritual_athlete", m.spiritualAthlete, 1),
+    // Weather / resilience
+    r("weather_rain_or_shine", m.rainShine, 1),
     // Leaderboard rank badges (inverted — unlocked when bestXpRank <= N)
     r("rank_top_100", m.bestXpRank !== null && m.bestXpRank <= 100 ? 100 : 0, 100),
     r("rank_top_10",  m.bestXpRank !== null && m.bestXpRank <= 10  ? 10  : 0, 10),
@@ -361,3 +395,32 @@ export const setBadgePin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+
+/**
+ * Per-user Deen-badge visibility on the public profile.
+ * Default false (sincerity-first). The user always sees their own Deen badges.
+ */
+export const setDeenBadgesPublic = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { value: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("profiles_private")
+      .update({ deen_badges_public: data.value })
+      .eq("id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getDeenBadgesPublic = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data } = await supabase
+      .from("profiles_private")
+      .select("deen_badges_public")
+      .eq("id", userId)
+      .maybeSingle();
+    return { value: !!(data as any)?.deen_badges_public };
+  });
