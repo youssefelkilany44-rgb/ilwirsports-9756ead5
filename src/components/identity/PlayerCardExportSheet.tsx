@@ -347,6 +347,9 @@ export function PlayerCardExportSheet({
           </p>
           {/* Unused-import guard so Share2 stays imported for future surfaces */}
           <span className="hidden"><Share2 /></span>
+        </div>
+
+        {/* Off-screen full-resolution stage used for capture (1080px wide) */}
         <div
           ref={stageRef}
           aria-hidden
