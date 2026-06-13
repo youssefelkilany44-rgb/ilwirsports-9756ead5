@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { listProducts, getProduct } from "@/lib/store.functions";
 import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.functions";
+import { getLiveStorefrontContent } from "@/lib/store-public.functions";
 import type {
   StorefrontProduct,
   StorefrontReview,
@@ -80,6 +81,7 @@ export type StorefrontCollection = {
  */
 export function useStorefrontHome(source: StorefrontSource) {
   const live = useServerFn(listProducts);
+  const liveContent = useServerFn(getLiveStorefrontContent);
   const preview = useServerFn(getPreviewStorefront);
   return useQuery({
     queryKey: ["storefront", source, "home"],
@@ -96,11 +98,14 @@ export function useStorefrontHome(source: StorefrontSource) {
           sections: (res?.sections ?? []) as StorefrontSection[],
         };
       }
-      const rows: any = await live({ data: { sort: "new", limit: 40 } });
+      const [rows, content] = await Promise.all([
+        live({ data: { sort: "new", limit: 40 } }) as Promise<any>,
+        liveContent().catch(() => ({ sections: [], collections: [] })) as Promise<any>,
+      ]);
       return {
         products: (rows ?? []).map(normalizeProduct),
-        collections: [],
-        sections: [],
+        collections: (content?.collections ?? []) as StorefrontCollection[],
+        sections: (content?.sections ?? []) as StorefrontSection[],
       };
     },
     staleTime: 60_000,
