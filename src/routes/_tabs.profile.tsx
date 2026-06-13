@@ -556,8 +556,7 @@ function ProfilePage() {
         </>
       )}
 
-      {/* ============ AI Identity Plan — moved to Deen tab when Barakah is ON ============ */}
-      {!barakah && <AiPlanCard whyDeen={(data as any)?.whyDeen ?? null} profile={profile ?? null} />}
+      {/* ============ Weekly Momentum lives in the Deen tab under Barakah — intentionally not rendered here ============ */}
 
       {/* ============ XP Activity Feed ============ */}
       <XpActivityFeed />
