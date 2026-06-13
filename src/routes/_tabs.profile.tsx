@@ -389,9 +389,21 @@ function ProfilePage() {
                 />
               )}
             </div>
-            <p className="mt-2 text-[10px] text-mist">
-              {id ? `${id.xpForNext - id.xpIntoLevel} XP to Lv ${id.level + 1}` : "—"}
-            </p>
+            {(() => {
+              if (!id) return <p className="mt-2 text-[10px] text-mist">—</p>;
+              const remaining = id.xpForNext - id.xpIntoLevel;
+              const nearMiss = remaining > 0 && remaining <= 80;
+              return nearMiss ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[10px] font-semibold text-gold">
+                  <span className="font-mono tabular-nums">{remaining} XP</span>
+                  <span className="text-gold/80">to Lv {id.level + 1} — about one session away</span>
+                </p>
+              ) : (
+                <p className="mt-2 text-[10px] text-mist">
+                  {remaining} XP to Lv {id.level + 1}
+                </p>
+              );
+            })()}
           </div>
 
           {/* consistency rings */}
