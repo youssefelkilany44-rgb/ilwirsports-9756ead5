@@ -18,6 +18,26 @@ const EMPTY_FEED = {
   featuredTournament: null as any,
 };
 
+// Part 1 — module-level cache so global stats don't run on every request.
+const STAT_TTL_MS = 60_000;
+const statCache = new Map<string, { v: number; exp: number }>();
+function cachedGlobalStat(
+  key: string,
+  run: () => PromiseLike<{ count: number | null; error: unknown }>,
+) {
+  const hit = statCache.get(key);
+  const now = Date.now();
+  if (hit && hit.exp > now) {
+    return Promise.resolve({ count: hit.v, error: null, data: null });
+  }
+  return Promise.resolve(run()).then((res: any) => {
+    const c = Number(res?.count ?? 0);
+    if (!res?.error) statCache.set(key, { v: c, exp: now + STAT_TTL_MS });
+    return res;
+  });
+}
+
+
 /**
  * Home feed loader.
  *
