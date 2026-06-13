@@ -145,6 +145,15 @@ function ProfilePage() {
     retry: serverFnRetry,
     retryDelay: serverFnRetryDelay,
   });
+  const streakFn = useServerFn(getMyStreak);
+  const streakQ = useQuery({
+    queryKey: ["user-streak", user?.id],
+    queryFn: () => streakFn({}),
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const streakCurrent = streakQ.data?.current_days ?? 0;
+  const streakLongest = streakQ.data?.longest_days ?? 0;
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!user?.id) return;
