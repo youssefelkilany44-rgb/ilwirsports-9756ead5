@@ -250,13 +250,35 @@ export const getMyLeaderboardRanks = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<MyRank[]> => {
     const { data } = await context.supabase
       .from("leaderboard_entries")
-      .select("board_type, period, scope_type, scope_value, rank, score")
+      .select("board_type, period, scope_type, scope_value, rank, prev_rank, score")
       .eq("user_id", context.userId)
       .eq("scope_type", "global")
       .in("period", ["all_time"])
       .order("rank", { ascending: true });
-    return (data ?? []) as MyRank[];
+
+    const rows = (data ?? []) as Array<Omit<MyRank, "next_score">>;
+
+    // Enrich each row with the score of the player one rank above so the
+    // profile can render "X to overtake #N". N+1 query, but bounded by the
+    // small number of boards a user appears on (~5).
+    const enriched: MyRank[] = await Promise.all(
+      rows.map(async (r) => {
+        if (r.rank <= 1) return { ...r, next_score: null };
+        const { data: above } = await context.supabase
+          .from("leaderboard_entries")
+          .select("score")
+          .eq("board_type", r.board_type)
+          .eq("period", r.period)
+          .eq("scope_type", r.scope_type)
+          .eq("scope_value", r.scope_value)
+          .eq("rank", r.rank - 1)
+          .maybeSingle();
+        return { ...r, next_score: above ? Number(above.score) : null };
+      }),
+    );
+    return enriched;
   });
+
 
 export const getDeenCommunityCounter = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
