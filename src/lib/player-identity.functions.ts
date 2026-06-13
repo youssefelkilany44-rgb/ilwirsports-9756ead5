@@ -204,6 +204,21 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       .filter(Boolean)
       .map((c: any) => ({ id: c.id, name: c.name, avatar_url: c.avatar_url ?? null }));
 
+    // Identity snapshot from leaderboard_entries (public-readable).
+    // Use the all-time global XP board as the canonical "total XP" — falls
+    // back to 0 if the target has no entries yet. Best rank scans all-time
+    // boards for the lowest (best) rank achieved.
+    const lbRows: any[] = (lbRes as any)?.data ?? [];
+    const xpRow = lbRows.find(
+      (r) => r.board_type === "xp" && r.period === "all_time" && r.scope_type === "global" && r.scope_value === "all",
+    );
+    const totalXp = Number(xpRow?.score ?? 0) | 0;
+    const level = levelFromTotalXp(totalXp);
+    const allTimeRanks = lbRows
+      .filter((r) => r.period === "all_time" && typeof r.rank === "number" && r.rank > 0)
+      .map((r) => r.rank as number);
+    const bestRank = allTimeRanks.length ? Math.min(...allTimeRanks) : null;
+
     return {
       id: profile.id,
       display_name: profile.display_name,
