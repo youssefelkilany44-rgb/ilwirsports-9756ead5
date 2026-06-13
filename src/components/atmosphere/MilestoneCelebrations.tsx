@@ -75,6 +75,34 @@ export function MilestoneCelebrations() {
       }
     }
 
+    // One-time Season Recalibration celebration after the L10+ curve update.
+    // Stored XP is unchanged; only the displayed level may rise. Fire once
+    // per user, then persist `recalibration_seen = true` so it never refires.
+    (async () => {
+      try {
+        const { data: row } = await supabase
+          .from("profiles_private")
+          .select("recalibration_seen")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (row && row.recalibration_seen === false) {
+          if (!reduced) {
+            toast("Season Recalibration 🎁", {
+              description: `You're now Level ${level}.`,
+              icon: <Gift className="h-4 w-4 text-gold" />,
+              duration: 7000,
+            });
+          }
+          await supabase
+            .from("profiles_private")
+            .update({ recalibration_seen: true })
+            .eq("id", user.id);
+        }
+      } catch {
+        /* non-fatal */
+      }
+    })();
+
     fired.current = true;
     try {
       localStorage.setItem(key, JSON.stringify({ level, tier, nextLevel }));
