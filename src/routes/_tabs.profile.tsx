@@ -475,6 +475,8 @@ function ProfilePage() {
 
       <ProfileTopAchievements />
 
+      <ProfileRanks />
+
       {athleteStatsQ.data && (
         <section className="mx-5 mt-2 space-y-4">
           <SessionHeatmap cells={athleteStatsQ.data.heatmap} />
