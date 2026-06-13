@@ -17,8 +17,10 @@ type Props = {
 };
 
 function ogImageUrl(handle: string) {
-  // Stable, public — same image surfaced in WhatsApp / iMessage / Twitter.
-  return `https://ilwirsports.app/api/public/og/user/${handle}`;
+  // Same-origin relative URL avoids cross-origin fetch failures in the
+  // preview environment (proxy blocks cross-origin fetches) and still
+  // resolves to the correct public card in production.
+  return `/api/public/og/user/${handle}`;
 }
 
 export function ProfileCardExport({ handle, displayName }: Props) {
