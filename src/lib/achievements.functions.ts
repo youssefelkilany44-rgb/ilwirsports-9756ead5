@@ -247,11 +247,11 @@ export const getMyAchievements = createServerFn({ method: "POST" })
     const [allRes, mineRes, balanceRes, ledgerRes, metrics] = await Promise.all([
       supabase
         .from("achievements")
-        .select("code, title, description, icon, category, threshold_amount, tier")
+        .select("code, title, description, icon, category, threshold_amount, tier, is_hidden, rarity_pct, rarity_tier, rarity_count")
         .order("category", { ascending: true }),
       supabase
         .from("user_achievements")
-        .select("code, unlocked_at")
+        .select("code, unlocked_at, pinned")
         .eq("user_id", userId),
       supabase
         .from("reward_points_balance")
@@ -267,8 +267,8 @@ export const getMyAchievements = createServerFn({ method: "POST" })
       computeMetrics(supabase, userId),
     ]);
 
-    const alreadyUnlocked = new Map<string, string>(
-      (mineRes.data ?? []).map((r: any) => [r.code, r.unlocked_at]),
+    const mineMap = new Map<string, { unlocked_at: string; pinned: boolean }>(
+      (mineRes.data ?? []).map((r: any) => [r.code, { unlocked_at: r.unlocked_at, pinned: !!r.pinned }]),
     );
 
     const rules = evaluateRules(metrics);
@@ -278,7 +278,7 @@ export const getMyAchievements = createServerFn({ method: "POST" })
 
     // Idempotent insert for newly satisfied rules.
     const toInsert = rules
-      .filter((rr) => rr.unlocked && !alreadyUnlocked.has(rr.code))
+      .filter((rr) => rr.unlocked && !mineMap.has(rr.code))
       .map((rr) => ({ user_id: userId, code: rr.code }));
 
     const newlyUnlocked: string[] = [];
@@ -286,11 +286,11 @@ export const getMyAchievements = createServerFn({ method: "POST" })
       const { data: inserted, error } = await supabase
         .from("user_achievements")
         .upsert(toInsert, { onConflict: "user_id,code", ignoreDuplicates: true })
-        .select("code, unlocked_at");
+        .select("code, unlocked_at, pinned");
       if (!error && inserted) {
         for (const row of inserted as any[]) {
           newlyUnlocked.push(row.code);
-          alreadyUnlocked.set(row.code, row.unlocked_at);
+          mineMap.set(row.code, { unlocked_at: row.unlocked_at, pinned: false });
         }
       }
     }
@@ -318,12 +318,14 @@ export const getMyAchievements = createServerFn({ method: "POST" })
 
     const items = (allRes.data ?? []).map((a: any) => {
       const prog = progressByCode.get(a.code);
+      const mine = mineMap.get(a.code);
       return {
         ...a,
-        unlocked: alreadyUnlocked.has(a.code),
-        unlocked_at: alreadyUnlocked.get(a.code) ?? null,
+        unlocked: !!mine,
+        unlocked_at: mine?.unlocked_at ?? null,
+        pinned: !!mine?.pinned,
         is_new: newlyUnlocked.includes(a.code),
-        progress: prog ?? null, // null = no automatic detection (e.g. tournament wins)
+        progress: prog ?? null,
       };
     });
 
@@ -334,3 +336,28 @@ export const getMyAchievements = createServerFn({ method: "POST" })
       newlyUnlocked,
     };
   });
+
+/**
+ * Pin or unpin an earned badge to the user's profile.
+ * Max 3 pins enforced by DB trigger (raises `pin_limit_exceeded`).
+ */
+export const setBadgePin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { code: string; pinned: boolean }) => input)
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { error } = await supabase
+      .from("user_achievements")
+      .update({ pinned: data.pinned })
+      .eq("user_id", userId)
+      .eq("code", data.code);
+    if (error) {
+      const msg = (error as any)?.message ?? "";
+      if (msg.includes("pin_limit_exceeded")) {
+        throw new Error("You can pin up to 3 badges. Unpin one first.");
+      }
+      throw new Error(msg || "Could not update pin");
+    }
+    return { ok: true };
+  });
+

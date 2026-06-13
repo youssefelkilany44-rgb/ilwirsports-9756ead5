@@ -1,14 +1,15 @@
 import * as React from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award } from "lucide-react";
+import { ArrowLeft, Trophy, Sparkles, Lock, Coins, Award, Pin, Share2, HelpCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAchievements } from "@/lib/achievements.functions";
+import { getMyAchievements, setBadgePin } from "@/lib/achievements.functions";
+import { copyTextWithFallback } from "@/lib/clipboard";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
@@ -181,8 +182,73 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
+function rarityClasses(t?: string | null) {
+  switch (t) {
+    case "legendary": return "bg-fuchsia-500/15 text-fuchsia-200 border-fuchsia-400/30";
+    case "rare":      return "bg-sky-500/15 text-sky-200 border-sky-400/30";
+    case "uncommon":  return "bg-emerald-500/15 text-emerald-200 border-emerald-400/30";
+    default:          return "bg-mist/15 text-mist border-mist/30";
+  }
+}
+
 function AchievementTile({ a }: { a: any }) {
+  const qc = useQueryClient();
+  const pinFn = useServerFn(setBadgePin);
+  const [busy, setBusy] = React.useState(false);
   const Icon = a.unlocked ? Trophy : Lock;
+  const mystery = a.is_hidden && !a.unlocked;
+
+  async function togglePin() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await pinFn({ data: { code: a.code, pinned: !a.pinned } });
+      toast.success(a.pinned ? "Unpinned" : "Pinned to profile");
+      qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not update pin");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function share() {
+    const { data: { user } } = await supabase.auth.getUser();
+    const player = (user?.user_metadata as any)?.full_name ?? "ILWIR Athlete";
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
+    const imgUrl = `${origin}/api/public/og/badge/${a.code}?player=${encodeURIComponent(player)}`;
+    const text = `I just unlocked "${a.title}" on ILWIR 🏅`;
+    try {
+      if (typeof navigator !== "undefined" && (navigator as any).share) {
+        await (navigator as any).share({ title: a.title, text, url: imgUrl });
+        return;
+      }
+    } catch { /* fall through */ }
+    const ok = await copyTextWithFallback(`${text}\n${imgUrl}`);
+    toast[ok ? "success" : "error"](ok ? "Share link copied" : "Copy failed");
+  }
+
+  if (mystery) {
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-dashed border-fuchsia-400/30 bg-card p-3 opacity-90">
+        <div className="flex items-start gap-2">
+          <div className="grid h-8 w-8 place-items-center rounded-xl bg-fuchsia-500/15 text-fuchsia-200">
+            <HelpCircle className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-display text-[12px] font-bold text-pearl">🔒 ???</p>
+            <p className="line-clamp-2 text-[10px] leading-snug text-mist">
+              Hidden badge — keep playing to discover.
+            </p>
+          </div>
+        </div>
+        <span className="mt-2 inline-block rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] text-fuchsia-200">
+          Secret
+        </span>
+      </div>
+    );
+  }
+
   return (
     <motion.div
       whileHover={{ y: -2 }}
@@ -198,38 +264,40 @@ function AchievementTile({ a }: { a: any }) {
       <div className="relative flex items-start gap-2">
         <div
           className={`grid h-8 w-8 place-items-center rounded-xl ${
-            a.unlocked
-              ? "bg-gold/20 text-gold"
-              : "bg-card text-mist"
+            a.unlocked ? "bg-gold/20 text-gold" : "bg-card text-mist"
           }`}
         >
-          {a.unlocked ? (
-            <Sparkles className="h-4 w-4" />
-          ) : (
-            <Icon className="h-4 w-4" />
-          )}
+          {a.unlocked ? <Sparkles className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
         </div>
         <div className="min-w-0">
-          <p className="truncate font-display text-[12px] font-bold text-pearl">
-            {a.title}
-          </p>
-          <p className="line-clamp-2 text-[10px] leading-snug text-mist">
-            {a.description}
-          </p>
+          <p className="truncate font-display text-[12px] font-bold text-pearl">{a.title}</p>
+          <p className="line-clamp-2 text-[10px] leading-snug text-mist">{a.description}</p>
         </div>
       </div>
-      {a.tier && (
-        <span
-          className={`relative mt-2 inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${
-            a.tier === "platinum" ? "bg-pearl/20 text-pearl"
-            : a.tier === "gold" ? "bg-gold/20 text-gold"
-            : a.tier === "silver" ? "bg-mist/20 text-mist"
-            : "bg-amber-900/30 text-amber-300"
-          }`}
-        >
-          {a.tier}
-        </span>
-      )}
+
+      <div className="relative mt-2 flex flex-wrap items-center gap-1">
+        {a.tier && (
+          <span
+            className={`inline-block rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${
+              a.tier === "platinum" ? "bg-pearl/20 text-pearl"
+              : a.tier === "gold" ? "bg-gold/20 text-gold"
+              : a.tier === "silver" ? "bg-mist/20 text-mist"
+              : "bg-amber-900/30 text-amber-300"
+            }`}
+          >
+            {a.tier}
+          </span>
+        )}
+        {a.rarity_tier && (
+          <span
+            className={`inline-block rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.22em] ${rarityClasses(a.rarity_tier)}`}
+            title={`Earned by ${a.rarity_pct ?? 0}% of players`}
+          >
+            {a.rarity_tier}{a.rarity_pct != null ? ` · ${a.rarity_pct}%` : ""}
+          </span>
+        )}
+      </div>
+
       {!a.unlocked && a.progress && a.progress.target > 0 && a.progress.current > 0 && (
         <div className="relative mt-2">
           <div className="h-1 overflow-hidden rounded-full bg-muted">
@@ -243,13 +311,39 @@ function AchievementTile({ a }: { a: any }) {
           </p>
         </div>
       )}
-      {a.unlocked && a.unlocked_at && (
-        <p className="relative mt-2 flex items-center gap-1 text-[9px] uppercase tracking-[0.22em] text-gold">
-          <Award className="h-3 w-3" />
-          {new Date(a.unlocked_at).toLocaleDateString([], {
-            day: "numeric",
-            month: "short" })}
-        </p>
+
+      {a.unlocked && (
+        <div className="relative mt-2 flex items-center justify-between gap-1">
+          {a.unlocked_at && (
+            <p className="flex items-center gap-1 text-[9px] uppercase tracking-[0.22em] text-gold">
+              <Award className="h-3 w-3" />
+              {new Date(a.unlocked_at).toLocaleDateString([], { day: "numeric", month: "short" })}
+            </p>
+          )}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={togglePin}
+              disabled={busy}
+              aria-label={a.pinned ? "Unpin from profile" : "Pin to profile"}
+              className={`grid h-6 w-6 place-items-center rounded-full border ${
+                a.pinned
+                  ? "border-gold/50 bg-gold/20 text-gold"
+                  : "border-border bg-card text-mist hover:text-pearl"
+              }`}
+            >
+              <Pin className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={share}
+              aria-label="Share badge"
+              className="grid h-6 w-6 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
+            >
+              <Share2 className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
       )}
     </motion.div>
   );

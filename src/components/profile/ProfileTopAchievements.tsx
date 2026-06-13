@@ -19,6 +19,8 @@ export function ProfileTopAchievements() {
 
   const top = React.useMemo(() => {
     const earned = (data?.achievements ?? []).filter((a: any) => a.unlocked);
+    const pinned = earned.filter((a: any) => a.pinned);
+    if (pinned.length > 0) return pinned.slice(0, 3);
     earned.sort((a: any, b: any) => {
       const ta = a.unlocked_at ? new Date(a.unlocked_at).getTime() : 0;
       const tb = b.unlocked_at ? new Date(b.unlocked_at).getTime() : 0;

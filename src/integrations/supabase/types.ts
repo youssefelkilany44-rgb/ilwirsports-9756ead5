@@ -21,6 +21,11 @@ export type Database = {
           created_at: string
           description: string
           icon: string | null
+          is_hidden: boolean
+          rarity_computed_at: string | null
+          rarity_count: number | null
+          rarity_pct: number | null
+          rarity_tier: string | null
           threshold_amount: number | null
           tier: string | null
           title: string
@@ -31,6 +36,11 @@ export type Database = {
           created_at?: string
           description: string
           icon?: string | null
+          is_hidden?: boolean
+          rarity_computed_at?: string | null
+          rarity_count?: number | null
+          rarity_pct?: number | null
+          rarity_tier?: string | null
           threshold_amount?: number | null
           tier?: string | null
           title: string
@@ -41,6 +51,11 @@ export type Database = {
           created_at?: string
           description?: string
           icon?: string | null
+          is_hidden?: boolean
+          rarity_computed_at?: string | null
+          rarity_count?: number | null
+          rarity_pct?: number | null
+          rarity_tier?: string | null
           threshold_amount?: number | null
           tier?: string | null
           title?: string
@@ -5517,16 +5532,19 @@ export type Database = {
       user_achievements: {
         Row: {
           code: string
+          pinned: boolean
           unlocked_at: string
           user_id: string
         }
         Insert: {
           code: string
+          pinned?: boolean
           unlocked_at?: string
           user_id: string
         }
         Update: {
           code?: string
+          pinned?: boolean
           unlocked_at?: string
           user_id?: string
         }
@@ -6755,6 +6773,7 @@ export type Database = {
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
+      refresh_achievement_rarity: { Args: never; Returns: undefined }
       refresh_leaderboards: { Args: never; Returns: undefined }
       refresh_venue_signals:
         | { Args: never; Returns: number }
