@@ -808,7 +808,8 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 24,
+              gap: isStory ? 24 : 16,
+              marginTop: isStory ? 0 : 14,
               position: "relative",
               zIndex: 1,
             }}
@@ -816,7 +817,7 @@ export function PlayerCardArtwork(props: Props) {
             <div>
               <div
                 style={{
-                  font: `900 ${isStory ? 36 : 28}px system-ui`,
+                  font: `900 ${isStory ? 36 : 22}px system-ui`,
                   letterSpacing: "-0.01em",
                   color: "oklch(0.96 0.04 84)",
                 }}
@@ -826,7 +827,7 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: 6,
-                  font: "700 14px ui-monospace, monospace",
+                  font: `700 ${isStory ? 14 : 11}px ui-monospace, monospace`,
                   letterSpacing: "0.24em",
                   color: "oklch(0.86 0.10 84 / 0.7)",
                   textTransform: "uppercase",
@@ -839,13 +840,14 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   background: "oklch(0.96 0.02 84)",
-                  padding: 10,
+                  padding: isStory ? 10 : 6,
                   borderRadius: 14,
-                  width: isStory ? 140 : 116,
-                  height: isStory ? 140 : 116,
+                  width: isStory ? 140 : 92,
+                  height: isStory ? 140 : 92,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
