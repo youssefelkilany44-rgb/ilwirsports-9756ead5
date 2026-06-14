@@ -241,22 +241,31 @@ export function PlayerCardExportSheet({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} modal={false}>
       <DialogContent
-        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 sm:max-h-[90vh] [&>button.absolute]:hidden"
+        onInteractOutside={(e) => {
+          // Allow taps on the bottom nav / page chrome to pass through and
+          // navigate without first dismissing the sheet.
+          e.preventDefault();
+          onOpenChange(false);
+        }}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] [&>button.absolute]:hidden"
       >
         {/* Sticky header with always-visible close */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card/95 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card px-5 py-3">
           <DialogTitle className="font-display text-base tracking-wide">
             Your ILWIR Card
           </DialogTitle>
           <DialogClose
             aria-label="Close"
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-foreground/80 transition hover:text-foreground active:scale-95"
+            className="flex h-10 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 text-xs font-semibold text-foreground transition hover:bg-white/10 active:scale-95"
           >
             <X className="h-4 w-4" />
+            Close
           </DialogClose>
         </div>
+
 
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
 
