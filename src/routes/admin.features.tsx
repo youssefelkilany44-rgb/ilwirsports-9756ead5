@@ -52,6 +52,7 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
   clubs: { label: "Clubs", desc: "Club directory, membership and rooms", Icon: Shield },
   store: { label: "Store", desc: "Merchandise catalog and checkout", Icon: ShoppingBag },
   tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
+  memberships: { label: "Memberships", desc: "ILWIR+/Pro/Elite paid tiers", Icon: Trophy },
 };
 
 type Draft = Record<FeatureKey, FeatureFlag>;
