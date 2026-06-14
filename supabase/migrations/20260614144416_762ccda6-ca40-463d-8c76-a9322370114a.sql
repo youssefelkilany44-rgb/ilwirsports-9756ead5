@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles_private ADD COLUMN IF NOT EXISTS reputation_public boolean NOT NULL DEFAULT true;

@@ -3151,6 +3151,7 @@ export type Database = {
           reminder_time: string
           reminder_timezone: string
           reminders_enabled: boolean
+          reputation_public: boolean
           reward_expiry_alerts_enabled: boolean
           session_visibility: string
           terms_accepted_at: string | null
@@ -3212,6 +3213,7 @@ export type Database = {
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
+          reputation_public?: boolean
           reward_expiry_alerts_enabled?: boolean
           session_visibility?: string
           terms_accepted_at?: string | null
@@ -3273,6 +3275,7 @@ export type Database = {
           reminder_time?: string
           reminder_timezone?: string
           reminders_enabled?: boolean
+          reputation_public?: boolean
           reward_expiry_alerts_enabled?: boolean
           session_visibility?: string
           terms_accepted_at?: string | null
