@@ -19,6 +19,9 @@ import {
   clearPreviewCart,
 } from "@/lib/store-preview.functions";
 import type { StorefrontSource, StorefrontMode } from "./types";
+import { useMembership } from "@/hooks/use-membership";
+import { applyMemberPrice, memberDiscountPct, formatPriceCents, eliteGetsFreeShipping } from "@/lib/store-pricing";
+import { TIER_LABEL } from "@/lib/membership-perks";
 
 export interface CartProps {
   source: StorefrontSource;
