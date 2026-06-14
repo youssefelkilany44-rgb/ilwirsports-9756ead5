@@ -22,14 +22,18 @@
  * run while staying idempotent thanks to the dedupe index.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 const GOLDEN_XP = 60;
 
 export const Route = createFileRoute("/api/public/hooks/golden-session-award")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });

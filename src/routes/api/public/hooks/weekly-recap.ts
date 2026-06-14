@@ -24,14 +24,18 @@
  * READ-ONLY: award_xp, all XP triggers, REWARDS, reward_unlocks, levelFromXp.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { enqueueNotification } from "@/lib/notify.server";
 import { levelFromXp } from "@/lib/xp-utils";
 
 export const Route = createFileRoute("/api/public/hooks/weekly-recap")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });

@@ -21,6 +21,7 @@
  * catches every session exactly once.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 type EnqueueFn = typeof import("@/lib/notify.server")["enqueueNotification"];
 let _enqueue: EnqueueFn | null = null;
@@ -44,8 +45,11 @@ const EMAIL_TEMPLATE_BY_WINDOW: Partial<Record<ReminderWindow, string>> = {
 export const Route = createFileRoute("/api/public/hooks/session-reminders")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });

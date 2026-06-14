@@ -5,12 +5,15 @@
  * sport_slug / country_code, no priority.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 export const Route = createFileRoute("/api/public/hooks/publish-scheduled")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
         const nowIso = new Date().toISOString();
         const { data, error } = await supabaseAdmin
           .from("articles")

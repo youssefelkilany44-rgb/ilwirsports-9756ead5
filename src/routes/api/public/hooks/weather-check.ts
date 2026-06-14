@@ -15,6 +15,7 @@
  * worsen (e.g. medium → storm), a new tone unlocks a fresh push.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 type EnqueueFn = typeof import("@/lib/notify.server")["enqueueNotification"];
 let _enqueue: EnqueueFn | null = null;
@@ -54,8 +55,11 @@ function badgeFor(tone: RainTone): string {
 export const Route = createFileRoute("/api/public/hooks/weather-check")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });
