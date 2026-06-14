@@ -1809,12 +1809,92 @@ export type Database = {
         }
         Relationships: []
       }
+      membership_billing_events: {
+        Row: {
+          event_id: string
+          event_type: string | null
+          id: string
+          payload: Json | null
+          processed_at: string
+          provider: Database["public"]["Enums"]["membership_provider"]
+          provider_ref: string | null
+          user_id: string | null
+        }
+        Insert: {
+          event_id: string
+          event_type?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          event_id?: string
+          event_type?: string | null
+          id?: string
+          payload?: Json | null
+          processed_at?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      membership_billing_intents: {
+        Row: {
+          amount_cents: number
+          checkout_url: string | null
+          created_at: string
+          currency: string
+          cycle: string
+          id: string
+          provider: Database["public"]["Enums"]["membership_provider"]
+          provider_ref: string | null
+          status: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents?: number
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          cycle: string
+          id?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          status?: string
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          checkout_url?: string | null
+          created_at?: string
+          currency?: string
+          cycle?: string
+          id?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          status?: string
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       membership_tiers: {
         Row: {
           active: boolean
           created_at: string
           currency: string
           features: Json
+          hitpay_plan_monthly_id: string | null
+          hitpay_plan_yearly_id: string | null
           id: string
           price_monthly_cents: number
           price_yearly_cents: number
@@ -1826,6 +1906,8 @@ export type Database = {
           created_at?: string
           currency?: string
           features?: Json
+          hitpay_plan_monthly_id?: string | null
+          hitpay_plan_yearly_id?: string | null
           id?: string
           price_monthly_cents?: number
           price_yearly_cents?: number
@@ -1837,6 +1919,8 @@ export type Database = {
           created_at?: string
           currency?: string
           features?: Json
+          hitpay_plan_monthly_id?: string | null
+          hitpay_plan_yearly_id?: string | null
           id?: string
           price_monthly_cents?: number
           price_yearly_cents?: number
@@ -6581,6 +6665,20 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      apply_membership_event: {
+        Args: {
+          _cycle: string
+          _event_id: string
+          _event_type: string
+          _payload: Json
+          _provider: Database["public"]["Enums"]["membership_provider"]
+          _provider_ref: string
+          _status: Database["public"]["Enums"]["membership_status"]
+          _tier: Database["public"]["Enums"]["membership_tier"]
+          _user_id: string
+        }
+        Returns: Json
+      }
       audit_zero_policy_tables: {
         Args: never
         Returns: {
@@ -6866,6 +6964,7 @@ export type Database = {
         Args: { _body: string; _order_id: string; _user_id: string }
         Returns: undefined
       }
+      process_membership_grace: { Args: never; Returns: number }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
       purge_expired_albums: { Args: never; Returns: number }
