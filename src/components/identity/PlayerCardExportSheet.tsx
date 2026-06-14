@@ -459,7 +459,9 @@ export function PlayerCardExportSheet({
         </div>
         {/* Suppress unused-name reference */}
         <span className="sr-only">{displayName}</span>
-      </DialogContent>
+        </DialogPrimitive.Content>
+      </DialogPortal>
     </Dialog>
+
   );
 }
