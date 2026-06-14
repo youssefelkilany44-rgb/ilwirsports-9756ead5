@@ -115,14 +115,13 @@ export function useRealtimeNotifications() {
 
     const handleSuccess = () => {
       const wasOffline = offlineToastShownRef.current;
-      const hadFailures = failureCountRef.current > 0;
       failureCountRef.current = 0;
       reconnectingRef.current = false;
       if (wasOffline) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;
       }
-      if ((wasOffline || (hadFailures && wasConnectedRef.current)) && !cancelled) {
+      if (wasOffline && !cancelled) {
         // Stable id so a flapping reconnect can't stack duplicate toasts.
         toast.success("Notifications restored", {
           id: "realtime-notifications-restored",
