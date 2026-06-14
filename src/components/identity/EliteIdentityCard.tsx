@@ -357,6 +357,30 @@ function MiniStat({
   );
 }
 
+function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
+  if (data.public === false) {
+    return (
+      <div className="grid w-full max-w-[180px] place-items-center rounded-2xl border border-gold/20 bg-background/30 px-3 py-3 text-center sm:w-[140px]">
+        <Lock className="h-4 w-4 text-gold/70" />
+        <p className="mt-1 font-display text-[9px] font-bold uppercase tracking-[0.22em] text-gold/80">
+          Private
+        </p>
+        <p className="mt-0.5 text-[10px] leading-snug text-mist">
+          Reputation hidden
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex w-full max-w-[200px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2 py-2 sm:w-[150px]">
+      <p className="font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+        Reputation
+      </p>
+      <AthleteRadar stats={data.stats as any} size={120} />
+    </div>
+  );
+}
+
 function CornerNotch({ className, rotate }: { className: string; rotate: number }) {
   return (
     <span
