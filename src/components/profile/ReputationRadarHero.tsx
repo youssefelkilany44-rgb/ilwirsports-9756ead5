@@ -4,15 +4,15 @@
  * Reuses the proven AthleteRadar SVG render (the same one rendered in the
  * leaderboard expanded preview) so the radar never collapses to a black
  * void. Adds an OVR headline + tier badge + per-stat numeric pills, and
- * defers the "what is this stat" explainer to the shared StatInfoSheet
- * (also used by QuickSheetRadarMini).
+ * keeps the "what is this stat" explainer inline, directly below the radar
+ * controls, so profile/card surfaces never stack modal or portal layers.
  *
  * Presentation-only. No animation loops; mount-only count-up + radar draw
  * inherited from AthleteRadar. Reduced-motion respected.
  */
 import { memo, useMemo, useState } from "react";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
-import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { InlineStatExplainer, type InlineStat } from "@/components/profile/InlineStatExplainer";
 import {
   enrichStats,
   computeOVR,
@@ -54,11 +54,22 @@ function toStatBlock(s: RatedStat): StatBlock {
   } as StatBlock;
 }
 
+function toInlineStat(s: RatedStat): InlineStat {
+  return {
+    key: s.key,
+    label: s.label,
+    value: s.value,
+    tip: s.tip ?? s.meaning,
+    how: s.how ?? s.raise,
+  };
+}
+
 function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: Props) {
   const stats = useMemo(() => enrichStats(input), [input]);
   const ovr = useMemo(() => computeOVR(stats), [stats]);
   const tier = ovrTier(ovr);
-  const [active, setActive] = useState<StatBlock | null>(null);
+  const [active, setActive] = useState<RatedStat | null>(null);
+  const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
 
   return (
     <div
@@ -88,7 +99,36 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
         {/* Radar — fixed aspect via AthleteRadar's intrinsic size */}
         <div className="grid place-items-center">
-          <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
+          <div className="relative grid w-[min(100%,292px)] place-items-center py-3">
+            <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
+            {stats.map((s, i) => {
+              const angle = (Math.PI * 2 * i) / stats.length - Math.PI / 2;
+              const radius = 124;
+              const x = 50 + (Math.cos(angle) * radius) / 2.92;
+              const y = 50 + (Math.sin(angle) * radius) / 2.92;
+              const selected = active?.key === s.key;
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => toggleStat(s)}
+                  aria-expanded={selected}
+                  aria-controls="reputation-inline-stat-explainer"
+                  aria-label={`${s.label} ${s.value}. Tap to ${selected ? "collapse" : "learn how it grows"}.`}
+                  className={cn(
+                    "absolute grid min-h-8 min-w-11 place-items-center rounded-full border px-2 py-1 text-center transition active:scale-[0.96]",
+                    selected
+                      ? "border-gold bg-gold/15 text-gold"
+                      : "border-gold/25 bg-background/75 text-pearl hover:border-gold/60",
+                  )}
+                  style={{ left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" }}
+                >
+                  <span className="font-mono text-[8px] uppercase leading-none tracking-[0.16em]">{s.key}</span>
+                  <span className="font-display text-[13px] font-black leading-none">{s.value}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* OVR + tier badge */}
@@ -120,10 +160,13 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
             <button
               key={s.key}
               type="button"
-              onClick={() => setActive(toStatBlock(s))}
+              onClick={() => toggleStat(s)}
+              aria-expanded={active?.key === s.key}
+              aria-controls="reputation-inline-stat-explainer"
               className={cn(
                 "group flex items-center justify-between rounded-xl border px-3 py-2 text-left transition active:scale-[0.97]",
                 TONE_BORDER[tone],
+                active?.key === s.key && "ring-1 ring-gold/70",
               )}
               aria-label={`${s.label} ${s.value}. Tap to learn how it grows.`}
             >
@@ -147,11 +190,15 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       </div>
 
       <p className="mt-3 text-center text-[11px] text-mist">
-        Tap a stat to see what it means and how to raise it.
+        Tap a stat to expand its meaning and how to raise it.
       </p>
 
-      {/* Reuses the proven StatInfoSheet (same one PlayerQuickSheet uses) */}
-      <StatInfoSheet stat={active} onClose={() => setActive(null)} />
+      <InlineStatExplainer
+        id="reputation-inline-stat-explainer"
+        stat={active ? toInlineStat(active) : null}
+        onCollapse={() => setActive(null)}
+        className="mt-3"
+      />
     </div>
   );
 }
