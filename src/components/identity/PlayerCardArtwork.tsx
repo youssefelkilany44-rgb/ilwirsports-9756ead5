@@ -879,9 +879,9 @@ export function PlayerCardArtwork(props: Props) {
             <div>
               <div
                 style={{
-                  font: `900 ${isStory ? 36 : 22}px system-ui`,
-                  letterSpacing: "-0.01em",
-                  color: "oklch(0.96 0.04 84)",
+                  font: `900 ${isStory ? 38 : 24}px system-ui`,
+                  letterSpacing: "-0.015em",
+                  ...tierTextFx(tier, { hero: isStory }),
                 }}
               >
                 No Ego. Just ILWIR.
@@ -889,10 +889,11 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: 6,
-                  font: `700 ${isStory ? 14 : 11}px ui-monospace, monospace`,
+                  font: `800 ${isStory ? 14 : 11}px ui-monospace, monospace`,
                   letterSpacing: "0.24em",
-                  color: "oklch(0.86 0.10 84 / 0.7)",
+                  color: "oklch(0.92 0.10 84 / 0.9)",
                   textTransform: "uppercase",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                 }}
               >
                 ilwirsports.app/play
