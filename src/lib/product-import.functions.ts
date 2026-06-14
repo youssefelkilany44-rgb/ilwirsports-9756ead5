@@ -458,12 +458,16 @@ export const importProductsFromApify = createServerFn({ method: "POST" })
 
     let res: Response;
     try {
+      await assertSafeUrl(data.url);
       res = await fetchWithTimeout(
         data.url,
         { headers: { Accept: "application/json" } },
         12000,
       );
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That dataset URL points to a private/internal address and was blocked.");
+      }
       throw new Error(
         e?.name === "AbortError" ? "Apify dataset timed out" : "Couldn't reach Apify dataset",
       );
