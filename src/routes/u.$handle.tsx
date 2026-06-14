@@ -45,6 +45,7 @@ import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { getMembershipTier } from "@/lib/membership-perks";
 
