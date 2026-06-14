@@ -303,14 +303,15 @@ export function Cart({ source, mode }: CartProps) {
             <Row label="Subtotal" value={fmt(data?.subtotal_cents ?? 0, currency)} />
             <Row
               label="Shipping"
-              value={data?.shipping_cents ? fmt(data.shipping_cents, currency) : "Free"}
+              value={
+                eliteGetsFreeShipping(tier)
+                  ? "Free · Elite"
+                  : data?.shipping_cents
+                    ? fmt(data.shipping_cents, currency)
+                    : "Free"
+              }
             />
-            <div className="flex items-center justify-between opacity-60">
-              <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-gold/80">
-                <Crown className="h-3 w-3" /> Member price
-              </span>
-              <span className="text-[11px] text-mist">Coming soon</span>
-            </div>
+            <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
 
