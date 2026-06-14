@@ -35,6 +35,7 @@ import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
 import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { useMembership } from "@/hooks/use-membership";
+import { MembershipBanner } from "@/components/membership/MembershipBanner";
 
 function MembershipHydrator() {
   useMembership();
@@ -472,6 +473,7 @@ function RootComponent() {
         <RegionProvider>
         <PlayerIdentityProvider>
         <MembershipHydrator />
+        <MembershipBanner />
         <ReportingErrorBoundary
           source="root-react-boundary"
           fallback={({ error, reset }) => {

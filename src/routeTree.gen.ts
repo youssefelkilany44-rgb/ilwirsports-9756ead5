@@ -90,6 +90,7 @@ import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessio
 import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
+import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
@@ -147,6 +148,7 @@ import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.o
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
+import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
@@ -685,6 +687,11 @@ const RefHandleRoute = RefHandleRouteImport.update({
   path: '/ref/$handle',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MembershipBillingRoute = MembershipBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => MembershipRoute,
+} as any)
 const JoinSlugRoute = JoinSlugRouteImport.update({
   id: '/join/$slug',
   path: '/join/$slug',
@@ -979,6 +986,11 @@ const AdminMvpRoute = AdminMvpRouteImport.update({
 const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
   id: '/monitoring',
   path: '/monitoring',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
+  id: '/memberships',
+  path: '/memberships',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -1715,7 +1727,7 @@ export interface FileRoutesByFullPath {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
-  '/membership': typeof MembershipRoute
+  '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -1778,6 +1790,7 @@ export interface FileRoutesByFullPath {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -1835,6 +1848,7 @@ export interface FileRoutesByFullPath {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/membership/billing': typeof MembershipBillingRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -1983,7 +1997,7 @@ export interface FileRoutesByTo {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
-  '/membership': typeof MembershipRoute
+  '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -2046,6 +2060,7 @@ export interface FileRoutesByTo {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -2103,6 +2118,7 @@ export interface FileRoutesByTo {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/membership/billing': typeof MembershipBillingRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2254,7 +2270,7 @@ export interface FileRoutesById {
   '/leaderboards': typeof LeaderboardsRoute
   '/login': typeof LoginRoute
   '/markets': typeof MarketsRoute
-  '/membership': typeof MembershipRoute
+  '/membership': typeof MembershipRouteWithChildren
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -2317,6 +2333,7 @@ export interface FileRoutesById {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
@@ -2374,6 +2391,7 @@ export interface FileRoutesById {
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/membership/billing': typeof MembershipBillingRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2590,6 +2608,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/memberships'
     | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
@@ -2647,6 +2666,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/membership/billing'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -2858,6 +2878,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/memberships'
     | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
@@ -2915,6 +2936,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/membership/billing'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3128,6 +3150,7 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/login'
+    | '/admin/memberships'
     | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
@@ -3185,6 +3208,7 @@ export interface FileRouteTypes {
     | '/gallery_/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/membership/billing'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3338,7 +3362,7 @@ export interface RootRouteChildren {
   LeaderboardsRoute: typeof LeaderboardsRoute
   LoginRoute: typeof LoginRoute
   MarketsRoute: typeof MarketsRoute
-  MembershipRoute: typeof MembershipRoute
+  MembershipRoute: typeof MembershipRouteWithChildren
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -4015,6 +4039,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RefHandleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/membership/billing': {
+      id: '/membership/billing'
+      path: '/billing'
+      fullPath: '/membership/billing'
+      preLoaderRoute: typeof MembershipBillingRouteImport
+      parentRoute: typeof MembershipRoute
+    }
     '/join/$slug': {
       id: '/join/$slug'
       path: '/join/$slug'
@@ -4412,6 +4443,13 @@ declare module '@tanstack/react-router' {
       path: '/monitoring'
       fullPath: '/admin/monitoring'
       preLoaderRoute: typeof AdminMonitoringRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/memberships': {
+      id: '/admin/memberships'
+      path: '/memberships'
+      fullPath: '/admin/memberships'
+      preLoaderRoute: typeof AdminMembershipsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/login': {
@@ -5521,6 +5559,7 @@ interface AdminRouteChildren {
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLoginRoute: typeof AdminLoginRoute
+  AdminMembershipsRoute: typeof AdminMembershipsRoute
   AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminMvpRoute: typeof AdminMvpRoute
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
@@ -5587,6 +5626,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLoginRoute: AdminLoginRoute,
+  AdminMembershipsRoute: AdminMembershipsRoute,
   AdminMonitoringRoute: AdminMonitoringRoute,
   AdminMvpRoute: AdminMvpRoute,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
@@ -5665,6 +5705,18 @@ const CheckoutRouteChildren: CheckoutRouteChildren = {
 
 const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
   CheckoutRouteChildren,
+)
+
+interface MembershipRouteChildren {
+  MembershipBillingRoute: typeof MembershipBillingRoute
+}
+
+const MembershipRouteChildren: MembershipRouteChildren = {
+  MembershipBillingRoute: MembershipBillingRoute,
+}
+
+const MembershipRouteWithChildren = MembershipRoute._addFileChildren(
+  MembershipRouteChildren,
 )
 
 interface RewardsRouteChildren {
@@ -5850,7 +5902,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaderboardsRoute: LeaderboardsRoute,
   LoginRoute: LoginRoute,
   MarketsRoute: MarketsRoute,
-  MembershipRoute: MembershipRoute,
+  MembershipRoute: MembershipRouteWithChildren,
   MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,

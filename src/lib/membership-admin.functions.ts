@@ -1,0 +1,181 @@
+/**
+ * MEM-4 — Admin console server fns for memberships.
+ * All operations re-validate admin role server-side via has_role().
+ * All writes are routed through SECURITY DEFINER RPCs (audited).
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const TIER = z.enum(["plus", "pro", "elite"]);
+const ALL_TIER = z.enum(["free", "plus", "pro", "elite"]);
+const STATUS = z.enum(["active", "past_due", "cancelled", "expired"]);
+
+async function assertAdmin(context: any) {
+  const { supabase, userId } = context;
+  const { data } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (!data) throw new Error("Forbidden");
+}
+
+export const adminListMemberships = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { tier?: string; status?: string; q?: string; limit?: number; offset?: number } | undefined) =>
+    z
+      .object({
+        tier: ALL_TIER.optional(),
+        status: STATUS.optional(),
+        q: z.string().max(120).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        offset: z.number().int().min(0).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase.rpc("admin_list_memberships", {
+      _tier: data.tier ?? null,
+      _status: data.status ?? null,
+      _q: data.q ?? null,
+      _limit: data.limit ?? 100,
+      _offset: data.offset ?? 0,
+    });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const adminListPendingIntents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("id,user_id,tier,cycle,provider,amount_cents,currency,status,provider_ref,created_at")
+      .eq("status", "pending")
+      .eq("provider", "manual")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    // hydrate username for display
+    const ids = Array.from(new Set((data ?? []).map((r) => r.user_id)));
+    let profileMap: Record<string, { username: string | null; display_name: string | null; avatar_url: string | null }> = {};
+    if (ids.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id,username,display_name,avatar_url")
+        .in("id", ids);
+      for (const p of profs ?? []) profileMap[p.id] = p as any;
+    }
+    return (data ?? []).map((r) => ({ ...r, profile: profileMap[r.user_id] ?? null }));
+  });
+
+export const adminMembershipKpis = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { data, error } = await supabase.rpc("admin_membership_kpis");
+    if (error) throw new Error(error.message);
+    return data as Record<string, number | string>;
+  });
+
+export const adminGrantMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; cycle?: "monthly" | "yearly"; note?: string }) =>
+    z
+      .object({
+        user_id: z.string().uuid(),
+        tier: TIER,
+        cycle: z.enum(["monthly", "yearly"]).optional(),
+        note: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("admin_grant_membership", {
+      _user_id: data.user_id,
+      _tier: data.tier,
+      _cycle: data.cycle ?? "monthly",
+      _note: data.note ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const adminRevokeMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; hard?: boolean; note?: string }) =>
+    z
+      .object({
+        user_id: z.string().uuid(),
+        tier: TIER,
+        hard: z.boolean().optional(),
+        note: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("admin_revoke_membership", {
+      _user_id: data.user_id,
+      _tier: data.tier,
+      _hard: data.hard ?? false,
+      _note: data.note ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ───────── Self-serve (used by /membership/billing) ─────────
+
+export const getMyBillingHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase } = context as any;
+    const { data, error } = await supabase.rpc("my_billing_history", { _limit: 50 });
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Array<{
+      id: string;
+      source: string;
+      tier: string;
+      cycle: string;
+      amount_cents: number;
+      currency: string;
+      status: string;
+      provider: string;
+      reference: string | null;
+      occurred_at: string;
+    }>;
+  });
+
+export const cancelMyAutoRenew = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { tier: "plus" | "pro" | "elite" }) => z.object({ tier: TIER }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("cancel_membership_autorenew", { _tier: data.tier });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const getMyMembershipDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { data, error } = await supabase
+      .from("memberships")
+      .select("id,tier,status,period_start,period_end,provider,cancel_at_period_end,updated_at")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  });
