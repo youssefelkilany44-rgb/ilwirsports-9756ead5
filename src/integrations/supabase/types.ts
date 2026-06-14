@@ -6615,6 +6615,7 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
       get_session_by_invite_token: {
