@@ -21,6 +21,45 @@ const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: s
   elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
 };
 
+/**
+ * Per-tier "metallic foil" text fill + 3D bevel.
+ * Returns inline style props you can spread onto a text element.
+ * Elite = gold foil, Pro = holo iridescent, Plus = gold, Free = bright pearl/emerald.
+ */
+function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean }) {
+  const hero = opts?.hero;
+  const gradient =
+    tier === "elite"
+      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
+      : tier === "pro"
+        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
+        : tier === "plus"
+          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
+          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
+  const glow =
+    tier === "elite"
+      ? "oklch(0.92 0.18 84 / 0.85)"
+      : tier === "pro"
+        ? "oklch(0.86 0.14 320 / 0.7)"
+        : tier === "plus"
+          ? "oklch(0.88 0.16 84 / 0.7)"
+          : "oklch(0.86 0.12 156 / 0.55)";
+  // 3D bevel: dark drop + top highlight
+  const bevel = hero
+    ? `0 2px 0 rgba(255,255,255,0.35), 0 -1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.65), 0 0 36px ${glow}`
+    : `0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(0,0,0,0.55), 0 0 14px ${glow}`;
+  return {
+    backgroundImage: gradient,
+    WebkitBackgroundClip: "text" as const,
+    backgroundClip: "text" as const,
+    WebkitTextFillColor: "transparent" as const,
+    color: "transparent",
+    textShadow: bevel,
+    // filter adds a true glow underneath the gradient text
+    filter: `drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 ${hero ? 18 : 8}px ${glow})`,
+  } as React.CSSProperties;
+}
+
 const PILLARS: Array<{ key: string; label: string; path: string }> = [
   // IMAN — crescent + star
   { key: "IMAN", label: "IMAN", path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" },
@@ -36,15 +75,31 @@ const PILLARS: Array<{ key: string; label: string; path: string }> = [
 
 function PillarIcon({ id, d, color, glow, size = 44 }: { id: string; d: string; color: string; glow: string; size?: number }) {
   const gid = `pg-${id}`;
+  const hid = `ph-${id}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: `drop-shadow(0 0 8px ${glow})` }}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      style={{ filter: `drop-shadow(0 3px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 10px ${glow})` }}
+    >
       <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="1" />
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.95)" />
+          <stop offset="35%" stopColor={color} stopOpacity="1" />
           <stop offset="100%" stopColor={color} stopOpacity="0.55" />
         </linearGradient>
+        <radialGradient id={hid} cx="35%" cy="20%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.85)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </radialGradient>
       </defs>
-      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+      {/* Dark underlay for depth */}
+      <path d={d} fill="rgba(0,0,0,0.55)" transform="translate(0.8 1.6)" />
+      {/* Metallic body */}
+      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.4} strokeLinejoin="round" />
+      {/* Top highlight (bevel) */}
+      <path d={d} fill={`url(#${hid})`} />
     </svg>
   );
 }
@@ -185,9 +240,10 @@ function StatPill({ label, value, accent, compact }: { label: string; value: str
     >
       <div
         style={{
-          font: `800 ${compact ? 24 : 32}px system-ui, -apple-system, sans-serif`,
-          color: accent ?? "oklch(0.94 0.04 84)",
-          letterSpacing: "-0.01em",
+          font: `900 ${compact ? 26 : 36}px system-ui, -apple-system, sans-serif`,
+          color: accent ?? "oklch(0.96 0.04 84)",
+          letterSpacing: "-0.02em",
+          textShadow: `0 1px 0 rgba(255,255,255,0.25), 0 2px 6px rgba(0,0,0,0.6), 0 0 12px ${accent ?? "oklch(0.88 0.16 84)"}`,
         }}
       >
         {value}
@@ -195,10 +251,11 @@ function StatPill({ label, value, accent, compact }: { label: string; value: str
       <div
         style={{
           marginTop: 4,
-          font: `700 ${compact ? 9 : 11}px ui-monospace, monospace`,
-          color: "oklch(0.78 0.06 84 / 0.85)",
-          letterSpacing: "0.22em",
+          font: `800 ${compact ? 10 : 12}px ui-monospace, monospace`,
+          color: "oklch(0.92 0.06 84 / 0.95)",
+          letterSpacing: "0.24em",
           textTransform: "uppercase",
+          textShadow: "0 1px 2px rgba(0,0,0,0.7)",
         }}
       >
         {label}
@@ -482,9 +539,9 @@ export function PlayerCardArtwork(props: Props) {
               </div>
               <div
                 style={{
-                  font: "900 22px ui-monospace, monospace",
+                  font: "900 24px ui-monospace, monospace",
                   letterSpacing: "0.36em",
-                  color: "oklch(0.88 0.16 84)",
+                  ...tierTextFx(tier),
                 }}
               >
                 ILWIR
@@ -560,13 +617,13 @@ export function PlayerCardArtwork(props: Props) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  font: `900 ${isStory ? 64 : 44}px system-ui`,
-                  letterSpacing: "-0.02em",
+                  font: `900 ${isStory ? 68 : 46}px system-ui`,
+                  letterSpacing: "-0.025em",
                   lineHeight: 1.02,
-                  color: "oklch(0.96 0.02 84)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
+                  ...tierTextFx(tier, { hero: true }),
                 }}
               >
                 {props.name}
@@ -574,9 +631,10 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: isStory ? 8 : 6,
-                  font: `600 ${isStory ? 22 : 18}px ui-monospace, monospace`,
-                  color: "oklch(0.86 0.10 84 / 0.85)",
-                  letterSpacing: "0.04em",
+                  font: `800 ${isStory ? 22 : 18}px ui-monospace, monospace`,
+                  color: "oklch(0.92 0.10 84 / 0.95)",
+                  letterSpacing: "0.06em",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                 }}
               >
                 @{props.handle}
@@ -589,12 +647,13 @@ export function PlayerCardArtwork(props: Props) {
                   marginTop: isStory ? 18 : 10,
                   padding: isStory ? "10px 16px" : "6px 12px",
                   borderRadius: 999,
-                  border: "1.5px solid oklch(0.88 0.16 84 / 0.6)",
-                  background: "oklch(0.88 0.16 84 / 0.08)",
-                  font: `800 ${isStory ? 16 : 13}px ui-monospace, monospace`,
-                  letterSpacing: "0.18em",
+                  border: `1.5px solid ${accent.color}`,
+                  background: `linear-gradient(180deg, ${accent.soft}, transparent)`,
+                  boxShadow: `0 4px 14px rgba(0,0,0,0.5), 0 0 18px ${accent.glow}`,
+                  font: `900 ${isStory ? 17 : 14}px ui-monospace, monospace`,
+                  letterSpacing: "0.2em",
                   textTransform: "uppercase",
-                  color: "oklch(0.92 0.16 84)",
+                  ...tierTextFx(tier),
                 }}
               >
                 Lv {props.level} · {props.tierName}
@@ -696,11 +755,10 @@ export function PlayerCardArtwork(props: Props) {
               >
                 <div
                   style={{
-                    font: `900 ${isStory ? 132 : 76}px system-ui`,
+                    font: `900 ${isStory ? 140 : 82}px system-ui`,
                     lineHeight: 0.95,
-                    letterSpacing: "-0.04em",
-                    color: "oklch(0.98 0.06 84)",
-                    textShadow: `0 0 24px ${accent.glow}`,
+                    letterSpacing: "-0.045em",
+                    ...tierTextFx(tier, { hero: true }),
                   }}
                 >
                   {props.ovr}
@@ -708,9 +766,9 @@ export function PlayerCardArtwork(props: Props) {
                 <div
                   style={{
                     marginTop: 8,
-                    font: "900 13px ui-monospace, monospace",
+                    font: "900 14px ui-monospace, monospace",
                     letterSpacing: "0.36em",
-                    color: accent.color,
+                    ...tierTextFx(tier),
                   }}
                 >
                   OVR
@@ -718,10 +776,11 @@ export function PlayerCardArtwork(props: Props) {
                 <div
                   style={{
                     marginTop: 4,
-                    font: "700 10px ui-monospace, monospace",
+                    font: "800 11px ui-monospace, monospace",
                     letterSpacing: "0.28em",
-                    color: "oklch(0.86 0.10 84 / 0.7)",
+                    color: "oklch(0.92 0.10 84 / 0.9)",
                     textTransform: "uppercase",
+                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                   }}
                 >
                   {visuals.label}
@@ -769,11 +828,10 @@ export function PlayerCardArtwork(props: Props) {
                 />
                 <div
                   style={{
-                    font: `800 ${isStory ? 12 : 10}px ui-monospace, monospace`,
+                    font: `900 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.22em",
-                    color: accent.color,
                     textAlign: "center",
-                    textShadow: `0 0 8px ${accent.glow}`,
+                    ...tierTextFx(tier),
                   }}
                 >
                   {p.label}
@@ -821,9 +879,9 @@ export function PlayerCardArtwork(props: Props) {
             <div>
               <div
                 style={{
-                  font: `900 ${isStory ? 36 : 22}px system-ui`,
-                  letterSpacing: "-0.01em",
-                  color: "oklch(0.96 0.04 84)",
+                  font: `900 ${isStory ? 38 : 24}px system-ui`,
+                  letterSpacing: "-0.015em",
+                  ...tierTextFx(tier, { hero: isStory }),
                 }}
               >
                 No Ego. Just ILWIR.
@@ -831,10 +889,11 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: 6,
-                  font: `700 ${isStory ? 14 : 11}px ui-monospace, monospace`,
+                  font: `800 ${isStory ? 14 : 11}px ui-monospace, monospace`,
                   letterSpacing: "0.24em",
-                  color: "oklch(0.86 0.10 84 / 0.7)",
+                  color: "oklch(0.92 0.10 84 / 0.9)",
                   textTransform: "uppercase",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                 }}
               >
                 ilwirsports.app/play
