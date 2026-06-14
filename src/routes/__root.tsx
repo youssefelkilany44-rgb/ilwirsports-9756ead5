@@ -471,6 +471,7 @@ function RootComponent() {
       <FeatureFlagsProvider>
         <RegionProvider>
         <PlayerIdentityProvider>
+        <MembershipHydrator />
         <ReportingErrorBoundary
           source="root-react-boundary"
           fallback={({ error, reset }) => {
