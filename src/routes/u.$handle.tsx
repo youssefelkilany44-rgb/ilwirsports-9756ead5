@@ -676,7 +676,7 @@ function StatusPill({ status }: { status: string }) {
 
 function AthleteReputationSection({ userId }: { userId: string }) {
   const fetchStats = useServerFn(getAthleteStats);
-  const [active, setActive] = useState<StatBlock | null>(null);
+  // Stat explainer is owned by ReputationRadarHero — no orphan sheet here.
   const { data, isLoading } = useQuery({
     queryKey: ["athlete-stats", userId],
     queryFn: () => fetchStats({}),
