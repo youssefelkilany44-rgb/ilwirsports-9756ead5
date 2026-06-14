@@ -459,7 +459,7 @@ function ProductDialog({
             Cancel
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               const frames = v.spin_frames_text
                 .split(/\r?\n/)
                 .map((s) => s.trim())
@@ -476,18 +476,37 @@ function ProductDialog({
                 seo_title: seo_title || null,
                 seo_description: seo_description || null,
               };
-              onSave({
+              const saved: any = await onSave({
                 ...rest,
                 collection_id: collection_id || null,
                 spin_frames: frames.length > 0 ? frames : null,
                 metadata,
               });
+              // Rehost imported images into store-assets + attach to product.
+              const productId = saved?.id ?? rest.id;
+              if (productId && importedImages.length > 0) {
+                let pos = (editing.product_images?.length ?? 0) + 1;
+                let ok = 0;
+                for (const url of importedImages) {
+                  try {
+                    const reh: any = await rehostFn({ data: { url } });
+                    await addImg({
+                      data: { product_id: productId, url: reh.publicUrl, position: pos++ },
+                    });
+                    ok++;
+                  } catch (e: any) {
+                    toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
+                  }
+                }
+                if (ok > 0) toast.success(`Rehosted ${ok} image${ok === 1 ? "" : "s"} to store`);
+              }
             }}
             disabled={saving || !v.title || !v.slug}
             className="rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save draft"}
           </button>
+
         </div>
 
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
