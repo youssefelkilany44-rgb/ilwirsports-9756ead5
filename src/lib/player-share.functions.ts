@@ -429,3 +429,26 @@ export const recordCardReferral = createServerFn({ method: "POST" })
     if (error) return { ok: false, reason: error.message };
     return res as { ok: boolean; recorded?: boolean; self?: boolean; reason?: string };
   });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 10. Lifetime card-referral count — surfaced as a "Referrals" stat on
+//     the profile / share sheet. Returns 0 on any failure (fail-silent).
+// ─────────────────────────────────────────────────────────────────────────
+export const getCardReferralCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ userId: z.string().uuid().optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const target = data.userId ?? userId;
+    try {
+      const { data: count, error } = await supabase.rpc("get_card_referral_count", {
+        _user_id: target,
+      });
+      if (error) return { count: 0 };
+      return { count: Number(count ?? 0) };
+    } catch {
+      return { count: 0 };
+    }
+  });
