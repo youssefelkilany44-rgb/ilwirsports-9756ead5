@@ -74,8 +74,12 @@ async function computeTotal(uid: string): Promise<number> {
     !INACTIVE.includes((lc ?? "active") as string);
   const sessionIds = Array.from(
     new Set<string>([
-      ...((hosted.data ?? []).map((r: any) => r.id) as string[]),
-      ...((joined.data ?? []).map((r: any) => r.session_id) as string[]),
+      ...((hosted.data ?? [])
+        .filter((r: any) => isActive(r.lifecycle))
+        .map((r: any) => r.id) as string[]),
+      ...((joined.data ?? [])
+        .filter((r: any) => isActive(r.sessions?.lifecycle))
+        .map((r: any) => r.session_id) as string[]),
     ]),
   );
   if (sessionIds.length) {
