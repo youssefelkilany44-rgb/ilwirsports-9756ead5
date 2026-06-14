@@ -796,3 +796,294 @@ function ProductDetails({ product }: { product: any }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------
+// ImportSourcesPanel — two side-by-side import sources on the
+// products page header: (A) Apify dataset → multi-item checklist
+// → batch-create drafts; (B) single URL importer that opens the
+// existing ProductDialog with prefilled content.
+// All imports land as drafts. Rehost happens after create so the
+// gallery survives the source site removing the image.
+// ---------------------------------------------------------------
+function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
+  const apifyFn = useServerFn(importProductsFromApify);
+  const importUrlFn = useServerFn(importProductFromUrl);
+  const upsertFn = useServerFn(upsertProduct);
+  const rehostFn = useServerFn(rehostImageToStore);
+  const polishFn = useServerFn(polishProductCopy);
+  const addImg = useServerFn(addProductImage);
+
+  const [apifyUrl, setApifyUrl] = useState("");
+  const [apifyLoading, setApifyLoading] = useState(false);
+  const [items, setItems] = useState<any[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [autoPolish, setAutoPolish] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+
+  const [singleUrl, setSingleUrl] = useState("");
+  const [singleLoading, setSingleLoading] = useState(false);
+
+  function slugify(s: string) {
+    return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || `p-${Date.now()}`;
+  }
+
+  async function fetchApify() {
+    if (!apifyUrl) return;
+    setApifyLoading(true);
+    setItems(null);
+    setPicked(new Set());
+    try {
+      const r: any = await apifyFn({ data: { url: apifyUrl, limit: 60 } });
+      setItems(r.items ?? []);
+      setPicked(new Set((r.items ?? []).map((_: any, i: number) => i)));
+      if (!r.items?.length) toast.warning(r.message || "No items in dataset");
+      else toast.success(`Fetched ${r.items.length} items`);
+    } catch (e: any) {
+      toast.error(e?.message || "Apify import failed");
+    } finally {
+      setApifyLoading(false);
+    }
+  }
+
+  async function createSelected() {
+    if (!items || picked.size === 0) return;
+    setCreating(true);
+    const chosen = Array.from(picked).map((i) => items[i]).filter(Boolean);
+    setProgress({ done: 0, total: chosen.length });
+    let ok = 0;
+    for (const it of chosen) {
+      try {
+        let copy: any = {
+          title: it.title,
+          description: it.description ?? "",
+          seo_title: null as string | null,
+          seo_description: null as string | null,
+          benefits: [] as string[],
+        };
+        if (autoPolish) {
+          try {
+            const p: any = await polishFn({
+              data: { title: it.title || "", description: it.description || "", brand: it.brand || "" },
+            });
+            copy = {
+              title: p.title || copy.title,
+              description: p.description || copy.description,
+              seo_title: p.seo_title || null,
+              seo_description: p.seo_description || null,
+              benefits: Array.isArray(p.benefits) ? p.benefits : [],
+            };
+          } catch { /* fail-soft: keep raw */ }
+        }
+        const saved: any = await upsertFn({
+          data: {
+            title: copy.title,
+            slug: slugify(copy.title),
+            description: copy.description,
+            price_cents: it.price_cents ?? 0,
+            currency: it.currency || "MYR",
+            is_active: false,
+            metadata: {
+              benefits: copy.benefits,
+              limited: false,
+              seo_title: copy.seo_title,
+              seo_description: copy.seo_description,
+              imported_from: it.source_url || apifyUrl,
+            },
+          },
+        });
+        const pid = saved?.id;
+        if (pid && Array.isArray(it.images)) {
+          let pos = 1;
+          for (const url of it.images.slice(0, 6)) {
+            try {
+              const reh: any = await rehostFn({ data: { url } });
+              await addImg({ data: { product_id: pid, url: reh.publicUrl, position: pos++ } });
+            } catch { /* fail-soft per image */ }
+          }
+        }
+        ok++;
+      } catch (e: any) {
+        toast.error(`Failed: ${it.title?.slice(0, 40)} — ${e?.message ?? "error"}`);
+      }
+      setProgress((prev) => prev ? { ...prev, done: prev.done + 1 } : prev);
+    }
+    setCreating(false);
+    setProgress(null);
+    setItems(null);
+    setPicked(new Set());
+    setApifyUrl("");
+    onCreated();
+    toast.success(`Created ${ok} draft${ok === 1 ? "" : "s"}`);
+  }
+
+  async function fetchSingle() {
+    if (!singleUrl) return;
+    setSingleLoading(true);
+    try {
+      const r: any = await importUrlFn({ data: { url: singleUrl } });
+      if (!r.title && !r.description && !(r.images?.length)) {
+        toast.warning(r.message || "Couldn't import — fill manually");
+        return;
+      }
+      // Auto-polish for ILWIR voice
+      let copy: any = { title: r.title, description: r.description, seo_title: null, seo_description: null, benefits: [] };
+      try {
+        const p: any = await polishFn({
+          data: { title: r.title || "", description: r.description || "", brand: r.brand || "" },
+        });
+        copy = {
+          title: p.title || copy.title,
+          description: p.description || copy.description,
+          seo_title: p.seo_title || null,
+          seo_description: p.seo_description || null,
+          benefits: Array.isArray(p.benefits) ? p.benefits : [],
+        };
+      } catch { /* fail-soft */ }
+      const saved: any = await upsertFn({
+        data: {
+          title: copy.title || "Untitled",
+          slug: slugify(copy.title || "untitled"),
+          description: copy.description || "",
+          price_cents: r.price_cents ?? 0,
+          currency: r.currency || "MYR",
+          is_active: false,
+          metadata: {
+            benefits: copy.benefits,
+            limited: false,
+            seo_title: copy.seo_title,
+            seo_description: copy.seo_description,
+            imported_from: r.source_url,
+          },
+        },
+      });
+      const pid = saved?.id;
+      if (pid && Array.isArray(r.images)) {
+        let pos = 1;
+        for (const url of r.images.slice(0, 6)) {
+          try {
+            const reh: any = await rehostFn({ data: { url } });
+            await addImg({ data: { product_id: pid, url: reh.publicUrl, position: pos++ } });
+          } catch { /* fail-soft */ }
+        }
+      }
+      onCreated();
+      setSingleUrl("");
+      toast.success("Imported as draft — review & deploy");
+    } catch (e: any) {
+      toast.error(e?.message || "Import failed");
+    } finally {
+      setSingleLoading(false);
+    }
+  }
+
+  return (
+    <div className="mt-6 grid gap-4 md:grid-cols-2">
+      {/* A — Apify dataset */}
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-200/80">
+          <Download className="h-3.5 w-3.5" /> Import from Apify dataset
+        </div>
+        <p className="mt-1 text-[11px] text-amber-200/60">
+          Paste a dataset JSON URL (Shopee · Lazada · AliExpress · Amazon · any actor).
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={apifyUrl}
+            onChange={(e) => setApifyUrl(e.target.value)}
+            placeholder="https://api.apify.com/v2/datasets/…/items?format=json"
+            className={`${inputCls} flex-1`}
+          />
+          <button
+            type="button"
+            onClick={fetchApify}
+            disabled={apifyLoading || !apifyUrl}
+            className="rounded-full bg-amber-500/20 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/40 hover:bg-amber-500/30 disabled:opacity-50"
+          >
+            {apifyLoading ? "Fetching…" : "Fetch"}
+          </button>
+        </div>
+
+        {items && (
+          <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-amber-500/20 bg-black/30 p-2">
+            {items.length === 0 && <p className="p-2 text-xs text-amber-200/60">No items.</p>}
+            {items.map((it: any, i: number) => (
+              <label key={i} className="flex cursor-pointer items-start gap-2 rounded-lg p-2 hover:bg-amber-500/5">
+                <input
+                  type="checkbox"
+                  checked={picked.has(i)}
+                  onChange={(e) => {
+                    setPicked((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(i); else next.delete(i);
+                      return next;
+                    });
+                  }}
+                  className="mt-1 accent-amber-400"
+                />
+                {it.images?.[0] && (
+                  <img src={it.images[0]} alt="" className="h-10 w-10 rounded object-cover" loading="lazy" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-amber-50">{it.title}</p>
+                  <p className="text-[10px] text-amber-200/50">
+                    {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} · {it.images?.length ?? 0} img
+                  </p>
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {items && items.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] text-amber-200/80">
+              <input type="checkbox" checked={autoPolish} onChange={(e) => setAutoPolish(e.target.checked)} className="accent-amber-400" />
+              <Sparkles className="h-3 w-3" /> Auto-polish with ILWIR voice
+            </label>
+            <button
+              type="button"
+              onClick={createSelected}
+              disabled={creating || picked.size === 0}
+              className="ml-auto rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {creating
+                ? `Creating ${progress?.done ?? 0}/${progress?.total ?? 0}…`
+                : `Import ${picked.size} as drafts`}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* B — Single URL */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-emerald-200/80">
+          <Download className="h-3.5 w-3.5" /> Import from any website URL
+        </div>
+        <p className="mt-1 text-[11px] text-emerald-200/60">
+          Best-effort scrape (JSON-LD · OpenGraph · meta). Auto-polished into ILWIR voice.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={singleUrl}
+            onChange={(e) => setSingleUrl(e.target.value)}
+            placeholder="https://brand.com/products/…"
+            className={`${inputCls} flex-1`}
+          />
+          <button
+            type="button"
+            onClick={fetchSingle}
+            disabled={singleLoading || !singleUrl}
+            className="rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {singleLoading ? "Importing…" : "Import as draft"}
+          </button>
+        </div>
+        <p className="mt-2 text-[10px] text-emerald-200/50">
+          Sites with strong bot-blocking (Amazon · Shopee · TikTok Shop) may need manual fill.
+        </p>
+      </div>
+    </div>
+  );
+}
