@@ -6732,6 +6732,10 @@ export type Database = {
           rls_enabled: boolean
         }[]
       }
+      auto_grant_referral_memberships: {
+        Args: { _days?: number; _top_n?: number }
+        Returns: Json
+      }
       award_session_mvp: {
         Args: {
           _ai_suggested?: boolean
