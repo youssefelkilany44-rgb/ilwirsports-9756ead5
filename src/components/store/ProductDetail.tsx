@@ -37,13 +37,41 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
 }
 
-const BENEFITS = [
+const DEFAULT_BENEFITS = [
   { icon: Feather, label: "Lightweight" },
   { icon: Wind, label: "Breathable" },
   { icon: Droplets, label: "Quick Dry" },
   { icon: Trophy, label: "Elite Comfort" },
   { icon: Snowflake, label: "Anti Sweat" },
 ] as const;
+
+const BENEFIT_ICONS: Record<string, typeof Feather> = {
+  lightweight: Feather,
+  light: Feather,
+  breathable: Wind,
+  breath: Wind,
+  air: Wind,
+  "quick dry": Droplets,
+  dry: Droplets,
+  moisture: Droplets,
+  comfort: Trophy,
+  elite: Trophy,
+  premium: Trophy,
+  cool: Snowflake,
+  "anti sweat": Snowflake,
+  cooling: Snowflake,
+  protect: Shield,
+  guarantee: Shield,
+};
+
+function iconFor(label: string) {
+  const k = label.toLowerCase().trim();
+  if (BENEFIT_ICONS[k]) return BENEFIT_ICONS[k];
+  for (const key of Object.keys(BENEFIT_ICONS)) {
+    if (k.includes(key)) return BENEFIT_ICONS[key];
+  }
+  return Sparkle;
+}
 
 const FAQS = [
   {
