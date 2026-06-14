@@ -382,12 +382,44 @@ export function PlayerCardArtwork(props: Props) {
             </div>
           </div>
 
+          {/* Sport tags */}
+          {props.sports && props.sports.length > 0 ? (
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 10,
+                marginTop: isStory ? 28 : 18,
+                position: "relative",
+                zIndex: 1,
+              }}
+            >
+              {props.sports.slice(0, 5).map((s) => (
+                <span
+                  key={s}
+                  style={{
+                    padding: "8px 14px",
+                    borderRadius: 999,
+                    border: "1px solid oklch(0.78 0.17 156 / 0.45)",
+                    background: "oklch(0.78 0.17 156 / 0.10)",
+                    font: "700 13px ui-monospace, monospace",
+                    letterSpacing: "0.16em",
+                    textTransform: "uppercase",
+                    color: "oklch(0.86 0.14 156)",
+                  }}
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
           {/* Stat pills */}
           <div
             style={{
               display: "flex",
               gap: 14,
-              marginTop: isStory ? 56 : 36,
+              marginTop: isStory ? 40 : 24,
               position: "relative",
               zIndex: 1,
             }}
@@ -410,17 +442,56 @@ export function PlayerCardArtwork(props: Props) {
             />
           </div>
 
-          {/* Radar */}
+          {/* OVR + Radar */}
           <div
             style={{
               display: "flex",
+              alignItems: "center",
               justifyContent: "center",
-              marginTop: isStory ? 56 : 28,
+              gap: 28,
+              marginTop: isStory ? 48 : 22,
               position: "relative",
               zIndex: 1,
             }}
           >
-            <MiniRadar stats={props.stats} size={isStory ? 460 : 340} />
+            {typeof props.ovr === "number" ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: isStory ? 180 : 140,
+                  height: isStory ? 180 : 140,
+                  borderRadius: 999,
+                  border: "2px solid oklch(0.88 0.16 84 / 0.7)",
+                  background:
+                    "radial-gradient(60% 60% at 50% 40%, oklch(0.88 0.16 84 / 0.22), transparent 70%)",
+                  flexShrink: 0,
+                }}
+              >
+                <div
+                  style={{
+                    font: "900 11px ui-monospace, monospace",
+                    letterSpacing: "0.32em",
+                    color: "oklch(0.86 0.10 84 / 0.85)",
+                  }}
+                >
+                  OVR
+                </div>
+                <div
+                  style={{
+                    font: `900 ${isStory ? 84 : 64}px system-ui`,
+                    lineHeight: 1,
+                    letterSpacing: "-0.02em",
+                    color: "oklch(0.96 0.14 84)",
+                  }}
+                >
+                  {props.ovr}
+                </div>
+              </div>
+            ) : null}
+            <MiniRadar stats={props.stats} size={isStory ? 420 : 300} />
           </div>
 
           {/* Pinned badges */}
