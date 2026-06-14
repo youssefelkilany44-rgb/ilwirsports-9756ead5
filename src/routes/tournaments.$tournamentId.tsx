@@ -18,6 +18,7 @@ import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { useUserId } from "@/hooks/use-user-id";
+import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
