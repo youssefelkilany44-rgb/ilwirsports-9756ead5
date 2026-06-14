@@ -65,11 +65,8 @@ export const Route = createFileRoute("/api/public/hooks/gsc-snapshot")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = request.headers.get("apikey");
-        const expected = process.env.SUPABASE_PUBLISHABLE_KEY;
-        if (!apiKey || !expected || apiKey !== expected) {
-          return new Response("unauthorized", { status: 401 });
-        }
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
         const end = new Date(Date.now() - 86400000).toISOString().slice(0, 10); // yesterday (GSC lag)
         const start = end;
         const data = await queryGsc(start, end);
