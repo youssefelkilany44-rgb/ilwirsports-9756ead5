@@ -24,6 +24,16 @@ async function loadCronSecret(): Promise<string | null> {
 }
 
 /**
+ * Public helper for server-to-server pings between cron hooks. Returns the
+ * shared cron secret so a hook can call another /api/public/hooks/* route
+ * with `Authorization: Bearer <secret>` instead of leaking the publishable
+ * anon key as a pseudo-auth header.
+ */
+export async function getCronSecret(): Promise<string | null> {
+  return loadCronSecret();
+}
+
+/**
  * Verify the incoming request carries the cron bearer.
  * Returns a 401 Response when the check fails — callers should `return` it.
  * Returns `null` on success so the handler can proceed.
