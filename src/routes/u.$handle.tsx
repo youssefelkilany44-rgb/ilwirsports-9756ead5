@@ -759,7 +759,7 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         </section>
       )}
 
-      <StatInfoSheet stat={active} onClose={() => setActive(null)} />
+      {/* Stat explainer rendered inside ReputationRadarHero */}
     </>
   );
 }
