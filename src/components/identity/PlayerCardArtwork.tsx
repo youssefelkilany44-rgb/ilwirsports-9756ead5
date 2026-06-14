@@ -167,7 +167,7 @@ function MiniRadar({ stats, size }: { stats: StatBlock[] | null; size: number })
   );
 }
 
-function StatPill({ label, value, accent }: { label: string; value: string; accent?: string }) {
+function StatPill({ label, value, accent, compact }: { label: string; value: string; accent?: string; compact?: boolean }) {
   return (
     <div
       style={{
@@ -175,16 +175,17 @@ function StatPill({ label, value, accent }: { label: string; value: string; acce
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: "18px 22px",
+        padding: compact ? "10px 14px" : "18px 22px",
         background: "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))",
         border: "1px solid oklch(0.78 0.12 82 / 0.24)",
-        borderRadius: 22,
-        minWidth: 130,
+        borderRadius: compact ? 16 : 22,
+        minWidth: compact ? 84 : 130,
+        flex: compact ? 1 : undefined,
       }}
     >
       <div
         style={{
-          font: "800 32px system-ui, -apple-system, sans-serif",
+          font: `800 ${compact ? 24 : 32}px system-ui, -apple-system, sans-serif`,
           color: accent ?? "oklch(0.94 0.04 84)",
           letterSpacing: "-0.01em",
         }}
@@ -194,7 +195,7 @@ function StatPill({ label, value, accent }: { label: string; value: string; acce
       <div
         style={{
           marginTop: 4,
-          font: "700 11px ui-monospace, monospace",
+          font: `700 ${compact ? 9 : 11}px ui-monospace, monospace`,
           color: "oklch(0.78 0.06 84 / 0.85)",
           letterSpacing: "0.22em",
           textTransform: "uppercase",
@@ -234,13 +235,169 @@ function Badge({ label, tier }: { label: string; tier: "bronze" | "silver" | "go
   );
 }
 
+/** Tier-specific code-drawn ornaments + foil overlays. No image assets. */
+function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color: string; glow: string; soft: string } }) {
+  if (tier === "free") return null;
+
+  // Corner flourish SVG — laurel/star ornament for elite, simple notches for pro
+  const Corner = ({ pos, kind }: { pos: "tl" | "tr" | "bl" | "br"; kind: "notch" | "elite" }) => {
+    const rot = pos === "tl" ? 0 : pos === "tr" ? 90 : pos === "br" ? 180 : 270;
+    const place: React.CSSProperties = {
+      position: "absolute",
+      width: 84,
+      height: 84,
+      transform: `rotate(${rot}deg)`,
+      ...(pos.includes("t") ? { top: 12 } : { bottom: 12 }),
+      ...(pos.includes("l") ? { left: 12 } : { right: 12 }),
+      pointerEvents: "none",
+    };
+    return (
+      <svg style={place} viewBox="0 0 84 84" fill="none">
+        {kind === "notch" ? (
+          <path d="M4 28 L4 4 L28 4" stroke={accent.color} strokeWidth={2.5} fill="none" />
+        ) : (
+          <g stroke={accent.color} strokeWidth={2} fill="none">
+            <path d="M6 32 L6 6 L32 6" />
+            <path d="M14 6 Q22 14 14 22 M6 14 Q14 22 22 14" strokeWidth={1.5} />
+            <circle cx="6" cy="6" r="3" fill={accent.color} />
+            <path d="M18 4 L20 8 L24 8 L21 10 L22 14 L18 12 L14 14 L15 10 L12 8 L16 8 Z" fill={accent.color} stroke="none" />
+          </g>
+        )}
+      </svg>
+    );
+  };
+
+  return (
+    <>
+      {/* Foil sheen overlay */}
+      {(tier === "pro" || tier === "elite" || tier === "plus") && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: 34,
+            background:
+              tier === "elite"
+                ? "linear-gradient(135deg, oklch(0.92 0.16 84 / 0.18) 0%, transparent 30%, oklch(0.78 0.17 156 / 0.10) 55%, transparent 75%, oklch(0.92 0.16 84 / 0.16) 100%)"
+                : tier === "pro"
+                  ? "linear-gradient(120deg, oklch(0.82 0.14 320 / 0.14) 0%, transparent 25%, oklch(0.86 0.10 200 / 0.14) 50%, transparent 75%, oklch(0.88 0.16 84 / 0.14) 100%)"
+                  : "linear-gradient(160deg, oklch(0.88 0.16 84 / 0.12) 0%, transparent 60%)",
+            pointerEvents: "none",
+            mixBlendMode: "screen",
+          }}
+        />
+      )}
+
+      {/* Double inner border for pro/elite */}
+      {(tier === "pro" || tier === "elite") && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 10,
+            borderRadius: 28,
+            border: `1px solid ${accent.color}`,
+            opacity: tier === "elite" ? 0.7 : 0.45,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      {/* Corner ornaments */}
+      {tier === "pro" && (
+        <>
+          <Corner pos="tl" kind="notch" />
+          <Corner pos="tr" kind="notch" />
+          <Corner pos="bl" kind="notch" />
+          <Corner pos="br" kind="notch" />
+        </>
+      )}
+      {tier === "elite" && (
+        <>
+          <Corner pos="tl" kind="elite" />
+          <Corner pos="tr" kind="elite" />
+          <Corner pos="bl" kind="elite" />
+          <Corner pos="br" kind="elite" />
+        </>
+      )}
+
+      {/* Plus seal */}
+      {tier === "plus" && (
+        <div
+          style={{
+            position: "absolute",
+            top: 18,
+            right: 18,
+            width: 56,
+            height: 56,
+            borderRadius: 999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: `radial-gradient(circle, ${accent.soft}, ${accent.glow})`,
+            border: `2px solid ${accent.color}`,
+            boxShadow: `0 0 24px ${accent.glow}`,
+            font: "900 32px system-ui",
+            color: "oklch(0.18 0.02 160)",
+            pointerEvents: "none",
+          }}
+        >
+          +
+        </div>
+      )}
+
+      {/* Pro / Elite crest */}
+      {(tier === "pro" || tier === "elite") && (
+        <div
+          style={{
+            position: "absolute",
+            top: 24,
+            right: 24,
+            padding: "6px 14px",
+            borderRadius: 999,
+            border: `1.5px solid ${accent.color}`,
+            background: `linear-gradient(135deg, ${accent.soft}, transparent)`,
+            boxShadow: `0 0 20px ${accent.glow}`,
+            font: "900 13px ui-monospace, monospace",
+            letterSpacing: "0.32em",
+            color: accent.color,
+            pointerEvents: "none",
+            textShadow: `0 0 12px ${accent.glow}`,
+          }}
+        >
+          {tier === "elite" ? "♛ ELITE" : "PRO"}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PlayerCardArtwork(props: Props) {
   const { aspect } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
   const accent = TIER_ACCENT[props.membershipTier];
+  const tier = props.membershipTier;
   const isStory = aspect === "story";
-  const radarSize = isStory ? 520 : 380;
+  const radarSize = isStory ? 480 : 300;
+  const innerPad = isStory ? 52 : 36;
+
+  // Outer aura per tier — most luminous on elite
+  const outerAura =
+    tier === "elite"
+      ? `inset 0 0 0 1px ${accent.color}, 0 0 80px ${accent.glow}, 0 0 160px oklch(0.92 0.18 84 / 0.35)`
+      : tier === "pro"
+        ? `inset 0 0 0 1px ${accent.color}, 0 0 60px ${accent.glow}`
+        : tier === "plus"
+          ? `0 0 40px ${accent.glow}`
+          : "none";
+
+  // Tier-specific background base layer (royal-gold radial for elite)
+  const innerBase =
+    tier === "elite"
+      ? "radial-gradient(120% 80% at 50% 0%, oklch(0.28 0.08 84 / 0.55), oklch(0.10 0.01 240) 65%)"
+      : tier === "pro"
+        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.05 320 / 0.55), oklch(0.08 0 0) 70%)"
+        : "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)";
 
   return (
     <div
@@ -261,8 +418,9 @@ export function PlayerCardArtwork(props: Props) {
           position: "absolute",
           inset: 22,
           borderRadius: 36,
-          padding: 2,
+          padding: tier === "elite" ? 3 : tier === "pro" ? 2.5 : 2,
           background: visuals.frame,
+          boxShadow: outerAura,
         }}
       >
         <div
@@ -270,9 +428,8 @@ export function PlayerCardArtwork(props: Props) {
             width: "100%",
             height: "100%",
             borderRadius: 34,
-            background:
-              "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)",
-            padding: isStory ? 56 : 48,
+            background: innerBase,
+            padding: innerPad,
             display: "flex",
             flexDirection: "column",
             position: "relative",
@@ -290,6 +447,8 @@ export function PlayerCardArtwork(props: Props) {
               }}
             />
           ) : null}
+
+          <TierOrnaments tier={tier} accent={accent} />
 
           {/* Top brand row — emblem + tier label */}
           <div
@@ -349,16 +508,16 @@ export function PlayerCardArtwork(props: Props) {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 28,
-              marginTop: isStory ? 64 : 40,
+              gap: isStory ? 28 : 20,
+              marginTop: isStory ? 56 : 22,
               position: "relative",
               zIndex: 1,
             }}
           >
             <div
               style={{
-                width: isStory ? 200 : 168,
-                height: isStory ? 200 : 168,
+                width: isStory ? 200 : 132,
+                height: isStory ? 200 : 132,
                 borderRadius: 999,
                 padding: 3,
                 background: visuals.frame,
@@ -388,7 +547,7 @@ export function PlayerCardArtwork(props: Props) {
                 ) : (
                   <div
                     style={{
-                      font: "800 64px system-ui",
+                      font: `800 ${isStory ? 64 : 48}px system-ui`,
                       color: "oklch(0.88 0.16 84)",
                     }}
                   >
@@ -401,7 +560,7 @@ export function PlayerCardArtwork(props: Props) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  font: `900 ${isStory ? 64 : 56}px system-ui`,
+                  font: `900 ${isStory ? 64 : 44}px system-ui`,
                   letterSpacing: "-0.02em",
                   lineHeight: 1.02,
                   color: "oklch(0.96 0.02 84)",
@@ -414,8 +573,8 @@ export function PlayerCardArtwork(props: Props) {
               </div>
               <div
                 style={{
-                  marginTop: 8,
-                  font: "600 22px ui-monospace, monospace",
+                  marginTop: isStory ? 8 : 6,
+                  font: `600 ${isStory ? 22 : 18}px ui-monospace, monospace`,
                   color: "oklch(0.86 0.10 84 / 0.85)",
                   letterSpacing: "0.04em",
                 }}
@@ -427,12 +586,12 @@ export function PlayerCardArtwork(props: Props) {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 10,
-                  marginTop: 18,
-                  padding: "10px 16px",
+                  marginTop: isStory ? 18 : 10,
+                  padding: isStory ? "10px 16px" : "6px 12px",
                   borderRadius: 999,
                   border: "1.5px solid oklch(0.88 0.16 84 / 0.6)",
                   background: "oklch(0.88 0.16 84 / 0.08)",
-                  font: "800 16px ui-monospace, monospace",
+                  font: `800 ${isStory ? 16 : 13}px ui-monospace, monospace`,
                   letterSpacing: "0.18em",
                   textTransform: "uppercase",
                   color: "oklch(0.92 0.16 84)",
@@ -443,14 +602,15 @@ export function PlayerCardArtwork(props: Props) {
             </div>
           </div>
 
+
           {/* Sport tags */}
           {props.sports && props.sports.length > 0 ? (
             <div
               style={{
                 display: "flex",
                 flexWrap: "wrap",
-                gap: 10,
-                marginTop: isStory ? 28 : 18,
+                gap: isStory ? 10 : 6,
+                marginTop: isStory ? 28 : 10,
                 position: "relative",
                 zIndex: 1,
               }}
@@ -459,11 +619,11 @@ export function PlayerCardArtwork(props: Props) {
                 <span
                   key={s}
                   style={{
-                    padding: "8px 14px",
+                    padding: isStory ? "8px 14px" : "5px 10px",
                     borderRadius: 999,
                     border: "1px solid oklch(0.78 0.17 156 / 0.45)",
                     background: "oklch(0.78 0.17 156 / 0.10)",
-                    font: "700 13px ui-monospace, monospace",
+                    font: `700 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.16em",
                     textTransform: "uppercase",
                     color: "oklch(0.86 0.14 156)",
@@ -479,24 +639,27 @@ export function PlayerCardArtwork(props: Props) {
           <div
             style={{
               display: "flex",
-              gap: 14,
-              marginTop: isStory ? 40 : 24,
+              gap: isStory ? 14 : 8,
+              marginTop: isStory ? 40 : 14,
               position: "relative",
               zIndex: 1,
             }}
           >
-            <StatPill label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
+            <StatPill compact={!isStory} label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
             <StatPill
+              compact={!isStory}
               label="Streak"
               value={`${props.streakDays}d`}
               accent="oklch(0.86 0.16 40)"
             />
             <StatPill
+              compact={!isStory}
               label="Best Rank"
               value={props.bestRank ? `#${props.bestRank}` : "—"}
               accent="oklch(0.86 0.14 156)"
             />
             <StatPill
+              compact={!isStory}
               label="Trophies"
               value={String(props.achievementsCount)}
               accent="oklch(0.94 0.04 84)"
@@ -509,8 +672,8 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: isStory ? 36 : 22,
-              marginTop: isStory ? 56 : 32,
+              gap: isStory ? 36 : 14,
+              marginTop: isStory ? 48 : 16,
               position: "relative",
               zIndex: 1,
             }}
@@ -522,18 +685,18 @@ export function PlayerCardArtwork(props: Props) {
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  padding: isStory ? "24px 28px" : "18px 22px",
+                  padding: isStory ? "24px 28px" : "12px 18px",
                   borderRadius: 28,
                   border: `2px solid ${accent.color}`,
                   background: `linear-gradient(160deg, ${accent.soft}, transparent 70%), radial-gradient(120% 80% at 50% 0%, oklch(0.16 0.02 160 / 0.85), oklch(0.08 0 0 / 0.92) 70%)`,
                   boxShadow: `0 12px 40px ${accent.glow}`,
-                  minWidth: isStory ? 200 : 150,
+                  minWidth: isStory ? 200 : 120,
                   flexShrink: 0,
                 }}
               >
                 <div
                   style={{
-                    font: `900 ${isStory ? 132 : 100}px system-ui`,
+                    font: `900 ${isStory ? 132 : 76}px system-ui`,
                     lineHeight: 0.95,
                     letterSpacing: "-0.04em",
                     color: "oklch(0.98 0.06 84)",
@@ -574,9 +737,9 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "flex-start",
               justifyContent: "space-between",
-              gap: isStory ? 16 : 10,
-              marginTop: isStory ? 44 : 28,
-              padding: isStory ? "20px 18px" : "16px 14px",
+              gap: isStory ? 16 : 6,
+              marginTop: isStory ? 36 : 14,
+              padding: isStory ? "20px 18px" : "10px 10px",
               borderRadius: 22,
               border: `1px solid ${accent.soft}`,
               background:
@@ -602,7 +765,7 @@ export function PlayerCardArtwork(props: Props) {
                   d={p.path}
                   color={accent.color}
                   glow={accent.glow}
-                  size={isStory ? 52 : 40}
+                  size={isStory ? 52 : 32}
                 />
                 <div
                   style={{
@@ -626,10 +789,10 @@ export function PlayerCardArtwork(props: Props) {
             <div
               style={{
                 display: "flex",
-                gap: 12,
+                gap: isStory ? 12 : 6,
                 justifyContent: "center",
                 flexWrap: "wrap",
-                marginTop: isStory ? 48 : 28,
+                marginTop: isStory ? 40 : 12,
                 position: "relative",
                 zIndex: 1,
               }}
@@ -649,7 +812,8 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 24,
+              gap: isStory ? 24 : 16,
+              marginTop: isStory ? 0 : 14,
               position: "relative",
               zIndex: 1,
             }}
@@ -657,7 +821,7 @@ export function PlayerCardArtwork(props: Props) {
             <div>
               <div
                 style={{
-                  font: `900 ${isStory ? 36 : 28}px system-ui`,
+                  font: `900 ${isStory ? 36 : 22}px system-ui`,
                   letterSpacing: "-0.01em",
                   color: "oklch(0.96 0.04 84)",
                 }}
@@ -667,7 +831,7 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: 6,
-                  font: "700 14px ui-monospace, monospace",
+                  font: `700 ${isStory ? 14 : 11}px ui-monospace, monospace`,
                   letterSpacing: "0.24em",
                   color: "oklch(0.86 0.10 84 / 0.7)",
                   textTransform: "uppercase",
@@ -680,13 +844,14 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   background: "oklch(0.96 0.02 84)",
-                  padding: 10,
+                  padding: isStory ? 10 : 6,
                   borderRadius: 14,
-                  width: isStory ? 140 : 116,
-                  height: isStory ? 140 : 116,
+                  width: isStory ? 140 : 92,
+                  height: isStory ? 140 : 92,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
