@@ -16,6 +16,9 @@ import {
   CreditCard,
   Loader2,
   XCircle,
+  ShieldCheck,
+  Lock,
+  Truck,
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
@@ -211,12 +214,27 @@ export function Checkout({
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">ILWIR Atelier</p>
       <h1 className="font-display text-3xl font-bold text-pearl">Checkout</h1>
-      <div className="mt-2 flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-mist">
-        <span className={step === "ship" ? "text-emerald-400" : ""}>1 · Ship</span>
-        <span>·</span>
-        <span className={step === "pay" ? "text-emerald-400" : ""}>2 · Pay</span>
+
+      <div className="mt-4 flex items-center gap-3">
+        <StepDot active={step === "ship"} done={step === "pay"} n={1} label="Ship" />
+        <div className={`h-px flex-1 ${step === "pay" ? "bg-gradient-to-r from-gold to-emerald-500" : "bg-border"}`} />
+        <StepDot active={step === "pay"} done={false} n={2} label="Pay" />
       </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <Lock className="h-3 w-3" /> SSL secure
+        </span>
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <ShieldCheck className="h-3 w-3" /> Buyer protection
+        </span>
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <Truck className="h-3 w-3" /> Tracked ship
+        </span>
+      </div>
+
 
       {step === "ship" && (
         <form onSubmit={submitShipping} className="mt-6 space-y-4">
@@ -896,6 +914,25 @@ function Row({
       <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>
         {value}
       </span>
+    </div>
+  );
+}
+
+function StepDot({ n, label, active, done }: { n: number; label: string; active: boolean; done: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold ring-1 transition ${
+          done
+            ? "bg-emerald-500 text-emerald-950 ring-emerald-400"
+            : active
+              ? "bg-gradient-to-br from-gold to-amber-400 text-emerald-950 ring-gold shadow-[0_0_18px_rgba(212,175,55,0.4)]"
+              : "bg-card text-mist ring-border"
+        }`}
+      >
+        {done ? <CheckCircle2 className="h-4 w-4" /> : n}
+      </div>
+      <span className={`text-[11px] uppercase tracking-[0.2em] ${active || done ? "text-pearl" : "text-mist"}`}>{label}</span>
     </div>
   );
 }

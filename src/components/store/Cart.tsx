@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift } from "lucide-react";
+import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift, ShieldCheck, Truck, MessageCircle, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -208,7 +208,10 @@ export function Cart({ source, mode }: CartProps) {
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-bold text-pearl">Cart</h1>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">ILWIR Atelier</p>
+          <h1 className="font-display text-3xl font-bold text-pearl">Your bag</h1>
+        </div>
         {mode === "sandbox" && (
           <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
             Sandbox
@@ -217,18 +220,27 @@ export function Cart({ source, mode }: CartProps) {
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-10 grid place-items-center rounded-3xl border border-border bg-card p-10 text-center">
-          <ShoppingBag className="h-10 w-10 text-mist" />
-          <p className="mt-3 text-sm text-mist">Your cart is empty.</p>
-          <Link to={storeHref as any} className="mt-4 text-xs uppercase tracking-[0.2em] text-emerald-400">
-            Browse store
+        <div className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-[#02080a] to-[#04130f] p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]">
+          <div className="grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
+            <ShoppingBag className="h-6 w-6 text-gold" />
+          </div>
+          <p className="mt-4 font-display text-lg text-pearl">Your bag awaits.</p>
+          <p className="mt-1 text-xs text-mist">Curated kits, courtside essentials, limited drops.</p>
+          <Link
+            to={storeHref as any}
+            className="mt-5 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
+          >
+            Browse the store <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
       ) : (
         <div className="mt-5 space-y-3">
           {items.map((it) => (
-            <div key={it.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3">
-              <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40">
+            <div
+              key={it.id}
+              className="flex gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-[#04130f]/60 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20"
+            >
+              <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.product.image_url && (
                   <img src={it.product.image_url} alt="" className="h-full w-full object-cover" />
                 )}
@@ -275,7 +287,7 @@ export function Cart({ source, mode }: CartProps) {
           ))}
 
           {bestReward && (
-            <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-pearl">
+            <div className="mt-5 flex items-start gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-gold/10 via-gold/5 to-transparent p-3 text-pearl">
               <Gift className="mt-0.5 h-4 w-4 text-gold" />
               <p className="text-[12px] leading-snug">
                 Level {level}: your <span className="font-mono font-bold text-gold">{bestReward.percent}%</span> code{" "}
@@ -284,36 +296,57 @@ export function Cart({ source, mode }: CartProps) {
             </div>
           )}
 
-          <div className="mt-5 space-y-2 rounded-2xl border border-border bg-card p-4">
+          <div className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-[#02080a]/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
             <Row label="Subtotal" value={fmt(data?.subtotal_cents ?? 0, currency)} />
             <Row
               label="Shipping"
               value={data?.shipping_cents ? fmt(data.shipping_cents, currency) : "Free"}
             />
-            <div className="my-2 h-px bg-border" />
+            <div className="flex items-center justify-between opacity-60">
+              <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-gold/80">
+                <Crown className="h-3 w-3" /> Member price
+              </span>
+              <span className="text-[11px] text-mist">Coming soon</span>
+            </div>
+            <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
+
+            <Button
+              className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
+              onClick={goCheckout}
+            >
+              Secure checkout <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+
+            <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-mist">
+              <TrustChip icon={ShieldCheck} label="Secure pay" />
+              <TrustChip icon={Truck} label="Tracked ship" />
+              <TrustChip icon={MessageCircle} label="WhatsApp care" />
+            </div>
           </div>
 
           {mode === "sandbox" && (
-            <button
-              onClick={() => clearMut.mutate()}
-              className="text-xs text-mist hover:text-rose-400"
-            >
-              Clear sandbox cart
-            </button>
-          )}
-
-          <Button className="mt-5 w-full" onClick={goCheckout}>
-            Checkout <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-
-          {mode === "sandbox" && (
-            <p className="mt-2 text-center text-[11px] text-amber-200/70">
-              Sandbox · no real charges.
-            </p>
+            <div className="flex items-center justify-between pt-2">
+              <button
+                onClick={() => clearMut.mutate()}
+                className="text-xs text-mist hover:text-rose-400"
+              >
+                Clear sandbox cart
+              </button>
+              <p className="text-[11px] text-amber-200/70">Sandbox · no real charges</p>
+            </div>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function TrustChip({ icon: Icon, label }: { icon: any; label: string }) {
+  return (
+    <div className="flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 text-emerald-200/70">
+      <Icon className="h-3 w-3 text-emerald-300/80" />
+      <span className="uppercase tracking-[0.16em]">{label}</span>
     </div>
   );
 }
