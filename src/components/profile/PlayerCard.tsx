@@ -2,15 +2,13 @@
  * Luxury ILWIR Sports Player Card — obsidian + gold frame, neon-green glow,
  * holographic shine sweep, real stats with tap-to-explain tiles.
  */
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
-import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck, Info } from "lucide-react";
+import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
-import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
-import { InlineStatExplainer } from "@/components/profile/InlineStatExplainer";
+import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -48,7 +46,6 @@ export function PlayerCard({
   const reduced = useReducedMotion();
   const insightsFn = useServerFn(getPlayerInsights);
   const statsFn = useServerFn(getAthleteStats);
-  const [openStat, setOpenStat] = useState<StatBlock | null>(null);
 
   const insightsQ = useQuery({
     queryKey: ["player-insights", user?.id],
@@ -262,22 +259,14 @@ export function PlayerCard({
           {/* stat grid */}
           <div className="relative mt-4 grid grid-cols-3 gap-2">
             {stats.map((stat) => (
-              <button
+              <div
                 key={stat.key}
-                type="button"
-                onClick={() => setOpenStat((prev) => (prev?.key === stat.key ? null : stat))}
-                aria-expanded={openStat?.key === stat.key}
-                aria-controls="player-card-inline-stat-explainer"
-                className={cn(
-                  "group relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-left backdrop-blur-md transition-colors hover:border-gold/50",
-                  openStat?.key === stat.key && "border-gold/70 bg-gold/[0.08]",
-                )}
+                className="relative overflow-hidden rounded-xl border border-border/60 bg-background/40 px-3 py-2 text-left backdrop-blur-md"
               >
                 <div className="flex items-center justify-between">
                   <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist">
                     {stat.key}
                   </p>
-                  <Info className="h-2.5 w-2.5 text-mist/60 group-hover:text-gold" />
                 </div>
                 <p
                   className={cn(
@@ -306,16 +295,9 @@ export function PlayerCard({
                     }}
                   />
                 </span>
-              </button>
+              </div>
             ))}
           </div>
-
-          <InlineStatExplainer
-            id="player-card-inline-stat-explainer"
-            stat={openStat}
-            onCollapse={() => setOpenStat(null)}
-            className="relative mt-3"
-          />
 
           {/* AI insights */}
           {(data?.insights?.length ?? 0) > 0 && (

@@ -68,7 +68,7 @@ export function InlineStatExplainer({ stat, onCollapse, className, id = "inline-
           <div className="mt-3 rounded-xl border border-emerald-core/25 bg-emerald-core/[0.06] p-3">
             <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
               <TrendingUp className="h-3 w-3" />
-              How to raise it
+              Calculated / how to raise it
             </p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
               {stat.how || "Play more sessions, show up reliably, and keep building your sports community."}

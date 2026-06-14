@@ -189,16 +189,19 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
         })}
       </div>
 
-      <p className="mt-3 text-center text-[11px] text-mist">
-        Tap a stat to expand its meaning and how to raise it.
-      </p>
-
-      <InlineStatExplainer
-        id="reputation-inline-stat-explainer"
-        stat={active ? toInlineStat(active) : null}
-        onCollapse={() => setActive(null)}
-        className="mt-3"
-      />
+      <div className="mt-3">
+        {active ? (
+          <InlineStatExplainer
+            id="reputation-inline-stat-explainer"
+            stat={toInlineStat(active)}
+            onCollapse={() => setActive(null)}
+          />
+        ) : (
+          <p id="reputation-inline-stat-explainer" className="text-center text-[11px] text-mist">
+            Tap a stat to see what it means and how to raise it.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

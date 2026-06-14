@@ -674,7 +674,7 @@ function StatusPill({ status }: { status: string }) {
 
 function AthleteReputationSection({ userId }: { userId: string }) {
   const fetchStats = useServerFn(getAthleteStats);
-  // Stat explainer is owned by ReputationRadarHero — no orphan sheet here.
+  // Stat explainer is inline-owned by ReputationRadarHero — no sheet/portal here.
   const { data, isLoading } = useQuery({
     queryKey: ["athlete-stats", userId],
     queryFn: () => fetchStats({}),
@@ -757,7 +757,7 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         </section>
       )}
 
-      {/* Stat explainer rendered inside ReputationRadarHero */}
+      {/* Inline stat explainer rendered inside ReputationRadarHero */}
     </>
   );
 }
