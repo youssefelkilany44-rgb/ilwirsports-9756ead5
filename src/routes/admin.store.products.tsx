@@ -166,17 +166,22 @@ function ProductDialog({
 }: {
   editing: any;
   onCancel: () => void;
-  onSave: (v: any) => void;
+  onSave: (v: any) => Promise<any>;
   saving: boolean;
   error?: string;
 }) {
   const listColls = useServerFn(listCollections);
+  const importFn = useServerFn(importProductFromUrl);
+  const rehostFn = useServerFn(rehostImageToStore);
+  const polishFn = useServerFn(polishProductCopy);
+  const addImg = useServerFn(addProductImage);
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
     queryFn: () => listColls(),
   });
 
   const meta = editing.metadata ?? {};
+
   const [v, setV] = useState({
     id: editing.id,
     title: editing.title || "",
