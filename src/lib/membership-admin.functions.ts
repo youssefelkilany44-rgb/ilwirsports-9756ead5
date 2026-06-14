@@ -159,9 +159,29 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { tier: "plus" | "pro" | "elite" }) => z.object({ tier: TIER }).parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    // 1. Flip cancel_at_period_end on the DB (perks remain until period_end).
     const { error } = await supabase.rpc("cancel_membership_autorenew", { _tier: data.tier });
     if (error) throw new Error(error.message);
+
+    // 2. Tell HitPay to stop the recurring subscription so no more charges
+    //    happen. Look up the recurring_billing_id via the admin client so
+    //    RLS can't hide it.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: mem } = await supabaseAdmin
+        .from("memberships")
+        .select("recurring_billing_id, provider")
+        .eq("user_id", userId)
+        .eq("tier", data.tier)
+        .maybeSingle();
+      if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
+        const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+        await hitpayCancelRecurring(mem.recurring_billing_id);
+      }
+    } catch (e) {
+      console.warn("[membership] hitpay cancel failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
