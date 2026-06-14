@@ -587,7 +587,7 @@ export function PlayerCardArtwork(props: Props) {
                 style={{
                   font: "900 24px ui-monospace, monospace",
                   letterSpacing: "0.36em",
-                  ...tierTextFx(tier),
+                  ...fx(),
                 }}
               >
                 ILWIR
@@ -669,7 +669,7 @@ export function PlayerCardArtwork(props: Props) {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  ...tierTextFx(tier, { hero: true }),
+                  ...fx(true),
                 }}
               >
                 {props.name}
@@ -699,7 +699,7 @@ export function PlayerCardArtwork(props: Props) {
                   font: `900 ${isStory ? 17 : 14}px ui-monospace, monospace`,
                   letterSpacing: "0.2em",
                   textTransform: "uppercase",
-                  ...tierTextFx(tier),
+                  ...fx(),
                 }}
               >
                 Lv {props.level} · {props.tierName}
@@ -804,7 +804,7 @@ export function PlayerCardArtwork(props: Props) {
                     font: `900 ${isStory ? 140 : 82}px system-ui`,
                     lineHeight: 0.95,
                     letterSpacing: "-0.045em",
-                    ...tierTextFx(tier, { hero: true }),
+                    ...fx(true),
                   }}
                 >
                   {props.ovr}
@@ -814,7 +814,7 @@ export function PlayerCardArtwork(props: Props) {
                     marginTop: 8,
                     font: "900 14px ui-monospace, monospace",
                     letterSpacing: "0.36em",
-                    ...tierTextFx(tier),
+                    ...fx(),
                   }}
                 >
                   OVR
@@ -877,7 +877,7 @@ export function PlayerCardArtwork(props: Props) {
                     font: `900 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.22em",
                     textAlign: "center",
-                    ...tierTextFx(tier),
+                    ...fx(),
                   }}
                 >
                   {p.label}
@@ -927,7 +927,7 @@ export function PlayerCardArtwork(props: Props) {
                 style={{
                   font: `900 ${isStory ? 38 : 24}px system-ui`,
                   letterSpacing: "-0.015em",
-                  ...tierTextFx(tier, { hero: isStory }),
+                  ...fx(isStory),
                 }}
               >
                 No Ego. Just ILWIR.
