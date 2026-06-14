@@ -733,9 +733,9 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "flex-start",
               justifyContent: "space-between",
-              gap: isStory ? 16 : 10,
-              marginTop: isStory ? 44 : 28,
-              padding: isStory ? "20px 18px" : "16px 14px",
+              gap: isStory ? 16 : 6,
+              marginTop: isStory ? 36 : 14,
+              padding: isStory ? "20px 18px" : "10px 10px",
               borderRadius: 22,
               border: `1px solid ${accent.soft}`,
               background:
