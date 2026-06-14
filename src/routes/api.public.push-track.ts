@@ -8,10 +8,28 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
  * the per-campaign counter and stamps the per-user notification_history row
  * when a `notificationId` is supplied.
  */
+const ALLOWED_ORIGINS = [
+  "https://ilwirsports.app",
+  "https://www.ilwirsports.app",
+  "https://ilwirsports.lovable.app",
+  "https://project--30f83fcd-12f5-4c50-9ee3-df47d5332543.lovable.app",
+  "https://id-preview--30f83fcd-12f5-4c50-9ee3-df47d5332543.lovable.app",
+];
+
 export const Route = createFileRoute("/api/public/push-track")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Origin allowlist — service worker / browser only. Blocks arbitrary HTTP
+        // clients replaying notificationId UUIDs to inflate analytics counters.
+        const origin = request.headers.get("origin") || "";
+        const referer = request.headers.get("referer") || "";
+        const sourceOk =
+          ALLOWED_ORIGINS.includes(origin) ||
+          ALLOWED_ORIGINS.some((o) => referer.startsWith(o + "/"));
+        if (!sourceOk) {
+          return new Response("Forbidden", { status: 403 });
+        }
         let body: unknown;
         try {
           body = await request.json();
