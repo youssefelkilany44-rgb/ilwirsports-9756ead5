@@ -12,9 +12,9 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle } from "lucide-react";
+import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle, X } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogClose } from "@/components/ui/dialog";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { useUserId } from "@/hooks/use-user-id";
