@@ -34,6 +34,12 @@ import { PwaInstallSheet } from "@/components/PwaInstallSheet";
 import { PwaUnsupportedSheet } from "@/components/PwaUnsupportedSheet";
 import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
+import { useMembership } from "@/hooks/use-membership";
+
+function MembershipHydrator() {
+  useMembership();
+  return null;
+}
 import { usePresenceHeartbeat } from "@/hooks/use-presence-heartbeat";
 import { installDynamicImportRecovery, safeClientImport } from "@/lib/dynamic-import-recovery";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
