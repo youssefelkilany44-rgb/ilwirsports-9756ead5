@@ -37,6 +37,7 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
+  const chatsUnread = useChatsUnreadTotal();
 
   return (
     <nav
