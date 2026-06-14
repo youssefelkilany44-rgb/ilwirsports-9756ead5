@@ -170,6 +170,22 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+
+  // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
+  const meta: any = product.metadata ?? {};
+  const authoredBenefits: string[] = Array.isArray(meta.benefits)
+    ? meta.benefits.filter((b: any) => typeof b === "string" && b.trim().length > 0)
+    : [];
+  const effectiveBenefits =
+    meta.benefits === undefined
+      ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: b.label }))
+      : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
+  const isLimited =
+    Boolean(meta?.limited) || (product.status ?? "").toLowerCase() === "limited";
+  const seoTitle =
+    (typeof meta.seo_title === "string" && meta.seo_title.trim()) || null;
+  const seoDescription =
+    (typeof meta.seo_description === "string" && meta.seo_description.trim()) || null;
   const reveal = reduced
     ? { initial: false, animate: { opacity: 1, y: 0 } }
     : {
