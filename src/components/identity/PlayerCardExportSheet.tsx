@@ -243,16 +243,20 @@ export function PlayerCardExportSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} modal={false}>
-      <DialogContent
-        onInteractOutside={(e) => {
-          // Allow taps on the bottom nav / page chrome to pass through and
-          // navigate without first dismissing the sheet.
-          e.preventDefault();
-          onOpenChange(false);
-        }}
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] [&>button.absolute]:hidden"
-      >
+      <DialogPortal>
+        <DialogPrimitive.Content
+          onInteractOutside={(e) => {
+            e.preventDefault();
+            onOpenChange(false);
+          }}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => {
+            // Don't trap pointer events on the page chrome (bottom nav etc.)
+            e.preventDefault();
+          }}
+          className="fixed left-1/2 top-1/2 z-[60] flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+        >
+
         {/* Sticky header with always-visible close */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card px-5 py-3">
           <DialogTitle className="font-display text-base tracking-wide">
