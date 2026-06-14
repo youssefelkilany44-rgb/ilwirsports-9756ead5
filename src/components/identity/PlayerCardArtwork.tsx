@@ -165,6 +165,12 @@ export type PlayerCardData = {
 
 type Props = PlayerCardData & {
   aspect: "square" | "story";
+  /**
+   * When true, gradient text falls back to a solid tier color. The export
+   * pipeline (html-to-image) should set this — foreignObject SVG
+   * rasterization drops `-webkit-background-clip:text`, producing blank PNGs.
+   */
+  exportSafe?: boolean;
 };
 
 const SIZE = {
