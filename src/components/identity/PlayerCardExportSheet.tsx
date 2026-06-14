@@ -378,6 +378,7 @@ export function PlayerCardExportSheet({
                       if (ok) {
                         setCopiedIdx(i);
                         toast.success("Caption copied");
+                        track("share_card_caption_copied", { tier: resolvedTier, aspect, index: i });
                         setTimeout(() => setCopiedIdx((v) => (v === i ? null : v)), 1800);
                       } else {
                         toast.error("Couldn't copy");
