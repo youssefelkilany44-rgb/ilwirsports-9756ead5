@@ -90,9 +90,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         const valid = verifyHmac(payload, salt);
-        const orderId = payload.reference_number || null;
-        const eventType = (payload.status || "").toLowerCase() || null;
-        const providerRef = payload.payment_request_id || payload.id || null;
+        const orderId = payload.reference_number || payload.reference || null;
+        const eventType = (payload.status || payload.event || "").toLowerCase() || null;
+        const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
+        const recurringBillingId =
+          payload.recurring_billing_id || payload.subscription_id || null;
 
         if (!valid) {
           await logEvent({
@@ -106,37 +108,41 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Invalid signature", { status: 401 });
         }
 
-        if (!orderId) {
-          await logEvent({
-            event_type: eventType,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-            error: "Missing reference_number",
-          });
-          return new Response("ok");
-        }
-
         // ---- Membership recurring billing branch ----
-        if (orderId.startsWith("mem_")) {
-          const intentId = orderId.slice(4);
+        // Initial activation arrives with reference `mem_<intentId>`.
+        // Renewal charges arrive WITHOUT that reference but WITH a
+        // `recurring_billing_id` we previously stored on the intent.
+        const isMembershipInitial = !!orderId && orderId.startsWith("mem_");
+        const isMembershipRenewal = !isMembershipInitial && !!recurringBillingId;
+
+        if (isMembershipInitial || isMembershipRenewal) {
           try {
-            const { data: intent } = await supabaseAdmin
+            const intentQuery = supabaseAdmin
               .from("membership_billing_intents")
               .select("*")
-              .eq("id", intentId)
-              .maybeSingle();
+              .order("created_at", { ascending: false })
+              .limit(1);
+            const { data: intentRows } = isMembershipInitial
+              ? await intentQuery.eq("id", orderId!.slice(4))
+              : await intentQuery.eq("recurring_billing_id", recurringBillingId!);
+            const intent = (intentRows ?? [])[0];
+
             if (intent) {
               const status =
-                eventType === "completed" || eventType === "succeeded"
+                eventType === "completed" ||
+                eventType === "succeeded" ||
+                eventType === "charged" ||
+                eventType === "active"
                   ? "active"
-                  : eventType === "failed"
+                  : eventType === "failed" || eventType === "past_due"
                     ? "past_due"
                     : eventType === "cancelled" || eventType === "canceled"
                       ? "cancelled"
                       : null;
+
               if (status) {
-                const eventId = `hitpay:${providerRef ?? intent.id}:${eventType}`;
+                const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
+                const eventId = `hitpay:${dedupeRef}:${eventType}`;
                 await supabaseAdmin.rpc("apply_membership_event", {
                   _event_id: eventId,
                   _event_type: eventType ?? "unknown",
@@ -145,21 +151,36 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _cycle: intent.cycle,
                   _status: status as any,
                   _provider: "hitpay",
-                  _provider_ref: providerRef ?? eventId,
+                  _provider_ref: recurringBillingId ?? providerRef ?? eventId,
                   _payload: payload as any,
                 });
-                await supabaseAdmin
-                  .from("membership_billing_intents")
-                  .update({
-                    status:
-                      status === "active"
-                        ? "completed"
-                        : status === "past_due"
-                          ? "failed"
-                          : "cancelled",
-                    provider_ref: providerRef ?? intent.provider_ref,
-                  })
-                  .eq("id", intent.id);
+
+                // Keep the recurring_billing_id on the membership row so
+                // cancelMyAutoRenew can later call HitPay DELETE.
+                if (recurringBillingId && status === "active") {
+                  await supabaseAdmin
+                    .from("memberships")
+                    .update({ recurring_billing_id: recurringBillingId })
+                    .eq("user_id", intent.user_id)
+                    .eq("tier", intent.tier);
+                }
+
+                if (isMembershipInitial) {
+                  await supabaseAdmin
+                    .from("membership_billing_intents")
+                    .update({
+                      status:
+                        status === "active"
+                          ? "completed"
+                          : status === "past_due"
+                            ? "failed"
+                            : "cancelled",
+                      provider_ref: providerRef ?? intent.provider_ref,
+                      recurring_billing_id:
+                        recurringBillingId ?? intent.recurring_billing_id,
+                    })
+                    .eq("id", intent.id);
+                }
 
                 if (status === "active") {
                   try {
@@ -167,12 +188,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     await notifyUsers({
                       userIds: [intent.user_id as string],
                       category: "general",
-                      title: "Membership active 🎉",
-                      body: `Welcome to ILWIR ${String(intent.tier).toUpperCase()}.`,
+                      title: isMembershipRenewal
+                        ? "Membership renewed ✅"
+                        : "Membership active 🎉",
+                      body: `${isMembershipRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
                       url: "/membership",
                       source: "webhooks.hitpay",
-                      event: "membership_active",
-                      dedupeKey: `membership_active:${intent.id}`,
+                      event: isMembershipRenewal
+                        ? "membership_renewed"
+                        : "membership_active",
+                      dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
                     });
                   } catch {}
                 }
@@ -183,7 +208,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           }
           await logEvent({
             event_type: eventType,
-            order_id: orderId,
+            order_id: orderId ?? recurringBillingId,
             signature_valid: true,
             http_status: 200,
             payload,
@@ -191,6 +216,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("ok");
         }
         // ---- End membership branch ----
+
+        if (!orderId) {
+          await logEvent({
+            event_type: eventType,
+            signature_valid: true,
+            http_status: 200,
+            payload,
+            error: "Missing reference_number",
+          });
+          return new Response("ok");
+        }
 
         const newPaymentStatus =
           eventType === "completed" || eventType === "succeeded"

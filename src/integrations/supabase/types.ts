@@ -1852,6 +1852,7 @@ export type Database = {
           id: string
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_ref: string | null
+          recurring_billing_id: string | null
           status: string
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at: string
@@ -1866,6 +1867,7 @@ export type Database = {
           id?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          recurring_billing_id?: string | null
           status?: string
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string
@@ -1880,6 +1882,7 @@ export type Database = {
           id?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          recurring_billing_id?: string | null
           status?: string
           tier?: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string
@@ -1938,6 +1941,7 @@ export type Database = {
           period_start: string
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_ref: string | null
+          recurring_billing_id: string | null
           status: Database["public"]["Enums"]["membership_status"]
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at: string
@@ -1951,6 +1955,7 @@ export type Database = {
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          recurring_billing_id?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string
@@ -1964,6 +1969,7 @@ export type Database = {
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          recurring_billing_id?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
           tier?: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string

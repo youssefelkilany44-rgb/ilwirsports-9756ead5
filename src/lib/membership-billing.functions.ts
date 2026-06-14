@@ -1,20 +1,27 @@
 /**
  * MEM-2 — Membership billing server functions.
  *
- * Two paths:
- *  1. HitPay recurring → `startMembershipCheckout` creates a billing intent and
- *     a HitPay payment-request, returns the checkout URL. The webhook at
- *     `/api/public/webhooks/hitpay` matches `reference_number = "mem_<intentId>"`
- *     and calls `apply_membership_event` to upsert the membership row.
- *  2. DuitNow manual → `submitMembershipDuitnowReceipt` creates an intent
- *     with provider='manual', status='pending'; an admin approves it via
- *     `approveMembershipIntent`, which calls `apply_membership_event` to
- *     activate the membership.
+ * HitPay path now creates a TRUE RECURRING subscription via HitPay's
+ * Recurring Billing API (POST /v1/recurring-billing). Previously this
+ * called /v1/payment-requests, which only charges once and does NOT
+ * auto-renew — that was a bug for a subscription product.
  *
- * Idempotency lives in the SECURITY DEFINER RPC (unique provider_ref/event_id).
- * Downgrades never delete history — `process_membership_grace` flips past_due
- * → cancelled after period_end, and the tier resolver treats anything not
- * `active && period_end > now` as `free`.
+ * If `membership_tiers.hitpay_plan_{monthly,yearly}_id` is set, we pass
+ * `plan_id` and HitPay uses the plan's amount/cycle. If it's NULL we
+ * create an ad-hoc recurring subscription by passing `cycle` + `amount`
+ * + `currency` — plans are OPTIONAL.
+ *
+ * The webhook at `/api/public/webhooks/hitpay`:
+ *  - matches the initial `reference` = `mem_<intentId>` to activate
+ *  - matches subsequent renewal `charge` events by `recurring_billing_id`
+ *    (stored on memberships) to extend `period_end` for another cycle
+ *  - flips status to `cancelled` when HitPay sends `cancelled`/`canceled`
+ *
+ * Idempotency lives in the SECURITY DEFINER RPC `apply_membership_event`
+ * (unique provider_ref/event_id).
+ *
+ * Manual DuitNow path is unchanged — admin approves via
+ * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -24,11 +31,9 @@ import type { MembershipTier } from "@/lib/membership-perks";
 const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
 
-function hitpayBase(): string {
+function hitpayHost(): string {
   const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
-  return mode === "live"
-    ? "https://api.hit-pay.com/v1/payment-requests"
-    : "https://api.sandbox.hit-pay.com/v1/payment-requests";
+  return mode === "live" ? "https://api.hit-pay.com" : "https://api.sandbox.hit-pay.com";
 }
 
 function appOrigin(): string {
@@ -44,23 +49,35 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     z.object({ tier: PAID_TIER, cycle: CYCLE }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { userId } = context as any;
+    const { userId, claims } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Load price + currency from tier catalog
+    // Load price + currency + (optional) HitPay plan id from tier catalog
     const { data: tierRow, error: tErr } = await supabaseAdmin
       .from("membership_tiers")
-      .select("price_monthly_cents, price_yearly_cents, currency, active")
+      .select(
+        "price_monthly_cents, price_yearly_cents, currency, active, hitpay_plan_monthly_id, hitpay_plan_yearly_id",
+      )
       .eq("tier", data.tier)
       .maybeSingle();
     if (tErr) throw new Error(tErr.message);
     if (!tierRow || !tierRow.active) throw new Error("Tier not available");
 
     const amountCents =
-      data.cycle === "yearly"
-        ? tierRow.price_yearly_cents
-        : tierRow.price_monthly_cents;
+      data.cycle === "yearly" ? tierRow.price_yearly_cents : tierRow.price_monthly_cents;
     if (!amountCents || amountCents <= 0) throw new Error("Invalid tier price");
+
+    const planId =
+      data.cycle === "yearly"
+        ? (tierRow as any).hitpay_plan_yearly_id
+        : (tierRow as any).hitpay_plan_monthly_id;
+
+    // Need an email to create a HitPay recurring subscription
+    const email =
+      (claims?.email as string | undefined) ??
+      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
+      "";
+    if (!email) throw new Error("Email required to start subscription");
 
     // Create intent
     const { data: intent, error: iErr } = await supabaseAdmin
@@ -82,19 +99,30 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     if (!apiKey) throw new Error("HitPay is not configured");
 
     const origin = appOrigin();
-    const referenceNumber = `mem_${intent.id}`;
+    const reference = `mem_${intent.id}`;
+    const startDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 
+    // HitPay Recurring Billing API
+    // https://hit-pay.com/docs.html#create-a-recurring-billing
     const body = new URLSearchParams({
-      amount: (amountCents / 100).toFixed(2),
+      name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
+      email,
       currency: tierRow.currency ?? "MYR",
-      reference_number: referenceNumber,
+      reference,
+      start_date: startDate,
       redirect_url: `${origin}/membership/success?intent=${intent.id}`,
       webhook: `${origin}/api/public/webhooks/hitpay`,
-      name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
-      email: "",
     });
+    if (planId) {
+      // Use a pre-created HitPay subscription plan — amount/cycle come from the plan.
+      body.set("plan_id", String(planId));
+    } else {
+      // Ad-hoc recurring — no plan needed.
+      body.set("amount", (amountCents / 100).toFixed(2));
+      body.set("cycle", data.cycle === "yearly" ? "yearly" : "monthly");
+    }
 
-    const res = await fetch(hitpayBase(), {
+    const res = await fetch(`${hitpayHost()}/v1/recurring-billing`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -109,18 +137,24 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         .from("membership_billing_intents")
         .update({ status: "failed" })
         .eq("id", intent.id);
-      throw new Error(json?.message || "Failed to start membership checkout");
+      throw new Error(json?.message || "Failed to start membership subscription");
     }
 
+    // HitPay returns { id, url, ... } where `id` is the recurring_billing_id
     await supabaseAdmin
       .from("membership_billing_intents")
-      .update({ provider_ref: json.id as string, checkout_url: json.url as string })
+      .update({
+        provider_ref: json.id as string,
+        recurring_billing_id: json.id as string,
+        checkout_url: json.url as string,
+      })
       .eq("id", intent.id);
 
     return {
       intent_id: intent.id as string,
       url: json.url as string,
       provider_ref: json.id as string,
+      recurring_billing_id: json.id as string,
     };
   });
 
@@ -226,3 +260,21 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+/**
+ * Cancel a HitPay recurring subscription on the provider side. Called by
+ * `cancelMyAutoRenew` after the DB flip so the customer is not charged
+ * again. Idempotent — missing/unknown subscription is treated as success.
+ */
+export async function hitpayCancelRecurring(recurringBillingId: string): Promise<boolean> {
+  const apiKey = process.env.HITPAY_API_KEY;
+  if (!apiKey) return false;
+  const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
+    method: "DELETE",
+    headers: {
+      "X-BUSINESS-API-KEY": apiKey,
+      "X-Requested-With": "XMLHttpRequest",
+    },
+  });
+  return res.ok || res.status === 404;
+}
