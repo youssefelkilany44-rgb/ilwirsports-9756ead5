@@ -493,18 +493,19 @@ function ProductDialog({
               if (productId && importedImages.length > 0) {
                 let pos = (editing.product_images?.length ?? 0) + 1;
                 let ok = 0;
-                for (const url of importedImages) {
-                  try {
-                    const reh: any = await rehostFn({ data: { url } });
-                    await addImg({
-                      data: { product_id: productId, url: reh.publicUrl, position: pos++ },
-                    });
-                    ok++;
-                  } catch (e: any) {
-                    toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
-                  }
-                }
-                if (ok > 0) toast.success(`Rehosted ${ok} image${ok === 1 ? "" : "s"} to store`);
+                 for (const url of importedImages) {
+                   try {
+                     const b: any = await brandFn({ data: { url } });
+                     await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
+                     if (b.brandedUrl) {
+                       await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
+                     }
+                     ok++;
+                   } catch (e: any) {
+                     toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
+                   }
+                 }
+                 if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
               }
             }}
             disabled={saving || !v.title || !v.slug}
