@@ -26,6 +26,10 @@ export type PlayerCardData = {
   stats: StatBlock[] | null; // null when private (other-user view)
   qrDataUrl: string | null;
   membershipTier: MembershipTier;
+  /** Overall rating (computeOVR over the 6 stat axes). Null when stats hidden. */
+  ovr?: number | null;
+  /** Selected sports — rendered as chips under the identity row. */
+  sports?: string[];
 };
 
 type Props = PlayerCardData & {
