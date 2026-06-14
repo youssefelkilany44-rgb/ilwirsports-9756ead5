@@ -13,6 +13,7 @@
  * source of truth.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { ALL_LOCALES } from "@/lib/locales";
 
 const ORIGIN = "https://ilwirsports.app";
