@@ -326,6 +326,16 @@ function RootComponent() {
             m?.bootFcmAfterAuth().catch(() => {}),
           );
         }
+        if (event === "SIGNED_IN") {
+          // Replay any pending card-share referral once the user is signed in.
+          // Server enforces self-referral block + single-credit idempotency.
+          Promise.all([
+            import("@/lib/card-referral"),
+            import("@/lib/player-share.functions"),
+          ])
+            .then(([ref, fns]) => ref.claimPendingCardRef((args) => fns.recordCardReferral(args)))
+            .catch(() => {});
+        }
       });
       unsub = () => data.subscription.unsubscribe();
     });

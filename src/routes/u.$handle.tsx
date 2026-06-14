@@ -182,6 +182,20 @@ function PublicProfilePage() {
   const { user, isReady } = useAuthReady();
   const authed = isReady && !!user;
 
+  // Capture the sharer handle whenever the URL carries ?ref=... (or just
+  // landing here from a card share). Cleared after a successful sign-up
+  // by claimPendingCardRef in __root.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const ref = params.get("ref");
+      if (!ref) return;
+      // Only persist when the visitor is not already signed-in as the sharer.
+      import("@/lib/card-referral").then((m) => m.captureCardRef(handle));
+    } catch { /* swallow */ }
+  }, [handle]);
+
   if (!authed) {
     return <PublicShell name={displayName ?? handle} handle={handle} />;
   }

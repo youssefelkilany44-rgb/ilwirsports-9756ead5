@@ -410,3 +410,22 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
 
     return { awarded: true, amount: 5 };
   });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 9. Card referral — credit the sharer +50 on first sign-up via /u/{handle}
+//    Reuses the share_referral_join enum; guarded server-side against
+//    self-referral and duplicate credit. Fails silently.
+// ─────────────────────────────────────────────────────────────────────────
+export const recordCardReferral = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ sharerHandle: z.string().min(1).max(64) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    const { data: res, error } = await supabase.rpc("record_card_referral", {
+      _sharer_handle: data.sharerHandle,
+    });
+    if (error) return { ok: false, reason: error.message };
+    return res as { ok: boolean; recorded?: boolean; self?: boolean; reason?: string };
+  });
