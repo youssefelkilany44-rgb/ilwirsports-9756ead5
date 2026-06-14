@@ -218,6 +218,7 @@ export function PlayerCardExportSheet({
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         try { await navigator.clipboard.writeText(caption); } catch {}
         toast.success("Card downloaded — caption copied");
+        track("share_card_downloaded", { tier: resolvedTier, aspect });
       } else {
         await shareImageWithCaption({
           blob,
