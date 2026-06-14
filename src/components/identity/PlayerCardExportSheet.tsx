@@ -121,6 +121,14 @@ export function PlayerCardExportSheet({
     };
   }, [open, refUrl]);
 
+  // Sheet-open analytics — fired once per open.
+  const resolvedTier = tierOverride ?? getMembershipTier(userId);
+  useEffect(() => {
+    if (!open) return;
+    track("share_card_opened", { tier: resolvedTier, aspect, surface: "player_card" });
+  }, [open, resolvedTier, aspect]);
+
+
   const cardData: PlayerCardData | null = useMemo(() => {
     if (!quick.data) return null;
     const q = quick.data;
