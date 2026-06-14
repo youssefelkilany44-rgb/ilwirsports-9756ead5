@@ -547,9 +547,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
       <div className="flex items-end justify-between gap-2 p-3">
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">
-            {(p.currency || "USD").toUpperCase()} {Math.round(p.price_cents / 100)}
-          </p>
+          <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
         </div>
         <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-gold text-onyx glow-gold-sm transition-transform duration-300 group-hover:scale-110">
           +
