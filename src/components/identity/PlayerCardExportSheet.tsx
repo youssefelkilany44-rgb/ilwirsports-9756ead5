@@ -85,6 +85,7 @@ export function PlayerCardExportSheet({
   const [busy, setBusy] = useState<null | ShareTarget | "download">(null);
   const isAdmin = useIsAdmin();
   const [tierOverride, setTierOverride] = useState<MembershipTier | null>(null);
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
   // Profile URL with referral marker — credits the sharer +50 XP when a new
