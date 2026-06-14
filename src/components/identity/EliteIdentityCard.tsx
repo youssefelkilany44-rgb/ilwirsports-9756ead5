@@ -9,8 +9,9 @@
  */
 import { memo, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar } from "lucide-react";
+import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
@@ -28,6 +29,11 @@ export type EliteCardSport = {
   positions?: string[] | null;
 };
 
+export type EliteCardRadar =
+  | { public: true; stats: Array<{ key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number }> }
+  | { public: false }
+  | null;
+
 type Props = {
   name: string;
   handle: string;
@@ -40,6 +46,8 @@ type Props = {
   variant?: "sheet" | "full";
   /** Membership tier — defaults to "free". Drives foil/holo/elite frame. */
   tier?: MembershipTier;
+  /** Reputation radar to render inside the hero. null = loading, .public=false = locked placeholder. */
+  reputation?: EliteCardRadar;
   className?: string;
 };
 
@@ -82,6 +90,7 @@ function EliteIdentityCardInner({
   stats,
   variant = "sheet",
   tier = "free",
+  reputation,
   className,
 }: Props) {
   const { reduced } = useMotionPreference();
