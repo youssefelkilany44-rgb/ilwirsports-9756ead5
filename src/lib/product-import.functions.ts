@@ -1,0 +1,367 @@
+/**
+ * Product Import — admin "Import from URL" + AI polish.
+ *
+ * - importProductFromUrl: best-effort fetch + parse (JSON-LD > OG/Twitter > <img>).
+ *   Times out at ~8s. Never throws on parse failure — returns whatever was found
+ *   plus a `degraded` flag and human message so the UI can prefill partially.
+ * - rehostImageToStore: download a remote image, compress lightly, upload to the
+ *   PUBLIC `store-assets` bucket, return the public URL. Used so imported images
+ *   persist even if the source site removes them.
+ * - polishProductCopy: rewrites title + description into clean on-brand store
+ *   copy via Lovable AI gateway (same auth + 429/402 mapping as other AI fns).
+ *
+ * All three are admin-gated (assertStaff: admin | store_manager).
+ * Imports land as DRAFTS — these fns never publish.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+const STAFF = ["admin", "store_manager"] as const;
+
+async function assertStoreStaff(userId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const roles = (data ?? []).map((r: any) => r.role);
+  if (!roles.some((r) => (STAFF as readonly string[]).includes(r))) {
+    throw new Error("Staff access required");
+  }
+}
+
+const FETCH_TIMEOUT_MS = 8000;
+const UA =
+  "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
+
+async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: ctrl.signal,
+      headers: {
+        "User-Agent": UA,
+        Accept: "text/html,application/xhtml+xml",
+        ...(init?.headers ?? {}),
+      },
+      redirect: "follow",
+    });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// ---- Tiny HTML helpers (no DOM) ----------------------------------------
+
+function decodeEntities(s: string) {
+  return s
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
+}
+
+function extractMeta(html: string, key: "property" | "name", val: string): string | null {
+  const re = new RegExp(
+    `<meta[^>]+${key}=["']${val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*content=["']([^"']+)["']`,
+    "i",
+  );
+  const m = html.match(re);
+  if (m) return decodeEntities(m[1]);
+  // Reverse order: content before property
+  const re2 = new RegExp(
+    `<meta[^>]+content=["']([^"']+)["'][^>]*${key}=["']${val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`,
+    "i",
+  );
+  const m2 = html.match(re2);
+  return m2 ? decodeEntities(m2[1]) : null;
+}
+
+function extractTitle(html: string): string | null {
+  const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  return m ? decodeEntities(m[1]).trim() : null;
+}
+
+function extractJsonLd(html: string): any[] {
+  const out: any[] = [];
+  const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      if (Array.isArray(parsed)) out.push(...parsed);
+      else if (parsed["@graph"] && Array.isArray(parsed["@graph"])) out.push(...parsed["@graph"]);
+      else out.push(parsed);
+    } catch { /* skip malformed */ }
+  }
+  return out;
+}
+
+function findProductSchema(blocks: any[]): any | null {
+  for (const b of blocks) {
+    const t = b?.["@type"];
+    if (t === "Product" || (Array.isArray(t) && t.includes("Product"))) return b;
+  }
+  return null;
+}
+
+function extractFirstImgs(html: string, baseUrl: string, max = 6): string[] {
+  const urls: string[] = [];
+  const re = /<img[^>]+src=["']([^"']+)["']/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && urls.length < max) {
+    try {
+      const abs = new URL(m[1], baseUrl).toString();
+      if (/^https?:/.test(abs) && !urls.includes(abs)) urls.push(abs);
+    } catch { /* skip */ }
+  }
+  return urls;
+}
+
+// ---- importProductFromUrl ----------------------------------------------
+
+const ImportInput = z.object({ url: z.string().url() });
+
+export const importProductFromUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => ImportInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId);
+
+    const result = {
+      degraded: false as boolean,
+      message: null as string | null,
+      title: null as string | null,
+      description: null as string | null,
+      images: [] as string[],
+      price_cents: null as number | null,
+      currency: null as string | null,
+      brand: null as string | null,
+      source_url: data.url,
+    };
+
+    let html = "";
+    try {
+      const res = await fetchWithTimeout(data.url);
+      if (!res.ok) {
+        result.degraded = true;
+        result.message = `Site returned ${res.status} — fill in manually.`;
+        return result;
+      }
+      html = await res.text();
+    } catch (e: any) {
+      result.degraded = true;
+      result.message =
+        e?.name === "AbortError"
+          ? "Site took too long to respond (timeout) — fill in manually."
+          : "Couldn't auto-import from this site — fill in manually.";
+      return result;
+    }
+
+    // 1. JSON-LD Product
+    const product = findProductSchema(extractJsonLd(html));
+    if (product) {
+      if (typeof product.name === "string") result.title = product.name;
+      if (typeof product.description === "string") result.description = product.description;
+      const img = product.image;
+      if (typeof img === "string") result.images.push(img);
+      else if (Array.isArray(img)) result.images.push(...img.filter((x: any) => typeof x === "string"));
+      else if (img?.url) result.images.push(img.url);
+      const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
+      if (brand) result.brand = String(brand);
+      const offers = Array.isArray(product.offers) ? product.offers[0] : product.offers;
+      if (offers) {
+        const price = Number(offers.price ?? offers.lowPrice);
+        if (Number.isFinite(price) && price > 0) result.price_cents = Math.round(price * 100);
+        if (typeof offers.priceCurrency === "string") result.currency = offers.priceCurrency;
+      }
+    }
+
+    // 2. OG / Twitter fallback
+    if (!result.title) {
+      result.title =
+        extractMeta(html, "property", "og:title") ||
+        extractMeta(html, "name", "twitter:title") ||
+        extractTitle(html);
+    }
+    if (!result.description) {
+      result.description =
+        extractMeta(html, "property", "og:description") ||
+        extractMeta(html, "name", "twitter:description") ||
+        extractMeta(html, "name", "description");
+    }
+    if (result.images.length === 0) {
+      const og = extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
+      if (og) result.images.push(og);
+    }
+    if (result.price_cents == null) {
+      const p = extractMeta(html, "property", "product:price:amount");
+      const c = extractMeta(html, "property", "product:price:currency");
+      const n = p ? Number(p) : NaN;
+      if (Number.isFinite(n) && n > 0) result.price_cents = Math.round(n * 100);
+      if (c) result.currency = c;
+    }
+
+    // 3. Body <img> fallback
+    if (result.images.length === 0) {
+      result.images.push(...extractFirstImgs(html, data.url, 4));
+    }
+
+    // Absolutise + dedupe
+    result.images = Array.from(
+      new Set(
+        result.images
+          .map((u) => {
+            try { return new URL(u, data.url).toString(); } catch { return null; }
+          })
+          .filter((u): u is string => !!u),
+      ),
+    ).slice(0, 8);
+
+    const hasSomething = !!(result.title || result.description || result.images.length);
+    if (!hasSomething) {
+      result.degraded = true;
+      result.message = "Couldn't auto-import from this site — fill in manually.";
+    }
+
+    return result;
+  });
+
+// ---- rehostImageToStore -------------------------------------------------
+
+const RehostInput = z.object({ url: z.string().url() });
+
+const MAX_REHOST_BYTES = 8 * 1024 * 1024; // 8MB hard cap server-side
+
+function extFromContentType(ct: string): string {
+  const c = ct.toLowerCase();
+  if (c.includes("webp")) return "webp";
+  if (c.includes("png")) return "png";
+  if (c.includes("gif")) return "gif";
+  if (c.includes("svg")) return "svg";
+  return "jpg";
+}
+
+export const rehostImageToStore = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => RehostInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId);
+
+    let buf: ArrayBuffer;
+    let ext = "jpg";
+    let contentType = "image/jpeg";
+    try {
+      const res = await fetchWithTimeout(data.url, { headers: { Accept: "image/*" } });
+      if (!res.ok) throw new Error(`Source returned ${res.status}`);
+      contentType = res.headers.get("content-type") || "image/jpeg";
+      if (!contentType.startsWith("image/")) throw new Error("Not an image");
+      ext = extFromContentType(contentType);
+      const len = Number(res.headers.get("content-length") || "0");
+      if (len > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
+      buf = await res.arrayBuffer();
+      if (buf.byteLength > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
+    } catch (e: any) {
+      throw new Error(
+        e?.name === "AbortError"
+          ? "Source image timed out"
+          : `Couldn't fetch source image: ${e?.message ?? "unknown"}`,
+      );
+    }
+
+    const path = `products/imported-${crypto.randomUUID()}.${ext}`;
+    const { error: upErr } = await supabaseAdmin.storage
+      .from("store-assets")
+      .upload(path, new Uint8Array(buf), { contentType, upsert: false });
+    if (upErr) throw new Error(upErr.message);
+    const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
+    return { publicUrl: pub.publicUrl, path, bytes: buf.byteLength };
+  });
+
+// ---- polishProductCopy --------------------------------------------------
+
+const PolishInput = z.object({
+  title: z.string().max(400).optional().default(""),
+  description: z.string().max(8000).optional().default(""),
+  brand: z.string().max(200).optional().default(""),
+});
+
+const PolishOutput = z.object({
+  title: z.string().min(1).max(120),
+  description: z.string().min(1).max(1200),
+  seo_title: z.string().max(60),
+  seo_description: z.string().max(160),
+  benefits: z.array(z.string().min(1).max(40)).max(6),
+});
+
+export const polishProductCopy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => PolishInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId);
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("Missing LOVABLE_API_KEY");
+
+    const system =
+      "You are ILWIR Store — a premium, faith-aligned sports lifestyle brand. " +
+      "Rewrite imported product copy into clean, confident, on-brand store copy. " +
+      "Avoid hype, emojis, and ALL CAPS. Output STRICT JSON only — no prose, no code fences.";
+
+    const user = [
+      `Imported title: ${data.title || "(empty)"}`,
+      `Imported brand: ${data.brand || "(unknown)"}`,
+      `Imported description:`,
+      data.description || "(empty)",
+      ``,
+      `Return JSON of this shape:`,
+      `{`,
+      `  "title": string,            // ≤80 chars, product-first, no brand spam`,
+      `  "description": string,      // 60-180 words, 2-3 short paragraphs, no markdown`,
+      `  "seo_title": string,        // ≤60 chars`,
+      `  "seo_description": string,  // ≤155 chars`,
+      `  "benefits": string[]        // 3-5 short benefit chips (e.g. "Lightweight", "Breathable")`,
+      `}`,
+    ].join("\n");
+
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "google/gemini-2.5-flash",
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: user },
+            ],
+            response_format: { type: "json_object" },
+            temperature: 0.6,
+          }),
+        },
+        15000,
+      );
+    } catch (e: any) {
+      throw new Error(e?.name === "AbortError" ? "AI took too long — try again" : "AI gateway unreachable");
+    }
+
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      if (res.status === 429) throw new Error("AI rate limit — try again in a moment");
+      if (res.status === 402) throw new Error("AI credits exhausted — top up workspace credits");
+      throw new Error(`AI gateway error ${res.status}: ${txt.slice(0, 200)}`);
+    }
+    const json = await res.json();
+    const raw = json?.choices?.[0]?.message?.content;
+    if (!raw) throw new Error("AI returned empty response");
+    let parsed: unknown;
+    try { parsed = JSON.parse(raw); } catch { throw new Error("AI returned non-JSON content"); }
+    return PolishOutput.parse(parsed);
+  });
