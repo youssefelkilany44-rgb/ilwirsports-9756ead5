@@ -23,7 +23,9 @@ import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
+import { computeOVR } from "@/lib/stat-meta";
+import { recordPlayerCardShare } from "@/lib/player-share.functions";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
@@ -39,11 +41,15 @@ type Props = {
 
 type Aspect = "square" | "story";
 
-const CAPTIONS = (data: { level: number; streak: number }) => [
-  `Level ${data.level} and climbing 🔥 No ego, just ILWIR. Come play → ilwirsports.app/play`,
-  `${data.streak}-day streak. Built with purpose, driven by passion. Join the movement → ilwirsports.app/play`,
-  `Sport. Brotherhood. Identity. This is my ILWIR card. Come build yours → ilwirsports.app/play`,
-];
+const CAPTIONS = (data: { level: number; streak: number; ovr: number | null; sport: string | null }) => {
+  const ovrStr = data.ovr != null ? ` · OVR ${data.ovr}` : "";
+  const sportStr = data.sport ? ` ${data.sport}.` : "";
+  return [
+    `Lv ${data.level}${ovrStr} and rising 🔥 No Ego. Just ILWIR. Come play → ilwirsports.app/play`,
+    `${data.streak}-day streak${ovrStr}.${sportStr} Built with purpose, driven by passion → ilwirsports.app/play`,
+    `Sport. Brotherhood. Identity. This is my ILWIR card. Come build yours → ilwirsports.app/play`,
+  ];
+};
 
 export function PlayerCardExportSheet({
   open,
