@@ -30,7 +30,11 @@ const SmartImageInner = forwardRef<HTMLImageElement, Props>(function SmartImageI
   ref,
 ) {
   const tRef = useRef<number>(typeof performance !== "undefined" ? performance.now() : 0);
-  const props = imgProps(src ?? "", {
+  // Gallery media is a private bucket — swap legacy public URLs and bare
+  // storage paths for a short-lived signed URL on the fly.
+  const galleryResolved = useGalleryUrl(isGalleryMediaUrl(src) ? src : null);
+  const effectiveSrc = galleryResolved ?? src ?? "";
+  const props = imgProps(effectiveSrc, {
     width,
     height,
     quality,
