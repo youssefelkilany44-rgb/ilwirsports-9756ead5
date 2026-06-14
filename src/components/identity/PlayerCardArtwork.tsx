@@ -11,6 +11,43 @@
  */
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import type { StatBlock } from "@/lib/athlete-stats.functions";
+import ilwirEmblem from "@/assets/ilwir-sports-logo.png";
+
+/** Tier accent — controls pillar icon color + emblem glow so the whole card "levels up". */
+const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: string }> = {
+  free:  { color: "oklch(0.86 0.10 156)", glow: "oklch(0.78 0.17 156 / 0.35)", soft: "oklch(0.82 0.04 200 / 0.55)" },
+  plus:  { color: "oklch(0.92 0.16 84)",  glow: "oklch(0.88 0.16 84 / 0.55)",  soft: "oklch(0.88 0.16 84 / 0.30)" },
+  pro:   { color: "oklch(0.88 0.14 200)", glow: "oklch(0.82 0.14 320 / 0.55)", soft: "oklch(0.86 0.10 200 / 0.30)" },
+  elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
+};
+
+const PILLARS: Array<{ key: string; label: string; path: string }> = [
+  // IMAN — crescent + star
+  { key: "IMAN", label: "IMAN", path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" },
+  // LEADERSHIP — crown
+  { key: "LEAD", label: "LEADERSHIP", path: "M8 22l8 10 8-18 8 18 8-10 8 10v14H8zM8 44h48v6H8z" },
+  // WORKRATE — lightning
+  { key: "WORK", label: "WORKRATE", path: "M34 4 12 36h14l-4 24 24-34H32z" },
+  // IKHLAS — heart
+  { key: "IKH",  label: "IKHLAS", path: "M32 56S6 40 6 22a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 34-26 34z" },
+  // RESPECT — handshake / clasped hands (simplified shield+check)
+  { key: "RESP", label: "RESPECT", path: "M32 4 8 14v18c0 14 11 24 24 28 13-4 24-14 24-28V14zm-3 36L18 29l4-4 7 7 15-15 4 4z" },
+];
+
+function PillarIcon({ id, d, color, glow, size = 44 }: { id: string; d: string; color: string; glow: string; size?: number }) {
+  const gid = `pg-${id}`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: `drop-shadow(0 0 8px ${glow})` }}>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="1" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.55" />
+        </linearGradient>
+      </defs>
+      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export type PlayerCardData = {
   name: string;
@@ -201,7 +238,9 @@ export function PlayerCardArtwork(props: Props) {
   const { aspect } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
+  const accent = TIER_ACCENT[props.membershipTier];
   const isStory = aspect === "story";
+  const radarSize = isStory ? 520 : 380;
 
   return (
     <div
@@ -252,7 +291,7 @@ export function PlayerCardArtwork(props: Props) {
             />
           ) : null}
 
-          {/* Top brand row */}
+          {/* Top brand row — emblem + tier label */}
           <div
             style={{
               display: "flex",
@@ -262,14 +301,35 @@ export function PlayerCardArtwork(props: Props) {
               zIndex: 1,
             }}
           >
-            <div
-              style={{
-                font: "900 22px ui-monospace, monospace",
-                letterSpacing: "0.36em",
-                color: "oklch(0.88 0.16 84)",
-              }}
-            >
-              ILWIR
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div
+                style={{
+                  width: isStory ? 72 : 60,
+                  height: isStory ? 72 : 60,
+                  borderRadius: 16,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: `radial-gradient(60% 60% at 50% 50%, ${accent.soft}, transparent 70%)`,
+                  filter: `drop-shadow(0 0 14px ${accent.glow})`,
+                }}
+              >
+                <img
+                  src={ilwirEmblem}
+                  alt=""
+                  crossOrigin="anonymous"
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              </div>
+              <div
+                style={{
+                  font: "900 22px ui-monospace, monospace",
+                  letterSpacing: "0.36em",
+                  color: "oklch(0.88 0.16 84)",
+                }}
+              >
+                ILWIR
+              </div>
             </div>
             <div
               style={{
@@ -282,6 +342,7 @@ export function PlayerCardArtwork(props: Props) {
               {visuals.label} · Player Card
             </div>
           </div>
+
 
           {/* Identity */}
           <div
@@ -442,62 +503,121 @@ export function PlayerCardArtwork(props: Props) {
             />
           </div>
 
-          {/* OVR + Radar — single balanced hero, OVR centered inside radar */}
+          {/* OVR beside Radar — FIFA-style side-by-side, radar fully visible */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              gap: isStory ? 36 : 22,
               marginTop: isStory ? 56 : 32,
               position: "relative",
               zIndex: 1,
             }}
           >
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <MiniRadar stats={props.stats} size={isStory ? 520 : 380} />
-              {typeof props.ovr === "number" ? (
+            {typeof props.ovr === "number" ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: isStory ? "24px 28px" : "18px 22px",
+                  borderRadius: 28,
+                  border: `2px solid ${accent.color}`,
+                  background: `linear-gradient(160deg, ${accent.soft}, transparent 70%), radial-gradient(120% 80% at 50% 0%, oklch(0.16 0.02 160 / 0.85), oklch(0.08 0 0 / 0.92) 70%)`,
+                  boxShadow: `0 12px 40px ${accent.glow}`,
+                  minWidth: isStory ? 200 : 150,
+                }}
+              >
                 <div
                   style={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "50%",
-                    transform: "translate(-50%, -50%)",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: isStory ? 168 : 128,
-                    height: isStory ? 168 : 128,
-                    borderRadius: 999,
-                    border: "2px solid oklch(0.88 0.16 84 / 0.75)",
-                    background:
-                      "radial-gradient(60% 60% at 50% 40%, oklch(0.10 0.01 240 / 0.92), oklch(0.08 0 0 / 0.96) 70%)",
-                    boxShadow: "0 8px 32px oklch(0.88 0.16 84 / 0.18)",
+                    font: `900 ${isStory ? 132 : 100}px system-ui`,
+                    lineHeight: 0.95,
+                    letterSpacing: "-0.04em",
+                    color: "oklch(0.98 0.06 84)",
+                    textShadow: `0 0 24px ${accent.glow}`,
                   }}
                 >
-                  <div
-                    style={{
-                      font: "900 11px ui-monospace, monospace",
-                      letterSpacing: "0.32em",
-                      color: "oklch(0.86 0.10 84 / 0.85)",
-                    }}
-                  >
-                    OVR
-                  </div>
-                  <div
-                    style={{
-                      font: `900 ${isStory ? 76 : 58}px system-ui`,
-                      lineHeight: 1,
-                      letterSpacing: "-0.02em",
-                      color: "oklch(0.96 0.14 84)",
-                    }}
-                  >
-                    {props.ovr}
-                  </div>
+                  {props.ovr}
                 </div>
-              ) : null}
-            </div>
+                <div
+                  style={{
+                    marginTop: 8,
+                    font: "900 13px ui-monospace, monospace",
+                    letterSpacing: "0.36em",
+                    color: accent.color,
+                  }}
+                >
+                  OVR
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    font: "700 10px ui-monospace, monospace",
+                    letterSpacing: "0.28em",
+                    color: "oklch(0.86 0.10 84 / 0.7)",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {visuals.label}
+                </div>
+              </div>
+            ) : null}
+            <MiniRadar stats={props.stats} size={radarSize} />
           </div>
+
+          {/* 5 Pillars row — tier-themed icons + labels */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: isStory ? 16 : 10,
+              marginTop: isStory ? 44 : 28,
+              padding: isStory ? "20px 18px" : "16px 14px",
+              borderRadius: 22,
+              border: `1px solid ${accent.soft}`,
+              background:
+                "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            {PILLARS.map((p) => (
+              <div
+                key={p.key}
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "flex-start",
+                  gap: 8,
+                }}
+              >
+                <PillarIcon
+                  id={`${p.key}-${aspect}`}
+                  d={p.path}
+                  color={accent.color}
+                  glow={accent.glow}
+                  size={isStory ? 52 : 40}
+                />
+                <div
+                  style={{
+                    font: `800 ${isStory ? 12 : 10}px ui-monospace, monospace`,
+                    letterSpacing: "0.22em",
+                    color: accent.color,
+                    textAlign: "center",
+                    textShadow: `0 0 8px ${accent.glow}`,
+                  }}
+                >
+                  {p.label}
+                </div>
+              </div>
+            ))}
+          </div>
+
 
 
           {/* Pinned badges */}
