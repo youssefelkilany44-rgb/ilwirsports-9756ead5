@@ -6787,6 +6787,7 @@ export type Database = {
         }[]
       }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
+      record_card_referral: { Args: { _sharer_handle: string }; Returns: Json }
       record_player_share: {
         Args: {
           _caption?: string
