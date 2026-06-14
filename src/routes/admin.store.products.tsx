@@ -81,7 +81,10 @@ function ProductsPage() {
         </button>
       </div>
 
+      <ImportSourcesPanel onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })} />
+
       <div className="mt-8 space-y-3">
+
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
         {(data ?? []).map((p: any) => (
           <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
