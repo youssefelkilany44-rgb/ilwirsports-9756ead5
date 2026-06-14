@@ -18,12 +18,16 @@
  * READ-ONLY: award_xp, all XP triggers, REWARDS, reward_unlocks.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/golden-session-pick")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });

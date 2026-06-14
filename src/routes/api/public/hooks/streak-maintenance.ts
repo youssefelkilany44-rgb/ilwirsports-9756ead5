@@ -20,6 +20,7 @@
  * NEVER double-awards.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { enqueueNotification } from "@/lib/notify.server";
 import { detectAndUnlockAchievementsFor } from "@/lib/achievements.functions";
 
@@ -37,8 +38,11 @@ const DEFAULT_FREEZE_ALLOWANCE = 1;
 export const Route = createFileRoute("/api/public/hooks/streak-maintenance")({
   server: {
     handlers: {
-      POST: handler,
-      GET: handler,
+      POST: async (ctx: { request: Request }) => {
+          const r = await requireCronAuth(ctx.request);
+          if (r) return r;
+          return handler();
+        },
     },
   },
 });
