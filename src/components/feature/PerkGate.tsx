@@ -23,7 +23,7 @@ export function PerkGate({
   fallback?: ReactNode;
 }) {
   const { has, isLoading } = useMembership();
-  const membershipsFlag = useFeatureFlag("memberships" as any);
+  const membershipsFlag = useFeatureFlag("memberships");
   if (isLoading) return <>{children}</>;
   if (has(perk)) return <>{children}</>;
   if (fallback) return <>{fallback}</>;
