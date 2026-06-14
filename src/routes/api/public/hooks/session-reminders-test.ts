@@ -26,11 +26,11 @@ export const Route = createFileRoute("/api/public/hooks/session-reminders-test")
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // ---- AuthN: admin JWT OR project anon key
+        // ---- AuthN: admin JWT OR cron Bearer secret
         let isAuthorized = false;
         const authHeader = request.headers.get("authorization");
-        const apiKey = request.headers.get("apikey");
-        if (apiKey && apiKey === process.env.SUPABASE_PUBLISHABLE_KEY) {
+        const cronGate = await requireCronAuth(request);
+        if (!cronGate) {
           isAuthorized = true;
         } else if (authHeader?.startsWith("Bearer ")) {
           try {
