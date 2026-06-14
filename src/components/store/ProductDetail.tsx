@@ -308,9 +308,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
-          <p className="mt-3 font-display text-2xl text-amber-200">
-            {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
-          </p>
+          <div className="mt-3">
+            <MemberPrice priceCents={price} currency={product.currency} />
+          </div>
 
           {product.description && (
             <p className="mt-5 max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/75">
