@@ -28,6 +28,8 @@ import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { MemberPrice } from "@/components/membership/MemberPrice";
+import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode } from "./types";
 
 
