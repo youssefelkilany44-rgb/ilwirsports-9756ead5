@@ -12,7 +12,7 @@ import { useServerFn } from "@tanstack/react-start";
 // html-to-image is dynamically imported in the click handler so its
 // browser-only globals never run during SSR.
 import QRCode from "qrcode";
-import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle, X } from "lucide-react";
+import { Download, Loader2, Sparkles, Share2, Instagram, MessageCircle, X, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogPortal, DialogTitle, DialogClose } from "@/components/ui/dialog";
