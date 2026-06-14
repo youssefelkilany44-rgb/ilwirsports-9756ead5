@@ -22,20 +22,40 @@ const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: s
 };
 
 /**
- * Per-tier "metallic foil" text fill + 3D bevel.
- * Returns inline style props you can spread onto a text element.
- * Elite = gold foil, Pro = holo iridescent, Plus = gold, Free = bright pearl/emerald.
+ * Per-tier solid accent — used as the always-visible text color AND as the
+ * fallback when background-clip:text fails (e.g. in html-to-image's
+ * foreignObject SVG, which is a known limitation).
  */
-function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean }) {
+const TIER_SOLID: Record<MembershipTier, string> = {
+  free:  "#E8FFF4",
+  plus:  "#FFD27A",
+  pro:   "#CFE9FF",
+  elite: "#FFE08A",
+};
+
+/**
+ * Feature-detect background-clip:text support AND whether we're in an
+ * export render (PNG rasterization). The export DOM sets
+ * `data-export-mode="solid"` on the artwork root so we degrade gracefully
+ * — gradient text otherwise comes out blank in the exported PNG.
+ */
+function supportsBgClipText(): boolean {
+  if (typeof window === "undefined" || typeof CSS === "undefined") return false;
+  try {
+    return CSS.supports("background-clip", "text") || CSS.supports("-webkit-background-clip", "text");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Per-tier "metallic foil" text fill + 3D bevel.
+ * `exportSafe` forces solid tier color (no background-clip) so html-to-image
+ * never produces blank text.
+ */
+function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: boolean }) {
   const hero = opts?.hero;
-  const gradient =
-    tier === "elite"
-      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
-      : tier === "pro"
-        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
-        : tier === "plus"
-          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
-          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
+  const solid = TIER_SOLID[tier];
   const glow =
     tier === "elite"
       ? "oklch(0.92 0.18 84 / 0.85)"
@@ -44,18 +64,37 @@ function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean }) {
         : tier === "plus"
           ? "oklch(0.88 0.16 84 / 0.7)"
           : "oklch(0.86 0.12 156 / 0.55)";
-  // 3D bevel: dark drop + top highlight
   const bevel = hero
     ? `0 2px 0 rgba(255,255,255,0.35), 0 -1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.65), 0 0 36px ${glow}`
     : `0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(0,0,0,0.55), 0 0 14px ${glow}`;
+
+  // Export-safe path: solid tier color, no background-clip, always visible.
+  if (opts?.exportSafe || !supportsBgClipText()) {
+    return {
+      color: solid,
+      WebkitTextFillColor: solid,
+      textShadow: bevel,
+      filter: `drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 ${hero ? 18 : 8}px ${glow})`,
+    } as React.CSSProperties;
+  }
+
+  const gradient =
+    tier === "elite"
+      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
+      : tier === "pro"
+        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
+        : tier === "plus"
+          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
+          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
   return {
+    // `color` is the fallback that wins if WebkitTextFillColor:transparent
+    // is dropped (some rasterizers / older Safari). Never blank.
+    color: solid,
     backgroundImage: gradient,
     WebkitBackgroundClip: "text" as const,
     backgroundClip: "text" as const,
     WebkitTextFillColor: "transparent" as const,
-    color: "transparent",
     textShadow: bevel,
-    // filter adds a true glow underneath the gradient text
     filter: `drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 ${hero ? 18 : 8}px ${glow})`,
   } as React.CSSProperties;
 }
@@ -126,6 +165,12 @@ export type PlayerCardData = {
 
 type Props = PlayerCardData & {
   aspect: "square" | "story";
+  /**
+   * When true, gradient text falls back to a solid tier color. The export
+   * pipeline (html-to-image) should set this — foreignObject SVG
+   * rasterization drops `-webkit-background-clip:text`, producing blank PNGs.
+   */
+  exportSafe?: boolean;
 };
 
 const SIZE = {
@@ -429,12 +474,13 @@ function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color
 }
 
 export function PlayerCardArtwork(props: Props) {
-  const { aspect } = props;
+  const { aspect, exportSafe } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
   const accent = TIER_ACCENT[props.membershipTier];
   const tier = props.membershipTier;
   const isStory = aspect === "story";
+  const fx = (hero?: boolean) => tierTextFx(tier, { hero, exportSafe });
   const radarSize = isStory ? 480 : 300;
   const innerPad = isStory ? 52 : 36;
 
@@ -541,7 +587,7 @@ export function PlayerCardArtwork(props: Props) {
                 style={{
                   font: "900 24px ui-monospace, monospace",
                   letterSpacing: "0.36em",
-                  ...tierTextFx(tier),
+                  ...fx(),
                 }}
               >
                 ILWIR
@@ -623,7 +669,7 @@ export function PlayerCardArtwork(props: Props) {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
-                  ...tierTextFx(tier, { hero: true }),
+                  ...fx(true),
                 }}
               >
                 {props.name}
@@ -653,7 +699,7 @@ export function PlayerCardArtwork(props: Props) {
                   font: `900 ${isStory ? 17 : 14}px ui-monospace, monospace`,
                   letterSpacing: "0.2em",
                   textTransform: "uppercase",
-                  ...tierTextFx(tier),
+                  ...fx(),
                 }}
               >
                 Lv {props.level} · {props.tierName}
@@ -758,7 +804,7 @@ export function PlayerCardArtwork(props: Props) {
                     font: `900 ${isStory ? 140 : 82}px system-ui`,
                     lineHeight: 0.95,
                     letterSpacing: "-0.045em",
-                    ...tierTextFx(tier, { hero: true }),
+                    ...fx(true),
                   }}
                 >
                   {props.ovr}
@@ -768,7 +814,7 @@ export function PlayerCardArtwork(props: Props) {
                     marginTop: 8,
                     font: "900 14px ui-monospace, monospace",
                     letterSpacing: "0.36em",
-                    ...tierTextFx(tier),
+                    ...fx(),
                   }}
                 >
                   OVR
@@ -831,7 +877,7 @@ export function PlayerCardArtwork(props: Props) {
                     font: `900 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.22em",
                     textAlign: "center",
-                    ...tierTextFx(tier),
+                    ...fx(),
                   }}
                 >
                   {p.label}
@@ -881,7 +927,7 @@ export function PlayerCardArtwork(props: Props) {
                 style={{
                   font: `900 ${isStory ? 38 : 24}px system-ui`,
                   letterSpacing: "-0.015em",
-                  ...tierTextFx(tier, { hero: isStory }),
+                  ...fx(isStory),
                 }}
               >
                 No Ego. Just ILWIR.

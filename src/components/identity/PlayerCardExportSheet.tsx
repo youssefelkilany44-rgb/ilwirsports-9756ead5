@@ -500,7 +500,7 @@ export function PlayerCardExportSheet({
             overflow: "hidden",
           }}
         >
-          {cardData ? <PlayerCardArtwork aspect={aspect} {...cardData} /> : null}
+          {cardData ? <PlayerCardArtwork aspect={aspect} exportSafe {...cardData} /> : null}
         </div>
         {/* Suppress unused-name reference */}
         <span className="sr-only">{displayName}</span>
