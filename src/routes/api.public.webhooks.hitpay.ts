@@ -90,9 +90,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         const valid = verifyHmac(payload, salt);
-        const orderId = payload.reference_number || null;
-        const eventType = (payload.status || "").toLowerCase() || null;
-        const providerRef = payload.payment_request_id || payload.id || null;
+        const orderId = payload.reference_number || payload.reference || null;
+        const eventType = (payload.status || payload.event || "").toLowerCase() || null;
+        const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
+        const recurringBillingId =
+          payload.recurring_billing_id || payload.subscription_id || null;
 
         if (!valid) {
           await logEvent({
