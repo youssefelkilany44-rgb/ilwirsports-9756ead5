@@ -117,6 +117,81 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("ok");
         }
 
+        // ---- Membership recurring billing branch ----
+        if (orderId.startsWith("mem_")) {
+          const intentId = orderId.slice(4);
+          try {
+            const { data: intent } = await supabaseAdmin
+              .from("membership_billing_intents")
+              .select("*")
+              .eq("id", intentId)
+              .maybeSingle();
+            if (intent) {
+              const status =
+                eventType === "completed" || eventType === "succeeded"
+                  ? "active"
+                  : eventType === "failed"
+                    ? "past_due"
+                    : eventType === "cancelled" || eventType === "canceled"
+                      ? "cancelled"
+                      : null;
+              if (status) {
+                const eventId = `hitpay:${providerRef ?? intent.id}:${eventType}`;
+                await supabaseAdmin.rpc("apply_membership_event", {
+                  _event_id: eventId,
+                  _event_type: eventType ?? "unknown",
+                  _user_id: intent.user_id,
+                  _tier: intent.tier as any,
+                  _cycle: intent.cycle,
+                  _status: status as any,
+                  _provider: "hitpay",
+                  _provider_ref: providerRef ?? null,
+                  _payload: payload as any,
+                });
+                await supabaseAdmin
+                  .from("membership_billing_intents")
+                  .update({
+                    status:
+                      status === "active"
+                        ? "completed"
+                        : status === "past_due"
+                          ? "failed"
+                          : "cancelled",
+                    provider_ref: providerRef ?? intent.provider_ref,
+                  })
+                  .eq("id", intent.id);
+
+                if (status === "active") {
+                  try {
+                    const { notifyUsers } = await import("@/lib/notify.server");
+                    await notifyUsers({
+                      userIds: [intent.user_id as string],
+                      category: "general",
+                      title: "Membership active 🎉",
+                      body: `Welcome to ILWIR ${String(intent.tier).toUpperCase()}.`,
+                      url: "/membership",
+                      source: "webhooks.hitpay",
+                      event: "membership_active",
+                      dedupeKey: `membership_active:${intent.id}`,
+                    });
+                  } catch {}
+                }
+              }
+            }
+          } catch (e) {
+            console.warn("[hitpay/mem] failed", (e as Error).message);
+          }
+          await logEvent({
+            event_type: eventType,
+            order_id: orderId,
+            signature_valid: true,
+            http_status: 200,
+            payload,
+          });
+          return new Response("ok");
+        }
+        // ---- End membership branch ----
+
         const newPaymentStatus =
           eventType === "completed" || eventType === "succeeded"
             ? "succeeded"
