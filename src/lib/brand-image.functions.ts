@@ -114,6 +114,9 @@ export const brandImageForStore = createServerFn({ method: "POST" })
     try {
       srcBytes = await fetchImageBytes(data.url);
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That image URL points to a private/internal address and was blocked.");
+      }
       throw new Error(`source fetch failed: ${e?.message ?? "unknown"}`);
     }
 
