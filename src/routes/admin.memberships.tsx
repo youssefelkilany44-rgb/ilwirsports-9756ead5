@@ -1,0 +1,333 @@
+/**
+ * MEM-4 — /admin/memberships console.
+ *
+ * - Filter by tier/status, search by username/display_name
+ * - KPI strip (MRR, active by tier, past_due, pending intents, 30d churn)
+ * - Manual grant by user_id + tier
+ * - Soft revoke (cancel auto-renew) or hard revoke (cancel now)
+ * - Approve pending DuitNow yearly intents
+ */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  adminListMemberships,
+  adminListPendingIntents,
+  adminMembershipKpis,
+  adminGrantMembership,
+  adminRevokeMembership,
+} from "@/lib/membership-admin.functions";
+import { approveMembershipIntent } from "@/lib/membership-billing.functions";
+
+export const Route = createFileRoute("/admin/memberships")({
+  component: AdminMembershipsRoute,
+});
+
+function fmtDate(iso: string | null) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-MY", { dateStyle: "medium" });
+}
+function money(c: number) {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format((c ?? 0) / 100);
+}
+
+function AdminMembershipsRoute() {
+  const qc = useQueryClient();
+  const [tier, setTier] = useState<string>("");
+  const [status, setStatus] = useState<string>("");
+  const [q, setQ] = useState<string>("");
+
+  const listFn = useServerFn(adminListMemberships);
+  const intentsFn = useServerFn(adminListPendingIntents);
+  const kpiFn = useServerFn(adminMembershipKpis);
+  const grantFn = useServerFn(adminGrantMembership);
+  const revokeFn = useServerFn(adminRevokeMembership);
+  const approveFn = useServerFn(approveMembershipIntent);
+
+  const kpi = useQuery({
+    queryKey: ["admin-mem-kpi"],
+    queryFn: () => kpiFn(),
+  });
+
+  const list = useQuery({
+    queryKey: ["admin-mem-list", tier, status, q],
+    queryFn: () =>
+      listFn({
+        data: {
+          tier: (tier || undefined) as any,
+          status: (status || undefined) as any,
+          q: q || undefined,
+        },
+      }),
+  });
+
+  const intents = useQuery({
+    queryKey: ["admin-mem-intents"],
+    queryFn: () => intentsFn(),
+  });
+
+  const grant = useMutation({
+    mutationFn: (vars: { user_id: string; tier: "plus" | "pro" | "elite"; note?: string }) =>
+      grantFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Membership granted");
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Grant failed"),
+  });
+
+  const revoke = useMutation({
+    mutationFn: (vars: { user_id: string; tier: "plus" | "pro" | "elite"; hard: boolean }) =>
+      revokeFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Updated");
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Revoke failed"),
+  });
+
+  const approve = useMutation({
+    mutationFn: (intent_id: string) => approveFn({ data: { intent_id } }),
+    onSuccess: () => {
+      toast.success("Intent approved");
+      qc.invalidateQueries({ queryKey: ["admin-mem-intents"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Approve failed"),
+  });
+
+  const k = (kpi.data as any) ?? {};
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Memberships</h1>
+          <p className="text-sm text-mist">Grant, revoke, approve manual receipts.</p>
+        </div>
+        <Link
+          to={"/membership" as never}
+          className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gold hover:bg-gold/20"
+        >
+          View /membership
+        </Link>
+      </header>
+
+      {/* KPI strip */}
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-7">
+        {[
+          ["MRR", money(Number(k.mrr_cents ?? 0))],
+          ["Plus", k.active_plus ?? 0],
+          ["Pro", k.active_pro ?? 0],
+          ["Elite", k.active_elite ?? 0],
+          ["Past due", k.past_due ?? 0],
+          ["Pending", k.pending_intents ?? 0],
+          ["Churn 30d", k.cancelled_30d ?? 0],
+        ].map(([label, value]) => (
+          <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-mist">{label as string}</div>
+            <div className="mt-1 font-display text-xl font-bold">{value as any}</div>
+          </div>
+        ))}
+      </section>
+
+      {/* Pending intents */}
+      <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
+        <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-200">
+          Pending DuitNow receipts
+        </h2>
+        <div className="mt-3 divide-y divide-white/10">
+          {(intents.data ?? []).length === 0 ? (
+            <p className="py-3 text-sm text-mist">No pending receipts.</p>
+          ) : (
+            (intents.data ?? []).map((row: any) => (
+              <div key={row.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                <span className="font-mono text-xs text-mist">{row.id.slice(0, 8)}</span>
+                <span className="font-bold">@{row.profile?.username ?? row.user_id.slice(0, 8)}</span>
+                <span className="uppercase">{row.tier}</span>
+                <span className="text-mist">{row.cycle}</span>
+                <span>{money(row.amount_cents)}</span>
+                <span className="text-mist">ref: {row.provider_ref ?? "—"}</span>
+                <button
+                  onClick={() => approve.mutate(row.id)}
+                  disabled={approve.isPending}
+                  className="ml-auto rounded-full bg-emerald-500/80 px-3 py-1 text-xs font-bold uppercase text-onyx hover:bg-emerald-400 disabled:opacity-60"
+                >
+                  Approve
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+
+      {/* Filters + manual grant */}
+      <section className="grid gap-3 md:grid-cols-[1fr_auto]">
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={tier}
+            onChange={(e) => setTier(e.target.value)}
+            className="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm"
+          >
+            <option value="">All tiers</option>
+            <option value="plus">Plus</option>
+            <option value="pro">Pro</option>
+            <option value="elite">Elite</option>
+          </select>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm"
+          >
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="past_due">Past due</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="expired">Expired</option>
+          </select>
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search username / name"
+            className="min-w-[200px] flex-1 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-sm"
+          />
+        </div>
+        <ManualGrant onGrant={(v) => grant.mutate(v)} pending={grant.isPending} />
+      </section>
+
+      {/* List */}
+      <section className="overflow-x-auto rounded-2xl border border-white/10">
+        <table className="min-w-full text-sm">
+          <thead className="bg-white/5 text-left text-[10px] uppercase tracking-wider text-mist">
+            <tr>
+              <th className="px-3 py-2">User</th>
+              <th className="px-3 py-2">Tier</th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Period end</th>
+              <th className="px-3 py-2">Provider</th>
+              <th className="px-3 py-2">Auto-renew</th>
+              <th className="px-3 py-2"></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/10">
+            {list.isLoading ? (
+              <tr>
+                <td colSpan={7} className="p-4 text-center text-mist">
+                  Loading…
+                </td>
+              </tr>
+            ) : (list.data ?? []).length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-4 text-center text-mist">
+                  No memberships match.
+                </td>
+              </tr>
+            ) : (
+              (list.data ?? []).map((r: any) => (
+                <tr key={r.id} className="hover:bg-white/[0.03]">
+                  <td className="px-3 py-2">
+                    <div className="font-medium">@{r.username ?? r.user_id.slice(0, 8)}</div>
+                    {r.display_name ? <div className="text-xs text-mist">{r.display_name}</div> : null}
+                  </td>
+                  <td className="px-3 py-2 uppercase">{r.tier}</td>
+                  <td className="px-3 py-2">
+                    <span
+                      className={
+                        r.status === "active"
+                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200"
+                          : r.status === "past_due"
+                            ? "rounded-full bg-rose-500/15 px-2 py-0.5 text-xs text-rose-200"
+                            : "rounded-full bg-white/10 px-2 py-0.5 text-xs text-mist"
+                      }
+                    >
+                      {r.status}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 text-mist">{fmtDate(r.period_end)}</td>
+                  <td className="px-3 py-2 text-mist">{r.provider}</td>
+                  <td className="px-3 py-2">{r.cancel_at_period_end ? "off" : "on"}</td>
+                  <td className="px-3 py-2 text-right">
+                    {!r.cancel_at_period_end ? (
+                      <button
+                        className="rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/5"
+                        onClick={() => revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: false })}
+                      >
+                        Stop auto-renew
+                      </button>
+                    ) : (
+                      <button
+                        className="rounded-md border border-rose-400/40 px-2 py-1 text-xs text-rose-200 hover:bg-rose-500/10"
+                        onClick={() => {
+                          if (!confirm("Hard cancel now? User loses perks immediately.")) return;
+                          revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: true });
+                        }}
+                      >
+                        Cancel now
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </section>
+    </div>
+  );
+}
+
+function ManualGrant({
+  onGrant,
+  pending,
+}: {
+  onGrant: (v: { user_id: string; tier: "plus" | "pro" | "elite"; note?: string }) => void;
+  pending: boolean;
+}) {
+  const [userId, setUserId] = useState("");
+  const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
+  const [note, setNote] = useState("");
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!userId) return;
+        onGrant({ user_id: userId, tier, note: note || undefined });
+      }}
+    >
+      <input
+        value={userId}
+        onChange={(e) => setUserId(e.target.value)}
+        placeholder="User UUID"
+        className="w-[280px] rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-xs"
+      />
+      <select
+        value={tier}
+        onChange={(e) => setTier(e.target.value as any)}
+        className="rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-xs"
+      >
+        <option value="plus">Plus</option>
+        <option value="pro">Pro</option>
+        <option value="elite">Elite</option>
+      </select>
+      <input
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        placeholder="note (optional)"
+        className="w-[160px] rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-xs"
+      />
+      <button
+        type="submit"
+        disabled={pending}
+        className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-bold uppercase text-onyx hover:bg-emerald-400 disabled:opacity-60"
+      >
+        Grant
+      </button>
+    </form>
+  );
+}

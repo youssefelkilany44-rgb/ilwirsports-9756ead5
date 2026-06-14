@@ -1,0 +1,154 @@
+/**
+ * MEM-8 — /membership/billing
+ * Lists this user's billing history (intents log) + auto-renew toggle.
+ * Active tier comes from useMembership(); detail (period_end, cancel_at_period_end)
+ * from getMyMembershipDetail.
+ */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Receipt } from "lucide-react";
+import {
+  getMyBillingHistory,
+  getMyMembershipDetail,
+  cancelMyAutoRenew,
+} from "@/lib/membership-admin.functions";
+import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+
+export const Route = createFileRoute("/membership/billing")({
+  head: () => ({
+    meta: [
+      { title: "Billing — ILWIR Membership" },
+      { name: "description", content: "Your membership receipts, renewal status, and auto-renew controls." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: BillingPage,
+});
+
+function money(c: number, ccy = "MYR") {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: ccy }).format((c ?? 0) / 100);
+}
+function fmtDate(iso: string | null | undefined) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function StatusPill({ status }: { status: string }) {
+  const map: Record<string, string> = {
+    completed: "bg-emerald-500/15 text-emerald-200",
+    pending: "bg-amber-500/15 text-amber-100",
+    failed: "bg-rose-500/15 text-rose-200",
+    cancelled: "bg-white/10 text-mist",
+  };
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${map[status] ?? "bg-white/10 text-mist"}`}>
+      {status}
+    </span>
+  );
+}
+
+function BillingPage() {
+  const qc = useQueryClient();
+  const histFn = useServerFn(getMyBillingHistory);
+  const detailFn = useServerFn(getMyMembershipDetail);
+  const cancelFn = useServerFn(cancelMyAutoRenew);
+
+  const hist = useQuery({
+    queryKey: ["my-billing"],
+    queryFn: () => histFn(),
+  });
+  const detail = useQuery({
+    queryKey: ["my-membership-detail-billing"],
+    queryFn: () => detailFn(),
+  });
+
+  const cancel = useMutation({
+    mutationFn: (tier: "plus" | "pro" | "elite") => cancelFn({ data: { tier } }),
+    onSuccess: () => {
+      toast.success("Auto-renew turned off — perks remain until period end.");
+      qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
+      qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not cancel"),
+  });
+
+  const m = detail.data as any;
+  const tier = (m?.tier ?? "free") as MembershipTier;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Billing</h1>
+          <p className="text-sm text-mist">Receipts, renewals, and auto-renew controls.</p>
+        </div>
+        <Link
+          to={"/membership" as never}
+          className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-gold hover:bg-gold/20"
+        >
+          Plans
+        </Link>
+      </header>
+
+      {/* Status card */}
+      <section className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">Current plan</div>
+        <div className="mt-1 flex flex-wrap items-baseline gap-2">
+          <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
+          {m?.status ? <StatusPill status={m.status} /> : null}
+        </div>
+        {m?.period_end ? (
+          <p className="mt-2 text-sm text-mist">
+            {m.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
+            <span className="text-pearl">{fmtDate(m.period_end)}</span>
+          </p>
+        ) : null}
+        {m && tier !== "free" && !m.cancel_at_period_end && m.status === "active" ? (
+          <button
+            onClick={() => {
+              if (!confirm("Turn off auto-renew? You'll keep perks until the period ends.")) return;
+              cancel.mutate(tier as "plus" | "pro" | "elite");
+            }}
+            disabled={cancel.isPending}
+            className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/10 disabled:opacity-60"
+          >
+            Cancel auto-renew
+          </button>
+        ) : null}
+        {m?.cancel_at_period_end ? (
+          <p className="mt-3 text-xs text-amber-200">
+            Auto-renew is off. Subscribe again on the plans page to keep going.
+          </p>
+        ) : null}
+      </section>
+
+      {/* History */}
+      <section className="rounded-2xl border border-white/10 bg-card/40">
+        <header className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
+          <Receipt className="h-4 w-4" />
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.22em]">History</h2>
+        </header>
+        <ul className="divide-y divide-white/10">
+          {hist.isLoading ? (
+            <li className="p-4 text-sm text-mist">Loading…</li>
+          ) : (hist.data ?? []).length === 0 ? (
+            <li className="p-4 text-sm text-mist">No receipts yet.</li>
+          ) : (
+            (hist.data ?? []).map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <div className="min-w-[120px] text-mist">{fmtDate(row.occurred_at)}</div>
+                <div className="font-bold uppercase">{row.tier}</div>
+                <div className="text-mist">{row.cycle}</div>
+                <div>{money(row.amount_cents, row.currency)}</div>
+                <div className="text-mist">{row.provider}</div>
+                <div className="ml-auto"><StatusPill status={row.status} /></div>
+              </li>
+            ))
+          )}
+        </ul>
+      </section>
+    </div>
+  );
+}
