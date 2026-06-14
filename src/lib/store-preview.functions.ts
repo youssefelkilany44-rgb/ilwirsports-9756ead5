@@ -102,6 +102,8 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
         currency: p.currency,
         status: p.status,
         is_active: p.is_active,
+        metadata: p.metadata ?? null,
+        spin_frames: p.spin_frames ?? null,
         product_images: imagesByProduct.get(p.id) ?? [],
         product_variants: variantsByProduct.get(p.id) ?? [],
       }));
@@ -117,7 +119,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, currency, status, is_active, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
+          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, product_images(url, position), product_variants(id, size, color, stock, price_cents)",
         )
         .neq("status", "archived")
         .order("created_at", { ascending: false }),
