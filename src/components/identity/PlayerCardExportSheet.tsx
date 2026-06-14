@@ -207,6 +207,18 @@ export function PlayerCardExportSheet({
         duration_ms: Date.now() - t0,
         ok: true,
       });
+      // +5 XP daily cap — fire-and-forget, only when sharing self's card.
+      if (isSelf) {
+        try {
+          const res = await recordCardShare({
+            data: {
+              channel: target === "download" ? "download" : (target as "whatsapp" | "instagram_story" | "system"),
+              aspect,
+            },
+          });
+          if (res?.awarded) toast.success("+5 XP · Share rewarded");
+        } catch { /* silent */ }
+      }
     } catch (e: any) {
       track("player_card_share_completed", {
         channel: target,
