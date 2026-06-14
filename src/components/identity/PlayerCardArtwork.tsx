@@ -608,8 +608,8 @@ export function PlayerCardArtwork(props: Props) {
               style={{
                 display: "flex",
                 flexWrap: "wrap",
-                gap: 10,
-                marginTop: isStory ? 28 : 18,
+                gap: isStory ? 10 : 6,
+                marginTop: isStory ? 28 : 10,
                 position: "relative",
                 zIndex: 1,
               }}
@@ -618,11 +618,11 @@ export function PlayerCardArtwork(props: Props) {
                 <span
                   key={s}
                   style={{
-                    padding: "8px 14px",
+                    padding: isStory ? "8px 14px" : "5px 10px",
                     borderRadius: 999,
                     border: "1px solid oklch(0.78 0.17 156 / 0.45)",
                     background: "oklch(0.78 0.17 156 / 0.10)",
-                    font: "700 13px ui-monospace, monospace",
+                    font: `700 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.16em",
                     textTransform: "uppercase",
                     color: "oklch(0.86 0.14 156)",
@@ -638,8 +638,8 @@ export function PlayerCardArtwork(props: Props) {
           <div
             style={{
               display: "flex",
-              gap: 14,
-              marginTop: isStory ? 40 : 24,
+              gap: isStory ? 14 : 8,
+              marginTop: isStory ? 40 : 14,
               position: "relative",
               zIndex: 1,
             }}
@@ -668,8 +668,8 @@ export function PlayerCardArtwork(props: Props) {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: isStory ? 36 : 22,
-              marginTop: isStory ? 56 : 32,
+              gap: isStory ? 36 : 14,
+              marginTop: isStory ? 48 : 16,
               position: "relative",
               zIndex: 1,
             }}
