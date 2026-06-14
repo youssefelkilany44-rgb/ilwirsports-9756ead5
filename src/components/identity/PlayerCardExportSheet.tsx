@@ -394,6 +394,20 @@ export function PlayerCardExportSheet({
           <p className="text-center text-[10px] text-foreground/50">
             Image is saved to your device first, then the share sheet opens with caption attached.
           </p>
+          {/* Tier upsell + marketing line */}
+          {cardData ? (
+            <div className="space-y-1.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.06] to-transparent px-4 py-3 text-center">
+              <p className="font-display text-[12px] font-bold tracking-wide text-gold">
+                Show the world your game.
+              </p>
+              <p className="text-[10.5px] leading-relaxed text-foreground/65">
+                Your card shines brighter by tier — ILWIR Elite cards are gold-framed.{" "}
+                <a href="/membership" className="text-gold underline-offset-2 hover:underline">
+                  Upgrade to unlock your luxury card.
+                </a>
+              </p>
+            </div>
+          ) : null}
           {/* Unused-import guard so Share2 stays imported for future surfaces */}
           <span className="hidden"><Share2 /></span>
         </div>
