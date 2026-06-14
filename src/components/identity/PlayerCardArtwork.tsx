@@ -539,9 +539,9 @@ export function PlayerCardArtwork(props: Props) {
               </div>
               <div
                 style={{
-                  font: "900 22px ui-monospace, monospace",
+                  font: "900 24px ui-monospace, monospace",
                   letterSpacing: "0.36em",
-                  color: "oklch(0.88 0.16 84)",
+                  ...tierTextFx(tier),
                 }}
               >
                 ILWIR
