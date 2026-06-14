@@ -399,21 +399,25 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
 
           {/* CTA — desktop inline */}
-          <div className="mt-8 hidden gap-3 md:flex">
-            <button
-              onClick={() => selected && add.mutate(selected.id)}
-              disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
-            >
-              {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-              {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
-            </button>
-            <button
-              onClick={() => navigate({ to: cartHref as any })}
-              className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
-            >
-              View cart
-            </button>
+          <div className="mt-8 hidden md:block">
+            <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => selected && add.mutate(selected.id)}
+                  disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+                </button>
+                <button
+                  onClick={() => navigate({ to: cartHref as any })}
+                  className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
+                >
+                  View cart
+                </button>
+              </div>
+            </EarlyAccessGate>
           </div>
           {add.error && (
             <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
