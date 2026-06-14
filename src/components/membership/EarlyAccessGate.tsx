@@ -1,0 +1,98 @@
+/**
+ * <EarlyAccessGate /> — countdown banner for member-only early access windows.
+ *
+ * Renders nothing if the drop is already public (early_access_until is null
+ * or in the past). For active windows it shows:
+ *   - Members (plus / pro / elite): a "Members shopping now" badge but
+ *     lets `children` (the buy CTA) render.
+ *   - Non-members: replaces children with an upgrade CTA + countdown.
+ *
+ * Server enforcement lives in `createOrderFromCart`; this is presentation
+ * only.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Clock, Crown } from "lucide-react";
+import { useMembership } from "@/hooks/use-membership";
+import { hasPerk } from "@/lib/membership-perks";
+
+interface Props {
+  earlyAccessUntil: string | null | undefined;
+  children: React.ReactNode;
+}
+
+function fmtCountdown(ms: number): string {
+  if (ms <= 0) return "0s";
+  const s = Math.floor(ms / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+
+export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
+  const { tier, isReady } = useMembership();
+  const until = useMemo(
+    () => (earlyAccessUntil ? new Date(earlyAccessUntil).getTime() : 0),
+    [earlyAccessUntil],
+  );
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!until || until <= Date.now()) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, [until]);
+
+  // No active window → render children unchanged.
+  if (!until || until <= now) return <>{children}</>;
+
+  const isMember = hasPerk(tier, "store.earlyAccess48h");
+  const remaining = until - now;
+
+  if (isMember) {
+    return (
+      <div>
+        <div className="mb-3 flex items-center gap-2 rounded-full bg-amber-400/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-300 ring-1 ring-amber-400/40">
+          <Crown className="h-3 w-3" /> Members shopping now · Public in {fmtCountdown(remaining)}
+        </div>
+        {children}
+      </div>
+    );
+  }
+
+  // Non-members → block buy CTA, show upgrade prompt.
+  return (
+    <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-amber-400/10 to-transparent p-4 text-pearl">
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+        <Clock className="h-3 w-3" /> Members early access
+      </div>
+      <p className="mt-2 text-sm leading-snug text-pearl/85">
+        Members are shopping now. Goes public in{" "}
+        <span className="font-mono font-bold text-amber-200">{fmtCountdown(remaining)}</span>.
+      </p>
+      <Link
+        to="/membership"
+        className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-onyx hover:bg-amber-300"
+      >
+        <Crown className="h-3.5 w-3.5" /> Unlock early access
+      </Link>
+      {!isReady && (
+        <p className="mt-2 text-[10px] text-mist">Checking your membership…</p>
+      )}
+    </div>
+  );
+}
+
+/** Pure helper — true when a non-member should be blocked from buying. */
+export function isLockedByEarlyAccess(
+  earlyAccessUntil: string | null | undefined,
+  tier: import("@/lib/membership-perks").MembershipTier,
+): boolean {
+  if (!earlyAccessUntil) return false;
+  if (new Date(earlyAccessUntil).getTime() <= Date.now()) return false;
+  return !hasPerk(tier, "store.earlyAccess48h");
+}
