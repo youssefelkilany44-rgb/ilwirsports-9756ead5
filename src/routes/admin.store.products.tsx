@@ -902,8 +902,11 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           let pos = 1;
           for (const url of it.images.slice(0, 6)) {
             try {
-              const reh: any = await rehostFn({ data: { url } });
-              await addImg({ data: { product_id: pid, url: reh.publicUrl, position: pos++ } });
+              const b: any = await brandFn({ data: { url } });
+              await addImg({ data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" } });
+              if (b.brandedUrl) {
+                await addImg({ data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" } });
+              }
             } catch { /* fail-soft per image */ }
           }
         }
