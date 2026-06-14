@@ -364,3 +364,30 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
     </div>
   );
 }
+
+function MemberSavingsRow({ subtotalCents, currency }: { subtotalCents: number; currency: string }) {
+  const { tier } = useMembership();
+  const pct = memberDiscountPct(tier);
+  if (pct <= 0 || subtotalCents <= 0) {
+    return (
+      <Link
+        to="/membership"
+        className="flex items-center justify-between rounded-lg px-2 py-1 text-[11px] text-mist hover:bg-amber-400/5 hover:text-amber-300"
+      >
+        <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
+          <Crown className="h-3 w-3" /> Member price
+        </span>
+        <span>Unlock 5–10% off · upgrade</span>
+      </Link>
+    );
+  }
+  const saved = subtotalCents - applyMemberPrice(subtotalCents, tier);
+  return (
+    <div className="flex items-center justify-between text-[12px] text-amber-200">
+      <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
+        <Crown className="h-3 w-3" /> {TIER_LABEL[tier]} member · −{pct}%
+      </span>
+      <span className="font-mono">−{formatPriceCents(saved, currency)}</span>
+    </div>
+  );
+}
