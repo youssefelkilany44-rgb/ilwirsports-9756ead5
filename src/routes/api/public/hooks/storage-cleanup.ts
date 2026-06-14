@@ -3,6 +3,7 @@
 // 2. Hard-deletes anything whose grace has elapsed.
 // All deletes are logged in storage_cleanup_audit for forensics.
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const MAX_DELETES_PER_RUN = 500;
@@ -10,7 +11,9 @@ const MAX_DELETES_PER_RUN = 500;
 export const Route = createFileRoute("/api/public/hooks/storage-cleanup")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
         const started = Date.now();
 
         // 1. Collect new candidates.
