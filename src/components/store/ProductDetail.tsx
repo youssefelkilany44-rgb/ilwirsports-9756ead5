@@ -147,6 +147,66 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     }
   }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
 
+  // Apply admin-authored SEO overrides (title / description / Product JSON-LD).
+  // Client-only and fail-silent — never blocks render, never blanks the screen.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const p = data?.product;
+    if (!p) return;
+    const meta: any = p.metadata ?? {};
+    const seoTitle = typeof meta.seo_title === "string" ? meta.seo_title.trim() : "";
+    const seoDesc = typeof meta.seo_description === "string" ? meta.seo_description.trim() : "";
+    const prevTitle = document.title;
+    let descEl: HTMLMetaElement | null = null;
+    let prevDesc: string | null = null;
+    let descCreated = false;
+    if (seoTitle) document.title = seoTitle;
+    if (seoDesc) {
+      descEl = document.querySelector('meta[name="description"]');
+      if (!descEl) {
+        descEl = document.createElement("meta");
+        descEl.setAttribute("name", "description");
+        document.head.appendChild(descEl);
+        descCreated = true;
+      } else {
+        prevDesc = descEl.getAttribute("content");
+      }
+      descEl.setAttribute("content", seoDesc);
+    }
+    // JSON-LD Product with authored overrides — additive to route-level graph.
+    const ld = document.createElement("script");
+    ld.type = "application/ld+json";
+    ld.setAttribute("data-product-meta", p.id);
+    try {
+      ld.text = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: seoTitle || p.title,
+        description: seoDesc || p.description || undefined,
+        sku: p.id,
+        brand: { "@type": "Brand", name: "ILWIR" },
+        offers: {
+          "@type": "Offer",
+          priceCurrency: (p.currency || "USD").toUpperCase(),
+          price: ((p.price_cents ?? 0) / 100).toFixed(2),
+          availability: "https://schema.org/InStock",
+        },
+      });
+      document.head.appendChild(ld);
+    } catch {
+      /* fail silently */
+    }
+    return () => {
+      if (seoTitle) document.title = prevTitle;
+      if (descEl) {
+        if (descCreated) descEl.remove();
+        else if (prevDesc !== null) descEl.setAttribute("content", prevDesc);
+      }
+      ld.remove();
+    };
+  }, [data?.product]);
+
+
 
   if (isLoading) {
     return (
