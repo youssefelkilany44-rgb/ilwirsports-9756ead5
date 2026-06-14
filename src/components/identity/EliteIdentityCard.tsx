@@ -13,6 +13,7 @@ import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock, Expand, X } f
 import { SmartImage } from "@/components/SmartImage";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { computeOVR, ovrTier } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
@@ -373,13 +374,21 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
       </div>
     );
   }
+  const stats = data.stats as Array<{ key: string; value: number }>;
+  const ovr = computeOVR(stats);
+  const tier = ovrTier(ovr);
+  const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Expand reputation radar"
-        className="group relative flex w-full max-w-[200px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2 py-2 transition active:scale-[0.98] sm:w-[150px]"
+        className="group relative flex w-full max-w-[240px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2.5 py-2 transition active:scale-[0.98] sm:w-[200px]"
+        style={{
+          background:
+            "radial-gradient(120% 70% at 50% 0%, oklch(0.78 0.17 156 / 0.10), transparent 60%), oklch(0.13 0.02 160 / 0.55)",
+        }}
       >
         <div className="flex w-full items-center justify-between px-1">
           <p className="font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
@@ -387,7 +396,41 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
           </p>
           <Expand className="h-3 w-3 text-gold/70 opacity-80 group-hover:opacity-100" />
         </div>
-        <AthleteRadar stats={data.stats as any} size={120} />
+        <div className="relative grid place-items-center">
+          <AthleteRadar stats={data.stats as any} size={150} />
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="flex flex-col items-center">
+              <p className="font-mono text-[8px] uppercase tracking-[0.28em] text-mist">OVR</p>
+              <p
+                className="font-display text-[30px] font-black leading-none text-gold"
+                style={{ textShadow: "0 0 16px oklch(0.78 0.17 156 / 0.55)" }}
+              >
+                {ovr}
+              </p>
+              <span className={cn("mt-0.5 font-display text-[8px] font-bold uppercase tracking-[0.22em]", toneText)}>
+                {tier.label}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="mt-1 grid w-full grid-cols-3 gap-1">
+          {stats.map((s) => (
+            <div
+              key={s.key}
+              className="rounded-md border border-border/60 bg-card/40 px-1 py-1 text-center"
+            >
+              <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-mist leading-none">{s.key}</p>
+              <p
+                className={cn(
+                  "mt-0.5 font-display text-[13px] font-black leading-none",
+                  s.value >= 75 ? "text-gold" : s.value >= 50 ? "text-emerald-glow" : "text-pearl",
+                )}
+              >
+                {s.value}
+              </p>
+            </div>
+          ))}
+        </div>
       </button>
       {open && (
         <div
