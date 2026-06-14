@@ -15,6 +15,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { computeOVR, ovrTier, statTone } from "@/lib/stat-meta";
+import { cn } from "@/lib/utils";
 import { Flame, TrendingUp } from "lucide-react";
 
 type Props = {
