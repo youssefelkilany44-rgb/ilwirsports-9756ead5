@@ -242,10 +242,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
   const isLimited =
     Boolean(meta?.limited) || (product.status ?? "").toLowerCase() === "limited";
-  const seoTitle =
-    (typeof meta.seo_title === "string" && meta.seo_title.trim()) || null;
-  const seoDescription =
-    (typeof meta.seo_description === "string" && meta.seo_description.trim()) || null;
   const reveal = reduced
     ? { initial: false, animate: { opacity: 1, y: 0 } }
     : {
