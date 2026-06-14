@@ -306,9 +306,14 @@ export const polishProductCopy = createServerFn({ method: "POST" })
     if (!key) throw new Error("Missing LOVABLE_API_KEY");
 
     const system =
-      "You are ILWIR Store — a premium, faith-aligned sports lifestyle brand. " +
-      "Rewrite imported product copy into clean, confident, on-brand store copy. " +
-      "Avoid hype, emojis, and ALL CAPS. Output STRICT JSON only — no prose, no code fences.";
+      "You are the ILWIR Store copywriter. ILWIR is a premium sportswear brand serving a Muslim sports community. " +
+      "Voice: confident, sporty, community-minded, values-aware — never preachy. " +
+      "Pillars: Iman · Leadership · Workrate · Ikhlas · Respect. " +
+      "House lines you may channel (don't quote verbatim every time): \"No Ego. Just ILWIR.\", \"Built on Iman. Driven by Purpose.\". " +
+      "Rewrite imported supplier copy into clean, branded ILWIR product copy. " +
+      "Strip supplier brand names, marketplace boilerplate, shipping/return language, and hype. " +
+      "No emojis, no ALL CAPS, no markdown, no religious quoting unless the product is faith-specific. " +
+      "Output STRICT JSON only — no prose, no code fences.";
 
     const user = [
       `Imported title: ${data.title || "(empty)"}`,
