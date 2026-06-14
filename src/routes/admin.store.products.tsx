@@ -45,7 +45,6 @@ function ProductsPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
-      setEditing(null);
     },
   });
   const remove = useMutation({
@@ -55,6 +54,7 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
   });
+
 
   return (
     <div className="p-6 md:p-10">
