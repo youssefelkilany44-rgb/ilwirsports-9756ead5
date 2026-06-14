@@ -2,8 +2,8 @@
  * QuickSheetRadarMini — compact athlete radar for the PlayerQuickSheet.
  *
  * Lazy-loads getAthleteStats only when sheet opens, so the sheet's first
- * paint is unaffected. Tapping any stat opens StatInfoSheet (stacked above
- * the QuickSheet) so the user understands "how this grows".
+ * paint is unaffected. Tapping any stat opens an inline explainer directly
+ * under the radar so no modal/portal layer can stack above the QuickSheet.
  *
  * Owner-only by default — radar is a personal reputation surface; if the
  * server fn 401s for other users the component just shows the static
@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
-import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
+import { InlineStatExplainer } from "@/components/profile/InlineStatExplainer";
 import { computeOVR, ovrTier, statTone } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { Flame, TrendingUp } from "lucide-react";
@@ -114,8 +114,13 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
                 <button
                   key={s.key}
                   type="button"
-                  onClick={() => setActive(s)}
-                  className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
+                  onClick={() => setActive((prev) => (prev?.key === s.key ? null : s))}
+                  aria-expanded={active?.key === s.key}
+                  aria-controls="quick-sheet-inline-stat-explainer"
+                  className={cn(
+                    "rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]",
+                    active?.key === s.key && "border-gold/70 bg-gold/[0.08]",
+                  )}
                 >
                   <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
                     {s.key}
@@ -131,9 +136,14 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
             <TrendingUp className="h-3 w-3" />
             Tap a stat to see how it grows
           </p>
+          <InlineStatExplainer
+            id="quick-sheet-inline-stat-explainer"
+            stat={active}
+            onCollapse={() => setActive(null)}
+            className="mt-3"
+          />
         </>
       )}
-      <StatInfoSheet stat={active} onClose={() => setActive(null)} />
     </div>
   );
 }
