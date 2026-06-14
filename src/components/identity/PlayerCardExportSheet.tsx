@@ -63,6 +63,7 @@ export function PlayerCardExportSheet({
 
   const fetchQuick = useServerFn(getPlayerQuickProfile);
   const fetchStats = useServerFn(getAthleteStats);
+  const recordCardShare = useServerFn(recordPlayerCardShare);
 
   const quick = useQuery({
     queryKey: ["card-export-quick", userId],
