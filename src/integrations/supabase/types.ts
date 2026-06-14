@@ -6612,6 +6612,7 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      get_cron_secret: { Args: never; Returns: string }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
       get_session_by_invite_token: {
         Args: { _token: string }
