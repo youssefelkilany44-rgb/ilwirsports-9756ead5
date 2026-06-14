@@ -46,6 +46,8 @@ import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
+import { getPublicReputation } from "@/lib/reputation-public.functions";
+import { getMembershipTier } from "@/lib/membership-perks";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
