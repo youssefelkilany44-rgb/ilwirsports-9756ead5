@@ -7,11 +7,12 @@
  *
  * Used as the header of PlayerQuickSheet and the hero of /u/$handle.
  */
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock } from "lucide-react";
+import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock, Expand, X } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
