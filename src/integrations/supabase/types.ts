@@ -6640,6 +6640,17 @@ export type Database = {
         }[]
       }
       get_session_qr_token: { Args: { _session_id: string }; Returns: string }
+      get_top_card_referrers: {
+        Args: { _limit?: number; _window?: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          rank: number
+          referrals: number
+          user_id: string
+          username: string
+        }[]
+      }
       get_venue_activity_counts: {
         Args: { _sport_id?: string; _venue_ids: string[] }
         Returns: {
