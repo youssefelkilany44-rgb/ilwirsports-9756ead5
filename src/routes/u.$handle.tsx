@@ -43,6 +43,7 @@ import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { StatInfoSheet } from "@/components/profile/StatInfoSheet";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
