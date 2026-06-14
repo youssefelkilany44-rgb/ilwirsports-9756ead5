@@ -13,6 +13,7 @@ import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock, Expand, X } f
 import { SmartImage } from "@/components/SmartImage";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { computeOVR, ovrTier } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
