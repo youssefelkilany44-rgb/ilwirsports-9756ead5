@@ -617,13 +617,13 @@ export function PlayerCardArtwork(props: Props) {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  font: `900 ${isStory ? 64 : 44}px system-ui`,
-                  letterSpacing: "-0.02em",
+                  font: `900 ${isStory ? 68 : 46}px system-ui`,
+                  letterSpacing: "-0.025em",
                   lineHeight: 1.02,
-                  color: "oklch(0.96 0.02 84)",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
+                  ...tierTextFx(tier, { hero: true }),
                 }}
               >
                 {props.name}
@@ -631,9 +631,10 @@ export function PlayerCardArtwork(props: Props) {
               <div
                 style={{
                   marginTop: isStory ? 8 : 6,
-                  font: `600 ${isStory ? 22 : 18}px ui-monospace, monospace`,
-                  color: "oklch(0.86 0.10 84 / 0.85)",
-                  letterSpacing: "0.04em",
+                  font: `800 ${isStory ? 22 : 18}px ui-monospace, monospace`,
+                  color: "oklch(0.92 0.10 84 / 0.95)",
+                  letterSpacing: "0.06em",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                 }}
               >
                 @{props.handle}
@@ -646,12 +647,13 @@ export function PlayerCardArtwork(props: Props) {
                   marginTop: isStory ? 18 : 10,
                   padding: isStory ? "10px 16px" : "6px 12px",
                   borderRadius: 999,
-                  border: "1.5px solid oklch(0.88 0.16 84 / 0.6)",
-                  background: "oklch(0.88 0.16 84 / 0.08)",
-                  font: `800 ${isStory ? 16 : 13}px ui-monospace, monospace`,
-                  letterSpacing: "0.18em",
+                  border: `1.5px solid ${accent.color}`,
+                  background: `linear-gradient(180deg, ${accent.soft}, transparent)`,
+                  boxShadow: `0 4px 14px rgba(0,0,0,0.5), 0 0 18px ${accent.glow}`,
+                  font: `900 ${isStory ? 17 : 14}px ui-monospace, monospace`,
+                  letterSpacing: "0.2em",
                   textTransform: "uppercase",
-                  color: "oklch(0.92 0.16 84)",
+                  ...tierTextFx(tier),
                 }}
               >
                 Lv {props.level} · {props.tierName}
