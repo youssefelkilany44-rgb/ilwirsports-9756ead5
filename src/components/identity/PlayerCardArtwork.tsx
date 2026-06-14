@@ -508,7 +508,7 @@ export function PlayerCardArtwork(props: Props) {
                 gap: 12,
                 justifyContent: "center",
                 flexWrap: "wrap",
-                marginTop: isStory ? 32 : 16,
+                marginTop: isStory ? 48 : 28,
                 position: "relative",
                 zIndex: 1,
               }}
