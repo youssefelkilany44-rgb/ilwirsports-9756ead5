@@ -238,7 +238,9 @@ export function PlayerCardArtwork(props: Props) {
   const { aspect } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
+  const accent = TIER_ACCENT[props.membershipTier];
   const isStory = aspect === "story";
+  const radarSize = isStory ? 520 : 380;
 
   return (
     <div
