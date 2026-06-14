@@ -49,6 +49,7 @@ const PADDING_OBSIDIAN = 90;
 const GOLD_FRAME = 3;
 
 async function fetchImageBytes(url: string): Promise<Uint8Array> {
+  await assertSafeUrl(url);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 10_000);
   try {
