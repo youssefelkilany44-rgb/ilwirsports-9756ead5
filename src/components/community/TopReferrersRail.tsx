@@ -78,7 +78,7 @@ export function TopReferrersRail({
         </div>
       ) : (
         <ul className="space-y-1.5">
-          {entries.map((e) => (
+          {entries.map((e: { userId: string; username: string; displayName: string; avatarUrl: string | null; referrals: number; rank: number }) => (
             <li key={e.userId}>
               <Link
                 to="/u/$handle"
