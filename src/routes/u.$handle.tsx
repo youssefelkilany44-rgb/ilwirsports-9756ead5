@@ -450,7 +450,7 @@ function ProfileView({
 
       {/* Stat grid */}
       <section className="mt-5 px-5">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           <StatCard
             label="Joined"
             value={profile.stats.sessions_joined}
@@ -470,6 +470,11 @@ function ProfileView({
             label="Show-up"
             value={extras ? `${extras.attendance.rate}%` : "—"}
             icon={<Flame className="h-3.5 w-3.5 text-emerald-glow" />}
+          />
+          <StatCard
+            label="Referrals"
+            value={referralsQ.data?.count ?? 0}
+            icon={<Sparkles className="h-3.5 w-3.5 text-gold" />}
           />
         </div>
         {extras && extras.attendance.hours > 0 && (
