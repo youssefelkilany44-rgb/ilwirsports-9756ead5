@@ -456,6 +456,13 @@ function ProfilePage() {
             subtitle="Live · updated as you play"
           />
           <AchievementBadges items={athleteStatsQ.data.achievements} />
+          {user && profile ? (
+            <ProfileCardExport
+              userId={user.id}
+              handle={profile.username ?? ""}
+              displayName={profile.display_name ?? profile.username ?? "ILWIR Athlete"}
+            />
+          ) : null}
         </section>
       )}
 
