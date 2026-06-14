@@ -6,6 +6,7 @@ import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tap } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
+import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 
 type Tab = {
   to: string;
