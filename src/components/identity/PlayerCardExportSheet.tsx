@@ -115,6 +115,9 @@ export function PlayerCardExportSheet({
       .filter((a) => a.unlocked)
       .slice(0, 3)
       .map((a) => ({ label: a.title, tier: a.tier }));
+    const ovr = s?.stats ? computeOVR(s.stats) : null;
+    const sports = (q.sports ?? []).map((sp) => sp.name).filter(Boolean);
+    const resolvedTier = tierOverride ?? getMembershipTier(userId);
     return {
       name: q.display_name ?? handle,
       handle: q.username ?? handle,
@@ -128,17 +131,21 @@ export function PlayerCardExportSheet({
       pinnedBadges: pinned,
       stats: s?.stats ?? null,
       qrDataUrl,
-      membershipTier: tierOverride ?? "free",
+      membershipTier: resolvedTier,
+      ovr,
+      sports,
     };
-  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride]);
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride, userId]);
 
   const captions = useMemo(
     () =>
       CAPTIONS({
         level: cardData?.level ?? 1,
         streak: cardData?.streakDays ?? 0,
+        ovr: cardData?.ovr ?? null,
+        sport: cardData?.sports?.[0] ?? null,
       }),
-    [cardData?.level, cardData?.streakDays],
+    [cardData?.level, cardData?.streakDays, cardData?.ovr, cardData?.sports],
   );
 
   const rasterize = async (): Promise<Blob> => {
