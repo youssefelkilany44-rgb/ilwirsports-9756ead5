@@ -64,7 +64,15 @@ export function PlayerCardExportSheet({
 
   const fetchQuick = useServerFn(getPlayerQuickProfile);
   const fetchStats = useServerFn(getAthleteStats);
+  const fetchReferrals = useServerFn(getCardReferralCount);
   const recordCardShare = useServerFn(recordPlayerCardShare);
+
+  const referrals = useQuery({
+    queryKey: ["card-export-referrals", userId],
+    enabled: open,
+    staleTime: 60_000,
+    queryFn: () => fetchReferrals({ data: { userId } }),
+  });
 
   const quick = useQuery({
     queryKey: ["card-export-quick", userId],
