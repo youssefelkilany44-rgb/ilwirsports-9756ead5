@@ -23,12 +23,75 @@ export const TIER_LABEL: Record<MembershipTier, string> = {
 };
 
 /**
- * Returns the membership tier for the given user. Today this is always "free".
- * Stage 5 will swap the body to read from `memberships` without changing the
- * signature.
+ * In-memory cache hydrated by `useMembership()` on auth-ready. Lets the
+ * existing sync call sites (player card visuals, etc.) keep working.
  */
-export function getMembershipTier(_userId?: string | null): MembershipTier {
-  return "free";
+const TIER_CACHE = new Map<string, MembershipTier>();
+
+export function _setCachedTier(userId: string | null | undefined, tier: MembershipTier) {
+  if (!userId) return;
+  TIER_CACHE.set(userId, tier);
+}
+
+/**
+ * Synchronous tier lookup. Returns the cached tier (hydrated by `useMembership`)
+ * or "free" as a safe fallback. Fail-OPEN — never throws.
+ */
+export function getMembershipTier(userId?: string | null): MembershipTier {
+  if (!userId) return "free";
+  return TIER_CACHE.get(userId) ?? "free";
+}
+
+// ============================================================================
+// PERK MATRIX — single source of truth. Gating MUST flow through `hasPerk()`
+// or `<PerkGate/>`. XP, ads, sponsors, worship are universal & equal across
+// every tier and intentionally absent from this list.
+// ============================================================================
+
+export type PerkKey =
+  | "host.unlimited" | "host.featured" | "host.spotlight7d" | "host.proTools"
+  | "host.topOfSessions" | "host.topOfHome"
+  | "history.full" | "weather.advanced" | "missions.membersOnly"
+  | "streak.freezes2" | "voices.all"
+  | "store.earlyAccess48h" | "store.earlyAccess72h"
+  | "store.discount5" | "store.discount10" | "store.freeShipping"
+  | "badge.gold" | "badge.eliteRing"
+  | "ai.advancedInsights"
+  | "clubs.three" | "clubs.unlimited" | "clubs.featured"
+  | "fees.discount10" | "fees.discount25" | "fees.prioritySlot"
+  | "support.priority" | "themes.custom"
+  | "boost.24hMonthly" | "boost.7dMonthly"
+  | "barakahFund" | "vip";
+
+const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
+
+const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
+  "host.unlimited": "plus", "host.featured": "plus", "host.spotlight7d": "plus",
+  "host.proTools": "plus", "host.topOfSessions": "pro", "host.topOfHome": "elite",
+  "history.full": "plus", "weather.advanced": "plus", "missions.membersOnly": "plus",
+  "streak.freezes2": "plus", "voices.all": "plus",
+  "store.earlyAccess48h": "plus", "store.earlyAccess72h": "elite",
+  "store.discount5": "pro", "store.discount10": "elite", "store.freeShipping": "elite",
+  "badge.gold": "plus", "badge.eliteRing": "elite",
+  "ai.advancedInsights": "pro",
+  "clubs.three": "pro", "clubs.unlimited": "elite", "clubs.featured": "pro",
+  "fees.discount10": "pro", "fees.discount25": "elite", "fees.prioritySlot": "elite",
+  "support.priority": "pro", "themes.custom": "pro",
+  "boost.24hMonthly": "pro", "boost.7dMonthly": "elite",
+  "barakahFund": "elite", "vip": "elite",
+};
+
+/** Free-tier explicit limits; everything else is unlimited. */
+export const FREE_LIMITS = { hostActiveMax: 2, historyDays: 30, clubsMax: 1 } as const;
+
+/** Pure check — no I/O. Use everywhere for gating. */
+export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
+  return RANK[tier] >= RANK[PERK_MIN_TIER[perk]];
+}
+
+/** Lowest tier that unlocks a perk (for upgrade CTAs). */
+export function requiredTierFor(perk: PerkKey): MembershipTier {
+  return PERK_MIN_TIER[perk];
 }
 
 /** Visual hint helpers for tier-differentiated styling. */

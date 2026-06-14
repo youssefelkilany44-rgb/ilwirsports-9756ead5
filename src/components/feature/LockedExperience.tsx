@@ -95,6 +95,14 @@ const THEMES: Record<FeatureKey, Theme> = {
     accent: "emerald",
     scene: "default",
   },
+  memberships: {
+    Icon: Trophy,
+    eyebrow: "Memberships · Coming Soon",
+    defaultTitle: "ILWIR Memberships Are Almost Ready",
+    defaultMessage: "Premium hosting, featured spotlights, and Barakah perks — launching shortly.",
+    accent: "gold",
+    scene: "default",
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

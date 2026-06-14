@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments";
+export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -11,6 +11,7 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "clubs",
   "store",
   "tournaments",
+  "memberships",
 ];
 
 export type FeatureFlag = {

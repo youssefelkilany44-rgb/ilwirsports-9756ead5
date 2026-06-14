@@ -1809,6 +1809,81 @@ export type Database = {
         }
         Relationships: []
       }
+      membership_tiers: {
+        Row: {
+          active: boolean
+          created_at: string
+          currency: string
+          features: Json
+          id: string
+          price_monthly_cents: number
+          price_yearly_cents: number
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          currency?: string
+          features?: Json
+          id?: string
+          price_monthly_cents?: number
+          price_yearly_cents?: number
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          currency?: string
+          features?: Json
+          id?: string
+          price_monthly_cents?: number
+          price_yearly_cents?: number
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      memberships: {
+        Row: {
+          created_at: string
+          id: string
+          period_end: string | null
+          period_start: string
+          provider: Database["public"]["Enums"]["membership_provider"]
+          provider_ref: string | null
+          status: Database["public"]["Enums"]["membership_status"]
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          period_end?: string | null
+          period_start?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          status?: Database["public"]["Enums"]["membership_status"]
+          tier: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          period_end?: string | null
+          period_start?: string
+          provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_ref?: string | null
+          status?: Database["public"]["Enums"]["membership_status"]
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mvp_audit_log: {
         Row: {
           action: string
@@ -6615,6 +6690,10 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      get_active_membership_tier: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["membership_tier"]
+      }
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
@@ -6919,6 +6998,9 @@ export type Database = {
       club_role: "owner" | "admin" | "member"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
       friendship_status: "pending" | "accepted" | "blocked"
+      membership_provider: "hitpay" | "manual"
+      membership_status: "active" | "past_due" | "cancelled"
+      membership_tier: "free" | "plus" | "pro" | "elite"
       mvp_category:
         | "mvp"
         | "leadership"
@@ -7184,6 +7266,9 @@ export const Constants = {
       club_role: ["owner", "admin", "member"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
       friendship_status: ["pending", "accepted", "blocked"],
+      membership_provider: ["hitpay", "manual"],
+      membership_status: ["active", "past_due", "cancelled"],
+      membership_tier: ["free", "plus", "pro", "elite"],
       mvp_category: [
         "mvp",
         "leadership",
