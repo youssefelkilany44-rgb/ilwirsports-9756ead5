@@ -26,7 +26,7 @@ import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
 import { computeOVR } from "@/lib/stat-meta";
-import { recordPlayerCardShare } from "@/lib/player-share.functions";
+import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
