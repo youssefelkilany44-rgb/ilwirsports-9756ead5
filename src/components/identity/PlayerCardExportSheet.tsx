@@ -86,11 +86,15 @@ export function PlayerCardExportSheet({
   const [tierOverride, setTierOverride] = useState<MembershipTier | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
+  // Profile URL with referral marker — credits the sharer +50 XP when a new
+  // user signs up after landing here. Both the QR and the captions use it.
+  const refUrl = useMemo(() => `${shareUrl.user(handle)}?ref=card`, [handle]);
+
   // Generate QR once we know the handle.
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    QRCode.toDataURL(shareUrl.user(handle), {
+    QRCode.toDataURL(refUrl, {
       margin: 0,
       width: 280,
       errorCorrectionLevel: "M",
@@ -105,7 +109,7 @@ export function PlayerCardExportSheet({
     return () => {
       alive = false;
     };
-  }, [open, handle]);
+  }, [open, refUrl]);
 
   const cardData: PlayerCardData | null = useMemo(() => {
     if (!quick.data) return null;
