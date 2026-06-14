@@ -3125,6 +3125,7 @@ export type Database = {
           description: string | null
           draft_of: string | null
           drop_at: string | null
+          early_access_until: string | null
           id: string
           is_active: boolean
           metadata: Json
@@ -3148,6 +3149,7 @@ export type Database = {
           description?: string | null
           draft_of?: string | null
           drop_at?: string | null
+          early_access_until?: string | null
           id?: string
           is_active?: boolean
           metadata?: Json
@@ -3171,6 +3173,7 @@ export type Database = {
           description?: string | null
           draft_of?: string | null
           drop_at?: string | null
+          early_access_until?: string | null
           id?: string
           is_active?: boolean
           metadata?: Json
@@ -7119,6 +7122,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      user_membership_tier: { Args: { _uid: string }; Returns: string }
       verification_stats: {
         Args: { _since: string }
         Returns: {
