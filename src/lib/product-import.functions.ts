@@ -146,6 +146,7 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
 
     let html = "";
     try {
+      await assertSafeUrl(data.url);
       const res = await fetchWithTimeout(data.url);
       if (!res.ok) {
         result.degraded = true;
@@ -156,9 +157,11 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
     } catch (e: any) {
       result.degraded = true;
       result.message =
-        e?.name === "AbortError"
-          ? "Site took too long to respond (timeout) — fill in manually."
-          : "Couldn't auto-import from this site — fill in manually.";
+        e instanceof SsrfBlockedError
+          ? "That URL points to a private/internal address and was blocked."
+          : e?.name === "AbortError"
+            ? "Site took too long to respond (timeout) — fill in manually."
+            : "Couldn't auto-import from this site — fill in manually.";
       return result;
     }
 
