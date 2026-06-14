@@ -21,6 +21,7 @@ import {
   rehostImageToStore,
   polishProductCopy,
 } from "@/lib/product-import.functions";
+import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
 import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
@@ -177,6 +178,7 @@ function ProductDialog({
   const listColls = useServerFn(listCollections);
   const importFn = useServerFn(importProductFromUrl);
   const rehostFn = useServerFn(rehostImageToStore);
+  const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
   const { data: collections } = useQuery({
@@ -491,18 +493,19 @@ function ProductDialog({
               if (productId && importedImages.length > 0) {
                 let pos = (editing.product_images?.length ?? 0) + 1;
                 let ok = 0;
-                for (const url of importedImages) {
-                  try {
-                    const reh: any = await rehostFn({ data: { url } });
-                    await addImg({
-                      data: { product_id: productId, url: reh.publicUrl, position: pos++ },
-                    });
-                    ok++;
-                  } catch (e: any) {
-                    toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
-                  }
-                }
-                if (ok > 0) toast.success(`Rehosted ${ok} image${ok === 1 ? "" : "s"} to store`);
+                 for (const url of importedImages) {
+                   try {
+                     const b: any = await brandFn({ data: { url } });
+                     await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
+                     if (b.brandedUrl) {
+                       await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
+                     }
+                     ok++;
+                   } catch (e: any) {
+                     toast.error(`Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`);
+                   }
+                 }
+                 if (ok > 0) toast.success(`Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`);
               }
             }}
             disabled={saving || !v.title || !v.slug}
@@ -810,6 +813,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const importUrlFn = useServerFn(importProductFromUrl);
   const upsertFn = useServerFn(upsertProduct);
   const rehostFn = useServerFn(rehostImageToStore);
+  const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
 
@@ -898,8 +902,11 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           let pos = 1;
           for (const url of it.images.slice(0, 6)) {
             try {
-              const reh: any = await rehostFn({ data: { url } });
-              await addImg({ data: { product_id: pid, url: reh.publicUrl, position: pos++ } });
+              const b: any = await brandFn({ data: { url } });
+              await addImg({ data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" } });
+              if (b.brandedUrl) {
+                await addImg({ data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" } });
+              }
             } catch { /* fail-soft per image */ }
           }
         }
@@ -963,8 +970,11 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         let pos = 1;
         for (const url of r.images.slice(0, 6)) {
           try {
-            const reh: any = await rehostFn({ data: { url } });
-            await addImg({ data: { product_id: pid, url: reh.publicUrl, position: pos++ } });
+            const b: any = await brandFn({ data: { url } });
+            await addImg({ data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" } });
+            if (b.brandedUrl) {
+              await addImg({ data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" } });
+            }
           } catch { /* fail-soft */ }
         }
       }
