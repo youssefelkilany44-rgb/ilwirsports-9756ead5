@@ -904,3 +904,22 @@ function Row({
     </div>
   );
 }
+
+function StepDot({ n, label, active, done }: { n: number; label: string; active: boolean; done: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-bold ring-1 transition ${
+          done
+            ? "bg-emerald-500 text-emerald-950 ring-emerald-400"
+            : active
+              ? "bg-gradient-to-br from-gold to-amber-400 text-emerald-950 ring-gold shadow-[0_0_18px_rgba(212,175,55,0.4)]"
+              : "bg-card text-mist ring-border"
+        }`}
+      >
+        {done ? <CheckCircle2 className="h-4 w-4" /> : n}
+      </div>
+      <span className={`text-[11px] uppercase tracking-[0.2em] ${active || done ? "text-pearl" : "text-mist"}`}>{label}</span>
+    </div>
+  );
+}
