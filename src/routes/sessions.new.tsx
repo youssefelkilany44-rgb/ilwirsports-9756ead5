@@ -524,7 +524,15 @@ function NewSessionPage() {
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
       setCompletion(null);
-      toast.error(e?.message ?? "Failed to create");
+      const msg = String(e?.message ?? "Failed to create");
+      if (msg.startsWith("MEMBERSHIP_REQUIRED:")) {
+        const human = msg.split(":").slice(2).join(":") || "Upgrade required to host more.";
+        toast.error(human, {
+          action: { label: "Upgrade", onClick: () => navigate({ to: "/membership" as never }) },
+        });
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setSubmitting(false);
     }
