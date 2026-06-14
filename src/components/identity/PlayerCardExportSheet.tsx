@@ -331,21 +331,62 @@ export function PlayerCardExportSheet({
                 <Sparkles className="h-3.5 w-3.5" /> Ready captions
               </div>
               <div className="space-y-1.5">
-                {captions.map((c, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setCaptionIdx(i)}
-                    className={cn(
-                      "w-full rounded-xl border px-3 py-2 text-left text-[12px] leading-snug transition",
-                      captionIdx === i
-                        ? "border-gold/50 bg-gold/10 text-foreground"
-                        : "border-white/10 bg-white/[0.02] text-foreground/70 hover:text-foreground",
-                    )}
-                  >
-                    {c}
-                  </button>
-                ))}
+                {captions.map((c, i) => {
+                  const selected = captionIdx === i;
+                  const copied = copiedIdx === i;
+                  const copyCaption = async (e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    const full = `${c}\n\n${refUrl}`;
+                    try {
+                      const { copyTextWithFallback } = await import("@/lib/clipboard");
+                      const ok = await copyTextWithFallback(full);
+                      if (ok) {
+                        setCopiedIdx(i);
+                        toast.success("Caption copied");
+                        setTimeout(() => setCopiedIdx((v) => (v === i ? null : v)), 1800);
+                      } else {
+                        toast.error("Couldn't copy");
+                      }
+                    } catch {
+                      toast.error("Couldn't copy");
+                    }
+                  };
+                  return (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex items-start gap-2 rounded-xl border px-3 py-2 transition",
+                        selected
+                          ? "border-gold/50 bg-gold/10"
+                          : "border-white/10 bg-white/[0.02]",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setCaptionIdx(i)}
+                        className={cn(
+                          "flex-1 text-left text-[12px] leading-snug",
+                          selected ? "text-foreground" : "text-foreground/70 hover:text-foreground",
+                        )}
+                      >
+                        {c}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={copyCaption}
+                        aria-label={copied ? "Copied" : "Copy caption"}
+                        className={cn(
+                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition active:scale-95",
+                          copied
+                            ? "border-emerald-glow/60 bg-emerald-glow/15 text-emerald-glow"
+                            : "border-white/10 bg-white/[0.04] text-foreground/70 hover:text-foreground",
+                        )}
+                      >
+                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : null}
