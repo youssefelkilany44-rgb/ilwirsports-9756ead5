@@ -26,7 +26,7 @@ import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
 import { computeOVR } from "@/lib/stat-meta";
-import { recordPlayerCardShare } from "@/lib/player-share.functions";
+import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
@@ -64,7 +64,15 @@ export function PlayerCardExportSheet({
 
   const fetchQuick = useServerFn(getPlayerQuickProfile);
   const fetchStats = useServerFn(getAthleteStats);
+  const fetchReferrals = useServerFn(getCardReferralCount);
   const recordCardShare = useServerFn(recordPlayerCardShare);
+
+  const referrals = useQuery({
+    queryKey: ["card-export-referrals", userId],
+    enabled: open,
+    staleTime: 60_000,
+    queryFn: () => fetchReferrals({ data: { userId } }),
+  });
 
   const quick = useQuery({
     queryKey: ["card-export-quick", userId],
@@ -274,6 +282,25 @@ export function PlayerCardExportSheet({
 
 
         <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
+
+          {/* Lifetime referrals — credited via /u/{handle}?ref=card */}
+          {isSelf && (
+            <div className="flex items-center justify-between rounded-2xl border border-gold/20 bg-gold/[0.06] px-4 py-2.5">
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-foreground/70">
+                <Sparkles className="h-3.5 w-3.5 text-gold" />
+                Referrals
+              </div>
+              <div className="text-right">
+                <div className="font-display text-lg font-black leading-none text-gold">
+                  {referrals.data?.count ?? 0}
+                </div>
+                <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-foreground/50">
+                  +50 XP each
+                </div>
+              </div>
+            </div>
+          )}
+
 
           {/* Aspect toggle */}
           <div className="grid grid-cols-2 gap-2">
