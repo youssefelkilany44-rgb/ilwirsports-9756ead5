@@ -1,53 +1,57 @@
 /**
- * /verify/<tier> — verification tier landing. Marketing-grade page for
- * shareable verification links; the in-app verification flow stays
- * behind auth.
+ * Public "I'm Elite" verification / share page. Read-only.
  */
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { BadgeCheck } from "lucide-react";
-import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { Crown, Sparkles, Zap } from "lucide-react";
+import { TIER_LABEL } from "@/lib/membership-perks";
 
-const TIER_COPY: Record<string, { title: string; tagline: string }> = {
-  elite:    { title: "Elite verification",    tagline: "Highest trust tier for hosts and clubs." },
-  host:     { title: "Verified host",         tagline: "Confirmed identity, attendance, and conduct." },
-  club:     { title: "Verified club",         tagline: "Officially recognized ILWIR community." },
-  player:   { title: "Verified player",       tagline: "Identity and reputation confirmed." },
-};
+const VALID = new Set(["plus", "pro", "elite"]);
 
 export const Route = createFileRoute("/verify/$tier")({
+  beforeLoad: ({ params }) => {
+    if (!VALID.has(params.tier)) throw notFound();
+  },
   head: ({ params }) => {
-    const meta = TIER_COPY[params.tier] ?? { title: "Verification", tagline: "ILWIR identity & trust system." };
+    const t = params.tier as "plus" | "pro" | "elite";
+    const label = TIER_LABEL[t];
     return {
       meta: [
-        { title: `${meta.title} — ${APP_BRAND}` },
-        { name: "description", content: meta.tagline },
-        { property: "og:title", content: `${meta.title} — ${APP_BRAND}` },
-        { property: "og:description", content: meta.tagline },
-        { property: "og:url", content: shareUrl.verify(params.tier) },
+        { title: `Verified ${label} — ILWIR` },
+        { name: "description", content: `An ILWIR ${label} member.` },
+        { property: "og:title", content: `Verified ${label} — ILWIR` },
+        { property: "og:description", content: `An ILWIR ${label} member.` },
       ],
-      links: [{ rel: "canonical", href: shareUrl.verify(params.tier) }],
     };
   },
-  component: VerifyTierPage,
+  component: VerifyTier,
 });
 
-function VerifyTierPage() {
+function VerifyTier() {
   const { tier } = Route.useParams();
-  const meta = TIER_COPY[tier] ?? { title: "Verification", tagline: "ILWIR identity & trust system." };
+  const t = tier as "plus" | "pro" | "elite";
+  const Icon = t === "elite" ? Crown : t === "pro" ? Zap : Sparkles;
+  const ring =
+    t === "elite"
+      ? "ring-amber-300/60 shadow-[0_0_120px_-10px_oklch(0.92_0.16_84/0.7)]"
+      : t === "pro"
+        ? "ring-amber-200/40 shadow-[0_0_80px_-15px_oklch(0.78_0.17_156/0.55)]"
+        : "ring-emerald-300/40 shadow-[0_0_60px_-15px_oklch(0.78_0.17_156/0.35)]";
   return (
-    <div className="grid min-h-dvh place-items-center bg-background px-6 text-center">
-      <div className="max-w-sm">
-        <BadgeCheck className="mx-auto h-10 w-10 text-emerald-glow" />
-        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.35em] text-emerald-glow">{APP_BRAND}</p>
-        <h1 className="mt-3 font-display text-3xl font-bold text-pearl">{meta.title}</h1>
-        <p className="mt-2 text-sm text-mist">{meta.tagline}</p>
+    <div className="min-h-screen bg-black text-foreground flex items-center justify-center px-6">
+      <div className={`max-w-md w-full text-center rounded-3xl bg-card/90 p-10 ring-1 ${ring}`}>
+        <div className="text-6xl mb-4">{t === "elite" ? "👑" : t === "pro" ? "⚡" : "🌿"}</div>
+        <div className="inline-flex items-center gap-2 rounded-full bg-foreground/10 px-3 py-1 text-xs tracking-widest">
+          <Icon className="h-3.5 w-3.5" /> VERIFIED · {TIER_LABEL[t].toUpperCase()}
+        </div>
+        <h1 className="mt-6 text-3xl font-bold tracking-tight">An ILWIR {TIER_LABEL[t]} member.</h1>
+        <p className="mt-2 text-muted-foreground italic">No ego. Just ILWIR.</p>
         <Link
-          to="/login"
-          className="mt-8 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 font-display text-xs font-bold uppercase tracking-[0.2em] text-background"
+          to="/membership"
+          hash={t}
+          className="mt-8 inline-block rounded-full bg-foreground text-background px-5 py-2 text-sm font-semibold"
         >
-          Sign in to verify
+          Join the {TIER_LABEL[t]} circle
         </Link>
-        <p className="mt-6 text-[10px] uppercase tracking-[0.3em] text-mist">No Ego. Just ILWIR.</p>
       </div>
     </div>
   );
