@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { requireCronAuth } from "@/lib/cron-auth.server";
+import { requireCronAuth, getCronSecret } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 
@@ -42,13 +42,16 @@ async function handler({ request }: { request: Request }) {
   if ((promoted?.length ?? 0) > 0 && status.serviceAccount) {
     try {
       const origin = new URL(request.url).origin;
-      const apikey =
-        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
-      const r = await fetch(`${origin}/api/public/push-dispatch`, {
-        method: "POST",
-        headers: { apikey },
-      });
-      dispatchPing = r.status;
+      const cronSecret = await getCronSecret();
+      if (!cronSecret) {
+        console.warn("[scheduled-dispatch] cron secret missing; skipping ping");
+      } else {
+        const r = await fetch(`${origin}/api/public/push-dispatch`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${cronSecret}` },
+        });
+        dispatchPing = r.status;
+      }
     } catch (e) {
       console.warn("[scheduled-dispatch] failed to ping dispatcher", e);
     }

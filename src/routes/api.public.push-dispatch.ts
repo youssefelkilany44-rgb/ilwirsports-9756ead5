@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 type FcmModule = typeof import("@/lib/fcm.server");
 let _fcm: FcmModule | null = null;
 async function fcm(): Promise<FcmModule> {
@@ -20,20 +21,14 @@ export const Route = createFileRoute("/api/public/push-dispatch")({
 });
 
 /**
- * Require the Supabase anon `apikey` header. This is the canonical pattern
- * used by pg_cron's net.http_post in this project (see
- * api.public.hooks.broadcast-dispatch). Without this gate, anyone on the
- * internet can drain queued campaigns by POSTing here.
+ * Require the dedicated cron secret (Bearer token). The previous
+ * implementation accepted the Supabase publishable anon key as `apikey`,
+ * but that value is shipped to every browser and provides no real
+ * authentication. pg_cron sends `Authorization: Bearer <cron_secret>`.
  */
 async function guarded({ request }: { request: Request }) {
-  const apiKey = request.headers.get("apikey");
-  const expected =
-    process.env.SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    "";
-  if (!expected || apiKey !== expected) {
-    return new Response("Unauthorized", { status: 401 });
-  }
+  const gate = await requireCronAuth(request);
+  if (gate) return gate;
   return handler();
 }
 

@@ -13,6 +13,7 @@
  * source of truth.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { ALL_LOCALES } from "@/lib/locales";
 
 const ORIGIN = "https://ilwirsports.app";
@@ -51,7 +52,9 @@ function localeOfPath(path: string): string | null {
 export const Route = createFileRoute("/api/public/hooks/sitemap-health")({
   server: {
     handlers: {
-      POST: async () => {
+      POST: async ({ request }) => {
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
         const started = Date.now();
         const sitemapUrl = `${ORIGIN}/sitemap.xml`;
         let xml = "";
