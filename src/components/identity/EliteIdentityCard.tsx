@@ -178,8 +178,14 @@ function EliteIdentityCardInner({
           </span>
         </div>
 
-        {/* Main row: avatar + identity */}
-        <div className="relative flex items-start gap-4">
+        {/* Main row: avatar + identity + reputation radar (stacks on mobile) */}
+        <div
+          className={cn(
+            "relative grid items-start gap-4",
+            "grid-cols-[auto_minmax(0,1fr)]",
+            reputation && "sm:grid-cols-[auto_minmax(0,1fr)_auto]",
+          )}
+        >
           {/* Avatar with double metallic ring */}
           <div
             className="relative shrink-0 overflow-hidden rounded-full p-[2px]"
@@ -238,11 +244,11 @@ function EliteIdentityCardInner({
           </div>
 
           {/* Identity */}
-          <div className="min-w-0 flex-1 pt-1">
+          <div className="min-w-0 pt-1">
             <h2
               className={cn(
                 "truncate font-display font-black leading-tight text-pearl",
-                isFull ? "text-[26px]" : "text-[20px]",
+                isFull ? "text-[22px] sm:text-[26px]" : "text-[18px] sm:text-[20px]",
               )}
               style={{
                 textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
@@ -262,6 +268,13 @@ function EliteIdentityCardInner({
               </span>
             </div>
           </div>
+
+          {/* Reputation radar — full-width on mobile (stacks below), sized inline on sm+ */}
+          {reputation && (
+            <div className="col-span-2 mt-1 flex justify-center sm:col-span-1 sm:mt-0 sm:justify-end">
+              <ReputationSlot data={reputation} />
+            </div>
+          )}
         </div>
 
         {/* Meta row */}
