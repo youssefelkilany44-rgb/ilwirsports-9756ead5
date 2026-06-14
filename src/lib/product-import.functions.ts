@@ -259,6 +259,7 @@ export const rehostImageToStore = createServerFn({ method: "POST" })
     let ext = "jpg";
     let contentType = "image/jpeg";
     try {
+      await assertSafeUrl(data.url);
       const res = await fetchWithTimeout(data.url, { headers: { Accept: "image/*" } });
       if (!res.ok) throw new Error(`Source returned ${res.status}`);
       contentType = res.headers.get("content-type") || "image/jpeg";
@@ -269,6 +270,9 @@ export const rehostImageToStore = createServerFn({ method: "POST" })
       buf = await res.arrayBuffer();
       if (buf.byteLength > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That image URL points to a private/internal address and was blocked.");
+      }
       throw new Error(
         e?.name === "AbortError"
           ? "Source image timed out"
