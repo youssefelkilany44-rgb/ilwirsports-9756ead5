@@ -239,9 +239,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </div>
 
         <div>
-          <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
-            ILWIR Edition
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
+              ILWIR Edition
+            </span>
+            {isLimited && (
+              <span className="inline-block rounded-full bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]">
+                Limited
+              </span>
+            )}
+          </div>
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
