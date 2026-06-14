@@ -205,8 +205,11 @@ function TournamentDetail() {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Stat icon={<Users className="size-4" />} label="Teams" value={`${teams?.length ?? 0}/${tournament.max_teams}`} />
-              <Stat icon={<Trophy className="size-4" />} label="Fee" value={tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"} extra={tournament.fee_cents ? <MemberFeeDiscount feeCents={tournament.fee_cents} /> : null} />
+              <Stat icon={<Trophy className="size-4" />} label="Fee" value={tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"} />
             </div>
+            {tournament.fee_cents ? (
+              <div className="-mt-2"><MemberFeeDiscount feeCents={tournament.fee_cents} /></div>
+            ) : null}
             {isHost && tournament.status === "open" && (teams?.length ?? 0) >= 2 && (
               <button
                 onClick={handleGenerate}
