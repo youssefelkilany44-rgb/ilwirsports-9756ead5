@@ -186,7 +186,9 @@ export function PlayerCardExportSheet({
     });
     try {
       const blob = await rasterize();
-      const caption = captions[captionIdx] ?? captions[0];
+      const baseCaption = captions[captionIdx] ?? captions[0];
+      // Append the referral-tagged profile URL so signups credit the sharer.
+      const caption = `${baseCaption}\n\n${refUrl}`;
       if (target === "download") {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
