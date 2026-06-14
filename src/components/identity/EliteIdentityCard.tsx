@@ -390,34 +390,41 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
         <AthleteRadar stats={data.stats as any} size={120} />
       </button>
       {open && (
-        <>
-          <div
-            className="fixed inset-0 z-[70] bg-onyx/80 backdrop-blur-md animate-fade-in"
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reputation radar"
+          className="fixed inset-0 z-[70] flex items-start justify-center overscroll-contain"
+        >
+          <button
+            type="button"
+            aria-label="Close reputation radar"
             onClick={() => setOpen(false)}
-            aria-hidden
+            className="absolute inset-0 bg-onyx/85 backdrop-blur-md animate-fade-in"
           />
           <div
-            role="dialog"
-            aria-label="Reputation radar"
-            className="fixed inset-x-0 top-[8vh] z-[71] mx-auto max-w-md px-4 animate-scale-in"
+            className="relative z-[1] mt-[max(env(safe-area-inset-top),12px)] mb-[max(env(safe-area-inset-bottom),12px)] flex max-h-[calc(100dvh-24px)] w-full max-w-md flex-col px-4 animate-scale-in"
           >
-            <div className="relative">
+            <div className="relative flex-1 overflow-y-auto overscroll-contain rounded-3xl">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Close"
-                className="absolute -top-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-background/80 text-mist hover:text-pearl"
+                className="sticky top-2 z-10 ml-auto grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-background/90 text-mist shadow-lg backdrop-blur hover:text-pearl"
               >
                 <X className="h-4 w-4" />
               </button>
-              <ReputationRadarHero
-                stats={data.stats as any}
-                title="Reputation"
-                subtitle="Tap any stat"
-              />
+              <div className="-mt-9">
+                <ReputationRadarHero
+                  stats={data.stats as any}
+                  title="Reputation"
+                  subtitle="Tap any stat"
+                />
+              </div>
+              <div className="h-6" />
             </div>
           </div>
-        </>
+        </div>
       )}
     </>
   );
