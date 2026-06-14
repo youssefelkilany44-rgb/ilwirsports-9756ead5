@@ -37,13 +37,41 @@ export interface ProductDetailProps {
   mode: StorefrontMode;
 }
 
-const BENEFITS = [
+const DEFAULT_BENEFITS = [
   { icon: Feather, label: "Lightweight" },
   { icon: Wind, label: "Breathable" },
   { icon: Droplets, label: "Quick Dry" },
   { icon: Trophy, label: "Elite Comfort" },
   { icon: Snowflake, label: "Anti Sweat" },
 ] as const;
+
+const BENEFIT_ICONS: Record<string, typeof Feather> = {
+  lightweight: Feather,
+  light: Feather,
+  breathable: Wind,
+  breath: Wind,
+  air: Wind,
+  "quick dry": Droplets,
+  dry: Droplets,
+  moisture: Droplets,
+  comfort: Trophy,
+  elite: Trophy,
+  premium: Trophy,
+  cool: Snowflake,
+  "anti sweat": Snowflake,
+  cooling: Snowflake,
+  protect: Shield,
+  guarantee: Shield,
+};
+
+function iconFor(label: string) {
+  const k = label.toLowerCase().trim();
+  if (BENEFIT_ICONS[k]) return BENEFIT_ICONS[k];
+  for (const key of Object.keys(BENEFIT_ICONS)) {
+    if (k.includes(key)) return BENEFIT_ICONS[key];
+  }
+  return Sparkle;
+}
 
 const FAQS = [
   {
@@ -119,6 +147,66 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     }
   }, [extras.data?.jersey_size, data?.product, variantId, autoApplied]);
 
+  // Apply admin-authored SEO overrides (title / description / Product JSON-LD).
+  // Client-only and fail-silent — never blocks render, never blanks the screen.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const p = data?.product;
+    if (!p) return;
+    const meta: any = p.metadata ?? {};
+    const seoTitle = typeof meta.seo_title === "string" ? meta.seo_title.trim() : "";
+    const seoDesc = typeof meta.seo_description === "string" ? meta.seo_description.trim() : "";
+    const prevTitle = document.title;
+    let descEl: HTMLMetaElement | null = null;
+    let prevDesc: string | null = null;
+    let descCreated = false;
+    if (seoTitle) document.title = seoTitle;
+    if (seoDesc) {
+      descEl = document.querySelector('meta[name="description"]');
+      if (!descEl) {
+        descEl = document.createElement("meta");
+        descEl.setAttribute("name", "description");
+        document.head.appendChild(descEl);
+        descCreated = true;
+      } else {
+        prevDesc = descEl.getAttribute("content");
+      }
+      descEl.setAttribute("content", seoDesc);
+    }
+    // JSON-LD Product with authored overrides — additive to route-level graph.
+    const ld = document.createElement("script");
+    ld.type = "application/ld+json";
+    ld.setAttribute("data-product-meta", p.id);
+    try {
+      ld.text = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: seoTitle || p.title,
+        description: seoDesc || p.description || undefined,
+        sku: p.id,
+        brand: { "@type": "Brand", name: "ILWIR" },
+        offers: {
+          "@type": "Offer",
+          priceCurrency: (p.currency || "USD").toUpperCase(),
+          price: ((p.price_cents ?? 0) / 100).toFixed(2),
+          availability: "https://schema.org/InStock",
+        },
+      });
+      document.head.appendChild(ld);
+    } catch {
+      /* fail silently */
+    }
+    return () => {
+      if (seoTitle) document.title = prevTitle;
+      if (descEl) {
+        if (descCreated) descEl.remove();
+        else if (prevDesc !== null) descEl.setAttribute("content", prevDesc);
+      }
+      ld.remove();
+    };
+  }, [data?.product]);
+
+
 
   if (isLoading) {
     return (
@@ -142,6 +230,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+
+  // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
+  const meta: any = product.metadata ?? {};
+  const authoredBenefits: string[] = Array.isArray(meta.benefits)
+    ? meta.benefits.filter((b: any) => typeof b === "string" && b.trim().length > 0)
+    : [];
+  const effectiveBenefits =
+    meta.benefits === undefined
+      ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: b.label }))
+      : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
+  const isLimited =
+    Boolean(meta?.limited) || (product.status ?? "").toLowerCase() === "limited";
   const reveal = reduced
     ? { initial: false, animate: { opacity: 1, y: 0 } }
     : {
@@ -195,9 +295,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </div>
 
         <div>
-          <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
-            ILWIR Edition
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-block rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-amber-300 ring-1 ring-amber-400/40">
+              ILWIR Edition
+            </span>
+            {isLimited && (
+              <span className="inline-block rounded-full bg-gradient-to-r from-amber-400 to-amber-300 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.45)]">
+                Limited
+              </span>
+            )}
+          </div>
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
@@ -313,22 +420,24 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </section>
 
       {/* === Benefits strip === */}
-      <motion.section
-        {...reveal}
-        className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
-      >
-        {BENEFITS.map(({ icon: Icon, label }) => (
-          <div
-            key={label}
-            className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
-              <Icon className="h-4 w-4" />
-            </span>
-            <span className="font-medium tracking-wide">{label}</span>
-          </div>
-        ))}
-      </motion.section>
+      {effectiveBenefits.length > 0 && (
+        <motion.section
+          {...reveal}
+          className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
+        >
+          {effectiveBenefits.map(({ icon: Icon, label }) => (
+            <div
+              key={label}
+              className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="font-medium tracking-wide">{label}</span>
+            </div>
+          ))}
+        </motion.section>
+      )}
 
       {/* === Complete the Kit (placeholder slot — wired in ST-3) === */}
       <motion.section

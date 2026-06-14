@@ -37,6 +37,7 @@ function normalizeProduct(p: any): StorefrontProduct {
       sku: v.sku ?? null,
     })),
     spin_frames: spin && spin.length > 0 ? spin : null,
+    metadata: (p.metadata && typeof p.metadata === "object") ? p.metadata : null,
   };
 }
 
