@@ -785,10 +785,10 @@ export function PlayerCardArtwork(props: Props) {
             <div
               style={{
                 display: "flex",
-                gap: 12,
+                gap: isStory ? 12 : 6,
                 justifyContent: "center",
                 flexWrap: "wrap",
-                marginTop: isStory ? 48 : 28,
+                marginTop: isStory ? 40 : 12,
                 position: "relative",
                 zIndex: 1,
               }}
