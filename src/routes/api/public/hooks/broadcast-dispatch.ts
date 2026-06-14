@@ -11,6 +11,7 @@
  * POSTs.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { dispatchCampaign } from "@/lib/broadcasts.functions";
 
@@ -18,14 +19,8 @@ export const Route = createFileRoute("/api/public/hooks/broadcast-dispatch")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = request.headers.get("apikey");
-        const expected =
-          process.env.SUPABASE_PUBLISHABLE_KEY ||
-          process.env.SUPABASE_ANON_KEY ||
-          "";
-        if (!expected || apiKey !== expected) {
-          return new Response("Unauthorized", { status: 401 });
-        }
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
 
         const nowIso = new Date().toISOString();
         const { data: due, error } = await supabaseAdmin
