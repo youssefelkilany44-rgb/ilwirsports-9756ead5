@@ -297,6 +297,19 @@ function ProfileView({
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const topSport = profile.sports[0] ?? null;
 
+  const fetchRep = useServerFn(getPublicReputation);
+  const repQ = useQuery({
+    queryKey: ["public-reputation", profile.id],
+    queryFn: () => fetchRep({ data: { userId: profile.id } }),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const reputation = repQ.data
+    ? repQ.data.public
+      ? { public: true as const, stats: repQ.data.stats }
+      : { public: false as const }
+    : null;
+
   return (
     <div className="relative min-h-dvh bg-background pb-24">
       {/* Top bar */}
@@ -329,13 +342,14 @@ function ProfileView({
         <div className="relative px-4 pt-4">
           <EliteIdentityCard
             variant="full"
-            tier="free"
+            tier={getMembershipTier(profile.id)}
             name={name}
             handle={handle}
             avatarUrl={profile.avatar_url}
             city={profile.city}
             memberYear={memberYear}
             lastSeenAt={profile.edge.last_seen_at}
+            reputation={reputation}
             topSport={
               topSport
                 ? {
@@ -351,6 +365,7 @@ function ProfileView({
               attendance_rate: extras?.attendance.rate ?? null,
             }}
           />
+
 
           {/* Sports title chip */}
           <div className="mt-4 flex items-center justify-center">
