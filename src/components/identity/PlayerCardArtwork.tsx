@@ -755,11 +755,10 @@ export function PlayerCardArtwork(props: Props) {
               >
                 <div
                   style={{
-                    font: `900 ${isStory ? 132 : 76}px system-ui`,
+                    font: `900 ${isStory ? 140 : 82}px system-ui`,
                     lineHeight: 0.95,
-                    letterSpacing: "-0.04em",
-                    color: "oklch(0.98 0.06 84)",
-                    textShadow: `0 0 24px ${accent.glow}`,
+                    letterSpacing: "-0.045em",
+                    ...tierTextFx(tier, { hero: true }),
                   }}
                 >
                   {props.ovr}
@@ -767,9 +766,9 @@ export function PlayerCardArtwork(props: Props) {
                 <div
                   style={{
                     marginTop: 8,
-                    font: "900 13px ui-monospace, monospace",
+                    font: "900 14px ui-monospace, monospace",
                     letterSpacing: "0.36em",
-                    color: accent.color,
+                    ...tierTextFx(tier),
                   }}
                 >
                   OVR
@@ -777,10 +776,11 @@ export function PlayerCardArtwork(props: Props) {
                 <div
                   style={{
                     marginTop: 4,
-                    font: "700 10px ui-monospace, monospace",
+                    font: "800 11px ui-monospace, monospace",
                     letterSpacing: "0.28em",
-                    color: "oklch(0.86 0.10 84 / 0.7)",
+                    color: "oklch(0.92 0.10 84 / 0.9)",
                     textTransform: "uppercase",
+                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
                   }}
                 >
                   {visuals.label}
