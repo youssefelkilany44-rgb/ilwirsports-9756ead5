@@ -352,3 +352,61 @@ export const getLatestReferralLink = createServerFn({ method: "POST" })
       mood: data.mood as string,
     };
   });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 8. Player CARD share (profile artwork, not session) — +5 XP capped/day
+//    Reuses existing `player_shared` xp reason + analytics_events.
+//    Cap is enforced HERE (not in award_xp): one player_shared award per
+//    UTC day for ref_type='player_card'. Fails silently.
+// ─────────────────────────────────────────────────────────────────────────
+const CardShareInput = z.object({
+  channel: z.enum(["whatsapp", "instagram_story", "download", "system"]),
+  aspect: z.enum(["square", "story"]).optional(),
+});
+
+export const recordPlayerCardShare = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => CardShareInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+
+    // Analytics — log the surface tap (best-effort; never throw).
+    try {
+      await supabase.from("analytics_events").insert({
+        user_id: userId,
+        event: "player_card_share",
+        props: { channel: data.channel, aspect: data.aspect ?? null },
+      });
+    } catch { /* swallow */ }
+
+    // Daily cap — one player_shared XP per user per UTC day for the card surface.
+    const since = new Date();
+    since.setUTCHours(0, 0, 0, 0);
+    let alreadyAwarded = false;
+    try {
+      const { data: rows } = await supabase
+        .from("xp_events")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("reason", "player_shared")
+        .eq("ref_type", "player_card")
+        .gte("created_at", since.toISOString())
+        .limit(1);
+      alreadyAwarded = Array.isArray(rows) && rows.length > 0;
+    } catch { alreadyAwarded = true; /* fail closed — don't double-grant */ }
+
+    if (alreadyAwarded) return { awarded: false, amount: 0, reason: "daily_cap" };
+
+    try {
+      await supabase.rpc("award_xp", {
+        _user_id: userId,
+        _amount: 5,
+        _reason: "player_shared",
+        _ref_type: "player_card",
+        _ref_id: null,
+        _meta: { channel: data.channel, aspect: data.aspect ?? null },
+      });
+    } catch { return { awarded: false, amount: 0, reason: "award_failed" }; }
+
+    return { awarded: true, amount: 5 };
+  });
