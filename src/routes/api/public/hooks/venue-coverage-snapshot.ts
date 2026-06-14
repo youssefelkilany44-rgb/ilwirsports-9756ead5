@@ -1,20 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 /**
  * Cron-callable endpoint that generates a venue coverage snapshot and
  * stores it in `coverage_reports`. Called by pg_cron (daily + monthly).
  *
- * Auth: requires the Supabase anon `apikey` header (set by pg_cron).
+ * Auth: requires Bearer cron secret (set by pg_cron via vault).
  */
 export const Route = createFileRoute("/api/public/hooks/venue-coverage-snapshot")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apikey = request.headers.get("apikey");
-        const expected = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
-        if (!apikey || !expected || apikey !== expected) {
-          return new Response("unauthorized", { status: 401 });
-        }
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
 
         let body: { kind?: "daily" | "monthly" | "manual" } = {};
         try {
