@@ -52,7 +52,6 @@ import { MvpHistorySection } from "@/components/profile/MvpHistorySection";
 import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
-import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
