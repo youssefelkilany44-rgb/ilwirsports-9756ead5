@@ -761,7 +761,7 @@ export function PlayerCardArtwork(props: Props) {
                   d={p.path}
                   color={accent.color}
                   glow={accent.glow}
-                  size={isStory ? 52 : 40}
+                  size={isStory ? 52 : 32}
                 />
                 <div
                   style={{
