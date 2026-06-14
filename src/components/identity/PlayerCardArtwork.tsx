@@ -681,18 +681,18 @@ export function PlayerCardArtwork(props: Props) {
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  padding: isStory ? "24px 28px" : "18px 22px",
+                  padding: isStory ? "24px 28px" : "12px 18px",
                   borderRadius: 28,
                   border: `2px solid ${accent.color}`,
                   background: `linear-gradient(160deg, ${accent.soft}, transparent 70%), radial-gradient(120% 80% at 50% 0%, oklch(0.16 0.02 160 / 0.85), oklch(0.08 0 0 / 0.92) 70%)`,
                   boxShadow: `0 12px 40px ${accent.glow}`,
-                  minWidth: isStory ? 200 : 150,
+                  minWidth: isStory ? 200 : 120,
                   flexShrink: 0,
                 }}
               >
                 <div
                   style={{
-                    font: `900 ${isStory ? 132 : 100}px system-ui`,
+                    font: `900 ${isStory ? 132 : 76}px system-ui`,
                     lineHeight: 0.95,
                     letterSpacing: "-0.04em",
                     color: "oklch(0.98 0.06 84)",
