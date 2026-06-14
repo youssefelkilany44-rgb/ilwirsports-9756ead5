@@ -13,6 +13,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { runEmailReminders } from "./session-reminders";
 
 const ALLOWED_WINDOWS = ["24h", "3h", "both"] as const;
