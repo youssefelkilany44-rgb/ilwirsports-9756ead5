@@ -37,7 +37,7 @@ import {
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
-import { QuickSheetRadarMini } from "@/components/identity/QuickSheetRadarMini";
+import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { IdentityStatsStrip } from "@/components/identity/IdentityStatsStrip";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
@@ -125,6 +125,19 @@ function SheetBody({
   const handle = profile.username ?? profile.id.slice(0, 8);
   const topSport = profile.sports[0] ?? null;
 
+  const fetchRep = useServerFn(getPublicReputation);
+  const repQ = useQuery({
+    queryKey: ["public-reputation", profile.id],
+    queryFn: () => fetchRep({ data: { userId: profile.id } }),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const reputation = repQ.data
+    ? repQ.data.public
+      ? { public: true as const, stats: repQ.data.stats }
+      : { public: false as const }
+    : null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -141,6 +154,7 @@ function SheetBody({
         city={profile.city}
         memberYear={memberYear}
         lastSeenAt={profile.edge.last_seen_at}
+        reputation={reputation}
         topSport={
           topSport
             ? {
@@ -162,10 +176,6 @@ function SheetBody({
         tier={getMembershipTier(profile.id)}
       />
 
-      {/* Reputation radar — placed near the top identity card, above the
-          sport/role line. Self sees full data; non-self gets a privacy-safe
-          placeholder (xp_events RLS is owner-only). */}
-      <QuickSheetRadarMini userId={profile.id} isSelf={profile.mutual.is_self} />
 
       {/* Dynamic sports title chip */}
       <div className="mt-3 flex items-center justify-center">
