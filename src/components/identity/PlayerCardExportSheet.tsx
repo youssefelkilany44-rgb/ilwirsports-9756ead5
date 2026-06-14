@@ -242,14 +242,24 @@ export function PlayerCardExportSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md overflow-hidden border-gold/30 bg-card p-0">
-        <DialogHeader className="border-b border-gold/15 px-5 pt-5 pb-4">
+      <DialogContent
+        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 sm:max-h-[90vh]"
+      >
+        {/* Sticky header with always-visible close */}
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card/95 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
           <DialogTitle className="font-display text-base tracking-wide">
             Your ILWIR Card
           </DialogTitle>
-        </DialogHeader>
+          <DialogClose
+            aria-label="Close"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/5 text-foreground/80 transition hover:text-foreground active:scale-95"
+          >
+            <X className="h-4 w-4" />
+          </DialogClose>
+        </div>
 
-        <div className="space-y-4 p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-4">
+
           {/* Aspect toggle */}
           <div className="grid grid-cols-2 gap-2">
             {(["square", "story"] as Aspect[]).map((a) => (
