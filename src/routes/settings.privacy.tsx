@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Loader2,
   Check,
+  Radar,
   type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
@@ -227,6 +228,13 @@ function PrivacySettingsPage() {
             to="/settings/privacy/online"
             badge={loading ? undefined : ONLINE_LABELS[snap.online] ?? snap.online}
             tone={snap?.online === "nobody" ? "amber" : "emerald"}
+            loading={loading}
+          />
+          <PrivacyRow
+            icon={Radar}
+            label="Reputation radar"
+            hint="Show your athletic reputation hexagon on your public profile."
+            to="/settings/privacy/reputation"
             loading={loading}
           />
         </SettingsGroup>
