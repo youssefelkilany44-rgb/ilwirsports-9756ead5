@@ -442,57 +442,63 @@ export function PlayerCardArtwork(props: Props) {
             />
           </div>
 
-          {/* OVR + Radar */}
+          {/* OVR + Radar — single balanced hero, OVR centered inside radar */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 28,
-              marginTop: isStory ? 48 : 22,
+              marginTop: isStory ? 56 : 32,
               position: "relative",
               zIndex: 1,
             }}
           >
-            {typeof props.ovr === "number" ? (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: isStory ? 180 : 140,
-                  height: isStory ? 180 : 140,
-                  borderRadius: 999,
-                  border: "2px solid oklch(0.88 0.16 84 / 0.7)",
-                  background:
-                    "radial-gradient(60% 60% at 50% 40%, oklch(0.88 0.16 84 / 0.22), transparent 70%)",
-                  flexShrink: 0,
-                }}
-              >
+            <div style={{ position: "relative", display: "inline-block" }}>
+              <MiniRadar stats={props.stats} size={isStory ? 520 : 380} />
+              {typeof props.ovr === "number" ? (
                 <div
                   style={{
-                    font: "900 11px ui-monospace, monospace",
-                    letterSpacing: "0.32em",
-                    color: "oklch(0.86 0.10 84 / 0.85)",
+                    position: "absolute",
+                    top: "50%",
+                    left: "50%",
+                    transform: "translate(-50%, -50%)",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: isStory ? 168 : 128,
+                    height: isStory ? 168 : 128,
+                    borderRadius: 999,
+                    border: "2px solid oklch(0.88 0.16 84 / 0.75)",
+                    background:
+                      "radial-gradient(60% 60% at 50% 40%, oklch(0.10 0.01 240 / 0.92), oklch(0.08 0 0 / 0.96) 70%)",
+                    boxShadow: "0 8px 32px oklch(0.88 0.16 84 / 0.18)",
                   }}
                 >
-                  OVR
+                  <div
+                    style={{
+                      font: "900 11px ui-monospace, monospace",
+                      letterSpacing: "0.32em",
+                      color: "oklch(0.86 0.10 84 / 0.85)",
+                    }}
+                  >
+                    OVR
+                  </div>
+                  <div
+                    style={{
+                      font: `900 ${isStory ? 76 : 58}px system-ui`,
+                      lineHeight: 1,
+                      letterSpacing: "-0.02em",
+                      color: "oklch(0.96 0.14 84)",
+                    }}
+                  >
+                    {props.ovr}
+                  </div>
                 </div>
-                <div
-                  style={{
-                    font: `900 ${isStory ? 84 : 64}px system-ui`,
-                    lineHeight: 1,
-                    letterSpacing: "-0.02em",
-                    color: "oklch(0.96 0.14 84)",
-                  }}
-                >
-                  {props.ovr}
-                </div>
-              </div>
-            ) : null}
-            <MiniRadar stats={props.stats} size={isStory ? 420 : 300} />
+              ) : null}
+            </div>
           </div>
+
 
           {/* Pinned badges */}
           {props.pinnedBadges.length > 0 ? (
@@ -502,7 +508,7 @@ export function PlayerCardArtwork(props: Props) {
                 gap: 12,
                 justifyContent: "center",
                 flexWrap: "wrap",
-                marginTop: isStory ? 32 : 16,
+                marginTop: isStory ? 48 : 28,
                 position: "relative",
                 zIndex: 1,
               }}
