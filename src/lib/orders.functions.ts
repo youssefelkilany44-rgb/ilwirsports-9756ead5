@@ -138,7 +138,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(title, price_cents, currency))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, title, price_cents, currency, early_access_until))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
@@ -155,6 +155,21 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         throw new Error(
           `Only ${available} left in stock for ${title}. Please reduce the quantity.`,
         );
+      }
+    }
+
+    // Early-access gate — server-side enforcement of `store.earlyAccess48h`.
+    // Non-members (free tier) cannot purchase products still in their member-only window.
+    const { data: tierRow } = await supabase.rpc("user_membership_tier", { _uid: userId });
+    const tier = (tierRow as string | null) ?? "free";
+    const isMember = tier === "plus" || tier === "pro" || tier === "elite";
+    if (!isMember) {
+      for (const it of items as any[]) {
+        const eau = it.product_variants?.products?.early_access_until as string | null | undefined;
+        if (eau && new Date(eau).getTime() > Date.now()) {
+          const title = it.product_variants?.products?.title ?? "This product";
+          throw new Error(`MEMBERSHIP_REQUIRED: ${title} is in members-only early access. Upgrade to ILWIR+ to buy now.`);
+        }
       }
     }
 

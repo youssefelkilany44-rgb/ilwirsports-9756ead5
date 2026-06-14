@@ -1,0 +1,75 @@
+/**
+ * <MemberPrice /> — surfaces the member price for the current user.
+ *
+ * - Pro / Elite members: shows their effective price (5% / 10% off) as the
+ *   primary number with the regular price struck through.
+ * - Free / Plus users: shows the regular price with a small teaser
+ *   "ILWIR Pro price RM X · upgrade" → /membership.
+ *
+ * The server-side `orders_recompute_totals` trigger is the source of truth;
+ * this component just mirrors that math for display.
+ */
+import { Link } from "@tanstack/react-router";
+import { Crown } from "lucide-react";
+import { useMembership } from "@/hooks/use-membership";
+import {
+  applyMemberPrice,
+  formatPriceCents,
+  memberDiscountPct,
+  teaserTierFor,
+} from "@/lib/store-pricing";
+import { TIER_LABEL } from "@/lib/membership-perks";
+
+interface Props {
+  priceCents: number;
+  currency?: string;
+  /** Compact variant for product cards (no teaser line). */
+  compact?: boolean;
+  className?: string;
+}
+
+export function MemberPrice({ priceCents, currency = "MYR", compact, className }: Props) {
+  const { tier } = useMembership();
+  const pct = memberDiscountPct(tier);
+  const memberCents = applyMemberPrice(priceCents, tier);
+
+  if (pct > 0) {
+    return (
+      <div className={className}>
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+            {formatPriceCents(memberCents, currency)}
+          </span>
+          <span className="text-[11px] text-mist line-through">
+            {formatPriceCents(priceCents, currency)}
+          </span>
+        </div>
+        {!compact && (
+          <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-300">
+            <Crown className="h-3 w-3" /> {TIER_LABEL[tier]} member price
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  // Non-discount tiers → show regular price + teaser
+  const teaseTier = teaserTierFor(tier);
+  const teaseCents = applyMemberPrice(priceCents, teaseTier);
+  return (
+    <div className={className}>
+      <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+        {formatPriceCents(priceCents, currency)}
+      </span>
+      {!compact && (
+        <Link
+          to="/membership"
+          className="mt-0.5 block text-[10px] font-medium text-mist hover:text-amber-300"
+        >
+          <Crown className="mr-1 inline h-3 w-3 text-amber-300" />
+          {TIER_LABEL[teaseTier]} price {formatPriceCents(teaseCents, currency)} · upgrade
+        </Link>
+      )}
+    </div>
+  );
+}

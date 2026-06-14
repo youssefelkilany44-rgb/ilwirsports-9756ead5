@@ -19,6 +19,9 @@ import {
   clearPreviewCart,
 } from "@/lib/store-preview.functions";
 import type { StorefrontSource, StorefrontMode } from "./types";
+import { useMembership } from "@/hooks/use-membership";
+import { applyMemberPrice, memberDiscountPct, formatPriceCents, eliteGetsFreeShipping } from "@/lib/store-pricing";
+import { TIER_LABEL } from "@/lib/membership-perks";
 
 export interface CartProps {
   source: StorefrontSource;
@@ -119,6 +122,7 @@ export function Cart({ source, mode }: CartProps) {
   const nav = useNavigate();
   const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
+  const { tier } = useMembership();
 
   const queryKey = source === "live" ? ["cart"] : ["preview-cart"];
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
@@ -300,14 +304,15 @@ export function Cart({ source, mode }: CartProps) {
             <Row label="Subtotal" value={fmt(data?.subtotal_cents ?? 0, currency)} />
             <Row
               label="Shipping"
-              value={data?.shipping_cents ? fmt(data.shipping_cents, currency) : "Free"}
+              value={
+                eliteGetsFreeShipping(tier)
+                  ? "Free · Elite"
+                  : data?.shipping_cents
+                    ? fmt(data.shipping_cents, currency)
+                    : "Free"
+              }
             />
-            <div className="flex items-center justify-between opacity-60">
-              <span className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.18em] text-gold/80">
-                <Crown className="h-3 w-3" /> Member price
-              </span>
-              <span className="text-[11px] text-mist">Coming soon</span>
-            </div>
+            <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row label="Total" value={fmt(data?.total_cents ?? 0, currency)} bold />
 
@@ -356,6 +361,33 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
     <div className="flex items-center justify-between">
       <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>{label}</span>
       <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>{value}</span>
+    </div>
+  );
+}
+
+function MemberSavingsRow({ subtotalCents, currency }: { subtotalCents: number; currency: string }) {
+  const { tier } = useMembership();
+  const pct = memberDiscountPct(tier);
+  if (pct <= 0 || subtotalCents <= 0) {
+    return (
+      <Link
+        to="/membership"
+        className="flex items-center justify-between rounded-lg px-2 py-1 text-[11px] text-mist hover:bg-amber-400/5 hover:text-amber-300"
+      >
+        <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
+          <Crown className="h-3 w-3" /> Member price
+        </span>
+        <span>Unlock 5–10% off · upgrade</span>
+      </Link>
+    );
+  }
+  const saved = subtotalCents - applyMemberPrice(subtotalCents, tier);
+  return (
+    <div className="flex items-center justify-between text-[12px] text-amber-200">
+      <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
+        <Crown className="h-3 w-3" /> {TIER_LABEL[tier]} member · −{pct}%
+      </span>
+      <span className="font-mono">−{formatPriceCents(saved, currency)}</span>
     </div>
   );
 }

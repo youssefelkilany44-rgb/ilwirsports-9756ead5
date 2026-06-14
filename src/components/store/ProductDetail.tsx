@@ -28,6 +28,8 @@ import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { MemberPrice } from "@/components/membership/MemberPrice";
+import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode } from "./types";
 
 
@@ -308,9 +310,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <h1 className="mt-3 font-display text-3xl font-black leading-tight text-pearl md:text-5xl">
             {product.title}
           </h1>
-          <p className="mt-3 font-display text-2xl text-amber-200">
-            {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
-          </p>
+          <div className="mt-3">
+            <MemberPrice priceCents={price} currency={product.currency} />
+          </div>
 
           {product.description && (
             <p className="mt-5 max-w-prose whitespace-pre-line text-sm leading-relaxed text-pearl/75">
@@ -397,21 +399,25 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
 
           {/* CTA — desktop inline */}
-          <div className="mt-8 hidden gap-3 md:flex">
-            <button
-              onClick={() => selected && add.mutate(selected.id)}
-              disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
-            >
-              {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-              {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
-            </button>
-            <button
-              onClick={() => navigate({ to: cartHref as any })}
-              className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
-            >
-              View cart
-            </button>
+          <div className="mt-8 hidden md:block">
+            <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
+              <div className="flex gap-3">
+                <button
+                  onClick={() => selected && add.mutate(selected.id)}
+                  disabled={!selected || (selected?.stock ?? 0) <= 0 || add.isPending}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
+                >
+                  {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  {added ? "Added" : mode === "sandbox" ? "Add to sandbox cart" : "Add to cart"}
+                </button>
+                <button
+                  onClick={() => navigate({ to: cartHref as any })}
+                  className="rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
+                >
+                  View cart
+                </button>
+              </div>
+            </EarlyAccessGate>
           </div>
           {add.error && (
             <p className="mt-2 text-xs text-rose-400">{(add.error as any).message}</p>
