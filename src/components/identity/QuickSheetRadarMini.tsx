@@ -132,16 +132,20 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
               );
             })}
           </div>
-          <p className="mt-2 flex items-center justify-center gap-1 text-[10px] text-mist">
-            <TrendingUp className="h-3 w-3" />
-            Tap a stat to see how it grows
-          </p>
-          <InlineStatExplainer
-            id="quick-sheet-inline-stat-explainer"
-            stat={active}
-            onCollapse={() => setActive(null)}
-            className="mt-3"
-          />
+          <div className="mt-2">
+            {active ? (
+              <InlineStatExplainer
+                id="quick-sheet-inline-stat-explainer"
+                stat={active}
+                onCollapse={() => setActive(null)}
+              />
+            ) : (
+              <p id="quick-sheet-inline-stat-explainer" className="flex items-center justify-center gap-1 text-[10px] text-mist">
+                <TrendingUp className="h-3 w-3" />
+                Tap a stat to see how it grows
+              </p>
+            )}
+          </div>
         </>
       )}
     </div>
