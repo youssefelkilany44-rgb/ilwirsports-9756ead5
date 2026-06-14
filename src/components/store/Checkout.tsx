@@ -16,6 +16,9 @@ import {
   CreditCard,
   Loader2,
   XCircle,
+  ShieldCheck,
+  Lock,
+  Truck,
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
