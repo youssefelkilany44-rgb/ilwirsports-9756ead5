@@ -21,6 +21,45 @@ const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: s
   elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
 };
 
+/**
+ * Per-tier "metallic foil" text fill + 3D bevel.
+ * Returns inline style props you can spread onto a text element.
+ * Elite = gold foil, Pro = holo iridescent, Plus = gold, Free = bright pearl/emerald.
+ */
+function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean }) {
+  const hero = opts?.hero;
+  const gradient =
+    tier === "elite"
+      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
+      : tier === "pro"
+        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
+        : tier === "plus"
+          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
+          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
+  const glow =
+    tier === "elite"
+      ? "oklch(0.92 0.18 84 / 0.85)"
+      : tier === "pro"
+        ? "oklch(0.86 0.14 320 / 0.7)"
+        : tier === "plus"
+          ? "oklch(0.88 0.16 84 / 0.7)"
+          : "oklch(0.86 0.12 156 / 0.55)";
+  // 3D bevel: dark drop + top highlight
+  const bevel = hero
+    ? `0 2px 0 rgba(255,255,255,0.35), 0 -1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.65), 0 0 36px ${glow}`
+    : `0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(0,0,0,0.55), 0 0 14px ${glow}`;
+  return {
+    backgroundImage: gradient,
+    WebkitBackgroundClip: "text" as const,
+    backgroundClip: "text" as const,
+    WebkitTextFillColor: "transparent" as const,
+    color: "transparent",
+    textShadow: bevel,
+    // filter adds a true glow underneath the gradient text
+    filter: `drop-shadow(0 2px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 ${hero ? 18 : 8}px ${glow})`,
+  } as React.CSSProperties;
+}
+
 const PILLARS: Array<{ key: string; label: string; path: string }> = [
   // IMAN — crescent + star
   { key: "IMAN", label: "IMAN", path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" },
