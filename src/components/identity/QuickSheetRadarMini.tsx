@@ -81,26 +81,51 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
         </div>
       ) : (
         <>
-          <div className="grid place-items-center">
-            <AthleteRadar stats={data.stats} size={160} />
+          <div className="relative grid place-items-center">
+            <AthleteRadar stats={data.stats} size={200} />
+            <div className="pointer-events-none absolute inset-0 grid place-items-center">
+              {(() => {
+                const ovr = computeOVR(data.stats as any);
+                const tier = ovrTier(ovr);
+                const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
+                return (
+                  <div className="flex flex-col items-center">
+                    <p className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist">OVR</p>
+                    <p
+                      className="font-display text-[40px] font-black leading-none text-gold"
+                      style={{ textShadow: "0 0 20px oklch(0.78 0.17 156 / 0.55)" }}
+                    >
+                      {ovr}
+                    </p>
+                    <span className={cn("mt-0.5 font-display text-[9px] font-bold uppercase tracking-[0.22em]", toneText)}>
+                      {tier.label}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
           {/* Tap pills under radar */}
           <div className="mt-2 grid grid-cols-3 gap-1.5">
-            {data.stats.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setActive(s)}
-                className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
-              >
-                <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
-                  {s.key}
-                </p>
-                <p className="font-display text-sm font-black leading-none text-pearl">
-                  {s.value}
-                </p>
-              </button>
-            ))}
+            {data.stats.map((s) => {
+              const tone = statTone(s.value);
+              const toneText = tone === "gold" ? "text-gold" : tone === "emerald" ? "text-emerald-glow" : "text-pearl";
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setActive(s)}
+                  className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
+                >
+                  <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
+                    {s.key}
+                  </p>
+                  <p className={cn("font-display text-base font-black leading-none", toneText)}>
+                    {s.value}
+                  </p>
+                </button>
+              );
+            })}
           </div>
           <p className="mt-2 flex items-center justify-center gap-1 text-[10px] text-mist">
             <TrendingUp className="h-3 w-3" />
