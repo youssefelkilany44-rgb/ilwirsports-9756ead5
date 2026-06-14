@@ -243,7 +243,7 @@ export function PlayerCardExportSheet({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 sm:max-h-[90vh]"
+        className="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden border-gold/30 bg-card p-0 sm:max-h-[90vh] [&>button.absolute]:hidden"
       >
         {/* Sticky header with always-visible close */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gold/15 bg-card/95 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/80">
