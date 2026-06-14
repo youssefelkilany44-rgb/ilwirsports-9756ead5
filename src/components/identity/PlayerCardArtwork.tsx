@@ -75,15 +75,31 @@ const PILLARS: Array<{ key: string; label: string; path: string }> = [
 
 function PillarIcon({ id, d, color, glow, size = 44 }: { id: string; d: string; color: string; glow: string; size?: number }) {
   const gid = `pg-${id}`;
+  const hid = `ph-${id}`;
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: `drop-shadow(0 0 8px ${glow})` }}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      style={{ filter: `drop-shadow(0 3px 4px rgba(0,0,0,0.55)) drop-shadow(0 0 10px ${glow})` }}
+    >
       <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="1" />
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.95)" />
+          <stop offset="35%" stopColor={color} stopOpacity="1" />
           <stop offset="100%" stopColor={color} stopOpacity="0.55" />
         </linearGradient>
+        <radialGradient id={hid} cx="35%" cy="20%" r="50%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.85)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </radialGradient>
       </defs>
-      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+      {/* Dark underlay for depth */}
+      <path d={d} fill="rgba(0,0,0,0.55)" transform="translate(0.8 1.6)" />
+      {/* Metallic body */}
+      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.4} strokeLinejoin="round" />
+      {/* Top highlight (bevel) */}
+      <path d={d} fill={`url(#${hid})`} />
     </svg>
   );
 }
