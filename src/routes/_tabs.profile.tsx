@@ -53,6 +53,7 @@ import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
+import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
@@ -450,26 +451,11 @@ function ProfilePage() {
       {/* ============ Athlete Stats System ============ */}
       {athleteStatsQ.data && (
         <section className="mx-5 mt-5 space-y-4">
-          <div
-            className="relative overflow-hidden rounded-3xl border border-gold/25 p-5 backdrop-blur-md"
-            style={{
-              background:
-                "linear-gradient(160deg, oklch(0.12 0.02 160 / 0.85) 0%, oklch(0.08 0.005 160 / 0.85) 100%)",
-            }}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
-                Stat Radar
-              </p>
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-emerald-glow">
-                Tap a stat to learn how it grows
-              </p>
-            </div>
-            <div className="flex justify-center">
-              <AthleteRadar stats={athleteStatsQ.data.stats} size={240} />
-            </div>
-          </div>
-
+          <ReputationRadarHero
+            stats={athleteStatsQ.data.stats}
+            title="Stat Radar"
+            subtitle="Live · updated as you play"
+          />
           <AchievementBadges items={athleteStatsQ.data.achievements} />
         </section>
       )}
