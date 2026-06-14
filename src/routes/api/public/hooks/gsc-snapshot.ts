@@ -9,6 +9,7 @@
  * /api/public/* so the published-site auth guard is bypassed.
  */
 import { createFileRoute } from "@tanstack/react-router";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 
