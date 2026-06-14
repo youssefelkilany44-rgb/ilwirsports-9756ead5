@@ -18,6 +18,7 @@ import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { useUserId } from "@/hooks/use-user-id";
+import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -207,6 +208,9 @@ function TournamentDetail() {
               <Stat icon={<Users className="size-4" />} label="Teams" value={`${teams?.length ?? 0}/${tournament.max_teams}`} />
               <Stat icon={<Trophy className="size-4" />} label="Fee" value={tournament.fee_cents ? `RM ${(tournament.fee_cents / 100).toFixed(2)}` : "Free"} />
             </div>
+            {tournament.fee_cents ? (
+              <div className="-mt-2"><MemberFeeDiscount feeCents={tournament.fee_cents} /></div>
+            ) : null}
             {isHost && tournament.status === "open" && (teams?.length ?? 0) >= 2 && (
               <button
                 onClick={handleGenerate}

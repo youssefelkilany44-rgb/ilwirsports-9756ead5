@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { withAuthFallbackArray } from "@/lib/query-client";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
+import { HostLimitNudge } from "@/components/membership/HostLimitNudge";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -523,7 +524,15 @@ function NewSessionPage() {
       // Rollback optimistic injections
       touchedKeys.forEach(({ key, prev }) => qc.setQueryData(key, prev));
       setCompletion(null);
-      toast.error(e?.message ?? "Failed to create");
+      const msg = String(e?.message ?? "Failed to create");
+      if (msg.startsWith("MEMBERSHIP_REQUIRED:")) {
+        const human = msg.split(":").slice(2).join(":") || "Upgrade required to host more.";
+        toast.error(human, {
+          action: { label: "Upgrade", onClick: () => navigate({ to: "/membership" as never }) },
+        });
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -768,6 +777,11 @@ function NewSessionPage() {
             </div>
           </motion.section>
         </AnimatePresence>
+      </div>
+
+      {/* MEM-5 — Host limit nudge (free user at 2 active sessions) */}
+      <div className="px-4">
+        <HostLimitNudge />
       </div>
 
       {/* Sticky bottom action bar */}

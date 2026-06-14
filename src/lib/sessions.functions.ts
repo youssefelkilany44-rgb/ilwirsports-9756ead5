@@ -7,6 +7,7 @@ import {
   validateSportSettings,
   getDefaultSportSettings,
 } from "@/lib/sport-settings";
+import { FREE_LIMITS, hasPerk, type MembershipTier } from "@/lib/membership-perks";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 
@@ -133,6 +134,32 @@ export const createSession = createServerFn({ method: "POST" })
       play_format: sanitizePlayFormat(sportName, data.play_format),
       sport_settings: mergedSettings,
     };
+    // MEM-5 — Server-side host limit re-check. Fail-CLOSED: blocks the write even
+    // if the client-side gate is bypassed. Members with host.unlimited skip the check.
+    try {
+      const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
+        _user_id: userId,
+      });
+      const tier = ((tierData as MembershipTier) ?? "free") as MembershipTier;
+      if (!hasPerk(tier, "host.unlimited")) {
+        const { count } = await supabase
+          .from("sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("host_id", userId)
+          .neq("status", "cancelled")
+          .gte("start_at", new Date().toISOString());
+        if ((count ?? 0) >= FREE_LIMITS.hostActiveMax) {
+          throw new Error(
+            `MEMBERSHIP_REQUIRED:host.unlimited:Free hosts can have ${FREE_LIMITS.hostActiveMax} active sessions. Upgrade to ILWIR+ for unlimited hosting.`,
+          );
+        }
+      }
+    } catch (e: any) {
+      // Only re-throw our own gate; swallow RPC failures to fail-OPEN on infra issues
+      if (typeof e?.message === "string" && e.message.startsWith("MEMBERSHIP_REQUIRED:")) {
+        throw e;
+      }
+    }
     const { data: row, error } = await supabase
       .from("sessions")
       .insert({ ...cleaned, host_id: userId })

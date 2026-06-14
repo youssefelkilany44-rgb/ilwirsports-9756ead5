@@ -11,6 +11,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { PerkGate } from "@/components/feature/PerkGate";
 import {
   Cloud,
   CloudRain,
@@ -285,6 +286,27 @@ function OutdoorWeather({
         </div>
         <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
       </div>
+
+      {/* MEM-5 — Members-only hour-by-hour forecast teaser. Snapshot + alerts above stay free. */}
+      <PerkGate perk="weather.advanced">
+        <div className="border-t border-white/5 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+            Hour-by-hour & nowcast
+          </p>
+          <div className="mt-2 grid grid-cols-6 gap-1.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center"
+              >
+                <div className="text-[9px] text-mist/60">+{i + 1}h</div>
+                <div className="font-display text-sm font-bold text-pearl">—°</div>
+                <div className="text-[9px] text-mist/60">—%</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </PerkGate>
     </div>
   );
 }
