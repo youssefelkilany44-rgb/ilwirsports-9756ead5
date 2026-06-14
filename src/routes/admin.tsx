@@ -176,6 +176,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/payments-health", label: "Payments Health", icon: Activity },
       { to: "/admin/shipping", label: "Shipping", icon: Truck },
       { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
+      { to: "/admin/memberships", label: "Memberships", icon: CreditCard },
     ],
   },
   {
