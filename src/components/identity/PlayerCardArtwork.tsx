@@ -528,6 +528,7 @@ export function PlayerCardArtwork(props: Props) {
                   background: `linear-gradient(160deg, ${accent.soft}, transparent 70%), radial-gradient(120% 80% at 50% 0%, oklch(0.16 0.02 160 / 0.85), oklch(0.08 0 0 / 0.92) 70%)`,
                   boxShadow: `0 12px 40px ${accent.glow}`,
                   minWidth: isStory ? 200 : 150,
+                  flexShrink: 0,
                 }}
               >
                 <div
