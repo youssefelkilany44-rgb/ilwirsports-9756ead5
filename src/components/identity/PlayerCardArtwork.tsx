@@ -34,16 +34,17 @@ const PILLARS: Array<{ key: string; label: string; path: string }> = [
   { key: "RESP", label: "RESPECT", path: "M32 4 8 14v18c0 14 11 24 24 28 13-4 24-14 24-28V14zm-3 36L18 29l4-4 7 7 15-15 4 4z" },
 ];
 
-function PillarIcon({ d, color, glow, size = 44 }: { d: string; color: string; glow: string; size?: number }) {
+function PillarIcon({ id, d, color, glow, size = 44 }: { id: string; d: string; color: string; glow: string; size?: number }) {
+  const gid = `pg-${id}`;
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: `drop-shadow(0 0 8px ${glow})` }}>
       <defs>
-        <linearGradient id={`pg-${d.length}`} x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="1" />
           <stop offset="100%" stopColor={color} stopOpacity="0.55" />
         </linearGradient>
       </defs>
-      <path d={d} fill={`url(#pg-${d.length})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+      <path d={d} fill={`url(#${gid})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
     </svg>
   );
 }
