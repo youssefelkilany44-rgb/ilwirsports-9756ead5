@@ -145,7 +145,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _cycle: intent.cycle,
                   _status: status as any,
                   _provider: "hitpay",
-                  _provider_ref: providerRef ?? null,
+                  _provider_ref: providerRef ?? eventId,
                   _payload: payload as any,
                 });
                 await supabaseAdmin
