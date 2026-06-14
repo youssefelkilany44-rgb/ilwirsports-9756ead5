@@ -45,6 +45,7 @@ import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { getMembershipTier } from "@/lib/membership-perks";
 
@@ -317,6 +318,13 @@ function ProfileView({
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+  const fetchReferralCount = useServerFn(getCardReferralCount);
+  const referralsQ = useQuery({
+    queryKey: ["card-referrals-count", profile.id],
+    queryFn: () => fetchReferralCount({ data: { userId: profile.id } }),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
   const reputation = repQ.data
     ? repQ.data.public
       ? { public: true as const, stats: repQ.data.stats }
@@ -442,7 +450,7 @@ function ProfileView({
 
       {/* Stat grid */}
       <section className="mt-5 px-5">
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           <StatCard
             label="Joined"
             value={profile.stats.sessions_joined}
@@ -462,6 +470,11 @@ function ProfileView({
             label="Show-up"
             value={extras ? `${extras.attendance.rate}%` : "—"}
             icon={<Flame className="h-3.5 w-3.5 text-emerald-glow" />}
+          />
+          <StatCard
+            label="Referrals"
+            value={referralsQ.data?.count ?? 0}
+            icon={<Sparkles className="h-3.5 w-3.5 text-gold" />}
           />
         </div>
         {extras && extras.attendance.hours > 0 && (

@@ -121,6 +121,14 @@ export function PlayerCardExportSheet({
     };
   }, [open, refUrl]);
 
+  // Sheet-open analytics — fired once per open.
+  const resolvedTier = tierOverride ?? getMembershipTier(userId);
+  useEffect(() => {
+    if (!open) return;
+    track("share_card_opened", { tier: resolvedTier, aspect, surface: "player_card" });
+  }, [open, resolvedTier, aspect]);
+
+
   const cardData: PlayerCardData | null = useMemo(() => {
     if (!quick.data) return null;
     const q = quick.data;
@@ -210,6 +218,7 @@ export function PlayerCardExportSheet({
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         try { await navigator.clipboard.writeText(caption); } catch {}
         toast.success("Card downloaded — caption copied");
+        track("share_card_downloaded", { tier: resolvedTier, aspect });
       } else {
         await shareImageWithCaption({
           blob,
@@ -370,6 +379,7 @@ export function PlayerCardExportSheet({
                       if (ok) {
                         setCopiedIdx(i);
                         toast.success("Caption copied");
+                        track("share_card_caption_copied", { tier: resolvedTier, aspect, index: i });
                         setTimeout(() => setCopiedIdx((v) => (v === i ? null : v)), 1800);
                       } else {
                         toast.error("Couldn't copy");
