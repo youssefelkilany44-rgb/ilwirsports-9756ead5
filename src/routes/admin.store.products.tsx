@@ -143,11 +143,16 @@ function ProductsPage() {
         <ProductDialog
           editing={editing}
           onCancel={() => setEditing(null)}
-          onSave={(v) => save.mutate(v)}
+          onSave={async (v) => {
+            const out = await save.mutateAsync(v);
+            setEditing(null);
+            return out;
+          }}
           saving={save.isPending}
           error={(save.error as any)?.message}
         />
       )}
+
     </div>
   );
 }
