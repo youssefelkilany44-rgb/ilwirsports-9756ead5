@@ -122,6 +122,7 @@ export function Cart({ source, mode }: CartProps) {
   const nav = useNavigate();
   const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
+  const { tier } = useMembership();
 
   const queryKey = source === "live" ? ["cart"] : ["preview-cart"];
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
