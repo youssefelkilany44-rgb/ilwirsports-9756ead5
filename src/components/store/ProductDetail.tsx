@@ -357,22 +357,24 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </section>
 
       {/* === Benefits strip === */}
-      <motion.section
-        {...reveal}
-        className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
-      >
-        {BENEFITS.map(({ icon: Icon, label }) => (
-          <div
-            key={label}
-            className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
-          >
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
-              <Icon className="h-4 w-4" />
-            </span>
-            <span className="font-medium tracking-wide">{label}</span>
-          </div>
-        ))}
-      </motion.section>
+      {effectiveBenefits.length > 0 && (
+        <motion.section
+          {...reveal}
+          className="relative mx-4 mt-2 grid grid-cols-2 gap-3 rounded-3xl border border-border bg-card/50 p-5 md:mx-10 md:grid-cols-5"
+        >
+          {effectiveBenefits.map(({ icon: Icon, label }) => (
+            <div
+              key={label}
+              className="flex items-center gap-3 text-sm text-pearl/85 md:flex-col md:text-center"
+            >
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="font-medium tracking-wide">{label}</span>
+            </div>
+          ))}
+        </motion.section>
+      )}
 
       {/* === Complete the Kit (placeholder slot — wired in ST-3) === */}
       <motion.section
