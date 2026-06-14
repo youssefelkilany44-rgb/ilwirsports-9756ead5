@@ -645,18 +645,21 @@ export function PlayerCardArtwork(props: Props) {
               zIndex: 1,
             }}
           >
-            <StatPill label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
+            <StatPill compact={!isStory} label="Total XP" value={fmtXp(props.totalXp)} accent="oklch(0.92 0.16 84)" />
             <StatPill
+              compact={!isStory}
               label="Streak"
               value={`${props.streakDays}d`}
               accent="oklch(0.86 0.16 40)"
             />
             <StatPill
+              compact={!isStory}
               label="Best Rank"
               value={props.bestRank ? `#${props.bestRank}` : "—"}
               accent="oklch(0.86 0.14 156)"
             />
             <StatPill
+              compact={!isStory}
               label="Trophies"
               value={String(props.achievementsCount)}
               accent="oklch(0.94 0.04 84)"
