@@ -6,6 +6,7 @@ import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tap } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
+import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 
 type Tab = {
   to: string;
@@ -36,6 +37,7 @@ const FEATURE_FOR_TAB: Partial<Record<Tab["accent"], FeatureKey>> = {
 export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
+  const chatsUnread = useChatsUnreadTotal();
 
   return (
     <nav
@@ -103,6 +105,14 @@ export function BottomNav() {
                           status === "maintenance" ? "bg-amber-400" : "bg-rose-400",
                         )}
                       />
+                    )}
+                    {accent === "chats" && status === "live" && chatsUnread > 0 && (
+                      <span
+                        aria-label={`${chatsUnread} unread messages`}
+                        className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-background"
+                      >
+                        {chatsUnread > 99 ? "99+" : chatsUnread}
+                      </span>
                     )}
                   </motion.span>
                   <span className="relative">
