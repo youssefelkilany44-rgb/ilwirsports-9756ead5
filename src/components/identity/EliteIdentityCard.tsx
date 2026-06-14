@@ -359,6 +359,7 @@ function MiniStat({
 }
 
 function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
+  const [open, setOpen] = useState(false);
   if (data.public === false) {
     return (
       <div className="grid w-full max-w-[180px] place-items-center rounded-2xl border border-gold/20 bg-background/30 px-3 py-3 text-center sm:w-[140px]">
@@ -373,12 +374,52 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
     );
   }
   return (
-    <div className="flex w-full max-w-[200px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2 py-2 sm:w-[150px]">
-      <p className="font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
-        Reputation
-      </p>
-      <AthleteRadar stats={data.stats as any} size={120} />
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="Expand reputation radar"
+        className="group relative flex w-full max-w-[200px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2 py-2 transition active:scale-[0.98] sm:w-[150px]"
+      >
+        <div className="flex w-full items-center justify-between px-1">
+          <p className="font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+            Reputation
+          </p>
+          <Expand className="h-3 w-3 text-gold/70 opacity-80 group-hover:opacity-100" />
+        </div>
+        <AthleteRadar stats={data.stats as any} size={120} />
+      </button>
+      {open && (
+        <>
+          <div
+            className="fixed inset-0 z-[70] bg-onyx/80 backdrop-blur-md animate-fade-in"
+            onClick={() => setOpen(false)}
+            aria-hidden
+          />
+          <div
+            role="dialog"
+            aria-label="Reputation radar"
+            className="fixed inset-x-0 top-[8vh] z-[71] mx-auto max-w-md px-4 animate-scale-in"
+          >
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="absolute -top-2 right-2 z-10 grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-background/80 text-mist hover:text-pearl"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              <ReputationRadarHero
+                stats={data.stats as any}
+                title="Reputation"
+                subtitle="Tap any stat"
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
