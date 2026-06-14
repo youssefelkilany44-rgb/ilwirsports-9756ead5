@@ -6783,6 +6783,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       record_player_share: {
         Args: {
           _caption?: string
