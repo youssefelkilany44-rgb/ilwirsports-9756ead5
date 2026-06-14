@@ -828,11 +828,10 @@ export function PlayerCardArtwork(props: Props) {
                 />
                 <div
                   style={{
-                    font: `800 ${isStory ? 12 : 10}px ui-monospace, monospace`,
+                    font: `900 ${isStory ? 13 : 11}px ui-monospace, monospace`,
                     letterSpacing: "0.22em",
-                    color: accent.color,
                     textAlign: "center",
-                    textShadow: `0 0 8px ${accent.glow}`,
+                    ...tierTextFx(tier),
                   }}
                 >
                   {p.label}
