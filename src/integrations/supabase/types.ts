@@ -1931,6 +1931,7 @@ export type Database = {
       }
       memberships: {
         Row: {
+          cancel_at_period_end: boolean
           created_at: string
           id: string
           period_end: string | null
@@ -1943,6 +1944,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cancel_at_period_end?: boolean
           created_at?: string
           id?: string
           period_end?: string | null
@@ -1955,6 +1957,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          cancel_at_period_end?: boolean
           created_at?: string
           id?: string
           period_end?: string | null
@@ -6665,6 +6668,48 @@ export type Database = {
         Args: { _body: string; _link?: string; _title: string }
         Returns: number
       }
+      admin_grant_membership: {
+        Args: {
+          _cycle?: string
+          _note?: string
+          _tier: Database["public"]["Enums"]["membership_tier"]
+          _user_id: string
+        }
+        Returns: string
+      }
+      admin_list_memberships: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _q?: string
+          _status?: string
+          _tier?: string
+        }
+        Returns: {
+          avatar_url: string
+          cancel_at_period_end: boolean
+          display_name: string
+          id: string
+          period_end: string
+          period_start: string
+          provider: string
+          status: string
+          tier: string
+          updated_at: string
+          user_id: string
+          username: string
+        }[]
+      }
+      admin_membership_kpis: { Args: never; Returns: Json }
+      admin_revoke_membership: {
+        Args: {
+          _hard?: boolean
+          _note?: string
+          _tier: Database["public"]["Enums"]["membership_tier"]
+          _user_id: string
+        }
+        Returns: undefined
+      }
       apply_membership_event: {
         Args: {
           _cycle: string
@@ -6727,6 +6772,10 @@ export type Database = {
       can_view_session: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
+      }
+      cancel_membership_autorenew: {
+        Args: { _tier: Database["public"]["Enums"]["membership_tier"] }
+        Returns: undefined
       }
       check_email_send_failures: { Args: never; Returns: undefined }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
@@ -6948,6 +6997,21 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      my_billing_history: {
+        Args: { _limit?: number }
+        Returns: {
+          amount_cents: number
+          currency: string
+          cycle: string
+          id: string
+          occurred_at: string
+          provider: string
+          reference: string
+          source: string
+          status: string
+          tier: string
+        }[]
       }
       permission_denied_breakdown: {
         Args: { _days?: number }
