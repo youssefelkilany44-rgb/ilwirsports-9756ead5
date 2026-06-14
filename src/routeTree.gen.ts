@@ -185,6 +185,7 @@ import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$cit
 import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
 import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
 import { Route as SettingsPrivacyVisibilityRouteImport } from './routes/settings.privacy.visibility'
+import { Route as SettingsPrivacyReputationRouteImport } from './routes/settings.privacy.reputation'
 import { Route as SettingsPrivacyOnlineRouteImport } from './routes/settings.privacy.online'
 import { Route as SettingsPrivacyInvitesRouteImport } from './routes/settings.privacy.invites'
 import { Route as SettingsPrivacyBlockedRouteImport } from './routes/settings.privacy.blocked'
@@ -1174,6 +1175,12 @@ const SettingsPrivacyVisibilityRoute =
     path: '/visibility',
     getParentRoute: () => SettingsPrivacyRoute,
   } as any)
+const SettingsPrivacyReputationRoute =
+  SettingsPrivacyReputationRouteImport.update({
+    id: '/reputation',
+    path: '/reputation',
+    getParentRoute: () => SettingsPrivacyRoute,
+  } as any)
 const SettingsPrivacyOnlineRoute = SettingsPrivacyOnlineRouteImport.update({
   id: '/online',
   path: '/online',
@@ -1901,6 +1908,7 @@ export interface FileRoutesByFullPath {
   '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/reputation': typeof SettingsPrivacyReputationRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
@@ -2166,6 +2174,7 @@ export interface FileRoutesByTo {
   '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/reputation': typeof SettingsPrivacyReputationRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
@@ -2437,6 +2446,7 @@ export interface FileRoutesById {
   '/settings/privacy/blocked': typeof SettingsPrivacyBlockedRoute
   '/settings/privacy/invites': typeof SettingsPrivacyInvitesRoute
   '/settings/privacy/online': typeof SettingsPrivacyOnlineRoute
+  '/settings/privacy/reputation': typeof SettingsPrivacyReputationRoute
   '/settings/privacy/visibility': typeof SettingsPrivacyVisibilityRoute
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
@@ -2707,6 +2717,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/blocked'
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
+    | '/settings/privacy/reputation'
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
@@ -2972,6 +2983,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/blocked'
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
+    | '/settings/privacy/reputation'
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
@@ -3242,6 +3254,7 @@ export interface FileRouteTypes {
     | '/settings/privacy/blocked'
     | '/settings/privacy/invites'
     | '/settings/privacy/online'
+    | '/settings/privacy/reputation'
     | '/settings/privacy/visibility'
     | '/settings/support/contact'
     | '/settings/support/faq'
@@ -4654,6 +4667,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsPrivacyVisibilityRouteImport
       parentRoute: typeof SettingsPrivacyRoute
     }
+    '/settings/privacy/reputation': {
+      id: '/settings/privacy/reputation'
+      path: '/reputation'
+      fullPath: '/settings/privacy/reputation'
+      preLoaderRoute: typeof SettingsPrivacyReputationRouteImport
+      parentRoute: typeof SettingsPrivacyRoute
+    }
     '/settings/privacy/online': {
       id: '/settings/privacy/online'
       path: '/online'
@@ -5674,6 +5694,7 @@ interface SettingsPrivacyRouteChildren {
   SettingsPrivacyBlockedRoute: typeof SettingsPrivacyBlockedRoute
   SettingsPrivacyInvitesRoute: typeof SettingsPrivacyInvitesRoute
   SettingsPrivacyOnlineRoute: typeof SettingsPrivacyOnlineRoute
+  SettingsPrivacyReputationRoute: typeof SettingsPrivacyReputationRoute
   SettingsPrivacyVisibilityRoute: typeof SettingsPrivacyVisibilityRoute
 }
 
@@ -5681,6 +5702,7 @@ const SettingsPrivacyRouteChildren: SettingsPrivacyRouteChildren = {
   SettingsPrivacyBlockedRoute: SettingsPrivacyBlockedRoute,
   SettingsPrivacyInvitesRoute: SettingsPrivacyInvitesRoute,
   SettingsPrivacyOnlineRoute: SettingsPrivacyOnlineRoute,
+  SettingsPrivacyReputationRoute: SettingsPrivacyReputationRoute,
   SettingsPrivacyVisibilityRoute: SettingsPrivacyVisibilityRoute,
 }
 
@@ -5922,13 +5944,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

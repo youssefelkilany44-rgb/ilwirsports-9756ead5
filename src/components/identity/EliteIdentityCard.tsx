@@ -9,8 +9,9 @@
  */
 import { memo, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar } from "lucide-react";
+import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
@@ -28,6 +29,11 @@ export type EliteCardSport = {
   positions?: string[] | null;
 };
 
+export type EliteCardRadar =
+  | { public: true; stats: Array<{ key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number }> }
+  | { public: false }
+  | null;
+
 type Props = {
   name: string;
   handle: string;
@@ -40,6 +46,8 @@ type Props = {
   variant?: "sheet" | "full";
   /** Membership tier — defaults to "free". Drives foil/holo/elite frame. */
   tier?: MembershipTier;
+  /** Reputation radar to render inside the hero. null = loading, .public=false = locked placeholder. */
+  reputation?: EliteCardRadar;
   className?: string;
 };
 
@@ -82,6 +90,7 @@ function EliteIdentityCardInner({
   stats,
   variant = "sheet",
   tier = "free",
+  reputation,
   className,
 }: Props) {
   const { reduced } = useMotionPreference();
@@ -169,8 +178,14 @@ function EliteIdentityCardInner({
           </span>
         </div>
 
-        {/* Main row: avatar + identity */}
-        <div className="relative flex items-start gap-4">
+        {/* Main row: avatar + identity + reputation radar (stacks on mobile) */}
+        <div
+          className={cn(
+            "relative grid items-start gap-4",
+            "grid-cols-[auto_minmax(0,1fr)]",
+            reputation && "sm:grid-cols-[auto_minmax(0,1fr)_auto]",
+          )}
+        >
           {/* Avatar with double metallic ring */}
           <div
             className="relative shrink-0 overflow-hidden rounded-full p-[2px]"
@@ -229,11 +244,11 @@ function EliteIdentityCardInner({
           </div>
 
           {/* Identity */}
-          <div className="min-w-0 flex-1 pt-1">
+          <div className="min-w-0 pt-1">
             <h2
               className={cn(
                 "truncate font-display font-black leading-tight text-pearl",
-                isFull ? "text-[26px]" : "text-[20px]",
+                isFull ? "text-[22px] sm:text-[26px]" : "text-[18px] sm:text-[20px]",
               )}
               style={{
                 textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
@@ -253,6 +268,13 @@ function EliteIdentityCardInner({
               </span>
             </div>
           </div>
+
+          {/* Reputation radar — full-width on mobile (stacks below), sized inline on sm+ */}
+          {reputation && (
+            <div className="col-span-2 mt-1 flex justify-center sm:col-span-1 sm:mt-0 sm:justify-end">
+              <ReputationSlot data={reputation} />
+            </div>
+          )}
         </div>
 
         {/* Meta row */}
@@ -331,6 +353,30 @@ function MiniStat({
       <p className="mt-0.5 font-mono text-[8px] uppercase tracking-[0.22em] text-mist">
         {label}
       </p>
+    </div>
+  );
+}
+
+function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
+  if (data.public === false) {
+    return (
+      <div className="grid w-full max-w-[180px] place-items-center rounded-2xl border border-gold/20 bg-background/30 px-3 py-3 text-center sm:w-[140px]">
+        <Lock className="h-4 w-4 text-gold/70" />
+        <p className="mt-1 font-display text-[9px] font-bold uppercase tracking-[0.22em] text-gold/80">
+          Private
+        </p>
+        <p className="mt-0.5 text-[10px] leading-snug text-mist">
+          Reputation hidden
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex w-full max-w-[200px] flex-col items-center rounded-2xl border border-gold/25 bg-background/30 px-2 py-2 sm:w-[150px]">
+      <p className="font-display text-[9px] font-bold uppercase tracking-[0.28em] text-gold">
+        Reputation
+      </p>
+      <AthleteRadar stats={data.stats as any} size={120} />
     </div>
   );
 }
