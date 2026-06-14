@@ -474,12 +474,13 @@ function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color
 }
 
 export function PlayerCardArtwork(props: Props) {
-  const { aspect } = props;
+  const { aspect, exportSafe } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
   const accent = TIER_ACCENT[props.membershipTier];
   const tier = props.membershipTier;
   const isStory = aspect === "story";
+  const fx = (hero?: boolean) => tierTextFx(tier, { hero, exportSafe });
   const radarSize = isStory ? 480 : 300;
   const innerPad = isStory ? 52 : 36;
 
