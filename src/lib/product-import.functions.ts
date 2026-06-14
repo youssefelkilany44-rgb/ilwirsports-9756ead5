@@ -370,3 +370,110 @@ export const polishProductCopy = createServerFn({ method: "POST" })
     try { parsed = JSON.parse(raw); } catch { throw new Error("AI returned non-JSON content"); }
     return PolishOutput.parse(parsed);
   });
+
+// ---- importProductsFromApify -------------------------------------------
+// Fetches an Apify dataset JSON (Shopee/Lazada/AliExpress/Amazon/any actor)
+// and tolerantly maps items into a normalized shape the admin can checklist
+// and import as drafts. Pure read — no rehost / no DB write here.
+
+const ApifyInput = z.object({
+  url: z.string().url(),
+  limit: z.number().int().min(1).max(200).optional().default(60),
+});
+
+function pickStr(o: any, keys: string[]): string | null {
+  for (const k of keys) {
+    const v = k.split(".").reduce((a, p) => (a == null ? a : a[p]), o);
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return null;
+}
+function pickNum(o: any, keys: string[]): number | null {
+  for (const k of keys) {
+    const v = k.split(".").reduce((a, p) => (a == null ? a : a[p]), o);
+    const n = typeof v === "string" ? Number(v.replace(/[^\d.]/g, "")) : Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+function pickImgs(o: any): string[] {
+  const out: string[] = [];
+  const push = (v: any) => {
+    if (!v) return;
+    if (typeof v === "string") out.push(v);
+    else if (typeof v === "object") {
+      if (typeof v.url === "string") out.push(v.url);
+      else if (typeof v.src === "string") out.push(v.src);
+      else if (typeof v.image === "string") out.push(v.image);
+    }
+  };
+  for (const k of ["images", "image", "imageUrls", "imageUrl", "media", "photos", "pictures", "gallery", "thumbnails"]) {
+    const v = o?.[k];
+    if (Array.isArray(v)) v.forEach(push);
+    else push(v);
+  }
+  return Array.from(new Set(out.filter((s) => /^https?:/i.test(s)))).slice(0, 10);
+}
+
+function normalizeApifyItem(raw: any, idx: number) {
+  const title = pickStr(raw, [
+    "title", "name", "productName", "product_title", "product.name", "data.title",
+  ]) ?? `Untitled #${idx + 1}`;
+  const description = pickStr(raw, [
+    "description", "productDescription", "descriptionHtml", "details", "longDescription", "summary",
+  ]);
+  const priceUnit = pickNum(raw, [
+    "price", "priceValue", "price.amount", "price.value", "currentPrice", "salePrice",
+    "offers.price", "offers.lowPrice", "pricing.current", "minPrice",
+  ]);
+  const currency = pickStr(raw, [
+    "currency", "currencyCode", "price.currency", "priceCurrency", "offers.priceCurrency",
+  ]) ?? "MYR";
+  const brand = pickStr(raw, ["brand", "brand.name", "manufacturer", "shop.name", "seller.name"]);
+  const sourceUrl = pickStr(raw, ["url", "productUrl", "link", "source_url", "permalink"]);
+  return {
+    title,
+    description: description ?? null,
+    price_cents: priceUnit != null ? Math.round(priceUnit * 100) : null,
+    currency,
+    brand,
+    source_url: sourceUrl,
+    images: pickImgs(raw),
+  };
+}
+
+export const importProductsFromApify = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => ApifyInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertStoreStaff((context as any).userId);
+
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(
+        data.url,
+        { headers: { Accept: "application/json" } },
+        12000,
+      );
+    } catch (e: any) {
+      throw new Error(
+        e?.name === "AbortError" ? "Apify dataset timed out" : "Couldn't reach Apify dataset",
+      );
+    }
+    if (!res.ok) throw new Error(`Apify dataset returned ${res.status}`);
+
+    let json: any;
+    try { json = await res.json(); } catch { throw new Error("Apify dataset is not valid JSON"); }
+    const arr: any[] = Array.isArray(json)
+      ? json
+      : Array.isArray(json?.items)
+      ? json.items
+      : Array.isArray(json?.data)
+      ? json.data
+      : [];
+    if (arr.length === 0) {
+      return { items: [], count: 0, message: "Dataset has no items" };
+    }
+    const items = arr.slice(0, data.limit).map(normalizeApifyItem);
+    return { items, count: items.length, message: null as string | null };
+  });
