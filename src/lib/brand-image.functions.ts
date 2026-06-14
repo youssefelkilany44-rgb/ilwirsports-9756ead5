@@ -18,6 +18,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
 import {
   PhotonImage,
   Rgba,
@@ -48,6 +49,7 @@ const PADDING_OBSIDIAN = 90;
 const GOLD_FRAME = 3;
 
 async function fetchImageBytes(url: string): Promise<Uint8Array> {
+  await assertSafeUrl(url);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 10_000);
   try {
@@ -112,6 +114,9 @@ export const brandImageForStore = createServerFn({ method: "POST" })
     try {
       srcBytes = await fetchImageBytes(data.url);
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That image URL points to a private/internal address and was blocked.");
+      }
       throw new Error(`source fetch failed: ${e?.message ?? "unknown"}`);
     }
 

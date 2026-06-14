@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -145,6 +146,7 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
 
     let html = "";
     try {
+      await assertSafeUrl(data.url);
       const res = await fetchWithTimeout(data.url);
       if (!res.ok) {
         result.degraded = true;
@@ -155,9 +157,11 @@ export const importProductFromUrl = createServerFn({ method: "POST" })
     } catch (e: any) {
       result.degraded = true;
       result.message =
-        e?.name === "AbortError"
-          ? "Site took too long to respond (timeout) — fill in manually."
-          : "Couldn't auto-import from this site — fill in manually.";
+        e instanceof SsrfBlockedError
+          ? "That URL points to a private/internal address and was blocked."
+          : e?.name === "AbortError"
+            ? "Site took too long to respond (timeout) — fill in manually."
+            : "Couldn't auto-import from this site — fill in manually.";
       return result;
     }
 
@@ -255,6 +259,7 @@ export const rehostImageToStore = createServerFn({ method: "POST" })
     let ext = "jpg";
     let contentType = "image/jpeg";
     try {
+      await assertSafeUrl(data.url);
       const res = await fetchWithTimeout(data.url, { headers: { Accept: "image/*" } });
       if (!res.ok) throw new Error(`Source returned ${res.status}`);
       contentType = res.headers.get("content-type") || "image/jpeg";
@@ -265,6 +270,9 @@ export const rehostImageToStore = createServerFn({ method: "POST" })
       buf = await res.arrayBuffer();
       if (buf.byteLength > MAX_REHOST_BYTES) throw new Error("Image too large to rehost");
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That image URL points to a private/internal address and was blocked.");
+      }
       throw new Error(
         e?.name === "AbortError"
           ? "Source image timed out"
@@ -450,12 +458,16 @@ export const importProductsFromApify = createServerFn({ method: "POST" })
 
     let res: Response;
     try {
+      await assertSafeUrl(data.url);
       res = await fetchWithTimeout(
         data.url,
         { headers: { Accept: "application/json" } },
         12000,
       );
     } catch (e: any) {
+      if (e instanceof SsrfBlockedError) {
+        throw new Error("That dataset URL points to a private/internal address and was blocked.");
+      }
       throw new Error(
         e?.name === "AbortError" ? "Apify dataset timed out" : "Couldn't reach Apify dataset",
       );
