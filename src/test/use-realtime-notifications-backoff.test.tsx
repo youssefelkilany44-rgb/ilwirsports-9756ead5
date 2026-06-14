@@ -151,6 +151,25 @@ describe("useRealtimeNotifications › backoff & recovery", () => {
     );
   });
 
+  it("does not show restored toast after a transient retry before real offline", async () => {
+    renderHook(() => useRealtimeNotifications(), { wrapper });
+    await act(flush);
+
+    act(() => subscribeCallbacks[0]("SUBSCRIBED"));
+    act(() => subscribeCallbacks[0]("CHANNEL_ERROR"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+
+    act(() => subscribeCallbacks[1]("SUBSCRIBED"));
+    expect(toastFn.error).not.toHaveBeenCalled();
+    expect(toastFn.success).not.toHaveBeenCalledWith(
+      "Notifications restored",
+      expect.any(Object),
+    );
+  });
+
   it("Reconnect action is no-op while a reconnect is already in progress", async () => {
     renderHook(() => useRealtimeNotifications(), { wrapper });
     await act(flush);
