@@ -223,6 +223,19 @@ export function Checkout({
         <StepDot active={step === "pay"} done={false} n={2} label="Pay" />
       </div>
 
+      <div className="mt-4 grid grid-cols-3 gap-2 text-[10px] text-mist">
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <Lock className="h-3 w-3" /> SSL secure
+        </span>
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <ShieldCheck className="h-3 w-3" /> Buyer protection
+        </span>
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
+          <Truck className="h-3 w-3" /> Tracked ship
+        </span>
+      </div>
+
+
       {step === "ship" && (
         <form onSubmit={submitShipping} className="mt-6 space-y-4">
           <Field id="shipping_name" label="Full name" value={form.shipping_name}
