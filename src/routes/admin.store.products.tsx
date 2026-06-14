@@ -813,6 +813,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const importUrlFn = useServerFn(importProductFromUrl);
   const upsertFn = useServerFn(upsertProduct);
   const rehostFn = useServerFn(rehostImageToStore);
+  const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
 
