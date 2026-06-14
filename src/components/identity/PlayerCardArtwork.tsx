@@ -11,6 +11,42 @@
  */
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import type { StatBlock } from "@/lib/athlete-stats.functions";
+import ilwirEmblem from "@/assets/ilwir-sports-logo.png";
+
+/** Tier accent — controls pillar icon color + emblem glow so the whole card "levels up". */
+const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: string }> = {
+  free:  { color: "oklch(0.86 0.10 156)", glow: "oklch(0.78 0.17 156 / 0.35)", soft: "oklch(0.82 0.04 200 / 0.55)" },
+  plus:  { color: "oklch(0.92 0.16 84)",  glow: "oklch(0.88 0.16 84 / 0.55)",  soft: "oklch(0.88 0.16 84 / 0.30)" },
+  pro:   { color: "oklch(0.88 0.14 200)", glow: "oklch(0.82 0.14 320 / 0.55)", soft: "oklch(0.86 0.10 200 / 0.30)" },
+  elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
+};
+
+const PILLARS: Array<{ key: string; label: string; path: string }> = [
+  // IMAN — crescent + star
+  { key: "IMAN", label: "IMAN", path: "M32 8a24 24 0 1 0 18 39.5A20 20 0 0 1 32 8zm15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" },
+  // LEADERSHIP — crown
+  { key: "LEAD", label: "LEADERSHIP", path: "M8 22l8 10 8-18 8 18 8-10 8 10v14H8zM8 44h48v6H8z" },
+  // WORKRATE — lightning
+  { key: "WORK", label: "WORKRATE", path: "M34 4 12 36h14l-4 24 24-34H32z" },
+  // IKHLAS — heart
+  { key: "IKH",  label: "IKHLAS", path: "M32 56S6 40 6 22a14 14 0 0 1 26-7 14 14 0 0 1 26 7c0 18-26 34-26 34z" },
+  // RESPECT — handshake / clasped hands (simplified shield+check)
+  { key: "RESP", label: "RESPECT", path: "M32 4 8 14v18c0 14 11 24 24 28 13-4 24-14 24-28V14zm-3 36L18 29l4-4 7 7 15-15 4 4z" },
+];
+
+function PillarIcon({ d, color, glow, size = 44 }: { d: string; color: string; glow: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" style={{ filter: `drop-shadow(0 0 8px ${glow})` }}>
+      <defs>
+        <linearGradient id={`pg-${d.length}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="1" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.55" />
+        </linearGradient>
+      </defs>
+      <path d={d} fill={`url(#pg-${d.length})`} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 export type PlayerCardData = {
   name: string;
