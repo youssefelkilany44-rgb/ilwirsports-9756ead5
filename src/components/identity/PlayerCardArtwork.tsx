@@ -240,9 +240,10 @@ function StatPill({ label, value, accent, compact }: { label: string; value: str
     >
       <div
         style={{
-          font: `800 ${compact ? 24 : 32}px system-ui, -apple-system, sans-serif`,
-          color: accent ?? "oklch(0.94 0.04 84)",
-          letterSpacing: "-0.01em",
+          font: `900 ${compact ? 26 : 36}px system-ui, -apple-system, sans-serif`,
+          color: accent ?? "oklch(0.96 0.04 84)",
+          letterSpacing: "-0.02em",
+          textShadow: `0 1px 0 rgba(255,255,255,0.25), 0 2px 6px rgba(0,0,0,0.6), 0 0 12px ${accent ?? "oklch(0.88 0.16 84)"}`,
         }}
       >
         {value}
@@ -250,10 +251,11 @@ function StatPill({ label, value, accent, compact }: { label: string; value: str
       <div
         style={{
           marginTop: 4,
-          font: `700 ${compact ? 9 : 11}px ui-monospace, monospace`,
-          color: "oklch(0.78 0.06 84 / 0.85)",
-          letterSpacing: "0.22em",
+          font: `800 ${compact ? 10 : 12}px ui-monospace, monospace`,
+          color: "oklch(0.92 0.06 84 / 0.95)",
+          letterSpacing: "0.24em",
           textTransform: "uppercase",
+          textShadow: "0 1px 2px rgba(0,0,0,0.7)",
         }}
       >
         {label}
