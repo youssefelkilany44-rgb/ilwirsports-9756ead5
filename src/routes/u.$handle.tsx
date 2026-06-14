@@ -707,32 +707,10 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           Reputation Engine
         </h2>
-        <div className="rounded-3xl border border-gold/25 bg-gradient-to-br from-background/60 to-emerald-core/[0.04] p-4 backdrop-blur-md">
-          <div className="grid place-items-center">
-            <AthleteRadar stats={data.stats} size={220} />
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-1.5">
-            {data.stats.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setActive(s)}
-                className="rounded-lg border border-border bg-card/40 px-2 py-1.5 text-center transition active:scale-[0.97]"
-              >
-                <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
-                  {s.key}
-                </p>
-                <p className="font-display text-base font-black leading-none text-pearl">
-                  {s.value}
-                </p>
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-center text-[10px] text-mist">
-            Tap a stat to see how it grows
-          </p>
-        </div>
+        <ReputationRadarHero stats={data.stats} title="Reputation" subtitle="Earned through play" />
       </section>
+
+
 
       <section className="mt-6 px-5">
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
