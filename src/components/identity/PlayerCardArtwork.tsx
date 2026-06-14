@@ -503,62 +503,121 @@ export function PlayerCardArtwork(props: Props) {
             />
           </div>
 
-          {/* OVR + Radar — single balanced hero, OVR centered inside radar */}
+          {/* OVR beside Radar — FIFA-style side-by-side, radar fully visible */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
+              gap: isStory ? 36 : 22,
               marginTop: isStory ? 56 : 32,
               position: "relative",
               zIndex: 1,
             }}
           >
-            <div style={{ position: "relative", display: "inline-block" }}>
-              <MiniRadar stats={props.stats} size={isStory ? 520 : 380} />
-              {typeof props.ovr === "number" ? (
+            {typeof props.ovr === "number" ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: isStory ? "24px 28px" : "18px 22px",
+                  borderRadius: 28,
+                  border: `2px solid ${accent.color}`,
+                  background: `linear-gradient(160deg, ${accent.soft}, transparent 70%), radial-gradient(120% 80% at 50% 0%, oklch(0.16 0.02 160 / 0.85), oklch(0.08 0 0 / 0.92) 70%)`,
+                  boxShadow: `0 12px 40px ${accent.glow}`,
+                  minWidth: isStory ? 200 : 150,
+                }}
+              >
                 <div
                   style={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "50%",
-                    transform: "translate(-50%, -50%)",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: isStory ? 168 : 128,
-                    height: isStory ? 168 : 128,
-                    borderRadius: 999,
-                    border: "2px solid oklch(0.88 0.16 84 / 0.75)",
-                    background:
-                      "radial-gradient(60% 60% at 50% 40%, oklch(0.10 0.01 240 / 0.92), oklch(0.08 0 0 / 0.96) 70%)",
-                    boxShadow: "0 8px 32px oklch(0.88 0.16 84 / 0.18)",
+                    font: `900 ${isStory ? 132 : 100}px system-ui`,
+                    lineHeight: 0.95,
+                    letterSpacing: "-0.04em",
+                    color: "oklch(0.98 0.06 84)",
+                    textShadow: `0 0 24px ${accent.glow}`,
                   }}
                 >
-                  <div
-                    style={{
-                      font: "900 11px ui-monospace, monospace",
-                      letterSpacing: "0.32em",
-                      color: "oklch(0.86 0.10 84 / 0.85)",
-                    }}
-                  >
-                    OVR
-                  </div>
-                  <div
-                    style={{
-                      font: `900 ${isStory ? 76 : 58}px system-ui`,
-                      lineHeight: 1,
-                      letterSpacing: "-0.02em",
-                      color: "oklch(0.96 0.14 84)",
-                    }}
-                  >
-                    {props.ovr}
-                  </div>
+                  {props.ovr}
                 </div>
-              ) : null}
-            </div>
+                <div
+                  style={{
+                    marginTop: 8,
+                    font: "900 13px ui-monospace, monospace",
+                    letterSpacing: "0.36em",
+                    color: accent.color,
+                  }}
+                >
+                  OVR
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    font: "700 10px ui-monospace, monospace",
+                    letterSpacing: "0.28em",
+                    color: "oklch(0.86 0.10 84 / 0.7)",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {visuals.label}
+                </div>
+              </div>
+            ) : null}
+            <MiniRadar stats={props.stats} size={radarSize} />
           </div>
+
+          {/* 5 Pillars row — tier-themed icons + labels */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: isStory ? 16 : 10,
+              marginTop: isStory ? 44 : 28,
+              padding: isStory ? "20px 18px" : "16px 14px",
+              borderRadius: 22,
+              border: `1px solid ${accent.soft}`,
+              background:
+                "linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01))",
+              position: "relative",
+              zIndex: 1,
+            }}
+          >
+            {PILLARS.map((p) => (
+              <div
+                key={p.key}
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "flex-start",
+                  gap: 8,
+                }}
+              >
+                <PillarIcon
+                  id={`${p.key}-${aspect}`}
+                  d={p.path}
+                  color={accent.color}
+                  glow={accent.glow}
+                  size={isStory ? 52 : 40}
+                />
+                <div
+                  style={{
+                    font: `800 ${isStory ? 12 : 10}px ui-monospace, monospace`,
+                    letterSpacing: "0.22em",
+                    color: accent.color,
+                    textAlign: "center",
+                    textShadow: `0 0 8px ${accent.glow}`,
+                  }}
+                >
+                  {p.label}
+                </div>
+              </div>
+            ))}
+          </div>
+
 
 
           {/* Pinned badges */}
