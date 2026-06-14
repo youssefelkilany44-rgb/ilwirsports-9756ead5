@@ -1,6 +1,7 @@
 import { forwardRef, memo, useRef } from "react";
 import { imgProps, type ImgPropsOptions } from "@/lib/img";
 import { logImageLoad } from "@/lib/perf";
+import { isGalleryMediaUrl, useGalleryUrl } from "@/lib/gallery-url";
 
 type Props = Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet" | "sizes" | "width" | "height" | "loading"> & {
   src: string | null | undefined;
