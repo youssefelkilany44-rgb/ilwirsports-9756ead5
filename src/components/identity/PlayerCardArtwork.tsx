@@ -234,13 +234,169 @@ function Badge({ label, tier }: { label: string; tier: "bronze" | "silver" | "go
   );
 }
 
+/** Tier-specific code-drawn ornaments + foil overlays. No image assets. */
+function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color: string; glow: string; soft: string } }) {
+  if (tier === "free") return null;
+
+  // Corner flourish SVG — laurel/star ornament for elite, simple notches for pro
+  const Corner = ({ pos, kind }: { pos: "tl" | "tr" | "bl" | "br"; kind: "notch" | "elite" }) => {
+    const rot = pos === "tl" ? 0 : pos === "tr" ? 90 : pos === "br" ? 180 : 270;
+    const place: React.CSSProperties = {
+      position: "absolute",
+      width: 84,
+      height: 84,
+      transform: `rotate(${rot}deg)`,
+      ...(pos.includes("t") ? { top: 12 } : { bottom: 12 }),
+      ...(pos.includes("l") ? { left: 12 } : { right: 12 }),
+      pointerEvents: "none",
+    };
+    return (
+      <svg style={place} viewBox="0 0 84 84" fill="none">
+        {kind === "notch" ? (
+          <path d="M4 28 L4 4 L28 4" stroke={accent.color} strokeWidth={2.5} fill="none" />
+        ) : (
+          <g stroke={accent.color} strokeWidth={2} fill="none">
+            <path d="M6 32 L6 6 L32 6" />
+            <path d="M14 6 Q22 14 14 22 M6 14 Q14 22 22 14" strokeWidth={1.5} />
+            <circle cx="6" cy="6" r="3" fill={accent.color} />
+            <path d="M18 4 L20 8 L24 8 L21 10 L22 14 L18 12 L14 14 L15 10 L12 8 L16 8 Z" fill={accent.color} stroke="none" />
+          </g>
+        )}
+      </svg>
+    );
+  };
+
+  return (
+    <>
+      {/* Foil sheen overlay */}
+      {(tier === "pro" || tier === "elite" || tier === "plus") && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: 34,
+            background:
+              tier === "elite"
+                ? "linear-gradient(135deg, oklch(0.92 0.16 84 / 0.18) 0%, transparent 30%, oklch(0.78 0.17 156 / 0.10) 55%, transparent 75%, oklch(0.92 0.16 84 / 0.16) 100%)"
+                : tier === "pro"
+                  ? "linear-gradient(120deg, oklch(0.82 0.14 320 / 0.14) 0%, transparent 25%, oklch(0.86 0.10 200 / 0.14) 50%, transparent 75%, oklch(0.88 0.16 84 / 0.14) 100%)"
+                  : "linear-gradient(160deg, oklch(0.88 0.16 84 / 0.12) 0%, transparent 60%)",
+            pointerEvents: "none",
+            mixBlendMode: "screen",
+          }}
+        />
+      )}
+
+      {/* Double inner border for pro/elite */}
+      {(tier === "pro" || tier === "elite") && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 10,
+            borderRadius: 28,
+            border: `1px solid ${accent.color}`,
+            opacity: tier === "elite" ? 0.7 : 0.45,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      {/* Corner ornaments */}
+      {tier === "pro" && (
+        <>
+          <Corner pos="tl" kind="notch" />
+          <Corner pos="tr" kind="notch" />
+          <Corner pos="bl" kind="notch" />
+          <Corner pos="br" kind="notch" />
+        </>
+      )}
+      {tier === "elite" && (
+        <>
+          <Corner pos="tl" kind="elite" />
+          <Corner pos="tr" kind="elite" />
+          <Corner pos="bl" kind="elite" />
+          <Corner pos="br" kind="elite" />
+        </>
+      )}
+
+      {/* Plus seal */}
+      {tier === "plus" && (
+        <div
+          style={{
+            position: "absolute",
+            top: 18,
+            right: 18,
+            width: 56,
+            height: 56,
+            borderRadius: 999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: `radial-gradient(circle, ${accent.soft}, ${accent.glow})`,
+            border: `2px solid ${accent.color}`,
+            boxShadow: `0 0 24px ${accent.glow}`,
+            font: "900 32px system-ui",
+            color: "oklch(0.18 0.02 160)",
+            pointerEvents: "none",
+          }}
+        >
+          +
+        </div>
+      )}
+
+      {/* Pro / Elite crest */}
+      {(tier === "pro" || tier === "elite") && (
+        <div
+          style={{
+            position: "absolute",
+            top: 24,
+            right: 24,
+            padding: "6px 14px",
+            borderRadius: 999,
+            border: `1.5px solid ${accent.color}`,
+            background: `linear-gradient(135deg, ${accent.soft}, transparent)`,
+            boxShadow: `0 0 20px ${accent.glow}`,
+            font: "900 13px ui-monospace, monospace",
+            letterSpacing: "0.32em",
+            color: accent.color,
+            pointerEvents: "none",
+            textShadow: `0 0 12px ${accent.glow}`,
+          }}
+        >
+          {tier === "elite" ? "♛ ELITE" : "PRO"}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function PlayerCardArtwork(props: Props) {
   const { aspect } = props;
   const { w, h } = SIZE[aspect];
   const visuals = TIER_VISUALS[props.membershipTier];
   const accent = TIER_ACCENT[props.membershipTier];
+  const tier = props.membershipTier;
   const isStory = aspect === "story";
-  const radarSize = isStory ? 520 : 380;
+  const radarSize = isStory ? 480 : 300;
+  const innerPad = isStory ? 52 : 36;
+
+  // Outer aura per tier — most luminous on elite
+  const outerAura =
+    tier === "elite"
+      ? `inset 0 0 0 1px ${accent.color}, 0 0 80px ${accent.glow}, 0 0 160px oklch(0.92 0.18 84 / 0.35)`
+      : tier === "pro"
+        ? `inset 0 0 0 1px ${accent.color}, 0 0 60px ${accent.glow}`
+        : tier === "plus"
+          ? `0 0 40px ${accent.glow}`
+          : "none";
+
+  // Tier-specific background base layer (royal-gold radial for elite)
+  const innerBase =
+    tier === "elite"
+      ? "radial-gradient(120% 80% at 50% 0%, oklch(0.28 0.08 84 / 0.55), oklch(0.10 0.01 240) 65%)"
+      : tier === "pro"
+        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.05 320 / 0.55), oklch(0.08 0 0) 70%)"
+        : "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)";
 
   return (
     <div
@@ -261,8 +417,9 @@ export function PlayerCardArtwork(props: Props) {
           position: "absolute",
           inset: 22,
           borderRadius: 36,
-          padding: 2,
+          padding: tier === "elite" ? 3 : tier === "pro" ? 2.5 : 2,
           background: visuals.frame,
+          boxShadow: outerAura,
         }}
       >
         <div
@@ -270,9 +427,8 @@ export function PlayerCardArtwork(props: Props) {
             width: "100%",
             height: "100%",
             borderRadius: 34,
-            background:
-              "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)",
-            padding: isStory ? 56 : 48,
+            background: innerBase,
+            padding: innerPad,
             display: "flex",
             flexDirection: "column",
             position: "relative",
@@ -290,6 +446,8 @@ export function PlayerCardArtwork(props: Props) {
               }}
             />
           ) : null}
+
+          <TierOrnaments tier={tier} accent={accent} />
 
           {/* Top brand row — emblem + tier label */}
           <div
