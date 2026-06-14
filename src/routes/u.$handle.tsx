@@ -317,6 +317,13 @@ function ProfileView({
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+  const fetchReferralCount = useServerFn(getCardReferralCount);
+  const referralsQ = useQuery({
+    queryKey: ["card-referrals-count", profile.id],
+    queryFn: () => fetchReferralCount({ data: { userId: profile.id } }),
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
   const reputation = repQ.data
     ? repQ.data.public
       ? { public: true as const, stats: repQ.data.stats }
