@@ -178,6 +178,7 @@ function ProductDialog({
   const listColls = useServerFn(listCollections);
   const importFn = useServerFn(importProductFromUrl);
   const rehostFn = useServerFn(rehostImageToStore);
+  const brandFn = useServerFn(brandImageForStore);
   const polishFn = useServerFn(polishProductCopy);
   const addImg = useServerFn(addProductImage);
   const { data: collections } = useQuery({
