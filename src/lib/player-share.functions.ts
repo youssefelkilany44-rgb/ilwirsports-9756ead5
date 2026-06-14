@@ -374,7 +374,7 @@ export const recordPlayerCardShare = createServerFn({ method: "POST" })
     try {
       await supabase.from("analytics_events").insert({
         user_id: userId,
-        event: "player_card_share",
+        name: "player_card_share",
         props: { channel: data.channel, aspect: data.aspect ?? null },
       });
     } catch { /* swallow */ }
