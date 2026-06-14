@@ -291,7 +291,7 @@ export function PlayerCardArtwork(props: Props) {
             />
           ) : null}
 
-          {/* Top brand row */}
+          {/* Top brand row — emblem + tier label */}
           <div
             style={{
               display: "flex",
@@ -301,14 +301,35 @@ export function PlayerCardArtwork(props: Props) {
               zIndex: 1,
             }}
           >
-            <div
-              style={{
-                font: "900 22px ui-monospace, monospace",
-                letterSpacing: "0.36em",
-                color: "oklch(0.88 0.16 84)",
-              }}
-            >
-              ILWIR
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div
+                style={{
+                  width: isStory ? 72 : 60,
+                  height: isStory ? 72 : 60,
+                  borderRadius: 16,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: `radial-gradient(60% 60% at 50% 50%, ${accent.soft}, transparent 70%)`,
+                  filter: `drop-shadow(0 0 14px ${accent.glow})`,
+                }}
+              >
+                <img
+                  src={ilwirEmblem}
+                  alt=""
+                  crossOrigin="anonymous"
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                />
+              </div>
+              <div
+                style={{
+                  font: "900 22px ui-monospace, monospace",
+                  letterSpacing: "0.36em",
+                  color: "oklch(0.88 0.16 84)",
+                }}
+              >
+                ILWIR
+              </div>
             </div>
             <div
               style={{
@@ -321,6 +342,7 @@ export function PlayerCardArtwork(props: Props) {
               {visuals.label} · Player Card
             </div>
           </div>
+
 
           {/* Identity */}
           <div
