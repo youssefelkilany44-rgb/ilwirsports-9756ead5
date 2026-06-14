@@ -23,7 +23,9 @@ import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
+import { computeOVR } from "@/lib/stat-meta";
+import { recordPlayerCardShare } from "@/lib/player-share.functions";
 import {
   PlayerCardArtwork,
   type PlayerCardData,
@@ -39,11 +41,15 @@ type Props = {
 
 type Aspect = "square" | "story";
 
-const CAPTIONS = (data: { level: number; streak: number }) => [
-  `Level ${data.level} and climbing 🔥 No ego, just ILWIR. Come play → ilwirsports.app/play`,
-  `${data.streak}-day streak. Built with purpose, driven by passion. Join the movement → ilwirsports.app/play`,
-  `Sport. Brotherhood. Identity. This is my ILWIR card. Come build yours → ilwirsports.app/play`,
-];
+const CAPTIONS = (data: { level: number; streak: number; ovr: number | null; sport: string | null }) => {
+  const ovrStr = data.ovr != null ? ` · OVR ${data.ovr}` : "";
+  const sportStr = data.sport ? ` ${data.sport}.` : "";
+  return [
+    `Lv ${data.level}${ovrStr} and rising 🔥 No Ego. Just ILWIR. Come play → ilwirsports.app/play`,
+    `${data.streak}-day streak${ovrStr}.${sportStr} Built with purpose, driven by passion → ilwirsports.app/play`,
+    `Sport. Brotherhood. Identity. This is my ILWIR card. Come build yours → ilwirsports.app/play`,
+  ];
+};
 
 export function PlayerCardExportSheet({
   open,
@@ -57,6 +63,7 @@ export function PlayerCardExportSheet({
 
   const fetchQuick = useServerFn(getPlayerQuickProfile);
   const fetchStats = useServerFn(getAthleteStats);
+  const recordCardShare = useServerFn(recordPlayerCardShare);
 
   const quick = useQuery({
     queryKey: ["card-export-quick", userId],
@@ -109,6 +116,9 @@ export function PlayerCardExportSheet({
       .filter((a) => a.unlocked)
       .slice(0, 3)
       .map((a) => ({ label: a.title, tier: a.tier }));
+    const ovr = s?.stats ? computeOVR(s.stats) : null;
+    const sports = (q.sports ?? []).map((sp) => sp.name).filter(Boolean);
+    const resolvedTier = tierOverride ?? getMembershipTier(userId);
     return {
       name: q.display_name ?? handle,
       handle: q.username ?? handle,
@@ -122,17 +132,21 @@ export function PlayerCardExportSheet({
       pinnedBadges: pinned,
       stats: s?.stats ?? null,
       qrDataUrl,
-      membershipTier: tierOverride ?? "free",
+      membershipTier: resolvedTier,
+      ovr,
+      sports,
     };
-  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride]);
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride, userId]);
 
   const captions = useMemo(
     () =>
       CAPTIONS({
         level: cardData?.level ?? 1,
         streak: cardData?.streakDays ?? 0,
+        ovr: cardData?.ovr ?? null,
+        sport: cardData?.sports?.[0] ?? null,
       }),
-    [cardData?.level, cardData?.streakDays],
+    [cardData?.level, cardData?.streakDays, cardData?.ovr, cardData?.sports],
   );
 
   const rasterize = async (): Promise<Blob> => {
@@ -194,6 +208,18 @@ export function PlayerCardExportSheet({
         duration_ms: Date.now() - t0,
         ok: true,
       });
+      // +5 XP daily cap — fire-and-forget, only when sharing self's card.
+      if (isSelf) {
+        try {
+          const res = await recordCardShare({
+            data: {
+              channel: target === "download" ? "download" : (target as "whatsapp" | "instagram_story" | "system"),
+              aspect,
+            },
+          });
+          if (res?.awarded) toast.success("+5 XP · Share rewarded");
+        } catch { /* silent */ }
+      }
     } catch (e: any) {
       track("player_card_share_completed", {
         channel: target,
@@ -368,6 +394,20 @@ export function PlayerCardExportSheet({
           <p className="text-center text-[10px] text-foreground/50">
             Image is saved to your device first, then the share sheet opens with caption attached.
           </p>
+          {/* Tier upsell + marketing line */}
+          {cardData ? (
+            <div className="space-y-1.5 rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.06] to-transparent px-4 py-3 text-center">
+              <p className="font-display text-[12px] font-bold tracking-wide text-gold">
+                Show the world your game.
+              </p>
+              <p className="text-[10.5px] leading-relaxed text-foreground/65">
+                Your card shines brighter by tier — ILWIR Elite cards are gold-framed.{" "}
+                <a href="/membership" className="text-gold underline-offset-2 hover:underline">
+                  Upgrade to unlock your luxury card.
+                </a>
+              </p>
+            </div>
+          ) : null}
           {/* Unused-import guard so Share2 stays imported for future surfaces */}
           <span className="hidden"><Share2 /></span>
         </div>
