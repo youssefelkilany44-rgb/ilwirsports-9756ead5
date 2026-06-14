@@ -48,7 +48,7 @@ describe("PermissionDeniedView — 42501 sub-cases", () => {
     render(<PermissionDeniedView error={pgErr("User must be authenticated")} />);
     expect(screen.getByRole("heading", { name: /sign in required/i })).toBeTruthy();
     const cta = screen.getByTestId("permission-cta-login") as HTMLAnchorElement;
-    expect(cta.getAttribute("href")).toBe("/auth");
+    expect(cta.getAttribute("href")).toBe("/login");
   });
 
   it("emits analytics with the matched intent + route", () => {
