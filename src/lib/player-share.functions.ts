@@ -452,3 +452,40 @@ export const getCardReferralCount = createServerFn({ method: "POST" })
       return { count: 0 };
     }
   });
+
+// ─────────────────────────────────────────────────────────────────────────
+// 11. Top community builders — lifetime or this-month card referrals.
+//     Backed by get_top_card_referrers RPC. Public, read-only.
+// ─────────────────────────────────────────────────────────────────────────
+export const getTopCardReferrers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        window: z.enum(["month", "all"]).optional().default("all"),
+        limit: z.number().int().min(1).max(50).optional().default(10),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as { supabase: any };
+    try {
+      const { data: rows, error } = await supabase.rpc("get_top_card_referrers", {
+        _window: data.window,
+        _limit: data.limit,
+      });
+      if (error) return { entries: [] as Array<any> };
+      return {
+        entries: (rows ?? []).map((r: any) => ({
+          userId: r.user_id as string,
+          username: r.username as string,
+          displayName: (r.display_name as string) ?? r.username,
+          avatarUrl: (r.avatar_url as string) ?? null,
+          referrals: Number(r.referrals ?? 0),
+          rank: Number(r.rank ?? 0),
+        })),
+      };
+    } catch {
+      return { entries: [] };
+    }
+  });
