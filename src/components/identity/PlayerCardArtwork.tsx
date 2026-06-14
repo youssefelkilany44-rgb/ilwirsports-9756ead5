@@ -167,7 +167,7 @@ function MiniRadar({ stats, size }: { stats: StatBlock[] | null; size: number })
   );
 }
 
-function StatPill({ label, value, accent }: { label: string; value: string; accent?: string }) {
+function StatPill({ label, value, accent, compact }: { label: string; value: string; accent?: string; compact?: boolean }) {
   return (
     <div
       style={{
@@ -175,16 +175,17 @@ function StatPill({ label, value, accent }: { label: string; value: string; acce
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: "18px 22px",
+        padding: compact ? "10px 14px" : "18px 22px",
         background: "linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02))",
         border: "1px solid oklch(0.78 0.12 82 / 0.24)",
-        borderRadius: 22,
-        minWidth: 130,
+        borderRadius: compact ? 16 : 22,
+        minWidth: compact ? 84 : 130,
+        flex: compact ? 1 : undefined,
       }}
     >
       <div
         style={{
-          font: "800 32px system-ui, -apple-system, sans-serif",
+          font: `800 ${compact ? 24 : 32}px system-ui, -apple-system, sans-serif`,
           color: accent ?? "oklch(0.94 0.04 84)",
           letterSpacing: "-0.01em",
         }}
@@ -194,7 +195,7 @@ function StatPill({ label, value, accent }: { label: string; value: string; acce
       <div
         style={{
           marginTop: 4,
-          font: "700 11px ui-monospace, monospace",
+          font: `700 ${compact ? 9 : 11}px ui-monospace, monospace`,
           color: "oklch(0.78 0.06 84 / 0.85)",
           letterSpacing: "0.22em",
           textTransform: "uppercase",
