@@ -106,7 +106,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     // https://hit-pay.com/docs.html#create-a-recurring-billing
     const body = new URLSearchParams({
       name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
-      email,
+      customer_email: email,
       currency: tierRow.currency ?? "MYR",
       reference,
       start_date: startDate,
