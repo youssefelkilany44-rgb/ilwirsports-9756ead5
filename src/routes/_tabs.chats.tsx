@@ -16,6 +16,7 @@ import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
+import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 
 
@@ -177,6 +178,12 @@ function ChatsPage() {
             })}
           </div>
         )}
+        <MembershipInlineBanner
+          className="mt-4"
+          eyebrow="Companion voices"
+          title="Unlock all 4 voices with ILWIR+"
+          subtitle="Gentle is free · Premium voices for members"
+        />
       </header>
 
       <main className="mt-4">

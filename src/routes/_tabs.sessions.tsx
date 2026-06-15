@@ -47,6 +47,7 @@ import { SessionBadgeLegend } from "@/components/sessions/SessionBadgeLegend";
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { navLog } from "@/lib/nav-log";
+import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 export const Route = createFileRoute("/_tabs/sessions")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -613,6 +614,12 @@ function SessionsPage() {
         <p className="mt-1 text-sm text-mist">Find your game. Book a pitch. Bring barakah.</p>
 
         <PersonalMotivation surface="sessions" className="mt-4" />
+        <MembershipInlineBanner
+          className="mt-4"
+          eyebrow="Host more · Earn more"
+          title="ILWIR Pro hosts unlimited sessions"
+          subtitle="Pro tools · Advanced weather · Featured listings"
+        />
 
         {/* Premium glass search + map button */}
         <div className="mt-5 flex items-center gap-2.5">

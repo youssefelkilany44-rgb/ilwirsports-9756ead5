@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { Storefront } from "@/components/store/Storefront";
+import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
@@ -15,6 +16,13 @@ export const Route = createFileRoute("/_tabs/store")({
   }),
   component: () => (
     <FeatureGate feature="store">
+      <div className="px-5 pt-4">
+        <MembershipInlineBanner
+          eyebrow="Members save more"
+          title="Pro 5% off · Elite 10% + free shipping"
+          subtitle="Early access drops · Members-only restocks"
+        />
+      </div>
       <Storefront source="live" mode="real" />
     </FeatureGate>
   ),

@@ -13,6 +13,7 @@ import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
 import { useDebounce } from "@/hooks/use-debounce";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
+import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({
@@ -72,6 +73,14 @@ function ClubsPage() {
           never by accident.
         </p>
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
+      </section>
+
+      <section className="mt-4 px-5">
+        <MembershipInlineBanner
+          eyebrow="Lead your chapter"
+          title="Pro runs 3 clubs · Elite unlimited"
+          subtitle="Featured listings · Founder tools · Members-only events"
+        />
       </section>
 
       {!loadingMine && (myClubs?.length ?? 0) > 0 && (
