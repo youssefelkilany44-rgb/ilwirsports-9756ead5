@@ -58,6 +58,7 @@ import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { MembershipProfileCard } from "@/components/membership/MembershipEntry";
 import { ProfileRanks } from "@/components/profile/ProfileRanks";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
