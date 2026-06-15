@@ -581,6 +581,9 @@ function HomePage() {
 
 
 
+      {/* Membership spotlight (free users only, flag-gated) */}
+      <MembershipHomeSpotlight />
+
       {/* Tournament highlight */}
       <Link
         to={featuredTournament ? "/tournaments/$tournamentId" : "/tournaments"}
