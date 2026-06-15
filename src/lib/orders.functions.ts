@@ -1,7 +1,33 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
+function resolveAppOrigin(): string {
+  const configured = process.env.PUBLIC_APP_ORIGIN;
+  const isOk = (o?: string | null) => {
+    if (!o) return false;
+    try {
+      const h = new URL(o).hostname;
+      if (h.startsWith("id-preview--")) return false;
+      if (h === "localhost" || h === "127.0.0.1") return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (isOk(configured)) return configured!.replace(/\/$/, "");
+  try {
+    const u = getRequest()?.url;
+    const reqOrigin = u ? new URL(u).origin : null;
+    if (isOk(reqOrigin)) return reqOrigin!;
+  } catch {
+    /* ignore */
+  }
+  return CANONICAL_APP_ORIGIN;
+}
 
 export const getReceiptUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
