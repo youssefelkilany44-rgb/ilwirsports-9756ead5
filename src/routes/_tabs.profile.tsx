@@ -289,6 +289,9 @@ function ProfilePage() {
       </header>
 
 
+      {/* ============ Membership entry (flag-gated) ============ */}
+      <MembershipProfileCard />
+
       {/* ============ Identity Hero ============ */}
       <section className="relative px-5 pt-4">
         {/* ambient aura */}
