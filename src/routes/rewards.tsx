@@ -18,6 +18,7 @@ import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { ScratchReveal } from "@/components/rewards/ScratchReveal";
 import { LockTile } from "@/components/rewards/LockTile";
+import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
@@ -156,6 +157,13 @@ function RewardsPage() {
       className="mx-auto w-full max-w-screen-sm px-5 pt-5"
       style={{ paddingBottom: "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
     >
+      <MembershipInlineBanner
+        className="mb-4"
+        eyebrow="Earn more"
+        title="Pro earns 1.5× XP · extra streak freezes"
+        subtitle="Climb faster · Protect your streak · Members-only missions"
+      />
+
 
       <div className="mb-4 flex items-center gap-3">
         <Link to="/profile" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl">
