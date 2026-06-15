@@ -12,6 +12,7 @@ import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { MembershipHeaderChip } from "@/components/membership/MembershipEntry";
 
 export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
@@ -193,6 +194,7 @@ export function TopBar() {
       </Link>
 
       <div className="flex items-center gap-2">
+        <MembershipHeaderChip />
         <motion.button
           onClick={toggleBarakah}
           aria-pressed={barakah}

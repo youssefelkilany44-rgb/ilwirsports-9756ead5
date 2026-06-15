@@ -2,10 +2,11 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
-  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert } from "lucide-react";
+  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useMembershipSettingsTarget } from "@/components/membership/MembershipEntry";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
 import { HapticsSettings } from "@/components/settings/HapticsSettings";
@@ -27,6 +28,7 @@ function SettingsPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user } = useAuth();
   const { t } = useI18n();
+  const membershipEntry = useMembershipSettingsTarget();
 
   if (pathname !== "/settings" && pathname !== "/settings/") {
     return <Outlet />;
@@ -89,6 +91,9 @@ function SettingsPage() {
         <SettingsGroup title={t("settings.section.account")} icon={User}>
           <SettingsRow icon={User} label={t("settings.section.account")} to="/settings/account" />
           <SettingsRow icon={Trophy} label={t("settings.section.sportsIdentity")} to="/settings/sports" />
+          {membershipEntry.enabled && (
+            <SettingsRow icon={Crown} label={membershipEntry.label} to={membershipEntry.to} />
+          )}
         </SettingsGroup>
 
         <SettingsGroup title={t("settings.section.barakah")} icon={Moon}>
