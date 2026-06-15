@@ -45,6 +45,7 @@ function AdminMembershipsRoute() {
   const kpiFn = useServerFn(adminMembershipKpis);
   const grantFn = useServerFn(adminGrantMembership);
   const revokeFn = useServerFn(adminRevokeMembership);
+  const resetFn = useServerFn(adminResetTestMembership);
   const approveFn = useServerFn(approveMembershipIntent);
 
   const kpi = useQuery({
