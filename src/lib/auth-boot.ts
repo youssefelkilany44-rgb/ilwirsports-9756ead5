@@ -202,12 +202,27 @@ function startBoot(): Promise<void> {
             path === "/forgot-password" ||
             path === "/admin/login" ||
             path === "/admin/forgot-password" ||
-            path === "/admin/reset-password";
+            path === "/admin/reset-password" ||
+            // /membership/success is the post-checkout landing from HitPay.
+            // The user IS authenticated — Supabase session just hasn't
+            // re-hydrated yet on the return navigation. Bouncing to /login
+            // here makes a paying customer think their payment failed.
+            // The success page handles its own auth-aware confirmation
+            // (bounded polling on confirmMembershipCheckoutReturn).
+            path === "/membership/success";
           if (!isPublic) {
             // Admin routes bounce to /admin/login (never /login) so non-staff
             // recovery flows still reach the correct sign-in surface.
             const target = path.startsWith("/admin") ? "/admin/login" : "/login";
-            window.location.assign(target);
+            // Preserve the URL we're bouncing FROM so /login can send the
+            // user back after sign-in — never silently to home.
+            const search = window.location.search ?? "";
+            const here = path + search;
+            const url =
+              target === "/login" && here && here !== "/"
+                ? `${target}?redirect=${encodeURIComponent(here)}`
+                : target;
+            window.location.assign(url);
           }
         } catch {
           /* ignore */
