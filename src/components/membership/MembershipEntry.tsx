@@ -76,7 +76,7 @@ export function MembershipProfileCard() {
     <section className="mx-5 mt-4">
       <Link
         to="/membership"
-        className="group relative block overflow-hidden rounded-3xl border border-gold/35 bg-gradient-to-br from-card via-card to-onyx p-5 shadow-gold-soft transition hover:border-gold/70 hover:shadow-gold-glow"
+        className="group relative block overflow-hidden rounded-3xl border border-gold/35 bg-gradient-to-br from-card via-card to-onyx p-5 shadow-gold-soft transition hover:border-gold/70 hover:glow-gold-md"
       >
         <div
           aria-hidden
@@ -117,7 +117,7 @@ export function MembershipHomeSpotlight() {
   return (
     <Link
       to="/membership"
-      className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/35 bg-card shadow-gold-soft transition hover:border-gold/60 hover:shadow-gold-glow"
+      className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/35 bg-card shadow-gold-soft transition hover:border-gold/60 hover:glow-gold-md"
     >
       <div className="flex items-center gap-3 p-5">
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
