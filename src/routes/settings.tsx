@@ -91,6 +91,9 @@ function SettingsPage() {
         <SettingsGroup title={t("settings.section.account")} icon={User}>
           <SettingsRow icon={User} label={t("settings.section.account")} to="/settings/account" />
           <SettingsRow icon={Trophy} label={t("settings.section.sportsIdentity")} to="/settings/sports" />
+          {membershipEntry.enabled && (
+            <SettingsRow icon={Crown} label={membershipEntry.label} to={membershipEntry.to} />
+          )}
         </SettingsGroup>
 
         <SettingsGroup title={t("settings.section.barakah")} icon={Moon}>
