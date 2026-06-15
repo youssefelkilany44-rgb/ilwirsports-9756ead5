@@ -194,6 +194,7 @@ export function TopBar() {
       </Link>
 
       <div className="flex items-center gap-2">
+        <MembershipHeaderChip />
         <motion.button
           onClick={toggleBarakah}
           aria-pressed={barakah}
