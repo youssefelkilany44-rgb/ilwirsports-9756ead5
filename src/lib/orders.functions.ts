@@ -358,7 +358,7 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
     z.object({ order_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId, claims } = context as any;
     const { data: order } = await supabase
       .from("orders")
       .select("*")
