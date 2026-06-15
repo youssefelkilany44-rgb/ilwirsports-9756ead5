@@ -116,7 +116,8 @@ export function MembershipBanner() {
         const r = await checkoutFn({
           data: { tier: data.tier as "plus" | "pro" | "elite", cycle: "monthly" },
         });
-        if (r?.url) window.location.href = r.url;
+        if (!r?.url) throw new Error("Checkout couldn't start — please try again");
+        window.location.href = r.url;
       } catch (e: any) {
         toast.error(e?.message ?? "Could not start checkout");
       } finally {
