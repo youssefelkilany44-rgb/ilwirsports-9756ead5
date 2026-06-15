@@ -139,14 +139,16 @@ function CountUp({ value }: { value: number }) {
 
 function MembershipPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return pathname === "/membership" ? <MembershipLanding /> : <Outlet />;
+}
+
+function MembershipLanding() {
   const flag = useFeatureFlag("memberships");
   const { tier: currentTier } = useMembership();
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
-
-  if (pathname !== "/membership") return <Outlet />;
 
   // Allow #plus / #pro / #elite deep links to scroll
   useEffect(() => {
