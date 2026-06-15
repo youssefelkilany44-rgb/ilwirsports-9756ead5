@@ -78,6 +78,22 @@ function tomorrowInSingaporeDateString(now = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+function resolveHitPayCheckoutUrl(response: any): string {
+  const candidates = [response?.checkout_url, response?.payment_url, response?.url].filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+  const checkoutUrl = candidates.find((value) => {
+    try {
+      const host = new URL(value).hostname;
+      return host === "securecheckout.sandbox.hit-pay.com" || host === "securecheckout.hit-pay.com";
+    } catch {
+      return false;
+    }
+  });
+  if (!checkoutUrl) throw new Error("HitPay did not return a valid checkout URL");
+  return checkoutUrl;
+}
+
 export const startMembershipCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { tier: "plus" | "pro" | "elite"; cycle: "monthly" | "yearly" }) =>
@@ -205,20 +221,22 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         .eq("id", intent.id);
       throw new Error(json?.message || "Failed to start membership subscription");
     }
+    const checkoutUrl = resolveHitPayCheckoutUrl(json);
 
-    // HitPay returns { id, url, ... } where `id` is the recurring_billing_id
+    // HitPay returns { id, checkout_url, ... } where `id` is the recurring_billing_id.
+    // Never construct this URL locally; redirect only to HitPay's returned secure checkout URL.
     await supabaseAdmin
       .from("membership_billing_intents")
       .update({
         provider_ref: json.id as string,
         recurring_billing_id: json.id as string,
-        checkout_url: json.url as string,
+        checkout_url: checkoutUrl,
       })
       .eq("id", intent.id);
 
     return {
       intent_id: intent.id as string,
-      url: json.url as string,
+      url: checkoutUrl,
       provider_ref: json.id as string,
       recurring_billing_id: json.id as string,
     };
