@@ -201,3 +201,53 @@ export function useMembershipSettingsTarget() {
     label: isMember ? "Manage membership" : "Membership",
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Inline banner — slim, FREE users only. Pillar-aligned, never pushy.        */
+/* -------------------------------------------------------------------------- */
+
+export function MembershipInlineBanner({
+  eyebrow = "Go Pro",
+  title = "No Ego · More Game",
+  subtitle = "Unlimited hosting · Advanced weather · Members-only perks",
+  cta = "Go Pro",
+  className,
+}: {
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
+  cta?: string;
+  className?: string;
+}) {
+  const { enabled, isMember } = useMembershipEntryState();
+  if (!enabled || isMember) return null;
+  return (
+    <Link
+      to="/membership"
+      className={cn(
+        "group relative block overflow-hidden rounded-2xl border border-gold/35 bg-card/70 px-4 py-3 transition hover:border-gold/60 hover:glow-gold-md",
+        className,
+      )}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gold/10 blur-2xl"
+      />
+      <div className="relative flex items-center gap-3">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-gold">
+          <Crown className="h-4 w-4 text-onyx" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.3em] text-gold">
+            {eyebrow}
+          </p>
+          <p className="truncate font-display text-sm font-bold text-pearl">{title}</p>
+          <p className="truncate text-[11px] text-mist">{subtitle}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-gradient-gold px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-onyx">
+          {cta}
+        </span>
+      </div>
+    </Link>
+  );
+}
