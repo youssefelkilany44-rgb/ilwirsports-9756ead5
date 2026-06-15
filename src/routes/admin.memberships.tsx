@@ -282,6 +282,15 @@ function AdminMembershipsRoute() {
                         Cancel now
                       </button>
                     )}
+                    <button
+                      className="ml-2 rounded-md border border-amber-400/40 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/10"
+                      onClick={() => {
+                        if (!confirm("Reset this user to Free? Hard-cancels all tiers (testing).")) return;
+                        reset.mutate(r.user_id);
+                      }}
+                    >
+                      Reset to Free
+                    </button>
                   </td>
                 </tr>
               ))
