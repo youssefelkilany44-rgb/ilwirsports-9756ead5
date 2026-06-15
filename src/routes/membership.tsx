@@ -163,7 +163,8 @@ function MembershipPage() {
     setBusy(`${tier}-${cycle}`);
     try {
       const r = await checkoutFn({ data: { tier, cycle } });
-      if (r?.url) window.location.href = r.url;
+      if (!r?.url) throw new Error("Checkout couldn't start — please try again");
+      window.location.href = r.url;
     } catch (e: any) {
       toast.error(e?.message ?? "Couldn't start checkout");
     } finally {
