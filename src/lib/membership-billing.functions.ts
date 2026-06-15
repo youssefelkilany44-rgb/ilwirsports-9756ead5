@@ -66,16 +66,37 @@ function appOrigin(): string {
   return CANONICAL_APP_ORIGIN;
 }
 
-function tomorrowInSingaporeDateString(now = new Date()): string {
-  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+function todayInSingaporeDateString(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: "Asia/Singapore",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(tomorrow);
+  }).formatToParts(now);
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+async function fetchHitPayRecurringBilling(recurringBillingId: string): Promise<any> {
+  const apiKey = process.env.HITPAY_API_KEY;
+  if (!apiKey) throw new Error("HitPay is not configured");
+  const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      "X-BUSINESS-API-KEY": apiKey,
+      "X-Requested-With": "XMLHttpRequest",
+    },
+  });
+  const text = await res.text();
+  let json: any = {};
+  try {
+    json = text ? JSON.parse(text) : {};
+  } catch {
+    json = { message: text };
+  }
+  if (!res.ok) throw new Error(json?.message || "Could not verify membership payment");
+  return json;
 }
 
 function hitpayMode(): "sandbox" | "live" {
@@ -162,8 +183,9 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
 
     const origin = appOrigin();
     const reference = `mem_${intent.id}`;
-    // HitPay requires a bare YYYY-MM-DD date in SGT; send tomorrow in Singapore.
-    const startDate = tomorrowInSingaporeDateString();
+    // HitPay requires a bare YYYY-MM-DD date in the merchant timezone.
+    // Send TODAY in Singapore so the first billing attempt happens immediately.
+    const startDate = todayInSingaporeDateString();
 
     // HitPay Recurring Billing API expects JSON; form-encoding can be accepted
     // by older endpoints but may drop `customer_email` on recurring billing.
@@ -384,17 +406,36 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     if (error || !intent) throw new Error("Membership checkout not found");
 
     const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    if (!recurringId) throw new Error("Membership checkout is still syncing");
+    const billing = await fetchHitPayRecurringBilling(recurringId);
+    const billingStatus = String(billing?.status ?? "").toLowerCase();
+    const billingReference = String(billing?.reference ?? "");
+    const expectedReference = `mem_${intent.id}`;
+    if (billingReference !== expectedReference) {
+      throw new Error("Membership checkout reference mismatch");
+    }
+    if (billingStatus !== "active" && billingStatus !== "completed") {
+      throw new Error("Membership checkout is still syncing");
+    }
+
     const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
     const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
       _event_id: eventId,
-      _event_type: "return_active",
+      _event_type: "return_verified",
       _user_id: intent.user_id,
       _tier: intent.tier as MembershipTier,
       _cycle: intent.cycle,
       _status: "active",
       _provider: "hitpay",
-      _provider_ref: recurringId ?? eventId,
-      _payload: { source: "hitpay_return", status: normalizedStatus, reference: data.reference ?? null },
+      _provider_ref: recurringId,
+      _payload: {
+        source: "hitpay_return_verified",
+        status: normalizedStatus,
+        reference: data.reference ?? null,
+        hitpay_status: billingStatus,
+        total_charge: billing?.total_charge ?? null,
+        payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
+      },
     });
     if (rErr) throw new Error(rErr.message);
 
@@ -402,8 +443,8 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       .from("membership_billing_intents")
       .update({
         status: "completed",
-        provider_ref: recurringId ?? intent.provider_ref,
-        recurring_billing_id: recurringId ?? intent.recurring_billing_id,
+        provider_ref: recurringId,
+        recurring_billing_id: recurringId,
       })
       .eq("id", intent.id);
 

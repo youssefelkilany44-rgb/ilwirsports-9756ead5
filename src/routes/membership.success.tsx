@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
@@ -31,45 +31,60 @@ function MembershipSuccessPage() {
   const search = Route.useSearch();
   const qc = useQueryClient();
   const confirmReturn = useServerFn(confirmMembershipCheckoutReturn);
-
-  const confirm = useMutation({
-    mutationFn: () => {
-      if (!search.intent) throw new Error("Missing checkout reference");
-      return confirmReturn({
-        data: {
-          intent_id: search.intent,
-          status: search.status,
-          reference: search.reference,
-        },
-      });
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["membership"] });
-      qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
-      qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
-      qc.invalidateQueries({ queryKey: ["my-billing"] });
-    },
-  });
+  const [state, setState] = useState<
+    | { status: "activating" }
+    | { status: "active"; tier: MembershipTier }
+    | { status: "pending"; message: string }
+  >({ status: "activating" });
 
   useEffect(() => {
-    if (confirm.isIdle) confirm.mutate();
-  }, [confirm]);
+    let cancelled = false;
+    async function run() {
+      if (!search.intent) {
+        setState({ status: "pending", message: "Missing checkout reference." });
+        return;
+      }
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        try {
+          const result = await confirmReturn({
+            data: { intent_id: search.intent, status: search.status, reference: search.reference },
+          });
+          if (cancelled) return;
+          qc.invalidateQueries({ queryKey: ["membership"] });
+          qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
+          qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
+          qc.invalidateQueries({ queryKey: ["my-billing"] });
+          setState({ status: "active", tier: (result?.tier ?? "pro") as MembershipTier });
+          return;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+      }
+      if (!cancelled) {
+        setState({ status: "pending", message: "We'll email you the moment it's active." });
+      }
+    }
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [confirmReturn, qc, search.intent, search.reference, search.status]);
 
-  const tier = (confirm.data?.tier ?? "pro") as MembershipTier;
+  const tier = state.status === "active" ? state.tier : "pro";
 
   return (
     <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
-      {confirm.isPending || confirm.isIdle ? (
+      {state.status === "activating" ? (
         <>
           <Loader2 className="h-10 w-10 animate-spin text-gold" />
           <h1 className="mt-5 font-display text-3xl font-black">Activating membership</h1>
           <p className="mt-2 text-sm text-mist">Finalising your ILWIR perks.</p>
         </>
-      ) : confirm.isError ? (
+      ) : state.status === "pending" ? (
         <>
           <XCircle className="h-10 w-10 text-rose-300" />
           <h1 className="mt-5 font-display text-3xl font-black">Checkout needs review</h1>
-          <p className="mt-2 text-sm text-mist">{confirm.error.message}</p>
+          <p className="mt-2 text-sm text-mist">{state.message}</p>
           <Link to="/membership/billing" className="mt-6 rounded-md border border-white/15 px-4 py-2 text-sm font-bold">
             View billing
           </Link>
