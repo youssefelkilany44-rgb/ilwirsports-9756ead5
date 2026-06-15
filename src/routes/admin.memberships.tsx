@@ -18,6 +18,7 @@ import {
   adminMembershipKpis,
   adminGrantMembership,
   adminRevokeMembership,
+  adminResetTestMembership,
 } from "@/lib/membership-admin.functions";
 import { approveMembershipIntent } from "@/lib/membership-billing.functions";
 
@@ -44,6 +45,7 @@ function AdminMembershipsRoute() {
   const kpiFn = useServerFn(adminMembershipKpis);
   const grantFn = useServerFn(adminGrantMembership);
   const revokeFn = useServerFn(adminRevokeMembership);
+  const resetFn = useServerFn(adminResetTestMembership);
   const approveFn = useServerFn(approveMembershipIntent);
 
   const kpi = useQuery({
@@ -88,6 +90,16 @@ function AdminMembershipsRoute() {
       qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Revoke failed"),
+  });
+
+  const reset = useMutation({
+    mutationFn: (user_id: string) => resetFn({ data: { user_id, note: "admin test reset" } }),
+    onSuccess: () => {
+      toast.success("Reset to Free");
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Reset failed"),
   });
 
   const approve = useMutation({
@@ -270,6 +282,15 @@ function AdminMembershipsRoute() {
                         Cancel now
                       </button>
                     )}
+                    <button
+                      className="ml-2 rounded-md border border-amber-400/40 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/10"
+                      onClick={() => {
+                        if (!confirm("Reset this user to Free? Hard-cancels all tiers (testing).")) return;
+                        reset.mutate(r.user_id);
+                      }}
+                    >
+                      Reset to Free
+                    </button>
                   </td>
                 </tr>
               ))

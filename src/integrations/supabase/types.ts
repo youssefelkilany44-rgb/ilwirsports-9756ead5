@@ -6710,6 +6710,10 @@ export type Database = {
         }[]
       }
       admin_membership_kpis: { Args: never; Returns: Json }
+      admin_reset_test_membership: {
+        Args: { _note?: string; _user_id: string }
+        Returns: undefined
+      }
       admin_revoke_membership: {
         Args: {
           _hard?: boolean
@@ -6838,6 +6842,7 @@ export type Database = {
         }
         Returns: Json
       }
+      expire_stale_billing_intents: { Args: never; Returns: number }
       fcm_registration_alert: {
         Args: { _threshold?: number }
         Returns: {
