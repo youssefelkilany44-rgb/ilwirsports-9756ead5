@@ -1,0 +1,203 @@
+/**
+ * Membership entry points — presentation only.
+ * All entries are flag-gated (`memberships`). Members never see upgrade nags
+ * for their current tier; they see a "Manage" affordance instead.
+ *
+ * Variants:
+ *   - "profile"   : premium card pinned near the top of /profile
+ *   - "home"      : home-feed spotlight (free users only)
+ *   - "chip"      : compact TopBar chip beside Barakah
+ *   - "settings"  : a SettingsRow-shaped link for /settings
+ */
+import { Link } from "@tanstack/react-router";
+import { Crown, Sparkles, ChevronRight } from "lucide-react";
+import { useFeatureFlag } from "@/lib/feature-flags";
+import { useMembership } from "@/hooks/use-membership";
+import { TIER_LABEL, TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import { cn } from "@/lib/utils";
+
+function useMembershipEntryState() {
+  const flag = useFeatureFlag("memberships");
+  const { tier, isReady } = useMembership();
+  const enabled = flag?.enabled !== false;
+  const isMember = tier !== "free";
+  return { enabled, isMember, tier, isReady };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Profile card — premium, obsidian/gold                                       */
+/* -------------------------------------------------------------------------- */
+
+export function MembershipProfileCard() {
+  const { enabled, isMember, tier } = useMembershipEntryState();
+  if (!enabled) return null;
+
+  if (isMember) {
+    const visual = TIER_VISUALS[tier];
+    return (
+      <section className="mx-5 mt-4">
+        <Link
+          to="/membership/billing"
+          className="group relative block overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-elegant transition hover:border-gold/40"
+        >
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-60"
+            style={{ background: visual.innerTint || undefined }}
+          />
+          <div className="relative flex items-center gap-3">
+            <div
+              className="grid h-12 w-12 place-items-center rounded-2xl"
+              style={{ background: visual.frame }}
+            >
+              <Crown className="h-5 w-5 text-onyx" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+                Membership
+              </p>
+              <p className="font-display text-base font-bold text-pearl">
+                {TIER_LABEL[tier]} · Active
+              </p>
+              <p className="text-[11px] text-mist">Manage plan & billing</p>
+            </div>
+            <span className="rounded-full border border-border bg-card/70 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-pearl">
+              Manage
+              <ChevronRight className="ml-1 inline h-3 w-3" />
+            </span>
+          </div>
+        </Link>
+      </section>
+    );
+  }
+
+  // Free tier — gold teaser
+  return (
+    <section className="mx-5 mt-4">
+      <Link
+        to="/membership"
+        className="group relative block overflow-hidden rounded-3xl border border-gold/35 bg-gradient-to-br from-card via-card to-onyx p-5 shadow-gold-soft transition hover:border-gold/70 hover:shadow-gold-glow"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gold/15 blur-3xl"
+        />
+        <div className="relative flex items-center gap-3">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
+            <Crown className="h-6 w-6 text-onyx" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+              Membership
+            </p>
+            <p className="font-display text-base font-bold text-pearl">
+              Go Pro — Level Up Your Game
+            </p>
+            <p className="text-[11px] text-mist">
+              Unlimited hosting · Advanced weather · Members-only missions
+            </p>
+          </div>
+          <span className="rounded-full bg-gradient-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
+            Go Pro
+          </span>
+        </div>
+      </Link>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Home spotlight — FREE users only                                            */
+/* -------------------------------------------------------------------------- */
+
+export function MembershipHomeSpotlight() {
+  const { enabled, isMember } = useMembershipEntryState();
+  if (!enabled || isMember) return null;
+
+  return (
+    <Link
+      to="/membership"
+      className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/35 bg-card shadow-gold-soft transition hover:border-gold/60 hover:shadow-gold-glow"
+    >
+      <div className="flex items-center gap-3 p-5">
+        <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
+          <Crown className="h-6 w-6 text-onyx" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+            Unlock ILWIR Pro
+          </p>
+          <p className="font-display text-base font-bold text-pearl line-clamp-1">
+            No Ego · More Game
+          </p>
+          <p className="text-[11px] text-mist line-clamp-1">
+            Unlimited hosting · Advanced weather · Members-only missions
+          </p>
+        </div>
+        <span className="rounded-full bg-gradient-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
+          Go Pro
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* TopBar chip                                                                 */
+/* -------------------------------------------------------------------------- */
+
+export function MembershipHeaderChip({ className }: { className?: string }) {
+  const { enabled, isMember, tier } = useMembershipEntryState();
+  if (!enabled) return null;
+
+  if (isMember) {
+    const visual = TIER_VISUALS[tier as MembershipTier];
+    return (
+      <Link
+        to="/membership/billing"
+        aria-label={`${TIER_LABEL[tier]} membership — manage`}
+        className={cn(
+          "group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
+          className,
+        )}
+      >
+        <span
+          aria-hidden
+          className="grid h-4 w-4 place-items-center rounded-full"
+          style={{ background: visual.frame }}
+        >
+          <Crown className="h-2.5 w-2.5 text-onyx" />
+        </span>
+        {TIER_LABEL[tier]}
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      to="/membership"
+      aria-label="Go Pro — unlock membership"
+      className={cn(
+        "group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
+        className,
+      )}
+    >
+      <Crown className="h-3.5 w-3.5" />
+      Go Pro
+      <Sparkles className="h-3 w-3 opacity-70" />
+    </Link>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Settings row — link target switches by membership state                     */
+/* -------------------------------------------------------------------------- */
+
+export function useMembershipSettingsTarget() {
+  const { enabled, isMember } = useMembershipEntryState();
+  return {
+    enabled,
+    to: isMember ? ("/membership/billing" as const) : ("/membership" as const),
+    label: isMember ? "Manage membership" : "Membership",
+  };
+}
