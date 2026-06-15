@@ -406,17 +406,36 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     if (error || !intent) throw new Error("Membership checkout not found");
 
     const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    if (!recurringId) throw new Error("Membership checkout is still syncing");
+    const billing = await fetchHitPayRecurringBilling(recurringId);
+    const billingStatus = String(billing?.status ?? "").toLowerCase();
+    const billingReference = String(billing?.reference ?? "");
+    const expectedReference = `mem_${intent.id}`;
+    if (billingReference !== expectedReference) {
+      throw new Error("Membership checkout reference mismatch");
+    }
+    if (billingStatus !== "active" && billingStatus !== "completed") {
+      throw new Error("Membership checkout is still syncing");
+    }
+
     const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
     const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
       _event_id: eventId,
-      _event_type: "return_active",
+      _event_type: "return_verified",
       _user_id: intent.user_id,
       _tier: intent.tier as MembershipTier,
       _cycle: intent.cycle,
       _status: "active",
       _provider: "hitpay",
-      _provider_ref: recurringId ?? eventId,
-      _payload: { source: "hitpay_return", status: normalizedStatus, reference: data.reference ?? null },
+      _provider_ref: recurringId,
+      _payload: {
+        source: "hitpay_return_verified",
+        status: normalizedStatus,
+        reference: data.reference ?? null,
+        hitpay_status: billingStatus,
+        total_charge: billing?.total_charge ?? null,
+        payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
+      },
     });
     if (rErr) throw new Error(rErr.message);
 
@@ -424,8 +443,8 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       .from("membership_billing_intents")
       .update({
         status: "completed",
-        provider_ref: recurringId ?? intent.provider_ref,
-        recurring_billing_id: recurringId ?? intent.recurring_billing_id,
+        provider_ref: recurringId,
+        recurring_billing_id: recurringId,
       })
       .eq("id", intent.id);
 
