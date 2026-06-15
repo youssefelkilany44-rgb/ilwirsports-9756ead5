@@ -6,7 +6,7 @@
  * coming-soon panel. Mobile-first, GPU-friendly transforms only, motion
  * preference respected via <TiltCard/>.
  */
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
@@ -138,12 +138,15 @@ function CountUp({ value }: { value: number }) {
 }
 
 function MembershipPage() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const flag = useFeatureFlag("memberships");
   const { tier: currentTier } = useMembership();
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
+
+  if (pathname !== "/membership") return <Outlet />;
 
   // Allow #plus / #pro / #elite deep links to scroll
   useEffect(() => {
