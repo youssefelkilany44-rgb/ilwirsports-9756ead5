@@ -92,6 +92,16 @@ function AdminMembershipsRoute() {
     onError: (e: any) => toast.error(e?.message ?? "Revoke failed"),
   });
 
+  const reset = useMutation({
+    mutationFn: (user_id: string) => resetFn({ data: { user_id, note: "admin test reset" } }),
+    onSuccess: () => {
+      toast.success("Reset to Free");
+      qc.invalidateQueries({ queryKey: ["admin-mem-list"] });
+      qc.invalidateQueries({ queryKey: ["admin-mem-kpi"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Reset failed"),
+  });
+
   const approve = useMutation({
     mutationFn: (intent_id: string) => approveFn({ data: { intent_id } }),
     onSuccess: () => {
