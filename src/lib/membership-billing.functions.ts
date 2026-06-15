@@ -102,36 +102,42 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     const reference = `mem_${intent.id}`;
     const startDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
 
-    // HitPay Recurring Billing API
-    // https://hit-pay.com/docs.html#create-a-recurring-billing
-    const body = new URLSearchParams({
+    // HitPay Recurring Billing API expects JSON; form-encoding can be accepted
+    // by older endpoints but may drop `customer_email` on recurring billing.
+    // https://docs.hitpayapp.com/apis/recurring-billing/create-billing
+    const payload: Record<string, string | number | null> = {
       name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
-      customer_email: email,
+      customer_email: email.trim().toLowerCase(),
       currency: tierRow.currency ?? "MYR",
       reference,
       start_date: startDate,
       redirect_url: `${origin}/membership/success?intent=${intent.id}`,
       webhook: `${origin}/api/public/webhooks/hitpay`,
-    });
+      save_card: "false",
+      save_payment_method: "false",
+      send_email: "false",
+    };
     if (planId) {
       // Use a pre-created HitPay subscription plan — amount/cycle come from the plan.
-      body.set("plan_id", String(planId));
+      payload.plan_id = String(planId);
     } else {
       // Ad-hoc recurring — no plan needed.
-      body.set("amount", (amountCents / 100).toFixed(2));
-      body.set("cycle", data.cycle === "yearly" ? "yearly" : "monthly");
+      payload.plan_id = null;
+      payload.amount = Number((amountCents / 100).toFixed(2));
+      payload.cycle = data.cycle === "yearly" ? "yearly" : "monthly";
     }
 
     const res = await fetch(`${hitpayHost()}/v1/recurring-billing`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
+        "Content-Type": "application/json",
         "X-BUSINESS-API-KEY": apiKey,
         "X-Requested-With": "XMLHttpRequest",
       },
-      body,
+      body: JSON.stringify(payload),
     });
-    const json: any = await res.json();
+    const responseText = await res.text();
+    const json: any = responseText ? JSON.parse(responseText) : {};
     if (!res.ok) {
       await supabaseAdmin
         .from("membership_billing_intents")
