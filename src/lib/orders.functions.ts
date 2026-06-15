@@ -408,9 +408,7 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
         ? "https://api.hit-pay.com/v1/payment-requests"
         : "https://api.sandbox.hit-pay.com/v1/payment-requests";
 
-    const origin =
-      process.env.PUBLIC_APP_ORIGIN ||
-      `https://id-preview--${process.env.VITE_SUPABASE_PROJECT_ID ?? ""}.lovable.app`;
+    const origin = resolveAppOrigin();
 
     const body = new URLSearchParams({
       amount: (order.total_cents / 100).toFixed(2),
