@@ -100,7 +100,12 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
 
     const origin = appOrigin();
     const reference = `mem_${intent.id}`;
-    const startDate = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    // HitPay validates `start_date >= today` in Asia/Singapore (SGT, UTC+8).
+    // Use SGT "tomorrow" to safely avoid timezone-rollover rejection regardless
+    // of the server's local timezone.
+    const sgtNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    sgtNow.setUTCDate(sgtNow.getUTCDate() + 1);
+    const startDate = sgtNow.toISOString().slice(0, 10); // YYYY-MM-DD
 
     // HitPay Recurring Billing API expects JSON; form-encoding can be accepted
     // by older endpoints but may drop `customer_email` on recurring billing.
