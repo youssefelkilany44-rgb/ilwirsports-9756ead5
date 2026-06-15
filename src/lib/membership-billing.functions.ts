@@ -37,12 +37,33 @@ function hitpayHost(): string {
   return mode === "live" ? "https://api.hit-pay.com" : "https://api.sandbox.hit-pay.com";
 }
 
+const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
+
+function isResolvableAppOrigin(origin: string | null | undefined): origin is string {
+  if (!origin) return false;
+  try {
+    const host = new URL(origin).hostname;
+    // The id-preview--*.lovable.app build URL is NOT user-resolvable
+    // (returns "No Lovable project found"). Never redirect there.
+    if (host.startsWith("id-preview--")) return false;
+    if (host === "localhost" || host === "127.0.0.1") return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function appOrigin(): string {
   const configured = process.env.PUBLIC_APP_ORIGIN;
-  if (configured) return configured.replace(/\/$/, "");
-  const requestOrigin = getRequest()?.url ? new URL(getRequest().url).origin : null;
-  if (requestOrigin) return requestOrigin;
-  return "https://ilwirsports.app";
+  if (isResolvableAppOrigin(configured)) return configured!.replace(/\/$/, "");
+  try {
+    const url = getRequest()?.url;
+    const requestOrigin = url ? new URL(url).origin : null;
+    if (isResolvableAppOrigin(requestOrigin)) return requestOrigin!;
+  } catch {
+    /* ignore */
+  }
+  return CANONICAL_APP_ORIGIN;
 }
 
 function tomorrowInSingaporeDateString(now = new Date()): string {
