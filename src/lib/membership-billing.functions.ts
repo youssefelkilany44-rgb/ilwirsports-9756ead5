@@ -132,6 +132,16 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       payload.cycle = data.cycle === "yearly" ? "yearly" : "monthly";
     }
 
+    console.info(
+      "[hitpay-membership-debug] request",
+      JSON.stringify({
+        endpoint: `${hitpayHost()}/v1/recurring-billing`,
+        start_date: payload.start_date,
+        start_date_type: typeof payload.start_date,
+        body: payload,
+      }),
+    );
+
     const res = await fetch(`${hitpayHost()}/v1/recurring-billing`, {
       method: "POST",
       headers: {
@@ -142,6 +152,10 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       body: JSON.stringify(payload),
     });
     const responseText = await res.text();
+    console.info(
+      "[hitpay-membership-debug] response",
+      JSON.stringify({ status: res.status, ok: res.ok, body: responseText }),
+    );
     let json: any = {};
     try {
       json = responseText ? JSON.parse(responseText) : {};
