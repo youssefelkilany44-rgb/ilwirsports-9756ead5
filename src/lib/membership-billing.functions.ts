@@ -137,7 +137,12 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       body: JSON.stringify(payload),
     });
     const responseText = await res.text();
-    const json: any = responseText ? JSON.parse(responseText) : {};
+    let json: any = {};
+    try {
+      json = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      json = { message: responseText };
+    }
     if (!res.ok) {
       await supabaseAdmin
         .from("membership_billing_intents")
