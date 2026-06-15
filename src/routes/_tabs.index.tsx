@@ -28,6 +28,7 @@ import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
+import { MembershipHomeSpotlight } from "@/components/membership/MembershipEntry";
 import { StackedAiRecommendedRail } from "@/components/home/StackedAiRecommendedRail";
 import { DiscoveryPrefsSheet } from "@/components/home/DiscoveryPrefsSheet";
 import { getDiscoveryFeed } from "@/lib/discovery.functions";
