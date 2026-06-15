@@ -306,6 +306,68 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { intent_id: string; status?: string; reference?: string }) =>
+    z
+      .object({
+        intent_id: z.string().uuid(),
+        status: z.string().max(40).optional(),
+        reference: z.string().max(255).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const normalizedStatus = (data.status ?? "").toLowerCase();
+    if (normalizedStatus !== "active" && normalizedStatus !== "completed") {
+      throw new Error("Membership checkout was not completed");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: intent, error } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("*")
+      .eq("id", data.intent_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !intent) throw new Error("Membership checkout not found");
+
+    const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
+    const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
+      _event_id: eventId,
+      _event_type: "return_active",
+      _user_id: intent.user_id,
+      _tier: intent.tier as MembershipTier,
+      _cycle: intent.cycle,
+      _status: "active",
+      _provider: "hitpay",
+      _provider_ref: recurringId ?? eventId,
+      _payload: { source: "hitpay_return", status: normalizedStatus, reference: data.reference ?? null },
+    });
+    if (rErr) throw new Error(rErr.message);
+
+    await supabaseAdmin
+      .from("membership_billing_intents")
+      .update({
+        status: "completed",
+        provider_ref: recurringId ?? intent.provider_ref,
+        recurring_billing_id: recurringId ?? intent.recurring_billing_id,
+      })
+      .eq("id", intent.id);
+
+    if (recurringId) {
+      await supabaseAdmin
+        .from("memberships")
+        .update({ recurring_billing_id: recurringId })
+        .eq("user_id", intent.user_id)
+        .eq("tier", intent.tier);
+    }
+
+    return { ok: true, tier: intent.tier as MembershipTier };
+  });
+
 /**
  * Cancel a HitPay recurring subscription on the provider side. Called by
  * `cancelMyAutoRenew` after the DB flip so the customer is not charged
