@@ -90,7 +90,7 @@ function resolveHitPayCheckoutUrl(response: any): string {
       return false;
     }
   });
-  if (!checkoutUrl) throw new Error("HitPay did not return a valid checkout URL");
+  if (!checkoutUrl) throw new Error("Checkout couldn't start — please try again");
   return checkoutUrl;
 }
 
