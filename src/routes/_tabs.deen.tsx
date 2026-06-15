@@ -454,7 +454,30 @@ function DeenPage() {
         </div>
       </section>
 
+      <section className="mx-5 mt-5 overflow-hidden rounded-[var(--radius-card)] border border-gold/30 bg-gradient-onyx p-5 shadow-depth-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
+          Built on Iman · Driven by Purpose
+        </p>
+        <p className="mt-2 font-display text-lg font-bold text-pearl">
+          Iman · Leadership · Workrate · Ikhlas · Respect
+        </p>
+        <p className="mt-2 text-[12px] leading-relaxed text-mist">
+          Every Deen feature here — prayer times, dhikr, duas, premium audio,
+          insights, prayer-aware scheduling — is{" "}
+          <span className="text-pearl">free for every tier, forever</span>.
+          ILWIR honors its pillars before its product.
+        </p>
+        <div className="mt-3 rounded-2xl border border-gold/20 bg-onyx/40 p-3">
+          <p className="text-[11px] leading-relaxed text-mist">
+            <span className="text-gold">A note on Ikhlas:</span> these nudges
+            are for your consistency — the real reward is with Allah. Keep
+            your intention for Him alone.
+          </p>
+        </div>
+      </section>
+
       <CommunityPrayerCounter />
+
 
 
 

@@ -361,11 +361,26 @@ function MembershipPage() {
       </section>
 
       {/* Deen forever band */}
-      <section className="px-6 py-10 bg-black border-y border-amber-400/20">
-        <p className="text-center text-amber-200 tracking-[0.2em] text-sm md:text-base font-medium">
-          DEEN IS FREE. FOREVER.
-        </p>
+      <section className="px-6 py-12 bg-black border-y border-amber-400/30">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-amber-300/90 tracking-[0.32em] text-[11px] font-bold uppercase">
+            Built on Iman · Driven by Purpose
+          </p>
+          <h3 className="mt-3 font-display text-2xl md:text-3xl font-bold text-amber-100">
+            Deen is free. Forever.
+          </h3>
+          <p className="mt-3 text-sm md:text-base leading-relaxed text-amber-100/70">
+            Every Deen feature — prayer times, Qibla, mosques, morning &amp;
+            evening azkar, duas, premium dua audio, prayer-streak insights,
+            prayer-aware scheduling — is free for every tier, on every plan,
+            always. Membership unlocks sport perks. Worship is never gated.
+          </p>
+          <p className="mt-3 text-[11px] uppercase tracking-[0.28em] text-amber-300/70">
+            Because ILWIR honors its pillars before its product.
+          </p>
+        </div>
       </section>
+
 
       {/* Perk comparison */}
       <section className="px-6 py-12 max-w-3xl mx-auto">
