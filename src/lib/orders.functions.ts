@@ -14,7 +14,7 @@ export const getReceiptUploadUrl = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context as any;
+    const { supabase, userId } = context as any;
     const { data: order } = await supabase
       .from("orders")
       .select("id, user_id")
@@ -90,7 +90,7 @@ export const validateRewardCode = createServerFn({ method: "POST" })
     z.object({ code: z.string().trim().min(2).max(40) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId, claims } = context as any;
+    const { supabase, userId } = context as any;
     const res = await resolveRewardCode(supabase, userId, data.code);
     if (res.ok) {
       return {
