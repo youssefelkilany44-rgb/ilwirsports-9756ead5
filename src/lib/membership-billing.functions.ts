@@ -78,14 +78,25 @@ function tomorrowInSingaporeDateString(now = new Date()): string {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+function hitpayMode(): "sandbox" | "live" {
+  return (process.env.HITPAY_MODE ?? "sandbox").toLowerCase() === "live" ? "live" : "sandbox";
+}
+
+function isAllowedHitPayCheckoutHost(host: string): boolean {
+  const normalizedHost = host.toLowerCase();
+  const isHitPayDomain = normalizedHost === "hit-pay.com" || normalizedHost.endsWith(".hit-pay.com");
+  if (isHitPayDomain) return true;
+  return hitpayMode() === "sandbox" && normalizedHost === "hitpay-billing-sandbox.fly.dev";
+}
+
 function resolveHitPayCheckoutUrl(response: any): string {
   const candidates = [response?.checkout_url, response?.payment_url, response?.url].filter(
     (value): value is string => typeof value === "string" && value.length > 0,
   );
   const checkoutUrl = candidates.find((value) => {
     try {
-      const host = new URL(value).hostname;
-      return host === "securecheckout.sandbox.hit-pay.com" || host === "securecheckout.hit-pay.com";
+      const url = new URL(value);
+      return url.protocol === "https:" && isAllowedHitPayCheckoutHost(url.hostname);
     } catch {
       return false;
     }
@@ -223,8 +234,8 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
     }
     const checkoutUrl = resolveHitPayCheckoutUrl(json);
 
-    // HitPay returns { id, checkout_url, ... } where `id` is the recurring_billing_id.
-    // Never construct this URL locally; redirect only to HitPay's returned secure checkout URL.
+    // HitPay recurring billing returns { id, url, ... } where `url` is the hosted checkout.
+    // Never construct this URL locally; redirect only to HitPay's returned, mode-allowed URL.
     await supabaseAdmin
       .from("membership_billing_intents")
       .update({
