@@ -18,6 +18,7 @@ import {
   adminMembershipKpis,
   adminGrantMembership,
   adminRevokeMembership,
+  adminResetTestMembership,
 } from "@/lib/membership-admin.functions";
 import { approveMembershipIntent } from "@/lib/membership-billing.functions";
 
