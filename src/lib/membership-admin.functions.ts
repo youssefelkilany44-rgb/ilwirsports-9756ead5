@@ -133,6 +133,26 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Admin-only "Reset to Free" — hard-cancels every membership tier for a user.
+ * Thin wrapper around admin_reset_test_membership; for testing flows.
+ */
+export const adminResetTestMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string; note?: string }) =>
+    z.object({ user_id: z.string().uuid(), note: z.string().max(500).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabase } = context as any;
+    const { error } = await supabase.rpc("admin_reset_test_membership", {
+      _user_id: data.user_id,
+      _note: data.note ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 // ───────── Self-serve (used by /membership/billing) ─────────
 
 export const getMyBillingHistory = createServerFn({ method: "GET" })
