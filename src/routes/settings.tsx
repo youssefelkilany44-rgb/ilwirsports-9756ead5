@@ -2,10 +2,11 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
-  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert } from "lucide-react";
+  User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useMembershipSettingsTarget } from "@/components/membership/MembershipEntry";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { ThemeSettings } from "@/components/settings/ThemeSettings";
 import { HapticsSettings } from "@/components/settings/HapticsSettings";
