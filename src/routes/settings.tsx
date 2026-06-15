@@ -28,6 +28,7 @@ function SettingsPage() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { user } = useAuth();
   const { t } = useI18n();
+  const membershipEntry = useMembershipSettingsTarget();
 
   if (pathname !== "/settings" && pathname !== "/settings/") {
     return <Outlet />;
