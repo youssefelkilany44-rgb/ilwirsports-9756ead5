@@ -24,6 +24,7 @@
  * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MembershipTier } from "@/lib/membership-perks";
@@ -37,10 +38,23 @@ function hitpayHost(): string {
 }
 
 function appOrigin(): string {
-  return (
-    process.env.PUBLIC_APP_ORIGIN ||
-    `https://id-preview--${process.env.VITE_SUPABASE_PROJECT_ID ?? ""}.lovable.app`
-  );
+  const configured = process.env.PUBLIC_APP_ORIGIN;
+  if (configured) return configured.replace(/\/$/, "");
+  const requestOrigin = getRequest()?.url ? new URL(getRequest().url).origin : null;
+  if (requestOrigin) return requestOrigin;
+  return "https://ilwirsports.app";
+}
+
+function tomorrowInSingaporeDateString(now = new Date()): string {
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Singapore",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(tomorrow);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 export const startMembershipCheckout = createServerFn({ method: "POST" })
@@ -100,17 +114,13 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
 
     const origin = appOrigin();
     const reference = `mem_${intent.id}`;
-    // HitPay validates `start_date >= today` in Asia/Singapore (SGT, UTC+8).
-    // Use SGT "tomorrow" to safely avoid timezone-rollover rejection regardless
-    // of the server's local timezone.
-    const sgtNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
-    sgtNow.setUTCDate(sgtNow.getUTCDate() + 1);
-    const startDate = sgtNow.toISOString().slice(0, 10); // YYYY-MM-DD
+    // HitPay requires a bare YYYY-MM-DD date in SGT; send tomorrow in Singapore.
+    const startDate = tomorrowInSingaporeDateString();
 
     // HitPay Recurring Billing API expects JSON; form-encoding can be accepted
     // by older endpoints but may drop `customer_email` on recurring billing.
     // https://docs.hitpayapp.com/apis/recurring-billing/create-billing
-    const payload: Record<string, string | number | null> = {
+    const payload: Record<string, string | number | null | string[]> = {
       name: `ILWIR ${data.tier.toUpperCase()} (${data.cycle})`,
       customer_email: email.trim().toLowerCase(),
       currency: tierRow.currency ?? "MYR",
@@ -118,6 +128,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       start_date: startDate,
       redirect_url: `${origin}/membership/success?intent=${intent.id}`,
       webhook: `${origin}/api/public/webhooks/hitpay`,
+      payment_methods: ["card"],
       save_card: "false",
       save_payment_method: "false",
       send_email: "false",
@@ -132,6 +143,18 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       payload.cycle = data.cycle === "yearly" ? "yearly" : "monthly";
     }
 
+    if (process.env.HITPAY_DEBUG === "true") {
+      console.info(
+        "[hitpay-membership-debug] request",
+        JSON.stringify({
+          endpoint: `${hitpayHost()}/v1/recurring-billing`,
+          start_date: payload.start_date,
+          start_date_type: typeof payload.start_date,
+          body: payload,
+        }),
+      );
+    }
+
     const res = await fetch(`${hitpayHost()}/v1/recurring-billing`, {
       method: "POST",
       headers: {
@@ -142,6 +165,12 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       body: JSON.stringify(payload),
     });
     const responseText = await res.text();
+    if (process.env.HITPAY_DEBUG === "true") {
+      console.info(
+        "[hitpay-membership-debug] response",
+        JSON.stringify({ status: res.status, ok: res.ok, body: responseText }),
+      );
+    }
     let json: any = {};
     try {
       json = responseText ? JSON.parse(responseText) : {};
@@ -275,6 +304,68 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
       .eq("id", intent.id);
 
     return { ok: true };
+  });
+
+export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { intent_id: string; status?: string; reference?: string }) =>
+    z
+      .object({
+        intent_id: z.string().uuid(),
+        status: z.string().max(40).optional(),
+        reference: z.string().max(255).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const normalizedStatus = (data.status ?? "").toLowerCase();
+    if (normalizedStatus !== "active" && normalizedStatus !== "completed") {
+      throw new Error("Membership checkout was not completed");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: intent, error } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("*")
+      .eq("id", data.intent_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !intent) throw new Error("Membership checkout not found");
+
+    const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
+    const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
+      _event_id: eventId,
+      _event_type: "return_active",
+      _user_id: intent.user_id,
+      _tier: intent.tier as MembershipTier,
+      _cycle: intent.cycle,
+      _status: "active",
+      _provider: "hitpay",
+      _provider_ref: recurringId ?? eventId,
+      _payload: { source: "hitpay_return", status: normalizedStatus, reference: data.reference ?? null },
+    });
+    if (rErr) throw new Error(rErr.message);
+
+    await supabaseAdmin
+      .from("membership_billing_intents")
+      .update({
+        status: "completed",
+        provider_ref: recurringId ?? intent.provider_ref,
+        recurring_billing_id: recurringId ?? intent.recurring_billing_id,
+      })
+      .eq("id", intent.id);
+
+    if (recurringId) {
+      await supabaseAdmin
+        .from("memberships")
+        .update({ recurring_billing_id: recurringId })
+        .eq("user_id", intent.user_id)
+        .eq("tier", intent.tier);
+    }
+
+    return { ok: true, tier: intent.tier as MembershipTier };
   });
 
 /**

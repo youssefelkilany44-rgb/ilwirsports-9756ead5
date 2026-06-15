@@ -90,6 +90,7 @@ import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessio
 import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
+import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
@@ -686,6 +687,11 @@ const RefHandleRoute = RefHandleRouteImport.update({
   id: '/ref/$handle',
   path: '/ref/$handle',
   getParentRoute: () => rootRouteImport,
+} as any)
+const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
+  id: '/success',
+  path: '/success',
+  getParentRoute: () => MembershipRoute,
 } as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
   id: '/billing',
@@ -1849,6 +1855,7 @@ export interface FileRoutesByFullPath {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2119,6 +2126,7 @@ export interface FileRoutesByTo {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2392,6 +2400,7 @@ export interface FileRoutesById {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2667,6 +2676,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -2937,6 +2947,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3209,6 +3220,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -4038,6 +4050,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/ref/$handle'
       preLoaderRoute: typeof RefHandleRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/membership/success': {
+      id: '/membership/success'
+      path: '/success'
+      fullPath: '/membership/success'
+      preLoaderRoute: typeof MembershipSuccessRouteImport
+      parentRoute: typeof MembershipRoute
     }
     '/membership/billing': {
       id: '/membership/billing'
@@ -5709,10 +5728,12 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 
 interface MembershipRouteChildren {
   MembershipBillingRoute: typeof MembershipBillingRoute
+  MembershipSuccessRoute: typeof MembershipSuccessRoute
 }
 
 const MembershipRouteChildren: MembershipRouteChildren = {
   MembershipBillingRoute: MembershipBillingRoute,
+  MembershipSuccessRoute: MembershipSuccessRoute,
 }
 
 const MembershipRouteWithChildren = MembershipRoute._addFileChildren(
