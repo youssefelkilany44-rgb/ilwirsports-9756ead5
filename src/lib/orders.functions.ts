@@ -358,7 +358,7 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
     z.object({ order_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId, claims } = context as any;
     const { data: order } = await supabase
       .from("orders")
       .select("*")
@@ -370,6 +370,12 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
     const apiKey = process.env.HITPAY_API_KEY;
     const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
     if (!apiKey) throw new Error("HitPay is not configured");
+
+    const customerEmail =
+      (claims?.email as string | undefined) ??
+      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
+      "";
+    if (!customerEmail) throw new Error("Email required to start payment");
 
     const base =
       mode === "live"
@@ -387,7 +393,7 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       redirect_url: `${origin}/checkout/success?order_id=${order.id}`,
       webhook: `${origin}/api/public/webhooks/hitpay`,
       name: order.shipping_name || "ILWIR Order",
-      email: "",
+      email: customerEmail.trim().toLowerCase(),
       phone: order.shipping_phone || "",
     });
 
