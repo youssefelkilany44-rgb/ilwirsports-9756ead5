@@ -7181,7 +7181,7 @@ export type Database = {
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
       friendship_status: "pending" | "accepted" | "blocked"
       membership_provider: "hitpay" | "manual"
-      membership_status: "active" | "past_due" | "cancelled"
+      membership_status: "active" | "past_due" | "cancelled" | "expired"
       membership_tier: "free" | "plus" | "pro" | "elite"
       mvp_category:
         | "mvp"
@@ -7449,7 +7449,7 @@ export const Constants = {
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
       friendship_status: ["pending", "accepted", "blocked"],
       membership_provider: ["hitpay", "manual"],
-      membership_status: ["active", "past_due", "cancelled"],
+      membership_status: ["active", "past_due", "cancelled", "expired"],
       membership_tier: ["free", "plus", "pro", "elite"],
       mvp_category: [
         "mvp",
