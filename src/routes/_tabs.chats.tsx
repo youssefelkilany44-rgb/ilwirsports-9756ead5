@@ -57,6 +57,7 @@ function ChatsPage() {
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
+    refetchOnMount: "always",
   });
 
   // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
