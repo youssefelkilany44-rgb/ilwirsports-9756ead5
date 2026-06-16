@@ -46,10 +46,14 @@ export function useMembership() {
 
   // Realtime: any change to this user's membership rows refreshes the query
   // so cancel / reset / re-subscribe propagate without a manual refresh.
+  // Per-instance suffix avoids "cannot add postgres_changes callbacks after
+  // subscribe()" when multiple components mount this hook (or StrictMode
+  // double-invokes the effect) on the same user id.
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
   useEffect(() => {
     if (!user?.id) return;
     const ch = supabase
-      .channel(`membership:${user.id}`)
+      .channel(`membership:${user.id}:${instanceIdRef.current}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
