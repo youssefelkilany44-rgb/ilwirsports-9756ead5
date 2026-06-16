@@ -2,6 +2,7 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
