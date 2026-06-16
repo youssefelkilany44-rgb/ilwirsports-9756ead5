@@ -356,23 +356,23 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
           {/* Beat 3 — CTAs (ordered) */}
           <div className="flex flex-col gap-2.5">
             <PremiumButton
-              variant={preset.tone === "violet" ? "primary" : "gold"}
+              variant={preset.tone === "mixed" ? "primary" : "gold"}
               onClick={goPlayerCard}
               className="w-full"
             >
               <IdCard className="h-4 w-4" />
               See my {preset.cardName} Player Card
             </PremiumButton>
-            <PremiumButton
-              variant="ghost"
-              onClick={claimDiscount}
-              className="w-full"
-            >
-              <Tag className="h-4 w-4" />
-              {discountPct > 0
-                ? `Grab my ${discountPct}% member discount`
-                : "Open my member Locker"}
-            </PremiumButton>
+            {discountPct > 0 ? (
+              <PremiumButton
+                variant="ghost"
+                onClick={shopWithMemberPricing}
+                className="w-full"
+              >
+                <Tag className="h-4 w-4" />
+                Shop with member pricing ({discountPct}% off{freeShipping ? " + free shipping" : ""})
+              </PremiumButton>
+            ) : null}
             <PremiumButton
               variant="outline"
               onClick={() => setShareOpen(true)}
@@ -382,14 +382,16 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
               <Share2 className="h-4 w-4" />
               Share my card
             </PremiumButton>
-            <button
-              type="button"
-              onClick={() => nav({ to: "/store" })}
-              className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
-            >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              See early-access drops
-            </button>
+            {hasEarlyAccess ? (
+              <button
+                type="button"
+                onClick={() => nav({ to: "/store" })}
+                className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                See drops ({earlyHours}h early access)
+              </button>
+            ) : null}
           </div>
 
           {/* Beat 4 — trust footer + pillars + sign-off */}
