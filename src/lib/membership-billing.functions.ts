@@ -375,6 +375,18 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
       .update({ status: "completed" })
       .eq("id", intent.id);
 
+    try {
+      const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
+      await sendMembershipReceipt({
+        userId: intent.user_id,
+        tier: intent.tier as string,
+        eventId,
+        isRenewal: false,
+      });
+    } catch (e) {
+      console.warn("[mem-receipt] manual send failed", (e as Error)?.message);
+    }
+
     return { ok: true };
   });
 
@@ -454,6 +466,18 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
         .update({ recurring_billing_id: recurringId })
         .eq("user_id", intent.user_id)
         .eq("tier", intent.tier);
+    }
+
+    try {
+      const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
+      await sendMembershipReceipt({
+        userId: intent.user_id,
+        tier: intent.tier as string,
+        eventId,
+        isRenewal: false,
+      });
+    } catch (e) {
+      console.warn("[mem-receipt] return send failed", (e as Error)?.message);
     }
 
     return { ok: true, tier: intent.tier as MembershipTier };

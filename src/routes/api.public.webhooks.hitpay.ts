@@ -200,6 +200,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
                     });
                   } catch {}
+
+                  // Transactional receipt — idempotent (latched in DB).
+                  try {
+                    const { sendMembershipReceipt } = await import(
+                      "@/lib/membership-emails.server"
+                    );
+                    await sendMembershipReceipt({
+                      userId: intent.user_id as string,
+                      tier: String(intent.tier),
+                      eventId,
+                      isRenewal: !!isMembershipRenewal,
+                    });
+                  } catch (e) {
+                    console.warn(
+                      "[hitpay/mem] receipt failed",
+                      (e as Error).message,
+                    );
+                  }
                 }
               }
             }
