@@ -577,7 +577,16 @@ const NearbyInput = z.object({
 });
 
 export const listNearbySessions = createServerFn({ method: "POST" })
-  .inputValidator((d: z.infer<typeof NearbyInput>) => NearbyInput.parse(d))
+  .inputValidator((d: unknown) => {
+    // NEVER throw from the validator — a thrown Zod error becomes an h3 500
+    // and the client sees a raw "Error: [object Response]". When the input
+    // is partially malformed (e.g. NaN coords from stale localStorage, or
+    // an undefined payload from a background prefetch), fall back to the
+    // schema defaults so the handler can return a safe empty envelope.
+    const parsed = NearbyInput.safeParse(d ?? {});
+    if (parsed.success) return parsed.data;
+    return NearbyInput.parse({});
+  })
   .handler(async ({ data }) => {
     // Public discovery: usable signed-out (RLS hides private/club rows for
     // anon via the "sessions read public anon" policy). Forwards the caller's
