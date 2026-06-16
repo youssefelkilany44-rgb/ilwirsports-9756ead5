@@ -27,21 +27,21 @@ export type Play = {
 
 export const PLAYBOOK: Record<Exclude<MembershipTier, "free">, Play[]> = {
   plus: [
-    { id: "card.reveal", title: "Reveal your Gold card", desc: "Your Player Card just leveled up. Take a look.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Post it. Pin it. Send it to your circle.", cta: "Share", to: "/profile" },
-    { id: "store.early", title: "Catch early-access drops", desc: "You're in 48h before everyone.", cta: "See drops", to: "/store" },
+    { id: "card.reveal", title: "Reveal your Gold card", desc: "Your player card now wears the Gold finish. Open it and show it off.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
+    { id: "store.early", title: "Catch early drops", desc: "You get new drops 48h before everyone. Take a look at what's coming.", cta: "See drops", to: "/store" },
   ],
   pro: [
-    { id: "card.reveal", title: "Reveal your Holo card", desc: "Your Holo finish is live — show it off.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Let your community see the upgrade.", cta: "Share", to: "/profile" },
-    { id: "store.discount", title: "Shop member pricing", desc: "5% off auto-applied at checkout.", cta: "Shop", to: "/store" },
-    { id: "session.boost", title: "Boost a session", desc: "Your free 24h boost is waiting.", cta: "Boost", to: "/sessions" },
+    { id: "card.reveal", title: "Reveal your Holo card", desc: "Your player card now wears the Holographic Pro finish. Open it and show it off.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
+    { id: "store.discount", title: "Shop member pricing", desc: "Your 5% member discount is auto-applied to everything in the Store — no code needed. Go see your prices.", cta: "Shop", to: "/store" },
+    { id: "session.boost", title: "Boost a session", desc: "Push one of your own sessions to the top for 24h so more players see it and join. One free boost each month.", cta: "Boost", to: "/sessions" },
   ],
   elite: [
-    { id: "card.reveal", title: "Reveal your Crown card", desc: "Crown finish unlocked — take a victory lap.", cta: "See my card", to: "/profile" },
-    { id: "card.share", title: "Share your card", desc: "Top of the game — let the world know.", cta: "Share", to: "/profile" },
-    { id: "store.discount", title: "Shop member pricing", desc: "10% off + free shipping, auto-applied.", cta: "Shop", to: "/store" },
-    { id: "vip.use", title: "Use a VIP slot", desc: "Featured by default. Priority match slot.", cta: "Open sessions", to: "/sessions" },
+    { id: "card.reveal", title: "Reveal your Crown card", desc: "Your player card now wears the Elite Crown finish. Open it and show it off.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
+    { id: "store.discount", title: "Shop member pricing", desc: "Your 10% member discount + free shipping is auto-applied to everything in the Store — no code needed.", cta: "Shop", to: "/store" },
+    { id: "vip.use", title: "Boost a session", desc: "Push one of your own sessions to the top for 7 days so more players see it and join. One free boost each month.", cta: "Boost", to: "/sessions" },
   ],
 };
 
