@@ -271,18 +271,20 @@ export function LiveNearYou({
         queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
       }, 600);
     };
-    const channel = supabase
-      .channel("live-near-you")
-      .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants" },
-        invalidate,
-      )
-      .subscribe();
+    const cleanup = createSafeChannel(
+      "live-near-you",
+      (ch) =>
+        ch
+          .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "session_participants" },
+            invalidate,
+          ),
+    );
     return () => {
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      cleanup();
     };
   }, [queryClient]);
 
