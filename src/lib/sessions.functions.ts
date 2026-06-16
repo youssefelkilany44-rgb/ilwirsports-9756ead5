@@ -562,22 +562,36 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const finiteNumber = z
+  .number()
+  .optional()
+  .nullable()
+  .transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
 const NearbyInput = z.object({
-  lat: z.number().optional().nullable(),
-  lng: z.number().optional().nullable(),
-  radius_km: z.number().min(1).max(500).default(50),
-  sport_id: z.string().uuid().optional().nullable(),
-  fee: z.enum(["any", "free", "paid"]).default("any"),
-  when: z.enum(["any", "today", "tomorrow", "week"]).default("any"),
-  query: z.string().max(120).optional().nullable(),
-  limit: z.number().int().min(1).max(100).default(30),
+  lat: finiteNumber,
+  lng: finiteNumber,
+  radius_km: z.number().min(1).max(500).default(50).catch(50),
+  sport_id: z.string().uuid().optional().nullable().catch(null),
+  fee: z.enum(["any", "free", "paid"]).default("any").catch("any"),
+  when: z.enum(["any", "today", "tomorrow", "week"]).default("any").catch("any"),
+  query: z.string().max(120).optional().nullable().catch(null),
+  limit: z.number().int().min(1).max(100).default(30).catch(30),
   // Cursor = ISO start_at of the last row of the previous page. Pages are
   // ordered by start_at ASC so the cursor is monotonic and stable.
-  cursor: z.string().optional().nullable(),
+  cursor: z.string().optional().nullable().catch(null),
 });
 
 export const listNearbySessions = createServerFn({ method: "POST" })
-  .inputValidator((d: z.infer<typeof NearbyInput>) => NearbyInput.parse(d))
+  .inputValidator((d: unknown) => {
+    // NEVER throw from the validator — a thrown Zod error becomes an h3 500
+    // and the client sees a raw "Error: [object Response]". When the input
+    // is partially malformed (e.g. NaN coords from stale localStorage, or
+    // an undefined payload from a background prefetch), fall back to the
+    // schema defaults so the handler can return a safe empty envelope.
+    const parsed = NearbyInput.safeParse(d ?? {});
+    if (parsed.success) return parsed.data;
+    return NearbyInput.parse({});
+  })
   .handler(async ({ data }) => {
     // Public discovery: usable signed-out (RLS hides private/club rows for
     // anon via the "sessions read public anon" policy). Forwards the caller's
