@@ -333,12 +333,6 @@ function RootComponent() {
       if (!mod) return;
       const { supabase } = mod;
       if (cancelled) return;
-      // Harden every realtime channel app-wide so a realtime failure can
-      // never blank-screen a user. No-op when realtime works.
-      void supabase.auth; // force lazy client init
-      import("@/integrations/supabase/safe-realtime")
-        .then((m) => m.ensureSafeRealtime())
-        .catch(() => { /* never break boot */ });
       const { data } = supabase.auth.onAuthStateChange((event) => {
         if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
           safeClientImport(() => import("@/lib/fcm"), "fcm-auth-refresh").then((m) =>
