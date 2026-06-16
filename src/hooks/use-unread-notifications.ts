@@ -8,8 +8,9 @@
  * Returns `{ count, hasUnread, reset }`. `reset` lets callers refresh after
  * marking everything as read.
  */
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { reportClientError } from "@/lib/error-reporter";
 
