@@ -42,6 +42,7 @@ export const Route = createFileRoute("/_tabs/clubs")({
 
 function ClubsPage() {
   const [search, setSearch] = useState("");
+  const [region, setRegion] = useState<string | null>(null);
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
@@ -52,9 +53,25 @@ function ClubsPage() {
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
-    queryKey: ["clubs", debouncedSearch],
-    queryFn: withAuthFallbackArray<any>(() => fetchAll({ data: debouncedSearch ? { search: debouncedSearch } : {} }) as any),
+    queryKey: ["clubs", debouncedSearch, region],
+    queryFn: withAuthFallbackArray<any>(() =>
+      fetchAll({
+        data: {
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
+          ...(region ? { region } : {}),
+        },
+      }) as any,
+    ),
   });
+
+  const regions = Array.from(
+    new Set(
+      ((all ?? []) as any[])
+        .map((c) => c.region)
+        .filter((r): r is string => !!r && typeof r === "string"),
+    ),
+  ).slice(0, 8);
+
 
   return (
     <div className="pb-[calc(var(--bottom-nav-h)+var(--fab-clearance))]">
