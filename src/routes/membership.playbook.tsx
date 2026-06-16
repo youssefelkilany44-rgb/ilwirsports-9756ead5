@@ -213,7 +213,10 @@ function PlaybookPage() {
           icon={Sparkles}
         >
           <div className="flex flex-col gap-2.5">
-            <PremiumButton variant="gold" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/sessions" }); }}>
+            <PremiumButton variant="gold" className="w-full" onClick={() => { setShowFinale(false); nav({ to: "/membership/overview" }); }}>
+              See everything you unlocked
+            </PremiumButton>
+            <PremiumButton variant="primary" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/sessions" }); }}>
               Find a session
             </PremiumButton>
             <PremiumButton variant="outline" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/" }); }}>
