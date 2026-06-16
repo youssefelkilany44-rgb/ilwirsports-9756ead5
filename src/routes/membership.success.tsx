@@ -1,14 +1,10 @@
 /**
- * /membership/success — premium "Welcome to the club" sequence.
+ * /membership/success — tier-specific premium arrival experience.
  *
- * Beats:
- *  0. Confirming — bounded poll on confirmMembershipCheckoutReturn (fail-closed).
- *     If never confirmed, fall back to a calm "we'll email you" state.
- *  1. Reveal — CompletionScene with tier-tuned tone + medallion + chime.
- *  2. Unlocked — perks animate in one-by-one (read-only from TIER_PERKS).
- *  3. Make it count — primary/secondary/tertiary/quiet CTAs in order.
- *  4. Trust footer — receipt + renewal date + cancel link to /membership/billing.
- *  5. Share — opens the EXISTING PlayerCardExportSheet (PNG export reused).
+ * Copy rules (strict):
+ *  - Never use "club", "inner circle", "perks", "benefits", or "rewards".
+ *  - Voice: simple, friendly, sporty-premium. Second person. Active verbs.
+ *  - Brand sign-off: "No Ego. Just ILWIR." + 5 pillars strip.
  *
  * Read-only display only. Does not mutate XP, perks, RLS, or award logic.
  */
@@ -35,10 +31,7 @@ import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functi
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
-import {
-  TIER_LABEL,
-  type MembershipTier,
-} from "@/lib/membership-perks";
+import { type MembershipTier } from "@/lib/membership-perks";
 import { memberDiscountPct } from "@/lib/store-pricing";
 import {
   CompletionScene,
@@ -62,7 +55,7 @@ export const Route = createFileRoute("/membership/success")({
   }),
   head: () => ({
     meta: [
-      { title: "Welcome to ILWIR — Membership activated" },
+      { title: "You're in — ILWIR Membership" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
@@ -78,47 +71,76 @@ const TIER_PRESENTATION: Record<
   {
     tone: CompletionTone;
     Icon: typeof Sparkles;
-    cardName: "Starter" | "Holo" | "Crown";
-    perks: string[];
+    cardName: "Gold" | "Holo" | "Crown";
+    label: string;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    unlocked: string[];
+    shareCaption: string;
   }
 > = {
   plus: {
     tone: "gold",
     Icon: Sparkles,
-    cardName: "Starter",
-    perks: [
-      "Unlimited hosting",
-      "Featured session badge",
-      "Full session history",
-      "Advanced weather & ETA",
-      "ILWIR+ gold profile badge",
+    cardName: "Gold",
+    label: "ILWIR+",
+    eyebrow: "Alhamdulillah",
+    title: "You're ILWIR+.",
+    subtitle: "Your edge starts now. Better deals, smarter play.",
+    unlocked: [
+      "Host as many sessions as you want",
+      "Your sessions get the Featured badge",
+      "Your full session history is yours to keep",
+      "Smarter weather & ETA on every match",
+      "A gold mark sits on your profile",
     ],
+    shareCaption:
+      "My game just got an edge. I'm ILWIR+. No Ego. Just ILWIR.",
   },
   pro: {
     tone: "violet",
     Icon: Zap,
     cardName: "Holo",
-    perks: [
-      "Top of Sessions placement",
-      "3 clubs + featured listings",
-      "AI advanced insights",
-      "Store −5% & priority support",
-      "Monthly 24h session boost",
+    label: "Pro",
+    eyebrow: "Alhamdulillah · You levelled up",
+    title: "You're ILWIR Pro.",
+    subtitle:
+      "This is how the serious ones play. Show up bigger. Save more. Win more.",
+    unlocked: [
+      "Your sessions ride the top of the list",
+      "Run up to 3 communities, featured by default",
+      "Advanced AI insights on your game",
+      "You get 5% off the Locker, every time",
+      "Priority support whenever you need us",
+      "One free 24h session boost every month",
     ],
+    shareCaption:
+      "I levelled up — ILWIR Pro now. 👊 No Ego. Just ILWIR.",
   },
   elite: {
     tone: "gold",
     Icon: Crown,
     cardName: "Crown",
-    perks: [
-      "Top of Home placement",
-      "Unlimited clubs + Elite ring",
-      "Store −10% + free shipping",
-      "Barakah Fund contributor",
-      "Concierge VIP support",
+    label: "Elite",
+    eyebrow: "Alhamdulillah",
+    title: "You're ILWIR Elite.",
+    subtitle:
+      "You're at the top now. Lead the way — that's the ILWIR standard.",
+    unlocked: [
+      "Your sessions sit on top of Home",
+      "Run unlimited communities, Elite ring on your name",
+      "You get 10% off the Locker + free shipping",
+      "First in line for every drop (72h early)",
+      "You contribute to the Barakah Fund",
+      "Concierge VIP support, anytime",
     ],
+    shareCaption:
+      "Top of the game. ILWIR Elite. 👑 No Ego. Just ILWIR.",
   },
 };
+
+const PILLARS = ["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"];
 
 function formatRenewal(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -146,7 +168,7 @@ function MembershipSuccessPage() {
   const confirmReturn = useServerFn(confirmMembershipCheckoutReturn);
   const [state, setState] = useState<PollState>({ status: "activating" });
 
-  // Beat 0 — bounded poll (~60s, tolerates real ~1m43s tail via graceful pending)
+  // Beat 0 — bounded poll (~2 min, tolerates real ~1m43s activation tail)
   useEffect(() => {
     let cancelled = false;
     async function run() {
@@ -154,7 +176,7 @@ function MembershipSuccessPage() {
         setState({ status: "pending" });
         return;
       }
-      const MAX_ATTEMPTS = 30; // 30 × 2s = 60s
+      const MAX_ATTEMPTS = 60; // 60 × 2s = 120s
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
         try {
           const result = await confirmReturn({
@@ -169,7 +191,9 @@ function MembershipSuccessPage() {
           qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
           qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
           qc.invalidateQueries({ queryKey: ["my-billing"] });
-          const tier = (result?.tier ?? "pro") as PaidTier;
+          const raw = (result?.tier ?? "pro") as MembershipTier;
+          const tier: PaidTier =
+            raw === "plus" || raw === "pro" || raw === "elite" ? raw : "pro";
           setState({ status: "active", tier });
           return;
         } catch {
@@ -200,10 +224,10 @@ function ConfirmingState() {
     <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
       <Loader2 className="h-10 w-10 animate-spin text-gold" />
       <h1 className="mt-5 font-display text-3xl font-black text-pearl">
-        Confirming your membership
+        Setting up your membership
       </h1>
       <p className="mt-2 text-sm text-mist">
-        We're locking in your ILWIR perks — this only takes a moment.
+        Hang tight — locking everything in for you. This only takes a moment.
       </p>
     </main>
   );
@@ -214,11 +238,11 @@ function PendingState() {
     <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
       <XCircle className="h-10 w-10 text-amber-300" />
       <h1 className="mt-5 font-display text-3xl font-black text-pearl">
-        Almost there
+        All paid — almost there
       </h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
-        Your bank is still confirming the payment. We'll email you the moment
-        it's active — no action needed.
+        Your bank is still confirming. We'll email you the second it's live —
+        nothing more for you to do.
       </p>
       <Link
         to="/membership/billing"
@@ -234,7 +258,6 @@ function PendingState() {
 
 function CelebrationState({ tier }: { tier: PaidTier }) {
   const preset = TIER_PRESENTATION[tier];
-  const label = TIER_LABEL[tier];
   const nav = useNavigate();
   const { user } = useAuthReady();
   const fetchDetail = useServerFn(getMyMembershipDetail);
@@ -273,11 +296,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   function claimDiscount() {
     if (discountPct > 0) {
       toast.success(`Your ${discountPct}% member discount is live`, {
-        description: "It's auto-applied to every cart while your membership is active.",
+        description:
+          "It's auto-applied to every cart while your membership is active.",
       });
     } else {
-      toast.success("Member perks unlocked", {
-        description: "Early-access drops and ILWIR+ tools are now available.",
+      toast.success("You're in — early access is open", {
+        description: "Your ILWIR+ tools and early drops are ready for you.",
       });
     }
     nav({ to: "/store" });
@@ -290,36 +314,41 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
       <CompletionScene
         open
         tone={preset.tone}
-        eyebrow="Alhamdulillah"
-        title={`You're ILWIR ${label}.`}
-        subtitle="Welcome to the inner circle."
+        eyebrow={preset.eyebrow}
+        title={preset.title}
+        subtitle={preset.subtitle}
         icon={Icon}
       >
         <div className="flex flex-col gap-5">
-          {/* Beat 2 — perks reveal */}
-          <ul className="flex flex-col gap-2">
-            {preset.perks.map((perk, i) => (
-              <motion.li
-                key={perk}
-                initial={{ opacity: 0, y: 12, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{
-                  delay: 0.55 + i * 0.18,
-                  duration: 0.45,
-                  ease: [0.2, 0.7, 0.3, 1],
-                }}
-                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-left backdrop-blur-md"
-              >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold">
-                  <Sparkles className="h-4 w-4" />
-                </span>
-                <span className="text-[13px] font-semibold text-pearl">
-                  {perk}
-                </span>
-                <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-300" />
-              </motion.li>
-            ))}
-          </ul>
+          {/* Beat 2 — What you unlocked */}
+          <div>
+            <p className="mb-2 px-1 font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold/80">
+              What you unlocked
+            </p>
+            <ul className="flex flex-col gap-2">
+              {preset.unlocked.map((line, i) => (
+                <motion.li
+                  key={line}
+                  initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{
+                    delay: 0.55 + i * 0.18,
+                    duration: 0.45,
+                    ease: [0.2, 0.7, 0.3, 1],
+                  }}
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-left backdrop-blur-md"
+                >
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold/15 text-gold">
+                    <Sparkles className="h-4 w-4" />
+                  </span>
+                  <span className="text-[13px] font-semibold text-pearl">
+                    {line}
+                  </span>
+                  <CheckCircle2 className="ml-auto h-4 w-4 text-emerald-300" />
+                </motion.li>
+              ))}
+            </ul>
+          </div>
 
           {/* Beat 3 — CTAs (ordered) */}
           <div className="flex flex-col gap-2.5">
@@ -329,7 +358,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
               className="w-full"
             >
               <IdCard className="h-4 w-4" />
-              View my {preset.cardName} Player Card
+              See my {preset.cardName} Player Card
             </PremiumButton>
             <PremiumButton
               variant="ghost"
@@ -338,8 +367,8 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
             >
               <Tag className="h-4 w-4" />
               {discountPct > 0
-                ? `Claim my ${discountPct}% member discount`
-                : "Open the member Locker"}
+                ? `Grab my ${discountPct}% member discount`
+                : "Open my member Locker"}
             </PremiumButton>
             <PremiumButton
               variant="outline"
@@ -348,7 +377,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
               disabled={!handle}
             >
               <Share2 className="h-4 w-4" />
-              Share my player card
+              Share my card
             </PremiumButton>
             <button
               type="button"
@@ -356,20 +385,33 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
               className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
-              Explore early-access drops
+              See early-access drops
             </button>
           </div>
 
-          {/* Beat 4 — trust footer */}
-          <Link
-            to="/membership/billing"
-            className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium text-mist hover:text-pearl"
-          >
-            <Receipt className="h-3.5 w-3.5" />
-            Receipt sent
-            {renewal ? <> · Renews {renewal}</> : null}
-            {" · "}Cancel anytime in Settings
-          </Link>
+          {/* Beat 4 — trust footer + pillars + sign-off */}
+          <div className="mt-2 flex flex-col items-center gap-3">
+            <Link
+              to="/membership/billing"
+              className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist hover:text-pearl"
+            >
+              <Receipt className="h-3.5 w-3.5" />
+              Receipt emailed
+              {renewal ? <> · Renews {renewal}</> : null}
+              {" · "}Cancel anytime, no hassle
+            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+              {PILLARS.map((p, i) => (
+                <span key={p} className="flex items-center gap-2">
+                  {i > 0 ? <span className="text-gold/40">·</span> : null}
+                  {p}
+                </span>
+              ))}
+            </div>
+            <p className="font-display text-[11px] font-black uppercase tracking-[0.3em] text-gold/90">
+              No Ego. Just ILWIR.
+            </p>
+          </div>
         </div>
       </CompletionScene>
 
