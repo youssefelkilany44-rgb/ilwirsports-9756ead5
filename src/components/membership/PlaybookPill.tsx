@@ -14,33 +14,45 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Sparkles, X } from "lucide-react";
 import { usePlaybookStore, playbookProgress } from "@/lib/playbook-store";
 import { useMembership } from "@/hooks/use-membership";
+import { useUserId } from "@/hooks/use-user-id";
 
 export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   const { tier: liveTier, membershipId, isReady } = useMembership();
+  const uid = useUserId();
   const syncWithMembership = usePlaybookStore((s) => s.syncWithMembership);
+  const setUserId = usePlaybookStore((s) => s.setUserId);
+
+  // Push current uid into the store so `mark()` records completion against it.
+  useEffect(() => {
+    setUserId(uid ?? null);
+  }, [uid, setUserId]);
 
   // Reconcile playbook progress with the live membership state.
   useEffect(() => {
     if (!isReady) return;
-    syncWithMembership(liveTier, membershipId);
-  }, [isReady, liveTier, membershipId, syncWithMembership]);
+    syncWithMembership(liveTier, membershipId, uid ?? null);
+  }, [isReady, liveTier, membershipId, uid, syncWithMembership]);
 
   const tier = usePlaybookStore((s) => s.tier);
   const done = usePlaybookStore((s) => s.done);
   const dismissed = usePlaybookStore((s) => s.dismissed);
   const completed = usePlaybookStore((s) => s.completed);
+  const isCompletedForUser = usePlaybookStore((s) => s.isCompletedForUser);
   const dismiss = usePlaybookStore((s) => s.dismiss);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   if (!mounted) return null;
+  // Permanently completed for this user — never show again, even on re-subscribe.
+  if (isCompletedForUser(uid)) return null;
   // Non-member or no current cycle → never show.
   if (liveTier === "free") return null;
   if (!tier || dismissed || completed) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;
+
 
   const { done: d, total } = playbookProgress(tier, done);
 

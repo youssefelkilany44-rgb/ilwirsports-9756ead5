@@ -849,17 +849,27 @@ function ChatPage() {
 
   async function toggleReaction(messageId: string, emoji: string) {
     if (!meId) return;
-    const existing = reactions.find(
-      (r) => r.message_id === messageId && r.user_id === meId && r.emoji === emoji,
-    );
-    if (existing) {
-      await supabase.from("session_chat_reactions").delete().eq("id", existing.id);
-    } else {
+    // DM-parity: one reaction per user per message. Picking the same emoji
+    // toggles it off; picking a different emoji replaces the previous one.
+    const mine = reactions.filter((r) => r.message_id === messageId && r.user_id === meId);
+    const sameEmoji = mine.find((r) => r.emoji === emoji);
+    if (sameEmoji) {
+      await supabase.from("session_chat_reactions").delete().eq("id", sameEmoji.id);
+      return;
+    }
+    if (mine.length) {
+      // Remove the user's previous reaction(s) on this message before adding the new one.
       await supabase
         .from("session_chat_reactions")
-        .insert({ message_id: messageId, user_id: meId, emoji });
+        .delete()
+        .eq("message_id", messageId)
+        .eq("user_id", meId);
     }
+    await supabase
+      .from("session_chat_reactions")
+      .insert({ message_id: messageId, user_id: meId, emoji });
   }
+
 
   async function softDelete(id: string) {
     const { error } = await supabase.rpc("host_delete_message", { _message_id: id });
