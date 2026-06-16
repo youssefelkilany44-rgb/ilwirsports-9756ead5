@@ -29,36 +29,37 @@ function SmartSessionCardImpl({
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     let cancelled = false;
-    const ch = supabase
-      .channel(`smart-sp:${session.id}:${instanceId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "session_participants",
-          filter: `session_id=eq.${session.id}`,
-        },
-        async () => {
-          if (cancelled) return;
-          const { count } = await supabase
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("session_id", session.id)
-            .eq("status", "joined");
-          if (cancelled || typeof count !== "number") return;
-          const prev = lastCountRef.current;
-          lastCountRef.current = count;
-          if (prev != null && count > prev) {
-            setPulse(count);
-            window.setTimeout(() => setPulse(null), 2400);
-          }
-        },
-      )
-      .subscribe();
+    const cleanup = createSafeChannel(
+      `smart-sp:${session.id}:${instanceId}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "session_participants",
+            filter: `session_id=eq.${session.id}`,
+          },
+          async () => {
+            if (cancelled) return;
+            const { count } = await supabase
+              .from("session_participants")
+              .select("id", { count: "exact", head: true })
+              .eq("session_id", session.id)
+              .eq("status", "joined");
+            if (cancelled || typeof count !== "number") return;
+            const prev = lastCountRef.current;
+            lastCountRef.current = count;
+            if (prev != null && count > prev) {
+              setPulse(count);
+              window.setTimeout(() => setPulse(null), 2400);
+            }
+          },
+        ),
+    );
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      cleanup();
     };
   }, [session.id, instanceId]);
 
