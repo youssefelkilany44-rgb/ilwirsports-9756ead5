@@ -9,7 +9,7 @@
  *
  * Fail-OPEN: any error returns tier="free" so callers can degrade gracefully.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -46,10 +46,14 @@ export function useMembership() {
 
   // Realtime: any change to this user's membership rows refreshes the query
   // so cancel / reset / re-subscribe propagate without a manual refresh.
+  // Per-instance suffix avoids "cannot add postgres_changes callbacks after
+  // subscribe()" when multiple components mount this hook (or StrictMode
+  // double-invokes the effect) on the same user id.
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
   useEffect(() => {
     if (!user?.id) return;
     const ch = supabase
-      .channel(`membership:${user.id}`)
+      .channel(`membership:${user.id}:${instanceIdRef.current}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
