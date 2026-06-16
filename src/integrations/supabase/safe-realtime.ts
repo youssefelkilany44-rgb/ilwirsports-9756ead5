@@ -1,4 +1,3 @@
-if (typeof window !== "undefined") (window as any).__safeRealtimeLoaded = true;
 /**
  * safe-realtime — global hardening for every supabase.channel(...) call.
  *
@@ -98,7 +97,7 @@ export function ensureSafeRealtime() {
       }
     };
     Object.defineProperty(rt, "__safePatched", { value: true, enumerable: false });
-    (window as any).__safeRealtimeApplied = true;
+   
     patched = true;
   } catch {
     // Never break boot if the patch itself fails.
