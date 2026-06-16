@@ -117,7 +117,7 @@ const TIER_PRESENTATION: Record<
       "Advanced AI insights on your game",
       "5% off the Locker, auto-applied at checkout",
       "10% off platform fees + priority support",
-      "One free 24h session boost every month",
+      "One free 24h XP Boost every month — double XP",
       "Holographic Pro mark on your Player Card",
     ],
     shareCaption:
