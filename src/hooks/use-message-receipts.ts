@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 /**
  * Realtime peer read-receipt subscription for a DM thread.
@@ -10,7 +11,6 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export function useMessageReceipts(threadId: string | null, peerUserId: string | null) {
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
-  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (!threadId || !peerUserId) return;
@@ -27,24 +27,25 @@ export function useMessageReceipts(threadId: string | null, peerUserId: string |
     }
     void refetch();
 
-    const ch = supabase
-      .channel(`dm-reads-${threadId}-${instanceIdRef.current}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${threadId}` },
-        (payload) => {
-          const row = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
-          if (row?.user_id === peerUserId && row.last_read_at) setPeerReadAt(row.last_read_at);
-        },
-      )
-      .subscribe((status) => {
-        // On reconnect, re-sync — realtime may have missed events while down.
+    const cleanup = createSafeChannel(
+      `dm-reads-${threadId}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "dm_reads", filter: `thread_id=eq.${threadId}` },
+          (payload: any) => {
+            const row = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
+            if (row?.user_id === peerUserId && row.last_read_at) setPeerReadAt(row.last_read_at);
+          },
+        ),
+      (status) => {
         if (status === "SUBSCRIBED") void refetch();
-      });
+      },
+    );
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      cleanup();
     };
   }, [threadId, peerUserId]);
 

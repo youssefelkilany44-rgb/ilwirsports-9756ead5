@@ -1,7 +1,3 @@
-// MUST be the first import: side-effect patches supabase.realtime so any
-// realtime failure (network, WebSocket blocked, CHANNEL_ERROR, duplicate
-// topic) degrades silently instead of blanking the page.
-import "@/integrations/supabase/safe-realtime";
 import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {

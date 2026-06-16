@@ -6,7 +6,7 @@ import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
-import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
@@ -271,18 +271,20 @@ export function LiveNearYou({
         queryClient.invalidateQueries({ queryKey: ["discovery-feed"] });
       }, 600);
     };
-    const channel = supabase
-      .channel("live-near-you")
-      .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants" },
-        invalidate,
-      )
-      .subscribe();
+    const cleanup = createSafeChannel(
+      "live-near-you",
+      (ch) =>
+        ch
+          .on("postgres_changes", { event: "*", schema: "public", table: "sessions" }, invalidate)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "session_participants" },
+            invalidate,
+          ),
+    );
     return () => {
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      cleanup();
     };
   }, [queryClient]);
 

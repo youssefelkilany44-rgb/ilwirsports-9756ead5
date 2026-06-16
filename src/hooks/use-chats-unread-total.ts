@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 
 const EPOCH = "1970-01-01T00:00:00Z";
@@ -130,37 +131,39 @@ export function useChatsUnreadTotal(): number {
     };
     void refresh();
 
-    const ch = supabase
-      .channel(`chat-unread:${uid}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "dm_messages" },
-        (p: any) => {
-          if (p?.new?.sender_id && p.new.sender_id !== uid) void refresh();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
-        () => void refresh(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "session_chat_messages" },
-        (p: any) => {
-          if (p?.new?.user_id && p.new.user_id !== uid) void refresh();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` },
-        () => void refresh(),
-      )
-      .subscribe();
+    const cleanup = createSafeChannel(
+      `chat-unread:${uid}`,
+      (ch) =>
+        ch
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "dm_messages" },
+            (p: any) => {
+              if (p?.new?.sender_id && p.new.sender_id !== uid) void refresh();
+            },
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
+            () => void refresh(),
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "session_chat_messages" },
+            (p: any) => {
+              if (p?.new?.user_id && p.new.user_id !== uid) void refresh();
+            },
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` },
+            () => void refresh(),
+          ),
+    );
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      cleanup();
     };
   }, [uid]);
 
