@@ -53,9 +53,9 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
   "fees.prioritySlot": { label: "Priority match slot", how: "Reserved capacity when sessions fill fast." },
   "support.priority": { label: "Priority support", how: "Your tickets jump the queue.", to: "/settings/support/contact" },
   "themes.custom": { label: "Custom themes", how: "Personalize your card and profile look.", to: "/settings" },
-  "boost.24hMonthly": { label: "Free 24h session boost", how: "One free boost every month — auto-credited.", to: "/sessions" },
-  "boost.7dMonthly": { label: "Free 7d session boost", how: "A full week of boost, every month.", to: "/sessions" },
-  barakahFund: { label: "Barakah Fund contributor", how: "A share of your membership powers community good." },
+  "boost.24hMonthly": { label: "Free 24h XP Boost", how: "Earn double XP for 24 hours — one free boost every month.", to: "/profile" },
+  "boost.7dMonthly": { label: "Free 7-day XP Boost", how: "Earn double XP for a full week — one free boost every month.", to: "/profile" },
+  barakahFund: { label: "Barakah Fund — I lead & give", how: "10% of your fees fund free sessions for others. See the live giving counter." },
   vip: { label: "Concierge VIP support", how: "Direct line for anything you need.", to: "/settings/support/contact" },
 };
 
@@ -96,6 +96,27 @@ function OverviewPage() {
           <p className="text-[12px] text-mist">One line on each — and where to use it.</p>
         </div>
       </div>
+
+      {t === "elite" ? (
+        <section
+          aria-label="Barakah Fund"
+          className="mb-5 overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-5"
+        >
+          <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
+            I lead &amp; give · Barakah Fund
+          </p>
+          <h2 className="mt-1 font-display text-xl font-black text-pearl">
+            10% of your fees fund free sessions for others.
+          </h2>
+          <p className="mt-1 text-[12px] text-mist">
+            Every month, a share of what you pay powers free sessions for
+            players who can't afford one. The live giving counter shows the
+            real impact — you're part of it.
+          </p>
+        </section>
+      ) : null}
+
+
 
       <ul className="flex flex-col gap-2.5">
         {unlocked.map((g) => (

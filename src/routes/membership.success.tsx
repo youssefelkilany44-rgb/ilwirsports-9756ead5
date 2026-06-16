@@ -117,7 +117,7 @@ const TIER_PRESENTATION: Record<
       "Advanced AI insights on your game",
       "5% off the Locker, auto-applied at checkout",
       "10% off platform fees + priority support",
-      "One free 24h session boost every month",
+      "One free 24h XP Boost every month — double XP",
       "Holographic Pro mark on your Player Card",
     ],
     shareCaption:
@@ -138,7 +138,7 @@ const TIER_PRESENTATION: Record<
       "10% off the Locker + free shipping, auto-applied",
       "First in line for every drop — 72h early",
       "25% off platform fees + priority match slot",
-      "One free 7-day session boost every month",
+      "One free 7-day XP Boost every month — double XP",
       "You contribute to the Barakah Fund · concierge VIP support",
     ],
     shareCaption:
@@ -376,6 +376,23 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
               ))}
             </ul>
           </div>
+
+          {tier === "elite" ? (
+            <section
+              aria-label="Barakah Fund"
+              className="overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-4"
+            >
+              <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
+                I lead &amp; give · Barakah Fund
+              </p>
+              <p className="mt-1 font-display text-[14px] font-bold text-pearl">
+                10% of your fees fund free sessions for others.
+              </p>
+              <p className="mt-0.5 text-[12px] text-mist">
+                Live giving counter updates as the community plays.
+              </p>
+            </section>
+          ) : null}
 
           {/* Beat 3 — CTAs (ordered) */}
           <div className="flex flex-col gap-2.5">
