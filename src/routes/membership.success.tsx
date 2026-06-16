@@ -39,6 +39,7 @@ import {
   type CompletionTone,
 } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
+import { usePlaybookStore } from "@/lib/playbook-store";
 
 type SuccessSearch = {
   intent?: string;
