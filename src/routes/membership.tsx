@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Sparkles, Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
+import { useAuthReady } from "@/hooks/use-user-id";
 import {
   startMembershipCheckout,
   submitMembershipDuitnowReceipt,
@@ -198,9 +199,12 @@ function MembershipLanding() {
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
+  const { user } = useAuthReady();
+  const endedFn = useServerFn(getMyEndedMembership);
   const endedQ = useQuery({
-    queryKey: ["my-ended-membership"],
-    queryFn: () => getMyEndedMembership(),
+    queryKey: ["my-ended-membership", user?.id ?? null],
+    queryFn: () => endedFn(),
+    enabled: !!user?.id,
     staleTime: 60_000,
   });
   const ended = endedQ.data ?? null;

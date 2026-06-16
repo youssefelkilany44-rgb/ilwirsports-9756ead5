@@ -316,9 +316,11 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
   const displayName =
     profile.data?.display_name ?? profile.data?.username ?? "Player";
 
+  const receiptStatusFn = useServerFn(getMyMembershipReceiptStatus);
   const receiptStatus = useQuery({
-    queryKey: ["my-membership-receipt-status"],
-    queryFn: () => getMyMembershipReceiptStatus(),
+    queryKey: ["my-membership-receipt-status", user?.id ?? null],
+    queryFn: () => receiptStatusFn(),
+    enabled: !!user?.id,
     refetchInterval: (q) => ((q.state.data as any)?.sent ? false : 4000),
     staleTime: 0,
   });
