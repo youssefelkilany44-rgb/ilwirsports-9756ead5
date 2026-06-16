@@ -11,6 +11,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
+import { toast } from "sonner";
+import { haptic } from "@/lib/haptics";
 import {
   CompletionScene,
   PremiumButton,
