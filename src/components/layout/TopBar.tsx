@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -51,9 +52,9 @@ export function TopBar() {
   const seenRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`tb-access:${user.id}`)
-      .on(
+    return createSafeChannel(
+      `tb-access:${user.id}`,
+      (ch) => ch.on(
         "postgres_changes",
         {
           event: "UPDATE",
@@ -104,68 +105,61 @@ export function TopBar() {
             queryKey: ["my-access-request", next.session_id, user.id],
           });
         },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+      ),
+    );
   }, [user?.id, qc]);
 
   // Realtime: bump the bell badge the moment a new notification_history row
   // is written for this user (push delivery, in-app campaign, etc.).
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`tb-notif:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notification_history",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const row = payload?.new;
-          if (!row?.id || row.opened_at) return;
-          // Count is owned by useUnreadNotifications; here we only toast.
-          if (row.title || row.body) {
-            toast(row.title || "New notification", {
-              description: row.body || undefined,
-              action: row.url
-                ? {
-                    label: "Open",
-                    onClick: () => {
-                      if (typeof window !== "undefined") {
-                        window.location.assign(row.url);
-                      }
-                    },
-                  }
-                : undefined,
-            });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "notification_history",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const prev = payload?.old;
-          const next = payload?.new;
-          if (!next) return;
-          // Count decrement on read is handled inside useUnreadNotifications.
-          void prev; void next;
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+    return createSafeChannel(
+      `tb-notif:${user.id}`,
+      (ch) => ch
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notification_history",
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload: any) => {
+            const row = payload?.new;
+            if (!row?.id || row.opened_at) return;
+            if (row.title || row.body) {
+              toast(row.title || "New notification", {
+                description: row.body || undefined,
+                action: row.url
+                  ? {
+                      label: "Open",
+                      onClick: () => {
+                        if (typeof window !== "undefined") {
+                          window.location.assign(row.url);
+                        }
+                      },
+                    }
+                  : undefined,
+              });
+            }
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "notification_history",
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload: any) => {
+            const prev = payload?.old;
+            const next = payload?.new;
+            if (!next) return;
+            void prev; void next;
+          },
+        ),
+    );
   }, [user?.id]);
 
   return (

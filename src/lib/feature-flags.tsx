@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships";
 
@@ -68,9 +69,9 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<FlagMap | null>(null);
 
   useEffect(() => {
-    const channel = supabase
-      .channel("feature_flags_rt")
-      .on(
+    return createSafeChannel(
+      "feature_flags_rt",
+      (ch) => ch.on(
         "postgres_changes",
         { event: "*", schema: "public", table: "feature_flags" },
         async () => {
@@ -81,11 +82,8 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
             /* ignore */
           }
         },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      ),
+    );
   }, []);
 
   const value = useMemo<FlagMap>(() => live ?? data ?? DEFAULTS, [live, data]);
