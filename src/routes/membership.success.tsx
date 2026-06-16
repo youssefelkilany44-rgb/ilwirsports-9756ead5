@@ -254,11 +254,9 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   });
 
   const renewal = formatRenewal(detail.data?.period_end);
-  const handle = profile.data?.profile?.username ?? null;
+  const handle = profile.data?.username ?? null;
   const displayName =
-    profile.data?.profile?.display_name ??
-    profile.data?.profile?.username ??
-    "Player";
+    profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   const [shareOpen, setShareOpen] = useState(false);
 
