@@ -90,7 +90,31 @@ function PlaybookPage() {
     if (completed) setShowFinale(true);
   }, [completed]);
 
-  if (!tier) {
+  // Micro-celebration when a step transitions to done (reactive across pages).
+  useEffect(() => {
+    const unsub = usePlaybookStore.subscribe((s, prev) => {
+      if (s.lastMarked && s.lastMarked !== prev.lastMarked) {
+        const play = s.tier ? PLAYBOOK[s.tier].find((p) => p.id === s.lastMarked!.id) : null;
+        if (!play) return;
+        try { haptic(12); } catch {}
+        toast.success(`${play.title} ✓`, { duration: 2200 });
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Re-sync from storage on focus + route return.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onFocus = () => { try { usePlaybookStore.persist.rehydrate(); } catch {} };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
+
     return (
       <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
         <h1 className="font-display text-2xl font-black text-pearl">No active playbook</h1>
