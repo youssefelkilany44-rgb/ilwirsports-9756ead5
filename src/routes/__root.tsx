@@ -540,6 +540,7 @@ function RootComponent() {
         </ReportingErrorBoundary>
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
+        <PlaybookPill />
         <NetworkStatusIndicator />
         <AnalyticsDebugOverlay />
         <SeoDiagnosticsPanel />
