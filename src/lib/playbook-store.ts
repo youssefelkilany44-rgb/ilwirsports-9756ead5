@@ -1,0 +1,116 @@
+/**
+ * Playbook store — additive, web-safe localStorage tracker for the
+ * post-activation walkthrough. Never blocks the app on failure.
+ *
+ * Tier-specific play lists are data-driven from real perks so we never
+ * show a step the member doesn't actually have.
+ */
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import type { MembershipTier } from "@/lib/membership-perks";
+
+export type PlayId =
+  | "card.reveal"
+  | "card.share"
+  | "store.early"
+  | "store.discount"
+  | "session.boost"
+  | "vip.use";
+
+export type Play = {
+  id: PlayId;
+  title: string;
+  desc: string;
+  cta: string;
+  to: string;
+};
+
+export const PLAYBOOK: Record<Exclude<MembershipTier, "free">, Play[]> = {
+  plus: [
+    { id: "card.reveal", title: "Reveal your Gold card", desc: "Your Player Card just leveled up. Take a look.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Post it. Pin it. Send it to your circle.", cta: "Share", to: "/profile" },
+    { id: "store.early", title: "Catch early-access drops", desc: "You're in 48h before everyone.", cta: "See drops", to: "/store" },
+  ],
+  pro: [
+    { id: "card.reveal", title: "Reveal your Holo card", desc: "Your Holo finish is live — show it off.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Let your community see the upgrade.", cta: "Share", to: "/profile" },
+    { id: "store.discount", title: "Shop member pricing", desc: "5% off auto-applied at checkout.", cta: "Shop", to: "/store" },
+    { id: "session.boost", title: "Boost a session", desc: "Your free 24h boost is waiting.", cta: "Boost", to: "/sessions" },
+  ],
+  elite: [
+    { id: "card.reveal", title: "Reveal your Crown card", desc: "Crown finish unlocked — take a victory lap.", cta: "See my card", to: "/profile" },
+    { id: "card.share", title: "Share your card", desc: "Top of the game — let the world know.", cta: "Share", to: "/profile" },
+    { id: "store.discount", title: "Shop member pricing", desc: "10% off + free shipping, auto-applied.", cta: "Shop", to: "/store" },
+    { id: "vip.use", title: "Use a VIP slot", desc: "Featured by default. Priority match slot.", cta: "Open sessions", to: "/sessions" },
+  ],
+};
+
+type State = {
+  tier: Exclude<MembershipTier, "free"> | null;
+  done: Record<string, boolean>;
+  dismissed: boolean;
+  completed: boolean;
+  drops_celebrated: boolean;
+  start: (tier: Exclude<MembershipTier, "free">) => void;
+  mark: (id: PlayId) => void;
+  dismiss: () => void;
+  reset: () => void;
+  setDropsCelebrated: () => void;
+};
+
+export const usePlaybookStore = create<State>()(
+  persist(
+    (set, get) => ({
+      tier: null,
+      done: {},
+      dismissed: false,
+      completed: false,
+      drops_celebrated: false,
+      start: (tier) => {
+        const s = get();
+        if (s.tier === tier && s.completed) return;
+        set({
+          tier,
+          done: { "card.reveal": true }, // endowed progress
+          dismissed: false,
+          completed: false,
+        });
+      },
+      mark: (id) => {
+        const s = get();
+        if (!s.tier) return;
+        const plays = PLAYBOOK[s.tier];
+        const done = { ...s.done, [id]: true };
+        const allDone = plays.every((p) => done[p.id]);
+        set({ done, completed: allDone });
+      },
+      dismiss: () => set({ dismissed: true }),
+      setDropsCelebrated: () => set({ drops_celebrated: true }),
+      reset: () =>
+        set({
+          tier: null,
+          done: {},
+          dismissed: false,
+          completed: false,
+          drops_celebrated: false,
+        }),
+    }),
+    {
+      name: "ilwir.playbook.v1",
+      storage: createJSONStorage(() =>
+        typeof window !== "undefined"
+          ? window.localStorage
+          : { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      ),
+    },
+  ),
+);
+
+export function playbookProgress(
+  tier: Exclude<MembershipTier, "free"> | null,
+  done: Record<string, boolean>,
+) {
+  if (!tier) return { done: 0, total: 0 };
+  const plays = PLAYBOOK[tier];
+  return { done: plays.filter((p) => done[p.id]).length, total: plays.length };
+}

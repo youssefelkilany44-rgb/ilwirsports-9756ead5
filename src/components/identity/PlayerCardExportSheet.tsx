@@ -272,7 +272,7 @@ export function PlayerCardExportSheet({
             // Don't trap pointer events on the page chrome (bottom nav etc.)
             e.preventDefault();
           }}
-          className="fixed left-1/2 top-1/2 z-[60] flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+          className="fixed left-1/2 top-1/2 z-[200] flex max-h-[85vh] w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-gold/30 bg-card p-0 shadow-2xl sm:max-h-[90vh] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
         >
 
         {/* Sticky header with always-visible close */}

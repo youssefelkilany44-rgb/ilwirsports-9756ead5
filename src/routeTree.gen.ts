@@ -91,6 +91,7 @@ import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
+import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
@@ -691,6 +692,11 @@ const RefHandleRoute = RefHandleRouteImport.update({
 const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
   id: '/success',
   path: '/success',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const MembershipPlaybookRoute = MembershipPlaybookRouteImport.update({
+  id: '/playbook',
+  path: '/playbook',
   getParentRoute: () => MembershipRoute,
 } as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
@@ -1855,6 +1861,7 @@ export interface FileRoutesByFullPath {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2126,6 +2133,7 @@ export interface FileRoutesByTo {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2400,6 +2408,7 @@ export interface FileRoutesById {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2676,6 +2685,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -2947,6 +2957,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -3220,6 +3231,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -4056,6 +4068,13 @@ declare module '@tanstack/react-router' {
       path: '/success'
       fullPath: '/membership/success'
       preLoaderRoute: typeof MembershipSuccessRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/membership/playbook': {
+      id: '/membership/playbook'
+      path: '/playbook'
+      fullPath: '/membership/playbook'
+      preLoaderRoute: typeof MembershipPlaybookRouteImport
       parentRoute: typeof MembershipRoute
     }
     '/membership/billing': {
@@ -5728,11 +5747,13 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 
 interface MembershipRouteChildren {
   MembershipBillingRoute: typeof MembershipBillingRoute
+  MembershipPlaybookRoute: typeof MembershipPlaybookRoute
   MembershipSuccessRoute: typeof MembershipSuccessRoute
 }
 
 const MembershipRouteChildren: MembershipRouteChildren = {
   MembershipBillingRoute: MembershipBillingRoute,
+  MembershipPlaybookRoute: MembershipPlaybookRoute,
   MembershipSuccessRoute: MembershipSuccessRoute,
 }
 

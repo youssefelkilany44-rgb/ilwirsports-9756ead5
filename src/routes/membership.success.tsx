@@ -39,6 +39,7 @@ import {
   type CompletionTone,
 } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
+import { usePlaybookStore } from "@/lib/playbook-store";
 
 type SuccessSearch = {
   intent?: string;
@@ -287,6 +288,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
     profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   const [shareOpen, setShareOpen] = useState(false);
+  const startPlaybook = usePlaybookStore((s) => s.start);
+  const markPlay = usePlaybookStore((s) => s.mark);
+
+  useEffect(() => {
+    startPlaybook(tier);
+  }, [tier, startPlaybook]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
   const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
@@ -294,6 +301,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   const freeShipping = eliteGetsFreeShipping(tier);
 
   function goPlayerCard() {
+    markPlay("card.reveal");
     if (handle) {
       nav({ to: "/u/$handle", params: { handle } });
     } else {
@@ -302,11 +310,17 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   }
 
   function shopWithMemberPricing() {
+    markPlay("store.discount");
     toast.success(`Your ${discountPct}% member pricing is live`, {
       description: freeShipping
         ? "Auto-applied at checkout — and shipping's on us."
         : "Auto-applied to every cart while your membership is active.",
     });
+    nav({ to: "/store" });
+  }
+
+  function goDrops() {
+    try { window.sessionStorage.setItem("ilwir.drops.celebrate", "1"); } catch {}
     nav({ to: "/store" });
   }
 
@@ -375,17 +389,24 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
             ) : null}
             <PremiumButton
               variant="outline"
-              onClick={() => setShareOpen(true)}
+              onClick={() => { markPlay("card.share"); setShareOpen(true); }}
               className="w-full"
               disabled={!handle}
             >
               <Share2 className="h-4 w-4" />
               Share my card
             </PremiumButton>
+            <Link
+              to="/membership/playbook"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/10"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Open your Playbook
+            </Link>
             {hasEarlyAccess ? (
               <button
                 type="button"
-                onClick={() => nav({ to: "/store" })}
+                onClick={goDrops}
                 className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
