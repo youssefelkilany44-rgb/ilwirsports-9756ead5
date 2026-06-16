@@ -225,8 +225,7 @@ export function useRealtimeNotifications() {
           toast.dismiss("realtime-notifications-offline");
           offlineToastShownRef.current = false;
         }
-        if (channel) supabase.removeChannel(channel);
-        channel = null;
+        if (cleanupChannel) { try { cleanupChannel(); } catch {} cleanupChannel = null; }
         userIdRef.current = null;
         if (nextId) void subscribeFor(nextId);
       }
@@ -236,7 +235,7 @@ export function useRealtimeNotifications() {
       cancelled = true;
       clearRetry();
       authSub.subscription.unsubscribe();
-      if (channel) supabase.removeChannel(channel);
+      if (cleanupChannel) { try { cleanupChannel(); } catch {} cleanupChannel = null; }
       if (offlineToastShownRef.current) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;
