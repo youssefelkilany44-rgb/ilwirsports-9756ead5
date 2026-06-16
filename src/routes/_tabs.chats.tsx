@@ -568,12 +568,17 @@ async function fetchChats(): Promise<ChatRow[]> {
       .eq("user_id", uid)
       .in("status", ["joined", "kicked"])
       .limit(60),
-    supabase
-      .from("club_members")
-      .select("club_id, clubs!inner(id, name, slug, logo_url, member_count, tags)")
-      .eq("user_id", uid)
-      .limit(40),
+    // Club chats: not yet wired to a real messages/reads schema.
+    // We deliberately do NOT seed empty "No messages yet" club rows into the
+    // inbox (they used to flood it with every auto-joined club). When a real
+    // club_chat_messages + club_chat_reads pair lands, query them here using
+    // the same last_read_at pattern as DM/session above and only include a
+    // club row when it has ≥1 message OR an explicit user opt-in.
+    Promise.resolve({ data: [] as any[] }),
   ]);
+
+
+
 
   const sessionMap = new Map<string, ChatRow>();
   (hosted.data ?? []).forEach((s: any) =>
