@@ -1,3 +1,4 @@
+if (typeof window !== "undefined") (window as any).__safeRealtimeLoaded = true;
 /**
  * safe-realtime — global hardening for every supabase.channel(...) call.
  *
