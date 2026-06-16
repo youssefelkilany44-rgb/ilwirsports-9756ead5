@@ -338,7 +338,9 @@ function ClubDetailPage() {
           </ul>
         )}
 
-        {tab === "Rankings" && (
+        {tab === "Rankings" && (() => {
+          const vocab = getClubSportVocab((c as any)?.sport?.slug ?? null);
+          return (
           <div className="space-y-4">
             <ClubXpStandings clubId={clubId} />
             <ul className="space-y-2">
@@ -348,7 +350,9 @@ function ClubDetailPage() {
                 </p>
               ) : (
                 <>
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-mist px-1">Match Record</p>
+                  <p className="px-1 text-[10px] uppercase tracking-[0.22em] text-mist">
+                    {vocab.metricLabel} · {vocab.winsLabel} / {vocab.lossesLabel}
+                  </p>
                   {(data.rankings as any[]).map((r, i) => (
                     <li key={r.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
                       <span className="grid h-7 w-7 place-items-center rounded-full bg-gold/15 text-[11px] font-bold text-gold">
@@ -357,17 +361,22 @@ function ClubDetailPage() {
                       <div className="flex-1">
                         <p className="text-sm text-pearl">{r.profiles?.display_name ?? "Player"}</p>
                         <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                          {r.wins}W · {r.losses}L · {r.mvp_count} MVP
+                          {r.wins} {vocab.winsLabel[0]} · {r.losses} {vocab.lossesLabel[0]} · {r.mvp_count} MVP
                         </p>
                       </div>
-                      <span className="font-display text-base font-bold text-emerald-glow">{r.points}</span>
+                      <span className="font-display text-base font-bold text-emerald-glow">
+                        {r.points}
+                        <span className="ml-1 text-[10px] font-mono uppercase tracking-[0.18em] text-mist">{vocab.metricSuffix}</span>
+                      </span>
                     </li>
                   ))}
                 </>
               )}
             </ul>
           </div>
-        )}
+          );
+        })()}
+
 
         {tab === "Announcements" && (
           <div className="space-y-3">
