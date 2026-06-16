@@ -65,10 +65,10 @@ function rankFor(level: number, mvp: number): { title: string; tier: "bronze" | 
 }
 
 function shortId(uuid: string): string {
-  // Stable 5-char base36 from first 8 hex chars.
-  const hex = uuid.replace(/-/g, "").slice(0, 8);
-  const n = parseInt(hex, 16);
-  return n.toString(36).toUpperCase().padStart(5, "0").slice(-5);
+  // Canonical ILW code suffix: first 8 hex chars of user_id, uppercase.
+  // 1:1 with user_id (no truncation), stable forever (user_id never changes).
+  // Must stay in sync with src/routes/settings.account.tsx.
+  return uuid.replace(/-/g, "").slice(0, 8).toUpperCase();
 }
 
 export const getAthleteStats = createServerFn({ method: "POST" })
