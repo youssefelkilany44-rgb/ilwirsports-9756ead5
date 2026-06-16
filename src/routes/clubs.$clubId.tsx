@@ -142,6 +142,10 @@ function ClubDetailPage() {
 
   async function toggleMembership() {
     if (busy) return;
+    if (!isMember && hasPaidPlans) {
+      setFeeSheetOpen(true);
+      return;
+    }
     setBusy(true);
     try {
       if (isMember) {
