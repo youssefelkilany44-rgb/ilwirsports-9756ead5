@@ -291,16 +291,15 @@ function PremiumSessionCardImpl({
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
 
-    const ch = supabase
-      .channel(`sp:${s.id}:${instanceId}:${refreshNonce}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
-        () => {
-          if (!cancelled) fetchCount();
-        },
-      )
-      .subscribe((status) => {
+    const cleanup = createSafeChannel(
+      `sp:${s.id}:${instanceId}:${refreshNonce}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "session_participants", filter: `session_id=eq.${s.id}` },
+          () => { if (!cancelled) fetchCount(); },
+        ),
+      (status) => {
         if (cancelled) return;
         if (status === "SUBSCRIBED") {
           setSubStatus("live");
@@ -317,10 +316,11 @@ function PremiumSessionCardImpl({
           setCapError("Live updates disconnected");
           reportSub("error", { reason: status });
         }
-      });
+      },
+    );
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      cleanup();
     };
   }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
 
