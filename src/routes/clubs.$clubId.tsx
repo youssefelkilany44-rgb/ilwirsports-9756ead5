@@ -232,14 +232,32 @@ function ClubDetailPage() {
                 : "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
             }`}
           >
-            {data.meRole === "owner" ? "Owner" : isMember ? "Leave" : "Join"}
+            {data.meRole === "owner"
+              ? "Owner"
+              : isMember
+                ? "Leave"
+                : hasPaidPlans
+                  ? "Join · paid"
+                  : "Join"}
           </button>
 
         </div>
+        {isAdmin && (
+          <div className="mt-3">
+            <Link
+              to="/clubs_/$clubId/manage"
+              params={{ clubId }}
+              className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Manage console
+            </Link>
+          </div>
+        )}
         {c.description && (
           <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
         )}
       </div>
+
 
       <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
