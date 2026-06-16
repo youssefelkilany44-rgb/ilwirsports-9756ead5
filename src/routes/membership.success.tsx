@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
-  Loader2,
+  
   XCircle,
   Crown,
   Sparkles,
@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import { usePlaybookStore } from "@/lib/playbook-store";
+import { ActivationProgress } from "@/components/membership/ActivationProgress";
 
 type SuccessSearch = {
   intent?: string;
@@ -235,7 +236,7 @@ function MembershipSuccessPage() {
   }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier]);
 
   if (state.status === "activating") {
-    return <ConfirmingState />;
+    return <ActivationProgress tier={paidTierFrom((search as any).tier, undefined as any)} />;
   }
   if (state.status === "pending") {
     return <PendingState />;
@@ -244,20 +245,8 @@ function MembershipSuccessPage() {
 }
 
 // ---------- Beat 0 — Confirming ----------
+// (Replaced by ActivationProgress)
 
-function ConfirmingState() {
-  return (
-    <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
-      <Loader2 className="h-10 w-10 animate-spin text-gold" />
-      <h1 className="mt-5 font-display text-3xl font-black text-pearl">
-        Setting up your membership
-      </h1>
-      <p className="mt-2 text-sm text-mist">
-        Hang tight — locking everything in for you. This only takes a moment.
-      </p>
-    </main>
-  );
-}
 
 function PendingState() {
   return (
@@ -410,27 +399,25 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
             ) : null}
             <PremiumButton
               variant="outline"
-              onClick={async () => {
+              onClick={() => {
                 markPlay("card.share");
-                if (handle && user?.id) {
+                // One-tap: always open the export sheet immediately when
+                // signed in. The sheet itself renders Download + Copy link
+                // on desktop and native share on mobile.
+                if (user?.id) {
                   setShareOpen(true);
                   return;
                 }
-                // Fallback: native share / clipboard so the button never feels dead
+                // Truly anonymous fallback — copy link silently.
                 const url =
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}${handle ? `/u/${handle}` : "/profile"}`
-                    : "";
-                const text = `I just unlocked ILWIR ${preset.cardName}.`;
+                  typeof window !== "undefined" ? window.location.origin : "";
                 try {
-                  if (typeof navigator !== "undefined" && (navigator as any).share) {
-                    await (navigator as any).share({ title: "ILWIR", text, url });
-                  } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-                    await navigator.clipboard.writeText(url || text);
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    navigator.clipboard.writeText(url);
                     toast.success("Link copied — share it anywhere");
                   }
                 } catch {
-                  /* user dismissed or unsupported — silent */
+                  /* silent */
                 }
               }}
               className="w-full"
