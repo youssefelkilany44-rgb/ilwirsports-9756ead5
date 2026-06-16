@@ -51,28 +51,26 @@ export function XpRealtimeWatcher() {
   // ---- Realtime "+XP" micro-toasts ----
   useEffect(() => {
     if (!userId || !session?.access_token) return;
-    const ch = supabase
-      .channel(`xp-watcher:${userId}:${watcherIdRef.current}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
-        (payload) => {
-          const row = payload.new as { id?: string; amount?: number; reason?: string } | null;
-          if (!row?.id || seenIdsRef.current.has(row.id)) return;
-          seenIdsRef.current.add(row.id);
-          const amount = row.amount ?? 0;
-          if (amount <= 0) return;
-          toast.success(`+${amount} XP`, {
-            description: reasonLabel(row.reason),
-            icon: <Sparkles className="h-4 w-4 text-gold" />,
-            duration: 2600,
-          });
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+    return createSafeChannel(
+      `xp-watcher:${userId}:${watcherIdRef.current}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "xp_events", filter: `user_id=eq.${userId}` },
+          (payload: { new: { id?: string; amount?: number; reason?: string } | null }) => {
+            const row = payload.new;
+            if (!row?.id || seenIdsRef.current.has(row.id)) return;
+            seenIdsRef.current.add(row.id);
+            const amount = row.amount ?? 0;
+            if (amount <= 0) return;
+            toast.success(`+${amount} XP`, {
+              description: reasonLabel(row.reason),
+              icon: <Sparkles className="h-4 w-4 text-gold" />,
+              duration: 2600,
+            });
+          },
+        ),
+    );
   }, [userId, session?.access_token]);
 
   // ---- One-shot level-up celebration ----
