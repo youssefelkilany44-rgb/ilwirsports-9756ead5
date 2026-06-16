@@ -423,7 +423,6 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
           userId={user.id}
           handle={handle}
           displayName={displayName}
-          caption={preset.shareCaption}
         />
       ) : null}
     </>
