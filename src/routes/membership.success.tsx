@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
-  Loader2,
+  
   XCircle,
   Crown,
   Sparkles,
