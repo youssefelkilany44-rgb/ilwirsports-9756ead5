@@ -36,6 +36,7 @@ import { PwaUpdateSheet } from "@/components/PwaUpdateSheet";
 import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProvider";
 import { useMembership } from "@/hooks/use-membership";
 import { MembershipBanner } from "@/components/membership/MembershipBanner";
+import { PlaybookPill } from "@/components/membership/PlaybookPill";
 
 function MembershipHydrator() {
   useMembership();
