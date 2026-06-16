@@ -15,7 +15,7 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Sparkles, Trophy } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { levelFromXp } from "@/lib/xp-utils";
