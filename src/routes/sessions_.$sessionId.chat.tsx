@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
@@ -346,124 +347,125 @@ function ChatPage() {
         return;
       }
 
-      const ch = supabase.channel(`session-chat-${sessionId}`, {
-        config: { presence: { key: uid } },
-      });
+      // Wrapped + unique topic so a realtime sync throw can't blank the page.
+      try {
+        const chTopic = `session-chat-${sessionId}-${Math.random().toString(36).slice(2, 10)}`;
+        const ch = supabase.channel(chTopic, {
+          config: { presence: { key: uid } },
+        });
 
-      ch.on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "session_chat_messages",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        async (payload) => {
-          const m = payload.new as Msg;
-          let prof = profileCache.current.get(m.user_id) ?? null;
-          if (!prof) {
-            const { data: p } = await supabase
-              .from("profiles")
-              .select("display_name, avatar_url")
-              .eq("id", m.user_id)
-              .maybeSingle();
-            prof = p ?? null;
-            if (prof) profileCache.current.set(m.user_id, prof);
-          }
-          setMessages((prev) => {
-            // Already present by real id — ignore (idempotent).
-            if (prev.some((x) => x.id === m.id)) return prev;
-            // Reconcile against an optimistic pending message from me with
-            // the same body/kind. Replace in place so the bubble doesn't
-            // jump or duplicate.
-            if (uid && m.user_id === uid) {
-              const idx = prev.findIndex(
-                (x) =>
-                  x.pending &&
-                  x.user_id === uid &&
-                  x.kind === m.kind &&
-                  (x.body ?? "") === (m.body ?? "") &&
-                  (x.media_url ?? "") === (m.media_url ?? ""),
-              );
-              if (idx >= 0) {
-                const next = prev.slice();
-                next[idx] = { ...m, profiles: prof, pending: false };
-                return next;
-              }
+        ch.on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "session_chat_messages",
+            filter: `session_id=eq.${sessionId}`,
+          },
+          async (payload) => {
+            const m = payload.new as Msg;
+            let prof = profileCache.current.get(m.user_id) ?? null;
+            if (!prof) {
+              const { data: p } = await supabase
+                .from("profiles")
+                .select("display_name, avatar_url")
+                .eq("id", m.user_id)
+                .maybeSingle();
+              prof = p ?? null;
+              if (prof) profileCache.current.set(m.user_id, prof);
             }
-            return [...prev, { ...m, profiles: prof }];
-          });
-          // Mark read for me on incoming
-          void supabase
-            .from("session_chat_reads")
-            .upsert(
-              {
-                session_id: sessionId,
-                user_id: uid,
-                last_read_at: new Date().toISOString(),
-              },
-              { onConflict: "session_id,user_id" },
+            setMessages((prev) => {
+              if (prev.some((x) => x.id === m.id)) return prev;
+              if (uid && m.user_id === uid) {
+                const idx = prev.findIndex(
+                  (x) =>
+                    x.pending &&
+                    x.user_id === uid &&
+                    x.kind === m.kind &&
+                    (x.body ?? "") === (m.body ?? "") &&
+                    (x.media_url ?? "") === (m.media_url ?? ""),
+                );
+                if (idx >= 0) {
+                  const next = prev.slice();
+                  next[idx] = { ...m, profiles: prof, pending: false };
+                  return next;
+                }
+              }
+              return [...prev, { ...m, profiles: prof }];
+            });
+            void supabase
+              .from("session_chat_reads")
+              .upsert(
+                {
+                  session_id: sessionId,
+                  user_id: uid,
+                  last_read_at: new Date().toISOString(),
+                },
+                { onConflict: "session_id,user_id" },
+              );
+          },
+        );
+        ch.on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "session_chat_messages",
+            filter: `session_id=eq.${sessionId}`,
+          },
+          (payload) => {
+            const m = payload.new as Msg;
+            setMessages((prev) =>
+              prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)),
             );
-        },
-      );
-      ch.on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_chat_messages",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const m = payload.new as Msg;
-          setMessages((prev) =>
-            prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)),
-          );
-        },
-      );
-      ch.on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "session_chat_reactions" },
-        (payload) => {
-          const r = payload.new as Reaction;
-          setReactions((prev) =>
-            prev.some((x) => x.id === r.id) ? prev : [...prev, r],
-          );
-        },
-      );
-      ch.on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "session_chat_reactions" },
-        (payload) => {
-          const r = payload.old as Reaction;
-          setReactions((prev) => prev.filter((x) => x.id !== r.id));
-        },
-      );
-      ch.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_chat_reads",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
-          if (!r) return;
-          setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
-        },
-      );
-      ch.on("broadcast", { event: "typing" }, (payload) => {
-        const { user_id, name } = payload.payload as { user_id: string; name: string };
-        if (user_id === uid) return;
-        setTypingUsers((prev) => ({
-          ...prev,
-          [user_id]: { name, until: Date.now() + 3500 },
-        }));
-      });
+          },
+        );
+        ch.on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "session_chat_reactions" },
+          (payload) => {
+            const r = payload.new as Reaction;
+            setReactions((prev) =>
+              prev.some((x) => x.id === r.id) ? prev : [...prev, r],
+            );
+          },
+        );
+        ch.on(
+          "postgres_changes",
+          { event: "DELETE", schema: "public", table: "session_chat_reactions" },
+          (payload) => {
+            const r = payload.old as Reaction;
+            setReactions((prev) => prev.filter((x) => x.id !== r.id));
+          },
+        );
+        ch.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "session_chat_reads",
+            filter: `session_id=eq.${sessionId}`,
+          },
+          (payload) => {
+            const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
+            if (!r) return;
+            setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+          },
+        );
+        ch.on("broadcast", { event: "typing" }, (payload) => {
+          const { user_id, name } = payload.payload as { user_id: string; name: string };
+          if (user_id === uid) return;
+          setTypingUsers((prev) => ({
+            ...prev,
+            [user_id]: { name, until: Date.now() + 3500 },
+          }));
+        });
 
-      void ch.subscribe();
-      channelRef.current = ch;
+        try { void ch.subscribe(); } catch { /* swallow */ }
+        channelRef.current = ch;
+      } catch {
+        channelRef.current = null;
+      }
     })();
 
     return () => {
@@ -907,33 +909,31 @@ function ChatPage() {
   // Subscribe to session row changes so chat_status flips propagate instantly.
   useEffect(() => {
     if (!sessionId) return;
-    const ch = supabase
-      .channel(`session-lifecycle:${sessionId}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        (payload) => {
-          const s: any = payload.new;
-          setSessionMeta((prev) => ({
-            ...prev,
-            status: s.status ?? prev.status,
-            chat_status: s.chat_status ?? prev.chat_status,
-            chat_read_only: !!s.chat_read_only,
-            chat_locked_at: s.chat_locked_at ?? null,
-            chat_archived_at: s.chat_archived_at ?? null,
-            chat_ended_summary: s.chat_ended_summary ?? null,
-            chat_unlocked_until: s.chat_unlocked_until ?? null,
-          }));
-          if (s.chat_status === "locked") toast("Chat locked by host");
-          else if (s.chat_status === "ended") toast("Session chat archived");
-          else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
-          else if (s.chat_status === "active") toast.success("Chat reopened");
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+    return createSafeChannel(
+      `session-lifecycle:${sessionId}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+          (payload) => {
+            const s: any = payload.new;
+            setSessionMeta((prev) => ({
+              ...prev,
+              status: s.status ?? prev.status,
+              chat_status: s.chat_status ?? prev.chat_status,
+              chat_read_only: !!s.chat_read_only,
+              chat_locked_at: s.chat_locked_at ?? null,
+              chat_archived_at: s.chat_archived_at ?? null,
+              chat_ended_summary: s.chat_ended_summary ?? null,
+              chat_unlocked_until: s.chat_unlocked_until ?? null,
+            }));
+            if (s.chat_status === "locked") toast("Chat locked by host");
+            else if (s.chat_status === "ended") toast("Session chat archived");
+            else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
+            else if (s.chat_status === "active") toast.success("Chat reopened");
+          },
+        ),
+    );
   }, [sessionId]);
 
   async function hostLock() {

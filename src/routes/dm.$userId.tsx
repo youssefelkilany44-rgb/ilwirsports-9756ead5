@@ -188,69 +188,79 @@ function DmPage() {
       void markMessageAsSeen(tIdStr, uid);
       setLoading(false);
 
-      // Realtime: messages, reactions, presence, typing
-      const ch = supabase.channel(`dm-${tIdStr}`, { config: { presence: { key: uid } } });
+      // Realtime: messages, reactions, presence, typing.
+      // Wrapped in try/catch + unique topic suffix so a sync throw (e.g.
+      // "cannot add postgres_changes callbacks after subscribe()") cannot
+      // blank the page — chat falls back to its already-loaded messages.
+      try {
+        const topic = `dm-${tIdStr}-${Math.random().toString(36).slice(2, 10)}`;
+        const ch = supabase.channel(topic, { config: { presence: { key: uid } } });
 
-      ch.on("postgres_changes",
-        { event: "INSERT", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
-        (payload) => {
-          const m = payload.new as Msg;
-          setMessages((prev) => {
-            if (prev.some((x) => x.id === m.id)) return prev;
-            if (uid && m.sender_id === uid) {
-              const idx = prev.findIndex(x => x.pending && x.sender_id === uid && x.kind === m.kind && (x.body ?? "") === (m.body ?? ""));
-              if (idx >= 0) { const next = prev.slice(); next[idx] = { ...m, pending: false }; return next; }
+        ch.on("postgres_changes",
+          { event: "INSERT", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
+          (payload) => {
+            const m = payload.new as Msg;
+            setMessages((prev) => {
+              if (prev.some((x) => x.id === m.id)) return prev;
+              if (uid && m.sender_id === uid) {
+                const idx = prev.findIndex(x => x.pending && x.sender_id === uid && x.kind === m.kind && (x.body ?? "") === (m.body ?? ""));
+                if (idx >= 0) { const next = prev.slice(); next[idx] = { ...m, pending: false }; return next; }
+              }
+              return [...prev, m];
+            });
+            if (m.sender_id !== uid) {
+              void markMessageAsSeen(tIdStr, uid);
             }
-            return [...prev, m];
-          });
-          if (m.sender_id !== uid) {
-            void markMessageAsSeen(tIdStr, uid);
+          },
+        );
+
+        ch.on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
+          (payload) => {
+            const m = payload.new as Msg;
+            setMessages((prev) => prev.map(x => x.id === m.id ? { ...x, ...m } : x));
+          },
+        );
+
+        ch.on("postgres_changes",
+          { event: "INSERT", schema: "public", table: "dm_message_reactions" },
+          (payload) => {
+            const r = payload.new as Reaction;
+            setReactions((prev) => prev.some(x => x.id === r.id) ? prev : [...prev, r]);
+          },
+        );
+        ch.on("postgres_changes",
+          { event: "DELETE", schema: "public", table: "dm_message_reactions" },
+          (payload) => {
+            const r = payload.old as Reaction;
+            setReactions((prev) => prev.filter(x => x.id !== r.id));
+          },
+        );
+
+        ch.on("presence", { event: "sync" }, () => {
+          try {
+            const state = ch.presenceState() as Record<string, unknown[]>;
+            setOtherOnline(Boolean(state[otherId]?.length));
+          } catch { /* swallow */ }
+        });
+
+        ch.on("broadcast", { event: "typing" }, (msg) => {
+          const payload = msg.payload as { user_id?: string; typing?: boolean };
+          if (payload.user_id === otherId) {
+            setOtherTyping(Boolean(payload.typing));
           }
-        },
-      );
+        });
 
-      ch.on("postgres_changes",
-        { event: "UPDATE", schema: "public", table: "dm_messages", filter: `thread_id=eq.${tIdStr}` },
-        (payload) => {
-          const m = payload.new as Msg;
-          setMessages((prev) => prev.map(x => x.id === m.id ? { ...x, ...m } : x));
-        },
-      );
-
-      ch.on("postgres_changes",
-        { event: "INSERT", schema: "public", table: "dm_message_reactions" },
-        (payload) => {
-          const r = payload.new as Reaction;
-          setReactions((prev) => prev.some(x => x.id === r.id) ? prev : [...prev, r]);
-        },
-      );
-      ch.on("postgres_changes",
-        { event: "DELETE", schema: "public", table: "dm_message_reactions" },
-        (payload) => {
-          const r = payload.old as Reaction;
-          setReactions((prev) => prev.filter(x => x.id !== r.id));
-        },
-      );
-
-      // Peer read receipts handled by useMessageReceipts hook above.
-
-
-      ch.on("presence", { event: "sync" }, () => {
-        const state = ch.presenceState() as Record<string, unknown[]>;
-        setOtherOnline(Boolean(state[otherId]?.length));
-      });
-
-      ch.on("broadcast", { event: "typing" }, (msg) => {
-        const payload = msg.payload as { user_id?: string; typing?: boolean };
-        if (payload.user_id === otherId) {
-          setOtherTyping(Boolean(payload.typing));
-        }
-      });
-
-      ch.subscribe(async (status) => {
-        if (status === "SUBSCRIBED") await ch.track({ online_at: new Date().toISOString() });
-      });
-      channelRef.current = ch;
+        ch.subscribe(async (status) => {
+          try {
+            if (status === "SUBSCRIBED") await ch.track({ online_at: new Date().toISOString() });
+          } catch { /* swallow */ }
+        });
+        channelRef.current = ch;
+      } catch {
+        // Realtime setup failed — chat keeps rendering via the initial fetch.
+        channelRef.current = null;
+      }
     })();
     return () => {
       active = false;
