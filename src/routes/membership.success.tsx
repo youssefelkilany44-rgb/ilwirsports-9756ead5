@@ -288,6 +288,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
     profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   const [shareOpen, setShareOpen] = useState(false);
+  const startPlaybook = usePlaybookStore((s) => s.start);
+  const markPlay = usePlaybookStore((s) => s.mark);
+
+  useEffect(() => {
+    startPlaybook(tier);
+  }, [tier, startPlaybook]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
   const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
@@ -295,6 +301,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   const freeShipping = eliteGetsFreeShipping(tier);
 
   function goPlayerCard() {
+    markPlay("card.reveal");
     if (handle) {
       nav({ to: "/u/$handle", params: { handle } });
     } else {
@@ -303,11 +310,17 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   }
 
   function shopWithMemberPricing() {
+    markPlay("store.discount");
     toast.success(`Your ${discountPct}% member pricing is live`, {
       description: freeShipping
         ? "Auto-applied at checkout — and shipping's on us."
         : "Auto-applied to every cart while your membership is active.",
     });
+    nav({ to: "/store" });
+  }
+
+  function goDrops() {
+    try { window.sessionStorage.setItem("ilwir.drops.celebrate", "1"); } catch {}
     nav({ to: "/store" });
   }
 
