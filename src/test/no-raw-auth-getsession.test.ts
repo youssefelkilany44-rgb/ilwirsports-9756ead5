@@ -34,6 +34,8 @@ const KNOWN_DEBT: string[] = [
   "src/routes/lovable/email/transactional/send.ts", // server route, verifies bearer token arg
   "src/routes/_authenticated/route.tsx", // auto-injected auth gate; refresh-check is the contract
   "src/lib/native-bridge.ts", // app-resume forced session refresh (Capacitor lifecycle)
+  "src/lib/membership-lifecycle.functions.ts", // server fn — bearer in request, no storage race
+  "src/routes/settings.account.connections.tsx", // false positive: calls getUserIdentities()
   // Type-annotation-only reference (no runtime call):
   "src/routes/sessions.$sessionId.qr.tsx",
   // Event handler reads user metadata for share text — runs after mount,
