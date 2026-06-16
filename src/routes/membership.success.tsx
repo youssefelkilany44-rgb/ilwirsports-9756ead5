@@ -410,9 +410,30 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
             ) : null}
             <PremiumButton
               variant="outline"
-              onClick={() => { markPlay("card.share"); setShareOpen(true); }}
+              onClick={async () => {
+                markPlay("card.share");
+                if (handle && user?.id) {
+                  setShareOpen(true);
+                  return;
+                }
+                // Fallback: native share / clipboard so the button never feels dead
+                const url =
+                  typeof window !== "undefined"
+                    ? `${window.location.origin}${handle ? `/u/${handle}` : "/profile"}`
+                    : "";
+                const text = `I just unlocked ILWIR ${preset.cardName}.`;
+                try {
+                  if (typeof navigator !== "undefined" && (navigator as any).share) {
+                    await (navigator as any).share({ title: "ILWIR", text, url });
+                  } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    await navigator.clipboard.writeText(url || text);
+                    toast.success("Link copied — share it anywhere");
+                  }
+                } catch {
+                  /* user dismissed or unsupported — silent */
+                }
+              }}
               className="w-full"
-              disabled={!handle}
             >
               <Share2 className="h-4 w-4" />
               Share my card
