@@ -179,7 +179,6 @@ function PlaybookPage() {
       {showFinale && (
         <CompletionScene
           open
-          onClose={() => setShowFinale(false)}
           tone={TONE[tier]}
           eyebrow={FINALE[tier].eyebrow}
           title={FINALE[tier].title}
