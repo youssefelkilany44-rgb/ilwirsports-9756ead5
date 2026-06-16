@@ -87,7 +87,7 @@ const TIER_PRESENTATION: Record<
     label: "ILWIR+",
     eyebrow: "Alhamdulillah",
     title: "You're ILWIR+.",
-    subtitle: "Your edge starts now. Better deals, smarter play.",
+    subtitle: "Your edge starts now. Member pricing, smarter play.",
     unlocked: [
       "Host as many sessions as you want",
       "Your sessions get the Featured badge",
