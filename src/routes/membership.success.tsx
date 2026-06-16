@@ -389,17 +389,24 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
             ) : null}
             <PremiumButton
               variant="outline"
-              onClick={() => setShareOpen(true)}
+              onClick={() => { markPlay("card.share"); setShareOpen(true); }}
               className="w-full"
               disabled={!handle}
             >
               <Share2 className="h-4 w-4" />
               Share my card
             </PremiumButton>
+            <Link
+              to="/membership/playbook"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/10"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Open your Playbook
+            </Link>
             {hasEarlyAccess ? (
               <button
                 type="button"
-                onClick={() => nav({ to: "/store" })}
+                onClick={goDrops}
                 className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
