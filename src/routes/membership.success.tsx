@@ -447,6 +447,11 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
                   : <> · Active until {renewal} · renew anytime</>
               ) : null}
             </div>
+            {finalizing ? (
+              <p className="text-[10px] uppercase tracking-[0.22em] text-mist/60">
+                Finalizing your receipt…
+              </p>
+            ) : null}
             <Link
               to="/membership/billing"
               className="text-[10px] font-medium uppercase tracking-[0.22em] text-mist/70 hover:text-pearl"
