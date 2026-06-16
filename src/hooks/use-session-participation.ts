@@ -13,8 +13,9 @@
  * - Falls back gracefully to the seed values passed in (joinedSeed,
  *   capacitySeed) so the UI never flickers while the first fetch resolves.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { computeCapacity, type CapacityState } from "@/lib/capacity";
 
