@@ -31,8 +31,8 @@ import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functi
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
-import { type MembershipTier } from "@/lib/membership-perks";
-import { memberDiscountPct } from "@/lib/store-pricing";
+import { type MembershipTier, hasPerk } from "@/lib/membership-perks";
+import { memberDiscountPct, eliteGetsFreeShipping } from "@/lib/store-pricing";
 import {
   CompletionScene,
   PremiumButton,
