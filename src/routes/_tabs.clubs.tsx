@@ -167,7 +167,31 @@ function ClubsPage() {
             className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
+        {(regions.length > 0 || region) && (
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              onClick={() => setRegion(null)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                region === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+              }`}
+            >
+              All
+            </button>
+            {regions.map((r) => (
+              <button
+                key={r}
+                onClick={() => setRegion(r === region ? null : r)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                  region === r ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
+
 
       <section className="mt-6 px-5 pb-[var(--fab-clearance)]">
         <div className="mb-3 flex items-baseline justify-between">
