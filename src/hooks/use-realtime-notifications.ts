@@ -43,7 +43,7 @@ export function useRealtimeNotifications() {
   const reconnectingRef = useRef(false);
 
   useEffect(() => {
-    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cleanupChannel: (() => void) | null = null;
     let cancelled = false;
 
     const clearRetry = () => {
