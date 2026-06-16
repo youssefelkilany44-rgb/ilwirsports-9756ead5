@@ -103,3 +103,10 @@ export function ensureSafeRealtime() {
     patched = true;
   }
 }
+
+// Side-effect: patch on import so any subsequent supabase.channel(...) call
+// — from any hook, anywhere in the app — is bulletproof. Idempotent.
+if (typeof window !== "undefined") {
+  try { ensureSafeRealtime(); } catch { /* never break boot */ }
+}
+
