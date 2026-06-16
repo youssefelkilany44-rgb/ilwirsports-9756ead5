@@ -86,6 +86,15 @@ export function CompletionScene({
     return () => clearTimeout(id);
   }, [open, autoCloseMs, onDone]);
 
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, [open]);
+
   // Sporty success chime + haptic — fire exactly once per open cycle.
   // Suppressed when the user prefers reduced motion or has muted ILWIR.
   useEffect(() => {
@@ -146,9 +155,9 @@ export function CompletionScene({
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+          <motion.div
           key="completion-scene"
-          className="fixed inset-0 z-[120] overflow-hidden"
+            className="fixed inset-0 z-[120] overflow-y-auto overscroll-contain"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -250,7 +259,10 @@ export function CompletionScene({
           </div>
 
           {/* Content */}
-          <div className="relative z-10 flex h-full flex-col items-center justify-center px-8 text-center">
+          <div
+            className="relative z-10 flex min-h-full flex-col items-center justify-start px-8 pb-8 text-center sm:justify-center"
+            style={{ paddingTop: "calc(env(safe-area-inset-top) + 2rem)" }}
+          >
             {/* Icon medallion */}
             <motion.div
               initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
@@ -320,7 +332,7 @@ export function CompletionScene({
                 initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.46, duration: dur.slow, ease: ease.spring }}
-                className="mt-8 w-full max-w-sm"
+                className="mt-6 w-full max-w-sm sm:mt-8"
               >
                 {children}
               </motion.div>
