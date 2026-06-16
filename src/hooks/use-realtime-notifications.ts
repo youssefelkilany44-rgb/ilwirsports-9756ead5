@@ -63,9 +63,9 @@ export function useRealtimeNotifications() {
         if (cancelled) return;
         reconnectingRef.current = false;
         // Tear down any half-open channel before retrying.
-        if (channel) {
-          supabase.removeChannel(channel);
-          channel = null;
+        if (cleanupChannel) {
+          try { cleanupChannel(); } catch {}
+          cleanupChannel = null;
         }
         userIdRef.current = null;
         void subscribeFor(uid);
