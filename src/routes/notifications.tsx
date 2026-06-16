@@ -47,11 +47,22 @@ function NotificationsPage() {
   useEffect(() => {
     let cancel = false;
     (async () => {
+      // Scope to the signed-in user. The notification_history SELECT policy
+      // is `auth.uid()=user_id OR has_role(admin)`, so without this filter
+      // a staff/admin account would load a GLOBAL feed and their own bell
+      // count would never clear (UPDATE policy only allows own rows).
+      const { data: auth } = await supabase.auth.getUser();
+      const meId = auth.user?.id;
+      if (!meId) {
+        setRows([]);
+        return;
+      }
       const { data, error } = await supabase
         .from("notification_history")
         .select(
           "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
         )
+        .eq("user_id", meId)
         .order("delivered_at", { ascending: false })
         .limit(100);
       if (cancel) return;
@@ -60,16 +71,13 @@ function NotificationsPage() {
         return;
       }
       setRows((data ?? []) as Row[]);
-      // Mark unread as opened (best-effort, no await blocking UI)
-      const unread = (data ?? [])
-        .filter((r: { opened_at: string | null }) => !r.opened_at)
-        .map((r: { id: string }) => r.id);
-      if (unread.length > 0) {
-        void supabase
-          .from("notification_history")
-          .update({ opened_at: new Date().toISOString() } as never)
-          .in("id", unread);
-      }
+      // Mark ALL of this user's unopened rows opened in one scoped update
+      // (not just the first 100 we rendered) so the bell drops to 0.
+      void supabase
+        .from("notification_history")
+        .update({ opened_at: new Date().toISOString() } as never)
+        .eq("user_id", meId)
+        .is("opened_at", null);
     })();
     return () => {
       cancel = true;

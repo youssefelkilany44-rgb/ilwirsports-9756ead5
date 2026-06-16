@@ -176,9 +176,11 @@ export async function sendMembershipRenewalReminder(opts: {
       .maybeSingle();
     const amountFormatted = money(intent?.amount_cents ?? null, intent?.currency ?? "MYR");
 
+    // tierLabel already includes the "ILWIR" prefix (e.g. "ILWIR Pro") —
+    // do NOT prepend it again or the title reads "ILWIR ILWIR Pro …".
     const title = opts.cancelAtPeriodEnd
-      ? `Your ILWIR ${tierLabel} ends in 3 days`
-      : `Your ILWIR ${tierLabel} renews in 3 days`;
+      ? `Your ${tierLabel} ends in 3 days`
+      : `Your ${tierLabel} renews in 3 days`;
     const body = opts.cancelAtPeriodEnd
       ? `Ends ${dateStr} — resubscribe anytime to keep your features.`
       : `Renews ${dateStr} — ${amountFormatted}.`;
