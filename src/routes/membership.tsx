@@ -45,7 +45,7 @@ export const Route = createFileRoute("/membership")({
       { property: "og:title", content: "Choose your level — ILWIR" },
       {
         property: "og:description",
-        content: "Belong, compete, lead & give. Cancel anytime — no lock-in.",
+        content: "Belong, compete, lead & give. Stop anytime — no lock-in.",
       },
     ],
   }),

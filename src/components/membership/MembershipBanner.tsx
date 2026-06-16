@@ -60,7 +60,7 @@ export function MembershipBanner() {
       toast.success(`Welcome to ${TIER_LABEL[data.tier as MembershipTier]} 🎉`, {
         description: reduced
           ? "Your membership is active."
-          : "Your perks are unlocked across the app.",
+          : "Your features are unlocked across the app.",
         duration: 5000,
       });
     } catch {
@@ -77,7 +77,7 @@ export function MembershipBanner() {
     if (data.status === "past_due") {
       return {
         kind: "past_due" as const,
-        text: `${label} renewal failed — update payment to keep perks.`,
+        text: `${label} renewal failed — update payment to keep your features.`,
         cta: "Update payment",
       };
     }
