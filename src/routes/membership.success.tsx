@@ -138,7 +138,7 @@ const TIER_PRESENTATION: Record<
       "10% off the Locker + free shipping, auto-applied",
       "First in line for every drop — 72h early",
       "25% off platform fees + priority match slot",
-      "One free 7-day session boost every month",
+      "One free 7-day XP Boost every month — double XP",
       "You contribute to the Barakah Fund · concierge VIP support",
     ],
     shareCaption:
