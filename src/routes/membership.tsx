@@ -1,24 +1,28 @@
 /**
- * MEM-3 — /membership: premium 3D upgrade page.
+ * MEM-3 — /membership: premium upgrade page (conversion-optimized).
  *
- * Reuses MEM-2 (`startMembershipCheckout`, `submitMembershipDuitnowReceipt`).
- * Behind the `memberships` feature flag: when off, renders a tasteful
- * coming-soon panel. Mobile-first, GPU-friendly transforms only, motion
- * preference respected via <TiltCard/>.
+ * Tier-page psychology: value stacking, "everything in X, plus" inheritance,
+ * anchoring (Free row), risk reversal, identity CTAs. All features data-driven
+ * from PERK_MATRIX (membership-perks.ts) — same source as /membership/overview.
  */
 import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Sparkles, Crown, Zap, Award, Check, ChevronRight, Banknote } from "lucide-react";
+import { Sparkles, Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import {
   startMembershipCheckout,
   submitMembershipDuitnowReceipt,
 } from "@/lib/membership-billing.functions";
-import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import {
+  TIER_LABEL,
+  hasPerk,
+  type MembershipTier,
+  type PerkKey,
+} from "@/lib/membership-perks";
 import { TiltCard } from "@/components/membership/TiltCard";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,12 +40,12 @@ export const Route = createFileRoute("/membership")({
       {
         name: "description",
         content:
-          "ILWIR Plus, Pro and Elite. No ego. Just ILWIR. Worship features always free.",
+          "ILWIR+, Pro and Elite. Identity, hosting power and giving. Worship features always free.",
       },
       { property: "og:title", content: "Choose your level — ILWIR" },
       {
         property: "og:description",
-        content: "Unlock host tools, store perks, and the Elite circle.",
+        content: "Belong, compete, lead & give. Cancel anytime — no lock-in.",
       },
     ],
   }),
@@ -50,6 +54,55 @@ export const Route = createFileRoute("/membership")({
 
 type PaidTier = "plus" | "pro" | "elite";
 type Cycle = "monthly" | "yearly";
+
+// ============================================================================
+// PERK CATALOG — drives BOTH the per-card "plus:" lists AND the compare table.
+// Labels mirror /membership/overview GUIDE so every line is verifiable.
+// ============================================================================
+type PerkRow = { key: PerkKey; label: string };
+
+const PERK_CATALOG: PerkRow[] = [
+  { key: "host.unlimited",       label: "Unlimited hosting" },
+  { key: "host.featured",        label: "Featured session badge" },
+  { key: "host.proTools",        label: "Pro host tools (roster, attendance, templates)" },
+  { key: "host.spotlight7d",     label: "7-day Discover spotlight on new sessions" },
+  { key: "history.full",         label: "Full session history (no 30-day cutoff)" },
+  { key: "weather.advanced",     label: "Advanced weather & travel ETA" },
+  { key: "missions.membersOnly", label: "Members-only missions" },
+  { key: "streak.freezes2",      label: "Streak freezes ×2 per cycle" },
+  { key: "voices.all",           label: "All coach voices" },
+  { key: "badge.gold",           label: "Gold Player Card" },
+  { key: "store.earlyAccess48h", label: "Locker drops 48h early" },
+  { key: "host.topOfSessions",   label: "Top of Sessions placement" },
+  { key: "clubs.three",          label: "Run up to 3 communities" },
+  { key: "clubs.featured",       label: "Featured communities in Discover" },
+  { key: "ai.advancedInsights",  label: "Advanced AI insights" },
+  { key: "store.discount5",      label: "5% off the Locker" },
+  { key: "fees.discount10",      label: "10% off platform fees" },
+  { key: "support.priority",     label: "Priority support" },
+  { key: "themes.custom",        label: "Custom themes" },
+  { key: "boost.24hMonthly",     label: "Free 24h XP Boost monthly (2× XP for 24h)" },
+  { key: "host.topOfHome",       label: "Top of Home placement" },
+  { key: "clubs.unlimited",      label: "Unlimited communities" },
+  { key: "badge.eliteRing",      label: "Animated Elite ring" },
+  { key: "store.earlyAccess72h", label: "Locker drops 72h early" },
+  { key: "store.discount10",     label: "10% off the Locker" },
+  { key: "store.freeShipping",   label: "Free shipping on every order" },
+  { key: "fees.discount25",      label: "25% off platform fees" },
+  { key: "fees.prioritySlot",    label: "Priority match slot" },
+  { key: "boost.7dMonthly",      label: "Free 7-day XP Boost monthly (2× XP for a week)" },
+  { key: "barakahFund",          label: "Barakah Fund — 10% of fees fund free sessions for others" },
+  { key: "vip",                  label: "Concierge VIP support" },
+];
+
+/** Perks unlocked AT this tier but not the one below — the "plus:" deltas. */
+function deltaPerksFor(tier: MembershipTier): PerkRow[] {
+  const lower: Record<MembershipTier, MembershipTier> = {
+    free: "free", plus: "free", pro: "plus", elite: "pro",
+  };
+  const below = lower[tier];
+  return PERK_CATALOG.filter((p) => hasPerk(tier, p.key) && !hasPerk(below, p.key));
+}
 
 const TIER_DETAILS: Record<
   PaidTier,
@@ -62,7 +115,10 @@ const TIER_DETAILS: Record<
     glow: string;
     border: string;
     accent: string;
-    perks: string[];
+    identity: string;
+    cta: string;
+    inheritFrom: string;
+    reframe: (monthly: number) => string;
     popular?: boolean;
   }
 > = {
@@ -75,13 +131,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_60px_-15px_oklch(0.78_0.17_156/0.35)]",
     border: "from-emerald-400/60 via-emerald-500/20 to-emerald-400/60",
     accent: "text-emerald-300",
-    perks: [
-      "Unlimited hosting",
-      "Featured session badge",
-      "Full session history",
-      "Advanced weather & ETA",
-      "ILWIR+ gold profile badge",
-    ],
+    identity: "I belong",
+    cta: "Become ILWIR+",
+    inheritFrom: "Free",
+    reframe: () => "Under RM3 a week",
   },
   pro: {
     label: "Pro",
@@ -92,13 +145,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_80px_-12px_oklch(0.78_0.17_156/0.55)]",
     border: "from-amber-300/70 via-emerald-400/30 to-amber-300/70",
     accent: "text-amber-200",
-    perks: [
-      "Top of Sessions placement",
-      "3 clubs + featured listings",
-      "AI advanced insights",
-      "Store -5% & priority support",
-      "Monthly 24h session boost",
-    ],
+    identity: "I compete",
+    cta: "Go Pro",
+    inheritFrom: "ILWIR+",
+    reframe: () => "About RM1 a day",
     popular: true,
   },
   elite: {
@@ -110,13 +160,10 @@ const TIER_DETAILS: Record<
     glow: "shadow-[0_0_100px_-10px_oklch(0.92_0.16_84/0.6)]",
     border: "from-amber-200 via-amber-400 to-amber-200",
     accent: "text-amber-100",
-    perks: [
-      "Top of Home placement",
-      "Unlimited clubs + Elite ring",
-      "Store -10% + free shipping",
-      "Barakah Fund contributor",
-      "Concierge VIP support",
-    ],
+    identity: "I lead & give",
+    cta: "Step up to Elite",
+    inheritFrom: "Pro",
+    reframe: () => "Under RM2 a day · for everything",
   },
 };
 
@@ -150,19 +197,22 @@ function MembershipLanding() {
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
 
-  // Allow #plus / #pro / #elite deep links to scroll
   useEffect(() => {
     if (typeof window === "undefined") return;
     const h = window.location.hash.replace("#", "");
     if (h) document.getElementById(`tier-${h}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
 
-  const TIER_RANK: Record<MembershipTier, number> = {
-    free: 0,
-    plus: 1,
-    pro: 2,
-    elite: 3,
-  };
+  const TIER_RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
+
+  const deltas = useMemo(
+    () => ({
+      plus: deltaPerksFor("plus").slice(0, 5),
+      pro: deltaPerksFor("pro").slice(0, 5),
+      elite: deltaPerksFor("elite").slice(0, 5),
+    }),
+    [],
+  );
 
   async function subscribe(tier: PaidTier) {
     setBusy(`${tier}-${cycle}`);
@@ -194,16 +244,11 @@ function MembershipLanding() {
       <div className="min-h-[80vh] flex items-center justify-center px-6 bg-background text-foreground">
         <div className="max-w-md text-center space-y-4">
           <div className="text-5xl">👑</div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Membership · Coming soon
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Membership · Coming soon</h1>
           <p className="text-muted-foreground">
             {flag.message ?? "We're polishing the ILWIR membership experience."}
           </p>
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 text-primary hover:underline"
-          >
+          <Link to="/" className="inline-flex items-center gap-1 text-primary hover:underline">
             Back to home <ChevronRight className="h-4 w-4" />
           </Link>
         </div>
@@ -212,10 +257,13 @@ function MembershipLanding() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground">
+    <div
+      className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
+      style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
+    >
       {/* Hero */}
-      <section className="px-6 pt-16 pb-10 text-center max-w-3xl mx-auto">
-        <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
+      <section className="px-6 pt-20 md:pt-24 pb-10 text-center max-w-3xl mx-auto">
+        <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1]">
           CHOOSE YOUR LEVEL.
         </h1>
         <p className="mt-3 text-lg md:text-xl text-muted-foreground italic">
@@ -244,10 +292,10 @@ function MembershipLanding() {
           ))}
         </div>
 
-        {/* Free reference bar */}
+        {/* Free anchor */}
         <div className="mt-6 mx-auto max-w-md flex items-center justify-between rounded-lg border border-border/60 bg-card/60 px-4 py-2 text-sm text-muted-foreground">
           <span className="flex items-center gap-2">
-            <Award className="h-4 w-4" /> Free
+            <Award className="h-4 w-4" /> Free · I'm here
           </span>
           <span>
             {currentTier === "free" ? "Your current plan" : "Always available"}
@@ -256,20 +304,21 @@ function MembershipLanding() {
       </section>
 
       {/* Tier cards */}
-      <section className="px-4 md:px-6 pb-12">
+      <section className="px-4 md:px-6 pb-6">
         <div className="grid gap-6 md:grid-cols-3 max-w-6xl mx-auto items-stretch">
           {(["plus", "pro", "elite"] as PaidTier[]).map((tier) => {
             const d = TIER_DETAILS[tier];
             const price = cycle === "yearly" ? d.yearly : d.monthly;
+            const perMo = cycle === "yearly" ? Math.round((d.yearly / 12) * 10) / 10 : d.monthly;
+            const yearlySave = d.monthly * 12 - d.yearly;
             const isCurrent = currentTier === tier;
             const isLower = TIER_RANK[currentTier] > TIER_RANK[tier];
             const ctaLabel = isCurrent
               ? "Current plan"
               : isLower
                 ? "Manage"
-                : currentTier === "free"
-                  ? "Subscribe"
-                  : "Upgrade";
+                : d.cta;
+            const myDeltas = deltas[tier];
 
             return (
               <div
@@ -314,7 +363,12 @@ function MembershipLanding() {
                       <span className="text-2xl">{d.crest}</span>
                     </div>
 
-                    <div className="mt-6 flex items-baseline gap-1">
+                    {/* Identity tagline */}
+                    <p className={cn("mt-1 text-[11px] font-bold uppercase tracking-[0.22em]", d.accent)}>
+                      {d.identity}
+                    </p>
+
+                    <div className="mt-5 flex items-baseline gap-1">
                       <span className="text-sm text-muted-foreground">RM</span>
                       <span className="text-5xl font-bold tracking-tight">
                         <CountUp value={price} />
@@ -324,13 +378,45 @@ function MembershipLanding() {
                       </span>
                     </div>
 
-                    <ul className="mt-6 space-y-2.5 text-sm flex-1">
-                      {d.perks.map((p) => (
-                        <li key={p} className="flex items-start gap-2">
-                          <Check className={cn("h-4 w-4 mt-0.5 shrink-0", d.accent)} />
-                          <span>{p}</span>
-                        </li>
-                      ))}
+                    {/* Price reframe */}
+                    <p className="mt-1 text-[12px] text-muted-foreground">
+                      {cycle === "yearly"
+                        ? `~RM${perMo}/mo · Save RM${yearlySave}/year`
+                        : d.reframe(d.monthly)}
+                    </p>
+
+                    {/* Inheritance line */}
+                    <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] text-foreground/80">
+                      Everything in {d.inheritFrom}, plus:
+                    </p>
+
+                    {/* Elite Barakah hero */}
+                    {tier === "elite" && (
+                      <div className="mt-3 rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-300/15 via-amber-200/5 to-emerald-400/10 p-3">
+                        <div className="flex items-center gap-2">
+                          <Heart className="h-4 w-4 text-amber-200" />
+                          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-200">
+                            Barakah Fund
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] font-semibold text-foreground leading-snug">
+                          10% of your fees fund free sessions for others.
+                        </p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          Watch the live giving counter grow.
+                        </p>
+                      </div>
+                    )}
+
+                    <ul className="mt-3 space-y-2.5 text-sm flex-1">
+                      {myDeltas
+                        .filter((p) => !(tier === "elite" && p.key === "barakahFund"))
+                        .map((p) => (
+                          <li key={p.key} className="flex items-start gap-2">
+                            <Check className={cn("h-4 w-4 mt-0.5 shrink-0", d.accent)} />
+                            <span>{p.label}</span>
+                          </li>
+                        ))}
                     </ul>
 
                     <Button
@@ -341,7 +427,6 @@ function MembershipLanding() {
                         tier === "elite" &&
                           "bg-gradient-to-r from-amber-300 to-amber-500 text-black hover:opacity-90",
                       )}
-                      variant={tier === "elite" ? "default" : "default"}
                     >
                       {busy === `${tier}-${cycle}` ? "Redirecting…" : ctaLabel}
                     </Button>
@@ -364,6 +449,12 @@ function MembershipLanding() {
             );
           })}
         </div>
+
+        {/* Risk reversal */}
+        <div className="mx-auto mt-6 max-w-6xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <span>Stop anytime · no lock-in. Your history, sessions and communities stay yours.</span>
+        </div>
       </section>
 
       {/* Deen forever band */}
@@ -379,34 +470,51 @@ function MembershipLanding() {
             Every Deen feature — prayer times, Qibla, mosques, morning &amp;
             evening azkar, duas, premium dua audio, prayer-streak insights,
             prayer-aware scheduling — is free for every tier, on every plan,
-            always. Membership unlocks sport perks. Worship is never gated.
-          </p>
-          <p className="mt-3 text-[11px] uppercase tracking-[0.28em] text-amber-300/70">
-            Because ILWIR honors its pillars before its product.
+            always. Membership unlocks sport features. Worship is never gated.
           </p>
         </div>
       </section>
 
-
-      {/* Perk comparison */}
-      <section className="px-6 py-12 max-w-3xl mx-auto">
+      {/* Compare all features — full PERK_MATRIX */}
+      <section className="px-4 md:px-6 py-12 max-w-5xl mx-auto">
         <Accordion type="single" collapsible>
           <AccordionItem value="perks" className="border-border">
             <AccordionTrigger className="text-base">
-              Full perk comparison
+              Compare all features
             </AccordionTrigger>
             <AccordionContent>
-              <div className="grid grid-cols-4 gap-2 text-xs md:text-sm">
-                <div className="font-semibold py-2">Perk</div>
-                {(["plus", "pro", "elite"] as PaidTier[]).map((t) => (
-                  <div key={t} className="font-semibold py-2 text-center">
-                    {TIER_LABEL[t]}
-                  </div>
-                ))}
-                {COMPARISON_ROWS.map((row) => (
-                  <PerkRow key={row.label} {...row} />
-                ))}
+              <div className="-mx-2 overflow-x-auto">
+                <table className="w-full min-w-[640px] text-xs md:text-sm">
+                  <thead>
+                    <tr className="text-left">
+                      <th className="py-2 px-2 font-semibold">Feature</th>
+                      <th className="py-2 px-2 font-semibold text-center">Free</th>
+                      <th className="py-2 px-2 font-semibold text-center">ILWIR+</th>
+                      <th className="py-2 px-2 font-semibold text-center">Pro</th>
+                      <th className="py-2 px-2 font-semibold text-center">Elite</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {PERK_CATALOG.map((row) => (
+                      <tr key={row.key} className="border-t border-border/40">
+                        <td className="py-2 px-2">{row.label}</td>
+                        {(["free", "plus", "pro", "elite"] as MembershipTier[]).map((t) => (
+                          <td key={t} className="py-2 px-2 text-center">
+                            {hasPerk(t, row.key) ? (
+                              <Check className="h-4 w-4 mx-auto text-emerald-400" />
+                            ) : (
+                              <span className="text-muted-foreground/40">—</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
+              <p className="mt-3 text-[11px] text-muted-foreground">
+                Worship features (prayer, Qibla, azkar, duas) are free for every tier.
+              </p>
             </AccordionContent>
           </AccordionItem>
 
@@ -414,8 +522,8 @@ function MembershipLanding() {
             <AccordionTrigger className="text-base">FAQ</AccordionTrigger>
             <AccordionContent className="space-y-3 text-sm text-muted-foreground">
               <div>
-                <strong className="text-foreground">Can I cancel anytime?</strong>{" "}
-                Yes — perks remain until the end of your current period.
+                <strong className="text-foreground">Stop anytime?</strong>{" "}
+                Yes — no lock-in. Features remain until the end of your current period.
               </div>
               <div>
                 <strong className="text-foreground">DuitNow yearly?</strong> Upload
@@ -423,57 +531,21 @@ function MembershipLanding() {
               </div>
               <div>
                 <strong className="text-foreground">
-                  What happens when I downgrade?
+                  What happens when I move down a tier?
                 </strong>{" "}
-                Perks hide. Your history, sessions, clubs and achievements are
-                always kept.
+                Higher-tier features hide. Your history, sessions, communities
+                and achievements are always kept.
               </div>
             </AccordionContent>
           </AccordionItem>
         </Accordion>
+
+        {/* Footer risk reversal */}
+        <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="h-4 w-4 text-emerald-400" />
+          <span>Stop anytime · no lock-in.</span>
+        </div>
       </section>
     </div>
-  );
-}
-
-const COMPARISON_ROWS = [
-  { label: "Unlimited hosting", plus: true, pro: true, elite: true },
-  { label: "Featured session", plus: true, pro: true, elite: true },
-  { label: "Top of Sessions", plus: false, pro: true, elite: true },
-  { label: "Top of Home", plus: false, pro: false, elite: true },
-  { label: "Clubs", plus: "—", pro: "3", elite: "∞" },
-  { label: "Store discount", plus: "—", pro: "5%", elite: "10%" },
-  { label: "Free shipping", plus: false, pro: false, elite: true },
-  { label: "AI insights", plus: false, pro: true, elite: true },
-  { label: "Concierge support", plus: false, pro: true, elite: true },
-  { label: "Barakah Fund", plus: false, pro: false, elite: true },
-] as const;
-
-function PerkRow({
-  label,
-  plus,
-  pro,
-  elite,
-}: {
-  label: string;
-  plus: boolean | string;
-  pro: boolean | string;
-  elite: boolean | string;
-}) {
-  const cell = (v: boolean | string) =>
-    v === true ? (
-      <Check className="h-4 w-4 mx-auto text-emerald-400" />
-    ) : v === false ? (
-      <span className="text-muted-foreground/40">—</span>
-    ) : (
-      <span>{v}</span>
-    );
-  return (
-    <>
-      <div className="py-2 border-t border-border/40">{label}</div>
-      <div className="py-2 border-t border-border/40 text-center">{cell(plus)}</div>
-      <div className="py-2 border-t border-border/40 text-center">{cell(pro)}</div>
-      <div className="py-2 border-t border-border/40 text-center">{cell(elite)}</div>
-    </>
   );
 }
