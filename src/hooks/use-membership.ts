@@ -9,11 +9,11 @@
  *
  * Fail-OPEN: any error returns tier="free" so callers can degrade gracefully.
  */
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuthReady } from "@/hooks/use-user-id";
-import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { _setCachedTier, hasPerk, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
 import { getMyMembership } from "@/lib/membership.functions";
 
