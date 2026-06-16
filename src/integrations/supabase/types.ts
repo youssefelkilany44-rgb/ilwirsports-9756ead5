@@ -1818,6 +1818,7 @@ export type Database = {
           processed_at: string
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_ref: string | null
+          receipt_sent_at: string | null
           user_id: string | null
         }
         Insert: {
@@ -1828,6 +1829,7 @@ export type Database = {
           processed_at?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          receipt_sent_at?: string | null
           user_id?: string | null
         }
         Update: {
@@ -1838,6 +1840,7 @@ export type Database = {
           processed_at?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          receipt_sent_at?: string | null
           user_id?: string | null
         }
         Relationships: []
@@ -1936,12 +1939,14 @@ export type Database = {
         Row: {
           cancel_at_period_end: boolean
           created_at: string
+          ended_notified_period_end: string | null
           id: string
           period_end: string | null
           period_start: string
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_ref: string | null
           recurring_billing_id: string | null
+          renewal_reminder_period_end: string | null
           status: Database["public"]["Enums"]["membership_status"]
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at: string
@@ -1950,12 +1955,14 @@ export type Database = {
         Insert: {
           cancel_at_period_end?: boolean
           created_at?: string
+          ended_notified_period_end?: string | null
           id?: string
           period_end?: string | null
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
           recurring_billing_id?: string | null
+          renewal_reminder_period_end?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
           tier: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string
@@ -1964,12 +1971,14 @@ export type Database = {
         Update: {
           cancel_at_period_end?: boolean
           created_at?: string
+          ended_notified_period_end?: string | null
           id?: string
           period_end?: string | null
           period_start?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
           recurring_billing_id?: string | null
+          renewal_reminder_period_end?: string | null
           status?: Database["public"]["Enums"]["membership_status"]
           tier?: Database["public"]["Enums"]["membership_tier"]
           updated_at?: string

@@ -9,10 +9,13 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getMyEndedMembership } from "@/lib/membership-lifecycle.functions";
 import { toast } from "sonner";
 import { Sparkles, Crown, Zap, Award, Check, ChevronRight, Banknote, ShieldCheck, Heart } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
+import { useAuthReady } from "@/hooks/use-user-id";
 import {
   startMembershipCheckout,
   submitMembershipDuitnowReceipt,
@@ -196,6 +199,15 @@ function MembershipLanding() {
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
+  const { user } = useAuthReady();
+  const endedFn = useServerFn(getMyEndedMembership);
+  const endedQ = useQuery({
+    queryKey: ["my-ended-membership", user?.id ?? null],
+    queryFn: () => endedFn(),
+    enabled: !!user?.id,
+    staleTime: 60_000,
+  });
+  const ended = endedQ.data ?? null;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -261,6 +273,28 @@ function MembershipLanding() {
       className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
+      {/* Ended-state banner — graceful state when last paid tier lapsed to free. */}
+      {ended ? (
+        <section className="mx-auto mt-6 max-w-3xl px-6">
+          <div className="rounded-2xl border border-amber-400/30 bg-amber-400/5 px-5 py-4 text-sm text-amber-100">
+            <p className="font-semibold">
+              Your ILWIR {ended.tier.toUpperCase()} has ended — your data's safe.
+            </p>
+            <p className="mt-1 text-amber-100/80">
+              Reactivate anytime to bring back your features.
+            </p>
+            <button
+              type="button"
+              onClick={() => subscribe(ended.tier === "free" ? "pro" : (ended.tier as PaidTier))}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-amber-200"
+            >
+              Reactivate {ended.tier.toUpperCase()}
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       {/* Hero */}
       <section className="px-6 pt-20 md:pt-24 pb-10 text-center max-w-3xl mx-auto">
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.1]">
