@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Trophy, Users, Play, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
   registerTeam,
   withdrawTeam,
@@ -100,10 +101,10 @@ function TournamentDetail() {
           qc.invalidateQueries({ queryKey: ["t-leaderboard", tournamentId] });
           qc.invalidateQueries({ queryKey: ["t", tournamentId] });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [tournamentId, qc]);
 

@@ -24,6 +24,7 @@ import { listMySessionsGrouped } from "@/lib/sessions-mine.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useDistanceStore } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
 import { useUserId } from "@/hooks/use-user-id";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
@@ -418,12 +419,12 @@ function SessionsPage() {
           () => {
             qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] });
           },
-        )
-        .subscribe();
+        );
+      safeSubscribe(channel);
     })();
     return () => {
       cancelled = true;
-      if (channel) supabase.removeChannel(channel);
+      if (channel) safeRemoveChannel(channel);
     };
   }, [isMineTab, qc]);
   useVenueBadgeFallbackHint((data?.pages ?? []).flatMap((p: any) => p?.items ?? []));
@@ -560,10 +561,10 @@ function SessionsPage() {
             };
           });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.length]);

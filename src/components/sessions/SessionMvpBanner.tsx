@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { Crown, Shield, Flame, HandHeart, TrendingUp, Users, Sparkles, ArrowRight } from "lucide-react";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 const META: Record<MvpCategory, { label: string; icon: any; tone: string }> = {
@@ -48,10 +49,10 @@ export function SessionMvpBanner({
           qc.invalidateQueries({ queryKey: ["xp-feed"] });
           qc.invalidateQueries({ queryKey: ["identity"] });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      void supabase.removeChannel(ch);
+      void safeRemoveChannel(ch);
     };
   }, [sessionId, qc]);
 

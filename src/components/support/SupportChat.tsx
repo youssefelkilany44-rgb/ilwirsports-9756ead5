@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Send, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 
 type Msg = {
@@ -138,10 +139,10 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "support_threads", filter: `id=eq.${thread.id}` },
         (payload) => setThread(payload.new as Thread),
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [thread, asRole]);
 

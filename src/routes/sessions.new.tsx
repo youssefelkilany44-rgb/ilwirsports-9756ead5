@@ -45,6 +45,7 @@ import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession } from "@/lib/sessions.functions";
@@ -1563,11 +1564,11 @@ function ReviewStep({
         () => {
           refresh();
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [liveSessionId]);
 

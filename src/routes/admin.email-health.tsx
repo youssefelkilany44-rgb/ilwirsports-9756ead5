@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentSession } from "@/lib/current-user";
 import { toast } from "sonner";
 import { listEmailDispatches } from "@/lib/admin/email-failures.functions";
@@ -149,8 +150,8 @@ function EmailHealthPage() {
           });
           loadFailures();
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
 
     // Polling fallback (~20s, paused when tab hidden) — covers cases where the
     // realtime broadcast is dropped (e.g. admin_email_alerts no longer in the
@@ -170,7 +171,7 @@ function EmailHealthPage() {
     document.addEventListener("visibilitychange", onVis);
 
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
       clearInterval(poll);
       document.removeEventListener("visibilitychange", onVis);
     };

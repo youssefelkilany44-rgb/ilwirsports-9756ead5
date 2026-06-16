@@ -30,6 +30,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   closePoll,
@@ -155,10 +156,10 @@ function HostDashboard() {
           filter: `session_id=eq.${sessionId}`,
         },
         invalidate,
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
     return () => {
-      supabase.removeChannel(channel);
+      safeRemoveChannel(channel);
     };
   }, [sessionId, hostAccessError, queryClient]);
 
@@ -680,10 +681,10 @@ function AuditLogDrawer({
           refetch();
           window.setTimeout(() => setPulseId(null), 1800);
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
     return () => {
-      supabase.removeChannel(channel);
+      safeRemoveChannel(channel);
     };
   }, [open, sessionId, refetch]);
 

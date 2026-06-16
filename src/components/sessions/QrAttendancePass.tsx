@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyAttendancePass } from "@/lib/attendance.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
@@ -109,10 +110,10 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
             qc.invalidateQueries({ queryKey: ["session", sessionId] });
           }
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [me, sessionId, refetch, qc]);
 

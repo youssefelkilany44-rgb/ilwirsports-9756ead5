@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
   getStagingState,
   deployStoreLive,
@@ -150,10 +151,10 @@ function StagingBar() {
         "postgres_changes",
         { event: "*", schema: "public", table: "store_versions" },
         () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
     return () => {
-      supabase.removeChannel(channel);
+      safeRemoveChannel(channel);
     };
   }, [qc]);
 

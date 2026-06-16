@@ -84,3 +84,33 @@ export function createSafeChannel(
     }
   };
 }
+
+/**
+ * safeSubscribe — minimal escape hatch for legacy call sites that build the
+ * channel chain themselves (and need the channel reference for presence /
+ * broadcast / .track()). Wraps `.subscribe(cb?)` so a sync setup throw
+ * (e.g. WebSocket constructor failure) cannot reach React.
+ *
+ * Also returns a guarded teardown helper to mirror createSafeChannel's
+ * cleanup safety.
+ */
+export function safeSubscribe(
+  channel: RealtimeChannel | null | undefined,
+  callback?: (status: string, err?: Error) => void,
+): void {
+  if (!channel) return;
+  try {
+    channel.subscribe((status, err) => {
+      try { callback?.(status, err); } catch { /* swallow */ }
+    });
+  } catch {
+    try { void Promise.resolve(supabase.removeChannel(channel)).catch(() => {}); } catch { /* ignore */ }
+  }
+}
+
+export function safeRemoveChannel(channel: RealtimeChannel | null | undefined): void {
+  if (!channel) return;
+  try {
+    void Promise.resolve(supabase.removeChannel(channel)).catch(() => {});
+  } catch { /* ignore */ }
+}

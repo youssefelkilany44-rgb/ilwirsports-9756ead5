@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { transitions, tapStrong } from "@/lib/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -188,10 +189,10 @@ function SessionInfoPage() {
         (payload) => {
           setSession((prev) => (prev ? { ...prev, ...(payload.new as any) } : prev));
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
     return () => {
-      supabase.removeChannel(channel);
+      safeRemoveChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, session?.host_id]);
