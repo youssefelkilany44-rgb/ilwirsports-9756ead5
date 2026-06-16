@@ -56,29 +56,29 @@ async function computeTotal(uid: string): Promise<number> {
   // Must mirror the per-row logic in _tabs.chats.tsx: exclude ended/cancelled/
   // locked/blocked sessions, otherwise old sessions with no read marker count
   // every message since EPOCH and inflate the tab badge.
-  const INACTIVE = ["ended", "cancelled", "locked", "blocked"];
+  const INACTIVE = ["cancelled", "completed"];
   const [hosted, joined] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, lifecycle")
+      .select("id, status")
       .eq("host_id", uid)
       .limit(100),
     supabase
       .from("session_participants")
-      .select("session_id, sessions!inner(id, lifecycle)")
+      .select("session_id, sessions!inner(id, status)")
       .eq("user_id", uid)
       .eq("status", "joined")
       .limit(200),
   ]);
   const isActive = (lc: string | null | undefined) =>
-    !INACTIVE.includes((lc ?? "active") as string);
+    !INACTIVE.includes((lc ?? "scheduled") as string);
   const sessionIds = Array.from(
     new Set<string>([
       ...((hosted.data ?? [])
-        .filter((r: any) => isActive(r.lifecycle))
+        .filter((r: any) => isActive(r.status))
         .map((r: any) => r.id) as string[]),
       ...((joined.data ?? [])
-        .filter((r: any) => isActive(r.sessions?.lifecycle))
+        .filter((r: any) => isActive(r.sessions?.status))
         .map((r: any) => r.session_id) as string[]),
     ]),
   );
