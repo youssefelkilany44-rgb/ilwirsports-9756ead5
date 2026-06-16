@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/ilwir";
 import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import { usePlaybookStore } from "@/lib/playbook-store";
+import { ActivationProgress } from "@/components/membership/ActivationProgress";
 
 type SuccessSearch = {
   intent?: string;
