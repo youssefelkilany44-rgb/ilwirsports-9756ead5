@@ -85,6 +85,28 @@ export function useMembership() {
     };
   }, [user?.id, qc]);
 
+  // Focus / visibility fallback — when the tab regains focus, refetch
+  // membership. Covers the case where realtime is unavailable or dropped.
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    const refetch = () => {
+      try {
+        qc.invalidateQueries({ queryKey: ["membership", user.id] });
+      } catch {
+        /* ignore */
+      }
+    };
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") refetch();
+    };
+    window.addEventListener("focus", refetch);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", refetch);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [user?.id, qc]);
+
   const tier: MembershipTier = q.data?.tier ?? "free";
   return {
     tier,
