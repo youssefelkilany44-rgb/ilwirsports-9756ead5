@@ -51,19 +51,36 @@ import { navLog } from "@/lib/nav-log";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 
 export const Route = createFileRoute("/_tabs/sessions")({
-  validateSearch: (s: Record<string, unknown>) => ({
-    highlight: typeof s.highlight === "string" ? s.highlight : undefined,
-    tab: typeof s.tab === "string" ? s.tab : undefined,
-    filter: typeof s.filter === "string" ? s.filter : undefined,
-    sport: typeof s.sport === "string" ? s.sport : undefined,
-    skill: typeof s.skill === "string" ? s.skill : undefined,
-    gender: typeof s.gender === "string" ? s.gender : undefined,
-    tag: typeof s.tag === "string" ? s.tag : undefined,
-    fee: typeof s.fee === "string" ? s.fee : undefined,
-    when: typeof s.when === "string" ? s.when : undefined,
-    q: typeof s.q === "string" ? s.q : undefined,
-    visibility: typeof s.visibility === "string" ? s.visibility : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>): {
+    highlight?: string;
+    tab?: string;
+    sub?: string;
+    filter?: string;
+    sport?: string;
+    skill?: string;
+    gender?: string;
+    tag?: string;
+    fee?: string;
+    when?: string;
+    q?: string;
+    visibility?: string;
+  } => {
+    const pick = (k: string) => (typeof s[k] === "string" ? (s[k] as string) : undefined);
+    return {
+      highlight: pick("highlight"),
+      tab: pick("tab"),
+      sub: pick("sub"),
+      filter: pick("filter"),
+      sport: pick("sport"),
+      skill: pick("skill"),
+      gender: pick("gender"),
+      tag: pick("tag"),
+      fee: pick("fee"),
+      when: pick("when"),
+      q: pick("q"),
+      visibility: pick("visibility"),
+    };
+  },
   head: () => ({
     meta: [
       { title: "Sessions — ILWIR" },
