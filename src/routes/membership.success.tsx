@@ -31,8 +31,8 @@ import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functi
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
-import { type MembershipTier } from "@/lib/membership-perks";
-import { memberDiscountPct } from "@/lib/store-pricing";
+import { type MembershipTier, hasPerk } from "@/lib/membership-perks";
+import { memberDiscountPct, eliteGetsFreeShipping } from "@/lib/store-pricing";
 import {
   CompletionScene,
   PremiumButton,
@@ -85,25 +85,27 @@ const TIER_PRESENTATION: Record<
     Icon: Sparkles,
     cardName: "Gold",
     label: "ILWIR+",
-    eyebrow: "Alhamdulillah",
+    eyebrow: "Alhamdulillah · Welcome to ILWIR+",
     title: "You're ILWIR+.",
     subtitle: "Your edge starts now. Member pricing, smarter play.",
     unlocked: [
       "Host as many sessions as you want",
-      "Your sessions get the Featured badge",
-      "Your full session history is yours to keep",
-      "Smarter weather & ETA on every match",
-      "A gold mark sits on your profile",
+      "Your sessions get the Featured badge + 7-day spotlight",
+      "Keep your full session history forever",
+      "Advanced weather & ETA on every match",
+      "Members-only missions and 2 streak freezes",
+      "Early access to drops — 48h ahead",
+      "A gold mark on your Player Card",
     ],
     shareCaption:
       "My game just got an edge. I'm ILWIR+. No Ego. Just ILWIR.",
   },
   pro: {
-    tone: "violet",
+    tone: "mixed",
     Icon: Zap,
     cardName: "Holo",
     label: "Pro",
-    eyebrow: "Alhamdulillah · You levelled up",
+    eyebrow: "Alhamdulillah · Welcome to Pro",
     title: "You're ILWIR Pro.",
     subtitle:
       "This is how the serious ones play. Show up bigger. Save more. Win more.",
@@ -111,29 +113,31 @@ const TIER_PRESENTATION: Record<
       "Your sessions ride the top of the list",
       "Run up to 3 communities, featured by default",
       "Advanced AI insights on your game",
-      "You get 5% off the Locker, every time",
-      "Priority support whenever you need us",
+      "5% off the Locker, auto-applied at checkout",
+      "10% off platform fees + priority support",
       "One free 24h session boost every month",
+      "Holographic Pro mark on your Player Card",
     ],
     shareCaption:
-      "I levelled up — ILWIR Pro now. 👊 No Ego. Just ILWIR.",
+      "Stepped up — ILWIR Pro now. 👊 No Ego. Just ILWIR.",
   },
   elite: {
     tone: "gold",
     Icon: Crown,
     cardName: "Crown",
     label: "Elite",
-    eyebrow: "Alhamdulillah",
+    eyebrow: "Alhamdulillah · Welcome to Elite",
     title: "You're ILWIR Elite.",
     subtitle:
       "You're at the top now. Lead the way — that's the ILWIR standard.",
     unlocked: [
       "Your sessions sit on top of Home",
-      "Run unlimited communities, Elite ring on your name",
-      "You get 10% off the Locker + free shipping",
-      "First in line for every drop (72h early)",
-      "You contribute to the Barakah Fund",
-      "Concierge VIP support, anytime",
+      "Run unlimited communities · Elite ring on your name",
+      "10% off the Locker + free shipping, auto-applied",
+      "First in line for every drop — 72h early",
+      "25% off platform fees + priority match slot",
+      "One free 7-day session boost every month",
+      "You contribute to the Barakah Fund · concierge VIP support",
     ],
     shareCaption:
       "Top of the game. ILWIR Elite. 👑 No Ego. Just ILWIR.",
@@ -241,8 +245,8 @@ function PendingState() {
         All paid — almost there
       </h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
-        Your bank is still confirming. We'll email you the second it's live —
-        nothing more for you to do.
+        Your bank is still confirming. Check Billing in a minute — your
+        receipt and access will land there automatically.
       </p>
       <Link
         to="/membership/billing"
@@ -277,6 +281,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   });
 
   const renewal = formatRenewal(detail.data?.period_end);
+  const autoRenew = detail.data?.cancel_at_period_end === false;
   const handle = profile.data?.username ?? null;
   const displayName =
     profile.data?.display_name ?? profile.data?.username ?? "Player";
@@ -284,6 +289,9 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   const [shareOpen, setShareOpen] = useState(false);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
+  const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
+  const earlyHours = hasPerk(tier, "store.earlyAccess72h") ? 72 : 48;
+  const freeShipping = eliteGetsFreeShipping(tier);
 
   function goPlayerCard() {
     if (handle) {
@@ -293,17 +301,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
     }
   }
 
-  function claimDiscount() {
-    if (discountPct > 0) {
-      toast.success(`Your ${discountPct}% member discount is live`, {
-        description:
-          "It's auto-applied to every cart while your membership is active.",
-      });
-    } else {
-      toast.success("You're in — early access is open", {
-        description: "Your ILWIR+ tools and early drops are ready for you.",
-      });
-    }
+  function shopWithMemberPricing() {
+    toast.success(`Your ${discountPct}% member pricing is live`, {
+      description: freeShipping
+        ? "Auto-applied at checkout — and shipping's on us."
+        : "Auto-applied to every cart while your membership is active.",
+    });
     nav({ to: "/store" });
   }
 
@@ -353,23 +356,23 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
           {/* Beat 3 — CTAs (ordered) */}
           <div className="flex flex-col gap-2.5">
             <PremiumButton
-              variant={preset.tone === "violet" ? "primary" : "gold"}
+              variant={preset.tone === "mixed" ? "primary" : "gold"}
               onClick={goPlayerCard}
               className="w-full"
             >
               <IdCard className="h-4 w-4" />
               See my {preset.cardName} Player Card
             </PremiumButton>
-            <PremiumButton
-              variant="ghost"
-              onClick={claimDiscount}
-              className="w-full"
-            >
-              <Tag className="h-4 w-4" />
-              {discountPct > 0
-                ? `Grab my ${discountPct}% member discount`
-                : "Open my member Locker"}
-            </PremiumButton>
+            {discountPct > 0 ? (
+              <PremiumButton
+                variant="ghost"
+                onClick={shopWithMemberPricing}
+                className="w-full"
+              >
+                <Tag className="h-4 w-4" />
+                Shop with member pricing ({discountPct}% off{freeShipping ? " + free shipping" : ""})
+              </PremiumButton>
+            ) : null}
             <PremiumButton
               variant="outline"
               onClick={() => setShareOpen(true)}
@@ -379,22 +382,28 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
               <Share2 className="h-4 w-4" />
               Share my card
             </PremiumButton>
-            <button
-              type="button"
-              onClick={() => nav({ to: "/store" })}
-              className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
-            >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              See early-access drops
-            </button>
+            {hasEarlyAccess ? (
+              <button
+                type="button"
+                onClick={() => nav({ to: "/store" })}
+                className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                See drops ({earlyHours}h early access)
+              </button>
+            ) : null}
           </div>
 
           {/* Beat 4 — trust footer + pillars + sign-off */}
           <div className="mt-2 flex flex-col items-center gap-3">
             <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist">
               <Receipt className="h-3.5 w-3.5" />
-              You're all set · Receipt emailed
-              {renewal ? <> · Next renewal {renewal}</> : null}
+              You're all set · Your receipt is saved in Billing
+              {renewal ? (
+                autoRenew
+                  ? <> · Next renewal {renewal}</>
+                  : <> · Active until {renewal} · renew anytime</>
+              ) : null}
             </div>
             <Link
               to="/membership/billing"
