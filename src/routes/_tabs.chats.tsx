@@ -57,6 +57,7 @@ function ChatsPage() {
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
+    refetchOnMount: "always",
   });
 
   // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
@@ -77,7 +78,8 @@ function ChatsPage() {
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
             .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate),
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` }, invalidate),
       );
       if (cancelled) { try { cleanup?.(); } catch {} cleanup = null; }
     })();
