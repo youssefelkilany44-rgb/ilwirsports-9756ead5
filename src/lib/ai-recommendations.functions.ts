@@ -72,7 +72,7 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
         .select("sessions(title,start_at,sports(name))")
         .eq("user_id", userId)
         .in("status", ["joined", "attended"])
-        .order("created_at", { ascending: false })
+        .order("joined_at", { ascending: false })
         .limit(20),
       supabase
         .from("session_views")
