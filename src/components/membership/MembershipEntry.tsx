@@ -209,7 +209,7 @@ export function useMembershipSettingsTarget() {
 export function MembershipInlineBanner({
   eyebrow = "Go Pro",
   title = "No Ego · More Game",
-  subtitle = "Unlimited hosting · Advanced weather · Members-only perks",
+  subtitle = "Unlimited hosting · Advanced weather · Members-only features",
   cta = "Go Pro",
   className,
 }: {
