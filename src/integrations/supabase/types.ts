@@ -668,6 +668,119 @@ export type Database = {
           },
         ]
       }
+      club_membership_plans: {
+        Row: {
+          active: boolean
+          club_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          description: string | null
+          fee_cents: number
+          id: string
+          name: string
+          period: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          club_id: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          fee_cents: number
+          id?: string
+          name: string
+          period: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          club_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          fee_cents?: number
+          id?: string
+          name?: string
+          period?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_membership_plans_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      club_memberships: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          club_id: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          payment_method: string | null
+          payment_ref: string | null
+          plan_id: string
+          started_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          club_id: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          payment_method?: string | null
+          payment_ref?: string | null
+          plan_id: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          club_id?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          payment_method?: string | null
+          payment_ref?: string | null
+          plan_id?: string
+          started_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_memberships_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "club_memberships_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "club_membership_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_rankings: {
         Row: {
           club_id: string
@@ -6852,6 +6965,7 @@ export type Database = {
         }
         Returns: Json
       }
+      expire_club_memberships: { Args: never; Returns: number }
       expire_stale_billing_intents: { Args: never; Returns: number }
       fcm_registration_alert: {
         Args: { _threshold?: number }
