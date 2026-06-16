@@ -391,14 +391,16 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
 
           {/* Beat 4 — trust footer + pillars + sign-off */}
           <div className="mt-2 flex flex-col items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist">
+              <Receipt className="h-3.5 w-3.5" />
+              You're all set · Receipt emailed
+              {renewal ? <> · Next renewal {renewal}</> : null}
+            </div>
             <Link
               to="/membership/billing"
-              className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist hover:text-pearl"
+              className="text-[10px] font-medium uppercase tracking-[0.22em] text-mist/70 hover:text-pearl"
             >
-              <Receipt className="h-3.5 w-3.5" />
-              Receipt emailed
-              {renewal ? <> · Renews {renewal}</> : null}
-              {" · "}Cancel anytime, no hassle
+              Manage your plan in Settings
             </Link>
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
               {PILLARS.map((p, i) => (
