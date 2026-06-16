@@ -130,6 +130,22 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
+    // Cancel any HitPay recurring billing so no further charges occur.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: mem } = await supabaseAdmin
+        .from("memberships")
+        .select("recurring_billing_id, provider")
+        .eq("user_id", data.user_id)
+        .eq("tier", data.tier)
+        .maybeSingle();
+      if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
+        const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+        await hitpayCancelRecurring(mem.recurring_billing_id);
+      }
+    } catch (e) {
+      console.warn("[membership-admin] hitpay cancel failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
