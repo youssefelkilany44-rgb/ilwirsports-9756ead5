@@ -97,6 +97,27 @@ function OverviewPage() {
         </div>
       </div>
 
+      {t === "elite" ? (
+        <section
+          aria-label="Barakah Fund"
+          className="mb-5 overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-5"
+        >
+          <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
+            I lead &amp; give · Barakah Fund
+          </p>
+          <h2 className="mt-1 font-display text-xl font-black text-pearl">
+            10% of your fees fund free sessions for others.
+          </h2>
+          <p className="mt-1 text-[12px] text-mist">
+            Every month, a share of what you pay powers free sessions for
+            players who can't afford one. The live giving counter shows the
+            real impact — you're part of it.
+          </p>
+        </section>
+      ) : null}
+
+
+
       <ul className="flex flex-col gap-2.5">
         {unlocked.map((g) => (
           <li key={g.key} className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
