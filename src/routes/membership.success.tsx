@@ -164,24 +164,36 @@ function formatRenewal(iso: string | null | undefined): string | null {
 
 type PollState =
   | { status: "activating" }
-  | { status: "active"; tier: PaidTier }
+  | { status: "active"; tier: PaidTier; finalizing: boolean }
   | { status: "pending" };
+
+function paidTierFrom(raw: unknown, fallback: PaidTier = "pro"): PaidTier {
+  return raw === "plus" || raw === "pro" || raw === "elite" ? (raw as PaidTier) : fallback;
+}
 
 function MembershipSuccessPage() {
   const search = Route.useSearch();
   const qc = useQueryClient();
   const confirmReturn = useServerFn(confirmMembershipCheckoutReturn);
-  const [state, setState] = useState<PollState>({ status: "activating" });
+  // Optimistic — HitPay already confirmed if status=active.
+  const optimisticTier: PaidTier | null =
+    search.status === "active" || search.status === "completed"
+      ? paidTierFrom((search as any).tier)
+      : null;
+  const [state, setState] = useState<PollState>(
+    optimisticTier
+      ? { status: "active", tier: optimisticTier, finalizing: true }
+      : { status: "activating" },
+  );
 
-  // Beat 0 — bounded poll (~2 min, tolerates real ~1m43s activation tail)
   useEffect(() => {
     let cancelled = false;
     async function run() {
       if (!search.intent) {
-        setState({ status: "pending" });
+        if (!optimisticTier) setState({ status: "pending" });
         return;
       }
-      const MAX_ATTEMPTS = 60; // 60 × 2s = 120s
+      const MAX_ATTEMPTS = 60;
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
         try {
           const result = await confirmReturn({
@@ -191,27 +203,36 @@ function MembershipSuccessPage() {
               reference: search.reference,
             },
           });
-          if (cancelled) return;
+          if (cancelled) {
+            // Fire late activation toast if user navigated away.
+            const tier = paidTierFrom(result?.tier);
+            try {
+              toast.success(`Your ILWIR ${tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite"} is live 🎉`);
+            } catch {}
+            return;
+          }
           qc.invalidateQueries({ queryKey: ["membership"] });
           qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
           qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
           qc.invalidateQueries({ queryKey: ["my-billing"] });
-          const raw = (result?.tier ?? "pro") as MembershipTier;
-          const tier: PaidTier =
-            raw === "plus" || raw === "pro" || raw === "elite" ? raw : "pro";
-          setState({ status: "active", tier });
+          const tier = paidTierFrom(result?.tier);
+          setState({ status: "active", tier, finalizing: false });
           return;
         } catch {
           await new Promise((r) => setTimeout(r, 2000));
         }
       }
-      if (!cancelled) setState({ status: "pending" });
+      if (!cancelled && !optimisticTier) setState({ status: "pending" });
+      if (!cancelled && optimisticTier) {
+        // Keep optimistic active but stop the finalizing line.
+        setState({ status: "active", tier: optimisticTier, finalizing: false });
+      }
     }
     run();
     return () => {
       cancelled = true;
     };
-  }, [confirmReturn, qc, search.intent, search.reference, search.status]);
+  }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier]);
 
   if (state.status === "activating") {
     return <ConfirmingState />;
@@ -219,7 +240,7 @@ function MembershipSuccessPage() {
   if (state.status === "pending") {
     return <PendingState />;
   }
-  return <CelebrationState tier={state.tier} />;
+  return <CelebrationState tier={state.tier} finalizing={state.finalizing} />;
 }
 
 // ---------- Beat 0 — Confirming ----------
