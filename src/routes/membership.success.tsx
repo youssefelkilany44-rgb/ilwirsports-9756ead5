@@ -282,7 +282,7 @@ function PendingState() {
 
 // ---------- Beats 1–5 — Celebration ----------
 
-function CelebrationState({ tier }: { tier: PaidTier }) {
+function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: boolean }) {
   const preset = TIER_PRESENTATION[tier];
   const nav = useNavigate();
   const { user } = useAuthReady();
