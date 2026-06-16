@@ -41,7 +41,7 @@ export const getCountryHub = createServerFn({ method: "GET" })
         .from("sessions")
         .select("city, sport_id, sports(name)")
         .eq("visibility", "public")
-        .ilike("country", country.name)
+        .eq("country_code", country.code)
         .gte("start_at", nowIso)
         .limit(500),
     ]);

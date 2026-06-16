@@ -58,7 +58,7 @@ export const getFullProfile = createServerFn({ method: "POST" })
           "status, session:session_id(id, title, start_at, end_at, venue_name, sports(name))",
         )
         .eq("user_id", targetId)
-        .order("created_at", { ascending: false })
+        .order("joined_at", { ascending: false })
         .limit(200),
       supabase
         .from("sessions")
