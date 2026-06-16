@@ -9,7 +9,7 @@
 //   being removed never gets miscounted as a new message later.
 // - Ignore edits (same id, new content) — they don't change the unread count.
 
-export type ChatMsgLite = { id: string; user_id: string | null };
+export type ChatMsgLite = { id: string; user_id: string | null; kind?: string | null };
 
 /** Mark every message currently in the list as seen. Used on first paint. */
 export function seedSeen(
@@ -65,6 +65,10 @@ export function reconcileUnread(
       newMessages.push(m);
     }
   }
-  const unreadDelta = newMessages.filter((m) => m.user_id !== meId).length;
+  // Exclude own messages AND system messages (welcome/payment notices)
+  // from the unread badge — they should never inflate the count.
+  const unreadDelta = newMessages.filter(
+    (m) => m.user_id !== meId && m.kind !== "system",
+  ).length;
   return { newMessages, unreadDelta, removedIds };
 }

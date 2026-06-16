@@ -43,6 +43,7 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
             .eq("session_id", sid)
             .gt("created_at", since)
             .neq("user_id", meId!)
+            .neq("kind", "system")
             .is("deleted_at", null);
           next[sid] = count ?? 0;
         }),
@@ -61,8 +62,10 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
         (payload: any) => {
           const sid = payload?.new?.session_id;
           const uid = payload?.new?.user_id;
+          const kind = payload?.new?.kind;
           if (!sid || !sessionIds.includes(sid)) return;
           if (uid && uid === meId) return;
+          if (kind === "system") return;
           setCounts((p) => ({ ...p, [sid]: (p[sid] ?? 0) + 1 }));
         },
       )

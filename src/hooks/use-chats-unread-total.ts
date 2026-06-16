@@ -100,6 +100,7 @@ async function computeTotal(uid: string): Promise<number> {
           .select("id", { count: "exact", head: true })
           .eq("session_id", sid)
           .neq("user_id", uid)
+          .neq("kind", "system")
           .gt("created_at", cutoff)
           .is("deleted_at", null);
         return count ?? 0;
