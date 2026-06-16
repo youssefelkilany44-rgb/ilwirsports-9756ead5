@@ -67,11 +67,19 @@ function progressIsComplete(
 type State = {
   tier: Exclude<MembershipTier, "free"> | null;
   /** Identifier of the membership cycle this progress belongs to.
-   *  A new cycle (re-subscribe after a lapse) resets the playbook. */
+   *  A new cycle (re-subscribe after a lapse) resets in-progress state — but
+   *  NOT the per-user completion ledger below. */
   membershipKey: string | null;
   done: Record<string, boolean>;
   dismissed: boolean;
   completed: boolean;
+  /** Permanent per-user completion ledger. Once a user finishes the Playbook
+   *  their auth uid lands here; the pill and route treat them as completed
+   *  forever after, regardless of membership_id changes or re-subscribes. */
+  completedUsers: Record<string, true>;
+  /** Current viewer's auth uid — used so `mark()` can record completion
+   *  against the right user without changing its callsite signature. */
+  userId: string | null;
   drops_celebrated: boolean;
   lastMarked: { id: PlayId; at: number } | null;
   start: (tier: Exclude<MembershipTier, "free">, membershipKey?: string | null) => void;
@@ -79,16 +87,15 @@ type State = {
   dismiss: () => void;
   reset: () => void;
   sync: () => boolean;
-  /** Reconcile against the user's live membership state.
-   *  - tier=null/free => reset.
-   *  - membershipKey changed => start fresh for the new cycle.
-   *  - same cycle => no-op (progress preserved). */
   syncWithMembership: (
     tier: MembershipTier,
     membershipKey: string | null,
+    userId?: string | null,
   ) => void;
   hydrated: boolean;
   setDropsCelebrated: () => void;
+  setUserId: (uid: string | null) => void;
+  isCompletedForUser: (uid: string | null | undefined) => boolean;
 };
 
 export const usePlaybookStore = create<State>()(
@@ -99,11 +106,22 @@ export const usePlaybookStore = create<State>()(
       done: {},
       dismissed: false,
       completed: false,
+      completedUsers: {},
+      userId: null,
       drops_celebrated: false,
       lastMarked: null,
       hydrated: false,
+      setUserId: (uid) => {
+        if (get().userId === uid) return;
+        set({ userId: uid });
+      },
+      isCompletedForUser: (uid) => !!uid && !!get().completedUsers[uid],
       start: (tier, membershipKey = null) => {
         const s = get();
+        if (s.userId && s.completedUsers[s.userId]) {
+          set({ tier, membershipKey, completed: true });
+          return;
+        }
         const sameCycle =
           s.tier === tier && s.membershipKey === membershipKey && !!membershipKey;
         const persisted = readPersistedPlaybook();
@@ -129,37 +147,55 @@ export const usePlaybookStore = create<State>()(
         const plays = PLAYBOOK[s.tier];
         const done = { ...s.done, [id]: true };
         const allDone = plays.every((p) => done[p.id]);
-        set({ done, completed: allDone, lastMarked: { id, at: Date.now() } });
+        const completedUsers = { ...s.completedUsers };
+        if (allDone && s.userId) completedUsers[s.userId] = true;
+        set({ done, completed: allDone, completedUsers, lastMarked: { id, at: Date.now() } });
         return true;
       },
       dismiss: () => set({ dismissed: true }),
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();
-        if (!persisted?.tier) return false;
+        if (!persisted?.tier && !((persisted as any)?.completedUsers)) return false;
         set((s) => {
-          const tier = persisted.tier as Exclude<MembershipTier, "free">;
+          const tier = (persisted?.tier ?? s.tier) as Exclude<MembershipTier, "free"> | null;
           const membershipKey =
-            ((persisted as any).membershipKey as string | null | undefined) ?? s.membershipKey ?? null;
+            ((persisted as any)?.membershipKey as string | null | undefined) ?? s.membershipKey ?? null;
           const sameCycle =
             s.tier === tier && s.membershipKey === membershipKey;
           const done = sameCycle
-            ? { ...(persisted.done ?? {}), ...s.done, "card.reveal": true }
-            : { ...(persisted.done ?? {}), "card.reveal": true };
+            ? { ...(persisted?.done ?? {}), ...s.done, "card.reveal": true }
+            : { ...(persisted?.done ?? {}), "card.reveal": true };
+          const completedUsers = {
+            ...(((persisted as any)?.completedUsers as Record<string, true>) ?? {}),
+            ...s.completedUsers,
+          };
+          const permanentlyDone = !!s.userId && !!completedUsers[s.userId];
           return {
             tier,
             membershipKey,
             done,
-            dismissed: persisted.dismissed ?? s.dismissed,
-            drops_celebrated: persisted.drops_celebrated ?? s.drops_celebrated,
-            lastMarked: persisted.lastMarked ?? s.lastMarked,
-            completed: progressIsComplete(tier, done),
+            dismissed: persisted?.dismissed ?? s.dismissed,
+            drops_celebrated: persisted?.drops_celebrated ?? s.drops_celebrated,
+            lastMarked: persisted?.lastMarked ?? s.lastMarked,
+            completed: permanentlyDone || progressIsComplete(tier, done),
+            completedUsers,
           };
         });
         return true;
       },
-      syncWithMembership: (tier, membershipKey) => {
+      syncWithMembership: (tier, membershipKey, userId) => {
         const s = get();
+        const uid = userId ?? s.userId;
+        if (uid && uid !== s.userId) set({ userId: uid });
+        // Permanent: this user finished the Playbook on a prior cycle.
+        if (uid && s.completedUsers[uid]) {
+          const nextTier = tier === "free" ? null : (tier as Exclude<MembershipTier, "free">);
+          if (s.tier !== nextTier || s.membershipKey !== membershipKey || !s.completed) {
+            set({ tier: nextTier, membershipKey, completed: true, dismissed: false });
+          }
+          return;
+        }
         if (tier === "free" || !membershipKey) {
           if (s.tier !== null || s.membershipKey !== null || Object.keys(s.done).length) {
             set({
@@ -174,10 +210,8 @@ export const usePlaybookStore = create<State>()(
           }
           return;
         }
-        // Paid tier with a real cycle id.
         const t = tier as Exclude<MembershipTier, "free">;
         if (s.membershipKey !== membershipKey || s.tier !== t) {
-          // Fresh cycle — start clean and seed card.reveal so the pill shows 1/N.
           set({
             tier: t,
             membershipKey,
@@ -198,6 +232,7 @@ export const usePlaybookStore = create<State>()(
           completed: false,
           drops_celebrated: false,
           lastMarked: null,
+          // completedUsers intentionally preserved — completion is permanent.
         }),
     }),
     {
