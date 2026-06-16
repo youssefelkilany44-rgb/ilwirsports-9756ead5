@@ -25,8 +25,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
-import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { currentUserId } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
 import { RecorderButton } from "@/components/chat/RecorderButton";
@@ -166,7 +166,7 @@ function ChatPage() {
 
     (async () => {
       if (!active) return;
-      const uid = getClientUserId();
+      const uid = await currentUserId();
       setMeId(uid);
 
       const { data: s } = await supabase

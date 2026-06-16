@@ -688,9 +688,9 @@ async function fetchChats(): Promise<ChatRow[]> {
           .select("id", { count: "exact", head: true })
           .eq("thread_id", tid)
           .neq("sender_id", uid)
+          .gt("created_at", cutoff)
           .is("deleted_at", null);
         return [tid, count ?? 0] as const;
-          .is("deleted_at", null);
       }),
     );
     const unreadMap = new Map(unreadCounts);
