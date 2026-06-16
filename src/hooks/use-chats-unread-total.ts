@@ -13,6 +13,7 @@
  */
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 
 const EPOCH = "1970-01-01T00:00:00Z";
