@@ -11,6 +11,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
+import { toast } from "sonner";
+import { haptic } from "@/lib/haptics";
 import {
   CompletionScene,
   PremiumButton,
@@ -87,6 +89,31 @@ function PlaybookPage() {
   useEffect(() => {
     if (completed) setShowFinale(true);
   }, [completed]);
+
+  // Micro-celebration when a step transitions to done (reactive across pages).
+  useEffect(() => {
+    const unsub = usePlaybookStore.subscribe((s, prev) => {
+      if (s.lastMarked && s.lastMarked !== prev.lastMarked) {
+        const play = s.tier ? PLAYBOOK[s.tier].find((p) => p.id === s.lastMarked!.id) : null;
+        if (!play) return;
+        try { haptic(12); } catch {}
+        toast.success(`${play.title} ✓`, { duration: 2200 });
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Re-sync from storage on focus + route return.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onFocus = () => { try { usePlaybookStore.persist.rehydrate(); } catch {} };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
 
   if (!tier) {
     return (
@@ -186,7 +213,10 @@ function PlaybookPage() {
           icon={Sparkles}
         >
           <div className="flex flex-col gap-2.5">
-            <PremiumButton variant="gold" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/sessions" }); }}>
+            <PremiumButton variant="gold" className="w-full" onClick={() => { setShowFinale(false); nav({ to: "/membership/overview" }); }}>
+              See everything you unlocked
+            </PremiumButton>
+            <PremiumButton variant="primary" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/sessions" }); }}>
               Find a session
             </PremiumButton>
             <PremiumButton variant="outline" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/" }); }}>

@@ -51,8 +51,9 @@ type State = {
   dismissed: boolean;
   completed: boolean;
   drops_celebrated: boolean;
+  lastMarked: { id: PlayId; at: number } | null;
   start: (tier: Exclude<MembershipTier, "free">) => void;
-  mark: (id: PlayId) => void;
+  mark: (id: PlayId) => boolean;
   dismiss: () => void;
   reset: () => void;
   setDropsCelebrated: () => void;
@@ -66,6 +67,7 @@ export const usePlaybookStore = create<State>()(
       dismissed: false,
       completed: false,
       drops_celebrated: false,
+      lastMarked: null,
       start: (tier) => {
         const s = get();
         if (s.tier === tier && s.completed) return;
@@ -78,11 +80,13 @@ export const usePlaybookStore = create<State>()(
       },
       mark: (id) => {
         const s = get();
-        if (!s.tier) return;
+        if (!s.tier) return false;
+        if (s.done[id]) return false;
         const plays = PLAYBOOK[s.tier];
         const done = { ...s.done, [id]: true };
         const allDone = plays.every((p) => done[p.id]);
-        set({ done, completed: allDone });
+        set({ done, completed: allDone, lastMarked: { id, at: Date.now() } });
+        return true;
       },
       dismiss: () => set({ dismissed: true }),
       setDropsCelebrated: () => set({ drops_celebrated: true }),
