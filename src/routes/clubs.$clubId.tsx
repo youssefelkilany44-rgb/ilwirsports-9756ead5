@@ -434,6 +434,15 @@ function ClubDetailPage() {
           onClose={() => setShareOpen(false)}
         />
       )}
+      {feeSheetOpen && (
+        <ClubFeeJoinSheet
+          clubId={c.id}
+          onClose={() => setFeeSheetOpen(false)}
+          onSubmitted={() => {
+            qc.invalidateQueries({ queryKey: ["club", clubId] });
+          }}
+        />
+      )}
     </div>
   );
 }
