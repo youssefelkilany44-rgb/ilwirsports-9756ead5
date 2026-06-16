@@ -398,8 +398,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
           <div className="mt-2 flex flex-col items-center gap-3">
             <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist">
               <Receipt className="h-3.5 w-3.5" />
-              You're all set · Receipt emailed
-              {renewal ? <> · Next renewal {renewal}</> : null}
+              You're all set · Your receipt is saved in Billing
+              {renewal ? (
+                autoRenew
+                  ? <> · Next renewal {renewal}</>
+                  : <> · Active until {renewal} · renew anytime</>
+              ) : null}
             </div>
             <Link
               to="/membership/billing"
