@@ -562,18 +562,23 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+const finiteNumber = z
+  .number()
+  .optional()
+  .nullable()
+  .transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
 const NearbyInput = z.object({
-  lat: z.number().optional().nullable(),
-  lng: z.number().optional().nullable(),
-  radius_km: z.number().min(1).max(500).default(50),
-  sport_id: z.string().uuid().optional().nullable(),
-  fee: z.enum(["any", "free", "paid"]).default("any"),
-  when: z.enum(["any", "today", "tomorrow", "week"]).default("any"),
-  query: z.string().max(120).optional().nullable(),
-  limit: z.number().int().min(1).max(100).default(30),
+  lat: finiteNumber,
+  lng: finiteNumber,
+  radius_km: z.number().min(1).max(500).default(50).catch(50),
+  sport_id: z.string().uuid().optional().nullable().catch(null),
+  fee: z.enum(["any", "free", "paid"]).default("any").catch("any"),
+  when: z.enum(["any", "today", "tomorrow", "week"]).default("any").catch("any"),
+  query: z.string().max(120).optional().nullable().catch(null),
+  limit: z.number().int().min(1).max(100).default(30).catch(30),
   // Cursor = ISO start_at of the last row of the previous page. Pages are
   // ordered by start_at ASC so the cursor is monotonic and stable.
-  cursor: z.string().optional().nullable(),
+  cursor: z.string().optional().nullable().catch(null),
 });
 
 export const listNearbySessions = createServerFn({ method: "POST" })
