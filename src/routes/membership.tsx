@@ -45,7 +45,7 @@ export const Route = createFileRoute("/membership")({
       { property: "og:title", content: "Choose your level — ILWIR" },
       {
         property: "og:description",
-        content: "Belong, compete, lead & give. Stop anytime — no lock-in.",
+        content: "Belong, compete, lead & give. Cancel anytime — no lock-in.",
       },
     ],
   }),
@@ -453,7 +453,7 @@ function MembershipLanding() {
         {/* Risk reversal */}
         <div className="mx-auto mt-6 max-w-6xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Stop anytime · no lock-in. Your history, sessions and communities stay yours.</span>
+          <span>Cancel anytime · no lock-in. Your history, sessions and communities stay yours.</span>
         </div>
       </section>
 
@@ -522,7 +522,7 @@ function MembershipLanding() {
             <AccordionTrigger className="text-base">FAQ</AccordionTrigger>
             <AccordionContent className="space-y-3 text-sm text-muted-foreground">
               <div>
-                <strong className="text-foreground">Stop anytime?</strong>{" "}
+                <strong className="text-foreground">Cancel anytime?</strong>{" "}
                 Yes — no lock-in. Features remain until the end of your current period.
               </div>
               <div>
@@ -543,7 +543,7 @@ function MembershipLanding() {
         {/* Footer risk reversal */}
         <div className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Stop anytime · no lock-in.</span>
+          <span>Cancel anytime · no lock-in.</span>
         </div>
       </section>
     </div>
