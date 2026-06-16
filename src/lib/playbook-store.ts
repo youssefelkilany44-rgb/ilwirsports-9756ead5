@@ -76,6 +76,7 @@ type State = {
   dismiss: () => void;
   reset: () => void;
   sync: () => boolean;
+  hydrated: boolean;
   setDropsCelebrated: () => void;
 };
 
@@ -88,6 +89,7 @@ export const usePlaybookStore = create<State>()(
       completed: false,
       drops_celebrated: false,
       lastMarked: null,
+      hydrated: false,
       start: (tier) => {
         const s = get();
         const persisted = readPersistedPlaybook();
@@ -144,6 +146,11 @@ export const usePlaybookStore = create<State>()(
           ? window.localStorage
           : { getItem: () => null, setItem: () => {}, removeItem: () => {} },
       ),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        state.hydrated = true;
+        state.sync();
+      },
     },
   ),
 );
