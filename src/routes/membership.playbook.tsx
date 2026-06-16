@@ -115,6 +115,7 @@ function PlaybookPage() {
     };
   }, []);
 
+  if (!tier) {
     return (
       <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
         <h1 className="font-display text-2xl font-black text-pearl">No active playbook</h1>
