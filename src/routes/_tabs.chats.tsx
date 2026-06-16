@@ -575,6 +575,9 @@ async function fetchChats(): Promise<ChatRow[]> {
     // the same last_read_at pattern as DM/session above and only include a
     // club row when it has ≥1 message OR an explicit user opt-in.
     Promise.resolve({ data: [] as any[] }),
+  ]);
+
+
 
 
   const sessionMap = new Map<string, ChatRow>();
