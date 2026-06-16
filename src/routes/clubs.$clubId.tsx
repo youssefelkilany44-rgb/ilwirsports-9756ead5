@@ -106,9 +106,11 @@ function ClubDetailPage() {
   const [annBody, setAnnBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [feeSheetOpen, setFeeSheetOpen] = useState(false);
 
 
   const fetchDetail = useServerFn(getClubDetail);
+  const fetchPlans = useServerFn(listClubPlans);
   const join = useServerFn(joinClub);
   const leave = useServerFn(leaveClub);
   const postAnn = useServerFn(postAnnouncement);
@@ -118,6 +120,13 @@ function ClubDetailPage() {
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
+
+  const { data: plansData } = useQuery({
+    queryKey: ["club-plans", clubId],
+    queryFn: () => fetchPlans({ data: { clubId } }),
+    staleTime: 30_000,
+  });
+  const hasPaidPlans = (plansData?.plans ?? []).length > 0;
 
   if (isLoading || !data) {
     return (
