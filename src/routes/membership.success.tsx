@@ -399,27 +399,25 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
             ) : null}
             <PremiumButton
               variant="outline"
-              onClick={async () => {
+              onClick={() => {
                 markPlay("card.share");
-                if (handle && user?.id) {
+                // One-tap: always open the export sheet immediately when
+                // signed in. The sheet itself renders Download + Copy link
+                // on desktop and native share on mobile.
+                if (user?.id) {
                   setShareOpen(true);
                   return;
                 }
-                // Fallback: native share / clipboard so the button never feels dead
+                // Truly anonymous fallback — copy link silently.
                 const url =
-                  typeof window !== "undefined"
-                    ? `${window.location.origin}${handle ? `/u/${handle}` : "/profile"}`
-                    : "";
-                const text = `I just unlocked ILWIR ${preset.cardName}.`;
+                  typeof window !== "undefined" ? window.location.origin : "";
                 try {
-                  if (typeof navigator !== "undefined" && (navigator as any).share) {
-                    await (navigator as any).share({ title: "ILWIR", text, url });
-                  } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-                    await navigator.clipboard.writeText(url || text);
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    navigator.clipboard.writeText(url);
                     toast.success("Link copied — share it anywhere");
                   }
                 } catch {
-                  /* user dismissed or unsupported — silent */
+                  /* silent */
                 }
               }}
               className="w-full"
