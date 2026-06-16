@@ -80,6 +80,30 @@ export type StorefrontCollection = {
   sort?: number | null;
 };
 
+function normalizeSection(s: any): StorefrontSection {
+  const p = (s?.payload && typeof s.payload === "object") ? s.payload : {};
+  return {
+    id: s.id,
+    kind: s.kind ?? p.kind ?? null,
+    headline: p.headline ?? s.headline ?? s.title ?? null,
+    sub: p.sub ?? p.subtitle ?? s.sub ?? null,
+    image_url: p.image_url ?? p.hero_url ?? s.image_url ?? null,
+    cta_label: p.cta_label ?? s.cta_label ?? null,
+    cta_href: p.cta_href ?? s.cta_href ?? null,
+    sort: s.sort ?? null,
+  };
+}
+
+function normalizeCollection(c: any): StorefrontCollection {
+  return {
+    id: c.id,
+    slug: c.slug ?? null,
+    title: c.title ?? null,
+    image_url: c.image_url ?? c.hero_url ?? null,
+    sort: c.sort ?? null,
+  };
+}
+
 /**
  * Combined storefront home payload: products + collections + sections.
  * Preview reads from getPreviewStorefront (draft/pinned). Live reads products
