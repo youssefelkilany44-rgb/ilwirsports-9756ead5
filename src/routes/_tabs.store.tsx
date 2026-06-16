@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { Storefront } from "@/components/store/Storefront";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
+import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting";
 
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
