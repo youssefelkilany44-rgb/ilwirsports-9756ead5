@@ -9,7 +9,7 @@
  *
  * Fail-OPEN: any error returns tier="free" so callers can degrade gracefully.
  */
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuthReady } from "@/hooks/use-user-id";
