@@ -92,6 +92,7 @@ import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achiev
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
+import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
@@ -697,6 +698,11 @@ const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
 const MembershipPlaybookRoute = MembershipPlaybookRouteImport.update({
   id: '/playbook',
   path: '/playbook',
+  getParentRoute: () => MembershipRoute,
+} as any)
+const MembershipOverviewRoute = MembershipOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
   getParentRoute: () => MembershipRoute,
 } as any)
 const MembershipBillingRoute = MembershipBillingRouteImport.update({
@@ -1861,6 +1867,7 @@ export interface FileRoutesByFullPath {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2133,6 +2140,7 @@ export interface FileRoutesByTo {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2408,6 +2416,7 @@ export interface FileRoutesById {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/membership/billing': typeof MembershipBillingRoute
+  '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2685,6 +2694,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
@@ -2957,6 +2967,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
@@ -3231,6 +3242,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/membership/billing'
+    | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
     | '/ref/$handle'
@@ -4075,6 +4087,13 @@ declare module '@tanstack/react-router' {
       path: '/playbook'
       fullPath: '/membership/playbook'
       preLoaderRoute: typeof MembershipPlaybookRouteImport
+      parentRoute: typeof MembershipRoute
+    }
+    '/membership/overview': {
+      id: '/membership/overview'
+      path: '/overview'
+      fullPath: '/membership/overview'
+      preLoaderRoute: typeof MembershipOverviewRouteImport
       parentRoute: typeof MembershipRoute
     }
     '/membership/billing': {
@@ -5747,12 +5766,14 @@ const CheckoutRouteWithChildren = CheckoutRoute._addFileChildren(
 
 interface MembershipRouteChildren {
   MembershipBillingRoute: typeof MembershipBillingRoute
+  MembershipOverviewRoute: typeof MembershipOverviewRoute
   MembershipPlaybookRoute: typeof MembershipPlaybookRoute
   MembershipSuccessRoute: typeof MembershipSuccessRoute
 }
 
 const MembershipRouteChildren: MembershipRouteChildren = {
   MembershipBillingRoute: MembershipBillingRoute,
+  MembershipOverviewRoute: MembershipOverviewRoute,
   MembershipPlaybookRoute: MembershipPlaybookRoute,
   MembershipSuccessRoute: MembershipSuccessRoute,
 }
