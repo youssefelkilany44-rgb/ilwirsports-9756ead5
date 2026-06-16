@@ -247,13 +247,16 @@ export const getClubDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const isUuid = UUID_RE_CLUB.test(data.id);
-    const lookupQuery = supabase.from("clubs").select("*");
+    const lookupQuery = supabase
+      .from("clubs")
+      .select("*, sport:sports(id, slug, name)");
     const { data: club } = await (isUuid
       ? lookupQuery.eq("id", data.id).maybeSingle()
       : lookupQuery.eq("slug", data.id).maybeSingle());
 
     if (!club) throw new Error("Club not found");
     const clubUuid = (club as { id: string }).id;
+
 
     const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }] =
       await Promise.all([
