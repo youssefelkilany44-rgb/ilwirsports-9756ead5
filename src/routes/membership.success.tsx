@@ -281,6 +281,7 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   });
 
   const renewal = formatRenewal(detail.data?.period_end);
+  const autoRenew = detail.data?.cancel_at_period_end === false;
   const handle = profile.data?.username ?? null;
   const displayName =
     profile.data?.display_name ?? profile.data?.username ?? "Player";
@@ -288,6 +289,9 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
   const [shareOpen, setShareOpen] = useState(false);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
+  const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
+  const earlyHours = hasPerk(tier, "store.earlyAccess72h") ? 72 : 48;
+  const freeShipping = eliteGetsFreeShipping(tier);
 
   function goPlayerCard() {
     if (handle) {
@@ -297,17 +301,12 @@ function CelebrationState({ tier }: { tier: PaidTier }) {
     }
   }
 
-  function claimDiscount() {
-    if (discountPct > 0) {
-      toast.success(`Your ${discountPct}% member discount is live`, {
-        description:
-          "It's auto-applied to every cart while your membership is active.",
-      });
-    } else {
-      toast.success("You're in — early access is open", {
-        description: "Your ILWIR+ tools and early drops are ready for you.",
-      });
-    }
+  function shopWithMemberPricing() {
+    toast.success(`Your ${discountPct}% member pricing is live`, {
+      description: freeShipping
+        ? "Auto-applied at checkout — and shipping's on us."
+        : "Auto-applied to every cart while your membership is active.",
+    });
     nav({ to: "/store" });
   }
 
