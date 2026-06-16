@@ -97,6 +97,7 @@ export function ensureSafeRealtime() {
       }
     };
     Object.defineProperty(rt, "__safePatched", { value: true, enumerable: false });
+    (window as any).__safeRealtimeApplied = true;
     patched = true;
   } catch {
     // Never break boot if the patch itself fails.
