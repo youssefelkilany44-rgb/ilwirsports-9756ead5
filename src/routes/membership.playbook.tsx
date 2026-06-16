@@ -1,15 +1,17 @@
 /**
  * /membership/playbook — Your {Tier} Playbook hub.
  *
- * Short, data-driven checklist of "first moves" for the member's tier.
- * Step 1 (card reveal) is pre-completed on arrival for endowed progress.
- * Resumable via the global PlaybookPill. When ALL plays are done we
- * surface a tier-themed finale via CompletionScene.
+ * Tap behavior (additive, instant):
+ *  - `mark(id)` runs FIRST so the green tick + micro-celebration land
+ *    immediately on tap, even before navigation/sheet.
+ *  - Share opens the export sheet inline (no second tap, no disabled state).
+ *  - Other plays navigate to their destination after the tick.
  *
- * Additive. SSR/web-safe. Never blocks the app on failure.
+ * SSR/web-safe. Reduced-motion-safe (Sonner toast + static check).
  */
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { haptic } from "@/lib/haptics";
@@ -19,6 +21,11 @@ import {
   type CompletionTone,
 } from "@/components/ui/ilwir";
 import { useMembership } from "@/hooks/use-membership";
+import { useAuthReady } from "@/hooks/use-user-id";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
+import { PlayerCardExportSheet } from "@/components/identity/PlayerCardExportSheet";
 import {
   PLAYBOOK,
   usePlaybookStore,
@@ -43,21 +50,48 @@ const TONE: Record<Exclude<MembershipTier, "free">, CompletionTone> = {
   elite: "gold",
 };
 
-const FINALE: Record<Exclude<MembershipTier, "free">, { eyebrow: string; title: string; subtitle: string }> = {
+const FINALE: Record<
+  Exclude<MembershipTier, "free">,
+  { eyebrow: string; title: string; subtitle: string; overview: { title: string; desc: string }[] }
+> = {
   plus: {
     eyebrow: "Playbook complete",
-    title: "You're set, ILWIR+.",
-    subtitle: "Now go play. Host a session, find your circle.",
+    title: "Your full ILWIR+.",
+    subtitle: "Here's everything that's live on your account. Use it.",
+    overview: [
+      { title: "Gold player card", desc: "Your card now wears the Gold finish. Open it from your profile and share it anywhere." },
+      { title: "48h early drops", desc: "New Store drops show up on your account 48 hours before everyone else." },
+      { title: "Unlimited hosting + Featured", desc: "Host as many sessions as you want. Yours carry a Featured badge for 7 days." },
+      { title: "Full session history", desc: "Every session you join or host stays in your timeline forever." },
+      { title: "Advanced weather & ETA", desc: "Every session card shows precise weather + travel time before you commit." },
+      { title: "Members-only missions", desc: "Extra missions in the Rewards screen, plus 2 streak freezes a month." },
+    ],
   },
   pro: {
     eyebrow: "Playbook complete",
-    title: "Pro mode: on.",
-    subtitle: "The edge is yours. Time to lead the game.",
+    title: "Your full ILWIR Pro.",
+    subtitle: "Here's everything that's live on your account. Use it.",
+    overview: [
+      { title: "Holographic Pro card", desc: "Your card wears the Holo finish. Open it from your profile and share it anywhere." },
+      { title: "5% off in the Store", desc: "Your member price is auto-applied at checkout on every item — no code needed." },
+      { title: "Top-of-list sessions", desc: "Your hosted sessions ride the top of the Sessions list so more players see them." },
+      { title: "Monthly 24h boost", desc: "Push one of your sessions to the very top for 24h. One free boost lands each month." },
+      { title: "Advanced AI insights", desc: "Deeper breakdowns of your game on your Profile and after each session." },
+      { title: "10% off platform fees + priority support", desc: "Lower fees on bookings and a faster line to the team." },
+    ],
   },
   elite: {
     eyebrow: "Playbook complete",
-    title: "Elite. Standard set.",
-    subtitle: "Top of the table. Now show them how it's done.",
+    title: "Your full ILWIR Elite.",
+    subtitle: "Here's everything that's live on your account. Use it.",
+    overview: [
+      { title: "Elite Crown card", desc: "Your card wears the Crown finish + Elite ring. Open it from your profile and share it anywhere." },
+      { title: "10% off + free shipping", desc: "Your member price + free shipping is auto-applied at checkout in the Store." },
+      { title: "Top of Home", desc: "Your hosted sessions sit on the very top of the Home feed." },
+      { title: "Monthly 7-day boost", desc: "Push one of your sessions to the top for 7 full days. One free boost lands each month." },
+      { title: "72h early drops + priority slot", desc: "First in line for every Store drop and for priority match slots." },
+      { title: "Barakah Fund + VIP support", desc: "You contribute to the Barakah Fund and have concierge VIP support." },
+    ],
   },
 };
 
@@ -68,11 +102,24 @@ function PlaybookPage() {
   const start = usePlaybookStore((s) => s.start);
   const done = usePlaybookStore((s) => s.done);
   const completed = usePlaybookStore((s) => s.completed);
+  const mark = usePlaybookStore((s) => s.mark);
   const reset = usePlaybookStore((s) => s.reset);
-  const [showFinale, setShowFinale] = useState(false);
 
-  // If the user lands here without a started playbook but is on a paid
-  // tier, kick one off so the hub is never empty.
+  const [showFinale, setShowFinale] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [celebrateId, setCelebrateId] = useState<PlayId | null>(null);
+
+  const { user } = useAuthReady();
+  const fetchQuick = useServerFn(getPlayerQuickProfile);
+  const profile = useQuery({
+    queryKey: ["playbook-self-profile", user?.id ?? null],
+    enabled: !!user?.id,
+    staleTime: 60_000,
+    queryFn: () => fetchQuick({ data: { userId: user!.id } }),
+  });
+  const handle = profile.data?.username ?? null;
+  const displayName = profile.data?.display_name ?? profile.data?.username ?? "Player";
+
   useEffect(() => {
     if (storeTier) return;
     if (liveTier === "free") return;
@@ -87,41 +134,25 @@ function PlaybookPage() {
   const progress = playbookProgress(tier, done);
 
   useEffect(() => {
-    if (completed) setShowFinale(true);
+    if (completed) {
+      // Tiny delay so the final tick celebration is visible before the
+      // finale modal mounts.
+      const t = setTimeout(() => setShowFinale(true), 650);
+      return () => clearTimeout(t);
+    }
   }, [completed]);
 
-  // Micro-celebration when a step transitions to done (reactive across pages).
   useEffect(() => {
-    const unsub = usePlaybookStore.subscribe((s, prev) => {
-      if (s.lastMarked && s.lastMarked !== prev.lastMarked) {
-        const play = s.tier ? PLAYBOOK[s.tier].find((p) => p.id === s.lastMarked!.id) : null;
-        if (!play) return;
-        try { haptic(12); } catch {}
-        toast.success(`${play.title} ✓`, { duration: 2200 });
-      }
-    });
-    return () => unsub();
-  }, []);
-
-  // Re-sync from storage on focus + route return.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onFocus = () => { try { usePlaybookStore.persist.rehydrate(); } catch {} };
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("visibilitychange", onFocus);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("visibilitychange", onFocus);
-    };
-  }, []);
+    if (!celebrateId) return;
+    const t = setTimeout(() => setCelebrateId(null), 1100);
+    return () => clearTimeout(t);
+  }, [celebrateId]);
 
   if (!tier) {
     return (
       <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
         <h1 className="font-display text-2xl font-black text-pearl">No active playbook</h1>
-        <p className="mt-2 text-sm text-mist">
-          Activate a membership to unlock your Playbook.
-        </p>
+        <p className="mt-2 text-sm text-mist">Activate a membership to unlock your Playbook.</p>
         <Link
           to="/membership"
           className="mt-6 rounded-full border border-gold/50 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-gold"
@@ -133,10 +164,32 @@ function PlaybookPage() {
   }
 
   function handlePlay(id: PlayId, to: string) {
+    // STEP 1 — instant tick + celebration (always runs, idempotent in store)
+    const wasNew = mark(id);
+    if (wasNew) {
+      try { haptic(14); } catch {}
+      setCelebrateId(id);
+      const play = PLAYBOOK[tier!].find((p) => p.id === id);
+      if (play) toast.success(`${play.title} ✓`, { duration: 1800 });
+    }
+
+    // STEP 2 — perform the play's action
+    if (id === "card.share") {
+      if (user?.id) {
+        setShareOpen(true);
+      } else if (typeof window !== "undefined") {
+        try {
+          navigator.clipboard?.writeText(window.location.origin);
+          toast.success("Link copied — share it anywhere");
+        } catch {}
+      }
+      return;
+    }
     if (id === "store.early") {
       try { window.sessionStorage.setItem("ilwir.drops.celebrate", "1"); } catch {}
     }
-    nav({ to });
+    // Small delay so users see the tick fire before navigation
+    setTimeout(() => nav({ to }), wasNew ? 280 : 0);
   }
 
   return (
@@ -145,15 +198,13 @@ function PlaybookPage() {
         <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold/80">
           Your {tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite"} Playbook
         </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-pearl">
-          First moves.
-        </h1>
+        <h1 className="mt-1 font-display text-3xl font-black text-pearl">First moves.</h1>
         <p className="mt-1 text-sm text-mist">
-          Short, sharp, on-brand. Tap each play to make it real.
+          Tap each play — your tick turns green the moment you do.
         </p>
         <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-gold to-emerald-glow transition-all"
+            className="h-full rounded-full bg-gradient-to-r from-gold to-emerald-glow transition-all duration-500"
             style={{ width: `${(progress.done / Math.max(progress.total, 1)) * 100}%` }}
           />
         </div>
@@ -165,18 +216,40 @@ function PlaybookPage() {
       <ul className="flex flex-col gap-2.5">
         {plays.map((p) => {
           const isDone = !!done[p.id];
-          // Hide steps that aren't actually unlocked for this tier (safety):
           if (p.id === "store.early" && !hasPerk(tier, "store.earlyAccess48h")) return null;
           return (
             <li
               key={p.id}
-              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3"
+              className="relative flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3"
             >
-              {isDone ? (
-                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
-              ) : (
-                <Circle className="h-5 w-5 shrink-0 text-mist" />
-              )}
+              <div className="relative h-5 w-5 shrink-0">
+                <AnimatePresence mode="popLayout">
+                  {isDone ? (
+                    <motion.span
+                      key="done"
+                      initial={{ scale: 0.5, opacity: 0, rotate: -20 }}
+                      animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 18 }}
+                      className="absolute inset-0"
+                    >
+                      <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="todo"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="absolute inset-0"
+                    >
+                      <Circle className="h-5 w-5 text-mist" />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+                {celebrateId === p.id && (
+                  <Confetti />
+                )}
+              </div>
               <div className="flex-1">
                 <p className="font-display text-[14px] font-bold text-pearl">{p.title}</p>
                 <p className="text-[12px] text-mist">{p.desc}</p>
@@ -184,7 +257,7 @@ function PlaybookPage() {
               <button
                 type="button"
                 onClick={() => handlePlay(p.id, p.to)}
-                className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+                className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold transition active:scale-95 hover:bg-gold/20"
               >
                 {p.cta}
                 <ArrowRight className="h-3 w-3" />
@@ -203,6 +276,16 @@ function PlaybookPage() {
         </div>
       )}
 
+      {user?.id && (
+        <PlayerCardExportSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          userId={user.id}
+          handle={handle ?? "player"}
+          displayName={displayName}
+        />
+      )}
+
       {showFinale && (
         <CompletionScene
           open
@@ -212,19 +295,79 @@ function PlaybookPage() {
           subtitle={FINALE[tier].subtitle}
           icon={Sparkles}
         >
-          <div className="flex flex-col gap-2.5">
-            <PremiumButton variant="gold" className="w-full" onClick={() => { setShowFinale(false); nav({ to: "/membership/overview" }); }}>
-              See everything you unlocked
+          <div className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2 text-left">
+              {FINALE[tier].overview.map((o) => (
+                <li
+                  key={o.title}
+                  className="rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5"
+                >
+                  <p className="font-display text-[13px] font-bold text-pearl">{o.title}</p>
+                  <p className="mt-0.5 text-[12px] leading-snug text-mist">{o.desc}</p>
+                </li>
+              ))}
+            </ul>
+            <PremiumButton
+              variant="gold"
+              className="w-full"
+              onClick={() => {
+                setShowFinale(false);
+                nav({ to: "/membership/overview" });
+              }}
+            >
+              See the full overview
             </PremiumButton>
-            <PremiumButton variant="primary" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/sessions" }); }}>
+            <PremiumButton
+              variant="primary"
+              className="w-full"
+              onClick={() => {
+                setShowFinale(false);
+                reset();
+                nav({ to: "/sessions" });
+              }}
+            >
               Find a session
             </PremiumButton>
-            <PremiumButton variant="outline" className="w-full" onClick={() => { setShowFinale(false); reset(); nav({ to: "/" }); }}>
+            <PremiumButton
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setShowFinale(false);
+                reset();
+                nav({ to: "/" });
+              }}
+            >
               Back to home
             </PremiumButton>
           </div>
         </CompletionScene>
       )}
     </main>
+  );
+}
+
+/** Tiny one-shot confetti — six particles burst from the tick. Reduced-motion
+ *  users get no particles (framer-motion respects prefers-reduced-motion). */
+function Confetti() {
+  const particles = Array.from({ length: 6 });
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0">
+      {particles.map((_, i) => {
+        const angle = (i / particles.length) * Math.PI * 2;
+        const dx = Math.cos(angle) * 18;
+        const dy = Math.sin(angle) * 18;
+        const colors = ["#FACC15", "#10B981", "#F472B6", "#60A5FA"];
+        return (
+          <motion.span
+            key={i}
+            initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+            animate={{ x: dx, y: dy, opacity: 0, scale: 0.6 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
+            className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{ background: colors[i % colors.length] }}
+          />
+        );
+      })}
+    </span>
   );
 }
