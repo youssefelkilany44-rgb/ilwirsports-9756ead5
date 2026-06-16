@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
+import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
+import { listClubPlans } from "@/lib/club-fees.functions";
 
 import {
   getClubDetail,
@@ -104,9 +106,11 @@ function ClubDetailPage() {
   const [annBody, setAnnBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [feeSheetOpen, setFeeSheetOpen] = useState(false);
 
 
   const fetchDetail = useServerFn(getClubDetail);
+  const fetchPlans = useServerFn(listClubPlans);
   const join = useServerFn(joinClub);
   const leave = useServerFn(leaveClub);
   const postAnn = useServerFn(postAnnouncement);
@@ -116,6 +120,13 @@ function ClubDetailPage() {
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
+
+  const { data: plansData } = useQuery({
+    queryKey: ["club-plans", clubId],
+    queryFn: () => fetchPlans({ data: { clubId } }),
+    staleTime: 30_000,
+  });
+  const hasPaidPlans = (plansData?.plans ?? []).length > 0;
 
   if (isLoading || !data) {
     return (
@@ -131,6 +142,10 @@ function ClubDetailPage() {
 
   async function toggleMembership() {
     if (busy) return;
+    if (!isMember && hasPaidPlans) {
+      setFeeSheetOpen(true);
+      return;
+    }
     setBusy(true);
     try {
       if (isMember) {
@@ -217,14 +232,32 @@ function ClubDetailPage() {
                 : "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
             }`}
           >
-            {data.meRole === "owner" ? "Owner" : isMember ? "Leave" : "Join"}
+            {data.meRole === "owner"
+              ? "Owner"
+              : isMember
+                ? "Leave"
+                : hasPaidPlans
+                  ? "Join · paid"
+                  : "Join"}
           </button>
 
         </div>
+        {isAdmin && (
+          <div className="mt-3">
+            <Link
+              to="/clubs_/$clubId/manage"
+              params={{ clubId }}
+              className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Manage console
+            </Link>
+          </div>
+        )}
         {c.description && (
           <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
         )}
       </div>
+
 
       <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
@@ -399,6 +432,15 @@ function ClubDetailPage() {
         <ClubShareSheet
           club={{ id: c.id, slug: c.slug, name: c.name }}
           onClose={() => setShareOpen(false)}
+        />
+      )}
+      {feeSheetOpen && (
+        <ClubFeeJoinSheet
+          clubId={c.id}
+          onClose={() => setFeeSheetOpen(false)}
+          onSubmitted={() => {
+            qc.invalidateQueries({ queryKey: ["club", clubId] });
+          }}
         />
       )}
     </div>
