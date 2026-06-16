@@ -62,26 +62,28 @@ function ChatsPage() {
   // Realtime: re-fetch the list whenever a DM message arrives or a read marker changes,
   // and on session chat messages so unread counts and last-activity sort stay live.
   useEffect(() => {
-    let uid: string | null = null;
-    let ch: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
+    let cleanup: (() => void) | null = null;
     (async () => {
-      uid = await currentUserId();
+      const uid = await currentUserId();
       if (!uid || cancelled) return;
       const invalidate = () => qc.invalidateQueries({ queryKey: ["chats-overview"] });
-      ch = supabase
-        .channel(`chats-overview-${uid}`)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, invalidate)
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_messages" }, invalidate)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
-        .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
-        .subscribe();
+      cleanup = createSafeChannel(
+        `chats-overview-${uid}`,
+        (ch) =>
+          ch
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, invalidate)
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_messages" }, invalidate)
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_threads" }, invalidate)
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
+            .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate),
+      );
+      if (cancelled) { try { cleanup?.(); } catch {} cleanup = null; }
     })();
     return () => {
       cancelled = true;
-      if (ch) supabase.removeChannel(ch);
+      try { cleanup?.(); } catch {}
     };
   }, [qc]);
 
