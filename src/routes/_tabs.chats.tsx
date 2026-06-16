@@ -610,7 +610,8 @@ async function fetchChats(): Promise<ChatRow[]> {
           .select("id", { count: "exact", head: true })
           .eq("session_id", sid)
           .neq("user_id", uid)
-          .gt("created_at", cutoff);
+          .gt("created_at", cutoff)
+          .is("deleted_at", null);
         return [sid, count ?? 0] as const;
       }),
     );
@@ -687,7 +688,8 @@ async function fetchChats(): Promise<ChatRow[]> {
           .select("id", { count: "exact", head: true })
           .eq("thread_id", tid)
           .neq("sender_id", uid)
-          .gt("created_at", cutoff);
+          .gt("created_at", cutoff)
+          .is("deleted_at", null);
         return [tid, count ?? 0] as const;
       }),
     );
