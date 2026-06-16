@@ -6698,6 +6698,7 @@ export type Database = {
           avatar_url: string
           cancel_at_period_end: boolean
           display_name: string
+          effective_status: string
           id: string
           period_end: string
           period_start: string
