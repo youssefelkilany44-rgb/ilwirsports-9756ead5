@@ -52,18 +52,36 @@ export function useMembership() {
   const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`membership:${user.id}:${instanceIdRef.current}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["membership", user.id] });
-        },
-      )
-      .subscribe();
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      const topic = `membership:${user.id}:${instanceIdRef.current}:${Math.random().toString(36).slice(2)}`;
+      ch = supabase
+        .channel(topic)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "memberships", filter: `user_id=eq.${user.id}` },
+          () => {
+            try {
+              qc.invalidateQueries({ queryKey: ["membership", user.id] });
+            } catch {
+              /* never throw from realtime callback */
+            }
+          },
+        )
+        .subscribe((_status) => {
+          // Degrade silently on CHANNEL_ERROR / TIMED_OUT / CLOSED — the app
+          // keeps working via the normal query above.
+        });
+    } catch {
+      // Realtime is an enhancement; failures must never break render.
+      ch = null;
+    }
     return () => {
-      supabase.removeChannel(ch);
+      try {
+        if (ch) supabase.removeChannel(ch);
+      } catch {
+        /* ignore */
+      }
     };
   }, [user?.id, qc]);
 
