@@ -235,7 +235,7 @@ function MembershipSuccessPage() {
   }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier]);
 
   if (state.status === "activating") {
-    return <ConfirmingState />;
+    return <ActivationProgress tier={paidTierFrom((search as any).tier, undefined as any)} />;
   }
   if (state.status === "pending") {
     return <PendingState />;
@@ -244,20 +244,8 @@ function MembershipSuccessPage() {
 }
 
 // ---------- Beat 0 — Confirming ----------
+// (Replaced by ActivationProgress)
 
-function ConfirmingState() {
-  return (
-    <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
-      <Loader2 className="h-10 w-10 animate-spin text-gold" />
-      <h1 className="mt-5 font-display text-3xl font-black text-pearl">
-        Setting up your membership
-      </h1>
-      <p className="mt-2 text-sm text-mist">
-        Hang tight — locking everything in for you. This only takes a moment.
-      </p>
-    </main>
-  );
-}
 
 function PendingState() {
   return (
