@@ -232,8 +232,9 @@ export function MembershipInlineBanner({
   cta?: string;
   className?: string;
 }) {
+  const mounted = useClientMounted();
   const { enabled, isMember } = useMembershipEntryState();
-  if (!enabled || isMember) return null;
+  if (!mounted || !enabled || isMember) return null;
   return (
     <Link
       to="/membership"
