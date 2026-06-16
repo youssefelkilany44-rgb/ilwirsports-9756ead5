@@ -245,8 +245,8 @@ function PendingState() {
         All paid — almost there
       </h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
-        Your bank is still confirming. We'll email you the second it's live —
-        nothing more for you to do.
+        Your bank is still confirming. Check Billing in a minute — your
+        receipt and access will land there automatically.
       </p>
       <Link
         to="/membership/billing"
