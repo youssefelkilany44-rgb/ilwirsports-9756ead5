@@ -113,57 +113,53 @@ export function TopBar() {
   // is written for this user (push delivery, in-app campaign, etc.).
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`tb-notif:${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "notification_history",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const row = payload?.new;
-          if (!row?.id || row.opened_at) return;
-          // Count is owned by useUnreadNotifications; here we only toast.
-          if (row.title || row.body) {
-            toast(row.title || "New notification", {
-              description: row.body || undefined,
-              action: row.url
-                ? {
-                    label: "Open",
-                    onClick: () => {
-                      if (typeof window !== "undefined") {
-                        window.location.assign(row.url);
-                      }
-                    },
-                  }
-                : undefined,
-            });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "notification_history",
-          filter: `user_id=eq.${user.id}`,
-        },
-        (payload: any) => {
-          const prev = payload?.old;
-          const next = payload?.new;
-          if (!next) return;
-          // Count decrement on read is handled inside useUnreadNotifications.
-          void prev; void next;
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+    return createSafeChannel(
+      `tb-notif:${user.id}`,
+      (ch) => ch
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "notification_history",
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload: any) => {
+            const row = payload?.new;
+            if (!row?.id || row.opened_at) return;
+            if (row.title || row.body) {
+              toast(row.title || "New notification", {
+                description: row.body || undefined,
+                action: row.url
+                  ? {
+                      label: "Open",
+                      onClick: () => {
+                        if (typeof window !== "undefined") {
+                          window.location.assign(row.url);
+                        }
+                      },
+                    }
+                  : undefined,
+              });
+            }
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "notification_history",
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload: any) => {
+            const prev = payload?.old;
+            const next = payload?.new;
+            if (!next) return;
+            void prev; void next;
+          },
+        ),
+    );
   }, [user?.id]);
 
   return (
