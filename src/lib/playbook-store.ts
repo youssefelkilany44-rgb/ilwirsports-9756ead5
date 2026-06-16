@@ -75,7 +75,8 @@ type State = {
   mark: (id: PlayId) => boolean;
   dismiss: () => void;
   reset: () => void;
-  sync: () => void;
+  sync: () => boolean;
+  hydrated: boolean;
   setDropsCelebrated: () => void;
 };
 
@@ -88,9 +89,13 @@ export const usePlaybookStore = create<State>()(
       completed: false,
       drops_celebrated: false,
       lastMarked: null,
+      hydrated: false,
       start: (tier) => {
         const s = get();
-        const done = s.tier === tier ? { "card.reveal": true, ...s.done } : { "card.reveal": true };
+        const persisted = readPersistedPlaybook();
+        const persistedDone = persisted?.tier === tier ? (persisted.done ?? {}) : {};
+        const currentDone = s.tier === tier ? s.done : {};
+        const done = { ...persistedDone, ...currentDone, "card.reveal": true };
         set({ tier, done, dismissed: false, completed: progressIsComplete(tier, done) });
       },
       mark: (id) => {
@@ -107,7 +112,7 @@ export const usePlaybookStore = create<State>()(
       setDropsCelebrated: () => set({ drops_celebrated: true }),
       sync: () => {
         const persisted = readPersistedPlaybook();
-        if (!persisted?.tier) return;
+        if (!persisted?.tier) return false;
         set((s) => {
           const tier = persisted.tier as Exclude<MembershipTier, "free">;
           const done = s.tier === tier
@@ -122,6 +127,7 @@ export const usePlaybookStore = create<State>()(
             completed: progressIsComplete(tier, done),
           };
         });
+        return true;
       },
       reset: () =>
         set({
@@ -140,6 +146,11 @@ export const usePlaybookStore = create<State>()(
           ? window.localStorage
           : { getItem: () => null, setItem: () => {}, removeItem: () => {} },
       ),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        state.hydrated = true;
+        state.sync();
+      },
     },
   ),
 );

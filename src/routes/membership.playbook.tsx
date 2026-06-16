@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
-import { haptic } from "@/lib/haptics";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
   CompletionScene,
   PremiumButton,
@@ -110,6 +110,7 @@ function PlaybookPage() {
   const [showFinale, setShowFinale] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [celebrateId, setCelebrateId] = useState<PlayId | null>(null);
+  const { reduced } = useMotionPreference();
 
   const { user } = useAuthReady();
   const fetchQuick = useServerFn(getPlayerQuickProfile);
@@ -123,8 +124,8 @@ function PlaybookPage() {
   const displayName = profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   useEffect(() => {
-    sync();
-    if (storeTier) return;
+    const hasPersisted = sync();
+    if (storeTier || hasPersisted) return;
     if (liveTier === "free") return;
     start(liveTier as Exclude<MembershipTier, "free">);
   }, [storeTier, liveTier, start, sync, pathname]);
@@ -183,10 +184,7 @@ function PlaybookPage() {
     // STEP 1 — instant tick + celebration (always runs, idempotent in store)
     const wasNew = mark(id);
     if (wasNew) {
-      try { haptic(14); } catch {}
       setCelebrateId(id);
-      const play = PLAYBOOK[tier!].find((p) => p.id === id);
-      if (play) toast.success(`${play.title} ✓`, { duration: 1800 });
     }
 
     // STEP 2 — perform the play's action
@@ -244,9 +242,9 @@ function PlaybookPage() {
                   {isDone ? (
                     <motion.span
                       key="done"
-                      initial={{ scale: 0.5, opacity: 0, rotate: -20 }}
-                      animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                      transition={{ type: "spring", stiffness: 420, damping: 18 }}
+                      initial={reduced ? false : { scale: 0.5, opacity: 0, rotate: -20 }}
+                      animate={reduced ? { scale: 1, opacity: 1, rotate: 0 } : { scale: 1, opacity: 1, rotate: 0 }}
+                      transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 18 }}
                       className="absolute inset-0"
                     >
                       <CheckCircle2 className="h-5 w-5 text-emerald-300" />
@@ -263,7 +261,7 @@ function PlaybookPage() {
                     </motion.span>
                   )}
                 </AnimatePresence>
-                {celebrateId === p.id && (
+                {celebrateId === p.id && !reduced && (
                   <Confetti />
                 )}
               </div>
