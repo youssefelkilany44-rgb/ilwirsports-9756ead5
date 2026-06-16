@@ -101,8 +101,8 @@ export function useStorefrontHome(source: StorefrontSource) {
         const res: any = await preview();
         return {
           products: (res?.products ?? []).map(normalizeProduct),
-          collections: (res?.collections ?? []) as StorefrontCollection[],
-          sections: (res?.sections ?? []) as StorefrontSection[],
+          collections: (res?.collections ?? []).map(normalizeCollection),
+          sections: (res?.sections ?? []).map(normalizeSection),
         };
       }
       const [rows, content] = await Promise.all([
@@ -111,8 +111,8 @@ export function useStorefrontHome(source: StorefrontSource) {
       ]);
       return {
         products: (rows ?? []).map(normalizeProduct),
-        collections: (content?.collections ?? []) as StorefrontCollection[],
-        sections: (content?.sections ?? []) as StorefrontSection[],
+        collections: (content?.collections ?? []).map(normalizeCollection),
+        sections: (content?.sections ?? []).map(normalizeSection),
       };
     },
     staleTime: 60_000,
