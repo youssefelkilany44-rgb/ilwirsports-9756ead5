@@ -9,7 +9,7 @@
  *
  * SSR/web-safe. Reduced-motion-safe (Sonner toast + static check).
  */
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
@@ -64,7 +64,7 @@ const FINALE: Record<
       { title: "Unlimited hosting + Featured", desc: "Host as many sessions as you want. Yours carry a Featured badge for 7 days." },
       { title: "Full session history", desc: "Every session you join or host stays in your timeline forever." },
       { title: "Advanced weather & ETA", desc: "Every session card shows precise weather + travel time before you commit." },
-      { title: "Members-only missions", desc: "Extra missions in the Rewards screen, plus 2 streak freezes a month." },
+      { title: "Members-only missions", desc: "Extra monthly challenges, plus 2 streak freezes a month." },
     ],
   },
   pro: {
@@ -75,7 +75,7 @@ const FINALE: Record<
       { title: "Holographic Pro card", desc: "Your card wears the Holo finish. Open it from your profile and share it anywhere." },
       { title: "5% off in the Store", desc: "Your member price is auto-applied at checkout on every item — no code needed." },
       { title: "Top-of-list sessions", desc: "Your hosted sessions ride the top of the Sessions list so more players see them." },
-      { title: "Monthly 24h boost", desc: "Push one of your sessions to the very top for 24h. One free boost lands each month." },
+      { title: "Free XP Boost", desc: "Your free XP Boost — earn double XP for 24 hours, once a month." },
       { title: "Advanced AI insights", desc: "Deeper breakdowns of your game on your Profile and after each session." },
       { title: "10% off platform fees + priority support", desc: "Lower fees on bookings and a faster line to the team." },
     ],
@@ -88,9 +88,9 @@ const FINALE: Record<
       { title: "Elite Crown card", desc: "Your card wears the Crown finish + Elite ring. Open it from your profile and share it anywhere." },
       { title: "10% off + free shipping", desc: "Your member price + free shipping is auto-applied at checkout in the Store." },
       { title: "Top of Home", desc: "Your hosted sessions sit on the very top of the Home feed." },
-      { title: "Monthly 7-day boost", desc: "Push one of your sessions to the top for 7 full days. One free boost lands each month." },
+      { title: "Free XP Boost", desc: "Your free XP Boost — earn double XP for 7 days, once a month." },
       { title: "72h early drops + priority slot", desc: "First in line for every Store drop and for priority match slots." },
-      { title: "Barakah Fund + VIP support", desc: "You contribute to the Barakah Fund and have concierge VIP support." },
+      { title: "Barakah Fund + VIP support", desc: "10% of your fees fund free sessions for others, with a live giving counter and VIP support." },
     ],
   },
 };
@@ -104,6 +104,8 @@ function PlaybookPage() {
   const completed = usePlaybookStore((s) => s.completed);
   const mark = usePlaybookStore((s) => s.mark);
   const reset = usePlaybookStore((s) => s.reset);
+  const sync = usePlaybookStore((s) => s.sync);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   const [showFinale, setShowFinale] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -121,10 +123,24 @@ function PlaybookPage() {
   const displayName = profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   useEffect(() => {
+    sync();
     if (storeTier) return;
     if (liveTier === "free") return;
     start(liveTier as Exclude<MembershipTier, "free">);
-  }, [storeTier, liveTier, start]);
+  }, [storeTier, liveTier, start, sync, pathname]);
+
+  useEffect(() => {
+    sync();
+    if (typeof window === "undefined") return;
+    const onFocus = () => sync();
+    const onVisible = () => { if (document.visibilityState === "visible") sync(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [sync, pathname]);
 
   const tier = (storeTier ?? (liveTier !== "free" ? liveTier : null)) as
     | Exclude<MembershipTier, "free">
@@ -175,8 +191,9 @@ function PlaybookPage() {
 
     // STEP 2 — perform the play's action
     if (id === "card.share") {
+      setShareOpen(true);
       if (user?.id) {
-        setShareOpen(true);
+        return;
       } else if (typeof window !== "undefined") {
         try {
           navigator.clipboard?.writeText(window.location.origin);

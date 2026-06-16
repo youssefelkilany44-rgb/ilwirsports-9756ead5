@@ -35,15 +35,34 @@ export const PLAYBOOK: Record<Exclude<MembershipTier, "free">, Play[]> = {
     { id: "card.reveal", title: "Reveal your Holo card", desc: "Your player card now wears the Holographic Pro finish. Open it and show it off.", cta: "See my card", to: "/profile" },
     { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
     { id: "store.discount", title: "Shop member pricing", desc: "Your 5% member discount is auto-applied to everything in the Store — no code needed. Go see your prices.", cta: "Shop", to: "/store" },
-    { id: "session.boost", title: "Boost a session", desc: "Push one of your own sessions to the top for 24h so more players see it and join. One free boost each month.", cta: "Boost", to: "/sessions" },
+    { id: "session.boost", title: "Use your free XP Boost", desc: "Your free XP Boost — earn double XP for 24 hours, once a month.", cta: "Use boost", to: "/profile" },
   ],
   elite: [
     { id: "card.reveal", title: "Reveal your Crown card", desc: "Your player card now wears the Elite Crown finish. Open it and show it off.", cta: "See my card", to: "/profile" },
     { id: "card.share", title: "Share your card", desc: "Send it to WhatsApp or Instagram, or copy the link. Friends who join through it become your referrals.", cta: "Share", to: "/profile" },
     { id: "store.discount", title: "Shop member pricing", desc: "Your 10% member discount + free shipping is auto-applied to everything in the Store — no code needed.", cta: "Shop", to: "/store" },
-    { id: "vip.use", title: "Boost a session", desc: "Push one of your own sessions to the top for 7 days so more players see it and join. One free boost each month.", cta: "Boost", to: "/sessions" },
+    { id: "vip.use", title: "Use your free XP Boost", desc: "Your free XP Boost — earn double XP for 7 days, once a month.", cta: "Use boost", to: "/profile" },
   ],
 };
+
+function readPersistedPlaybook() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem("ilwir.playbook.v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { state?: Partial<State> } | null;
+    return parsed?.state ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function progressIsComplete(
+  tier: Exclude<MembershipTier, "free"> | null,
+  done: Record<string, boolean>,
+) {
+  return !!tier && PLAYBOOK[tier].every((p) => done[p.id]);
+}
 
 type State = {
   tier: Exclude<MembershipTier, "free"> | null;
@@ -56,6 +75,7 @@ type State = {
   mark: (id: PlayId) => boolean;
   dismiss: () => void;
   reset: () => void;
+  sync: () => void;
   setDropsCelebrated: () => void;
 };
 
@@ -70,13 +90,8 @@ export const usePlaybookStore = create<State>()(
       lastMarked: null,
       start: (tier) => {
         const s = get();
-        if (s.tier === tier && s.completed) return;
-        set({
-          tier,
-          done: { "card.reveal": true }, // endowed progress
-          dismissed: false,
-          completed: false,
-        });
+        const done = s.tier === tier ? { "card.reveal": true, ...s.done } : { "card.reveal": true };
+        set({ tier, done, dismissed: false, completed: progressIsComplete(tier, done) });
       },
       mark: (id) => {
         const s = get();
@@ -90,6 +105,24 @@ export const usePlaybookStore = create<State>()(
       },
       dismiss: () => set({ dismissed: true }),
       setDropsCelebrated: () => set({ drops_celebrated: true }),
+      sync: () => {
+        const persisted = readPersistedPlaybook();
+        if (!persisted?.tier) return;
+        set((s) => {
+          const tier = persisted.tier as Exclude<MembershipTier, "free">;
+          const done = s.tier === tier
+            ? { ...(persisted.done ?? {}), ...s.done, "card.reveal": true }
+            : { ...(persisted.done ?? {}), "card.reveal": true };
+          return {
+            tier,
+            done,
+            dismissed: persisted.dismissed ?? s.dismissed,
+            drops_celebrated: persisted.drops_celebrated ?? s.drops_celebrated,
+            lastMarked: persisted.lastMarked ?? s.lastMarked,
+            completed: progressIsComplete(tier, done),
+          };
+        });
+      },
       reset: () =>
         set({
           tier: null,
@@ -97,6 +130,7 @@ export const usePlaybookStore = create<State>()(
           dismissed: false,
           completed: false,
           drops_celebrated: false,
+          lastMarked: null,
         }),
     }),
     {
