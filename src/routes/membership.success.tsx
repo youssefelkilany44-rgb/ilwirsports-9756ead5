@@ -319,9 +319,10 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
   const markPlay = usePlaybookStore((s) => s.mark);
 
   useEffect(() => {
-    startPlaybook(tier);
+    // Key the playbook to this membership row so a re-subscribe starts fresh.
+    startPlaybook(tier, detail.data?.id ?? null);
     notifyActivationLive(tier, activationToastKey);
-  }, [tier, startPlaybook, activationToastKey]);
+  }, [tier, detail.data?.id, startPlaybook, activationToastKey]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
   const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");
