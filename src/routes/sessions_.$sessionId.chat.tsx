@@ -909,33 +909,31 @@ function ChatPage() {
   // Subscribe to session row changes so chat_status flips propagate instantly.
   useEffect(() => {
     if (!sessionId) return;
-    const ch = supabase
-      .channel(`session-lifecycle:${sessionId}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        (payload) => {
-          const s: any = payload.new;
-          setSessionMeta((prev) => ({
-            ...prev,
-            status: s.status ?? prev.status,
-            chat_status: s.chat_status ?? prev.chat_status,
-            chat_read_only: !!s.chat_read_only,
-            chat_locked_at: s.chat_locked_at ?? null,
-            chat_archived_at: s.chat_archived_at ?? null,
-            chat_ended_summary: s.chat_ended_summary ?? null,
-            chat_unlocked_until: s.chat_unlocked_until ?? null,
-          }));
-          if (s.chat_status === "locked") toast("Chat locked by host");
-          else if (s.chat_status === "ended") toast("Session chat archived");
-          else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
-          else if (s.chat_status === "active") toast.success("Chat reopened");
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+    return createSafeChannel(
+      `session-lifecycle:${sessionId}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+          (payload) => {
+            const s: any = payload.new;
+            setSessionMeta((prev) => ({
+              ...prev,
+              status: s.status ?? prev.status,
+              chat_status: s.chat_status ?? prev.chat_status,
+              chat_read_only: !!s.chat_read_only,
+              chat_locked_at: s.chat_locked_at ?? null,
+              chat_archived_at: s.chat_archived_at ?? null,
+              chat_ended_summary: s.chat_ended_summary ?? null,
+              chat_unlocked_until: s.chat_unlocked_until ?? null,
+            }));
+            if (s.chat_status === "locked") toast("Chat locked by host");
+            else if (s.chat_status === "ended") toast("Session chat archived");
+            else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
+            else if (s.chat_status === "active") toast.success("Chat reopened");
+          },
+        ),
+    );
   }, [sessionId]);
 
   async function hostLock() {
