@@ -377,6 +377,23 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
             </ul>
           </div>
 
+          {tier === "elite" ? (
+            <section
+              aria-label="Barakah Fund"
+              className="overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-4"
+            >
+              <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
+                I lead &amp; give · Barakah Fund
+              </p>
+              <p className="mt-1 font-display text-[14px] font-bold text-pearl">
+                10% of your fees fund free sessions for others.
+              </p>
+              <p className="mt-0.5 text-[12px] text-mist">
+                Live giving counter updates as the community plays.
+              </p>
+            </section>
+          ) : null}
+
           {/* Beat 3 — CTAs (ordered) */}
           <div className="flex flex-col gap-2.5">
             <PremiumButton
