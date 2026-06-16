@@ -1,7 +1,10 @@
 /**
  * PlaybookPill — floating "Playbook X/Y" pill that follows the new
- * member across the app during onboarding. Tapping it returns to the
- * Playbook hub. Hidden once dismissed or completed.
+ * member across the app during onboarding. Hidden once dismissed,
+ * completed, or when the user is no longer a current member.
+ *
+ * Tied to membership lifecycle: reacts immediately when the user becomes
+ * free/expired or starts a brand-new cycle (re-subscribe).
  *
  * SSR-safe (renders nothing on the server) and fails silently if
  * localStorage is unavailable.
@@ -10,10 +13,20 @@ import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Sparkles, X } from "lucide-react";
 import { usePlaybookStore, playbookProgress } from "@/lib/playbook-store";
+import { useMembership } from "@/hooks/use-membership";
 
 export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+
+  const { tier: liveTier, membershipId, isReady } = useMembership();
+  const syncWithMembership = usePlaybookStore((s) => s.syncWithMembership);
+
+  // Reconcile playbook progress with the live membership state.
+  useEffect(() => {
+    if (!isReady) return;
+    syncWithMembership(liveTier, membershipId);
+  }, [isReady, liveTier, membershipId, syncWithMembership]);
 
   const tier = usePlaybookStore((s) => s.tier);
   const done = usePlaybookStore((s) => s.done);
@@ -23,6 +36,8 @@ export function PlaybookPill() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   if (!mounted) return null;
+  // Non-member or no current cycle → never show.
+  if (liveTier === "free") return null;
   if (!tier || dismissed || completed) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;

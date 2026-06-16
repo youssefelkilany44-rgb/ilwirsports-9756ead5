@@ -20,14 +20,31 @@ export const getMyMembership = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     try {
-      const { data, error } = await supabase.rpc("get_active_membership_tier", {
+      const { data: tierData, error: tierErr } = await supabase.rpc("get_active_membership_tier", {
         _user_id: userId,
       });
-      if (error) throw error;
-      const tier: MembershipTier = (data as MembershipTier | null) ?? "free";
-      return { tier, ok: true as const };
+      if (tierErr) throw tierErr;
+      const tier: MembershipTier = (tierData as MembershipTier | null) ?? "free";
+      // Also resolve which row that effective tier comes from so the
+      // Playbook can key its progress to a specific membership cycle.
+      let membership_id: string | null = null;
+      let period_start: string | null = null;
+      if (tier !== "free") {
+        const { data: row } = await supabase
+          .from("memberships")
+          .select("id,period_start")
+          .eq("user_id", userId)
+          .eq("tier", tier)
+          .in("status", ["active", "cancelled"])
+          .order("period_end", { ascending: false, nullsFirst: false })
+          .limit(1)
+          .maybeSingle();
+        membership_id = row?.id ?? null;
+        period_start = row?.period_start ?? null;
+      }
+      return { tier, membership_id, period_start, ok: true as const };
     } catch {
-      return { tier: "free" as MembershipTier, ok: false as const };
+      return { tier: "free" as MembershipTier, membership_id: null, period_start: null, ok: false as const };
     }
   });
 

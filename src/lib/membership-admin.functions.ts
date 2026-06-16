@@ -130,6 +130,22 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
+    // Cancel any HitPay recurring billing so no further charges occur.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: mem } = await supabaseAdmin
+        .from("memberships")
+        .select("recurring_billing_id, provider")
+        .eq("user_id", data.user_id)
+        .eq("tier", data.tier)
+        .maybeSingle();
+      if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
+        const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+        await hitpayCancelRecurring(mem.recurring_billing_id);
+      }
+    } catch (e) {
+      console.warn("[membership-admin] hitpay cancel failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
@@ -150,6 +166,22 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
+    // Cancel every HitPay recurring billing this user had so no future charge fires.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows } = await supabaseAdmin
+        .from("memberships")
+        .select("recurring_billing_id, provider")
+        .eq("user_id", data.user_id);
+      const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
+      for (const r of rows ?? []) {
+        if (r?.provider === "hitpay" && r.recurring_billing_id) {
+          try { await hitpayCancelRecurring(r.recurring_billing_id); } catch {}
+        }
+      }
+    } catch (e) {
+      console.warn("[membership-admin] reset hitpay cancel failed", (e as Error).message);
+    }
     return { ok: true };
   });
 
