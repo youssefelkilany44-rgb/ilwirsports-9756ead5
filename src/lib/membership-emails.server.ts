@@ -1,0 +1,233 @@
+/**
+ * Membership lifecycle emails — receipt (activation + renewal) and reminders.
+ *
+ * All helpers are fail-silent: errors are caught and logged, never thrown,
+ * so they cannot block activation / renewal / scheduled jobs.
+ */
+import { sendTemplatedEmailServer } from "@/lib/email-server";
+
+const TIER_LABEL: Record<string, string> = {
+  plus: "ILWIR+",
+  pro: "ILWIR Pro",
+  elite: "ILWIR Elite",
+};
+
+function money(cents: number | null | undefined, currency = "MYR"): string {
+  const amount = ((cents ?? 0) as number) / 100;
+  try {
+    return new Intl.NumberFormat("en-MY", {
+      style: "currency",
+      currency,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleDateString("en-MY", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return String(iso);
+  }
+}
+
+/**
+ * Send a transactional receipt for an activation or renewal event.
+ * Idempotent — uses `membership_billing_events.receipt_sent_at` as the
+ * dedupe latch. Safe to call multiple times for the same event.
+ */
+export async function sendMembershipReceipt(opts: {
+  userId: string;
+  tier: string;
+  eventId: string; // membership_billing_events.event_id (HitPay or manual)
+  isRenewal?: boolean;
+}): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Idempotency: only send if this billing event hasn't been receipted.
+    const { data: ev } = await supabaseAdmin
+      .from("membership_billing_events")
+      .select("id, event_id, receipt_sent_at, payload, provider, provider_ref")
+      .eq("event_id", opts.eventId)
+      .maybeSingle();
+    if (!ev) return { ok: false, reason: "event_missing" };
+    if (ev.receipt_sent_at) return { ok: false, reason: "duplicate" };
+
+    // Membership row → period dates
+    const { data: ms } = await supabaseAdmin
+      .from("memberships")
+      .select("period_start, period_end")
+      .eq("user_id", opts.userId)
+      .eq("tier", opts.tier as any)
+      .maybeSingle();
+
+    // Most recent intent for amount + currency + cycle
+    const { data: intent } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("amount_cents, currency, cycle")
+      .eq("user_id", opts.userId)
+      .eq("tier", opts.tier as any)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // User email
+    const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(opts.userId);
+    const email = userRow?.user?.email;
+    if (!email) {
+      await supabaseAdmin
+        .from("membership_billing_events")
+        .update({ receipt_sent_at: new Date().toISOString() })
+        .eq("id", ev.id);
+      return { ok: false, reason: "no_email" };
+    }
+
+    const tierLabel = TIER_LABEL[opts.tier] ?? opts.tier.toUpperCase();
+    const cycleLabel = intent?.cycle === "yearly" ? "Yearly" : "Monthly";
+    const currency = intent?.currency ?? "MYR";
+    const amountFormatted = money(intent?.amount_cents ?? null, currency);
+
+    const res = await sendTemplatedEmailServer({
+      templateName: "membership-receipt",
+      recipientEmail: email,
+      idempotencyKey: `mem-receipt:${ev.event_id}`,
+      templateData: {
+        mode: "receipt",
+        tierLabel,
+        amountFormatted,
+        cycleLabel,
+        periodStart: fmtDate(ms?.period_start ?? null),
+        periodEnd: fmtDate(ms?.period_end ?? null),
+        reference: ev.provider_ref ?? ev.event_id,
+        isRenewal: !!opts.isRenewal,
+      },
+    });
+
+    // Mark as sent regardless of provider success so we don't loop forever
+    // on a poison address; failures are still recorded in `email_send_log`.
+    await supabaseAdmin
+      .from("membership_billing_events")
+      .update({ receipt_sent_at: new Date().toISOString() })
+      .eq("id", ev.id);
+
+    return res;
+  } catch (e) {
+    console.warn("[mem-receipt] failed", (e as Error)?.message);
+    return { ok: false, reason: "exception" };
+  }
+}
+
+/**
+ * T-3 renewal/end reminder for one membership row.
+ * Uses `memberships.renewal_reminder_period_end` as the latch so each
+ * cycle reminds at most once.
+ */
+export async function sendMembershipRenewalReminder(opts: {
+  userId: string;
+  tier: string;
+  cancelAtPeriodEnd: boolean;
+  periodEnd: string; // ISO
+}): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: ms } = await supabaseAdmin
+      .from("memberships")
+      .select("id, renewal_reminder_period_end")
+      .eq("user_id", opts.userId)
+      .eq("tier", opts.tier as any)
+      .maybeSingle();
+    if (!ms) return { ok: false, reason: "no_row" };
+    if (
+      ms.renewal_reminder_period_end &&
+      new Date(ms.renewal_reminder_period_end).toISOString() ===
+        new Date(opts.periodEnd).toISOString()
+    ) {
+      return { ok: false, reason: "already_sent" };
+    }
+
+    // In-app notification (always)
+    const tierLabel = TIER_LABEL[opts.tier] ?? opts.tier.toUpperCase();
+    const dateStr = (() => {
+      try {
+        return new Date(opts.periodEnd).toLocaleDateString("en-MY", {
+          day: "numeric",
+          month: "short",
+        });
+      } catch {
+        return opts.periodEnd;
+      }
+    })();
+
+    const { data: intent } = await supabaseAdmin
+      .from("membership_billing_intents")
+      .select("amount_cents, currency")
+      .eq("user_id", opts.userId)
+      .eq("tier", opts.tier as any)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const amountFormatted = money(intent?.amount_cents ?? null, intent?.currency ?? "MYR");
+
+    const title = opts.cancelAtPeriodEnd
+      ? `Your ILWIR ${tierLabel} ends in 3 days`
+      : `Your ILWIR ${tierLabel} renews in 3 days`;
+    const body = opts.cancelAtPeriodEnd
+      ? `Ends ${dateStr} — resubscribe anytime to keep your features.`
+      : `Renews ${dateStr} — ${amountFormatted}.`;
+
+    try {
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: opts.userId,
+        _type: "membership_reminder",
+        _title: title,
+        _body: body,
+        _link: "/membership/billing",
+      } as any);
+    } catch (e) {
+      console.warn("[mem-reminder] notification failed", (e as Error)?.message);
+    }
+
+    // Optional email — best-effort.
+    try {
+      const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(opts.userId);
+      const email = userRow?.user?.email;
+      if (email) {
+        await sendTemplatedEmailServer({
+          templateName: "membership-receipt",
+          recipientEmail: email,
+          idempotencyKey: `mem-reminder:${opts.userId}:${opts.tier}:${opts.periodEnd}`,
+          templateData: {
+            mode: opts.cancelAtPeriodEnd ? "reminder-end" : "reminder-renew",
+            tierLabel,
+            amountFormatted,
+            cycleLabel: "—",
+            periodStart: "—",
+            periodEnd: fmtDate(opts.periodEnd),
+            reference: "—",
+          },
+        });
+      }
+    } catch (e) {
+      console.warn("[mem-reminder] email failed", (e as Error)?.message);
+    }
+
+    // Latch
+    await supabaseAdmin
+      .from("memberships")
+      .update({ renewal_reminder_period_end: opts.periodEnd })
+      .eq("id", ms.id);
+
+    return { ok: true };
+  } catch (e) {
+    console.warn("[mem-reminder] failed", (e as Error)?.message);
+    return { ok: false, reason: "exception" };
+  }
+}
