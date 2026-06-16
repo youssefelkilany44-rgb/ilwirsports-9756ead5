@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functions";
+import { getMyMembershipReceiptStatus } from "@/lib/membership-lifecycle.functions";
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { getPlayerQuickProfile } from "@/lib/player-identity.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
@@ -308,11 +309,20 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
     queryFn: () => fetchQuick({ data: { userId: user!.id } }),
   });
 
+
   const renewal = formatRenewal(detail.data?.period_end);
   const autoRenew = detail.data?.cancel_at_period_end === false;
   const handle = profile.data?.username ?? null;
   const displayName =
     profile.data?.display_name ?? profile.data?.username ?? "Player";
+
+  const receiptStatus = useQuery({
+    queryKey: ["my-membership-receipt-status"],
+    queryFn: () => getMyMembershipReceiptStatus(),
+    refetchInterval: (q) => ((q.state.data as any)?.sent ? false : 4000),
+    staleTime: 0,
+  });
+  const receiptEmailed = !!(receiptStatus.data as any)?.sent;
 
   const [shareOpen, setShareOpen] = useState(false);
   const startPlaybook = usePlaybookStore((s) => s.start);
@@ -484,14 +494,16 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
           <div className="mt-2 flex flex-col items-center gap-3">
             <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium text-mist">
               <Receipt className="h-3.5 w-3.5" />
-              You're all set · Your receipt is saved in Billing
+              {receiptEmailed
+                ? "Receipt emailed · saved in Billing"
+                : "Your receipt is saved in Billing"}
               {renewal ? (
                 autoRenew
                   ? <> · Next renewal {renewal}</>
                   : <> · Active until {renewal} · renew anytime</>
               ) : null}
             </div>
-            {finalizing ? (
+            {finalizing || !receiptEmailed ? (
               <p className="text-[10px] uppercase tracking-[0.22em] text-mist/60">
                 Finalizing your receipt…
               </p>
