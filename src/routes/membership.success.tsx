@@ -172,6 +172,23 @@ function paidTierFrom(raw: unknown, fallback: PaidTier = "pro"): PaidTier {
   return raw === "plus" || raw === "pro" || raw === "elite" ? (raw as PaidTier) : fallback;
 }
 
+function tierLabel(tier: PaidTier) {
+  return tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite";
+}
+
+function notifyActivationLive(tier: PaidTier, key: string) {
+  try {
+    const storageKey = `ilwir.membership.activation.toast.${key}`;
+    if (typeof window !== "undefined") {
+      if (window.localStorage.getItem(storageKey) === "1") return;
+      window.localStorage.setItem(storageKey, "1");
+    }
+    toast.success(`Your ILWIR ${tierLabel(tier)} is live 🎉`, { duration: 4500 });
+  } catch {
+    try { toast.success(`Your ILWIR ${tierLabel(tier)} is live 🎉`, { duration: 4500 }); } catch {}
+  }
+}
+
 function MembershipSuccessPage() {
   const search = Route.useSearch();
   const qc = useQueryClient();
@@ -186,6 +203,7 @@ function MembershipSuccessPage() {
       ? { status: "active", tier: optimisticTier, finalizing: true }
       : { status: "activating" },
   );
+  const activationToastKey = search.intent ?? search.reference ?? `${optimisticTier ?? "membership"}:${search.status ?? "direct"}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -207,9 +225,7 @@ function MembershipSuccessPage() {
           if (cancelled) {
             // Fire late activation toast if user navigated away.
             const tier = paidTierFrom(result?.tier);
-            try {
-              toast.success(`Your ILWIR ${tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite"} is live 🎉`);
-            } catch {}
+            notifyActivationLive(tier, activationToastKey);
             return;
           }
           qc.invalidateQueries({ queryKey: ["membership"] });
@@ -217,6 +233,7 @@ function MembershipSuccessPage() {
           qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
           qc.invalidateQueries({ queryKey: ["my-billing"] });
           const tier = paidTierFrom(result?.tier);
+          notifyActivationLive(tier, activationToastKey);
           setState({ status: "active", tier, finalizing: false });
           return;
         } catch {
@@ -233,7 +250,7 @@ function MembershipSuccessPage() {
     return () => {
       cancelled = true;
     };
-  }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier]);
+  }, [confirmReturn, qc, search.intent, search.reference, search.status, optimisticTier, activationToastKey]);
 
   if (state.status === "activating") {
     return <ActivationProgress tier={paidTierFrom((search as any).tier, undefined as any)} />;
@@ -241,7 +258,7 @@ function MembershipSuccessPage() {
   if (state.status === "pending") {
     return <PendingState />;
   }
-  return <CelebrationState tier={state.tier} finalizing={state.finalizing} />;
+  return <CelebrationState tier={state.tier} finalizing={state.finalizing} activationToastKey={activationToastKey} />;
 }
 
 // ---------- Beat 0 — Confirming ----------
@@ -271,7 +288,7 @@ function PendingState() {
 
 // ---------- Beats 1–5 — Celebration ----------
 
-function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: boolean }) {
+function CelebrationState({ tier, finalizing, activationToastKey }: { tier: PaidTier; finalizing: boolean; activationToastKey: string }) {
   const preset = TIER_PRESENTATION[tier];
   const nav = useNavigate();
   const { user } = useAuthReady();
@@ -303,7 +320,8 @@ function CelebrationState({ tier, finalizing }: { tier: PaidTier; finalizing: bo
 
   useEffect(() => {
     startPlaybook(tier);
-  }, [tier, startPlaybook]);
+    notifyActivationLive(tier, activationToastKey);
+  }, [tier, startPlaybook, activationToastKey]);
 
   const discountPct = useMemo(() => memberDiscountPct(tier), [tier]);
   const hasEarlyAccess = hasPerk(tier, "store.earlyAccess48h") || hasPerk(tier, "store.earlyAccess72h");

@@ -37,6 +37,7 @@ import { PlayerIdentityProvider } from "@/components/identity/PlayerIdentityProv
 import { useMembership } from "@/hooks/use-membership";
 import { MembershipBanner } from "@/components/membership/MembershipBanner";
 import { PlaybookPill } from "@/components/membership/PlaybookPill";
+import { PlaybookCelebrationBridge } from "@/components/membership/PlaybookCelebrationBridge";
 
 function MembershipHydrator() {
   useMembership();
@@ -541,6 +542,7 @@ function RootComponent() {
         {!hideBottomNav && <BottomNav />}
         <Toaster theme="dark" position="top-center" richColors />
         <PlaybookPill />
+        <PlaybookCelebrationBridge />
         <NetworkStatusIndicator />
         <AnalyticsDebugOverlay />
         <SeoDiagnosticsPanel />
