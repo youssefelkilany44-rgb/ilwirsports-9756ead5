@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { computeCapacity, nextBackoffMs } from "@/lib/capacity";
 import { track } from "@/lib/analytics";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
