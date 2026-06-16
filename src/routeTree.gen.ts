@@ -214,6 +214,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
+import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
@@ -1334,6 +1335,11 @@ const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   path: '/clubs/$clubId/room',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClubsClubIdManageRoute = ClubsClubIdManageRouteImport.update({
+  id: '/clubs_/$clubId/manage',
+  path: '/clubs/$clubId/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
   id: '/api/public/sw-error',
   path: '/api/public/sw-error',
@@ -1935,6 +1941,7 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2208,6 +2215,7 @@ export interface FileRoutesByTo {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2487,6 +2495,7 @@ export interface FileRoutesById {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2765,6 +2774,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3038,6 +3048,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3316,6 +3327,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3478,6 +3490,7 @@ export interface RootRouteChildren {
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
+  ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
@@ -4957,6 +4970,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdRoomRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clubs_/$clubId/manage': {
+      id: '/clubs_/$clubId/manage'
+      path: '/clubs/$clubId/manage'
+      fullPath: '/clubs/$clubId/manage'
+      preLoaderRoute: typeof ClubsClubIdManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sw-error': {
       id: '/api/public/sw-error'
       path: '/api/public/sw-error'
@@ -6054,6 +6074,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
+  ClubsClubIdManageRoute: ClubsClubIdManageRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
