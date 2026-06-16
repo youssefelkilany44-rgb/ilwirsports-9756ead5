@@ -45,7 +45,6 @@ export function useSessionParticipation(opts: {
   const [joined, setJoined] = useState<number>(joinedSeed ?? 0);
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
-  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
@@ -82,33 +81,24 @@ export function useSessionParticipation(opts: {
     };
 
     refetch();
-    // Unique per-instance suffix: if two surfaces on the same page mount
-    // this hook for the same session, they'd otherwise collide on
-    // `participation:${sessionId}` and Realtime would reject the second
-    // `.on()` with "cannot add postgres_changes callbacks after subscribe()".
-    const ch = supabase
-      .channel(`participation:${sessionId}:${instanceIdRef.current}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_participants",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => {
-          if (!cancelled) refetch();
-        },
-      )
-      .subscribe();
+    const cleanup = createSafeChannel(
+      `participation:${sessionId}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "session_participants",
+            filter: `session_id=eq.${sessionId}`,
+          },
+          () => { if (!cancelled) refetch(); },
+        ),
+    );
 
     return () => {
       cancelled = true;
-      try {
-        supabase.removeChannel(ch);
-      } catch {
-        /* noop */
-      }
+      cleanup();
     };
   }, [sessionId, user?.id]);
 
