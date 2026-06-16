@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
@@ -334,10 +335,10 @@ function PaymentsConsole() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "payment_audit_logs", filter: `session_id=eq.${sessionId}` },
         () => qc.invalidateQueries({ queryKey: auditQueryKey }),
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);

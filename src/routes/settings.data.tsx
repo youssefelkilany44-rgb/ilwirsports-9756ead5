@@ -21,6 +21,7 @@ import {
   type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 import { exportMyData, getDeletionStatus } from "@/lib/account.functions";
@@ -108,12 +109,12 @@ function DataSettingsPage() {
               : prev,
           );
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
 
     return () => {
       cancelled = true;
-      void supabase.removeChannel(channel);
+      void safeRemoveChannel(channel);
     };
   }, [getStatus]);
 

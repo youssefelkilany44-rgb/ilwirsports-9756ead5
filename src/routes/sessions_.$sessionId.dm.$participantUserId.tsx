@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Loader2, Lock, CheckCheck } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { cn } from "@/lib/utils";
 import { TypingDots } from "@/components/chat/TypingDots";
@@ -162,12 +163,12 @@ function DmThreadPage() {
         const { user_id } = (payload.payload ?? {}) as { user_id?: string };
         if (!user_id || user_id === meId) return;
         setPeerTypingUntil(Date.now() + 3500);
-      })
-      .subscribe();
+      });
+    safeSubscribe(ch);
     dmChannelRef.current = ch;
     return () => {
       dmChannelRef.current = null;
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [sessionId, participantUserId, allowed, meId]);
 
@@ -235,11 +236,11 @@ function DmThreadPage() {
             setPeerReadAt(row.last_read_at);
           }
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
 
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [sessionId, allowed, meId, peerId, messages.length]);
 

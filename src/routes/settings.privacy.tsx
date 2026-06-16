@@ -16,6 +16,7 @@ import {
   Radar,
   type LucideIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 
@@ -105,8 +106,8 @@ function PrivacySettingsPage() {
         () => {
           if (!cancelled) void reload();
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
 
     async function reload() {
       const uid = getClientUserId();
@@ -138,7 +139,7 @@ function PrivacySettingsPage() {
 
     return () => {
       cancelled = true;
-      void supabase.removeChannel(channel);
+      void safeRemoveChannel(channel);
     };
   }, []);
 

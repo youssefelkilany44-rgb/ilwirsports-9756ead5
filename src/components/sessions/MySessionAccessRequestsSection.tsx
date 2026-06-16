@@ -6,6 +6,7 @@ import { Inbox, Clock, Check, X, Ban } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
@@ -133,8 +134,8 @@ export function MySessionAccessRequestsSection({
             queryKey: ["my-access-request", next.session_id, user.id],
           });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
 
     // Also listen for moderation flips on session_participants. The host's
     // Block / Remove action flips moderation_status, which immediately revokes
@@ -176,8 +177,8 @@ export function MySessionAccessRequestsSection({
             queryKey: ["session-unlocked", next.session_id, user.id],
           });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(modCh);
 
     // Listen for venue payment confirmations: when a host approves my
     // pay-at-venue payment, surface a celebratory toast so I see chat + QR
@@ -219,13 +220,13 @@ export function MySessionAccessRequestsSection({
             queryKey: ["session-unlocked", next.session_id, user.id],
           });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(payCh);
 
     return () => {
-      supabase.removeChannel(ch);
-      supabase.removeChannel(modCh);
-      supabase.removeChannel(payCh);
+      safeRemoveChannel(ch);
+      safeRemoveChannel(modCh);
+      safeRemoveChannel(payCh);
     };
   }, [user?.id, qc]);
 

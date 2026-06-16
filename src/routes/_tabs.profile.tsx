@@ -12,6 +12,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 
 function ProfileBellLink() {
@@ -179,10 +180,10 @@ function ProfilePage() {
         () => {
           queryClient.invalidateQueries({ queryKey: ["athlete-stats", user.id] });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [user?.id, queryClient]);
 
@@ -1219,9 +1220,9 @@ function XpActivityFeed() {
           queryClient.invalidateQueries({ queryKey: ["xp-feed", user.id] });
           if (!expanded) setPendingNew((n) => Math.min(n + 1, 99));
         },
-      )
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
+      );
+    safeSubscribe(ch);
+    return () => { safeRemoveChannel(ch); };
   }, [user?.id, expanded, queryClient]);
 
   // Lazy load only when expanded

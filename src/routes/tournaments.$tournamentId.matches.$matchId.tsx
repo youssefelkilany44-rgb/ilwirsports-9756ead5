@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Minus, Plus, Trophy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { updateMatchScore, castMvpVote } from "@/lib/tournaments.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
@@ -82,10 +83,10 @@ function MatchPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_mvp_votes", filter: `match_id=eq.${matchId}` },
         () => qc.invalidateQueries({ queryKey: ["mvp-votes", matchId] }),
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [matchId, qc]);
 

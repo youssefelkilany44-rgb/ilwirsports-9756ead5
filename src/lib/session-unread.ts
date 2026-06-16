@@ -7,6 +7,7 @@
 // the badge.
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
 
 export function useSessionsUnread(sessionIds: string[]): Record<string, number> {
@@ -75,12 +76,12 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
           if (uid !== meId) return;
           setCounts((p) => ({ ...p, [sid]: 0 }));
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
 
     return () => {
       cancelled = true;
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

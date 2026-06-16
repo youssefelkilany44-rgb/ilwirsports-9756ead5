@@ -22,6 +22,7 @@ import {
   Plus,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { FEATURE_KEYS, type FeatureFlag, type FeatureKey } from "@/lib/feature-flags";
 import { Switch } from "@/components/ui/switch";
@@ -106,11 +107,11 @@ function AdminFeaturesPage() {
               }
             : d,
         );
-      })
-      .subscribe();
+      });
+    safeSubscribe(ch);
     return () => {
       alive = false;
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, []);
 
@@ -205,10 +206,10 @@ function AdminFeaturesPage() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "feature_flag_history" },
         (payload: any) => setHistory((h) => [payload.new as HistoryRow, ...h]),
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

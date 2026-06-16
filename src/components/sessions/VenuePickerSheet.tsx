@@ -72,6 +72,7 @@ import { DropPinPanel, type DropPinConfirmed } from "@/components/sessions/DropP
 // backward-compat wrapper around the same component.
 
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
 import { buildGeocodeCascadeAttempts } from "@/lib/geocode-cascade";
@@ -812,11 +813,11 @@ export function VenuePickerSheet({
         "postgres_changes",
         { event: "*", schema: "public", table: "user_favorite_venues" },
         invalidate,
-      )
-      .subscribe();
+      );
+    safeSubscribe(channel);
     return () => {
       if (timer) clearTimeout(timer);
-      supabase.removeChannel(channel);
+      safeRemoveChannel(channel);
     };
   }, [open, queryClient]);
 

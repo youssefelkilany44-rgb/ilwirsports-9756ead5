@@ -43,6 +43,7 @@ import { InviteSharePreviewModal } from "@/components/sessions/InviteSharePrevie
 import { InviteActivityFeed } from "@/components/sessions/InviteActivityFeed";
 import { InviteJoinTimeline } from "@/components/sessions/InviteJoinTimeline";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
@@ -617,10 +618,10 @@ export function SessionInvitesSection({
           qc.invalidateQueries({ queryKey: ["session-invites", sessionId] });
           qc.invalidateQueries({ queryKey: ["session-access-state", sessionId] });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [isHost, sessionId, qc]);
 

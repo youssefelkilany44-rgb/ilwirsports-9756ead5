@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, X, Loader2, ShieldQuestion, Clock, TrendingUp, CheckCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
   decideSessionAccessRequest,
   decideAllPendingSessionAccessRequests,
@@ -119,10 +120,10 @@ export function SessionAccessRequestsSection({
             queryKey: ["session-access-stats", sessionId],
           });
         },
-      )
-      .subscribe();
+      );
+    safeSubscribe(ch);
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [sessionId, qc]);
 

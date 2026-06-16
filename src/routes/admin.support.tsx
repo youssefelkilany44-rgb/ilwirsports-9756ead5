@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Inbox, Loader2, ShieldAlert } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -50,11 +51,11 @@ function AdminSupportPage() {
     load();
     const ch = supabase
       .channel("admin-support-list")
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load)
-      .subscribe();
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
+    safeSubscribe(ch);
     return () => {
       cancel = true;
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [isAdmin]);
 

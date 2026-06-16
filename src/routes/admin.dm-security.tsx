@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ShieldAlert, RefreshCw, Search, Settings2, Bell, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
@@ -115,9 +116,9 @@ function DmSecurityPage() {
     const ch = supabase.channel("admin-dm-security")
       .on("postgres_changes",
         { event: "INSERT", schema: "public", table: "auth_event_log" },
-        (payload) => setEvents((prev) => [payload.new as AuthEvent, ...prev].slice(0, 500)))
-      .subscribe();
-    return () => { void supabase.removeChannel(ch); };
+        (payload) => setEvents((prev) => [payload.new as AuthEvent, ...prev].slice(0, 500)));
+    safeSubscribe(ch);
+    return () => { void safeRemoveChannel(ch); };
   }, []);
 
   const filtered = useMemo(() => {

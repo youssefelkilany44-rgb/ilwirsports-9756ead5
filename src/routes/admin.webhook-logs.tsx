@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { listWebhookEvents, listPaymentAuditLogs } from "@/lib/payment-debug.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { CheckCircle2, XCircle, Webhook, ScrollText, Download, Radio } from "lucide-react";
 
 export const Route = createFileRoute("/admin/webhook-logs")({
@@ -79,10 +80,10 @@ function WebhookLogsPage() {
         "postgres_changes",
         { event: "*", schema: "public", table: "payment_audit_logs" },
         () => qc.invalidateQueries({ queryKey: ["payment-audits"] }),
-      )
-      .subscribe((s) => setConnected(s === "SUBSCRIBED"));
+      );
+    safeSubscribe(ch, (s) => setConnected(s === "SUBSCRIBED"));
     return () => {
-      supabase.removeChannel(ch);
+      safeRemoveChannel(ch);
     };
   }, [realtime, qc]);
 
