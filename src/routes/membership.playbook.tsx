@@ -97,7 +97,7 @@ const FINALE: Record<
 
 function PlaybookPage() {
   const nav = useNavigate();
-  const { tier: liveTier } = useMembership();
+  const { tier: liveTier, membershipId } = useMembership();
   const storeTier = usePlaybookStore((s) => s.tier);
   const start = usePlaybookStore((s) => s.start);
   const done = usePlaybookStore((s) => s.done);
@@ -127,7 +127,7 @@ function PlaybookPage() {
     const hasPersisted = sync();
     if (storeTier || hasPersisted) return;
     if (liveTier === "free") return;
-    start(liveTier as Exclude<MembershipTier, "free">);
+    start(liveTier as Exclude<MembershipTier, "free">, membershipId);
   }, [storeTier, liveTier, start, sync, pathname]);
 
   useEffect(() => {
