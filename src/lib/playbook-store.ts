@@ -66,16 +66,27 @@ function progressIsComplete(
 
 type State = {
   tier: Exclude<MembershipTier, "free"> | null;
+  /** Identifier of the membership cycle this progress belongs to.
+   *  A new cycle (re-subscribe after a lapse) resets the playbook. */
+  membershipKey: string | null;
   done: Record<string, boolean>;
   dismissed: boolean;
   completed: boolean;
   drops_celebrated: boolean;
   lastMarked: { id: PlayId; at: number } | null;
-  start: (tier: Exclude<MembershipTier, "free">) => void;
+  start: (tier: Exclude<MembershipTier, "free">, membershipKey?: string | null) => void;
   mark: (id: PlayId) => boolean;
   dismiss: () => void;
   reset: () => void;
   sync: () => boolean;
+  /** Reconcile against the user's live membership state.
+   *  - tier=null/free => reset.
+   *  - membershipKey changed => start fresh for the new cycle.
+   *  - same cycle => no-op (progress preserved). */
+  syncWithMembership: (
+    tier: MembershipTier,
+    membershipKey: string | null,
+  ) => void;
   hydrated: boolean;
   setDropsCelebrated: () => void;
 };
@@ -84,19 +95,32 @@ export const usePlaybookStore = create<State>()(
   persist(
     (set, get) => ({
       tier: null,
+      membershipKey: null,
       done: {},
       dismissed: false,
       completed: false,
       drops_celebrated: false,
       lastMarked: null,
       hydrated: false,
-      start: (tier) => {
+      start: (tier, membershipKey = null) => {
         const s = get();
+        const sameCycle =
+          s.tier === tier && s.membershipKey === membershipKey && !!membershipKey;
         const persisted = readPersistedPlaybook();
-        const persistedDone = persisted?.tier === tier ? (persisted.done ?? {}) : {};
-        const currentDone = s.tier === tier ? s.done : {};
+        const persistedSame =
+          persisted?.tier === tier &&
+          (persisted as any)?.membershipKey === membershipKey &&
+          !!membershipKey;
+        const persistedDone = persistedSame ? (persisted?.done ?? {}) : {};
+        const currentDone = sameCycle ? s.done : {};
         const done = { ...persistedDone, ...currentDone, "card.reveal": true };
-        set({ tier, done, dismissed: false, completed: progressIsComplete(tier, done) });
+        set({
+          tier,
+          membershipKey,
+          done,
+          dismissed: false,
+          completed: progressIsComplete(tier, done),
+        });
       },
       mark: (id) => {
         const s = get();
@@ -115,11 +139,16 @@ export const usePlaybookStore = create<State>()(
         if (!persisted?.tier) return false;
         set((s) => {
           const tier = persisted.tier as Exclude<MembershipTier, "free">;
-          const done = s.tier === tier
+          const membershipKey =
+            ((persisted as any).membershipKey as string | null | undefined) ?? s.membershipKey ?? null;
+          const sameCycle =
+            s.tier === tier && s.membershipKey === membershipKey;
+          const done = sameCycle
             ? { ...(persisted.done ?? {}), ...s.done, "card.reveal": true }
             : { ...(persisted.done ?? {}), "card.reveal": true };
           return {
             tier,
+            membershipKey,
             done,
             dismissed: persisted.dismissed ?? s.dismissed,
             drops_celebrated: persisted.drops_celebrated ?? s.drops_celebrated,
@@ -129,9 +158,41 @@ export const usePlaybookStore = create<State>()(
         });
         return true;
       },
+      syncWithMembership: (tier, membershipKey) => {
+        const s = get();
+        if (tier === "free" || !membershipKey) {
+          if (s.tier !== null || s.membershipKey !== null || Object.keys(s.done).length) {
+            set({
+              tier: null,
+              membershipKey: null,
+              done: {},
+              dismissed: false,
+              completed: false,
+              drops_celebrated: false,
+              lastMarked: null,
+            });
+          }
+          return;
+        }
+        // Paid tier with a real cycle id.
+        const t = tier as Exclude<MembershipTier, "free">;
+        if (s.membershipKey !== membershipKey || s.tier !== t) {
+          // Fresh cycle — start clean and seed card.reveal so the pill shows 1/N.
+          set({
+            tier: t,
+            membershipKey,
+            done: { "card.reveal": true },
+            dismissed: false,
+            completed: false,
+            drops_celebrated: false,
+            lastMarked: null,
+          });
+        }
+      },
       reset: () =>
         set({
           tier: null,
+          membershipKey: null,
           done: {},
           dismissed: false,
           completed: false,
