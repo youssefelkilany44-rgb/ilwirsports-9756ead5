@@ -10,11 +10,24 @@
  *   - "settings"  : a SettingsRow-shaped link for /settings
  */
 import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Crown, Sparkles, ChevronRight } from "lucide-react";
 import { useFeatureFlag } from "@/lib/feature-flags";
 import { useMembership } from "@/hooks/use-membership";
 import { TIER_LABEL, TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
+
+/**
+ * Client-mount gate — the membership state (`useMembership`) resolves only
+ * once auth has hydrated, so SSR/client markup can disagree and trigger
+ * React 19's hydration-attribute mismatch warning. Returning the same
+ * (null) output on SSR + first client render eliminates the diff.
+ */
+function useClientMounted() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted;
+}
 
 function useMembershipEntryState() {
   const flag = useFeatureFlag("memberships");
