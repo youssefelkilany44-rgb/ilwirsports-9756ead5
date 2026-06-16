@@ -101,9 +101,9 @@ export function useRealtimeNotifications() {
               offlineToastShownRef.current = false;
               toast.dismiss("realtime-notifications-offline");
               clearRetry();
-              if (channel) {
-                supabase.removeChannel(channel);
-                channel = null;
+              if (cleanupChannel) {
+                try { cleanupChannel(); } catch {}
+                cleanupChannel = null;
               }
               userIdRef.current = null;
               void subscribeFor(uid);
