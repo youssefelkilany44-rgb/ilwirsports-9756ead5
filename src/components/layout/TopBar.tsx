@@ -52,9 +52,9 @@ export function TopBar() {
   const seenRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`tb-access:${user.id}`)
-      .on(
+    return createSafeChannel(
+      `tb-access:${user.id}`,
+      (ch) => ch.on(
         "postgres_changes",
         {
           event: "UPDATE",
@@ -105,11 +105,8 @@ export function TopBar() {
             queryKey: ["my-access-request", next.session_id, user.id],
           });
         },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(ch);
-    };
+      ),
+    );
   }, [user?.id, qc]);
 
   // Realtime: bump the bell badge the moment a new notification_history row
