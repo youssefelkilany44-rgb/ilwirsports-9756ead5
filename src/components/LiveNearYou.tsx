@@ -6,7 +6,7 @@ import { motion, useMotionValue, useTransform, animate } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useGeoStore } from "@/lib/geo";
 import { haversine } from "@/lib/geo";
-import { supabase } from "@/integrations/supabase/client";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { track } from "@/lib/analytics";
 import type { DiscoverySession } from "@/lib/discovery";
 import { fillPct } from "@/lib/discovery";
