@@ -248,44 +248,42 @@ function AdminMembershipsRoute() {
                   </td>
                   <td className="px-3 py-2 uppercase">{r.tier}</td>
                   <td className="px-3 py-2">
-                    <span
-                      className={
-                        r.status === "active"
+                    {(() => {
+                      const eff = r.effective_status ?? r.status;
+                      const cls =
+                        eff === "active"
                           ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200"
-                          : r.status === "past_due"
+                          : eff === "past_due"
                             ? "rounded-full bg-rose-500/15 px-2 py-0.5 text-xs text-rose-200"
-                            : "rounded-full bg-white/10 px-2 py-0.5 text-xs text-mist"
-                      }
-                    >
-                      {r.status}
-                    </span>
+                            : eff === "cancelled"
+                              ? "rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-200"
+                              : "rounded-full bg-white/10 px-2 py-0.5 text-xs text-mist";
+                      return <span className={cls}>{eff}</span>;
+                    })()}
                   </td>
                   <td className="px-3 py-2 text-mist">{fmtDate(r.period_end)}</td>
                   <td className="px-3 py-2 text-mist">{r.provider}</td>
                   <td className="px-3 py-2">{r.cancel_at_period_end ? "off" : "on"}</td>
                   <td className="px-3 py-2 text-right">
-                    {!r.cancel_at_period_end ? (
+                    {!r.cancel_at_period_end && (r.effective_status ?? r.status) === "active" ? (
                       <button
                         className="rounded-md border border-white/15 px-2 py-1 text-xs hover:bg-white/5"
-                        onClick={() => revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: false })}
-                      >
-                        Stop auto-renew
-                      </button>
-                    ) : (
-                      <button
-                        className="rounded-md border border-rose-400/40 px-2 py-1 text-xs text-rose-200 hover:bg-rose-500/10"
+                        title="Stops future charges. Member keeps features until period_end."
                         onClick={() => {
-                          if (!confirm("Hard cancel now? User loses perks immediately.")) return;
-                          revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: true });
+                          if (!confirm("Cancel auto-renew? Member keeps features until period_end; no further charges.")) return;
+                          revoke.mutate({ user_id: r.user_id, tier: r.tier, hard: false });
                         }}
                       >
-                        Cancel now
+                        Cancel auto-renew
                       </button>
+                    ) : (
+                      <span className="text-xs text-mist">auto-renew off</span>
                     )}
                     <button
                       className="ml-2 rounded-md border border-amber-400/40 px-2 py-1 text-xs text-amber-200 hover:bg-amber-500/10"
+                      title="Immediate hard revoke. Hides features now, keeps data, cancels recurring billing, clears Playbook."
                       onClick={() => {
-                        if (!confirm("Reset this user to Free? Hard-cancels all tiers (testing).")) return;
+                        if (!confirm("Reset this user to Free?\n\n• Features hide immediately\n• Data is kept\n• Recurring billing is cancelled\n• Playbook clears on next page load")) return;
                         reset.mutate(r.user_id);
                       }}
                     >
