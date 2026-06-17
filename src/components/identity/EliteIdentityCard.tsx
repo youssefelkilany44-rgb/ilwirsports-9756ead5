@@ -174,7 +174,7 @@ function EliteIdentityCardInner({
               aria-hidden
             />
             <span className="font-display text-[10px] font-black uppercase tracking-[0.32em] text-gold">
-              ILWIR · Elite
+              ILWIR · {TIER_THEME[tier].label.toUpperCase()}
             </span>
           </span>
           <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist/80">
