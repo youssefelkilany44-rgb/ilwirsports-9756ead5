@@ -283,13 +283,31 @@ function ClubsPage() {
                     <p className="truncate font-display text-[15px] font-semibold text-pearl">
                       {c.name}
                     </p>
-                    <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {c.sport?.name && (
+                        <span className="rounded-full border border-gold/25 bg-gold/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
+                          {c.sport.name}
+                        </span>
+                      )}
+                      <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
+                        League Div —
+                      </span>
+                      <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
+                        Reliability —%
+                      </span>
+                    </div>
+                    <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
                       <span className="text-gold/80">
                         {String(c.member_count).padStart(3, "0")}
                       </span>
                       <span className="mx-1.5 text-mist/40">·</span>
                       members
-                      {c.region ? (
+                      {c.city ? (
+                        <>
+                          <span className="mx-1.5 text-mist/40">·</span>
+                          {c.city}
+                        </>
+                      ) : c.region ? (
                         <>
                           <span className="mx-1.5 text-mist/40">·</span>
                           {c.region}
