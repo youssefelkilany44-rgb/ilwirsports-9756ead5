@@ -5656,6 +5656,7 @@ export type Database = {
           next_match_id: string | null
           round: number
           scheduled_at: string | null
+          session_id: string | null
           tournament_id: string
         }
         Insert: {
@@ -5673,6 +5674,7 @@ export type Database = {
           next_match_id?: string | null
           round?: number
           scheduled_at?: string | null
+          session_id?: string | null
           tournament_id: string
         }
         Update: {
@@ -5690,6 +5692,7 @@ export type Database = {
           next_match_id?: string | null
           round?: number
           scheduled_at?: string | null
+          session_id?: string | null
           tournament_id?: string
         }
         Relationships: [
@@ -5729,6 +5732,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "tournament_matches_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tournament_matches_tournament_id_fkey"
             columns: ["tournament_id"]
             isOneToOne: false
@@ -5760,6 +5770,66 @@ export type Database = {
           voter_id?: string
         }
         Relationships: []
+      }
+      tournament_registrations: {
+        Row: {
+          amount_cents: number
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          id: string
+          payment_method: string | null
+          payment_ref: string | null
+          status: Database["public"]["Enums"]["tournament_registration_status"]
+          team_id: string
+          tournament_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          payment_method?: string | null
+          payment_ref?: string | null
+          status?: Database["public"]["Enums"]["tournament_registration_status"]
+          team_id: string
+          tournament_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          id?: string
+          payment_method?: string | null
+          payment_ref?: string | null
+          status?: Database["public"]["Enums"]["tournament_registration_status"]
+          team_id?: string
+          tournament_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_registrations_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournament_registrations_tournament_id_fkey"
+            columns: ["tournament_id"]
+            isOneToOne: false
+            referencedRelation: "tournaments"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tournament_teams: {
         Row: {
@@ -5800,6 +5870,8 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          early_bird_pct: number | null
+          early_bird_until: string | null
           ends_at: string | null
           featured: boolean
           fee_cents: number | null
@@ -5811,6 +5883,7 @@ export type Database = {
           registration_closes_at: string | null
           starts_at: string | null
           status: Database["public"]["Enums"]["tournament_status"]
+          teams_joined: number
           updated_at: string
         }
         Insert: {
@@ -5821,6 +5894,8 @@ export type Database = {
           created_at?: string
           created_by: string
           description?: string | null
+          early_bird_pct?: number | null
+          early_bird_until?: string | null
           ends_at?: string | null
           featured?: boolean
           fee_cents?: number | null
@@ -5832,6 +5907,7 @@ export type Database = {
           registration_closes_at?: string | null
           starts_at?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
+          teams_joined?: number
           updated_at?: string
         }
         Update: {
@@ -5842,6 +5918,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string | null
+          early_bird_pct?: number | null
+          early_bird_until?: string | null
           ends_at?: string | null
           featured?: boolean
           fee_cents?: number | null
@@ -5853,6 +5931,7 @@ export type Database = {
           registration_closes_at?: string | null
           starts_at?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
+          teams_joined?: number
           updated_at?: string
         }
         Relationships: [
@@ -7396,6 +7475,12 @@ export type Database = {
         | "collection_row"
         | "rich_text"
       tournament_format: "single_elim" | "round_robin"
+      tournament_registration_status:
+        | "pending_payment"
+        | "confirmed"
+        | "withdrawn"
+        | "refunded"
+        | "waitlist"
       tournament_status: "draft" | "open" | "live" | "completed"
       venue_source: "seed" | "host"
       xp_category:
@@ -7671,6 +7756,13 @@ export const Constants = {
         "rich_text",
       ],
       tournament_format: ["single_elim", "round_robin"],
+      tournament_registration_status: [
+        "pending_payment",
+        "confirmed",
+        "withdrawn",
+        "refunded",
+        "waitlist",
+      ],
       tournament_status: ["draft", "open", "live", "completed"],
       venue_source: ["seed", "host"],
       xp_category: [
