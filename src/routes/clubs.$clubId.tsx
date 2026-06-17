@@ -11,6 +11,7 @@ import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { listClubPlans } from "@/lib/club-fees.functions";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 
 
 import {
