@@ -672,7 +672,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     const [profilesRes, readsRes, lastMsgsRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username")
+        .select("id, display_name, avatar_url, username, display_tier")
         .in("id", otherIds),
       supabase
         .from("dm_reads")
