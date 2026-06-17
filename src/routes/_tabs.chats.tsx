@@ -609,12 +609,22 @@ async function fetchChats(): Promise<ChatRow[]> {
     const EPOCH = "1970-01-01T00:00:00Z";
     const counts = await Promise.all(
       activeSessionIds.map(async (sid) => {
-        const cutoff = readMap.get(sid) ?? EPOCH;
+        const readCutoff = readMap.get(sid) ?? EPOCH;
+        const { data: mine } = await supabase
+          .from("session_chat_messages")
+          .select("created_at")
+          .eq("session_id", sid)
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("session_chat_messages")
           .select("id", { count: "exact", head: true })
           .eq("session_id", sid)
           .neq("user_id", uid)
+          .neq("kind", "system")
           .gt("created_at", cutoff)
           .is("deleted_at", null);
         return [sid, count ?? 0] as const;
@@ -687,7 +697,16 @@ async function fetchChats(): Promise<ChatRow[]> {
     const EPOCH = "1970-01-01T00:00:00Z";
     const unreadCounts = await Promise.all(
       threadIds.map(async (tid: string) => {
-        const cutoff = readBy.get(tid) ?? EPOCH;
+        const readCutoff = readBy.get(tid) ?? EPOCH;
+        const { data: mine } = await supabase
+          .from("dm_messages")
+          .select("created_at")
+          .eq("thread_id", tid)
+          .eq("sender_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("dm_messages")
           .select("id", { count: "exact", head: true })

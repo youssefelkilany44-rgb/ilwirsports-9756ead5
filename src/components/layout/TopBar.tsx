@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -11,7 +10,6 @@ import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { useAuth } from "@/lib/auth";
-import { listMyAccessRequests } from "@/lib/sessions.functions";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import { MembershipHeaderChip } from "@/components/membership/MembershipEntry";
 
@@ -19,30 +17,26 @@ export function TopBar() {
   const { barakah, toggleBarakah } = useApp();
   const { user } = useAuth();
   const qc = useQueryClient();
-  const listFn = useServerFn(listMyAccessRequests);
-  const { data: notifData } = useQuery({
-    queryKey: ["my-access-requests"],
-    queryFn: async () => {
-      try {
-        const result = await listFn({ data: { limit: 50 } });
-        return Array.isArray(result) ? result : [];
-      } catch {
-        return [];
-      }
-    },
-    enabled: !!user,
-    staleTime: 30_000,
-  });
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   // Live unread notification count from notification_history.
-  const { count: liveUnread } = useUnreadNotifications();
+  const { count: liveUnread, refetch } = useUnreadNotifications();
 
-  const accessUnread = Array.isArray(notifData)
-    ? (notifData as Array<{ status: string }>).filter(
-        (r) => r.status === "approved" || r.status === "rejected" || r.status === "pending",
-      ).length
-    : 0;
-  const unreadCount = accessUnread + liveUnread;
+  useEffect(() => {
+    void refetch();
+  }, [pathname, refetch]);
+
+  useEffect(() => {
+    const refresh = () => void refetch();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refetch]);
+
+  const unreadCount = liveUnread;
   const hasUnread = unreadCount > 0;
 
 
