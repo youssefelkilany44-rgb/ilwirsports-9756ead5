@@ -32,10 +32,11 @@ export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
           <div className="w-6 text-center text-sm tabular-nums text-muted-foreground">
             {i + 1}
           </div>
-          <PlayerAvatar
+          <AvatarTier
             userId={m.user_id}
             avatarUrl={m.avatar_url}
             displayName={m.display_name}
+            tier={asDisplayTier(m.display_tier)}
             size={36}
           />
           <button
