@@ -1925,6 +1925,300 @@ export type Database = {
         }
         Relationships: []
       }
+      league_fixtures: {
+        Row: {
+          away_score: number | null
+          away_team_id: string
+          created_at: string
+          home_score: number | null
+          home_team_id: string
+          id: string
+          round: number
+          scheduled_at: string | null
+          season_id: string
+          session_id: string | null
+          status: Database["public"]["Enums"]["league_fixture_status"]
+          updated_at: string
+        }
+        Insert: {
+          away_score?: number | null
+          away_team_id: string
+          created_at?: string
+          home_score?: number | null
+          home_team_id: string
+          id?: string
+          round?: number
+          scheduled_at?: string | null
+          season_id: string
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["league_fixture_status"]
+          updated_at?: string
+        }
+        Update: {
+          away_score?: number | null
+          away_team_id?: string
+          created_at?: string
+          home_score?: number | null
+          home_team_id?: string
+          id?: string
+          round?: number
+          scheduled_at?: string | null
+          season_id?: string
+          session_id?: string | null
+          status?: Database["public"]["Enums"]["league_fixture_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_fixtures_away_team_id_fkey"
+            columns: ["away_team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_home_team_id_fkey"
+            columns: ["home_team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixtures_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_seasons: {
+        Row: {
+          created_at: string
+          currency: string
+          ends_at: string | null
+          entry_fee_cents: number
+          id: string
+          league_id: string
+          max_teams: number
+          name: string
+          starts_at: string | null
+          status: Database["public"]["Enums"]["league_season_status"]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          currency?: string
+          ends_at?: string | null
+          entry_fee_cents?: number
+          id?: string
+          league_id: string
+          max_teams?: number
+          name: string
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["league_season_status"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          ends_at?: string | null
+          entry_fee_cents?: number
+          id?: string
+          league_id?: string
+          max_teams?: number
+          name?: string
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["league_season_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_seasons_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_standings: {
+        Row: {
+          drawn: number
+          goals_against: number
+          goals_for: number
+          lost: number
+          played: number
+          points: number
+          season_id: string
+          team_id: string
+          updated_at: string
+          won: number
+        }
+        Insert: {
+          drawn?: number
+          goals_against?: number
+          goals_for?: number
+          lost?: number
+          played?: number
+          points?: number
+          season_id: string
+          team_id: string
+          updated_at?: string
+          won?: number
+        }
+        Update: {
+          drawn?: number
+          goals_against?: number
+          goals_for?: number
+          lost?: number
+          played?: number
+          points?: number
+          season_id?: string
+          team_id?: string
+          updated_at?: string
+          won?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_standings_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_standings_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_teams: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          captain_user_id: string
+          club_id: string | null
+          created_at: string
+          discount_pct: number
+          discount_source_tier: string | null
+          id: string
+          name: string
+          season_id: string
+          status: Database["public"]["Enums"]["league_team_status"]
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          captain_user_id: string
+          club_id?: string | null
+          created_at?: string
+          discount_pct?: number
+          discount_source_tier?: string | null
+          id?: string
+          name: string
+          season_id: string
+          status?: Database["public"]["Enums"]["league_team_status"]
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          captain_user_id?: string
+          club_id?: string | null
+          created_at?: string
+          discount_pct?: number
+          discount_source_tier?: string | null
+          id?: string
+          name?: string
+          season_id?: string
+          status?: Database["public"]["Enums"]["league_team_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_teams_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_teams_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leagues: {
+        Row: {
+          city: string | null
+          club_id: string | null
+          created_at: string
+          description: string | null
+          id: string
+          logo_url: string | null
+          name: string
+          organizer_id: string
+          region: string | null
+          slug: string
+          sport: string
+          status: Database["public"]["Enums"]["league_status"]
+          updated_at: string
+        }
+        Insert: {
+          city?: string | null
+          club_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          name: string
+          organizer_id: string
+          region?: string | null
+          slug: string
+          sport: string
+          status?: Database["public"]["Enums"]["league_status"]
+          updated_at?: string
+        }
+        Update: {
+          city?: string | null
+          club_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          name?: string
+          organizer_id?: string
+          region?: string | null
+          slug?: string
+          sport?: string
+          status?: Database["public"]["Enums"]["league_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leagues_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membership_billing_events: {
         Row: {
           event_id: string
@@ -5777,6 +6071,8 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           created_at: string
+          discount_pct: number
+          discount_source_tier: string | null
           id: string
           payment_method: string | null
           payment_ref: string | null
@@ -5791,6 +6087,8 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           created_at?: string
+          discount_pct?: number
+          discount_source_tier?: string | null
           id?: string
           payment_method?: string | null
           payment_ref?: string | null
@@ -5805,6 +6103,8 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           created_at?: string
+          discount_pct?: number
+          discount_source_tier?: string | null
           id?: string
           payment_method?: string | null
           payment_ref?: string | null
@@ -7404,6 +7704,10 @@ export type Database = {
       club_role: "owner" | "admin" | "member"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
       friendship_status: "pending" | "accepted" | "blocked"
+      league_fixture_status: "scheduled" | "played" | "postponed" | "void"
+      league_season_status: "draft" | "open" | "active" | "completed"
+      league_status: "draft" | "open" | "active" | "completed"
+      league_team_status: "pending_payment" | "confirmed" | "withdrawn"
       membership_provider: "hitpay" | "manual"
       membership_status: "active" | "past_due" | "cancelled" | "expired"
       membership_tier: "free" | "plus" | "pro" | "elite"
@@ -7678,6 +7982,10 @@ export const Constants = {
       club_role: ["owner", "admin", "member"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
       friendship_status: ["pending", "accepted", "blocked"],
+      league_fixture_status: ["scheduled", "played", "postponed", "void"],
+      league_season_status: ["draft", "open", "active", "completed"],
+      league_status: ["draft", "open", "active", "completed"],
+      league_team_status: ["pending_payment", "confirmed", "withdrawn"],
       membership_provider: ["hitpay", "manual"],
       membership_status: ["active", "past_due", "cancelled", "expired"],
       membership_tier: ["free", "plus", "pro", "elite"],
