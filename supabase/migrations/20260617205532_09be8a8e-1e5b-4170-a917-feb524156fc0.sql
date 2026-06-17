@@ -1,0 +1,3 @@
+CREATE POLICY "team captain inserts" ON public.tournament_teams FOR INSERT TO authenticated WITH CHECK (captain_id = auth.uid());
+CREATE POLICY "team captain updates" ON public.tournament_teams FOR UPDATE TO authenticated USING (captain_id = auth.uid()) WITH CHECK (captain_id = auth.uid());
+CREATE POLICY "organizer manages teams" ON public.tournament_teams FOR ALL TO authenticated USING (EXISTS (SELECT 1 FROM public.tournaments t WHERE t.id = tournament_teams.tournament_id AND t.created_by = auth.uid())) WITH CHECK (EXISTS (SELECT 1 FROM public.tournaments t WHERE t.id = tournament_teams.tournament_id AND t.created_by = auth.uid()));
