@@ -729,6 +729,7 @@ export type Database = {
           payment_method: string | null
           payment_ref: string | null
           plan_id: string
+          renewal_reminder_sent_at: string | null
           started_at: string | null
           status: string
           updated_at: string
@@ -744,6 +745,7 @@ export type Database = {
           payment_method?: string | null
           payment_ref?: string | null
           plan_id: string
+          renewal_reminder_sent_at?: string | null
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -759,6 +761,7 @@ export type Database = {
           payment_method?: string | null
           payment_ref?: string | null
           plan_id?: string
+          renewal_reminder_sent_at?: string | null
           started_at?: string | null
           status?: string
           updated_at?: string
@@ -7233,6 +7236,7 @@ export type Database = {
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
+      send_club_renewal_reminders: { Args: never; Returns: number }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
       session_chat_auto_lock_at: {
         Args: { _session_id: string }
