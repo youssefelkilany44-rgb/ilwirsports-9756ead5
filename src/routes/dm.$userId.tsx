@@ -538,17 +538,27 @@ function DmPage() {
             className="flex flex-1 items-center gap-3 truncate"
           >
             <div className="relative">
-              <PlayerAvatar userId={other.id} avatarUrl={other.avatar_url} displayName={otherName} size={36} />
+              <AvatarTier
+                userId={other.id}
+                avatarUrl={other.avatar_url}
+                displayName={otherName}
+                tier={asDisplayTier(other.display_tier)}
+                size={36}
+                noOpen
+              />
               {otherOnline && (
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-onyx bg-emerald-core" aria-label="Online" />
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate font-display text-sm font-bold text-pearl">{otherName}</p>
+              <p className="truncate font-display text-sm">
+                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" />
+              </p>
               <p className="truncate text-[11px] text-mist">
                 {otherTyping ? "typing…" : otherOnline ? "Online now" : "Direct message"}
               </p>
             </div>
+
           </Link>
         )}
         <button
