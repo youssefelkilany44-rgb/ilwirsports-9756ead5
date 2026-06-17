@@ -63,11 +63,11 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
     label: "Pro",
     /** Neon Performance: EXACTLY 3 hues — neon-gold → neon-sky-blue → neon-green (closing repeat for seamless conic). */
     ringGradient:
-      "conic-gradient(from 0deg, #FFD23F, #2EC5FF, #2BE88B, #FFD23F)",
+      "conic-gradient(from 0deg, #FFD23F, #2A45F0, #2BE88B, #FFD23F)",
     accentSolid: "#5FE9C8",
     glow: "oklch(0.82 0.18 170 / 0.6)",
     textGradient:
-      "linear-gradient(90deg, #FFD23F, #2EC5FF, #2BE88B)",
+      "linear-gradient(90deg, #FFD23F, #2A45F0, #2BE88B)",
     sheen: "aurora",
     crown: false,
   },
