@@ -662,7 +662,7 @@ export function PlayerCardArtwork(props: Props) {
                         src={props.avatarUrl}
                         alt=""
                         crossOrigin="anonymous"
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 25%" }}
                       />
                     ) : (
                       <div
