@@ -12,6 +12,7 @@ import { ArrowUp, TrendingUp } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 
 function MoverCard({ m }: { m: TopMover }) {
