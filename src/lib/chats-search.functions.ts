@@ -70,7 +70,7 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
       await Promise.all([
         supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url")
+          .select("id, display_name, username, avatar_url, display_tier")
           .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
           .neq("id", userId)
           .limit(PLAYER_LIMIT),
