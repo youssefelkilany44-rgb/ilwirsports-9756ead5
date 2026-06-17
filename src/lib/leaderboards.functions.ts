@@ -13,6 +13,7 @@ export type LeaderboardRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   is_self: boolean;
 };
 
@@ -100,7 +101,7 @@ export const getLeaderboard = createServerFn({ method: "POST" })
     const { data: profs } = userIds.length
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, is_public")
+          .select("id, display_name, username, avatar_url, is_public, display_tier")
           .in("id", userIds)
       : { data: [] as any[] };
 
@@ -118,6 +119,7 @@ export const getLeaderboard = createServerFn({ method: "POST" })
         display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
         username: visible ? p?.username ?? null : null,
         avatar_url: visible ? p?.avatar_url ?? null : null,
+        display_tier: visible ? p?.display_tier ?? null : null,
         is_self: isSelf,
       };
     };
@@ -190,7 +192,7 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
     const { data: profs } = ids.length
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, is_public")
+          .select("id, display_name, username, avatar_url, is_public, display_tier")
           .in("id", ids)
       : { data: [] as any[] };
     const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
@@ -207,6 +209,7 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
         display_name: visible ? p?.display_name ?? "Player" : "Anonymous Player",
         username: visible ? p?.username ?? null : null,
         avatar_url: visible ? p?.avatar_url ?? null : null,
+        display_tier: visible ? p?.display_tier ?? null : null,
         is_self: isSelf,
       };
     });

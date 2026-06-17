@@ -20,6 +20,7 @@ export type ChatSearchPlayer = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   is_friend: boolean;
   mutual_sessions: number;
   shared_clubs: number;
@@ -69,7 +70,7 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
       await Promise.all([
         supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url")
+          .select("id, display_name, username, avatar_url, display_tier")
           .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
           .neq("id", userId)
           .limit(PLAYER_LIMIT),
@@ -175,6 +176,7 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
       display_name: p.display_name,
       username: p.username,
       avatar_url: p.avatar_url,
+      display_tier: p.display_tier ?? null,
       is_friend: friendIds.has(p.id),
       mutual_sessions: mutualSessionsByUser.get(p.id) ?? 0,
       shared_clubs: sharedClubsByUser.get(p.id) ?? 0,

@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 
@@ -436,10 +435,11 @@ function UniversalSearchResults({
               onClick={() => openPlayer(p.id)}
               className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
             >
-              <PlayerAvatar
+              <AvatarTier
                 userId={p.id}
                 avatarUrl={p.avatar_url}
                 displayName={p.display_name}
+                tier={asDisplayTier(p.display_tier)}
                 size={40}
                 noOpen
               />
