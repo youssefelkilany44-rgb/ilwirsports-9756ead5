@@ -397,27 +397,28 @@ function MembershipLanding() {
                         </span>
                       </div>
                       {/* "You as this tier" preview — forces the card's tier, not the user's real tier */}
-                      <div className="flex flex-col items-center gap-1 shrink-0">
+                      <div className="flex flex-col items-center gap-1.5 shrink-0 w-[96px]">
                         <AvatarTier
                           userId={user?.id ?? null}
                           avatarUrl={(user?.user_metadata as any)?.avatar_url ?? null}
                           displayName={(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? user?.email ?? "You"}
                           tier={tier as DisplayTier}
-                          size={36}
+                          size={48}
                           noOpen
                         />
                         <span
-                          className="text-[11px] font-bold leading-none max-w-[88px] truncate"
+                          className="text-[11px] font-bold leading-tight text-center break-words [overflow-wrap:anywhere] line-clamp-2"
                           style={{
                             background: TIER_THEME[tier as DisplayTier].textGradient || undefined,
                             WebkitBackgroundClip: TIER_THEME[tier as DisplayTier].textGradient ? "text" : undefined,
                             WebkitTextFillColor: TIER_THEME[tier as DisplayTier].textGradient ? "transparent" : undefined,
                             color: TIER_THEME[tier as DisplayTier].textGradient ? undefined : TIER_THEME[tier as DisplayTier].accentSolid,
                           }}
+                          title={(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? user?.email ?? "You"}
                         >
                           {(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? (user?.email?.split("@")[0]) ?? "You"}
                         </span>
-                        <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none">
+                        <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
                           You · {d.label} <span aria-hidden>{d.crest}</span>
                         </span>
                       </div>
