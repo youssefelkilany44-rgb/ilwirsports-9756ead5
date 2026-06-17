@@ -18,6 +18,8 @@
 import { Trash2 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
+
 import { VoiceBubble } from "@/components/chat/VoiceBubble";
 import { EmojiPicker, ReactTrigger } from "@/components/chat/ReactionBar";
 import { ReactionPill, type ReactionLite } from "@/components/chat/ReactionPill";
