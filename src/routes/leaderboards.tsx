@@ -14,7 +14,7 @@ import {
   type LeaderboardRow,
 } from "@/lib/leaderboards.functions";
 import { cn } from "@/lib/utils";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
