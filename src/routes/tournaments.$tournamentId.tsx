@@ -228,22 +228,22 @@ function TournamentDetail() {
         {tab === "teams" && (
           <div className="space-y-4">
             {tournament.status === "open" && !myTeam && uid && (
-              <div className="rounded-2xl border border-border bg-card/60 p-4 space-y-3">
-                <div className="text-sm font-medium">Register your team</div>
-                <input
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="Team name"
-                  className="w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
-                />
-                <button
-                  onClick={handleRegister}
-                  disabled={busy || teamName.trim().length < 2}
-                  className="w-full rounded-xl bg-primary text-primary-foreground py-2.5 text-sm font-semibold disabled:opacity-50"
-                >
-                  Register
-                </button>
-              </div>
+              <Link
+                to="/tournaments/$tournamentId/register"
+                params={{ tournamentId }}
+                className="block rounded-2xl border border-primary/40 bg-primary/10 p-4 text-center text-sm font-semibold text-primary"
+              >
+                Register your team{tournament.fee_cents ? ` · RM ${(tournament.fee_cents / 100).toFixed(2)}` : ""}
+              </Link>
+            )}
+            {isHost && (
+              <Link
+                to="/tournaments/$tournamentId/manage"
+                params={{ tournamentId }}
+                className="block rounded-2xl border border-border bg-card/60 p-3 text-center text-sm"
+              >
+                Organizer console →
+              </Link>
             )}
             <div className="space-y-2">
               {(teams ?? []).map((t) => (
