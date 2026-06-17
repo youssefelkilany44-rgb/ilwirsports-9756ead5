@@ -187,11 +187,11 @@ export const scheduleMatchAsSession = createServerFn({ method: "POST" })
       .insert({
         title: `${t.name} — Match`,
         host_id: userId,
-        starts_at: data.starts_at,
+        start_at: data.starts_at,
         venue_id: data.venue_id ?? null,
         sport_id: data.sport_id ?? null,
         visibility: "private",
-        max_participants: 30,
+        capacity: 30,
       })
       .select("id")
       .single();
