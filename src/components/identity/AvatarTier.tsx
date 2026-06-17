@@ -88,8 +88,14 @@ export function AvatarTier({
       {tier === "elite" && (
         <span
           aria-label="Elite member"
-          className="absolute -top-1 -right-1 grid place-items-center rounded-full bg-background text-[10px] leading-none"
-          style={{ width: 14, height: 14 }}
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 leading-none select-none"
+          style={{
+            top: -Math.max(10, Math.round(size * 0.34)),
+            fontSize: Math.max(14, Math.round(size * 0.42)),
+            filter:
+              "drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75))",
+          }}
         >
           👑
         </span>
@@ -98,11 +104,12 @@ export function AvatarTier({
         <style>{`
           @keyframes tier-ring-spin { to { transform: rotate(360deg); } }
           @keyframes tier-ring-sheen {
-            0% { transform: translateX(-120%); }
-            100% { transform: translateX(120%); }
+            0% { transform: translateX(-130%); }
+            60% { transform: translateX(130%); }
+            100% { transform: translateX(130%); }
           }
-          .tier-ring-spin { animation: tier-ring-spin 5s linear infinite; will-change: transform; }
-          .tier-ring-sheen { animation: tier-ring-sheen 4s ease-in-out infinite; will-change: transform; }
+          .tier-ring-spin { animation: tier-ring-spin 3s linear infinite; will-change: transform; }
+          .tier-ring-sheen { animation: tier-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
           @media (prefers-reduced-motion: reduce) {
             .tier-ring-spin, .tier-ring-sheen { animation: none !important; }
           }
