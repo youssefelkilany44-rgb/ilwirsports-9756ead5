@@ -240,6 +240,7 @@ function EliteIdentityCardInner({
                         height={avatarSize * 2}
                         quality={85}
                         className="h-full w-full object-cover"
+                        style={{ objectPosition: "50% 25%" }}
                       />
                     ) : (
                       <span

@@ -68,6 +68,7 @@ function PlayerAvatarInner({
           quality={75}
           loading="lazy"
           className="h-full w-full object-cover"
+          style={{ objectPosition: "50% 25%" }}
         />
       ) : (
         <span
