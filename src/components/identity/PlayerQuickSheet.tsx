@@ -147,7 +147,7 @@ function SheetBody({
     >
       <EliteIdentityCard
         variant="sheet"
-        tier={getMembershipTier(profile.id)}
+        tier={(profile.display_tier as any) ?? getMembershipTier(profile.id)}
         name={profile.display_name ?? "Player"}
         handle={handle}
         avatarUrl={profile.avatar_url}
