@@ -17,9 +17,14 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ navigate: vi.fn(), invalidate: vi.fn() }),
   Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: (fn: unknown) => fn,
-}));
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = { middleware: () => chain, inputValidator: () => chain, client: () => chain, server: () => chain };
+  return {
+    useServerFn: (fn: unknown) => fn,
+    createMiddleware: () => chain,
+    createServerFn: () => chain,
+  };
+});
 vi.mock("@/lib/sessions.functions", () => ({
   joinSession: vi.fn(async () => ({ status: "joined" })),
 }));
