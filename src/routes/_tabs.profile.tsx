@@ -107,6 +107,7 @@ function ProfilePage() {
   const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
+  const { tier: membershipTier } = useMembership();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
     queryFn: () => fn(),
