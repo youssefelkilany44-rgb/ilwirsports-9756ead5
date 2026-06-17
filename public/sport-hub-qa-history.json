@@ -218,5 +218,16 @@
       "avgFaqs": 7.5,
       "avgLinks": 14.9
     }
+  },
+  {
+    "generatedAt": "2026-06-17T18:20:41.678Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
   }
 ]
