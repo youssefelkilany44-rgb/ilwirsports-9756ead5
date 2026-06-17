@@ -164,8 +164,9 @@ function DmPage() {
 
       const { data: prof } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username")
+        .select("id, display_name, avatar_url, username, display_tier")
         .eq("id", otherId).maybeSingle();
+
       if (!active) return;
       if (!prof) { setError("Player not found"); setLoading(false); return; }
       setOther(prof as Profile);
