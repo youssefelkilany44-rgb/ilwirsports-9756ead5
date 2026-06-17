@@ -464,6 +464,62 @@ function ClubDetailPage() {
             )}
           </div>
         )}
+
+        {tab === "About" && (
+          <div className="space-y-4">
+            {c.description && (
+              <div className="rounded-2xl border border-border bg-card p-4">
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Story</h3>
+                <p className="text-sm leading-relaxed text-pearl">{c.description}</p>
+              </div>
+            )}
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Sport & Region</h3>
+              <p className="text-sm text-pearl">
+                {(c as any).sport?.name ?? "—"}
+                {c.region ? ` · ${c.region}` : ""}
+                {(c as any).city ? ` · ${(c as any).city}` : ""}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Fee plan</h3>
+              {((data as any).plans as any[] ?? []).length === 0 ? (
+                <p className="text-sm text-mist">Free to join.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {((data as any).plans as any[]).map((p) => (
+                    <li key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2">
+                      <span className="text-sm text-pearl">{p.name}</span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
+                        {p.currency} {(p.fee_cents / 100).toFixed(2)} · {p.period}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {((data as any).whatsapp as any[] ?? []).length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-4">
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">WhatsApp</h3>
+                <ul className="space-y-2">
+                  {((data as any).whatsapp as any[]).map((w) => (
+                    <li key={w.id}>
+                      <a
+                        href={w.invite_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-sm text-emerald-glow"
+                      >
+                        <span className="truncate">{w.name}</span>
+                        <span className="text-[10px] uppercase tracking-[0.2em]">Open</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {shareOpen && (
