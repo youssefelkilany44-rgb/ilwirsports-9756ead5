@@ -61,13 +61,13 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
   },
   pro: {
     label: "Pro",
-    /** Aurora Iridescent: cool aqua → emerald → sapphire → violet + pale-gold edge on dark. */
+    /** Aurora: EXACTLY 3 hues — teal → violet → gold (closing repeat for seamless conic). */
     ringGradient:
-      "conic-gradient(from 0deg, #36E0D0, #2BD18F, #3FA9E0, #4A6BE0, #6E5CE6, #F0D98A, #36E0D0)",
+      "conic-gradient(from 0deg, #20D0C0, #6E5CE6, #F0C24A, #20D0C0)",
     accentSolid: "#7FE3E0",
     glow: "oklch(0.78 0.14 200 / 0.55)",
     textGradient:
-      "linear-gradient(90deg, #7FE3E0, #6E5CE6, #F0D98A, #36E0D0, #7FE3E0)",
+      "linear-gradient(90deg, #20D0C0, #6E5CE6, #F0C24A)",
     sheen: "aurora",
     crown: false,
   },
