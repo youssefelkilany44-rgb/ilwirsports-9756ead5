@@ -436,10 +436,11 @@ function UniversalSearchResults({
               onClick={() => openPlayer(p.id)}
               className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
             >
-              <PlayerAvatar
+              <AvatarTier
                 userId={p.id}
                 avatarUrl={p.avatar_url}
                 displayName={p.display_name}
+                tier={asDisplayTier(p.display_tier)}
                 size={40}
                 noOpen
               />
