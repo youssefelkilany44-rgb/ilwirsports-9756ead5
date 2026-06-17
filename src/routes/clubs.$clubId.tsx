@@ -98,7 +98,7 @@ export const Route = createFileRoute("/clubs/$clubId")({
 });
 
 
-const TABS = ["Overview", "Crew", "Sessions", "Rankings", "Announcements"] as const;
+const TABS = ["Overview", "Crew", "Sessions", "Competitions", "Rankings", "Announcements", "About"] as const;
 type Tab = (typeof TABS)[number];
 
 function ClubDetailPage() {
@@ -343,6 +343,28 @@ function ClubDetailPage() {
           </ul>
         )}
 
+        {tab === "Competitions" && (
+          <ul className="space-y-2">
+            {((data as any).tournaments as any[] ?? []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
+                <p>No tournaments yet.</p>
+                <p className="mt-1 text-[11px] text-mist/70">League placeholder — coming soon.</p>
+              </div>
+            ) : (
+              ((data as any).tournaments as any[]).map((t) => (
+                <div key={t.id} className="rounded-2xl border border-border bg-card p-4">
+                  <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
+                  <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                    {t.status}
+                    {t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
+                  </p>
+                </div>
+              ))
+            )}
+          </ul>
+        )}
+
         {tab === "Rankings" && (() => {
           const vocab = getClubSportVocab((c as any)?.sport?.slug ?? null);
           return (
@@ -439,6 +461,62 @@ function ClubDetailPage() {
                   </div>
                 </article>
               ))
+            )}
+          </div>
+        )}
+
+        {tab === "About" && (
+          <div className="space-y-4">
+            {c.description && (
+              <div className="rounded-2xl border border-border bg-card p-4">
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Story</h3>
+                <p className="text-sm leading-relaxed text-pearl">{c.description}</p>
+              </div>
+            )}
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Sport & Region</h3>
+              <p className="text-sm text-pearl">
+                {(c as any).sport?.name ?? "—"}
+                {c.region ? ` · ${c.region}` : ""}
+                {(c as any).city ? ` · ${(c as any).city}` : ""}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">Fee plan</h3>
+              {((data as any).plans as any[] ?? []).length === 0 ? (
+                <p className="text-sm text-mist">Free to join.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {((data as any).plans as any[]).map((p) => (
+                    <li key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-background px-3 py-2">
+                      <span className="text-sm text-pearl">{p.name}</span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-gold">
+                        {p.currency} {(p.fee_cents / 100).toFixed(2)} · {p.period}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {((data as any).whatsapp as any[] ?? []).length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-4">
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">WhatsApp</h3>
+                <ul className="space-y-2">
+                  {((data as any).whatsapp as any[]).map((w) => (
+                    <li key={w.id}>
+                      <a
+                        href={w.invite_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-sm text-emerald-glow"
+                      >
+                        <span className="truncate">{w.name}</span>
+                        <span className="text-[10px] uppercase tracking-[0.2em]">Open</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         )}

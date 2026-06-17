@@ -260,7 +260,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
     const clubUuid = (club as { id: string }).id;
 
 
-    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }] =
+    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }, { data: tournaments }, { data: whatsappRows }, { data: plansRows }] =
       await Promise.all([
         supabase
           .from("club_members")
@@ -290,6 +290,24 @@ export const getClubDetail = createServerFn({ method: "GET" })
           .from("club_sponsors")
           .select("sponsor:sponsors(id, name, logo_url, website, tier)")
           .eq("club_id", clubUuid),
+        supabase
+          .from("tournaments")
+          .select("id, name, status, starts_at, ends_at")
+          .eq("club_id", clubUuid)
+          .order("starts_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("whatsapp_groups")
+          .select("id, name, invite_url, verified")
+          .eq("sport_id", (club as any).sport_id ?? "00000000-0000-0000-0000-000000000000")
+          .eq("region", (club as any).region ?? "__none__")
+          .limit(3),
+        supabase
+          .from("club_membership_plans")
+          .select("id, name, fee_cents, currency, period, active")
+          .eq("club_id", clubUuid)
+          .eq("active", true)
+          .order("fee_cents", { ascending: true }),
       ]);
 
 
@@ -302,6 +320,9 @@ export const getClubDetail = createServerFn({ method: "GET" })
       sessions: sessions ?? [],
       rankings: rankings ?? [],
       sponsors: (sponsorRows ?? []).map((r) => r.sponsor),
+      tournaments: tournaments ?? [],
+      whatsapp: whatsappRows ?? [],
+      plans: plansRows ?? [],
       meRole: myMember?.role ?? null,
     };
   });
