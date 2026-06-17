@@ -4227,6 +4227,7 @@ export type Database = {
           media_url: string | null
           media_width: number | null
           reply_to: string | null
+          reply_to_id: string | null
           session_id: string
           user_id: string
         }
@@ -4244,6 +4245,7 @@ export type Database = {
           media_url?: string | null
           media_width?: number | null
           reply_to?: string | null
+          reply_to_id?: string | null
           session_id: string
           user_id: string
         }
@@ -4261,6 +4263,7 @@ export type Database = {
           media_url?: string | null
           media_width?: number | null
           reply_to?: string | null
+          reply_to_id?: string | null
           session_id?: string
           user_id?: string
         }
@@ -4268,6 +4271,13 @@ export type Database = {
           {
             foreignKeyName: "session_chat_messages_reply_to_fkey"
             columns: ["reply_to"]
+            isOneToOne: false
+            referencedRelation: "session_chat_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_chat_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
             isOneToOne: false
             referencedRelation: "session_chat_messages"
             referencedColumns: ["id"]

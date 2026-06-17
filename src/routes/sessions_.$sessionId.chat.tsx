@@ -30,15 +30,12 @@ import { currentUserId } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
 import { RecorderButton } from "@/components/chat/RecorderButton";
-import { VoiceBubble } from "@/components/chat/VoiceBubble";
-import {
-  EmojiPicker,
-  REACTIONS,
-  ReactionRow,
-  ReactTrigger,
-  useReactionPicker,
-} from "@/components/chat/ReactionBar";
+import { REACTIONS, useReactionPicker } from "@/components/chat/ReactionBar";
 import { TypingDots } from "@/components/chat/TypingDots";
+import { ChatBubble } from "@/components/chat/ChatBubble";
+import { DateDivider, formatDayLabel, isSameLocalDay } from "@/components/chat/DateDivider";
+import { SystemRow } from "@/components/chat/SystemRow";
+import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuote";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -94,6 +91,8 @@ type Msg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
+  /** Optional reply target (additive — references session_chat_messages.id). */
+  reply_to_id?: string | null;
   profiles?: Profile | null;
   /** Optimistic state for messages not yet confirmed by the backend. */
   pending?: boolean;
@@ -151,6 +150,17 @@ function ChatPage() {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSentRef = useRef(0);
   const { pickerFor, setPickerFor } = useReactionPicker();
+  const [replyTo, setReplyTo] = useState<QuoteSource | null>(null);
+  const msgRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  function jumpToMessage(id: string) {
+    const el = msgRefs.current.get(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-emerald-glow/60", "rounded-2xl");
+    setTimeout(() => {
+      el.classList.remove("ring-2", "ring-emerald-glow/60", "rounded-2xl");
+    }, 1400);
+  }
 
   // Keep typing list fresh + tick countdown
   useEffect(() => {
@@ -276,7 +286,7 @@ function ChatPage() {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .order("created_at", { ascending: true })
@@ -696,9 +706,18 @@ function ChatPage() {
     };
     setMessages((prev) => [...prev, optimistic]);
     setText("");
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
+    optimistic.reply_to_id = currentReplyTo;
     const { error } = await supabase
       .from("session_chat_messages")
-      .insert({ session_id: sessionId, user_id: meId, body, kind: "text" });
+      .insert({
+        session_id: sessionId,
+        user_id: meId,
+        body,
+        kind: "text",
+        reply_to_id: currentReplyTo,
+      });
     setSending(false);
     if (error) {
       // Mark the optimistic bubble as failed so the user can see + retry.
@@ -729,7 +748,7 @@ function ChatPage() {
       const { data: row } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .eq("user_id", meId)
@@ -812,6 +831,8 @@ function ChatPage() {
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
     if (signErr || !signed) return fail(signErr?.message ?? "Could not sign media URL");
 
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
@@ -819,6 +840,7 @@ function ChatPage() {
       media_url: signed.signedUrl,
       media_width: dims.w,
       media_height: dims.h,
+      reply_to_id: currentReplyTo,
     });
     if (error) return fail(error.message);
     void supabase
@@ -849,12 +871,15 @@ function ChatPage() {
       toast.error(signErr?.message ?? "Could not sign media URL");
       return;
     }
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
       kind: "voice",
       media_url: signed.signedUrl,
       duration_ms: Math.round(durationMs),
+      reply_to_id: currentReplyTo,
     });
     if (error) toast.error(error.message);
     else {
@@ -1288,12 +1313,32 @@ function ChatPage() {
                   if (!m) return null;
                   const mine = m.user_id === meId;
                   const prev = messages[virtualRow.index - 1];
-                  const showHeader = !prev || prev.user_id !== m.user_id;
-                  const showDay =
-                    !prev || !isSameDay(prev.created_at, m.created_at);
+                  const next = messages[virtualRow.index + 1];
+                  const showHeader =
+                    !prev ||
+                    prev.user_id !== m.user_id ||
+                    prev.kind === "system" ||
+                    !isSameLocalDay(prev.created_at, m.created_at);
+                  const showAvatar =
+                    !next ||
+                    next.user_id !== m.user_id ||
+                    next.kind === "system" ||
+                    !isSameLocalDay(next.created_at, m.created_at);
+                  const showDay = !prev || !isSameLocalDay(prev.created_at, m.created_at);
                   const rx = reactionsByMsg.get(m.id) ?? [];
                   const readers = readersByMsg.get(m.id) ?? [];
-                  const deleted = !!m.deleted_at;
+                  const quotedRaw = m.reply_to_id
+                    ? messages.find((x) => x.id === m.reply_to_id)
+                    : null;
+                  const quoted: QuoteSource | null = quotedRaw
+                    ? {
+                        id: quotedRaw.id,
+                        user_id: quotedRaw.user_id,
+                        body: quotedRaw.body,
+                        kind: quotedRaw.kind,
+                        authorName: quotedRaw.profiles?.display_name ?? null,
+                      }
+                    : null;
                   return (
                     <div
                       key={virtualRow.key}
@@ -1307,13 +1352,7 @@ function ChatPage() {
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
                     >
-                      {showDay && (
-                        <div className="my-2 flex items-center justify-center">
-                          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist ring-1 ring-white/10">
-                            {formatDayLabel(m.created_at)}
-                          </span>
-                        </div>
-                      )}
+                      {showDay && <DateDivider label={formatDayLabel(m.created_at)} />}
                       {virtualRow.index === firstUnreadIdx && (
                         <div className="my-2 flex items-center gap-2 px-1">
                           <span className="h-px flex-1 bg-emerald-glow/30" />
@@ -1324,153 +1363,50 @@ function ChatPage() {
                         </div>
                       )}
                       {m.kind === "system" ? (
-                        <div className="my-2 flex justify-center px-2">
-                          <div className="w-full max-w-sm rounded-2xl border border-emerald-core/30 bg-gradient-onyx px-4 py-3 text-center shadow-emerald-soft">
-                            {(() => {
-                              const lines = (m.body ?? "").split("\n");
-                              const heading = lines[0] ?? "";
-                              const rest = lines.slice(1).join("\n").trim();
-                              return (
-                                <>
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                                    {heading}
-                                  </p>
-                                  {rest && (
-                                    <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-pearl">
-                                      {rest}
-                                    </p>
-                                  )}
-                                </>
-                              );
-                            })()}
-                          </div>
-                        </div>
+                        <SystemRow body={m.body} />
                       ) : (
-                      <div className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}>
-
-                      <div
-                        className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
-                      >
-                        {!mine && (
-                          <PlayerAvatar
-                            userId={m.user_id}
-                            avatarUrl={m.profiles?.avatar_url ?? null}
-                            displayName={m.profiles?.display_name ?? null}
-                            size={32}
-                            ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
-                          />
-                        )}
-                        <div className="relative">
-                          {!mine && showHeader && (
-                            <p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-                              {m.profiles?.display_name ?? "Player"}
-                            </p>
-                          )}
-
-                          <div
-                            className={`flex items-center gap-1.5 ${
-                              mine ? "flex-row-reverse" : ""
-                            }`}
-                          >
-                            {deleted ? (
-                              <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
-                                Message deleted
-                              </div>
-                            ) : m.kind === "image" && m.media_url ? (
-                              <a
-                                href={m.media_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block overflow-hidden rounded-2xl border border-border"
-                              >
-                                <SmartImage
-                                  src={m.media_url}
-                                  width={m.media_width ?? 260}
-                                  height={m.media_height ?? undefined}
-                                  quality={70}
-                                  loading="lazy"
-                                  alt=""
-                                  surface="chat-media"
-                                  className="max-h-72 w-auto max-w-[260px] object-cover"
-                                />
-                              </a>
-                            ) : m.kind === "voice" && m.media_url ? (
-                              <VoiceBubble
-                                url={m.media_url}
-                                durationMs={m.duration_ms}
-                                mine={mine}
-                              />
-                            ) : (
-                              <div
-                                className={`relative rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                                  mine
-                                    ? "bg-gradient-emerald text-primary-foreground"
-                                    : "border border-border bg-card text-pearl"
-                                }`}
-                              >
-                                {m.body}
-                              </div>
-                            )}
-                            {!deleted && !readOnly && (
-                              <div className="relative">
-                                <ReactTrigger onClick={() => setPickerFor(m.id)} />
-                                <EmojiPicker
-                                  open={pickerFor === m.id}
-                                  onClose={() => setPickerFor(null)}
-                                  onPick={(emoji) => toggleReaction(m.id, emoji)}
-                                />
-                              </div>
-                            )}
-                            {(mine || sessionMeta.isHost) && !deleted && !readOnly && (
-                              <button
-                                type="button"
-                                onClick={() => softDelete(m.id)}
-                                className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
-                                aria-label="Delete"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            )}
-                          </div>
-
-                          <ReactionRow
-                            reactions={rx}
-                            meId={meId}
-                            onToggle={readOnly ? () => {} : (e) => toggleReaction(m.id, e)}
-                          />
-
-                          <p
-                            className={`mt-1 text-[9px] uppercase tracking-[0.2em] text-mist ${
-                              mine ? "text-right" : ""
-                            }`}
-                          >
-                            {new Date(m.created_at).toLocaleTimeString(undefined, {
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </p>
-
-                          {mine && readers.length > 0 && (
-                            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">
-                              <span>Seen</span>
-                              <div className="flex -space-x-1.5">
-                                {readers.slice(0, 4).map((r, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="grid h-4 w-4 place-items-center rounded-full border border-background bg-emerald-core/40 text-[8px] font-bold text-emerald-glow"
-                                  >
-                                    {r.display_name?.[0]?.toUpperCase() ?? "?"}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      </div>
+                        <ChatBubble
+                          variant="group"
+                          msg={m}
+                          mine={mine}
+                          showHeader={showHeader}
+                          showAvatar={showAvatar}
+                          reactions={rx}
+                          meId={meId}
+                          readers={readers}
+                          quoted={quoted}
+                          canDelete={mine || sessionMeta.isHost}
+                          readOnly={readOnly}
+                          pickerOpen={pickerFor === m.id}
+                          onOpenPicker={() => setPickerFor(m.id)}
+                          onClosePicker={() => setPickerFor(null)}
+                          onPickEmoji={(emoji) => {
+                            setPickerFor(null);
+                            void toggleReaction(m.id, emoji);
+                          }}
+                          onToggleReaction={(emoji) =>
+                            readOnly ? undefined : void toggleReaction(m.id, emoji)
+                          }
+                          onDelete={() => softDelete(m.id)}
+                          onReply={() =>
+                            setReplyTo({
+                              id: m.id,
+                              user_id: m.user_id,
+                              body: m.body,
+                              kind: m.kind,
+                              authorName: m.profiles?.display_name ?? null,
+                            })
+                          }
+                          onJumpToQuoted={
+                            quoted ? () => jumpToMessage(quoted.id) : undefined
+                          }
+                          bubbleRef={(el) => {
+                            if (el) msgRefs.current.set(m.id, el);
+                            else msgRefs.current.delete(m.id);
+                          }}
+                        />
                       )}
                     </div>
-
                   );
                 })}
               </div>
@@ -1592,6 +1528,9 @@ function ChatPage() {
                     "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
                 }}
               />
+              {replyTo && (
+                <ReplyPreviewStrip quote={replyTo} onCancel={() => setReplyTo(null)} />
+              )}
               <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
                 <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
                 <input
@@ -1644,27 +1583,3 @@ function formatCountdown(diffMs: number | null): string | null {
   return `In ${d}d`;
 }
 
-function isSameDay(a: string, b: string): boolean {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
-}
-
-function formatDayLabel(iso: string): string {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (isSameDay(iso, today.toISOString())) return "Today";
-  if (isSameDay(iso, yesterday.toISOString())) return "Yesterday";
-  const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: sameYear ? undefined : "numeric",
-  });
-}

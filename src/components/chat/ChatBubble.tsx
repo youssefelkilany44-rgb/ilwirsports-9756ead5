@@ -1,0 +1,251 @@
+/**
+ * Shared, type-aware chat bubble used by the session chat (variant "group")
+ * and — in a future migration — DMs (variant "dm").
+ *
+ * The bubble owns presentation only. Data, reactions toggle, delete,
+ * reply targeting, emoji picker open/close state, and read-receipts are
+ * all passed in by the parent so existing realtime + read-marker logic
+ * stays untouched.
+ *
+ * Mobile fit (375px target):
+ *   - bubble column max-width 78% of row
+ *   - reactions render as an overlapping pill (ReactionPill); bubble adds
+ *     `pb-3` when reactions are present so the pill doesn't collide with
+ *     the next message
+ *   - sender name/avatar only render in "group" variant when showHeader/
+ *     showAvatar are true (consecutive same-sender messages tighten up)
+ */
+import { Trash2 } from "lucide-react";
+import { SmartImage } from "@/components/SmartImage";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { VoiceBubble } from "@/components/chat/VoiceBubble";
+import { EmojiPicker, ReactTrigger } from "@/components/chat/ReactionBar";
+import { ReactionPill, type ReactionLite } from "@/components/chat/ReactionPill";
+import { ReplyQuote, type QuoteSource } from "@/components/chat/ReplyQuote";
+import { SwipeToReply } from "@/components/chat/SwipeToReply";
+import { userColor } from "@/components/chat/userColor";
+import { useLongPress } from "@/hooks/use-long-press";
+
+export type ChatBubbleMsg = {
+  id: string;
+  user_id: string;
+  body: string | null;
+  media_url: string | null;
+  kind: "text" | "image" | "voice" | "system";
+  duration_ms: number | null;
+  media_width: number | null;
+  media_height: number | null;
+  deleted_at: string | null;
+  created_at: string;
+  profiles?: { display_name: string | null; avatar_url: string | null } | null;
+};
+
+export type Reader = { display_name: string | null };
+
+export function ChatBubble({
+  variant,
+  msg,
+  mine,
+  showHeader,
+  showAvatar,
+  reactions,
+  meId,
+  readers,
+  quoted,
+  canDelete,
+  readOnly,
+  pickerOpen,
+  onOpenPicker,
+  onClosePicker,
+  onPickEmoji,
+  onToggleReaction,
+  onDelete,
+  onReply,
+  onJumpToQuoted,
+  bubbleRef,
+}: {
+  variant: "dm" | "group";
+  msg: ChatBubbleMsg;
+  mine: boolean;
+  showHeader: boolean;
+  showAvatar: boolean;
+  reactions: ReactionLite[];
+  meId: string | null;
+  readers: Reader[];
+  quoted: QuoteSource | null;
+  canDelete: boolean;
+  readOnly: boolean;
+  pickerOpen: boolean;
+  onOpenPicker: () => void;
+  onClosePicker: () => void;
+  onPickEmoji: (emoji: string) => void;
+  onToggleReaction: (emoji: string) => void;
+  onDelete: () => void;
+  onReply: () => void;
+  onJumpToQuoted?: () => void;
+  /** Optional ref for scroll-to-message-on-quote-tap. */
+  bubbleRef?: (el: HTMLDivElement | null) => void;
+}) {
+  const deleted = !!msg.deleted_at;
+  const hasReactions = reactions.length > 0;
+  const isGroup = variant === "group";
+  const longPress = useLongPress({
+    onLongPress: () => {
+      if (readOnly || deleted) return;
+      onOpenPicker();
+    },
+  });
+
+  return (
+    <SwipeToReply mine={mine} onReply={onReply} disabled={readOnly || deleted}>
+      <div
+        ref={bubbleRef}
+        className={`group flex pb-2 ${mine ? "justify-end" : "justify-start"}`}
+        data-message-id={msg.id}
+      >
+        <div className={`flex max-w-[78%] gap-2 ${mine ? "flex-row-reverse" : ""}`}>
+          {isGroup && !mine && (
+            <div className="w-8 shrink-0">
+              {showAvatar ? (
+                <PlayerAvatar
+                  userId={msg.user_id}
+                  avatarUrl={msg.profiles?.avatar_url ?? null}
+                  displayName={msg.profiles?.display_name ?? null}
+                  size={32}
+                  ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
+                />
+              ) : null}
+            </div>
+          )}
+          <div className="relative min-w-0">
+            {isGroup && !mine && showHeader && (
+              <p
+                className={`mb-0.5 px-1 text-[11px] font-bold ${userColor(msg.user_id)}`}
+              >
+                {msg.profiles?.display_name ?? "Player"}
+              </p>
+            )}
+
+            <div className={`flex items-center gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
+              <div className="relative" {...longPress}>
+                {deleted ? (
+                  <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
+                    Message deleted
+                  </div>
+                ) : msg.kind === "image" && msg.media_url ? (
+                  <div
+                    className={`relative overflow-hidden rounded-2xl ${
+                      hasReactions ? "mb-3" : ""
+                    }`}
+                  >
+                    {quoted && (
+                      <div className="px-2 pt-2">
+                        <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
+                      </div>
+                    )}
+                    <a href={msg.media_url} target="_blank" rel="noreferrer" className="block">
+                      <SmartImage
+                        src={msg.media_url}
+                        width={msg.media_width ?? 260}
+                        height={msg.media_height ?? undefined}
+                        quality={70}
+                        loading="lazy"
+                        alt=""
+                        surface="chat-media"
+                        className="max-h-72 w-auto max-w-[260px] object-cover"
+                      />
+                    </a>
+                    <ReactionPill
+                      reactions={reactions}
+                      meId={meId}
+                      mine={mine}
+                      onToggle={onToggleReaction}
+                    />
+                  </div>
+                ) : msg.kind === "voice" && msg.media_url ? (
+                  <div className={`relative ${hasReactions ? "mb-3" : ""}`}>
+                    {quoted && (
+                      <div className="mb-1">
+                        <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
+                      </div>
+                    )}
+                    <VoiceBubble url={msg.media_url} durationMs={msg.duration_ms} mine={mine} />
+                    <ReactionPill
+                      reactions={reactions}
+                      meId={meId}
+                      mine={mine}
+                      onToggle={onToggleReaction}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className={`relative rounded-2xl px-3 py-2 text-sm leading-relaxed ${
+                      mine
+                        ? "bg-gradient-emerald text-primary-foreground"
+                        : "border border-border bg-card text-pearl"
+                    } ${hasReactions ? "mb-3" : ""}`}
+                  >
+                    {quoted && (
+                      <ReplyQuote quote={quoted} mine={mine} onJump={onJumpToQuoted} />
+                    )}
+                    <p className="whitespace-pre-wrap break-words">{msg.body}</p>
+                    <ReactionPill
+                      reactions={reactions}
+                      meId={meId}
+                      mine={mine}
+                      onToggle={onToggleReaction}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {!deleted && !readOnly && (
+                <div className="relative">
+                  <ReactTrigger onClick={onOpenPicker} />
+                  <EmojiPicker open={pickerOpen} onClose={onClosePicker} onPick={onPickEmoji} />
+                </div>
+              )}
+              {canDelete && !deleted && !readOnly && (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
+                  aria-label="Delete"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <p
+              className={`mt-1 text-[9px] uppercase tracking-[0.2em] text-mist ${
+                mine ? "text-right" : ""
+              }`}
+            >
+              {new Date(msg.created_at).toLocaleTimeString(undefined, {
+                hour: "numeric",
+                minute: "2-digit",
+              })}
+            </p>
+
+            {mine && readers.length > 0 && (
+              <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">
+                <span>Seen</span>
+                <div className="flex -space-x-1.5">
+                  {readers.slice(0, 4).map((r, idx) => (
+                    <div
+                      key={idx}
+                      className="grid h-4 w-4 place-items-center rounded-full border border-background bg-emerald-core/40 text-[8px] font-bold text-emerald-glow"
+                    >
+                      {r.display_name?.[0]?.toUpperCase() ?? "?"}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </SwipeToReply>
+  );
+}
