@@ -17,7 +17,7 @@
  */
 import { Trash2 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VoiceBubble } from "@/components/chat/VoiceBubble";
 import { EmojiPicker, ReactTrigger } from "@/components/chat/ReactionBar";
 import { ReactionPill, type ReactionLite } from "@/components/chat/ReactionPill";
@@ -37,7 +37,7 @@ export type ChatBubbleMsg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
-  profiles?: { display_name: string | null; avatar_url: string | null } | null;
+  profiles?: { display_name: string | null; avatar_url: string | null; display_tier?: string | null } | null;
 };
 
 export type Reader = { display_name: string | null };
@@ -105,14 +105,14 @@ export function ChatBubble({
       >
         <div className={`flex max-w-[78%] gap-2 ${mine ? "flex-row-reverse" : ""}`}>
           {isGroup && !mine && (
-            <div className="w-8 shrink-0">
+            <div className="w-9 shrink-0">
               {showAvatar ? (
-                <PlayerAvatar
+                <AvatarTier
                   userId={msg.user_id}
                   avatarUrl={msg.profiles?.avatar_url ?? null}
                   displayName={msg.profiles?.display_name ?? null}
+                  tier={asDisplayTier(msg.profiles?.display_tier)}
                   size={32}
-                  ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
                 />
               ) : null}
             </div>
