@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { TierName } from "@/components/identity/TierName";
 
 export type EliteCardStats = {
   sessions_joined: number;
