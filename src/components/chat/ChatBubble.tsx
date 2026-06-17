@@ -17,7 +17,7 @@
  */
 import { Trash2 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VoiceBubble } from "@/components/chat/VoiceBubble";
 import { EmojiPicker, ReactTrigger } from "@/components/chat/ReactionBar";
 import { ReactionPill, type ReactionLite } from "@/components/chat/ReactionPill";
