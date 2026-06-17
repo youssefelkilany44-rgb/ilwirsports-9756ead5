@@ -1,0 +1,202 @@
+/**
+ * Step 18 (TRN-2) — paid team registration server functions.
+ *
+ * Mirrors the Clubs Step-17 fee-join pattern:
+ *  - registerForTournament: create team + a pending tournament_registrations row
+ *    (free → confirmed immediately; paid → pending_payment + payment_ref).
+ *  - listRegistrations: organizer console rows with team/captain info.
+ *  - approveRegistration: organizer flips pending_payment → confirmed, sets
+ *    approved_by/approved_at; capacity trigger demotes overflow to waitlist.
+ *  - scheduleAsSession: organizer creates a `sessions` row linked to a match
+ *    so QR check-in/host tools "just work" — zero new attendance code.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const PaymentMethod = z.enum(["free", "hitpay", "duitnow_receipt"]);
+
+export const registerForTournament = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        tournament_id: z.string().uuid(),
+        team_name: z.string().min(2).max(60),
+        club_id: z.string().uuid().nullable().optional(),
+        payment_method: PaymentMethod.default("free"),
+        payment_ref: z.string().max(120).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: t, error: tErr } = await supabase
+      .from("tournaments")
+      .select("id, status, fee_cents, max_teams, early_bird_pct, early_bird_until")
+      .eq("id", data.tournament_id)
+      .single();
+    if (tErr || !t) throw new Error("Tournament not found");
+    if (t.status !== "open") throw new Error("Registration closed");
+
+    // Resolve effective price (early-bird discount).
+    let amount = t.fee_cents ?? 0;
+    if (amount > 0 && t.early_bird_pct && t.early_bird_until) {
+      const until = new Date(t.early_bird_until).getTime();
+      if (Date.now() < until) {
+        amount = Math.max(0, Math.round(amount * (1 - t.early_bird_pct / 100)));
+      }
+    }
+
+    // Create the team (captain = current user).
+    const { count } = await supabase
+      .from("tournament_teams")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", data.tournament_id);
+    const { data: team, error: teamErr } = await supabase
+      .from("tournament_teams")
+      .insert({
+        tournament_id: data.tournament_id,
+        name: data.team_name,
+        club_id: data.club_id ?? null,
+        captain_id: userId,
+        seed: (count ?? 0) + 1,
+      })
+      .select("id")
+      .single();
+    if (teamErr || !team) throw new Error(teamErr?.message ?? "Team create failed");
+
+    const isFree = amount === 0 || data.payment_method === "free";
+    const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
+
+    const { data: reg, error: regErr } = await supabase
+      .from("tournament_registrations")
+      .insert({
+        tournament_id: data.tournament_id,
+        team_id: team.id,
+        user_id: userId,
+        amount_cents: amount,
+        payment_method: data.payment_method,
+        payment_ref: data.payment_ref ?? null,
+        status,
+        ...(isFree ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
+      })
+      .select("id, status")
+      .single();
+    if (regErr) throw new Error(regErr.message);
+
+    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount };
+  });
+
+export const listRegistrations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: rows, error } = await supabase
+      .from("tournament_registrations")
+      .select(
+        "id, tournament_id, team_id, user_id, status, payment_method, payment_ref, amount_cents, approved_at, created_at",
+      )
+      .eq("tournament_id", data.tournament_id)
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+
+    const teamIds = [...new Set((rows ?? []).map((r) => r.team_id))];
+    const userIds = [...new Set((rows ?? []).map((r) => r.user_id))];
+    const [{ data: teams }, { data: profiles }] = await Promise.all([
+      teamIds.length
+        ? supabase.from("tournament_teams").select("id, name").in("id", teamIds)
+        : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+      userIds.length
+        ? supabase.from("profiles").select("id, display_name, avatar_url").in("id", userIds)
+        : Promise.resolve({ data: [] as { id: string; display_name: string | null; avatar_url: string | null }[] }),
+    ]);
+    const teamById = new Map((teams ?? []).map((x) => [x.id, x]));
+    const profById = new Map((profiles ?? []).map((x) => [x.id, x]));
+    return (rows ?? []).map((r) => ({
+      ...r,
+      team_name: teamById.get(r.team_id)?.name ?? "—",
+      captain: profById.get(r.user_id) ?? null,
+    }));
+  });
+
+export const approveRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ registration_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    // Org check via RLS: the UPDATE policy already restricts to tournament owner / admin.
+    const { data: updated, error } = await supabase
+      .from("tournament_registrations")
+      .update({
+        status: "confirmed",
+        approved_by: userId,
+        approved_at: new Date().toISOString(),
+      })
+      .eq("id", data.registration_id)
+      .select("id, status, tournament_id, user_id")
+      .single();
+    if (error) throw new Error(error.message);
+
+    // Best-effort in-app notification.
+    if (updated) {
+      await supabase.from("notifications").insert({
+        user_id: updated.user_id,
+        type: "tournament_registration_approved",
+        title: "You're in!",
+        body: "Your tournament registration is confirmed.",
+        link: `/tournaments/${updated.tournament_id}`,
+      });
+    }
+    return updated;
+  });
+
+export const scheduleMatchAsSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        starts_at: z.string(),
+        venue_id: z.string().uuid().nullable().optional(),
+        sport_id: z.string().uuid().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: m, error: mErr } = await supabase
+      .from("tournament_matches")
+      .select("id, tournament_id, session_id")
+      .eq("id", data.match_id)
+      .single();
+    if (mErr || !m) throw new Error("Match not found");
+    if (m.session_id) return { session_id: m.session_id };
+
+    const { data: t } = await supabase
+      .from("tournaments")
+      .select("name, created_by")
+      .eq("id", m.tournament_id)
+      .single();
+    if (!t) throw new Error("Tournament not found");
+    if (t.created_by !== userId) throw new Error("Not authorized");
+
+    const { data: s, error: sErr } = await supabase
+      .from("sessions")
+      .insert({
+        title: `${t.name} — Match`,
+        host_id: userId,
+        starts_at: data.starts_at,
+        venue_id: data.venue_id ?? null,
+        sport_id: data.sport_id ?? null,
+        visibility: "private",
+        max_participants: 30,
+      })
+      .select("id")
+      .single();
+    if (sErr || !s) throw new Error(sErr?.message ?? "Session create failed");
+
+    await supabase.from("tournament_matches").update({ session_id: s.id }).eq("id", data.match_id);
+    return { session_id: s.id };
+  });
