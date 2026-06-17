@@ -42,7 +42,8 @@ export const Route = createFileRoute("/_tabs/clubs")({
 
 function ClubsPage() {
   const [search, setSearch] = useState("");
-  const [region, setRegion] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
@@ -53,21 +54,29 @@ function ClubsPage() {
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
-    queryKey: ["clubs", debouncedSearch, region],
+    queryKey: ["clubs", debouncedSearch, sportId, city],
     queryFn: withAuthFallbackArray<any>(() =>
       fetchAll({
         data: {
           ...(debouncedSearch ? { search: debouncedSearch } : {}),
-          ...(region ? { region } : {}),
+          ...(sportId ? { sport_id: sportId } : {}),
+          ...(city ? { city } : {}),
         },
       }) as any,
     ),
   });
 
-  const regions = Array.from(
+  const sports = Array.from(
+    new Map(
+      ((all ?? []) as any[])
+        .filter((c) => c.sport?.id && c.sport?.name)
+        .map((c) => [c.sport.id as string, { id: c.sport.id as string, name: c.sport.name as string }]),
+    ).values(),
+  ).slice(0, 8);
+  const cities = Array.from(
     new Set(
       ((all ?? []) as any[])
-        .map((c) => c.region)
+        .map((c) => c.city)
         .filter((r): r is string => !!r && typeof r === "string"),
     ),
   ).slice(0, 8);
