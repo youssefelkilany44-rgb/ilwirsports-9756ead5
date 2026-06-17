@@ -23,6 +23,7 @@ type Props = {
   position?: string | null;
   energy?: string | null;
   verified?: boolean;
+  displayTier?: "free" | "plus" | "pro" | "elite";
 };
 
 const TIER_RING: Record<string, string> = {
