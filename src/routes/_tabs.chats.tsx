@@ -44,7 +44,10 @@ type ChatRow = {
   readOnly?: boolean;
   /** For direct messages: the other user's handle/username slug or fallback id used in /u/$handle, and userId for /dm/$userId */
   otherUserId?: string;
+  /** For direct messages: the other user's display tier for ring + name styling. */
+  otherTier?: string | null;
   sortTs?: number;
+
 };
 
 function ChatsPage() {
