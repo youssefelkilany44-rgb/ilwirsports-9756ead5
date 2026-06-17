@@ -14,6 +14,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
+
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
@@ -44,7 +47,10 @@ type ChatRow = {
   readOnly?: boolean;
   /** For direct messages: the other user's handle/username slug or fallback id used in /u/$handle, and userId for /dm/$userId */
   otherUserId?: string;
+  /** For direct messages: the other user's display tier for ring + name styling. */
+  otherTier?: string | null;
   sortTs?: number;
+
 };
 
 function ChatsPage() {
@@ -269,19 +275,38 @@ function Skeletons() {
 const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
   const lc = row.lifecycle ?? "active";
   const archived = lc === "ended" || lc === "cancelled" || lc === "locked" || lc === "blocked";
+  const isDm = row.kind === "direct" && !!row.otherUserId;
   return (
     <>
-      <Avatar className={cn("h-12 w-12 border border-white/10", archived && "opacity-60 grayscale")}>
-        {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
-        <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
-          {initials(row.title)}
-        </AvatarFallback>
-      </Avatar>
+      {isDm ? (
+        <div className={cn(archived && "opacity-60 grayscale")}>
+          <AvatarTier
+            userId={row.otherUserId!}
+            avatarUrl={row.avatar ?? null}
+            displayName={row.title}
+            tier={asDisplayTier(row.otherTier)}
+            size={44}
+            noOpen
+          />
+        </div>
+      ) : (
+        <Avatar className={cn("h-12 w-12 border border-white/10", archived && "opacity-60 grayscale")}>
+          {row.avatar ? <AvatarImage src={row.avatar} alt={row.title} /> : null}
+          <AvatarFallback className="bg-white/[0.06] text-pearl text-sm">
+            {initials(row.title)}
+          </AvatarFallback>
+        </Avatar>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <h3 className={cn("truncate text-[15px] font-semibold", archived ? "text-mist" : "text-pearl")}>
-            {row.title}
+            {isDm ? (
+              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} />
+            ) : (
+              row.title
+            )}
           </h3>
+
           {row.badge === "session" && !archived && (
             <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
               session
@@ -669,7 +694,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     const [profilesRes, readsRes, lastMsgsRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username")
+        .select("id, display_name, avatar_url, username, display_tier")
         .in("id", otherIds),
       supabase
         .from("dm_reads")
@@ -742,6 +767,8 @@ async function fetchChats(): Promise<ChatRow[]> {
         kind: "direct",
         refId: t.id,
         otherUserId: otherId,
+        otherTier: prof?.display_tier ?? null,
+
         title: prof?.display_name ?? prof?.username ?? "Player",
         preview: mine ? `You: ${previewBody}` : previewBody,
         avatar: prof?.avatar_url ?? null,

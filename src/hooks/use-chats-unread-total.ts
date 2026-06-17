@@ -63,35 +63,48 @@ async function computeTotal(uid: string): Promise<number> {
   }
 
   // --- Session chats (active sessions I'm in or hosting) ---
-  // Must mirror the per-row logic in _tabs.chats.tsx: exclude ended/cancelled/
-  // locked/blocked sessions, otherwise old sessions with no read marker count
-  // every message since EPOCH and inflate the tab badge.
-  const INACTIVE = ["cancelled", "completed"];
+  // MUST mirror per-row classifyLifecycle in _tabs.chats.tsx, otherwise old
+  // locked / time-ended sessions (status='scheduled' but chat_status='locked'
+  // or end_at past) inflate the tab badge with messages the UI hides.
+  const INACTIVE_STATUS = ["cancelled", "completed"];
+  const INACTIVE_CHAT = ["locked", "ended", "cancelled"];
+  const GRACE_MS = 30 * 60 * 1000;
+  const isActive = (row: { status?: any; chat_status?: any; end_at?: any; start_at?: any } | null | undefined) => {
+    if (!row) return false;
+    if (INACTIVE_STATUS.includes((row.status ?? "") as string)) return false;
+    if (INACTIVE_CHAT.includes((row.chat_status ?? "") as string)) return false;
+    const endMs = row.end_at
+      ? new Date(row.end_at).getTime()
+      : row.start_at
+        ? new Date(row.start_at).getTime() + 2 * 60 * 60 * 1000
+        : null;
+    if (endMs && endMs + GRACE_MS < Date.now()) return false;
+    return true;
+  };
   const [hosted, joined] = await Promise.all([
     supabase
       .from("sessions")
-      .select("id, status")
+      .select("id, status, chat_status, end_at, start_at")
       .eq("host_id", uid)
-      .limit(100),
+      .limit(200),
     supabase
       .from("session_participants")
-      .select("session_id, sessions!inner(id, status)")
+      .select("session_id, status, sessions!inner(id, status, chat_status, end_at, start_at)")
       .eq("user_id", uid)
       .eq("status", "joined")
       .limit(200),
   ]);
-  const isActive = (lc: string | null | undefined) =>
-    !INACTIVE.includes((lc ?? "scheduled") as string);
   const sessionIds = Array.from(
     new Set<string>([
       ...((hosted.data ?? [])
-        .filter((r: any) => isActive(r.status))
+        .filter((r: any) => isActive(r))
         .map((r: any) => r.id) as string[]),
       ...((joined.data ?? [])
-        .filter((r: any) => isActive(r.sessions?.status))
+        .filter((r: any) => isActive(r.sessions))
         .map((r: any) => r.session_id) as string[]),
     ]),
   );
+
   if (sessionIds.length) {
     const { data: reads } = await supabase
       .from("session_chat_reads")

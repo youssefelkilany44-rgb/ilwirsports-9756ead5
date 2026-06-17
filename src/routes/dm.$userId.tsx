@@ -10,6 +10,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
+
 import { cn } from "@/lib/utils";
 import {
   useMessageReceipts,
@@ -59,7 +62,7 @@ export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () 
   );
 }
 
-type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null };
+type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null };
 type Msg = {
   id: string;
   thread_id: string;
@@ -161,8 +164,9 @@ function DmPage() {
 
       const { data: prof } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username")
+        .select("id, display_name, avatar_url, username, display_tier")
         .eq("id", otherId).maybeSingle();
+
       if (!active) return;
       if (!prof) { setError("Player not found"); setLoading(false); return; }
       setOther(prof as Profile);
@@ -534,17 +538,27 @@ function DmPage() {
             className="flex flex-1 items-center gap-3 truncate"
           >
             <div className="relative">
-              <PlayerAvatar userId={other.id} avatarUrl={other.avatar_url} displayName={otherName} size={36} />
+              <AvatarTier
+                userId={other.id}
+                avatarUrl={other.avatar_url}
+                displayName={otherName}
+                tier={asDisplayTier(other.display_tier)}
+                size={36}
+                noOpen
+              />
               {otherOnline && (
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-onyx bg-emerald-core" aria-label="Online" />
               )}
             </div>
             <div className="min-w-0">
-              <p className="truncate font-display text-sm font-bold text-pearl">{otherName}</p>
+              <p className="truncate font-display text-sm">
+                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" />
+              </p>
               <p className="truncate text-[11px] text-mist">
                 {otherTyping ? "typing…" : otherOnline ? "Online now" : "Direct message"}
               </p>
             </div>
+
           </Link>
         )}
         <button
