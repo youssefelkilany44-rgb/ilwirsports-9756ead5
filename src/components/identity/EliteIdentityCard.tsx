@@ -307,14 +307,15 @@ function EliteIdentityCardInner({
           <div className="min-w-0 pt-1">
             <h2
               className={cn(
-                "truncate font-display font-black leading-tight text-pearl",
+                "truncate font-display font-black leading-tight",
+                tier === "free" && "text-pearl",
                 isFull ? "text-[22px] sm:text-[26px]" : "text-[18px] sm:text-[20px]",
               )}
               style={{
                 textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
               }}
             >
-              {name}
+              <TierName name={name} tier={tier} fallbackColor="text-pearl" />
             </h2>
             <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.2em] text-gold/85">
               @{handle}
