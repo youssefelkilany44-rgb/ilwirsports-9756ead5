@@ -335,6 +335,7 @@ export const getShareActivityTimeline = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const getLatestReferralLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data, error } = await supabase
