@@ -693,7 +693,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
         hostIds.length
           ? supabase
               .from("profiles")
-              .select("id,display_name,username,avatar_url")
+              .select("id,display_name,username,avatar_url,display_tier")
               .in("id", hostIds)
           : Promise.resolve({ data: [] as any[] }),
         venueIds.length
@@ -713,11 +713,12 @@ export const listNearbySessions = createServerFn({ method: "POST" })
       for (const p of (partsRes as any).data ?? []) {
         countMap[p.session_id] = (countMap[p.session_id] ?? 0) + 1;
       }
-      const hostMap: Record<string, { name: string | null; avatar: string | null }> = {};
+      const hostMap: Record<string, { name: string | null; avatar: string | null; tier: string | null }> = {};
       for (const pr of (profilesRes as any).data ?? []) {
         hostMap[pr.id] = {
           name: pr.display_name ?? pr.username ?? null,
           avatar: pr.avatar_url ?? null,
+          tier: pr.display_tier ?? null,
         };
       }
       const venueMeta: Record<string, { popularity_score: number; source: "seed" | "host"; featured: boolean; verified: boolean }> = {};
@@ -771,6 +772,8 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           joined_count: countMap[r.id] ?? 0,
           host_name: host?.name ?? null,
           host_avatar_url: host?.avatar ?? null,
+          host_id: r.host_id ?? null,
+          host_tier: host?.tier ?? null,
           venue_badge,
           venue_social,
         };
