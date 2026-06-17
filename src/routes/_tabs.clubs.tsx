@@ -42,7 +42,8 @@ export const Route = createFileRoute("/_tabs/clubs")({
 
 function ClubsPage() {
   const [search, setSearch] = useState("");
-  const [region, setRegion] = useState<string | null>(null);
+  const [sportId, setSportId] = useState<string | null>(null);
+  const [city, setCity] = useState<string | null>(null);
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
@@ -53,21 +54,29 @@ function ClubsPage() {
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
   const { data: all, isLoading } = useQuery({
-    queryKey: ["clubs", debouncedSearch, region],
+    queryKey: ["clubs", debouncedSearch, sportId, city],
     queryFn: withAuthFallbackArray<any>(() =>
       fetchAll({
         data: {
           ...(debouncedSearch ? { search: debouncedSearch } : {}),
-          ...(region ? { region } : {}),
+          ...(sportId ? { sport_id: sportId } : {}),
+          ...(city ? { city } : {}),
         },
       }) as any,
     ),
   });
 
-  const regions = Array.from(
+  const sports = Array.from(
+    new Map(
+      ((all ?? []) as any[])
+        .filter((c) => c.sport?.id && c.sport?.name)
+        .map((c) => [c.sport.id as string, { id: c.sport.id as string, name: c.sport.name as string }]),
+    ).values(),
+  ).slice(0, 8);
+  const cities = Array.from(
     new Set(
       ((all ?? []) as any[])
-        .map((c) => c.region)
+        .map((c) => c.city)
         .filter((r): r is string => !!r && typeof r === "string"),
     ),
   ).slice(0, 8);
@@ -167,25 +176,48 @@ function ClubsPage() {
             className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
-        {(regions.length > 0 || region) && (
+        {(sports.length > 0 || sportId) && (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
-              onClick={() => setRegion(null)}
+              onClick={() => setSportId(null)}
               className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                region === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                sportId === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
               }`}
             >
-              All
+              All sports
             </button>
-            {regions.map((r) => (
+            {sports.map((s) => (
               <button
-                key={r}
-                onClick={() => setRegion(r === region ? null : r)}
+                key={s.id}
+                onClick={() => setSportId(s.id === sportId ? null : s.id)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                  region === r ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                  sportId === s.id ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
                 }`}
               >
-                {r}
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {(cities.length > 0 || city) && (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              onClick={() => setCity(null)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                city === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+              }`}
+            >
+              All cities
+            </button>
+            {cities.map((cc) => (
+              <button
+                key={cc}
+                onClick={() => setCity(cc === city ? null : cc)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                  city === cc ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                }`}
+              >
+                {cc}
               </button>
             ))}
           </div>
@@ -251,13 +283,31 @@ function ClubsPage() {
                     <p className="truncate font-display text-[15px] font-semibold text-pearl">
                       {c.name}
                     </p>
-                    <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {c.sport?.name && (
+                        <span className="rounded-full border border-gold/25 bg-gold/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
+                          {c.sport.name}
+                        </span>
+                      )}
+                      <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
+                        League Div —
+                      </span>
+                      <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
+                        Reliability —%
+                      </span>
+                    </div>
+                    <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
                       <span className="text-gold/80">
                         {String(c.member_count).padStart(3, "0")}
                       </span>
                       <span className="mx-1.5 text-mist/40">·</span>
                       members
-                      {c.region ? (
+                      {c.city ? (
+                        <>
+                          <span className="mx-1.5 text-mist/40">·</span>
+                          {c.city}
+                        </>
+                      ) : c.region ? (
                         <>
                           <span className="mx-1.5 text-mist/40">·</span>
                           {c.region}
