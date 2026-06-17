@@ -48,6 +48,29 @@ export const registerForTournament = createServerFn({ method: "POST" })
       }
     }
 
+    // Tier perk: stack member discount on top of early-bird.
+    // Elite 25% (fees.discount25) > Pro 10% (fees.discount10).
+    let discount_pct = 0;
+    let discount_source_tier: "pro" | "elite" | null = null;
+    try {
+      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
+        _user_id: userId,
+      });
+      const tier = (tierRaw as string | null) ?? "free";
+      if (tier === "elite") {
+        discount_pct = 25;
+        discount_source_tier = "elite";
+      } else if (tier === "pro") {
+        discount_pct = 10;
+        discount_source_tier = "pro";
+      }
+      if (amount > 0 && discount_pct > 0) {
+        amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
+      }
+    } catch {
+      /* fail-open: no member discount */
+    }
+
     // Create the team (captain = current user).
     const { count } = await supabase
       .from("tournament_teams")
@@ -79,13 +102,15 @@ export const registerForTournament = createServerFn({ method: "POST" })
         payment_method: data.payment_method,
         payment_ref: data.payment_ref ?? null,
         status,
+        discount_pct,
+        discount_source_tier,
         ...(isFree ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
       .select("id, status")
       .single();
     if (regErr) throw new Error(regErr.message);
 
-    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount };
+    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount, discount_pct, discount_source_tier };
   });
 
 export const listRegistrations = createServerFn({ method: "GET" })
