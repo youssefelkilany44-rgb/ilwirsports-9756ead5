@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { TierName } from "@/components/identity/TierName";
 
 export type EliteCardStats = {
   sessions_joined: number;
@@ -173,7 +174,7 @@ function EliteIdentityCardInner({
               aria-hidden
             />
             <span className="font-display text-[10px] font-black uppercase tracking-[0.32em] text-gold">
-              ILWIR · Elite
+              ILWIR · {TIER_THEME[tier].label.toUpperCase()}
             </span>
           </span>
           <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist/80">
@@ -189,74 +190,132 @@ function EliteIdentityCardInner({
             reputation && "sm:grid-cols-[auto_minmax(0,1fr)_auto]",
           )}
         >
-          {/* Avatar with double metallic ring */}
-          <div
-            className="relative shrink-0 overflow-hidden rounded-full p-[2px]"
-            style={{
-              width: avatarSize,
-              height: avatarSize,
-              background: TIER_THEME[tier].ringGradient,
-              boxShadow:
-                `0 0 0 1px ${TIER_THEME[tier].glow}, 0 14px 38px -16px ${TIER_THEME[tier].glow}`,
-            }}
-          >
-            <div
-              className="grid h-full w-full place-items-center overflow-hidden rounded-full p-[2px]"
-              style={{ background: "oklch(0.10 0 0)" }}
-            >
-              <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-onyx">
-                {avatarUrl ? (
-                  <SmartImage
-                    src={avatarUrl}
-                    alt={name}
-                    width={avatarSize * 2}
-                    height={avatarSize * 2}
-                    quality={85}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span
-                    className="font-display font-black text-emerald-glow"
-                    style={{ fontSize: Math.round(avatarSize * 0.42) }}
-                  >
-                    {initial}
-                  </span>
-                )}
-                {/* Subtle glass highlight on avatar */}
-                <span
+          {/* Avatar with animated tier ring (spin / sheen / aurora per tier) */}
+          {(() => {
+            const tt = TIER_THEME[tier];
+            const ringSpin = tt.sheen === "spin" || tt.sheen === "aurora";
+            const sheenSweep = tt.sheen === "sweep";
+            const ringAnim = tt.sheen !== "none";
+            return (
+              <div
+                className="relative shrink-0 rounded-full"
+                style={{ width: avatarSize, height: avatarSize }}
+              >
+                <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 rounded-full"
+                  className={cn(
+                    "absolute inset-0 rounded-full",
+                    ringSpin && !reduced && "eic-ring-spin",
+                  )}
                   style={{
-                    background:
-                      "linear-gradient(160deg, oklch(1 0 0 / 0.18) 0%, transparent 35%, transparent 65%, oklch(0 0 0 / 0.25) 100%)",
+                    background: tt.ringGradient,
+                    boxShadow: `0 0 0 1px ${tt.glow}, 0 14px 38px -16px ${tt.glow}`,
                   }}
                 />
-              </div>
-            </div>
-            {live && (
-              <span
-                aria-label={live.label}
-                title={live.label}
-                className={cn(
-                  "absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
-                  live.tone,
+                {sheenSweep && !reduced && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+                  >
+                    <div
+                      className="absolute inset-0 eic-ring-sheen"
+                      style={{
+                        background:
+                          "linear-gradient(115deg, transparent 38%, rgba(255,255,255,0.55) 50%, transparent 62%)",
+                        mixBlendMode: "overlay",
+                      }}
+                    />
+                  </div>
                 )}
-              />
-            )}
-          </div>
+                <div
+                  className="absolute rounded-full"
+                  style={{ inset: 2, background: "oklch(0.10 0 0)" }}
+                >
+                  <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-onyx">
+                    {avatarUrl ? (
+                      <SmartImage
+                        src={avatarUrl}
+                        alt={name}
+                        width={avatarSize * 2}
+                        height={avatarSize * 2}
+                        quality={85}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="font-display font-black text-emerald-glow"
+                        style={{ fontSize: Math.round(avatarSize * 0.42) }}
+                      >
+                        {initial}
+                      </span>
+                    )}
+                    {/* Subtle glass highlight on avatar */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(160deg, oklch(1 0 0 / 0.18) 0%, transparent 35%, transparent 65%, oklch(0 0 0 / 0.25) 100%)",
+                      }}
+                    />
+                  </div>
+                </div>
+                {tier === "elite" && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 select-none leading-none"
+                    style={{
+                      top: -Math.max(10, Math.round(avatarSize * 0.3)),
+                      fontSize: Math.max(16, Math.round(avatarSize * 0.36)),
+                      filter:
+                        "drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75))",
+                    }}
+                  >
+                    👑
+                  </span>
+                )}
+                {ringAnim && (
+                  <style>{`
+                    @keyframes eic-ring-spin { to { transform: rotate(360deg); } }
+                    @keyframes eic-ring-sheen {
+                      0% { transform: translateX(-130%); }
+                      60% { transform: translateX(130%); }
+                      100% { transform: translateX(130%); }
+                    }
+                    .eic-ring-spin { animation: eic-ring-spin 3s linear infinite; will-change: transform; }
+                    .eic-ring-sheen { animation: eic-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+                    @media (prefers-reduced-motion: reduce) {
+                      .eic-ring-spin, .eic-ring-sheen { animation: none !important; }
+                    }
+                  `}</style>
+                )}
+                {live && (
+                  <span
+                    aria-label={live.label}
+                    title={live.label}
+                    className={cn(
+                      "absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
+                      live.tone,
+                    )}
+                  />
+                )}
+              </div>
+            );
+          })()}
 
           {/* Identity */}
           <div className="min-w-0 pt-1">
             <h2
               className={cn(
-                "truncate font-display font-black leading-tight text-pearl",
+                "truncate font-display font-black leading-tight",
+                tier === "free" && "text-pearl",
                 isFull ? "text-[22px] sm:text-[26px]" : "text-[18px] sm:text-[20px]",
               )}
               style={{
                 textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
               }}
             >
-              {name}
+              <TierName name={name} tier={tier} fallbackColor="text-pearl" />
             </h2>
             <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.2em] text-gold/85">
               @{handle}

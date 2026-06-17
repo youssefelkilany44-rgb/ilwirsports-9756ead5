@@ -173,7 +173,7 @@ function SheetBody({
       {/* Identity snapshot — Level / Tier / XP / Streak / Best rank. */}
       <IdentityStatsStrip
         identity={profile.identity}
-        tier={getMembershipTier(profile.id)}
+        tier={(profile.display_tier as any) ?? getMembershipTier(profile.id)}
       />
 
 
