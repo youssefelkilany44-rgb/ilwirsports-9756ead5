@@ -429,7 +429,7 @@ export const getClubXpStandings = createServerFn({ method: "POST" })
     }
     const { data: profs } = await supabase
       .from("profiles")
-      .select("id, display_name, avatar_url, is_public")
+      .select("id, display_name, avatar_url, is_public, display_tier")
       .in("id", ids);
     const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
     return [...totals.entries()]
@@ -445,6 +445,7 @@ export const getClubXpStandings = createServerFn({ method: "POST" })
           rank: i + 1,
           display_name: visible ? p?.display_name ?? "Player" : "Anonymous",
           avatar_url: visible ? p?.avatar_url ?? null : null,
+          display_tier: visible ? p?.display_tier ?? null : null,
           is_self: isSelf,
         };
       });
