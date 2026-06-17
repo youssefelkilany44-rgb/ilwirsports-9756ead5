@@ -772,6 +772,8 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           joined_count: countMap[r.id] ?? 0,
           host_name: host?.name ?? null,
           host_avatar_url: host?.avatar ?? null,
+          host_id: r.host_id ?? null,
+          host_tier: host?.tier ?? null,
           venue_badge,
           venue_social,
         };
