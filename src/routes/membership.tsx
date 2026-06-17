@@ -35,6 +35,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export const Route = createFileRoute("/membership")({
   head: () => ({
