@@ -303,9 +303,13 @@ function ClubDetailPage() {
           <ul className="space-y-2">
             {(data.members as any[]).map((m) => (
               <li key={m.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core/20 text-[12px] font-bold text-emerald-glow">
-                  {m.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
-                </div>
+                <AvatarTier
+                  userId={m.user_id}
+                  avatarUrl={m.profiles?.avatar_url}
+                  displayName={m.profiles?.display_name}
+                  tier={asDisplayTier(m.profiles?.display_tier)}
+                  size={36}
+                />
                 <div className="flex-1">
                   <p className="text-sm text-pearl">{m.profiles?.display_name ?? "Player"}</p>
                   <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{m.role}</p>
