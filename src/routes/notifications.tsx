@@ -8,6 +8,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 
 export const Route = createFileRoute("/notifications")({
@@ -42,6 +43,7 @@ function timeAgo(iso: string): string {
 
 function NotificationsPage() {
   const navigate = useNavigate();
+  const meId = useUserId();
   const [rows, setRows] = useState<Row[] | null>(null);
 
   useEffect(() => {
@@ -51,8 +53,6 @@ function NotificationsPage() {
       // is `auth.uid()=user_id OR has_role(admin)`, so without this filter
       // a staff/admin account would load a GLOBAL feed and their own bell
       // count would never clear (UPDATE policy only allows own rows).
-      const { data: auth } = await supabase.auth.getUser();
-      const meId = auth.user?.id;
       if (!meId) {
         setRows([]);
         return;
@@ -82,7 +82,7 @@ function NotificationsPage() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [meId]);
 
   async function openRow(row: Row) {
     if (!row.clicked_at) {

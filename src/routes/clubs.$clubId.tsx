@@ -248,7 +248,7 @@ function ClubDetailPage() {
         {isAdmin && (
           <div className="mt-3">
             <Link
-              to="/clubs_/$clubId/manage"
+              to="/clubs/$clubId/manage"
               params={{ clubId }}
               className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-gold"
             >

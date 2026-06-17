@@ -159,7 +159,7 @@ function GalleryIndex() {
         />
         <div className="relative flex items-center justify-between px-4 py-3">
           <Link
-            to="/_tabs/profile"
+            to="/profile"
             className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-card/70 text-pearl backdrop-blur"
             aria-label="Back to profile"
           >

@@ -427,7 +427,7 @@ function RootComponent() {
             if (redirectTrace) {
               redirectTrace.traceRedirect("__root.auth-lapse", "/admin/login", { pathname: path });
             }
-            router.navigate({ to: "/admin/login" });
+            router.navigate({ to: "/admin/login", search: { redirect: undefined } });
             clearAuthLapse();
             return;
           }

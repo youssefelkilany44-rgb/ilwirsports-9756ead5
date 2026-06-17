@@ -17,10 +17,10 @@ describe("clubs search debounce", () => {
   });
 
   it("wires the discover query and server call to the debounced value", () => {
-    // queryKey uses debouncedSearch, NOT raw search
-    expect(src).toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*debouncedSearch\s*\]/);
-    expect(src).toMatch(/fetchAll\(\{\s*data:\s*debouncedSearch\s*\?/);
-    expect(src).not.toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*search\s*\]/);
+    // queryKey starts with debouncedSearch (sport/city filters may follow), NOT raw search
+    expect(src).toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*debouncedSearch\b/);
+    expect(src).toMatch(/fetchAll\(\{\s*data:\s*\{[\s\S]*?debouncedSearch/);
+    expect(src).not.toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*search\s*[,\]]/);
   });
 
   it("keeps the input bound to the immediate local state for responsiveness", () => {

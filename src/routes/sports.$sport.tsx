@@ -108,7 +108,7 @@ function SportHubPage() {
           <h2 className="font-display text-xl font-semibold">Clubs</h2>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {d.topClubs.map((c: any) => (
-              <Link key={c.id} to="/club/$slug" params={{ slug: c.slug }}
+              <Link key={c.id} to="/club/$clubId" params={{ clubId: c.id ?? c.slug }}
                 className="rounded-xl border border-border bg-card/40 p-4 hover:bg-card/70">
                 <div className="font-semibold">{c.name}</div>
                 <div className="text-xs text-muted-foreground">{c.city ?? ""} · {c.member_count ?? 0} members</div>

@@ -42,9 +42,9 @@ describe("route typing smoke", () => {
     expect(navOptions.to).toBe("/sessions");
   });
 
-  it("accepts to='/_tabs/profile' (canonical profile route id)", () => {
-    const linkProps = { to: "/_tabs/profile" } as const satisfies LinkProps;
-    expect(linkProps.to).toBe("/_tabs/profile");
+  it("accepts to='/profile' (canonical profile route path)", () => {
+    const linkProps = { to: "/profile" } as const satisfies LinkProps;
+    expect(linkProps.to).toBe("/profile");
   });
 
   it("accepts typed search for other validateSearch routes", () => {
