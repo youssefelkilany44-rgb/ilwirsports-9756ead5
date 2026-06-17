@@ -196,6 +196,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
           display_name: p.display_name ?? null,
           username: p.username ?? null,
           avatar_url: p.avatar_url ?? null,
+          display_tier: p.display_tier ?? null,
           mutual_friends: s.mf,
           shared_clubs: s.sc,
           sessions_together: s.st,
