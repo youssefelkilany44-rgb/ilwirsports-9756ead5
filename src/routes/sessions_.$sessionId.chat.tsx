@@ -1528,6 +1528,9 @@ function ChatPage() {
                     "linear-gradient(90deg, transparent, color-mix(in oklab, var(--emerald-glow) 55%, transparent), transparent)",
                 }}
               />
+              {replyTo && (
+                <ReplyPreviewStrip quote={replyTo} onCancel={() => setReplyTo(null)} />
+              )}
               <div className="relative flex items-center gap-2 rounded-2xl border border-white/10 bg-onyx/90 p-1.5 shadow-[0_22px_50px_-22px_rgba(0,0,0,0.85)] backdrop-blur-md">
                 <AttachmentMenu onPickImage={sendImage} disabled={!meId} />
                 <input
