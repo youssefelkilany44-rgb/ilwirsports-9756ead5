@@ -176,25 +176,48 @@ function ClubsPage() {
             className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
-        {(regions.length > 0 || region) && (
+        {(sports.length > 0 || sportId) && (
           <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
-              onClick={() => setRegion(null)}
+              onClick={() => setSportId(null)}
               className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                region === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                sportId === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
               }`}
             >
-              All
+              All sports
             </button>
-            {regions.map((r) => (
+            {sports.map((s) => (
               <button
-                key={r}
-                onClick={() => setRegion(r === region ? null : r)}
+                key={s.id}
+                onClick={() => setSportId(s.id === sportId ? null : s.id)}
                 className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                  region === r ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                  sportId === s.id ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
                 }`}
               >
-                {r}
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {(cities.length > 0 || city) && (
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button
+              onClick={() => setCity(null)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                city === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+              }`}
+            >
+              All cities
+            </button>
+            {cities.map((cc) => (
+              <button
+                key={cc}
+                onClick={() => setCity(cc === city ? null : cc)}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                  city === cc ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist"
+                }`}
+              >
+                {cc}
               </button>
             ))}
           </div>
