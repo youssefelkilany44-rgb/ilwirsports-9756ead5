@@ -370,8 +370,8 @@ function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color
               tier === "elite"
                 ? "linear-gradient(135deg, oklch(0.92 0.16 84 / 0.18) 0%, transparent 30%, oklch(0.78 0.17 156 / 0.10) 55%, transparent 75%, oklch(0.92 0.16 84 / 0.16) 100%)"
                 : tier === "pro"
-                  ? "linear-gradient(120deg, oklch(0.82 0.14 320 / 0.14) 0%, transparent 25%, oklch(0.86 0.10 200 / 0.14) 50%, transparent 75%, oklch(0.88 0.16 84 / 0.14) 100%)"
-                  : "linear-gradient(160deg, oklch(0.88 0.16 84 / 0.12) 0%, transparent 60%)",
+                  ? "linear-gradient(120deg, oklch(0.94 0.012 230 / 0.18) 0%, transparent 40%, oklch(0.85 0.01 230 / 0.14) 60%, transparent 90%)"
+                  : "linear-gradient(160deg, oklch(0.78 0.15 158 / 0.14) 0%, transparent 60%)",
             pointerEvents: "none",
             mixBlendMode: "screen",
           }}
