@@ -278,6 +278,38 @@ export function AvatarCropModal({
               Drag to reposition · pinch / slider to zoom
             </p>
 
+            {/* Live preview row — how it renders everywhere */}
+            {src && imgSize && (
+              <div className="mt-3 flex items-end justify-center gap-3">
+                {[28, 44, 64].map((s) => {
+                  const r = s / VIEWPORT;
+                  return (
+                    <div key={s} className="flex flex-col items-center gap-1">
+                      <div
+                        className="relative overflow-hidden rounded-full ring-1 ring-white/15"
+                        style={{ width: s, height: s }}
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          draggable={false}
+                          className="pointer-events-none absolute left-1/2 top-1/2 select-none"
+                          style={{
+                            width: imgSize.w * zoom * r,
+                            height: imgSize.h * zoom * r,
+                            transform: `translate(calc(-50% + ${pos.x * r}px), calc(-50% + ${pos.y * r}px))`,
+                          }}
+                        />
+                      </div>
+                      <span className="text-[9px] uppercase tracking-[0.16em] text-mist/70">
+                        {s === 28 ? "Feed" : s === 44 ? "Profile" : "Card"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="mt-4 flex items-center gap-2">
               <button
                 type="button"
