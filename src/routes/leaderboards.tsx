@@ -86,7 +86,7 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
       <div className={cn("w-7 text-center text-sm font-bold tabular-nums", rankBadge(r.rank))}>
         {r.rank}
       </div>
-      <PlayerAvatar userId={r.user_id} avatarUrl={r.avatar_url} displayName={r.display_name ?? "Player"} size={36} />
+      <AvatarTier userId={r.user_id} avatarUrl={r.avatar_url} displayName={r.display_name ?? "Player"} tier={asDisplayTier(r.display_tier)} size={36} />
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium truncate flex items-center gap-2">
           {r.display_name ?? "Player"}
