@@ -284,7 +284,6 @@ Strict JSON schema:
 // Returns the persisted weekly plan for the current week, generating + saving
 // it on first call. Enforces max 4 plans / calendar month. Idempotent.
 export const getAiIdentityPlan = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => d ?? {})
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
