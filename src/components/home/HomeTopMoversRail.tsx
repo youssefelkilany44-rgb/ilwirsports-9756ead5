@@ -12,6 +12,7 @@ import { ArrowUp, TrendingUp } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 
 function MoverCard({ m }: { m: TopMover }) {
@@ -27,8 +28,8 @@ function MoverCard({ m }: { m: TopMover }) {
         tier={asDisplayTier(m.display_tier)}
         size={56}
       />
-      <p className="line-clamp-1 text-[12px] font-semibold text-pearl">
-        {m.display_name ?? "Player"}
+      <p className="line-clamp-1 text-[12px]">
+        <TierName name={m.display_name ?? "Player"} tier={m.display_tier} fallbackColor="text-pearl" />
       </p>
       <div className="flex items-center justify-center gap-1.5">
         <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-glow/15 text-[10px] font-bold text-emerald-glow">

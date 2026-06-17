@@ -15,6 +15,7 @@ export type FriendRequestRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   created_at: string;
 };
 
@@ -34,7 +35,7 @@ export const listIncomingFriendRequests = createServerFn({ method: "GET" })
     if (!ids.length) return [];
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url")
+      .select("id, display_name, username, avatar_url, display_tier")
       .in("id", ids);
     const pmap = new Map<string, any>((profiles ?? []).map((p: any) => [p.id, p]));
     return (rows ?? []).map((r: any) => {
@@ -45,6 +46,7 @@ export const listIncomingFriendRequests = createServerFn({ method: "GET" })
         display_name: p?.display_name ?? null,
         username: p?.username ?? null,
         avatar_url: p?.avatar_url ?? null,
+        display_tier: p?.display_tier ?? null,
         created_at: r.created_at,
       } satisfies FriendRequestRow;
     });
@@ -55,6 +57,7 @@ export type SuggestedPerson = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   mutual_friends: number;
   shared_clubs: number;
   sessions_together: number;
@@ -164,7 +167,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
     const [profilesRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, display_tier")
         .in("id", ids),
       supabase
         .from("user_presence")
@@ -193,6 +196,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
           display_name: p.display_name ?? null,
           username: p.username ?? null,
           avatar_url: p.avatar_url ?? null,
+          display_tier: p.display_tier ?? null,
           mutual_friends: s.mf,
           shared_clubs: s.sc,
           sessions_together: s.st,

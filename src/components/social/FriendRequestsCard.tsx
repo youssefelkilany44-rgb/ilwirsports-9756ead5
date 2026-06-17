@@ -14,6 +14,7 @@ import {
 } from "@/lib/social-extras.functions";
 import { respondFriend } from "@/lib/social.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { TierName } from "@/components/identity/TierName";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 
 export function FriendRequestsCard() {
@@ -91,8 +92,8 @@ export function FriendRequestsCard() {
               onClick={() => openPlayer(r.user_id)}
               className="min-w-0 flex-1 text-left"
             >
-              <p className="truncate text-[14px] font-semibold text-emerald-50">
-                {r.display_name ?? r.username ?? "Player"}
+              <p className="truncate text-[14px]">
+                <TierName name={r.display_name ?? r.username ?? "Player"} tier={r.display_tier} fallbackColor="text-emerald-50" />
               </p>
               <p className="truncate text-[11px] text-emerald-300/60">
                 {r.username ? `@${r.username}` : "wants to connect"}

@@ -14,6 +14,7 @@ import {
 } from "@/lib/social-extras.functions";
 import { requestFriend } from "@/lib/social.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { TierName } from "@/components/identity/TierName";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useState } from "react";
 
@@ -89,8 +90,8 @@ export function PeopleYouMightKnowRail() {
                   noOpen
                 />
               </button>
-              <p className="mt-2 truncate text-[12.5px] font-semibold text-pearl">
-                {p.display_name ?? p.username ?? "Player"}
+              <p className="mt-2 truncate text-[12.5px]">
+                <TierName name={p.display_name ?? p.username ?? "Player"} tier={p.display_tier} fallbackColor="text-pearl" />
               </p>
               <p className="mt-0.5 line-clamp-2 min-h-[28px] text-[10.5px] leading-tight text-mist">
                 {p.reason}
