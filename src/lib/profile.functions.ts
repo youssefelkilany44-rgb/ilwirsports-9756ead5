@@ -462,6 +462,7 @@ export const completeMission = createServerFn({ method: "POST" })
 // Read all mission completions for the current week (used by the UI to lock cards).
 export const getPlanCompletions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();

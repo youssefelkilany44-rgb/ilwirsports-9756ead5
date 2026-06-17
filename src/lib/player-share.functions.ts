@@ -207,6 +207,7 @@ export const recordShareReferral = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const getCommunityBuilderStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const { data, error } = await supabase
@@ -229,6 +230,7 @@ const MOODS: PlayerShareMood[] = ["joined", "squad_needed", "last_spots", "live"
 
 export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const [sharesRes, refsRes] = await Promise.all([
@@ -276,6 +278,7 @@ export const getPlayerShareBreakdown = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 export const getShareActivityTimeline = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     const [sharesRes, refsRes] = await Promise.all([
