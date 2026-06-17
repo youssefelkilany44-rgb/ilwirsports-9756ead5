@@ -23,6 +23,7 @@ type Props = {
   position?: string | null;
   energy?: string | null;
   verified?: boolean;
+  displayTier?: "free" | "plus" | "pro" | "elite";
 };
 
 const TIER_RING: Record<string, string> = {
@@ -41,6 +42,7 @@ export function PlayerCard({
   position,
   energy,
   verified = false,
+  displayTier = "free",
 }: Props) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
@@ -137,30 +139,46 @@ export function PlayerCard({
 
           {/* header row */}
           <div className="relative flex items-start gap-4">
-            <div
-              className={cn(
-                "relative h-20 w-16 shrink-0 overflow-hidden rounded-2xl p-[1.5px]",
-                "bg-gradient-to-br",
-                TIER_RING[rank.tier],
-              )}
-            >
-              <div
-                className="relative h-full w-full overflow-hidden rounded-[14px]"
-                style={{
-                  background:
-                    "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
-                }}
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
-                    {initial}
-                  </div>
-                )}
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-onyx/90 to-transparent px-1 py-1 text-center font-display text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
-                  LV {level}
+            <div className="relative shrink-0">
+              {displayTier === "elite" && (
+                <span
+                  aria-label="Elite member"
+                  aria-hidden
+                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 -top-4 z-10 leading-none select-none"
+                  style={{
+                    fontSize: 22,
+                    filter:
+                      "drop-shadow(0 2px 3px rgba(0,0,0,0.6)) drop-shadow(0 0 8px rgba(255,210,90,0.8))",
+                  }}
+                >
+                  👑
                 </span>
+              )}
+              <div
+                className={cn(
+                  "relative h-20 w-16 overflow-hidden rounded-2xl p-[1.5px]",
+                  "bg-gradient-to-br",
+                  TIER_RING[rank.tier],
+                )}
+              >
+                <div
+                  className="relative h-full w-full overflow-hidden rounded-[14px]"
+                  style={{
+                    background:
+                      "linear-gradient(160deg, oklch(0.2 0.02 160), oklch(0.1 0.01 160))",
+                  }}
+                >
+                  {avatarUrl ? (
+                    <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center font-display text-3xl font-black text-pearl">
+                      {initial}
+                    </div>
+                  )}
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-onyx/90 to-transparent px-1 py-1 text-center font-display text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                    LV {level}
+                  </span>
+                </div>
               </div>
             </div>
 

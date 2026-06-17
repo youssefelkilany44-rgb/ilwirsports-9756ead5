@@ -60,6 +60,7 @@ import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { MembershipProfileCard } from "@/components/membership/MembershipEntry";
+import { useMembership } from "@/hooks/use-membership";
 import { ProfileRanks } from "@/components/profile/ProfileRanks";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
@@ -106,6 +107,7 @@ function ProfilePage() {
   const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
+  const { tier: membershipTier } = useMembership();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
     queryFn: () => fn(),
@@ -451,6 +453,7 @@ function ProfilePage() {
         position={(data as any)?.position ?? null}
         energy={(data as any)?.energy ?? null}
         verified={(profile as any)?.verified ?? false}
+        displayTier={membershipTier as any}
       />
 
       {/* ============ Athlete Stats System ============ */}

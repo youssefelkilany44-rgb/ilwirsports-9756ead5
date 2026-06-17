@@ -605,46 +605,77 @@ export function PlayerCardArtwork(props: Props) {
               zIndex: 1,
             }}
           >
-            <div
-              style={{
-                width: isStory ? 200 : 132,
-                height: isStory ? 200 : 132,
-                borderRadius: 999,
-                padding: 3,
-                background: visuals.frame,
-                flexShrink: 0,
-              }}
-            >
+            <div style={{ position: "relative", flexShrink: 0 }}>
+              {props.membershipTier === "elite" && (
+                <div
+                  aria-hidden
+                  style={{
+                    position: "absolute",
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    top: isStory ? -52 : -36,
+                    fontSize: isStory ? 64 : 44,
+                    lineHeight: 1,
+                    filter:
+                      "drop-shadow(0 4px 6px rgba(0,0,0,0.55)) drop-shadow(0 0 10px rgba(255,210,90,0.85))",
+                    zIndex: 2,
+                  }}
+                >
+                  👑
+                </div>
+              )}
               <div
                 style={{
-                  width: "100%",
-                  height: "100%",
+                  width: isStory ? 200 : 132,
+                  height: isStory ? 200 : 132,
                   borderRadius: 999,
-                  overflow: "hidden",
-                  background: "oklch(0.18 0.02 160)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  padding: 4,
+                  background: visuals.frame,
                 }}
               >
-                {props.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={props.avatarUrl}
-                    alt=""
-                    crossOrigin="anonymous"
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                  />
-                ) : (
+                <div
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    borderRadius: 999,
+                    overflow: "hidden",
+                    background: "oklch(0.10 0.01 160)",
+                    padding: 3,
+                    boxSizing: "border-box",
+                  }}
+                >
                   <div
                     style={{
-                      font: `800 ${isStory ? 64 : 48}px system-ui`,
-                      color: "oklch(0.88 0.16 84)",
+                      width: "100%",
+                      height: "100%",
+                      borderRadius: 999,
+                      overflow: "hidden",
+                      background: "oklch(0.18 0.02 160)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
-                    {(props.name?.[0] ?? "I").toUpperCase()}
+                    {props.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={props.avatarUrl}
+                        alt=""
+                        crossOrigin="anonymous"
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          font: `800 ${isStory ? 64 : 48}px system-ui`,
+                          color: "oklch(0.88 0.16 84)",
+                        }}
+                      >
+                        {(props.name?.[0] ?? "I").toUpperCase()}
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             </div>
 
