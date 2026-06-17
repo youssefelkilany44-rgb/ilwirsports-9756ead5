@@ -57,6 +57,7 @@ export type SuggestedPerson = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   mutual_friends: number;
   shared_clubs: number;
   sessions_together: number;
