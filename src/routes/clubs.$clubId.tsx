@@ -98,7 +98,7 @@ export const Route = createFileRoute("/clubs/$clubId")({
 });
 
 
-const TABS = ["Overview", "Crew", "Sessions", "Rankings", "Announcements"] as const;
+const TABS = ["Overview", "Crew", "Sessions", "Competitions", "Rankings", "Announcements", "About"] as const;
 type Tab = (typeof TABS)[number];
 
 function ClubDetailPage() {
