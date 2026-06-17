@@ -102,13 +102,15 @@ export const registerForTournament = createServerFn({ method: "POST" })
         payment_method: data.payment_method,
         payment_ref: data.payment_ref ?? null,
         status,
+        discount_pct,
+        discount_source_tier,
         ...(isFree ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
       .select("id, status")
       .single();
     if (regErr) throw new Error(regErr.message);
 
-    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount };
+    return { team_id: team.id, registration_id: reg.id, status: reg.status, amount_cents: amount, discount_pct, discount_source_tier };
   });
 
 export const listRegistrations = createServerFn({ method: "GET" })
