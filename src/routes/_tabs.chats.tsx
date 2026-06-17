@@ -745,6 +745,8 @@ async function fetchChats(): Promise<ChatRow[]> {
         kind: "direct",
         refId: t.id,
         otherUserId: otherId,
+        otherTier: prof?.display_tier ?? null,
+
         title: prof?.display_name ?? prof?.username ?? "Player",
         preview: mine ? `You: ${previewBody}` : previewBody,
         avatar: prof?.avatar_url ?? null,
