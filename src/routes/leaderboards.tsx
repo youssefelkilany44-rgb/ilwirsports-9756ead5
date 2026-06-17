@@ -15,6 +15,7 @@ import {
 } from "@/lib/leaderboards.functions";
 import { cn } from "@/lib/utils";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
@@ -89,7 +90,7 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
       <AvatarTier userId={r.user_id} avatarUrl={r.avatar_url} displayName={r.display_name ?? "Player"} tier={asDisplayTier(r.display_tier)} size={36} />
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium truncate flex items-center gap-2">
-          {r.display_name ?? "Player"}
+          <TierName name={r.display_name ?? "Player"} tier={r.display_tier} fallbackColor="text-pearl" />
           {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary">You</span>}
         </div>
         <div className="text-[11px] text-muted-foreground">
