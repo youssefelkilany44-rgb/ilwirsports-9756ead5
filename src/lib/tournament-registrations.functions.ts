@@ -48,6 +48,29 @@ export const registerForTournament = createServerFn({ method: "POST" })
       }
     }
 
+    // Tier perk: stack member discount on top of early-bird.
+    // Elite 25% (fees.discount25) > Pro 10% (fees.discount10).
+    let discount_pct = 0;
+    let discount_source_tier: "pro" | "elite" | null = null;
+    try {
+      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
+        _user_id: userId,
+      });
+      const tier = (tierRaw as string | null) ?? "free";
+      if (tier === "elite") {
+        discount_pct = 25;
+        discount_source_tier = "elite";
+      } else if (tier === "pro") {
+        discount_pct = 10;
+        discount_source_tier = "pro";
+      }
+      if (amount > 0 && discount_pct > 0) {
+        amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
+      }
+    } catch {
+      /* fail-open: no member discount */
+    }
+
     // Create the team (captain = current user).
     const { count } = await supabase
       .from("tournament_teams")
