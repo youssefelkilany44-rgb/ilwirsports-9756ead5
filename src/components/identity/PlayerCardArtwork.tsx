@@ -487,7 +487,7 @@ export function PlayerCardArtwork(props: Props) {
     tier === "elite"
       ? "radial-gradient(120% 80% at 50% 0%, oklch(0.28 0.08 84 / 0.55), oklch(0.10 0.01 240) 65%)"
       : tier === "pro"
-        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.05 320 / 0.55), oklch(0.08 0 0) 70%)"
+        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.01 230 / 0.55), oklch(0.08 0 0) 70%)"
         : "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)";
 
   return (
