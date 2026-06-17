@@ -75,9 +75,9 @@ export function FriendActivityRail() {
                     <button
                       type="button"
                       onClick={() => openPlayer(it.actor.user_id)}
-                      className="font-semibold hover:underline"
+                      className="hover:underline"
                     >
-                      {it.actor.display_name ?? "A friend"}
+                      <TierName name={it.actor.display_name ?? "A friend"} tier={it.actor.display_tier} fallbackColor="text-pearl" />
                     </button>
                     <span className="text-mist"> joined </span>
                     <Link
