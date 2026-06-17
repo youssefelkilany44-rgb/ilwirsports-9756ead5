@@ -37,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/membership")({
   head: () => ({
@@ -210,6 +211,33 @@ function MembershipLanding() {
     staleTime: 60_000,
   });
   const ended = endedQ.data ?? null;
+
+  // Self profile — used to render the crisp avatar in the "you as this tier"
+  // previews (same source as the Player Card avatar, NOT raw OAuth metadata).
+  const selfProfileQ = useQuery({
+    queryKey: ["self-profile-for-membership-preview", user?.id ?? null],
+    queryFn: async () => {
+      if (!user?.id) return null;
+      const { data } = await supabase
+        .from("profiles")
+        .select("display_name, username, avatar_url")
+        .eq("id", user.id)
+        .maybeSingle();
+      return data ?? null;
+    },
+    enabled: !!user?.id,
+    staleTime: 5 * 60_000,
+  });
+  const selfProfile = selfProfileQ.data;
+  const previewAvatarUrl =
+    selfProfile?.avatar_url ?? (user?.user_metadata as any)?.avatar_url ?? null;
+  const previewName =
+    selfProfile?.display_name ??
+    selfProfile?.username ??
+    (user?.user_metadata as any)?.username ??
+    (user?.user_metadata as any)?.full_name ??
+    user?.email?.split("@")[0] ??
+    "You";
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -397,13 +425,13 @@ function MembershipLanding() {
                         </span>
                       </div>
                       {/* "You as this tier" preview — forces the card's tier, not the user's real tier */}
-                      <div className="flex flex-col items-center gap-1.5 shrink-0 w-[96px]">
+                      <div className="flex flex-col items-center gap-1.5 shrink-0 w-[104px]">
                         <AvatarTier
                           userId={user?.id ?? null}
-                          avatarUrl={(user?.user_metadata as any)?.avatar_url ?? null}
-                          displayName={(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? user?.email ?? "You"}
+                          avatarUrl={previewAvatarUrl}
+                          displayName={previewName}
                           tier={tier as DisplayTier}
-                          size={48}
+                          size={64}
                           noOpen
                         />
                         <span
@@ -414,9 +442,9 @@ function MembershipLanding() {
                             WebkitTextFillColor: TIER_THEME[tier as DisplayTier].textGradient ? "transparent" : undefined,
                             color: TIER_THEME[tier as DisplayTier].textGradient ? undefined : TIER_THEME[tier as DisplayTier].accentSolid,
                           }}
-                          title={(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? user?.email ?? "You"}
+                          title={previewName}
                         >
-                          {(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? (user?.email?.split("@")[0]) ?? "You"}
+                          {previewName}
                         </span>
                         <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none text-center">
                           You · {d.label} <span aria-hidden>{d.crest}</span>

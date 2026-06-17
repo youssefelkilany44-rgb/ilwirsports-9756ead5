@@ -11,7 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, TrendingUp } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 
 function MoverCard({ m }: { m: TopMover }) {
@@ -20,10 +20,11 @@ function MoverCard({ m }: { m: TopMover }) {
       to="/leaderboards"
       className="flex w-[160px] shrink-0 snap-start flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3 text-center transition hover:border-emerald-glow/50"
     >
-      <PlayerAvatar
+      <AvatarTier
         userId={m.user_id}
         avatarUrl={m.avatar_url}
         displayName={m.display_name ?? "Player"}
+        tier={asDisplayTier(m.display_tier)}
         size={56}
       />
       <p className="line-clamp-1 text-[12px] font-semibold text-pearl">

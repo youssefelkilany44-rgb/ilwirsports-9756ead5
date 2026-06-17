@@ -212,6 +212,7 @@ export type ActivityItem = {
     display_name: string | null;
     username: string | null;
     avatar_url: string | null;
+    display_tier: string | null;
     last_seen_at: string | null;
   };
   // For session_join
@@ -226,6 +227,7 @@ export type ActivityItem = {
     user_id: string;
     display_name: string | null;
     avatar_url: string | null;
+    display_tier: string | null;
   };
 };
 
@@ -272,7 +274,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
         .limit(limit * 2),
       supabase
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, display_tier")
         .in("id", friendIds),
       supabase
         .from("user_presence")
@@ -311,7 +313,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
     if (otherIds.size) {
       const { data: others } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url")
+        .select("id, display_name, avatar_url, display_tier")
         .in("id", [...otherIds]);
       otherProfileMap = new Map((others ?? []).map((p: any) => [p.id, p]));
     }
@@ -332,6 +334,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
           display_name: actor.display_name ?? null,
           username: actor.username ?? null,
           avatar_url: actor.avatar_url ?? null,
+          display_tier: actor.display_tier ?? null,
           last_seen_at: presenceMap.get(r.user_id) ?? null,
         },
         session: {
@@ -359,6 +362,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
           display_name: actor.display_name ?? null,
           username: actor.username ?? null,
           avatar_url: actor.avatar_url ?? null,
+          display_tier: actor.display_tier ?? null,
           last_seen_at: presenceMap.get(actorId) ?? null,
         },
         other: other
@@ -366,6 +370,7 @@ export const getFriendActivity = createServerFn({ method: "GET" })
               user_id: otherId,
               display_name: other.display_name ?? null,
               avatar_url: other.avatar_url ?? null,
+              display_tier: other.display_tier ?? null,
             }
           : undefined,
       });

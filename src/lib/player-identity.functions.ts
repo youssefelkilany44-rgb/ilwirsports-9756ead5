@@ -14,6 +14,7 @@ export type PlayerQuickProfile = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   bio: string | null;
   member_since: string;
   city: string | null;
@@ -89,7 +90,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       await Promise.all([
         supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, bio, created_at")
+          .select("id, display_name, username, avatar_url, bio, created_at, display_tier")
           .eq("id", targetId)
           .maybeSingle(),
         // profiles_private might be RLS-blocked for other users — silently skip
@@ -249,6 +250,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       display_name: profile.display_name,
       username: profile.username,
       avatar_url: profile.avatar_url,
+      display_tier: profile.display_tier ?? null,
       bio: profile.bio,
       member_since: profile.created_at,
       city: priv?.preferred_city ?? priv?.location ?? null,

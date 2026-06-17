@@ -10,7 +10,7 @@ import {
   getFriendActivity,
   type ActivityItem,
 } from "@/lib/social-extras.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useAuth } from "@/lib/auth";
 
@@ -60,12 +60,12 @@ export function FriendActivityRail() {
             key={it.id}
             className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-elegant"
           >
-            <PlayerAvatar
+            <AvatarTier
               userId={it.actor.user_id}
               avatarUrl={it.actor.avatar_url}
               displayName={it.actor.display_name}
+              tier={asDisplayTier(it.actor.display_tier)}
               size={40}
-              lastSeenAt={it.actor.last_seen_at}
             />
             <div className="min-w-0 flex-1">
               {it.kind === "session_join" && it.session ? (
