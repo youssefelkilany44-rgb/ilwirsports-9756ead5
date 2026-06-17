@@ -14,7 +14,7 @@ describe("/sports/$sport internal links", () => {
     expect(sportSrc).toMatch(/to=\{[^}]*\/session/);
   });
   it("links to clubs", () => {
-    expect(sportSrc).toContain('to="/club/$slug"');
+    expect(sportSrc).toContain('to="/club/$clubId"');
   });
   it("links to articles (blog)", () => {
     expect(sportSrc).toContain('to="/blog/$slug"');
@@ -29,7 +29,7 @@ describe("/sports/$sport/$city internal links", () => {
     expect(citySrc).toMatch(/to=\{[^}]*\/session/);
   });
   it("links to clubs", () => {
-    expect(citySrc).toContain('to="/club/$slug"');
+    expect(citySrc).toContain('to="/club/$clubId"');
   });
   it("links to articles (blog)", () => {
     expect(citySrc).toContain('to="/blog/$slug"');
