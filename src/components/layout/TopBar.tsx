@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ export function TopBar() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const listFn = useServerFn(listMyAccessRequests);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { data: notifData } = useQuery({
     queryKey: ["my-access-requests"],
     queryFn: async () => {
@@ -35,7 +36,21 @@ export function TopBar() {
   });
 
   // Live unread notification count from notification_history.
-  const { count: liveUnread } = useUnreadNotifications();
+  const { count: liveUnread, refetch } = useUnreadNotifications();
+
+  useEffect(() => {
+    void refetch();
+  }, [pathname, refetch]);
+
+  useEffect(() => {
+    const refresh = () => void refetch();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [refetch]);
 
   const accessUnread = Array.isArray(notifData)
     ? (notifData as Array<{ status: string }>).filter(

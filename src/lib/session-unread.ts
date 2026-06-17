@@ -36,7 +36,16 @@ export function useSessionsUnread(sessionIds: string[]): Record<string, number> 
       const next: Record<string, number> = {};
       await Promise.all(
         sessionIds.map(async (sid) => {
-          const since = readMap.get(sid) ?? "1970-01-01";
+          const readCutoff = readMap.get(sid) ?? "1970-01-01T00:00:00Z";
+          const { data: mine } = await supabase
+            .from("session_chat_messages")
+            .select("created_at")
+            .eq("session_id", sid)
+            .eq("user_id", meId!)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const since = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
           const { count } = await supabase
             .from("session_chat_messages")
             .select("id", { count: "exact", head: true })

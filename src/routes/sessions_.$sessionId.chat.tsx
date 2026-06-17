@@ -708,6 +708,12 @@ function ChatPage() {
       toast.error(error.message);
       return;
     }
+    void supabase
+      .from("session_chat_reads")
+      .upsert(
+        { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
+        { onConflict: "session_id,user_id" },
+      );
     // Safety net: if realtime hasn't reconciled within 4s (e.g. socket
     // hiccup), refetch from the DB by (user_id, body, created_at) and
     // replace the optimistic row with the persisted server row instead of
@@ -815,6 +821,12 @@ function ChatPage() {
       media_height: dims.h,
     });
     if (error) return fail(error.message);
+    void supabase
+      .from("session_chat_reads")
+      .upsert(
+        { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
+        { onConflict: "session_id,user_id" },
+      );
 
     // Success — clear retry entry
     if (retryId) setFailedUploads((prev) => prev.filter((u) => u.id !== retryId));
@@ -845,6 +857,14 @@ function ChatPage() {
       duration_ms: Math.round(durationMs),
     });
     if (error) toast.error(error.message);
+    else {
+      void supabase
+        .from("session_chat_reads")
+        .upsert(
+          { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
+          { onConflict: "session_id,user_id" },
+        );
+    }
   }
 
   async function toggleReaction(messageId: string, emoji: string) {

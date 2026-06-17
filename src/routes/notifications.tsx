@@ -73,7 +73,7 @@ function NotificationsPage() {
       setRows((data ?? []) as Row[]);
       // Mark ALL of this user's unopened rows opened in one scoped update
       // (not just the first 100 we rendered) so the bell drops to 0.
-      void supabase
+      await supabase
         .from("notification_history")
         .update({ opened_at: new Date().toISOString() } as never)
         .eq("user_id", meId)

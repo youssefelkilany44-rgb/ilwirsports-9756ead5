@@ -39,7 +39,16 @@ async function computeTotal(uid: string): Promise<number> {
     );
     const counts = await Promise.all(
       threadIds.map(async (tid) => {
-        const cutoff = readBy.get(tid) ?? EPOCH;
+        const readCutoff = readBy.get(tid) ?? EPOCH;
+        const { data: mine } = await supabase
+          .from("dm_messages")
+          .select("created_at")
+          .eq("thread_id", tid)
+          .eq("sender_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("dm_messages")
           .select("id", { count: "exact", head: true })
@@ -94,7 +103,16 @@ async function computeTotal(uid: string): Promise<number> {
     );
     const counts = await Promise.all(
       sessionIds.map(async (sid) => {
-        const cutoff = readBy.get(sid) ?? EPOCH;
+        const readCutoff = readBy.get(sid) ?? EPOCH;
+        const { data: mine } = await supabase
+          .from("session_chat_messages")
+          .select("created_at")
+          .eq("session_id", sid)
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const cutoff = mine?.created_at && mine.created_at > readCutoff ? mine.created_at : readCutoff;
         const { count } = await supabase
           .from("session_chat_messages")
           .select("id", { count: "exact", head: true })
