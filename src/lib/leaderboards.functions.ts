@@ -13,6 +13,7 @@ export type LeaderboardRow = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier: string | null;
   is_self: boolean;
 };
 
