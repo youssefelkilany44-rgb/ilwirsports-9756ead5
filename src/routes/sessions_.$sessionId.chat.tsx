@@ -298,10 +298,11 @@ function ChatPage() {
           .from("profiles")
           .select("id, display_name, avatar_url, display_tier")
           .in("id", ids);
-        for (const p of profs ?? []) {
+        for (const p of (profs ?? []) as Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null }>) {
           profileCache.current.set(p.id, {
             display_name: p.display_name,
             avatar_url: p.avatar_url,
+            display_tier: p.display_tier ?? null,
           });
         }
       }
