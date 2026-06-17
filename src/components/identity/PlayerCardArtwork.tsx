@@ -10,27 +10,27 @@
  * html-to-image captures a deterministic frame.
  */
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_THEME } from "@/lib/tier-theme";
 import type { StatBlock } from "@/lib/athlete-stats.functions";
 import ilwirEmblem from "@/assets/ilwir-sports-logo.png";
 
-/** Tier accent — controls pillar icon color + emblem glow so the whole card "levels up". */
+/**
+ * Tier accent — derived from TIER_THEME (single source of truth).
+ * Controls pillar icon color + emblem glow so the whole card "levels up".
+ */
 const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: string }> = {
-  free:  { color: "oklch(0.86 0.10 156)", glow: "oklch(0.78 0.17 156 / 0.35)", soft: "oklch(0.82 0.04 200 / 0.55)" },
-  plus:  { color: "oklch(0.92 0.16 84)",  glow: "oklch(0.88 0.16 84 / 0.55)",  soft: "oklch(0.88 0.16 84 / 0.30)" },
-  pro:   { color: "oklch(0.88 0.14 200)", glow: "oklch(0.82 0.14 320 / 0.55)", soft: "oklch(0.86 0.10 200 / 0.30)" },
-  elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
+  free:  { color: TIER_THEME.free.accentSolid,  glow: TIER_THEME.free.glow,  soft: "oklch(0.50 0.006 200 / 0.30)" },
+  plus:  { color: TIER_THEME.plus.accentSolid,  glow: TIER_THEME.plus.glow,  soft: "oklch(0.72 0.15 158 / 0.30)" },
+  pro:   { color: TIER_THEME.pro.accentSolid,   glow: TIER_THEME.pro.glow,   soft: "oklch(0.85 0.01 230 / 0.30)" },
+  elite: { color: TIER_THEME.elite.accentSolid, glow: TIER_THEME.elite.glow, soft: "oklch(0.92 0.16 84 / 0.50)" },
 };
 
-/**
- * Per-tier solid accent — used as the always-visible text color AND as the
- * fallback when background-clip:text fails (e.g. in html-to-image's
- * foreignObject SVG, which is a known limitation).
- */
+/** Per-tier solid accent (hex) — used as always-visible text color + export fallback. */
 const TIER_SOLID: Record<MembershipTier, string> = {
-  free:  "#E8FFF4",
-  plus:  "#FFD27A",
-  pro:   "#CFE9FF",
-  elite: "#FFE08A",
+  free:  TIER_THEME.free.accentSolid,
+  plus:  TIER_THEME.plus.accentSolid,
+  pro:   TIER_THEME.pro.accentSolid,
+  elite: TIER_THEME.elite.accentSolid,
 };
 
 /**
