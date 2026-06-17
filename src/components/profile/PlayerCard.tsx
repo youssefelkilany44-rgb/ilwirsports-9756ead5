@@ -42,6 +42,7 @@ export function PlayerCard({
   position,
   energy,
   verified = false,
+  displayTier = "free",
 }: Props) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
