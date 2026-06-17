@@ -10,27 +10,27 @@
  * html-to-image captures a deterministic frame.
  */
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_THEME } from "@/lib/tier-theme";
 import type { StatBlock } from "@/lib/athlete-stats.functions";
 import ilwirEmblem from "@/assets/ilwir-sports-logo.png";
 
-/** Tier accent — controls pillar icon color + emblem glow so the whole card "levels up". */
+/**
+ * Tier accent — derived from TIER_THEME (single source of truth).
+ * Controls pillar icon color + emblem glow so the whole card "levels up".
+ */
 const TIER_ACCENT: Record<MembershipTier, { color: string; glow: string; soft: string }> = {
-  free:  { color: "oklch(0.86 0.10 156)", glow: "oklch(0.78 0.17 156 / 0.35)", soft: "oklch(0.82 0.04 200 / 0.55)" },
-  plus:  { color: "oklch(0.92 0.16 84)",  glow: "oklch(0.88 0.16 84 / 0.55)",  soft: "oklch(0.88 0.16 84 / 0.30)" },
-  pro:   { color: "oklch(0.88 0.14 200)", glow: "oklch(0.82 0.14 320 / 0.55)", soft: "oklch(0.86 0.10 200 / 0.30)" },
-  elite: { color: "oklch(0.94 0.18 84)",  glow: "oklch(0.92 0.18 84 / 0.85)",  soft: "oklch(0.92 0.16 84 / 0.50)" },
+  free:  { color: TIER_THEME.free.accentSolid,  glow: TIER_THEME.free.glow,  soft: "oklch(0.50 0.006 200 / 0.30)" },
+  plus:  { color: TIER_THEME.plus.accentSolid,  glow: TIER_THEME.plus.glow,  soft: "oklch(0.72 0.15 158 / 0.30)" },
+  pro:   { color: TIER_THEME.pro.accentSolid,   glow: TIER_THEME.pro.glow,   soft: "oklch(0.85 0.01 230 / 0.30)" },
+  elite: { color: TIER_THEME.elite.accentSolid, glow: TIER_THEME.elite.glow, soft: "oklch(0.92 0.16 84 / 0.50)" },
 };
 
-/**
- * Per-tier solid accent — used as the always-visible text color AND as the
- * fallback when background-clip:text fails (e.g. in html-to-image's
- * foreignObject SVG, which is a known limitation).
- */
+/** Per-tier solid accent (hex) — used as always-visible text color + export fallback. */
 const TIER_SOLID: Record<MembershipTier, string> = {
-  free:  "#E8FFF4",
-  plus:  "#FFD27A",
-  pro:   "#CFE9FF",
-  elite: "#FFE08A",
+  free:  TIER_THEME.free.accentSolid,
+  plus:  TIER_THEME.plus.accentSolid,
+  pro:   TIER_THEME.pro.accentSolid,
+  elite: TIER_THEME.elite.accentSolid,
 };
 
 /**
@@ -56,14 +56,7 @@ function supportsBgClipText(): boolean {
 function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: boolean }) {
   const hero = opts?.hero;
   const solid = TIER_SOLID[tier];
-  const glow =
-    tier === "elite"
-      ? "oklch(0.92 0.18 84 / 0.85)"
-      : tier === "pro"
-        ? "oklch(0.86 0.14 320 / 0.7)"
-        : tier === "plus"
-          ? "oklch(0.88 0.16 84 / 0.7)"
-          : "oklch(0.86 0.12 156 / 0.55)";
+  const glow = TIER_THEME[tier].glow;
   const bevel = hero
     ? `0 2px 0 rgba(255,255,255,0.35), 0 -1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.65), 0 0 36px ${glow}`
     : `0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(0,0,0,0.55), 0 0 14px ${glow}`;
@@ -78,14 +71,9 @@ function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: 
     } as React.CSSProperties;
   }
 
-  const gradient =
-    tier === "elite"
-      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
-      : tier === "pro"
-        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
-        : tier === "plus"
-          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
-          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
+  // Foil gradient comes from TIER_THEME (Forged Ascension palette).
+  const gradient = TIER_THEME[tier].textGradient ||
+    `linear-gradient(180deg, ${solid}, ${solid})`;
   return {
     // `color` is the fallback that wins if WebkitTextFillColor:transparent
     // is dropped (some rasterizers / older Safari). Never blank.
@@ -382,8 +370,8 @@ function TierOrnaments({ tier, accent }: { tier: MembershipTier; accent: { color
               tier === "elite"
                 ? "linear-gradient(135deg, oklch(0.92 0.16 84 / 0.18) 0%, transparent 30%, oklch(0.78 0.17 156 / 0.10) 55%, transparent 75%, oklch(0.92 0.16 84 / 0.16) 100%)"
                 : tier === "pro"
-                  ? "linear-gradient(120deg, oklch(0.82 0.14 320 / 0.14) 0%, transparent 25%, oklch(0.86 0.10 200 / 0.14) 50%, transparent 75%, oklch(0.88 0.16 84 / 0.14) 100%)"
-                  : "linear-gradient(160deg, oklch(0.88 0.16 84 / 0.12) 0%, transparent 60%)",
+                  ? "linear-gradient(120deg, oklch(0.94 0.012 230 / 0.18) 0%, transparent 40%, oklch(0.85 0.01 230 / 0.14) 60%, transparent 90%)"
+                  : "linear-gradient(160deg, oklch(0.78 0.15 158 / 0.14) 0%, transparent 60%)",
             pointerEvents: "none",
             mixBlendMode: "screen",
           }}
@@ -499,7 +487,7 @@ export function PlayerCardArtwork(props: Props) {
     tier === "elite"
       ? "radial-gradient(120% 80% at 50% 0%, oklch(0.28 0.08 84 / 0.55), oklch(0.10 0.01 240) 65%)"
       : tier === "pro"
-        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.05 320 / 0.55), oklch(0.08 0 0) 70%)"
+        ? "radial-gradient(120% 80% at 50% 0%, oklch(0.22 0.01 230 / 0.55), oklch(0.08 0 0) 70%)"
         : "radial-gradient(120% 80% at 50% 0%, oklch(0.18 0.02 160 / 0.85), oklch(0.08 0 0) 70%)";
 
   return (

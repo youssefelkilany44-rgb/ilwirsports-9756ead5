@@ -10,14 +10,7 @@
  * Used by ChatBubble (sender name) and DM header. Presentation only.
  */
 import { asDisplayTier, type DisplayTier } from "./AvatarTier";
-
-const TIER_BG: Record<DisplayTier, string> = {
-  free: "",
-  plus: "linear-gradient(90deg, oklch(0.92 0.16 84), oklch(0.78 0.14 82), oklch(0.92 0.16 84))",
-  pro: "linear-gradient(90deg, oklch(0.86 0.10 200), oklch(0.78 0.17 156), oklch(0.88 0.16 84), oklch(0.82 0.14 320), oklch(0.86 0.10 200))",
-  elite:
-    "linear-gradient(90deg, oklch(0.92 0.16 84), oklch(0.78 0.17 156), oklch(0.92 0.16 84), oklch(0.62 0.18 30), oklch(0.92 0.16 84))",
-};
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export function TierName({
   name,
@@ -42,7 +35,7 @@ export function TierName({
     <span
       className={`relative inline-block font-bold bg-clip-text text-transparent tier-name-shine motion-reduce:[animation:none] ${className}`}
       style={{
-        backgroundImage: TIER_BG[t],
+        backgroundImage: TIER_THEME[t].textGradient,
         backgroundSize: "200% 100%",
       }}
     >

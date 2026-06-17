@@ -17,6 +17,7 @@ import { computeOVR, ovrTier } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export type EliteCardStats = {
   sessions_joined: number;
@@ -194,10 +195,9 @@ function EliteIdentityCardInner({
             style={{
               width: avatarSize,
               height: avatarSize,
-              background:
-                "conic-gradient(from 140deg, oklch(0.86 0.08 84) 0%, oklch(0.78 0.17 156) 35%, oklch(0.42 0.12 160) 55%, oklch(0.78 0.12 82) 85%, oklch(0.86 0.08 84) 100%)",
+              background: TIER_THEME[tier].ringGradient,
               boxShadow:
-                "0 0 0 1px oklch(0.86 0.08 84 / 0.35), 0 14px 38px -16px oklch(0.68 0.16 158 / 0.55)",
+                `0 0 0 1px ${TIER_THEME[tier].glow}, 0 14px 38px -16px ${TIER_THEME[tier].glow}`,
             }}
           >
             <div

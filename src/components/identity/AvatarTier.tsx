@@ -14,16 +14,9 @@
  * `tier` is NEVER used for gating. It is a presentation hint only.
  */
 import { PlayerAvatar } from "./PlayerAvatar";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export type DisplayTier = "free" | "plus" | "pro" | "elite";
-
-const RING_BG: Record<DisplayTier, string> = {
-  free: "linear-gradient(135deg, oklch(0.32 0 0) 0%, oklch(0.42 0 0) 100%)",
-  plus: "linear-gradient(135deg, oklch(0.88 0.16 84) 0%, oklch(0.62 0.12 82) 100%)",
-  pro: "conic-gradient(from 0deg, oklch(0.86 0.10 200), oklch(0.78 0.17 156), oklch(0.88 0.16 84), oklch(0.82 0.14 320), oklch(0.86 0.10 200))",
-  elite:
-    "conic-gradient(from 0deg, oklch(0.92 0.16 84), oklch(0.78 0.17 156), oklch(0.92 0.16 84), oklch(0.62 0.18 30), oklch(0.92 0.16 84))",
-};
 
 export function AvatarTier({
   userId,
@@ -40,11 +33,12 @@ export function AvatarTier({
   size?: number;
   noOpen?: boolean;
 }) {
+  const theme = TIER_THEME[tier];
   const ringWidth = tier === "free" ? 1 : 2;
   const outer = size + ringWidth * 2;
-  const animates = tier !== "free";
-  const ringSpin = tier === "pro";
-  const sheen = tier === "plus" || tier === "elite";
+  const animates = theme.sheen !== "none";
+  const ringSpin = theme.sheen === "spin";
+  const sheen = theme.sheen === "sweep";
 
   return (
     <div
@@ -54,7 +48,7 @@ export function AvatarTier({
       <div
         aria-hidden
         className={`absolute inset-0 rounded-full ${ringSpin ? "tier-ring-spin motion-reduce:[animation:none]" : ""}`}
-        style={{ background: RING_BG[tier] }}
+        style={{ background: theme.ringGradient, boxShadow: theme.sheen !== "none" ? `0 0 14px -2px ${theme.glow}` : undefined }}
       />
       {sheen && (
         <div

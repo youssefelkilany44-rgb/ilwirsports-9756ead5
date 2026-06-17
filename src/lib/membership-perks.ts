@@ -13,6 +13,8 @@
 
 export type MembershipTier = "free" | "plus" | "pro" | "elite";
 
+import { TIER_THEME, TIER_INNER_TINT } from "./tier-theme";
+
 export const TIER_ORDER: readonly MembershipTier[] = ["free", "plus", "pro", "elite"] as const;
 
 export const TIER_LABEL: Record<MembershipTier, string> = {
@@ -94,52 +96,20 @@ export function requiredTierFor(perk: PerkKey): MembershipTier {
   return PERK_MIN_TIER[perk];
 }
 
-/** Visual hint helpers for tier-differentiated styling. */
+/**
+ * TIER_VISUALS — thin compatibility layer over TIER_THEME (single source of truth).
+ * Do NOT define colors here. All values come from `./tier-theme`.
+ */
+
 export const TIER_VISUALS: Record<MembershipTier, {
-  /** Outer frame gradient (1.5px border simulation). */
   frame: string;
-  /** Inner overlay tint for cards. */
   innerTint: string;
-  /** Whether to show the one-shot foil sheen on mount. */
   showFoil: boolean;
-  /** Whether to render the animated Elite ring (reduced-motion gated by caller). */
   eliteRing: boolean;
-  /** Short label, e.g. "ILWIR+". */
   label: string;
 }> = {
-  free: {
-    frame:
-      "linear-gradient(135deg, oklch(0.78 0.12 82 / 0.85) 0%, oklch(0.55 0.08 82 / 0.55) 22%, oklch(0.18 0 0) 50%, oklch(0.42 0.12 160 / 0.55) 82%, oklch(0.78 0.17 156 / 0.75) 100%)",
-    innerTint: "",
-    showFoil: true,
-    eliteRing: false,
-    label: "Free",
-  },
-  plus: {
-    frame:
-      "linear-gradient(135deg, oklch(0.88 0.16 84) 0%, oklch(0.72 0.14 82) 35%, oklch(0.45 0.10 82) 65%, oklch(0.88 0.16 84) 100%)",
-    innerTint:
-      "radial-gradient(120% 80% at 50% 0%, oklch(0.88 0.16 84 / 0.18), transparent 60%)",
-    showFoil: true,
-    eliteRing: false,
-    label: "ILWIR+",
-  },
-  pro: {
-    frame:
-      "conic-gradient(from 200deg, oklch(0.86 0.10 200) 0%, oklch(0.78 0.17 156) 25%, oklch(0.88 0.16 84) 50%, oklch(0.82 0.14 320) 75%, oklch(0.86 0.10 200) 100%)",
-    innerTint:
-      "radial-gradient(120% 80% at 0% 0%, oklch(0.82 0.14 320 / 0.18), transparent 55%), radial-gradient(120% 80% at 100% 100%, oklch(0.86 0.10 200 / 0.18), transparent 55%)",
-    showFoil: true,
-    eliteRing: false,
-    label: "Pro",
-  },
-  elite: {
-    frame:
-      "conic-gradient(from 140deg, oklch(0.92 0.16 84) 0%, oklch(0.78 0.17 156) 25%, oklch(0.92 0.16 84) 50%, oklch(0.62 0.18 30) 75%, oklch(0.92 0.16 84) 100%)",
-    innerTint:
-      "radial-gradient(120% 80% at 50% 0%, oklch(0.92 0.16 84 / 0.22), transparent 60%)",
-    showFoil: true,
-    eliteRing: true,
-    label: "Elite",
-  },
+  free:  { frame: TIER_THEME.free.ringGradient,  innerTint: TIER_INNER_TINT.free,  showFoil: false, eliteRing: false, label: TIER_THEME.free.label  },
+  plus:  { frame: TIER_THEME.plus.ringGradient,  innerTint: TIER_INNER_TINT.plus,  showFoil: true,  eliteRing: false, label: TIER_THEME.plus.label  },
+  pro:   { frame: TIER_THEME.pro.ringGradient,   innerTint: TIER_INNER_TINT.pro,   showFoil: true,  eliteRing: false, label: TIER_THEME.pro.label   },
+  elite: { frame: TIER_THEME.elite.ringGradient, innerTint: TIER_INNER_TINT.elite, showFoil: true,  eliteRing: true,  label: TIER_THEME.elite.label },
 };

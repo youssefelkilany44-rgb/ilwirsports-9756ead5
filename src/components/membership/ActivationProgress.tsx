@@ -15,15 +15,13 @@ const STEPS = [
   "Building your card",
 ] as const;
 
+import { TIER_THEME } from "@/lib/tier-theme";
+
 const TIER_BG: Record<Tier | "unknown", string> = {
-  plus:
-    "linear-gradient(90deg, oklch(0.55 0.10 82) 0%, oklch(0.88 0.16 84) 50%, oklch(0.72 0.14 82) 100%)",
-  pro:
-    "linear-gradient(90deg, oklch(0.62 0.14 200) 0%, oklch(0.78 0.17 156) 35%, oklch(0.82 0.14 320) 70%, oklch(0.88 0.16 84) 100%)",
-  elite:
-    "linear-gradient(90deg, oklch(0.55 0.14 30) 0%, oklch(0.92 0.16 84) 50%, oklch(0.78 0.17 156) 100%)",
-  unknown:
-    "linear-gradient(90deg, oklch(0.55 0.10 82) 0%, oklch(0.88 0.16 84) 50%, oklch(0.72 0.14 82) 100%)",
+  plus: TIER_THEME.plus.ringGradient,
+  pro: TIER_THEME.pro.ringGradient,
+  elite: TIER_THEME.elite.ringGradient,
+  unknown: TIER_THEME.plus.ringGradient,
 };
 
 const TIER_LABEL: Record<Tier | "unknown", string> = {
