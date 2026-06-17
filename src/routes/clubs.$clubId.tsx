@@ -343,6 +343,28 @@ function ClubDetailPage() {
           </ul>
         )}
 
+        {tab === "Competitions" && (
+          <ul className="space-y-2">
+            {((data as any).tournaments as any[] ?? []).length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
+                <p>No tournaments yet.</p>
+                <p className="mt-1 text-[11px] text-mist/70">League placeholder — coming soon.</p>
+              </div>
+            ) : (
+              ((data as any).tournaments as any[]).map((t) => (
+                <div key={t.id} className="rounded-2xl border border-border bg-card p-4">
+                  <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
+                  <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                    {t.status}
+                    {t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
+                  </p>
+                </div>
+              ))
+            )}
+          </ul>
+        )}
+
         {tab === "Rankings" && (() => {
           const vocab = getClubSportVocab((c as any)?.sport?.slug ?? null);
           return (
