@@ -210,6 +210,7 @@ export const listClubs = createServerFn({ method: "GET" })
         search: z.string().max(80).optional(),
         sport_id: z.string().uuid().optional(),
         region: z.string().max(80).optional(),
+        city: z.string().max(80).optional(),
       })
       .parse(d ?? {}),
   )
@@ -229,6 +230,7 @@ export const listClubs = createServerFn({ method: "GET" })
     }
     if (data.sport_id) rows = rows.filter((club) => club.sport_id === data.sport_id);
     if (data.region) rows = rows.filter((club) => club.region === data.region);
+    if (data.city) rows = rows.filter((club) => club.city === data.city);
     return rows
       .sort((a, b) => Number(b.member_count ?? 0) - Number(a.member_count ?? 0))
       .slice(0, 60);
