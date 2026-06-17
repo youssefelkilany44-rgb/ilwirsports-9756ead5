@@ -3348,6 +3348,7 @@ export type Database = {
           city: string | null
           created_at: string
           display_name: string | null
+          display_tier: string
           fit_pref: string | null
           id: string
           is_public: boolean
@@ -3363,6 +3364,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           display_name?: string | null
+          display_tier?: string
           fit_pref?: string | null
           id: string
           is_public?: boolean
@@ -3378,6 +3380,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           display_name?: string | null
+          display_tier?: string
           fit_pref?: string | null
           id?: string
           is_public?: boolean
@@ -7266,6 +7269,10 @@ export type Database = {
           score: number
           user_id: string
         }[]
+      }
+      sync_profile_display_tier: {
+        Args: { _user_id: string }
+        Returns: undefined
       }
       user_membership_tier: { Args: { _uid: string }; Returns: string }
       verification_stats: {
