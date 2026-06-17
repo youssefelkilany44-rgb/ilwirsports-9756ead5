@@ -221,6 +221,24 @@ export function AvatarCropModal({
                   boxShadow: `inset 0 0 0 2px ${ringFrom}cc, inset 0 0 24px ${ringTo}66`,
                 }}
               />
+              {/* Face-safe guide: keep your face inside this dashed circle */}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute rounded-full border border-dashed border-white/35"
+                style={{
+                  left: "50%",
+                  top: "46%",
+                  width: VIEWPORT * 0.46,
+                  height: VIEWPORT * 0.46,
+                  transform: "translate(-50%, -50%)",
+                }}
+              />
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/85"
+              >
+                Keep face in circle
+              </span>
             </div>
 
             {/* Zoom controls */}
@@ -259,6 +277,38 @@ export function AvatarCropModal({
             <p className="mt-2 text-center text-[11px] text-mist">
               Drag to reposition · pinch / slider to zoom
             </p>
+
+            {/* Live preview row — how it renders everywhere */}
+            {src && imgSize && (
+              <div className="mt-3 flex items-end justify-center gap-3">
+                {[28, 44, 64].map((s) => {
+                  const r = s / VIEWPORT;
+                  return (
+                    <div key={s} className="flex flex-col items-center gap-1">
+                      <div
+                        className="relative overflow-hidden rounded-full ring-1 ring-white/15"
+                        style={{ width: s, height: s }}
+                      >
+                        <img
+                          src={src}
+                          alt=""
+                          draggable={false}
+                          className="pointer-events-none absolute left-1/2 top-1/2 select-none"
+                          style={{
+                            width: imgSize.w * zoom * r,
+                            height: imgSize.h * zoom * r,
+                            transform: `translate(calc(-50% + ${pos.x * r}px), calc(-50% + ${pos.y * r}px))`,
+                          }}
+                        />
+                      </div>
+                      <span className="text-[9px] uppercase tracking-[0.16em] text-mist/70">
+                        {s === 28 ? "Feed" : s === 44 ? "Profile" : "Card"}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="mt-4 flex items-center gap-2">
               <button
