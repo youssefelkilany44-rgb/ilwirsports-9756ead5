@@ -9,7 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Trophy, Share2 } from "lucide-react";
 import { getClubXpStandings } from "@/lib/leaderboards.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { cn } from "@/lib/utils";
 
 export function ClubXpStandings({ clubId }: { clubId: string }) {
@@ -55,10 +55,11 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
             >
               {r.rank}
             </span>
-            <PlayerAvatar
+            <AvatarTier
               userId={r.user_id}
               avatarUrl={r.avatar_url}
               displayName={r.display_name ?? "Player"}
+              tier={asDisplayTier(r.display_tier)}
               size={28}
             />
             <div className="min-w-0 flex-1">

@@ -262,7 +262,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       await Promise.all([
         supabase
           .from("club_members")
-          .select("user_id, role, joined_at, profiles:profiles(display_name, avatar_url)")
+          .select("user_id, role, joined_at, profiles:profiles(display_name, avatar_url, display_tier)")
           .eq("club_id", clubUuid),
         supabase
           .from("club_announcements")
