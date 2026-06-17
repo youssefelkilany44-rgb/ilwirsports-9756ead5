@@ -30,15 +30,12 @@ import { currentUserId } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import { AttachmentMenu } from "@/components/chat/AttachmentMenu";
 import { RecorderButton } from "@/components/chat/RecorderButton";
-import { VoiceBubble } from "@/components/chat/VoiceBubble";
-import {
-  EmojiPicker,
-  REACTIONS,
-  ReactionRow,
-  ReactTrigger,
-  useReactionPicker,
-} from "@/components/chat/ReactionBar";
+import { REACTIONS, useReactionPicker } from "@/components/chat/ReactionBar";
 import { TypingDots } from "@/components/chat/TypingDots";
+import { ChatBubble } from "@/components/chat/ChatBubble";
+import { DateDivider, formatDayLabel, isSameLocalDay } from "@/components/chat/DateDivider";
+import { SystemRow } from "@/components/chat/SystemRow";
+import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuote";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -94,6 +91,8 @@ type Msg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
+  /** Optional reply target (additive — references session_chat_messages.id). */
+  reply_to_id?: string | null;
   profiles?: Profile | null;
   /** Optimistic state for messages not yet confirmed by the backend. */
   pending?: boolean;
@@ -276,7 +275,7 @@ function ChatPage() {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .order("created_at", { ascending: true })
@@ -696,9 +695,18 @@ function ChatPage() {
     };
     setMessages((prev) => [...prev, optimistic]);
     setText("");
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
+    optimistic.reply_to_id = currentReplyTo;
     const { error } = await supabase
       .from("session_chat_messages")
-      .insert({ session_id: sessionId, user_id: meId, body, kind: "text" });
+      .insert({
+        session_id: sessionId,
+        user_id: meId,
+        body,
+        kind: "text",
+        reply_to_id: currentReplyTo,
+      });
     setSending(false);
     if (error) {
       // Mark the optimistic bubble as failed so the user can see + retry.
@@ -729,7 +737,7 @@ function ChatPage() {
       const { data: row } = await supabase
         .from("session_chat_messages")
         .select(
-          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at",
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
         )
         .eq("session_id", sessionId)
         .eq("user_id", meId)
@@ -812,6 +820,8 @@ function ChatPage() {
       .createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
     if (signErr || !signed) return fail(signErr?.message ?? "Could not sign media URL");
 
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
@@ -819,6 +829,7 @@ function ChatPage() {
       media_url: signed.signedUrl,
       media_width: dims.w,
       media_height: dims.h,
+      reply_to_id: currentReplyTo,
     });
     if (error) return fail(error.message);
     void supabase
@@ -849,12 +860,15 @@ function ChatPage() {
       toast.error(signErr?.message ?? "Could not sign media URL");
       return;
     }
+    const currentReplyTo = replyTo?.id ?? null;
+    setReplyTo(null);
     const { error } = await supabase.from("session_chat_messages").insert({
       session_id: sessionId,
       user_id: meId,
       kind: "voice",
       media_url: signed.signedUrl,
       duration_ms: Math.round(durationMs),
+      reply_to_id: currentReplyTo,
     });
     if (error) toast.error(error.message);
     else {
