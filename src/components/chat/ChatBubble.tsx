@@ -37,7 +37,7 @@ export type ChatBubbleMsg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
-  profiles?: { display_name: string | null; avatar_url: string | null } | null;
+  profiles?: { display_name: string | null; avatar_url: string | null; display_tier?: string | null } | null;
 };
 
 export type Reader = { display_name: string | null };
