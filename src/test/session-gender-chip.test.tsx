@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
 vi.mock("@tanstack/react-start", () => {
-  const chain: any = { middleware: () => chain, inputValidator: () => chain, client: () => chain, server: () => chain };
+  const chain: any = { middleware: () => chain, inputValidator: () => chain, client: () => chain, server: () => chain, handler: () => (async () => undefined) };
   return {
     useServerFn: (fn: unknown) => fn,
     createMiddleware: () => chain,
