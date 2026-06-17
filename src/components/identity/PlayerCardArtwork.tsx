@@ -56,14 +56,7 @@ function supportsBgClipText(): boolean {
 function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: boolean }) {
   const hero = opts?.hero;
   const solid = TIER_SOLID[tier];
-  const glow =
-    tier === "elite"
-      ? "oklch(0.92 0.18 84 / 0.85)"
-      : tier === "pro"
-        ? "oklch(0.86 0.14 320 / 0.7)"
-        : tier === "plus"
-          ? "oklch(0.88 0.16 84 / 0.7)"
-          : "oklch(0.86 0.12 156 / 0.55)";
+  const glow = TIER_THEME[tier].glow;
   const bevel = hero
     ? `0 2px 0 rgba(255,255,255,0.35), 0 -1px 0 rgba(255,255,255,0.18), 0 6px 14px rgba(0,0,0,0.65), 0 0 36px ${glow}`
     : `0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(0,0,0,0.55), 0 0 14px ${glow}`;
@@ -78,14 +71,9 @@ function tierTextFx(tier: MembershipTier, opts?: { hero?: boolean; exportSafe?: 
     } as React.CSSProperties;
   }
 
-  const gradient =
-    tier === "elite"
-      ? "linear-gradient(180deg, oklch(0.98 0.10 90) 0%, oklch(0.92 0.18 84) 35%, oklch(0.74 0.16 70) 65%, oklch(0.96 0.14 90) 100%)"
-      : tier === "pro"
-        ? "linear-gradient(135deg, oklch(0.94 0.10 200) 0%, oklch(0.88 0.16 320) 35%, oklch(0.92 0.14 84) 65%, oklch(0.90 0.12 200) 100%)"
-        : tier === "plus"
-          ? "linear-gradient(180deg, oklch(0.98 0.08 90) 0%, oklch(0.90 0.16 84) 55%, oklch(0.78 0.14 70) 100%)"
-          : "linear-gradient(180deg, oklch(0.99 0.02 90) 0%, oklch(0.94 0.04 84) 50%, oklch(0.86 0.10 156) 100%)";
+  // Foil gradient comes from TIER_THEME (Forged Ascension palette).
+  const gradient = TIER_THEME[tier].textGradient ||
+    `linear-gradient(180deg, ${solid}, ${solid})`;
   return {
     // `color` is the fallback that wins if WebkitTextFillColor:transparent
     // is dropped (some rasterizers / older Safari). Never blank.
