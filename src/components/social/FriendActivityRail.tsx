@@ -11,6 +11,7 @@ import {
   type ActivityItem,
 } from "@/lib/social-extras.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { useAuth } from "@/lib/auth";
 
