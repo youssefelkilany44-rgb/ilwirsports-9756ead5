@@ -187,8 +187,8 @@ import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
-import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId.register'
-import { Route as TournamentsTournamentIdManageRouteImport } from './routes/tournaments.$tournamentId.manage'
+import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId_.register'
+import { Route as TournamentsTournamentIdManageRouteImport } from './routes/tournaments.$tournamentId_.manage'
 import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$city'
 import { Route as SettingsSupportFaqRouteImport } from './routes/settings.support.faq'
 import { Route as SettingsSupportContactRouteImport } from './routes/settings.support.contact'
@@ -1196,15 +1196,15 @@ const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
 } as any)
 const TournamentsTournamentIdRegisterRoute =
   TournamentsTournamentIdRegisterRouteImport.update({
-    id: '/register',
-    path: '/register',
-    getParentRoute: () => TournamentsTournamentIdRoute,
+    id: '/tournaments/$tournamentId_/register',
+    path: '/tournaments/$tournamentId/register',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const TournamentsTournamentIdManageRoute =
   TournamentsTournamentIdManageRouteImport.update({
-    id: '/manage',
-    path: '/manage',
-    getParentRoute: () => TournamentsTournamentIdRoute,
+    id: '/tournaments/$tournamentId_/manage',
+    path: '/tournaments/$tournamentId/manage',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const SportsSportCityRoute = SportsSportCityRouteImport.update({
   id: '/$city',
@@ -2541,8 +2541,8 @@ export interface FileRoutesById {
   '/settings/support/contact': typeof SettingsSupportContactRoute
   '/settings/support/faq': typeof SettingsSupportFaqRoute
   '/sports/$sport/$city': typeof SportsSportCityRoute
-  '/tournaments/$tournamentId/manage': typeof TournamentsTournamentIdManageRoute
-  '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
+  '/tournaments/$tournamentId_/manage': typeof TournamentsTournamentIdManageRoute
+  '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -3379,8 +3379,8 @@ export interface FileRouteTypes {
     | '/settings/support/contact'
     | '/settings/support/faq'
     | '/sports/$sport/$city'
-    | '/tournaments/$tournamentId/manage'
-    | '/tournaments/$tournamentId/register'
+    | '/tournaments/$tournamentId_/manage'
+    | '/tournaments/$tournamentId_/register'
     | '/_authenticated/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -3527,6 +3527,8 @@ export interface RootRouteChildren {
   SessionsSessionIdRequestsRoute: typeof SessionsSessionIdRequestsRoute
   SessionsSessionIdScanRoute: typeof SessionsSessionIdScanRoute
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
+  TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
+  TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -4807,19 +4809,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LocaleSportCityRouteImport
       parentRoute: typeof LocaleRoute
     }
-    '/tournaments/$tournamentId/register': {
-      id: '/tournaments/$tournamentId/register'
-      path: '/register'
+    '/tournaments/$tournamentId_/register': {
+      id: '/tournaments/$tournamentId_/register'
+      path: '/tournaments/$tournamentId/register'
       fullPath: '/tournaments/$tournamentId/register'
       preLoaderRoute: typeof TournamentsTournamentIdRegisterRouteImport
-      parentRoute: typeof TournamentsTournamentIdRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/tournaments/$tournamentId/manage': {
-      id: '/tournaments/$tournamentId/manage'
-      path: '/manage'
+    '/tournaments/$tournamentId_/manage': {
+      id: '/tournaments/$tournamentId_/manage'
+      path: '/tournaments/$tournamentId/manage'
       fullPath: '/tournaments/$tournamentId/manage'
       preLoaderRoute: typeof TournamentsTournamentIdManageRouteImport
-      parentRoute: typeof TournamentsTournamentIdRoute
+      parentRoute: typeof rootRouteImport
     }
     '/sports/$sport/$city': {
       id: '/sports/$sport/$city'
@@ -6004,15 +6006,11 @@ const SportsSportRouteWithChildren = SportsSportRoute._addFileChildren(
 )
 
 interface TournamentsTournamentIdRouteChildren {
-  TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
-  TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   TournamentsTournamentIdMatchesMatchIdRoute: typeof TournamentsTournamentIdMatchesMatchIdRoute
 }
 
 const TournamentsTournamentIdRouteChildren: TournamentsTournamentIdRouteChildren =
   {
-    TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
-    TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
     TournamentsTournamentIdMatchesMatchIdRoute:
       TournamentsTournamentIdMatchesMatchIdRoute,
   }
@@ -6129,6 +6127,8 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdRequestsRoute: SessionsSessionIdRequestsRoute,
   SessionsSessionIdScanRoute: SessionsSessionIdScanRoute,
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
+  TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
+  TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,

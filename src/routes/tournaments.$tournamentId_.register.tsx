@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { registerForTournament } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
-export const Route = createFileRoute("/tournaments/$tournamentId/register")({
+export const Route = createFileRoute("/tournaments/$tournamentId_/register")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
   component: () => (
     <FeatureGate feature="tournaments">

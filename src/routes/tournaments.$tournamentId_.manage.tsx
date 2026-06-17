@@ -19,7 +19,7 @@ import {
 import { useUserId } from "@/hooks/use-user-id";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
-export const Route = createFileRoute("/tournaments/$tournamentId/manage")({
+export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
   head: () => ({ meta: [{ title: "Manage Tournament — ILWIR" }] }),
   component: () => (
     <FeatureGate feature="tournaments">
