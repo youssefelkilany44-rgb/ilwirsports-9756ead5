@@ -190,50 +190,108 @@ function EliteIdentityCardInner({
             reputation && "sm:grid-cols-[auto_minmax(0,1fr)_auto]",
           )}
         >
-          {/* Avatar with double metallic ring */}
-          <div
-            className="relative shrink-0 overflow-hidden rounded-full p-[2px]"
-            style={{
-              width: avatarSize,
-              height: avatarSize,
-              background: TIER_THEME[tier].ringGradient,
-              boxShadow:
-                `0 0 0 1px ${TIER_THEME[tier].glow}, 0 14px 38px -16px ${TIER_THEME[tier].glow}`,
-            }}
-          >
-            <div
-              className="grid h-full w-full place-items-center overflow-hidden rounded-full p-[2px]"
-              style={{ background: "oklch(0.10 0 0)" }}
-            >
-              <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-onyx">
-                {avatarUrl ? (
-                  <SmartImage
-                    src={avatarUrl}
-                    alt={name}
-                    width={avatarSize * 2}
-                    height={avatarSize * 2}
-                    quality={85}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span
-                    className="font-display font-black text-emerald-glow"
-                    style={{ fontSize: Math.round(avatarSize * 0.42) }}
-                  >
-                    {initial}
-                  </span>
-                )}
-                {/* Subtle glass highlight on avatar */}
-                <span
+          {/* Avatar with animated tier ring (spin / sheen / aurora per tier) */}
+          {(() => {
+            const tt = TIER_THEME[tier];
+            const ringSpin = tt.sheen === "spin" || tt.sheen === "aurora";
+            const sheenSweep = tt.sheen === "sweep";
+            const ringAnim = tt.sheen !== "none";
+            return (
+              <div
+                className="relative shrink-0 rounded-full"
+                style={{ width: avatarSize, height: avatarSize }}
+              >
+                <div
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 rounded-full"
+                  className={cn(
+                    "absolute inset-0 rounded-full",
+                    ringSpin && !reduced && "eic-ring-spin",
+                  )}
                   style={{
-                    background:
-                      "linear-gradient(160deg, oklch(1 0 0 / 0.18) 0%, transparent 35%, transparent 65%, oklch(0 0 0 / 0.25) 100%)",
+                    background: tt.ringGradient,
+                    boxShadow: `0 0 0 1px ${tt.glow}, 0 14px 38px -16px ${tt.glow}`,
                   }}
                 />
+                {sheenSweep && !reduced && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+                  >
+                    <div
+                      className="absolute inset-0 eic-ring-sheen"
+                      style={{
+                        background:
+                          "linear-gradient(115deg, transparent 38%, rgba(255,255,255,0.55) 50%, transparent 62%)",
+                        mixBlendMode: "overlay",
+                      }}
+                    />
+                  </div>
+                )}
+                <div
+                  className="absolute rounded-full"
+                  style={{ inset: 2, background: "oklch(0.10 0 0)" }}
+                >
+                  <div className="relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-onyx">
+                    {avatarUrl ? (
+                      <SmartImage
+                        src={avatarUrl}
+                        alt={name}
+                        width={avatarSize * 2}
+                        height={avatarSize * 2}
+                        quality={85}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="font-display font-black text-emerald-glow"
+                        style={{ fontSize: Math.round(avatarSize * 0.42) }}
+                      >
+                        {initial}
+                      </span>
+                    )}
+                    {/* Subtle glass highlight on avatar */}
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 rounded-full"
+                      style={{
+                        background:
+                          "linear-gradient(160deg, oklch(1 0 0 / 0.18) 0%, transparent 35%, transparent 65%, oklch(0 0 0 / 0.25) 100%)",
+                      }}
+                    />
+                  </div>
+                </div>
+                {tier === "elite" && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute left-1/2 -translate-x-1/2 select-none leading-none"
+                    style={{
+                      top: -Math.max(10, Math.round(avatarSize * 0.3)),
+                      fontSize: Math.max(16, Math.round(avatarSize * 0.36)),
+                      filter:
+                        "drop-shadow(0 2px 3px rgba(0,0,0,0.55)) drop-shadow(0 0 6px rgba(255,210,90,0.75))",
+                    }}
+                  >
+                    👑
+                  </span>
+                )}
+                {ringAnim && (
+                  <style>{`
+                    @keyframes eic-ring-spin { to { transform: rotate(360deg); } }
+                    @keyframes eic-ring-sheen {
+                      0% { transform: translateX(-130%); }
+                      60% { transform: translateX(130%); }
+                      100% { transform: translateX(130%); }
+                    }
+                    .eic-ring-spin { animation: eic-ring-spin 3s linear infinite; will-change: transform; }
+                    .eic-ring-sheen { animation: eic-ring-sheen 2.6s ease-in-out infinite; will-change: transform; }
+                    @media (prefers-reduced-motion: reduce) {
+                      .eic-ring-spin, .eic-ring-sheen { animation: none !important; }
+                    }
+                  `}</style>
+                )}
               </div>
-            </div>
+            );
+          })()}
             {live && (
               <span
                 aria-label={live.label}
