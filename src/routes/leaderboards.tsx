@@ -15,6 +15,7 @@ import {
 } from "@/lib/leaderboards.functions";
 import { cn } from "@/lib/utils";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { TierName } from "@/components/identity/TierName";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
