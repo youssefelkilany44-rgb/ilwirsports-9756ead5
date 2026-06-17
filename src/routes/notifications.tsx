@@ -82,7 +82,7 @@ function NotificationsPage() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [meId]);
 
   async function openRow(row: Row) {
     if (!row.clicked_at) {
