@@ -167,7 +167,7 @@ export const suggestPeopleYouMightKnow = createServerFn({ method: "GET" })
     const [profilesRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, display_tier")
         .in("id", ids),
       supabase
         .from("user_presence")
