@@ -222,7 +222,7 @@ function ChatPage() {
       if (partIds.length) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url")
+          .select("id, display_name, avatar_url, display_tier")
           .in("id", partIds);
         partProfiles = profs ?? [];
         for (const p of partProfiles) {
@@ -274,7 +274,7 @@ function ChatPage() {
       // Load my own profile name for typing presence
       const { data: myProf } = await supabase
         .from("profiles")
-        .select("display_name, avatar_url")
+        .select("display_name, avatar_url, display_tier")
         .eq("id", uid)
         .maybeSingle();
       if (myProf) {
@@ -296,7 +296,7 @@ function ChatPage() {
       if (ids.length) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url")
+          .select("id, display_name, avatar_url, display_tier")
           .in("id", ids);
         for (const p of profs ?? []) {
           profileCache.current.set(p.id, {
@@ -378,7 +378,7 @@ function ChatPage() {
             if (!prof) {
               const { data: p } = await supabase
                 .from("profiles")
-                .select("display_name, avatar_url")
+                .select("display_name, avatar_url, display_tier")
                 .eq("id", m.user_id)
                 .maybeSingle();
               prof = p ?? null;
