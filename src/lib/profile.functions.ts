@@ -285,7 +285,6 @@ Strict JSON schema:
 // it on first call. Enforces max 4 plans / calendar month. Idempotent.
 export const getAiIdentityPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
@@ -462,7 +461,6 @@ export const completeMission = createServerFn({ method: "POST" })
 // Read all mission completions for the current week (used by the UI to lock cards).
 export const getPlanCompletions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => d ?? {})
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
