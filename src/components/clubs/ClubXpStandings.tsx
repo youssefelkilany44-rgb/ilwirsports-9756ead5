@@ -55,10 +55,11 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
             >
               {r.rank}
             </span>
-            <PlayerAvatar
+            <AvatarTier
               userId={r.user_id}
               avatarUrl={r.avatar_url}
               displayName={r.display_name ?? "Player"}
+              tier={asDisplayTier(r.display_tier)}
               size={28}
             />
             <div className="min-w-0 flex-1">
