@@ -1,5 +1,5 @@
 import { Trophy } from "lucide-react";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 
 export type MvpEntry = {
@@ -7,6 +7,7 @@ export type MvpEntry = {
   count: number;
   display_name: string;
   avatar_url: string | null;
+  display_tier?: string | null;
 };
 
 export function LeaderboardList({ mvps }: { mvps: MvpEntry[] }) {
