@@ -9,7 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Trophy, Share2 } from "lucide-react";
 import { getClubXpStandings } from "@/lib/leaderboards.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { cn } from "@/lib/utils";
 
 export function ClubXpStandings({ clubId }: { clubId: string }) {
