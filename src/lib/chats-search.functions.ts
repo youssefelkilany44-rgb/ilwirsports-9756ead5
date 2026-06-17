@@ -176,6 +176,7 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
       display_name: p.display_name,
       username: p.username,
       avatar_url: p.avatar_url,
+      display_tier: p.display_tier ?? null,
       is_friend: friendIds.has(p.id),
       mutual_sessions: mutualSessionsByUser.get(p.id) ?? 0,
       shared_clubs: sharedClubsByUser.get(p.id) ?? 0,
