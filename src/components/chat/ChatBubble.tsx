@@ -121,11 +121,13 @@ export function ChatBubble({
           )}
           <div className="relative min-w-0">
             {isGroup && !mine && showHeader && (
-              <p
-                className={`mb-0.5 px-1 text-[11px] font-bold ${userColor(msg.user_id)}`}
-              >
-                {msg.profiles?.display_name ?? "Player"}
+              <p className={`mb-0.5 px-1 text-[11px] ${userColor(msg.user_id)}`}>
+                <TierName
+                  name={msg.profiles?.display_name ?? "Player"}
+                  tier={msg.profiles?.display_tier}
+                />
               </p>
+
             )}
 
             <div className={`flex items-center gap-1.5 ${mine ? "flex-row-reverse" : ""}`}>
