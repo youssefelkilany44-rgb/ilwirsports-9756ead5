@@ -37,18 +37,26 @@ export function AvatarTier({
   const ringWidth = tier === "free" ? 1 : 2;
   const outer = size + ringWidth * 2;
   const animates = theme.sheen !== "none";
-  const ringSpin = theme.sheen === "spin";
+  const ringSpin = theme.sheen === "spin" || theme.sheen === "aurora";
   const sheen = theme.sheen === "sweep";
+  const isAurora = theme.sheen === "aurora";
 
   return (
     <div
       className="relative inline-block shrink-0"
       style={{ width: outer, height: outer }}
     >
+      {isAurora && (
+        <div
+          aria-hidden
+          className="absolute inset-0 rounded-full"
+          style={{ background: "#0B1020" }}
+        />
+      )}
       <div
         aria-hidden
         className={`absolute inset-0 rounded-full ${ringSpin ? "tier-ring-spin motion-reduce:[animation:none]" : ""}`}
-        style={{ background: theme.ringGradient, boxShadow: theme.sheen !== "none" ? `0 0 14px -2px ${theme.glow}` : undefined }}
+        style={{ background: theme.ringGradient, boxShadow: theme.sheen !== "none" ? `0 0 14px -2px ${theme.glow}` : undefined, opacity: isAurora ? 0.95 : 1 }}
       />
       {sheen && (
         <div

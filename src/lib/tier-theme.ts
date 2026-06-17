@@ -19,7 +19,7 @@
 
 import type { MembershipTier } from "./membership-perks";
 
-export type TierSheen = "none" | "sweep" | "spin";
+export type TierSheen = "none" | "sweep" | "spin" | "aurora";
 
 export interface TierTheme {
   label: string;
@@ -41,7 +41,7 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
   free: {
     label: "Free",
     ringGradient:
-      "linear-gradient(135deg, oklch(0.50 0.006 200) 0%, oklch(0.38 0.006 200) 100%)",
+      "linear-gradient(135deg, #6B6F71 0%, #44484A 100%)",
     accentSolid: "#B9BEBE",
     glow: "oklch(0.50 0.006 200 / 0)",
     textGradient: "",
@@ -51,33 +51,34 @@ export const TIER_THEME: Record<MembershipTier, TierTheme> = {
   plus: {
     label: "ILWIR+",
     ringGradient:
-      "linear-gradient(135deg, oklch(0.80 0.15 158) 0%, oklch(0.58 0.14 160) 100%)",
+      "linear-gradient(135deg, #34E0A0 0%, #138A5D 100%)",
     accentSolid: "#34E0A0",
     glow: "oklch(0.72 0.16 156 / 0.5)",
     textGradient:
-      "linear-gradient(90deg, oklch(0.88 0.14 158), oklch(0.66 0.15 160), oklch(0.88 0.14 158))",
+      "linear-gradient(90deg, #6AF0B8, #34E0A0, #138A5D, #34E0A0, #6AF0B8)",
     sheen: "sweep",
     crown: false,
   },
   pro: {
     label: "Pro",
+    /** Aurora Iridescent: cool aqua → emerald → sapphire → violet + pale-gold edge on dark. */
     ringGradient:
-      "linear-gradient(135deg, oklch(0.94 0.012 230) 0%, oklch(0.72 0.012 230) 55%, oklch(0.55 0.01 230) 100%)",
-    accentSolid: "#DCE3EA",
-    glow: "oklch(0.85 0.01 230 / 0.4)",
+      "conic-gradient(from 0deg, #36E0D0, #2BD18F, #3FA9E0, #4A6BE0, #6E5CE6, #F0D98A, #36E0D0)",
+    accentSolid: "#7FE3E0",
+    glow: "oklch(0.78 0.14 200 / 0.55)",
     textGradient:
-      "linear-gradient(90deg, oklch(0.96 0.012 230), oklch(0.78 0.012 230), oklch(0.96 0.012 230))",
-    sheen: "sweep",
+      "linear-gradient(90deg, #7FE3E0, #6E5CE6, #F0D98A, #36E0D0, #7FE3E0)",
+    sheen: "aurora",
     crown: false,
   },
   elite: {
     label: "Elite",
     ringGradient:
-      "conic-gradient(from 0deg, oklch(0.95 0.13 90), oklch(0.82 0.15 84), oklch(0.64 0.13 70), oklch(0.95 0.13 90))",
+      "conic-gradient(from 0deg, #FFE9A8, #EFB23E, #C8841F, #FFE9A8)",
     accentSolid: "#FFD96B",
     glow: "oklch(0.90 0.16 84 / 0.85)",
     textGradient:
-      "linear-gradient(90deg, oklch(0.96 0.12 90), oklch(0.82 0.15 84), oklch(0.96 0.12 90))",
+      "linear-gradient(90deg, #FFE9A8, #EFB23E, #FFE9A8)",
     sheen: "spin",
     crown: true,
   },
@@ -89,7 +90,7 @@ export const TIER_INNER_TINT: Record<MembershipTier, string> = {
   plus:
     "radial-gradient(120% 80% at 50% 0%, oklch(0.78 0.15 158 / 0.18), transparent 60%)",
   pro:
-    "radial-gradient(120% 80% at 50% 0%, oklch(0.90 0.012 230 / 0.18), transparent 60%)",
+    "radial-gradient(120% 80% at 50% 0%, oklch(0.70 0.14 260 / 0.22), transparent 60%)",
   elite:
     "radial-gradient(120% 80% at 50% 0%, oklch(0.92 0.16 84 / 0.22), transparent 60%)",
 };
