@@ -150,6 +150,17 @@ function ChatPage() {
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastTypingSentRef = useRef(0);
   const { pickerFor, setPickerFor } = useReactionPicker();
+  const [replyTo, setReplyTo] = useState<QuoteSource | null>(null);
+  const msgRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  function jumpToMessage(id: string) {
+    const el = msgRefs.current.get(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("ring-2", "ring-emerald-glow/60", "rounded-2xl");
+    setTimeout(() => {
+      el.classList.remove("ring-2", "ring-emerald-glow/60", "rounded-2xl");
+    }, 1400);
+  }
 
   // Keep typing list fresh + tick countdown
   useEffect(() => {
@@ -1658,27 +1669,3 @@ function formatCountdown(diffMs: number | null): string | null {
   return `In ${d}d`;
 }
 
-function isSameDay(a: string, b: string): boolean {
-  const da = new Date(a);
-  const db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
-}
-
-function formatDayLabel(iso: string): string {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(today.getDate() - 1);
-  if (isSameDay(iso, today.toISOString())) return "Today";
-  if (isSameDay(iso, yesterday.toISOString())) return "Yesterday";
-  const sameYear = d.getFullYear() === today.getFullYear();
-  return d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: sameYear ? undefined : "numeric",
-  });
-}
