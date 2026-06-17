@@ -289,20 +289,19 @@ function EliteIdentityCardInner({
                     }
                   `}</style>
                 )}
+                {live && (
+                  <span
+                    aria-label={live.label}
+                    title={live.label}
+                    className={cn(
+                      "absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
+                      live.tone,
+                    )}
+                  />
+                )}
               </div>
             );
           })()}
-            {live && (
-              <span
-                aria-label={live.label}
-                title={live.label}
-                className={cn(
-                  "absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full ring-2 ring-onyx",
-                  live.tone,
-                )}
-              />
-            )}
-          </div>
 
           {/* Identity */}
           <div className="min-w-0 pt-1">
