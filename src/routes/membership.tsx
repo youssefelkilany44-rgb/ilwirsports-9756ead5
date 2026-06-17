@@ -35,6 +35,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export const Route = createFileRoute("/membership")({
   head: () => ({
@@ -387,14 +389,38 @@ function MembershipLanding() {
                       />
                     )}
 
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <d.Icon className={cn("h-5 w-5", d.accent)} />
-                        <span className="text-sm font-semibold tracking-wide">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <d.Icon className={cn("h-5 w-5 shrink-0", d.accent)} />
+                        <span className="text-sm font-semibold tracking-wide truncate">
                           {d.label}
                         </span>
                       </div>
-                      <span className="text-2xl">{d.crest}</span>
+                      {/* "You as this tier" preview — forces the card's tier, not the user's real tier */}
+                      <div className="flex flex-col items-center gap-1 shrink-0">
+                        <AvatarTier
+                          userId={user?.id ?? null}
+                          avatarUrl={(user?.user_metadata as any)?.avatar_url ?? null}
+                          displayName={(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? user?.email ?? "You"}
+                          tier={tier as DisplayTier}
+                          size={36}
+                          noOpen
+                        />
+                        <span
+                          className="text-[11px] font-bold leading-none max-w-[88px] truncate"
+                          style={{
+                            background: TIER_THEME[tier as DisplayTier].textGradient || undefined,
+                            WebkitBackgroundClip: TIER_THEME[tier as DisplayTier].textGradient ? "text" : undefined,
+                            WebkitTextFillColor: TIER_THEME[tier as DisplayTier].textGradient ? "transparent" : undefined,
+                            color: TIER_THEME[tier as DisplayTier].textGradient ? undefined : TIER_THEME[tier as DisplayTier].accentSolid,
+                          }}
+                        >
+                          {(user?.user_metadata as any)?.username ?? (user?.user_metadata as any)?.full_name ?? (user?.email?.split("@")[0]) ?? "You"}
+                        </span>
+                        <span className="text-[9px] uppercase tracking-[0.18em] text-muted-foreground leading-none">
+                          You · {d.label} <span aria-hidden>{d.crest}</span>
+                        </span>
+                      </div>
                     </div>
 
                     {/* Identity tagline */}
