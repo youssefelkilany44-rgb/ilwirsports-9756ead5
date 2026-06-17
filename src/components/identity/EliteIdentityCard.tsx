@@ -17,6 +17,7 @@ import { computeOVR, ovrTier } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
+import { TIER_THEME } from "@/lib/tier-theme";
 
 export type EliteCardStats = {
   sessions_joined: number;
