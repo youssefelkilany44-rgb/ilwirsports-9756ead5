@@ -1313,12 +1313,32 @@ function ChatPage() {
                   if (!m) return null;
                   const mine = m.user_id === meId;
                   const prev = messages[virtualRow.index - 1];
-                  const showHeader = !prev || prev.user_id !== m.user_id;
-                  const showDay =
-                    !prev || !isSameDay(prev.created_at, m.created_at);
+                  const next = messages[virtualRow.index + 1];
+                  const showHeader =
+                    !prev ||
+                    prev.user_id !== m.user_id ||
+                    prev.kind === "system" ||
+                    !isSameLocalDay(prev.created_at, m.created_at);
+                  const showAvatar =
+                    !next ||
+                    next.user_id !== m.user_id ||
+                    next.kind === "system" ||
+                    !isSameLocalDay(next.created_at, m.created_at);
+                  const showDay = !prev || !isSameLocalDay(prev.created_at, m.created_at);
                   const rx = reactionsByMsg.get(m.id) ?? [];
                   const readers = readersByMsg.get(m.id) ?? [];
-                  const deleted = !!m.deleted_at;
+                  const quotedRaw = m.reply_to_id
+                    ? messages.find((x) => x.id === m.reply_to_id)
+                    : null;
+                  const quoted: QuoteSource | null = quotedRaw
+                    ? {
+                        id: quotedRaw.id,
+                        user_id: quotedRaw.user_id,
+                        body: quotedRaw.body,
+                        kind: quotedRaw.kind,
+                        authorName: quotedRaw.profiles?.display_name ?? null,
+                      }
+                    : null;
                   return (
                     <div
                       key={virtualRow.key}
@@ -1332,13 +1352,7 @@ function ChatPage() {
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
                     >
-                      {showDay && (
-                        <div className="my-2 flex items-center justify-center">
-                          <span className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist ring-1 ring-white/10">
-                            {formatDayLabel(m.created_at)}
-                          </span>
-                        </div>
-                      )}
+                      {showDay && <DateDivider label={formatDayLabel(m.created_at)} />}
                       {virtualRow.index === firstUnreadIdx && (
                         <div className="my-2 flex items-center gap-2 px-1">
                           <span className="h-px flex-1 bg-emerald-glow/30" />
@@ -1349,153 +1363,50 @@ function ChatPage() {
                         </div>
                       )}
                       {m.kind === "system" ? (
-                        <div className="my-2 flex justify-center px-2">
-                          <div className="w-full max-w-sm rounded-2xl border border-emerald-core/30 bg-gradient-onyx px-4 py-3 text-center shadow-emerald-soft">
-                            {(() => {
-                              const lines = (m.body ?? "").split("\n");
-                              const heading = lines[0] ?? "";
-                              const rest = lines.slice(1).join("\n").trim();
-                              return (
-                                <>
-                                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                                    {heading}
-                                  </p>
-                                  {rest && (
-                                    <p className="mt-1.5 whitespace-pre-line text-[12px] leading-relaxed text-pearl">
-                                      {rest}
-                                    </p>
-                                  )}
-                                </>
-                              );
-                            })()}
-                          </div>
-                        </div>
+                        <SystemRow body={m.body} />
                       ) : (
-                      <div className={`group flex pb-3 ${mine ? "justify-end" : "justify-start"}`}>
-
-                      <div
-                        className={`flex max-w-[80%] gap-2 ${mine ? "flex-row-reverse" : ""}`}
-                      >
-                        {!mine && (
-                          <PlayerAvatar
-                            userId={m.user_id}
-                            avatarUrl={m.profiles?.avatar_url ?? null}
-                            displayName={m.profiles?.display_name ?? null}
-                            size={32}
-                            ringClassName="ring-1 ring-white/10 bg-emerald-core/20"
-                          />
-                        )}
-                        <div className="relative">
-                          {!mine && showHeader && (
-                            <p className="mb-1 px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-                              {m.profiles?.display_name ?? "Player"}
-                            </p>
-                          )}
-
-                          <div
-                            className={`flex items-center gap-1.5 ${
-                              mine ? "flex-row-reverse" : ""
-                            }`}
-                          >
-                            {deleted ? (
-                              <div className="rounded-2xl border border-border bg-card px-3 py-2 text-xs italic text-mist">
-                                Message deleted
-                              </div>
-                            ) : m.kind === "image" && m.media_url ? (
-                              <a
-                                href={m.media_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block overflow-hidden rounded-2xl border border-border"
-                              >
-                                <SmartImage
-                                  src={m.media_url}
-                                  width={m.media_width ?? 260}
-                                  height={m.media_height ?? undefined}
-                                  quality={70}
-                                  loading="lazy"
-                                  alt=""
-                                  surface="chat-media"
-                                  className="max-h-72 w-auto max-w-[260px] object-cover"
-                                />
-                              </a>
-                            ) : m.kind === "voice" && m.media_url ? (
-                              <VoiceBubble
-                                url={m.media_url}
-                                durationMs={m.duration_ms}
-                                mine={mine}
-                              />
-                            ) : (
-                              <div
-                                className={`relative rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                                  mine
-                                    ? "bg-gradient-emerald text-primary-foreground"
-                                    : "border border-border bg-card text-pearl"
-                                }`}
-                              >
-                                {m.body}
-                              </div>
-                            )}
-                            {!deleted && !readOnly && (
-                              <div className="relative">
-                                <ReactTrigger onClick={() => setPickerFor(m.id)} />
-                                <EmojiPicker
-                                  open={pickerFor === m.id}
-                                  onClose={() => setPickerFor(null)}
-                                  onPick={(emoji) => toggleReaction(m.id, emoji)}
-                                />
-                              </div>
-                            )}
-                            {(mine || sessionMeta.isHost) && !deleted && !readOnly && (
-                              <button
-                                type="button"
-                                onClick={() => softDelete(m.id)}
-                                className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card text-mist opacity-0 transition group-hover:opacity-100"
-                                aria-label="Delete"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            )}
-                          </div>
-
-                          <ReactionRow
-                            reactions={rx}
-                            meId={meId}
-                            onToggle={readOnly ? () => {} : (e) => toggleReaction(m.id, e)}
-                          />
-
-                          <p
-                            className={`mt-1 text-[9px] uppercase tracking-[0.2em] text-mist ${
-                              mine ? "text-right" : ""
-                            }`}
-                          >
-                            {new Date(m.created_at).toLocaleTimeString(undefined, {
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </p>
-
-                          {mine && readers.length > 0 && (
-                            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] uppercase tracking-[0.2em] text-emerald-glow">
-                              <span>Seen</span>
-                              <div className="flex -space-x-1.5">
-                                {readers.slice(0, 4).map((r, idx) => (
-                                  <div
-                                    key={idx}
-                                    className="grid h-4 w-4 place-items-center rounded-full border border-background bg-emerald-core/40 text-[8px] font-bold text-emerald-glow"
-                                  >
-                                    {r.display_name?.[0]?.toUpperCase() ?? "?"}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      </div>
+                        <ChatBubble
+                          variant="group"
+                          msg={m}
+                          mine={mine}
+                          showHeader={showHeader}
+                          showAvatar={showAvatar}
+                          reactions={rx}
+                          meId={meId}
+                          readers={readers}
+                          quoted={quoted}
+                          canDelete={mine || sessionMeta.isHost}
+                          readOnly={readOnly}
+                          pickerOpen={pickerFor === m.id}
+                          onOpenPicker={() => setPickerFor(m.id)}
+                          onClosePicker={() => setPickerFor(null)}
+                          onPickEmoji={(emoji) => {
+                            setPickerFor(null);
+                            void toggleReaction(m.id, emoji);
+                          }}
+                          onToggleReaction={(emoji) =>
+                            readOnly ? undefined : void toggleReaction(m.id, emoji)
+                          }
+                          onDelete={() => softDelete(m.id)}
+                          onReply={() =>
+                            setReplyTo({
+                              id: m.id,
+                              user_id: m.user_id,
+                              body: m.body,
+                              kind: m.kind,
+                              authorName: m.profiles?.display_name ?? null,
+                            })
+                          }
+                          onJumpToQuoted={
+                            quoted ? () => jumpToMessage(quoted.id) : undefined
+                          }
+                          bubbleRef={(el) => {
+                            if (el) msgRefs.current.set(m.id, el);
+                            else msgRefs.current.delete(m.id);
+                          }}
+                        />
                       )}
                     </div>
-
                   );
                 })}
               </div>
