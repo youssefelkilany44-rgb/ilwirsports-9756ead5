@@ -103,9 +103,6 @@ function LeagueDetail() {
           onScoring={() => setScoringOpen(true)}
         />
       )}
-          onScoring={() => setScoringOpen(true)}
-        />
-      )}
       {tab === "fixtures" && activeSeasonId && <FixturesTab seasonId={activeSeasonId} />}
       {tab === "teams" && activeSeasonId && <TeamsTab seasonId={activeSeasonId} />}
 
