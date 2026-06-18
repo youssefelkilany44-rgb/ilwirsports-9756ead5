@@ -7,12 +7,12 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Check, Plus, Calendar } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createSeason, listRegistrations, approveRegistration,
-  generateFixtures, enterResult,
+  generateFixtures, enterResult, scheduleFixtureAsSession,
 } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
@@ -206,13 +206,14 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
   const qc = useQueryClient();
   const generateFn = useServerFn(generateFixtures);
   const enterFn = useServerFn(enterResult);
+  const scheduleFn = useServerFn(scheduleFixtureAsSession);
 
   const { data: fixtures, isLoading } = useQuery({
     queryKey: ["league-fixtures", seasonId],
     queryFn: async () => {
       const { data } = await supabase
         .from("league_fixtures")
-        .select("id, round, status, home_score, away_score, home:home_team_id(name), away:away_team_id(name)")
+        .select("id, round, status, home_score, away_score, session_id, scheduled_at, home:home_team_id(name), away:away_team_id(name)")
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
       return data ?? [];
@@ -238,6 +239,17 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
     } catch (e) { toast.error((e as Error).message); }
   }
 
+  async function schedule(fixtureId: string) {
+    const when = prompt("Start (YYYY-MM-DDTHH:MM, local)", new Date(Date.now() + 86400000).toISOString().slice(0, 16));
+    if (!when) return;
+    try {
+      const iso = new Date(when).toISOString();
+      await scheduleFn({ data: { fixture_id: fixtureId, starts_at: iso, duration_min: 60 } });
+      toast.success("Fixture scheduled as session");
+      qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
   return (
     <div className="px-4 mt-4 space-y-3">
       <button onClick={generate}
@@ -251,21 +263,38 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
         </div>
       )}
       {fixtures?.map((f: any) => (
-        <div key={f.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between">
-          <div className="text-sm">
+        <div key={f.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3">
+          <div className="text-sm min-w-0">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Round {f.round}</div>
-            <div className="font-medium">
+            <div className="font-medium truncate">
               {f.home?.name ?? "TBD"} <span className="text-muted-foreground">vs</span> {f.away?.name ?? "TBD"}
             </div>
             {f.status === "played" && (
               <div className="text-xs text-emerald-glow tabular-nums">{f.home_score} — {f.away_score}</div>
             )}
+            {f.session_id && (
+              <Link to="/sessions/$sessionId" params={{ sessionId: f.session_id }}
+                className="mt-1 inline-flex items-center gap-1 text-[11px] text-primary">
+                <ExternalLink className="size-3" /> View session
+              </Link>
+            )}
           </div>
-          {f.status !== "played" && (
-            <button onClick={() => recordResult(f.id)} className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold">
-              Enter result
-            </button>
-          )}
+          <div className="flex flex-col gap-1.5 items-end">
+            {f.session_id ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-glow/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-glow">
+                <Check className="size-3" /> Scheduled
+              </span>
+            ) : (
+              <button onClick={() => schedule(f.id)} className="rounded-full bg-card text-pearl border border-border px-3 py-1.5 text-[11px] font-semibold inline-flex items-center gap-1">
+                <CalendarPlus className="size-3" /> Schedule as session
+              </button>
+            )}
+            {f.status !== "played" && (
+              <button onClick={() => recordResult(f.id)} className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-[11px] font-semibold">
+                Enter result
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </div>

@@ -42,6 +42,9 @@ function RegisterSeason() {
   const [teamName, setTeamName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
+  const [receiptRef, setReceiptRef] = useState("");
+  const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
 
   const { data: season } = useQuery({
     queryKey: ["league-season", seasonId],
@@ -59,10 +62,23 @@ function RegisterSeason() {
   const showUpsell = tier === "free" || tier === "plus";
 
   async function handleSubmit() {
+    if (!isFree && rail === "duitnow_receipt" && receiptRef.trim().length < 4) {
+      return toast.error("Enter the DuitNow receipt reference");
+    }
     setBusy(true);
     try {
+      const ref =
+        rail === "duitnow_receipt"
+          ? [receiptRef.trim(), receiptFileName ? `file:${receiptFileName}` : null]
+              .filter(Boolean).join(" | ")
+          : null;
       const res = await register({
-        data: { season_id: seasonId, team_name: teamName.trim() },
+        data: {
+          season_id: seasonId,
+          team_name: teamName.trim(),
+          payment_method: isFree ? "free" : rail,
+          ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: ref } : {}),
+        },
       });
       const msg =
         res.status === "confirmed"
@@ -174,7 +190,7 @@ function RegisterSeason() {
         </div>
       )}
 
-      {/* STEP 3: Confirm */}
+      {/* STEP 3: Confirm + Payment */}
       {step === 3 && (
         <div className="px-4 mt-5 space-y-4">
           <div className="rounded-2xl border border-border bg-card/60 p-4 space-y-2">
@@ -184,6 +200,63 @@ function RegisterSeason() {
             <Row label="Code of Conduct" value="Agreed" />
             {tier === "elite" && <Row label="Status" value="Auto-confirmed (Elite)" />}
           </div>
+
+          {!isFree && (
+            <>
+              {!isFree && (
+                <div className="rounded-2xl border border-border bg-card/40 p-3">
+                  <MemberFeeDiscount feeCents={season.entry_fee_cents} />
+                </div>
+              )}
+              {showUpsell && (
+                <Link to={"/membership" as never}
+                  className="block rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/15 to-amber-500/5 p-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.22em] text-gold">
+                    <Sparkles className="size-3" /> Save on entry
+                  </span>
+                  <p className="mt-1 text-pearl/90">Pro saves 10% · Elite saves 25% + priority slot.</p>
+                </Link>
+              )}
+              <div className="space-y-3">
+                <div className="text-xs uppercase tracking-wider text-muted-foreground">Payment method</div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setRail("hitpay")}
+                    className={`rounded-xl border p-3 text-sm text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}>
+                    <div className="font-medium">HitPay</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">FPX / cards · instant</div>
+                  </button>
+                  <button type="button" onClick={() => setRail("duitnow_receipt")}
+                    className={`rounded-xl border p-3 text-sm text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}>
+                    <div className="font-medium">DuitNow</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">Submit receipt · organizer approves</div>
+                  </button>
+                </div>
+                {rail === "duitnow_receipt" && (
+                  <div className="space-y-2">
+                    <label className="block">
+                      <span className="text-xs uppercase tracking-wider text-muted-foreground">Receipt reference</span>
+                      <input value={receiptRef} onChange={(e) => setReceiptRef(e.target.value)}
+                        placeholder="DuitNow ref / transaction id"
+                        className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+                    </label>
+                    <label className="block">
+                      <span className="text-xs uppercase tracking-wider text-muted-foreground">Receipt image (optional)</span>
+                      <input type="file" accept="image/*"
+                        onChange={(e) => setReceiptFileName(e.target.files?.[0]?.name ?? null)}
+                        className="mt-2 w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-primary file:text-xs" />
+                      {receiptFileName && (
+                        <span className="mt-1 inline-block text-[11px] text-emerald-glow">Attached: {receiptFileName}</span>
+                      )}
+                    </label>
+                  </div>
+                )}
+                {rail === "hitpay" && (
+                  <p className="text-[11px] text-muted-foreground">You'll be redirected to HitPay after submitting.</p>
+                )}
+              </div>
+            </>
+          )}
+
           <button onClick={handleSubmit} disabled={busy}
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

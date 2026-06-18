@@ -114,6 +114,8 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       season_id: z.string().uuid(),
       team_name: z.string().min(2).max(60),
       club_id: z.string().uuid().nullable().optional(),
+      payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
+      payment_ref: z.string().max(200).optional().nullable(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -139,11 +141,14 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     } catch { /* fail-open */ }
 
     const isFree = amount === 0;
-    // Elite perk: priority slot → auto-confirm without organizer approval.
     const elitePriority = discount_source_tier === "elite";
     const status: "confirmed" | "pending_payment" =
       isFree || elitePriority ? "confirmed" : "pending_payment";
     const stamped = isFree || elitePriority;
+
+    const payment_method = isFree ? "free" : (data.payment_method ?? "duitnow_receipt");
+    const payment_ref =
+      payment_method === "duitnow_receipt" ? (data.payment_ref?.trim() || null) : null;
 
     const { data: team, error: tErr } = await supabase
       .from("league_teams")
@@ -151,6 +156,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         season_id: data.season_id, name: data.team_name,
         club_id: data.club_id ?? null, captain_user_id: userId,
         discount_pct, discount_source_tier, amount_cents: amount, status,
+        payment_method, payment_ref,
         ...(stamped ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
       .select("id, status").single();
