@@ -1551,10 +1551,52 @@ export type Database = {
         }
         Relationships: []
       }
+      flex_match_attendance: {
+        Row: {
+          attended_at: string
+          match_id: string
+          user_id: string
+        }
+        Insert: {
+          attended_at?: string
+          match_id: string
+          user_id: string
+        }
+        Update: {
+          attended_at?: string
+          match_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_match_attendance_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_match_attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_match_attendance_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       flex_match_results: {
         Row: {
           confirmed_at: string | null
           confirmed_by: string | null
+          counter_sets: Json | null
+          counter_winner_side: string | null
           dispute_note: string | null
           id: string
           match_format: string
@@ -1568,6 +1610,8 @@ export type Database = {
         Insert: {
           confirmed_at?: string | null
           confirmed_by?: string | null
+          counter_sets?: Json | null
+          counter_winner_side?: string | null
           dispute_note?: string | null
           id?: string
           match_format?: string
@@ -1581,6 +1625,8 @@ export type Database = {
         Update: {
           confirmed_at?: string | null
           confirmed_by?: string | null
+          counter_sets?: Json | null
+          counter_winner_side?: string | null
           dispute_note?: string | null
           id?: string
           match_format?: string
@@ -6654,6 +6700,7 @@ export type Database = {
           format: Database["public"]["Enums"]["tournament_format"]
           id: string
           is_public: boolean
+          league_season_id: string | null
           max_teams: number
           name: string
           registration_closes_at: string | null
@@ -6678,6 +6725,7 @@ export type Database = {
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
           is_public?: boolean
+          league_season_id?: string | null
           max_teams?: number
           name: string
           registration_closes_at?: string | null
@@ -6702,6 +6750,7 @@ export type Database = {
           format?: Database["public"]["Enums"]["tournament_format"]
           id?: string
           is_public?: boolean
+          league_season_id?: string | null
           max_teams?: number
           name?: string
           registration_closes_at?: string | null
@@ -6716,6 +6765,13 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournaments_league_season_id_fkey"
+            columns: ["league_season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
             referencedColumns: ["id"]
           },
         ]

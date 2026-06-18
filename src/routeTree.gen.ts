@@ -278,6 +278,7 @@ import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
 import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/api/public/hooks/golden-session-pick'
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
+import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
@@ -1691,6 +1692,12 @@ const ApiPublicHooksGoldenSessionAwardRoute =
     path: '/api/public/hooks/golden-session-award',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksFlexAutoConfirmRoute =
+  ApiPublicHooksFlexAutoConfirmRouteImport.update({
+    id: '/api/public/hooks/flex-auto-confirm',
+    path: '/api/public/hooks/flex-auto-confirm',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksDispatchScheduledCampaignsRoute =
   ApiPublicHooksDispatchScheduledCampaignsRouteImport.update({
     id: '/api/public/hooks/dispatch-scheduled-campaigns',
@@ -2026,6 +2033,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
@@ -2307,6 +2315,7 @@ export interface FileRoutesByTo {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
@@ -2594,6 +2603,7 @@ export interface FileRoutesById {
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
   '/api/public/hooks/golden-session-pick': typeof ApiPublicHooksGoldenSessionPickRoute
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
@@ -2880,6 +2890,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
@@ -3161,6 +3172,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
@@ -3447,6 +3459,7 @@ export interface FileRouteTypes {
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
+    | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
     | '/api/public/hooks/golden-session-pick'
     | '/api/public/hooks/gsc-snapshot'
@@ -3595,6 +3608,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
+  ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
   ApiPublicHooksGoldenSessionPickRoute: typeof ApiPublicHooksGoldenSessionPickRoute
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
@@ -5510,6 +5524,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGoldenSessionAwardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/flex-auto-confirm': {
+      id: '/api/public/hooks/flex-auto-confirm'
+      path: '/api/public/hooks/flex-auto-confirm'
+      fullPath: '/api/public/hooks/flex-auto-confirm'
+      preLoaderRoute: typeof ApiPublicHooksFlexAutoConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/dispatch-scheduled-campaigns': {
       id: '/api/public/hooks/dispatch-scheduled-campaigns'
       path: '/api/public/hooks/dispatch-scheduled-campaigns'
@@ -6248,6 +6269,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
+  ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,
   ApiPublicHooksGoldenSessionAwardRoute: ApiPublicHooksGoldenSessionAwardRoute,
   ApiPublicHooksGoldenSessionPickRoute: ApiPublicHooksGoldenSessionPickRoute,
   ApiPublicHooksGscSnapshotRoute: ApiPublicHooksGscSnapshotRoute,
