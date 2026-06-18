@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registerForTournament } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/register")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
