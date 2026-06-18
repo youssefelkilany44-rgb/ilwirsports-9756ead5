@@ -7846,6 +7846,10 @@ export type Database = {
           triggered: boolean
         }[]
       }
+      flex_apply_confirmed_result: {
+        Args: { _result_id: string }
+        Returns: undefined
+      }
       flex_glicko_update: {
         Args: {
           _k?: number
@@ -8146,13 +8150,6 @@ export type Database = {
       }
       sync_profile_display_tier: {
         Args: { _user_id: string }
-        Returns: undefined
-      }
-      trg_flex_on_confirm_apply: {
-        Args: {
-          new: Database["public"]["Tables"]["flex_match_results"]["Row"]
-          old: Database["public"]["Tables"]["flex_match_results"]["Row"]
-        }
         Returns: undefined
       }
       user_membership_tier: { Args: { _uid: string }; Returns: string }
