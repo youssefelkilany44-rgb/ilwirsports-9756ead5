@@ -159,6 +159,8 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
       priority_slot: elitePriority, featured: elitePriority,
     };
+  });
+
 
 // ─── listRegistrations (organizer) ──────────────────────────────────────────
 export const listRegistrations = createServerFn({ method: "POST" })
