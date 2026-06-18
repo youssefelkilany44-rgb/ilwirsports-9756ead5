@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { registerForTournament } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/register")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
@@ -140,6 +141,11 @@ function RegisterPage() {
               </span>
             )}
           </div>
+          {!isFree && (
+            <div className="mt-2">
+              <MemberFeeDiscount feeCents={amount} />
+            </div>
+          )}
         </div>
 
         <label className="block">
