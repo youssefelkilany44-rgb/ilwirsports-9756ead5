@@ -2001,6 +2001,7 @@ export type Database = {
       }
       league_seasons: {
         Row: {
+          code_of_conduct_md: string | null
           created_at: string
           currency: string
           ends_at: string | null
@@ -2014,6 +2015,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          code_of_conduct_md?: string | null
           created_at?: string
           currency?: string
           ends_at?: string | null
@@ -2027,6 +2029,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          code_of_conduct_md?: string | null
           created_at?: string
           currency?: string
           ends_at?: string | null
@@ -2105,6 +2108,7 @@ export type Database = {
       }
       league_teams: {
         Row: {
+          amount_cents: number
           approved_at: string | null
           approved_by: string | null
           captain_user_id: string
@@ -2114,11 +2118,14 @@ export type Database = {
           discount_source_tier: string | null
           id: string
           name: string
+          payment_method: string | null
+          payment_ref: string | null
           season_id: string
           status: Database["public"]["Enums"]["league_team_status"]
           updated_at: string
         }
         Insert: {
+          amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
           captain_user_id: string
@@ -2128,11 +2135,14 @@ export type Database = {
           discount_source_tier?: string | null
           id?: string
           name: string
+          payment_method?: string | null
+          payment_ref?: string | null
           season_id: string
           status?: Database["public"]["Enums"]["league_team_status"]
           updated_at?: string
         }
         Update: {
+          amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
           captain_user_id?: string
@@ -2142,6 +2152,8 @@ export type Database = {
           discount_source_tier?: string | null
           id?: string
           name?: string
+          payment_method?: string | null
+          payment_ref?: string | null
           season_id?: string
           status?: Database["public"]["Enums"]["league_team_status"]
           updated_at?: string
@@ -2176,6 +2188,7 @@ export type Database = {
           region: string | null
           slug: string
           sport: string
+          sport_config: Json
           status: Database["public"]["Enums"]["league_status"]
           updated_at: string
         }
@@ -2191,6 +2204,7 @@ export type Database = {
           region?: string | null
           slug: string
           sport: string
+          sport_config?: Json
           status?: Database["public"]["Enums"]["league_status"]
           updated_at?: string
         }
@@ -2206,6 +2220,7 @@ export type Database = {
           region?: string | null
           slug?: string
           sport?: string
+          sport_config?: Json
           status?: Database["public"]["Enums"]["league_status"]
           updated_at?: string
         }
@@ -7578,6 +7593,10 @@ export type Database = {
         }[]
       }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
+      recompute_league_standings: {
+        Args: { _season_id: string }
+        Returns: undefined
+      }
       record_card_referral: { Args: { _sharer_handle: string }; Returns: Json }
       record_player_share: {
         Args: {
