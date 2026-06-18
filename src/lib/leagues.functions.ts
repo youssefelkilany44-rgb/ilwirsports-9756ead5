@@ -299,18 +299,26 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
     const league = (f.league_seasons as any)?.leagues;
     if (league?.organizer_id !== userId) throw new Error("Forbidden");
 
+    // Resolve sport_id by name (sessions.sport_id is a uuid FK).
+    const { data: sportRow } = await supabase
+      .from("sports").select("id").ilike("name", league.sport).maybeSingle();
+
     const { data: session, error: sErr } = await supabase
       .from("sessions")
       .insert({
         host_id: userId,
-        sport: league.sport,
+        sport_id: sportRow?.id ?? null,
         title: `${league.name} — Fixture`,
-        starts_at: data.starts_at,
-        duration_minutes: data.duration_min,
+        start_at: data.starts_at,
+        end_at: new Date(new Date(data.starts_at).getTime() + data.duration_min * 60_000).toISOString(),
         venue_id: data.venue_id ?? null,
+        venue_type: data.venue_id ? "saved" : "manual",
+        capacity: 32,
+        fee_cents: 0,
+        currency: "MYR",
         visibility: "public",
+        access: "open",
         status: "scheduled",
-        max_participants: 32,
       })
       .select("id").single();
     if (sErr || !session) throw new Error(sErr?.message ?? "Session create failed");
