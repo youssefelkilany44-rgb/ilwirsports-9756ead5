@@ -139,7 +139,11 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     } catch { /* fail-open */ }
 
     const isFree = amount === 0;
-    const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
+    // Elite perk: priority slot → auto-confirm without organizer approval.
+    const elitePriority = discount_source_tier === "elite";
+    const status: "confirmed" | "pending_payment" =
+      isFree || elitePriority ? "confirmed" : "pending_payment";
+    const stamped = isFree || elitePriority;
 
     const { data: team, error: tErr } = await supabase
       .from("league_teams")
@@ -147,12 +151,14 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         season_id: data.season_id, name: data.team_name,
         club_id: data.club_id ?? null, captain_user_id: userId,
         discount_pct, discount_source_tier, amount_cents: amount, status,
-        ...(isFree ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
+        ...(stamped ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
       .select("id, status").single();
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
-    return { team_id: team.id, status: team.status, amount_cents: amount, discount_pct };
-  });
+    return {
+      team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
+      priority_slot: elitePriority, featured: elitePriority,
+    };
 
 // ─── listRegistrations (organizer) ──────────────────────────────────────────
 export const listRegistrations = createServerFn({ method: "POST" })
