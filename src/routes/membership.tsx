@@ -99,6 +99,13 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "boost.7dMonthly",      label: "Free 7-day XP Boost monthly (2× XP for a week)" },
   { key: "barakahFund",          label: "Barakah Fund — 10% of fees fund free sessions for others" },
   { key: "vip",                  label: "Concierge VIP support" },
+  // League perks (Step 19)
+  { key: "fees.leagueDiscount10",  label: "10% off league entry" },
+  { key: "leagues.coachTools",     label: "Coach tools (roster, attendance, plans)" },
+  { key: "leagues.advancedStandings", label: "Advanced standings & analytics" },
+  { key: "fees.leagueDiscount25",  label: "25% off league entry" },
+  { key: "team.featuredBadge",     label: "Featured Team badge in league listings" },
+  { key: "entry.prioritySlot",     label: "Priority league slot · auto-confirmed registration" },
 ];
 
 /** Perks unlocked AT this tier but not the one below — the "plus:" deltas. */
