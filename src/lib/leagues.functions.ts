@@ -193,10 +193,10 @@ export const approveRegistration = createServerFn({ method: "POST" })
     try {
       await supabase.from("notifications").insert({
         user_id: team.captain_user_id,
-        kind: "league_team_confirmed",
+        type: "league_team_confirmed",
         title: "Your team is confirmed",
         body: "Your league registration has been approved.",
-        data: { league_id: leagueId, season_id: team.season_id, team_id: team.id },
+        link: `/leagues/${leagueId}`,
       });
     } catch { /* ignore */ }
     return { ok: true };
