@@ -42,6 +42,9 @@ function RegisterSeason() {
   const [teamName, setTeamName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
+  const [receiptRef, setReceiptRef] = useState("");
+  const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
 
   const { data: season } = useQuery({
     queryKey: ["league-season", seasonId],
@@ -59,10 +62,23 @@ function RegisterSeason() {
   const showUpsell = tier === "free" || tier === "plus";
 
   async function handleSubmit() {
+    if (!isFree && rail === "duitnow_receipt" && receiptRef.trim().length < 4) {
+      return toast.error("Enter the DuitNow receipt reference");
+    }
     setBusy(true);
     try {
+      const ref =
+        rail === "duitnow_receipt"
+          ? [receiptRef.trim(), receiptFileName ? `file:${receiptFileName}` : null]
+              .filter(Boolean).join(" | ")
+          : null;
       const res = await register({
-        data: { season_id: seasonId, team_name: teamName.trim() },
+        data: {
+          season_id: seasonId,
+          team_name: teamName.trim(),
+          payment_method: isFree ? "free" : rail,
+          ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: ref } : {}),
+        },
       });
       const msg =
         res.status === "confirmed"
