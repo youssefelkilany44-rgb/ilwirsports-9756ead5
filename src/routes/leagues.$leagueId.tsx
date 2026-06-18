@@ -1,48 +1,62 @@
+/**
+ * Step 19 — Public league page.
+ * Tabs: Overview · Standings · Fixtures & Results · Teams.
+ * Season-aware (picker if multiple). Standings shows captain AvatarTier rings
+ * and a "How scoring works" sheet reading from sport_config (progressive
+ * disclosure). Teams shows FEATURED chip for Elite team perk. Subscribes to
+ * league_standings via createSafeChannel; captain's own rank-up fires the
+ * StandingsRankUp takeover once per move.
+ */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Trophy } from "lucide-react";
+import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { useUserId } from "@/hooks/use-user-id";
+import { useMembership } from "@/hooks/use-membership";
+import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
   component: LeagueDetail,
 });
 
+type Tab = "overview" | "standings" | "fixtures" | "teams";
+
 function LeagueDetail() {
   const { leagueId } = Route.useParams();
+  const uid = useUserId();
+  const { tier: myTier } = useMembership();
+
+  const [tab, setTab] = useState<Tab>("overview");
+  const [seasonId, setSeasonId] = useState<string | null>(null);
+  const [scoringOpen, setScoringOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["league", leagueId],
     queryFn: async () => {
       const [{ data: league }, { data: seasons }] = await Promise.all([
-        supabase
-          .from("leagues")
-          .select("id, name, sport, city, status, description")
-          .eq("id", leagueId)
-          .single(),
-        supabase
-          .from("league_seasons")
+        supabase.from("leagues")
+          .select("id, name, sport, city, status, description, sport_config")
+          .eq("id", leagueId).single(),
+        supabase.from("league_seasons")
           .select("id, name, status, entry_fee_cents, currency, max_teams, starts_at")
-          .eq("league_id", leagueId)
-          .order("created_at", { ascending: false }),
+          .eq("league_id", leagueId).order("created_at", { ascending: false }),
       ]);
       return { league, seasons: seasons ?? [] };
     },
   });
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen grid place-items-center">
-        <Loader2 className="size-5 animate-spin" />
-      </div>
-    );
-  }
-  if (!data?.league) {
-    return <div className="p-8 text-center text-muted-foreground">League not found.</div>;
-  }
+  const seasons = data?.seasons ?? [];
+  const activeSeasonId = seasonId ?? seasons[0]?.id ?? null;
 
-  const { league, seasons } = data;
+  if (isLoading) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
+  if (!data?.league) return <div className="p-8 text-center text-muted-foreground">League not found.</div>;
+  const { league } = data;
+  const cfg = (league.sport_config ?? {}) as Record<string, number | string>;
 
   return (
     <div className="min-h-screen pb-24">
@@ -50,61 +64,344 @@ function LeagueDetail() {
         <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">League</p>
         <h1 className="text-2xl font-bold">{league.name}</h1>
         <div className="text-xs text-muted-foreground mt-1">
-          {league.sport}
-          {league.city ? ` · ${league.city}` : ""}
+          {league.sport}{league.city ? ` · ${league.city}` : ""}
         </div>
-        {league.description && (
-          <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>
-        )}
+        {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
       </div>
 
-      <div className="px-4 mt-6 space-y-3">
-        <div className="text-xs uppercase tracking-wider text-muted-foreground">Seasons</div>
-        {seasons.length === 0 && (
-          <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
-            No seasons yet.
-          </div>
-        )}
-        {seasons.map((s) => {
-          const free = !s.entry_fee_cents;
-          return (
-            <div key={s.id} className="rounded-2xl border border-border bg-card/60 p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="font-semibold">{s.name}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    Max {s.max_teams} teams
-                  </div>
-                </div>
-                <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">
-                  {s.status}
-                </span>
+      {/* Tabs */}
+      <div className="px-4 mt-5 flex gap-2 overflow-x-auto">
+        {([
+          ["overview", "Overview"], ["standings", "Standings"],
+          ["fixtures", "Fixtures"], ["teams", "Teams"],
+        ] as [Tab, string][]).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)}
+            className={`rounded-full px-3 py-1.5 text-xs border whitespace-nowrap ${tab === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {/* Season picker (when more than one) */}
+      {seasons.length > 1 && tab !== "overview" && (
+        <div className="px-4 mt-4 flex flex-wrap gap-2">
+          {seasons.map((s) => (
+            <button key={s.id} onClick={() => setSeasonId(s.id)}
+              className={`rounded-full px-3 py-1 text-[11px] border ${(activeSeasonId === s.id) ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "overview" && <OverviewTab seasons={seasons} leagueId={leagueId} />}
+      {tab === "standings" && activeSeasonId && (
+        <StandingsTab
+          seasonId={activeSeasonId}
+          uid={uid}
+          myTier={asDisplayTier(myTier)}
+          onScoring={() => setScoringOpen(true)}
+        />
+      )}
+      {tab === "fixtures" && activeSeasonId && <FixturesTab seasonId={activeSeasonId} />}
+      {tab === "teams" && activeSeasonId && <TeamsTab seasonId={activeSeasonId} />}
+
+      {scoringOpen && <ScoringSheet cfg={cfg} sport={league.sport} onClose={() => setScoringOpen(false)} />}
+    </div>
+  );
+}
+
+function OverviewTab({ seasons, leagueId }: { seasons: any[]; leagueId: string }) {
+  return (
+    <div className="px-4 mt-6 space-y-3">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">Seasons</div>
+      {seasons.length === 0 && (
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">No seasons yet.</div>
+      )}
+      {seasons.map((s) => {
+        const free = !s.entry_fee_cents;
+        return (
+          <div key={s.id} className="rounded-2xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-semibold">{s.name}</div>
+                <div className="text-xs text-muted-foreground mt-0.5">Max {s.max_teams} teams</div>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-lg font-semibold tabular-nums">
-                    {free ? "Free" : `RM ${(s.entry_fee_cents / 100).toFixed(2)}`}
-                  </div>
-                  {!free && (
-                    <div className="mt-1">
-                      <MemberFeeDiscount feeCents={s.entry_fee_cents} />
-                    </div>
-                  )}
+              <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">{s.status}</span>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-lg font-semibold tabular-nums">
+                  {free ? "Free" : `RM ${(s.entry_fee_cents / 100).toFixed(2)}`}
                 </div>
-                {s.status === "open" && (
-                  <Link
-                    to="/leagues/$leagueId/register/$seasonId"
-                    params={{ leagueId, seasonId: s.id }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
-                  >
-                    <Trophy className="size-4" /> Register
-                  </Link>
-                )}
+                {!free && <div className="mt-1"><MemberFeeDiscount feeCents={s.entry_fee_cents} /></div>}
+              </div>
+              {s.status === "open" && (
+                <Link to="/leagues/$leagueId/register/$seasonId" params={{ leagueId, seasonId: s.id }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium">
+                  <Trophy className="size-4" /> Register
+                </Link>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+type StandingRow = {
+  team_id: string; played: number; won: number; drawn: number; lost: number;
+  goals_for: number; goals_against: number; points: number;
+  rank: number; prevRank: number | null;
+  team?: { name: string; captain_user_id: string; discount_source_tier: string | null;
+           captain?: { display_name: string | null; avatar_url: string | null; display_tier: string | null } | null };
+};
+
+function StandingsTab({
+  seasonId, uid, myTier, onScoring,
+}: { seasonId: string; uid: string | null; myTier: "free" | "plus" | "pro" | "elite"; onScoring: () => void }) {
+  const [rankUp, setRankUp] = useState<{ from: number; to: number; team: string } | null>(null);
+  const prevRanksRef = useRef<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+
+  const { data: rows, isLoading, refetch } = useQuery({
+    queryKey: ["league-standings", seasonId, tick],
+    queryFn: async () => {
+      const { data: st } = await supabase
+        .from("league_standings")
+        .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
+        .eq("season_id", seasonId);
+      const ids = (st ?? []).map((r: any) => r.team_id);
+      if (!ids.length) return [] as StandingRow[];
+      const { data: teams } = await supabase
+        .from("league_teams")
+        .select("id, name, captain_user_id, discount_source_tier, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
+        .in("id", ids);
+      const tmap: any = {};
+      (teams ?? []).forEach((t: any) => { tmap[t.id] = t; });
+      const sorted = [...(st ?? [])].sort((a: any, b: any) => {
+        if (b.points !== a.points) return b.points - a.points;
+        const gdA = a.goals_for - a.goals_against, gdB = b.goals_for - b.goals_against;
+        if (gdB !== gdA) return gdB - gdA;
+        return b.goals_for - a.goals_for;
+      });
+      return sorted.map((r: any, i: number) => {
+        const prevRank = prevRanksRef.current[r.team_id] ?? null;
+        const rank = i + 1;
+        const t = tmap[r.team_id];
+        return { ...r, rank, prevRank, team: t };
+      }) as StandingRow[];
+    },
+  });
+
+  // Realtime — fail silent.
+  useEffect(() => {
+    const cleanup = createSafeChannel(`league-standings-${seasonId}`, (ch) =>
+      ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "league_standings", filter: `season_id=eq.${seasonId}` },
+        () => { setTick((t) => t + 1); refetch(); },
+      ),
+    );
+    return cleanup;
+  }, [seasonId, refetch]);
+
+  // Detect my team's rank-up.
+  useEffect(() => {
+    if (!rows || !uid) return;
+    const me = rows.find((r) => r.team?.captain_user_id === uid);
+    const prev: Record<string, number> = {};
+    rows.forEach((r) => { prev[r.team_id] = r.rank; });
+    if (me && me.prevRank != null && me.rank < me.prevRank) {
+      setRankUp({ from: me.prevRank, to: me.rank, team: me.team?.name ?? "Your team" });
+    }
+    prevRanksRef.current = prev;
+  }, [rows, uid]);
+
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!rows?.length) {
+    return <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">No standings yet — fixtures haven't been played.</div>;
+  }
+
+  return (
+    <div className="px-4 mt-5 space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="text-xs uppercase tracking-wider text-muted-foreground">Table</div>
+        <button onClick={onScoring} className="inline-flex items-center gap-1 text-[11px] text-primary">
+          <Info className="size-3" /> How scoring works
+        </button>
+      </div>
+      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden">
+        <div className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
+          <div>#</div><div>Team</div>
+          <div className="grid grid-cols-7 gap-3 text-right tabular-nums">
+            <span>P</span><span>W</span><span>D</span><span>L</span><span>GF</span><span>GA</span><span>Pts</span>
+          </div>
+        </div>
+        {rows.map((r) => {
+          const moved = r.prevRank != null && r.prevRank !== r.rank;
+          const up = moved && r.rank < (r.prevRank as number);
+          return (
+            <div key={r.team_id} className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0">
+              <div className="text-sm font-semibold tabular-nums inline-flex items-center gap-0.5">
+                {r.rank}
+                {moved && (up
+                  ? <ChevronUp className="size-3 text-emerald-glow" />
+                  : <ChevronDown className="size-3 text-red-400" />)}
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <AvatarTier
+                  userId={r.team?.captain_user_id ?? null}
+                  avatarUrl={r.team?.captain?.avatar_url ?? null}
+                  displayName={r.team?.captain?.display_name ?? r.team?.name ?? ""}
+                  tier={asDisplayTier(r.team?.captain?.display_tier ?? "free")}
+                  size={24}
+                />
+                <span className="truncate text-sm">{r.team?.name ?? "—"}</span>
+              </div>
+              <div className="grid grid-cols-7 gap-3 text-right text-xs tabular-nums text-muted-foreground">
+                <span>{r.played}</span><span>{r.won}</span><span>{r.drawn}</span><span>{r.lost}</span>
+                <span>{r.goals_for}</span><span>{r.goals_against}</span>
+                <span className="text-pearl font-semibold">{r.points}</span>
               </div>
             </div>
           );
         })}
       </div>
+
+      {rankUp && (
+        <StandingsRankUp
+          fromRank={rankUp.from} toRank={rankUp.to} teamName={rankUp.team} tier={myTier}
+          onDone={() => setRankUp(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function FixturesTab({ seasonId }: { seasonId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["league-public-fixtures", seasonId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("league_fixtures")
+        .select("id, round, status, home_score, away_score, scheduled_at, session_id, home:home_team_id(name), away:away_team_id(name)")
+        .eq("season_id", seasonId)
+        .order("round", { ascending: true });
+      return data ?? [];
+    },
+  });
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!data?.length) return <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">No fixtures yet.</div>;
+
+  const grouped: Record<number, any[]> = {};
+  data.forEach((f: any) => { (grouped[f.round] ??= []).push(f); });
+
+  return (
+    <div className="px-4 mt-5 space-y-4">
+      {Object.keys(grouped).map((rk) => (
+        <div key={rk}>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">Round {rk}</div>
+          <div className="space-y-2">
+            {grouped[Number(rk)].map((f: any) => (
+              <div key={f.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between">
+                <div className="text-sm min-w-0">
+                  <div className="font-medium truncate">
+                    {f.home?.name ?? "TBD"} <span className="text-muted-foreground">vs</span> {f.away?.name ?? "TBD"}
+                  </div>
+                  {f.status === "played" && (
+                    <div className="text-xs text-emerald-glow tabular-nums mt-0.5">{f.home_score} — {f.away_score}</div>
+                  )}
+                </div>
+                <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                  f.status === "played" ? "border-emerald-glow/40 text-emerald-glow" : "border-border text-muted-foreground"
+                }`}>{f.status}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TeamsTab({ seasonId }: { seasonId: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["league-public-teams", seasonId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("league_teams")
+        .select("id, name, status, discount_source_tier, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
+        .eq("season_id", seasonId)
+        .order("created_at", { ascending: true });
+      return data ?? [];
+    },
+  });
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!data?.length) return <div className="px-4 mt-6 text-sm text-muted-foreground rounded-2xl border border-border bg-card/40 p-6 text-center">No teams registered yet.</div>;
+
+  return (
+    <div className="px-4 mt-5 space-y-2">
+      {data.map((t: any) => (
+        <div key={t.id} className="rounded-2xl border border-border bg-card/60 p-3 flex items-center gap-3">
+          <AvatarTier
+            userId={t.captain_user_id}
+            avatarUrl={t.captain?.avatar_url ?? null}
+            displayName={t.captain?.display_name ?? t.name}
+            tier={asDisplayTier(t.captain?.display_tier ?? "free")}
+            size={32}
+          />
+          <div className="flex-1 min-w-0">
+            <div className="font-medium truncate flex items-center gap-2">
+              {t.name}
+              {t.discount_source_tier === "elite" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
+                  <Crown className="size-3" /> Featured
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-muted-foreground">Captain · {t.captain?.display_name ?? "—"}</div>
+          </div>
+          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border text-muted-foreground">{t.status}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ScoringSheet({ cfg, sport, onClose }: { cfg: Record<string, any>; sport: string; onClose: () => void }) {
+  const winPts = cfg.win_pts ?? 3;
+  const drawPts = cfg.draw_pts ?? 1;
+  const lossPts = cfg.loss_pts ?? 0;
+  const scoring = cfg.scoring ?? (sport === "basketball" ? "points" : sport === "volleyball" ? "sets" : "goals");
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/70 grid place-items-end sm:place-items-center p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold inline-flex items-center gap-2"><Info className="size-4 text-primary" /> How scoring works</h3>
+          <button onClick={onClose} className="p-1 -mr-1 text-muted-foreground"><X className="size-4" /></button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {sport} league standings update automatically as results are entered.
+        </p>
+        <div className="rounded-2xl border border-border bg-card/40 p-3 text-sm space-y-1.5">
+          <Row label="Win" value={`${winPts} pts`} />
+          <Row label="Draw" value={`${drawPts} pts`} />
+          <Row label="Loss" value={`${lossPts} pts`} />
+          <Row label="Tracking" value={scoring} />
+        </div>
+        <p className="text-[11px] text-muted-foreground">Ties are broken by goal difference, then goals for.</p>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="font-medium">{value}</span>
     </div>
   );
 }
