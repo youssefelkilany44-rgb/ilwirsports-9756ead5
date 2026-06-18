@@ -98,8 +98,11 @@ function LeagueDetail() {
       {tab === "standings" && activeSeasonId && (
         <StandingsTab
           seasonId={activeSeasonId}
-          uid={uid}
+          uid={uid ?? null}
           myTier={asDisplayTier(myTier)}
+          onScoring={() => setScoringOpen(true)}
+        />
+      )}
           onScoring={() => setScoringOpen(true)}
         />
       )}
