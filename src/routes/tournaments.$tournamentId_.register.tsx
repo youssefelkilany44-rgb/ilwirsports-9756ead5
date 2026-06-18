@@ -141,6 +141,11 @@ function RegisterPage() {
               </span>
             )}
           </div>
+          {!isFree && (
+            <div className="mt-2">
+              <MemberFeeDiscount feeCents={amount} />
+            </div>
+          )}
         </div>
 
         <label className="block">
