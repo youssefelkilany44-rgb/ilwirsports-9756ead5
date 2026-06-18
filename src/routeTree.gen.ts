@@ -95,6 +95,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
+import { Route as LeaguesNewRouteImport } from './routes/leagues.new'
 import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
@@ -217,6 +218,7 @@ import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
+import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
@@ -721,6 +723,11 @@ const MembershipBillingRoute = MembershipBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
   getParentRoute: () => MembershipRoute,
+} as any)
+const LeaguesNewRoute = LeaguesNewRouteImport.update({
+  id: '/leagues/new',
+  path: '/leagues/new',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LeaguesLeagueIdRoute = LeaguesLeagueIdRouteImport.update({
   id: '/leagues/$leagueId',
@@ -1357,6 +1364,11 @@ const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   path: '/lovable/email/suppression',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
+  id: '/console',
+  path: '/console',
+  getParentRoute: () => LeaguesLeagueIdRoute,
+} as any)
 const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   id: '/clubs_/$clubId/room',
   path: '/clubs/$clubId/room',
@@ -1913,6 +1925,7 @@ export interface FileRoutesByFullPath {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
+  '/leagues/new': typeof LeaguesNewRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -1978,6 +1991,7 @@ export interface FileRoutesByFullPath {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -2193,6 +2207,7 @@ export interface FileRoutesByTo {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
+  '/leagues/new': typeof LeaguesNewRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -2257,6 +2272,7 @@ export interface FileRoutesByTo {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -2476,6 +2492,7 @@ export interface FileRoutesById {
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
   '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
+  '/leagues/new': typeof LeaguesNewRoute
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -2542,6 +2559,7 @@ export interface FileRoutesById {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -2761,6 +2779,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/leagues/$leagueId'
+    | '/leagues/new'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -2826,6 +2845,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3041,6 +3061,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/leagues/$leagueId'
+    | '/leagues/new'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -3105,6 +3126,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3323,6 +3345,7 @@ export interface FileRouteTypes {
     | '/invite/$code'
     | '/join/$slug'
     | '/leagues/$leagueId'
+    | '/leagues/new'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -3389,6 +3412,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
+    | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3529,6 +3553,7 @@ export interface RootRouteChildren {
   InviteCodeRoute: typeof InviteCodeRoute
   JoinSlugRoute: typeof JoinSlugRoute
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
+  LeaguesNewRoute: typeof LeaguesNewRoute
   RefHandleRoute: typeof RefHandleRoute
   SessionSlugRoute: typeof SessionSlugRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
@@ -4203,6 +4228,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/membership/billing'
       preLoaderRoute: typeof MembershipBillingRouteImport
       parentRoute: typeof MembershipRoute
+    }
+    '/leagues/new': {
+      id: '/leagues/new'
+      path: '/leagues/new'
+      fullPath: '/leagues/new'
+      preLoaderRoute: typeof LeaguesNewRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/leagues/$leagueId': {
       id: '/leagues/$leagueId'
@@ -5057,6 +5089,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/lovable/email/suppression'
       preLoaderRoute: typeof LovableEmailSuppressionRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/leagues/$leagueId/console': {
+      id: '/leagues/$leagueId/console'
+      path: '/console'
+      fullPath: '/leagues/$leagueId/console'
+      preLoaderRoute: typeof LeaguesLeagueIdConsoleRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
     }
     '/clubs_/$clubId/room': {
       id: '/clubs_/$clubId/room'
@@ -6029,10 +6068,12 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 )
 
 interface LeaguesLeagueIdRouteChildren {
+  LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
 }
 
 const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
+  LeaguesLeagueIdConsoleRoute: LeaguesLeagueIdConsoleRoute,
   LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
 }
 
@@ -6164,6 +6205,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteCodeRoute: InviteCodeRoute,
   JoinSlugRoute: JoinSlugRoute,
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
+  LeaguesNewRoute: LeaguesNewRoute,
   RefHandleRoute: RefHandleRoute,
   SessionSlugRoute: SessionSlugRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,

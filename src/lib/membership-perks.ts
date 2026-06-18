@@ -61,6 +61,9 @@ export type PerkKey =
   | "ai.advancedInsights"
   | "clubs.three" | "clubs.unlimited" | "clubs.featured"
   | "fees.discount10" | "fees.discount25" | "fees.prioritySlot"
+  | "fees.leagueDiscount10" | "fees.leagueDiscount25"
+  | "entry.prioritySlot" | "team.featuredBadge"
+  | "leagues.advancedStandings" | "leagues.coachTools"
   | "support.priority" | "themes.custom"
   | "boost.24hMonthly" | "boost.7dMonthly"
   | "barakahFund" | "vip";
@@ -78,6 +81,9 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "ai.advancedInsights": "pro",
   "clubs.three": "pro", "clubs.unlimited": "elite", "clubs.featured": "pro",
   "fees.discount10": "pro", "fees.discount25": "elite", "fees.prioritySlot": "elite",
+  "fees.leagueDiscount10": "pro", "fees.leagueDiscount25": "elite",
+  "entry.prioritySlot": "elite", "team.featuredBadge": "elite",
+  "leagues.advancedStandings": "pro", "leagues.coachTools": "pro",
   "support.priority": "pro", "themes.custom": "pro",
   "boost.24hMonthly": "pro", "boost.7dMonthly": "elite",
   "barakahFund": "elite", "vip": "elite",
