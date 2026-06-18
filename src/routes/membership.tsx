@@ -257,8 +257,8 @@ function MembershipLanding() {
   const deltas = useMemo(
     () => ({
       plus: deltaPerksFor("plus").slice(0, 5),
-      pro: deltaPerksFor("pro").slice(0, 5),
-      elite: deltaPerksFor("elite").slice(0, 5),
+      pro: deltaPerksFor("pro").slice(0, 8),
+      elite: deltaPerksFor("elite").slice(0, 8),
     }),
     [],
   );
