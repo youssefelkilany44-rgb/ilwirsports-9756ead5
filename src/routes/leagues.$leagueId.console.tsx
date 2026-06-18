@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createSeason, listRegistrations, approveRegistration,
-  generateFixtures, enterResult,
+  generateFixtures, enterResult, scheduleFixtureAsSession,
 } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
