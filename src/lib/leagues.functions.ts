@@ -1,59 +1,142 @@
 /**
- * Step 19 — League season registration with Tier Perks wiring.
+ * Step 19 — League server functions.
  *
- * Mirrors `registerForTournament`: free → confirmed instantly; paid → pending
- * (captain submits, organizer approves). Tier perks stack the same way:
- * Elite 25% > Pro 10% off the season entry fee. The discount + source tier
- * are stamped onto `league_teams` so receipts/UI can show "Elite saved RMx".
+ * Free → confirmed instantly. Paid → pending_payment (captain submits,
+ * organizer approves). Tier perks stack: Elite 25% > Pro 10% off entry.
+ * Fixtures are double round-robin. Results are organizer-only; standings
+ * recompute via DB trigger using each league's sport_config.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export const registerForLeagueSeason = createServerFn({ method: "POST" })
+// ─── Helpers ────────────────────────────────────────────────────────────────
+function slugify(s: string) {
+  return s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+}
+
+async function assertOrganizer(supabase: any, userId: string, leagueId: string) {
+  const { data, error } = await supabase
+    .from("leagues").select("organizer_id").eq("id", leagueId).single();
+  if (error || !data) throw new Error("League not found");
+  if (data.organizer_id !== userId) throw new Error("Forbidden");
+}
+
+async function organizerOfSeason(supabase: any, seasonId: string) {
+  const { data } = await supabase
+    .from("league_seasons")
+    .select("league_id, leagues(organizer_id)")
+    .eq("id", seasonId)
+    .single();
+  return {
+    leagueId: data?.league_id as string | undefined,
+    organizerId: (data?.leagues as any)?.organizer_id as string | undefined,
+  };
+}
+
+// ─── createLeague ───────────────────────────────────────────────────────────
+export const createLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z
-      .object({
-        season_id: z.string().uuid(),
-        team_name: z.string().min(2).max(60),
-        club_id: z.string().uuid().nullable().optional(),
-      })
-      .parse(d),
+    z.object({
+      name: z.string().min(2).max(80),
+      sport: z.string().min(2),
+      city: z.string().optional().nullable(),
+      region: z.string().optional().nullable(),
+      description: z.string().optional().nullable(),
+      club_id: z.string().uuid().optional().nullable(),
+    }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const slug = slugify(data.name) + "-" + Math.random().toString(36).slice(2, 6);
+    const cfg =
+      data.sport === "basketball"
+        ? { scoring: "points", win_pts: 2, draw_pts: 1, loss_pts: 0 }
+        : data.sport === "volleyball"
+          ? { scoring: "sets", win_pts: 3, draw_pts: 1, loss_pts: 0 }
+          : { scoring: "goals", win_pts: 3, draw_pts: 1, loss_pts: 0 };
+    const { data: row, error } = await supabase
+      .from("leagues")
+      .insert({
+        name: data.name, slug, sport: data.sport,
+        city: data.city ?? null, region: data.region ?? null,
+        description: data.description ?? null,
+        club_id: data.club_id ?? null,
+        organizer_id: userId,
+        sport_config: cfg,
+        status: "draft",
+      })
+      .select("id, slug").single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
 
+// ─── createSeason ───────────────────────────────────────────────────────────
+export const createSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      league_id: z.string().uuid(),
+      name: z.string().min(2).max(80),
+      starts_at: z.string().optional().nullable(),
+      ends_at: z.string().optional().nullable(),
+      entry_fee_cents: z.number().int().min(0).default(0),
+      currency: z.string().default("MYR"),
+      max_teams: z.number().int().min(2).max(64).default(8),
+      code_of_conduct_md: z.string().optional().nullable(),
+      status: z.enum(["draft", "open", "active", "completed"]).default("open"),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertOrganizer(supabase, userId, data.league_id);
+    const { data: row, error } = await supabase
+      .from("league_seasons")
+      .insert({
+        league_id: data.league_id, name: data.name,
+        starts_at: data.starts_at ?? null, ends_at: data.ends_at ?? null,
+        entry_fee_cents: data.entry_fee_cents, currency: data.currency,
+        max_teams: data.max_teams,
+        code_of_conduct_md: data.code_of_conduct_md ?? null,
+        status: data.status,
+      })
+      .select("id").single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+// ─── registerForLeagueSeason ────────────────────────────────────────────────
+export const registerForLeagueSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      season_id: z.string().uuid(),
+      team_name: z.string().min(2).max(60),
+      club_id: z.string().uuid().nullable().optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
       .select("id, league_id, status, entry_fee_cents, max_teams")
-      .eq("id", data.season_id)
-      .single();
+      .eq("id", data.season_id).single();
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
 
-    // Tier perk: Elite 25% > Pro 10%.
     let discount_pct = 0;
     let discount_source_tier: "pro" | "elite" | null = null;
     let amount = season.entry_fee_cents ?? 0;
     try {
-      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
+      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
       const tier = (tierRaw as string | null) ?? "free";
-      if (tier === "elite") {
-        discount_pct = 25;
-        discount_source_tier = "elite";
-      } else if (tier === "pro") {
-        discount_pct = 10;
-        discount_source_tier = "pro";
-      }
+      if (tier === "elite") { discount_pct = 25; discount_source_tier = "elite"; }
+      else if (tier === "pro") { discount_pct = 10; discount_source_tier = "pro"; }
       if (amount > 0 && discount_pct > 0) {
         amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
       }
-    } catch {
-      /* fail-open */
-    }
+    } catch { /* fail-open */ }
 
     const isFree = amount === 0;
     const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
@@ -61,18 +144,181 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const { data: team, error: tErr } = await supabase
       .from("league_teams")
       .insert({
-        season_id: data.season_id,
-        name: data.team_name,
-        club_id: data.club_id ?? null,
-        captain_user_id: userId,
-        discount_pct,
-        discount_source_tier,
-        status,
+        season_id: data.season_id, name: data.team_name,
+        club_id: data.club_id ?? null, captain_user_id: userId,
+        discount_pct, discount_source_tier, amount_cents: amount, status,
         ...(isFree ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
-      .select("id, status")
-      .single();
+      .select("id, status").single();
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
-
     return { team_id: team.id, status: team.status, amount_cents: amount, discount_pct };
+  });
+
+// ─── listRegistrations (organizer) ──────────────────────────────────────────
+export const listRegistrations = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { organizerId } = await organizerOfSeason(supabase, data.season_id);
+    if (organizerId !== userId) throw new Error("Forbidden");
+    const { data: rows, error } = await supabase
+      .from("league_teams")
+      .select("id, name, status, amount_cents, discount_pct, discount_source_tier, captain_user_id, created_at")
+      .eq("season_id", data.season_id)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+// ─── approveRegistration ────────────────────────────────────────────────────
+export const approveRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ team_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: team } = await supabase
+      .from("league_teams").select("id, season_id, captain_user_id").eq("id", data.team_id).single();
+    if (!team) throw new Error("Team not found");
+    const { leagueId, organizerId } = await organizerOfSeason(supabase, team.season_id);
+    if (organizerId !== userId) throw new Error("Forbidden");
+
+    const { error } = await supabase
+      .from("league_teams")
+      .update({ status: "confirmed", approved_by: userId, approved_at: new Date().toISOString() })
+      .eq("id", data.team_id);
+    if (error) throw new Error(error.message);
+
+    // Best-effort notification.
+    try {
+      await supabase.from("notifications").insert({
+        user_id: team.captain_user_id,
+        kind: "league_team_confirmed",
+        title: "Your team is confirmed",
+        body: "Your league registration has been approved.",
+        data: { league_id: leagueId, season_id: team.season_id, team_id: team.id },
+      });
+    } catch { /* ignore */ }
+    return { ok: true };
+  });
+
+// ─── generateFixtures (double round-robin) ──────────────────────────────────
+export const generateFixtures = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { organizerId } = await organizerOfSeason(supabase, data.season_id);
+    if (organizerId !== userId) throw new Error("Forbidden");
+
+    const { data: teams } = await supabase
+      .from("league_teams").select("id")
+      .eq("season_id", data.season_id).eq("status", "confirmed");
+    const ids = (teams ?? []).map((t: any) => t.id);
+    if (ids.length < 2) throw new Error("Need at least 2 confirmed teams");
+
+    // Circle method. Append a BYE for odd counts.
+    const arr = [...ids];
+    if (arr.length % 2 === 1) arr.push("__BYE__");
+    const n = arr.length;
+    const rounds = n - 1;
+    const rows: any[] = [];
+
+    // First leg
+    let order = [...arr];
+    for (let r = 0; r < rounds; r++) {
+      for (let i = 0; i < n / 2; i++) {
+        const a = order[i], b = order[n - 1 - i];
+        if (a !== "__BYE__" && b !== "__BYE__") {
+          rows.push({ season_id: data.season_id, round: r + 1, home_team_id: a, away_team_id: b, status: "scheduled" });
+        }
+      }
+      // rotate (keep first fixed)
+      order = [order[0], ...order.slice(-1), ...order.slice(1, -1)];
+    }
+    // Second leg (reverse home/away)
+    const first = [...rows];
+    for (const f of first) {
+      rows.push({
+        season_id: data.season_id, round: f.round + rounds,
+        home_team_id: f.away_team_id, away_team_id: f.home_team_id, status: "scheduled",
+      });
+    }
+
+    // Wipe existing scheduled fixtures (idempotent regenerate).
+    await supabase.from("league_fixtures").delete().eq("season_id", data.season_id);
+    const { error } = await supabase.from("league_fixtures").insert(rows);
+    if (error) throw new Error(error.message);
+    return { count: rows.length };
+  });
+
+// ─── enterResult ────────────────────────────────────────────────────────────
+export const enterResult = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      fixture_id: z.string().uuid(),
+      home_score: z.number().int().min(0),
+      away_score: z.number().int().min(0),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: f } = await supabase
+      .from("league_fixtures").select("id, season_id").eq("id", data.fixture_id).single();
+    if (!f) throw new Error("Fixture not found");
+    const { organizerId } = await organizerOfSeason(supabase, f.season_id);
+    if (organizerId !== userId) throw new Error("Forbidden");
+
+    const { error } = await supabase
+      .from("league_fixtures")
+      .update({ home_score: data.home_score, away_score: data.away_score, status: "played" })
+      .eq("id", data.fixture_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+// ─── scheduleFixtureAsSession ───────────────────────────────────────────────
+export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({
+      fixture_id: z.string().uuid(),
+      starts_at: z.string(),
+      venue_id: z.string().uuid().optional().nullable(),
+      duration_min: z.number().int().min(15).max(360).default(60),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: f } = await supabase
+      .from("league_fixtures")
+      .select("id, season_id, home_team_id, away_team_id, league_seasons(league_id, leagues(sport, organizer_id, name))")
+      .eq("id", data.fixture_id).single();
+    if (!f) throw new Error("Fixture not found");
+    const league = (f.league_seasons as any)?.leagues;
+    if (league?.organizer_id !== userId) throw new Error("Forbidden");
+
+    const { data: session, error: sErr } = await supabase
+      .from("sessions")
+      .insert({
+        host_id: userId,
+        sport: league.sport,
+        title: `${league.name} — Fixture`,
+        starts_at: data.starts_at,
+        duration_minutes: data.duration_min,
+        venue_id: data.venue_id ?? null,
+        visibility: "public",
+        status: "scheduled",
+        max_participants: 32,
+      })
+      .select("id").single();
+    if (sErr || !session) throw new Error(sErr?.message ?? "Session create failed");
+
+    const { error: uErr } = await supabase
+      .from("league_fixtures")
+      .update({ session_id: session.id, scheduled_at: data.starts_at })
+      .eq("id", data.fixture_id);
+    if (uErr) throw new Error(uErr.message);
+    return { session_id: session.id };
   });
