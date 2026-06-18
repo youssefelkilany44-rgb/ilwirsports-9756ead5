@@ -1551,6 +1551,410 @@ export type Database = {
         }
         Relationships: []
       }
+      flex_match_results: {
+        Row: {
+          confirmed_at: string | null
+          confirmed_by: string | null
+          dispute_note: string | null
+          id: string
+          match_format: string
+          match_id: string
+          reported_at: string
+          reported_by: string
+          sets: Json
+          status: string
+          winner_side: string
+        }
+        Insert: {
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          dispute_note?: string | null
+          id?: string
+          match_format?: string
+          match_id: string
+          reported_at?: string
+          reported_by: string
+          sets: Json
+          status?: string
+          winner_side: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          dispute_note?: string | null
+          id?: string
+          match_format?: string
+          match_id?: string
+          reported_at?: string
+          reported_by?: string
+          sets?: Json
+          status?: string
+          winner_side?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_match_results_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_match_results_confirmed_by_fkey"
+            columns: ["confirmed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_match_results_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: true
+            referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_match_results_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_match_results_reported_by_fkey"
+            columns: ["reported_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flex_matches: {
+        Row: {
+          created_at: string
+          cross_division: boolean
+          deuce_format: string
+          division_id: string | null
+          id: string
+          partner_a_id: string | null
+          partner_b_id: string | null
+          scheduled_at: string | null
+          season_id: string
+          session_id: string | null
+          side_a_player_id: string
+          side_b_player_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          cross_division?: boolean
+          deuce_format?: string
+          division_id?: string | null
+          id?: string
+          partner_a_id?: string | null
+          partner_b_id?: string | null
+          scheduled_at?: string | null
+          season_id: string
+          session_id?: string | null
+          side_a_player_id: string
+          side_b_player_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          cross_division?: boolean
+          deuce_format?: string
+          division_id?: string | null
+          id?: string
+          partner_a_id?: string | null
+          partner_b_id?: string | null
+          scheduled_at?: string | null
+          season_id?: string
+          session_id?: string | null
+          side_a_player_id?: string
+          side_b_player_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_matches_division_id_fkey"
+            columns: ["division_id"]
+            isOneToOne: false
+            referencedRelation: "league_divisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_partner_a_id_fkey"
+            columns: ["partner_a_id"]
+            isOneToOne: false
+            referencedRelation: "flex_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_partner_b_id_fkey"
+            columns: ["partner_b_id"]
+            isOneToOne: false
+            referencedRelation: "flex_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_side_a_player_id_fkey"
+            columns: ["side_a_player_id"]
+            isOneToOne: false
+            referencedRelation: "flex_players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_matches_side_b_player_id_fkey"
+            columns: ["side_b_player_id"]
+            isOneToOne: false
+            referencedRelation: "flex_players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flex_players: {
+        Row: {
+          division_id: string | null
+          id: string
+          joined_at: string
+          rating: number
+          rating_deviation: number
+          season_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          division_id?: string | null
+          id?: string
+          joined_at?: string
+          rating?: number
+          rating_deviation?: number
+          season_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          division_id?: string | null
+          id?: string
+          joined_at?: string
+          rating?: number
+          rating_deviation?: number
+          season_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_players_division_id_fkey"
+            columns: ["division_id"]
+            isOneToOne: false
+            referencedRelation: "league_divisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_players_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flex_rating_history: {
+        Row: {
+          computed_at: string
+          id: string
+          match_id: string
+          rating_after: number
+          rating_before: number
+          rd_after: number
+          rd_before: number
+          season_id: string
+          user_id: string
+        }
+        Insert: {
+          computed_at?: string
+          id?: string
+          match_id: string
+          rating_after: number
+          rating_before: number
+          rd_after: number
+          rd_before: number
+          season_id: string
+          user_id: string
+        }
+        Update: {
+          computed_at?: string
+          id?: string
+          match_id?: string
+          rating_after?: number
+          rating_before?: number
+          rd_after?: number
+          rd_before?: number
+          season_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_rating_history_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_rating_history_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_rating_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_rating_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flex_sport_config: {
+        Row: {
+          created_at: string
+          deuce_format: string
+          k_factor: number
+          match_format: string
+          scoring: Json
+          sport: string
+        }
+        Insert: {
+          created_at?: string
+          deuce_format?: string
+          k_factor?: number
+          match_format: string
+          scoring: Json
+          sport: string
+        }
+        Update: {
+          created_at?: string
+          deuce_format?: string
+          k_factor?: number
+          match_format?: string
+          scoring?: Json
+          sport?: string
+        }
+        Relationships: []
+      }
+      flex_standings: {
+        Row: {
+          division_id: string | null
+          games_against: number
+          games_for: number
+          last_played_at: string | null
+          league_points: number
+          lost: number
+          played: number
+          season_id: string
+          sets_against: number
+          sets_for: number
+          user_id: string
+          won: number
+        }
+        Insert: {
+          division_id?: string | null
+          games_against?: number
+          games_for?: number
+          last_played_at?: string | null
+          league_points?: number
+          lost?: number
+          played?: number
+          season_id: string
+          sets_against?: number
+          sets_for?: number
+          user_id: string
+          won?: number
+        }
+        Update: {
+          division_id?: string | null
+          games_against?: number
+          games_for?: number
+          last_played_at?: string | null
+          league_points?: number
+          lost?: number
+          played?: number
+          season_id?: string
+          sets_against?: number
+          sets_for?: number
+          user_id?: string
+          won?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_standings_division_id_fkey"
+            columns: ["division_id"]
+            isOneToOne: false
+            referencedRelation: "league_divisions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_standings_season_id_fkey"
+            columns: ["season_id"]
+            isOneToOne: false
+            referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flex_standings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flex_standings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       follows: {
         Row: {
           created_at: string
@@ -1925,6 +2329,50 @@ export type Database = {
         }
         Relationships: []
       }
+      league_divisions: {
+        Row: {
+          code: string
+          created_at: string
+          gender_restriction: string | null
+          id: string
+          league_id: string
+          max_rating: number | null
+          min_rating: number | null
+          name: string
+          sort: number
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          gender_restriction?: string | null
+          id?: string
+          league_id: string
+          max_rating?: number | null
+          min_rating?: number | null
+          name: string
+          sort?: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          gender_restriction?: string | null
+          id?: string
+          league_id?: string
+          max_rating?: number | null
+          min_rating?: number | null
+          name?: string
+          sort?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_divisions_league_id_fkey"
+            columns: ["league_id"]
+            isOneToOne: false
+            referencedRelation: "leagues"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_fixtures: {
         Row: {
           away_score: number | null
@@ -2181,6 +2629,7 @@ export type Database = {
           club_id: string | null
           created_at: string
           description: string | null
+          format: string
           id: string
           logo_url: string | null
           name: string
@@ -2197,6 +2646,7 @@ export type Database = {
           club_id?: string | null
           created_at?: string
           description?: string | null
+          format?: string
           id?: string
           logo_url?: string | null
           name: string
@@ -2213,6 +2663,7 @@ export type Database = {
           club_id?: string | null
           created_at?: string
           description?: string | null
+          format?: string
           id?: string
           logo_url?: string | null
           name?: string
@@ -5222,6 +5673,7 @@ export type Database = {
           end_at: string | null
           featured: boolean
           fee_cents: number
+          flex_match_id: string | null
           game_template: string | null
           gender: string | null
           golden_source: string | null
@@ -5275,6 +5727,7 @@ export type Database = {
           end_at?: string | null
           featured?: boolean
           fee_cents?: number
+          flex_match_id?: string | null
           game_template?: string | null
           gender?: string | null
           golden_source?: string | null
@@ -5328,6 +5781,7 @@ export type Database = {
           end_at?: string | null
           featured?: boolean
           fee_cents?: number
+          flex_match_id?: string | null
           game_template?: string | null
           gender?: string | null
           golden_source?: string | null
@@ -5369,6 +5823,13 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_flex_match_id_fkey"
+            columns: ["flex_match_id"]
+            isOneToOne: false
+            referencedRelation: "flex_matches"
             referencedColumns: ["id"]
           },
           {
@@ -7384,6 +7845,21 @@ export type Database = {
           top_code: string
           triggered: boolean
         }[]
+      }
+      flex_apply_confirmed_result: {
+        Args: { _result_id: string }
+        Returns: undefined
+      }
+      flex_glicko_update: {
+        Args: {
+          _k?: number
+          _rating_a: number
+          _rating_b: number
+          _rd_a: number
+          _rd_b: number
+          _winner: string
+        }
+        Returns: Json
       }
       gen_participant_reference: {
         Args: { _session_id: string }
