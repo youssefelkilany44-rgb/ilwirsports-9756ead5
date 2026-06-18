@@ -1,0 +1,97 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Loader2, Trophy } from "lucide-react";
+import { toast } from "sonner";
+import { createLeague } from "@/lib/leagues.functions";
+import { useUserId } from "@/hooks/use-user-id";
+
+export const Route = createFileRoute("/leagues/new")({
+  head: () => ({ meta: [{ title: "Create League — ILWIR" }] }),
+  component: NewLeague,
+});
+
+const SPORTS = ["futsal", "football", "basketball", "volleyball"] as const;
+
+function NewLeague() {
+  const uid = useUserId();
+  const navigate = useNavigate();
+  const create = useServerFn(createLeague);
+
+  const [name, setName] = useState("");
+  const [sport, setSport] = useState<(typeof SPORTS)[number]>("futsal");
+  const [city, setCity] = useState("");
+  const [description, setDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  if (!uid) {
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center">
+        <div>
+          <p className="text-sm text-muted-foreground mb-3">Sign in to create a league.</p>
+          <Link to="/auth" className="text-primary text-sm font-medium">Sign in</Link>
+        </div>
+      </div>
+    );
+  }
+
+  async function submit() {
+    if (name.trim().length < 2) return toast.error("Name required");
+    setBusy(true);
+    try {
+      const row = await create({
+        data: { name: name.trim(), sport, city: city.trim() || null, description: description.trim() || null },
+      });
+      toast.success("League created");
+      navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen pb-24">
+      <div className="px-4 pt-6 flex items-center gap-3">
+        <button onClick={() => history.back()} className="p-2 -ml-2"><ArrowLeft className="size-5" /></button>
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer</p>
+          <h1 className="text-xl font-semibold inline-flex items-center gap-2"><Trophy className="size-5" /> New league</h1>
+        </div>
+      </div>
+      <div className="px-4 mt-6 space-y-4">
+        <label className="block">
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">League name</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. KL Futsal Open"
+            className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+        </label>
+        <label className="block">
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">Sport</span>
+          <div className="mt-2 grid grid-cols-4 gap-2">
+            {SPORTS.map((s) => (
+              <button key={s} type="button" onClick={() => setSport(s)}
+                className={`rounded-xl border px-3 py-2 text-xs capitalize ${sport === s ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+                {s}
+              </button>
+            ))}
+          </div>
+        </label>
+        <label className="block">
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">City (optional)</span>
+          <input value={city} onChange={(e) => setCity(e.target.value)}
+            className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+        </label>
+        <label className="block">
+          <span className="text-xs uppercase tracking-wider text-muted-foreground">Description (optional)</span>
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4}
+            className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm" />
+        </label>
+        <button onClick={submit} disabled={busy}
+          className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50">
+          {busy && <Loader2 className="size-4 animate-spin" />} Create league
+        </button>
+      </div>
+    </div>
+  );
+}
