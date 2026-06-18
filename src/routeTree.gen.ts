@@ -65,6 +65,7 @@ import { Route as SportCityRouteImport } from './routes/$sportCity'
 import { Route as LocaleRouteImport } from './routes/$locale'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
+import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
@@ -94,6 +95,7 @@ import { Route as MembershipSuccessRouteImport } from './routes/membership.succe
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
 import { Route as MembershipBillingRouteImport } from './routes/membership.billing'
+import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
@@ -258,6 +260,7 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
 import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
@@ -568,6 +571,11 @@ const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   path: '/tournaments/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeaguesIndexRoute = LeaguesIndexRouteImport.update({
+  id: '/leagues/',
+  path: '/leagues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -713,6 +721,11 @@ const MembershipBillingRoute = MembershipBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
   getParentRoute: () => MembershipRoute,
+} as any)
+const LeaguesLeagueIdRoute = LeaguesLeagueIdRouteImport.update({
+  id: '/leagues/$leagueId',
+  path: '/leagues/$leagueId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const JoinSlugRoute = JoinSlugRouteImport.update({
   id: '/join/$slug',
@@ -1571,6 +1584,12 @@ const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
   path: '/lovable/email/auth/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LeaguesLeagueIdRegisterSeasonIdRoute =
+  LeaguesLeagueIdRegisterSeasonIdRouteImport.update({
+    id: '/register/$seasonId',
+    path: '/register/$seasonId',
+    getParentRoute: () => LeaguesLeagueIdRoute,
+  } as any)
 const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   id: '/api/public/webhooks/hitpay',
   path: '/api/public/webhooks/hitpay',
@@ -1893,6 +1912,7 @@ export interface FileRoutesByFullPath {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -1921,6 +1941,7 @@ export interface FileRoutesByFullPath {
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/leagues/': typeof LeaguesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -2006,6 +2027,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
+  '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -2170,6 +2192,7 @@ export interface FileRoutesByTo {
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -2198,6 +2221,7 @@ export interface FileRoutesByTo {
   '/verify/$tier': typeof VerifyTierRoute
   '/$locale': typeof LocaleIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/leagues': typeof LeaguesIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -2282,6 +2306,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
+  '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -2450,6 +2475,7 @@ export interface FileRoutesById {
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
+  '/leagues/$leagueId': typeof LeaguesLeagueIdRouteWithChildren
   '/membership/billing': typeof MembershipBillingRoute
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
@@ -2479,6 +2505,7 @@ export interface FileRoutesById {
   '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/leagues/': typeof LeaguesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
   '/$locale/session/$slug': typeof LocaleSessionSlugRoute
@@ -2564,6 +2591,7 @@ export interface FileRoutesById {
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
+  '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -2732,6 +2760,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/leagues/$leagueId'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -2760,6 +2789,7 @@ export interface FileRouteTypes {
     | '/verify/$tier'
     | '/$locale/'
     | '/admin/'
+    | '/leagues/'
     | '/tournaments/'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -2845,6 +2875,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
+    | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -3009,6 +3040,7 @@ export interface FileRouteTypes {
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/leagues/$leagueId'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -3037,6 +3069,7 @@ export interface FileRouteTypes {
     | '/verify/$tier'
     | '/$locale'
     | '/admin'
+    | '/leagues'
     | '/tournaments'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -3121,6 +3154,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
+    | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -3288,6 +3322,7 @@ export interface FileRouteTypes {
     | '/gallery_/$albumId'
     | '/invite/$code'
     | '/join/$slug'
+    | '/leagues/$leagueId'
     | '/membership/billing'
     | '/membership/overview'
     | '/membership/playbook'
@@ -3317,6 +3352,7 @@ export interface FileRouteTypes {
     | '/$locale/'
     | '/_tabs/'
     | '/admin/'
+    | '/leagues/'
     | '/tournaments/'
     | '/$locale/club/$slug'
     | '/$locale/session/$slug'
@@ -3402,6 +3438,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
     | '/api/public/webhooks/hitpay'
+    | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
     | '/lovable/email/queue/process'
@@ -3491,6 +3528,7 @@ export interface RootRouteChildren {
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
   InviteCodeRoute: typeof InviteCodeRoute
   JoinSlugRoute: typeof JoinSlugRoute
+  LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   RefHandleRoute: typeof RefHandleRoute
   SessionSlugRoute: typeof SessionSlugRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
@@ -3504,6 +3542,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
+  LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
   ApiPublicDebugRuntimeRoute: typeof ApiPublicDebugRuntimeRoute
@@ -3955,6 +3994,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TournamentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/leagues/': {
+      id: '/leagues/'
+      path: '/leagues'
+      fullPath: '/leagues/'
+      preLoaderRoute: typeof LeaguesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/': {
       id: '/admin/'
       path: '/'
@@ -4157,6 +4203,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/membership/billing'
       preLoaderRoute: typeof MembershipBillingRouteImport
       parentRoute: typeof MembershipRoute
+    }
+    '/leagues/$leagueId': {
+      id: '/leagues/$leagueId'
+      path: '/leagues/$leagueId'
+      fullPath: '/leagues/$leagueId'
+      preLoaderRoute: typeof LeaguesLeagueIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/join/$slug': {
       id: '/join/$slug'
@@ -5306,6 +5359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/leagues/$leagueId/register/$seasonId': {
+      id: '/leagues/$leagueId/register/$seasonId'
+      path: '/register/$seasonId'
+      fullPath: '/leagues/$leagueId/register/$seasonId'
+      preLoaderRoute: typeof LeaguesLeagueIdRegisterSeasonIdRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
     '/api/public/webhooks/hitpay': {
       id: '/api/public/webhooks/hitpay'
       path: '/api/public/webhooks/hitpay'
@@ -5968,6 +6028,18 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
 
+interface LeaguesLeagueIdRouteChildren {
+  LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
+}
+
+const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
+  LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
+}
+
+const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
+  LeaguesLeagueIdRouteChildren,
+)
+
 interface SessionsSessionIdRouteChildren {
   SessionsSessionIdCheckinRoute: typeof SessionsSessionIdCheckinRoute
   SessionsSessionIdQrRoute: typeof SessionsSessionIdQrRoute
@@ -6091,6 +6163,7 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
   InviteCodeRoute: InviteCodeRoute,
   JoinSlugRoute: JoinSlugRoute,
+  LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   RefHandleRoute: RefHandleRoute,
   SessionSlugRoute: SessionSlugRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
@@ -6104,6 +6177,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
+  LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
   ApiPublicDebugRuntimeRoute: ApiPublicDebugRuntimeRoute,
