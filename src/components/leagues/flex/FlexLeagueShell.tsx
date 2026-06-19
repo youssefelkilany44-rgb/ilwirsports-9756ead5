@@ -13,6 +13,7 @@ import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { ProposeMatchTab } from "./ProposeMatchTab";
 
 type FlexTab = "overview" | "standings" | "matches" | "propose" | "players";
 
@@ -166,10 +167,11 @@ export function FlexLeagueShell({
         />
       )}
       {tab === "propose" && (
-        <TeachingEmpty
-          intro={`Challenge another player in your division${isDoubles ? " — pick your partner and the opposing pair" : ""}. We'll open a DM thread so you can coordinate.`}
-          title="Propose Match — opening soon"
-          body="The challenge flow lands in the next update. You'll pick an opponent, propose a time, and confirm the deuce format."
+        <ProposeMatchTab
+          seasonId={activeSeasonId}
+          divisionId={activeDivisionId}
+          leagueId={leagueId}
+          isDoubles={isDoubles}
         />
       )}
       {tab === "players" && (
