@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks } from "lucide-react";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
