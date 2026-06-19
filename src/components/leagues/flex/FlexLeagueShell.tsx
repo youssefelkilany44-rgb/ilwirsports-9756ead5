@@ -68,6 +68,22 @@ export function FlexLeagueShell({
   });
   const activeDivisionId = divisionId ?? divisions[0]?.id ?? null;
 
+  const activeSeason = seasons.find((s: any) => s.id === activeSeasonId) ?? null;
+  const { data: meInSeason } = useQuery({
+    queryKey: ["flex-me-in-season", activeSeasonId, uid],
+    enabled: !!activeSeasonId && !!uid,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("flex_players")
+        .select("id, division_id, status")
+        .eq("season_id", activeSeasonId as string)
+        .eq("user_id", uid as string)
+        .maybeSingle();
+      return data ?? null;
+    },
+  });
+  const canJoin = !!uid && !!activeSeason && !meInSeason && (activeSeason as any).status !== "completed";
+
   return (
     <div className="min-h-screen pb-24">
       {/* Header */}
