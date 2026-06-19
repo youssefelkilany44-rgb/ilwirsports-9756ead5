@@ -1,0 +1,504 @@
+/**
+ * FlexLeagueShell — public flex (individual ladder) league experience.
+ * Step 19v2 Batch 3a-i: tabs + division sub-tabs + teaching empty states +
+ * full Standings table with AvatarTier rings, ▲▼, rating chip, FEATURED
+ * Elite chip, and a "How scoring works" sheet (Kotam weighting).
+ *
+ * Propose Match / My Matches / Players bodies are intentionally minimal
+ * teaching shells in this sub-batch — wired in 3a-ii/iii.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+
+type FlexTab = "overview" | "standings" | "matches" | "propose" | "players";
+
+const TABS: Array<{ k: FlexTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { k: "overview",  label: "Overview",      icon: Sparkles },
+  { k: "standings", label: "Standings",     icon: Trophy },
+  { k: "matches",   label: "My Matches",    icon: ListChecks },
+  { k: "propose",   label: "Propose Match", icon: Swords },
+  { k: "players",   label: "Players",       icon: Users },
+];
+
+export function FlexLeagueShell({
+  league, leagueId, uid, myTier,
+}: {
+  league: { id: string; name: string; sport: string; format: string; city: string | null; description: string | null; sport_config: any };
+  leagueId: string;
+  uid: string | null;
+  myTier: DisplayTier;
+}) {
+  const [tab, setTab] = useState<FlexTab>("overview");
+  const [seasonId, setSeasonId] = useState<string | null>(null);
+  const [divisionId, setDivisionId] = useState<string | null>(null);
+  const [scoringOpen, setScoringOpen] = useState(false);
+
+  const isDoubles = league.format === "flex_doubles";
+
+  const { data: seasons = [] } = useQuery({
+    queryKey: ["flex-seasons", leagueId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("league_seasons")
+        .select("id, name, status, entry_fee_cents, currency, starts_at")
+        .eq("league_id", leagueId)
+        .order("created_at", { ascending: false });
+      return data ?? [];
+    },
+  });
+  const activeSeasonId = seasonId ?? seasons[0]?.id ?? null;
+
+  const { data: divisions = [] } = useQuery({
+    queryKey: ["flex-divisions", leagueId],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("league_divisions")
+        .select("id, code, name, sort, min_rating, max_rating")
+        .eq("league_id", leagueId)
+        .order("sort", { ascending: true });
+      return data ?? [];
+    },
+  });
+  const activeDivisionId = divisionId ?? divisions[0]?.id ?? null;
+
+  return (
+    <div className="min-h-screen pb-24">
+      {/* Header */}
+      <div className="px-4 pt-6">
+        <div className="flex items-center gap-2">
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
+            {isDoubles ? "Flex Doubles League" : "Flex Singles League"}
+          </p>
+          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-glow/30 bg-emerald-glow/5 text-emerald-glow">
+            Ladder
+          </span>
+        </div>
+        <h1 className="text-2xl font-bold">{league.name}</h1>
+        <div className="text-xs text-muted-foreground mt-1">
+          {league.sport}{league.city ? ` · ${league.city}` : ""}
+        </div>
+        {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
+      </div>
+
+      {/* Tabs */}
+      <div className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Flex league sections">
+        {TABS.map(({ k, label, icon: Icon }) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
+              tab === k
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="size-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Season picker */}
+      {seasons.length > 1 && tab !== "overview" && (
+        <div className="px-4 mt-4 flex flex-wrap gap-2">
+          {seasons.map((s) => (
+            <button key={s.id} onClick={() => setSeasonId(s.id)}
+              className={`rounded-full px-3 py-1 text-[11px] border ${
+                activeSeasonId === s.id ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"
+              }`}>
+              {s.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Division sub-tabs */}
+      {divisions.length > 0 && tab !== "overview" && (
+        <div className="px-4 mt-3 flex flex-wrap gap-1.5" role="tablist" aria-label="Divisions">
+          {divisions.map((d: any) => (
+            <button
+              key={d.id}
+              role="tab"
+              aria-selected={activeDivisionId === d.id}
+              onClick={() => setDivisionId(d.id)}
+              className={`rounded-md px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider border ${
+                activeDivisionId === d.id
+                  ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"
+                  : "border-border text-muted-foreground"
+              }`}
+              title={d.name}
+            >
+              {d.code}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Body */}
+      {tab === "overview" && (
+        <OverviewBody
+          seasons={seasons}
+          divisions={divisions}
+          isDoubles={isDoubles}
+          sport={league.sport}
+        />
+      )}
+      {tab === "standings" && (
+        <StandingsBody
+          seasonId={activeSeasonId}
+          divisionId={activeDivisionId}
+          uid={uid}
+          onScoring={() => setScoringOpen(true)}
+        />
+      )}
+      {tab === "matches" && (
+        <TeachingEmpty
+          intro="Your matches in this league live here — proposals, scheduled, awaiting confirm, and history."
+          title="No matches yet"
+          body="Head to Propose Match to challenge someone in your division. Once they accept, you'll coordinate the time and venue right inside the app."
+          cta={{ label: "Propose a match", onClick: () => setTab("propose") }}
+        />
+      )}
+      {tab === "propose" && (
+        <TeachingEmpty
+          intro={`Challenge another player in your division${isDoubles ? " — pick your partner and the opposing pair" : ""}. We'll open a DM thread so you can coordinate.`}
+          title="Propose Match — opening soon"
+          body="The challenge flow lands in the next update. You'll pick an opponent, propose a time, and confirm the deuce format."
+        />
+      )}
+      {tab === "players" && (
+        <TeachingEmpty
+          intro="Every player in this season, grouped by division. Tap a player to see their flex profile."
+          title="No players in this division yet"
+          body="Players appear here as soon as they join. Be the first to register and seed the ladder."
+        />
+      )}
+
+      {scoringOpen && (
+        <ScoringSheet
+          cfg={(league.sport_config ?? {}) as Record<string, any>}
+          isDoubles={isDoubles}
+          onClose={() => setScoringOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ── Overview ─────────────────────────────────────────────────────────── */
+
+function OverviewBody({
+  seasons, divisions, isDoubles, sport,
+}: { seasons: any[]; divisions: any[]; isDoubles: boolean; sport: string }) {
+  const openSeason = seasons.find((s) => s.status === "open") ?? seasons[0] ?? null;
+  return (
+    <div className="px-4 mt-6 space-y-5">
+      <div className="rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] p-4">
+        <div className="text-[10px] uppercase tracking-[0.25em] text-emerald-glow">How this league works</div>
+        <p className="mt-2 text-sm leading-relaxed">
+          This is a <span className="font-semibold">flex {isDoubles ? "doubles" : "singles"} ladder</span> for {sport}.
+          You pick a division, propose matches with other players, agree a time + venue,
+          play, and report the result. Standings update automatically using Kotam-style scoring,
+          and your rating moves with every confirmed match.
+        </p>
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
+          <Stat label="Divisions" value={String(divisions.length || "—")} />
+          <Stat label="Seasons" value={String(seasons.length || "—")} />
+          <Stat label="Format" value={isDoubles ? "Doubles" : "Singles"} />
+        </div>
+      </div>
+
+      {openSeason ? (
+        <div className="rounded-2xl border border-border bg-card/60 p-4">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Current season</div>
+          <div className="mt-1 font-semibold">{openSeason.name}</div>
+          <div className="text-xs text-muted-foreground mt-0.5 capitalize">{openSeason.status}</div>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+          No seasons opened yet — check back soon.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border/60 bg-card/40 py-2">
+      <div className="text-base font-semibold tabular-nums">{value}</div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+    </div>
+  );
+}
+
+/* ── Standings ────────────────────────────────────────────────────────── */
+
+type FlexStandingRow = {
+  user_id: string;
+  played: number; won: number; lost: number;
+  league_points: number;
+  sets_for: number; sets_against: number;
+  rank: number; prevRank: number | null;
+  rating: number; rd: number;
+  profile?: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
+};
+
+function StandingsBody({
+  seasonId, divisionId, uid, onScoring,
+}: { seasonId: string | null; divisionId: string | null; uid: string | null; onScoring: () => void }) {
+  const prevRanksRef = useRef<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+
+  const { data: rows, isLoading, refetch } = useQuery({
+    queryKey: ["flex-standings", seasonId, divisionId, tick],
+    enabled: !!seasonId,
+    queryFn: async (): Promise<FlexStandingRow[]> => {
+      if (!seasonId) return [];
+      let q = supabase
+        .from("flex_standings")
+        .select("user_id, played, won, lost, league_points, sets_for, sets_against, division_id")
+        .eq("season_id", seasonId);
+      if (divisionId) q = q.eq("division_id", divisionId);
+      const { data: st } = await q;
+      const ids = (st ?? []).map((r: any) => r.user_id);
+      if (!ids.length) return [];
+
+      const [{ data: players }, { data: profs }] = await Promise.all([
+        supabase.from("flex_players")
+          .select("user_id, rating, rating_deviation")
+          .eq("season_id", seasonId)
+          .in("user_id", ids),
+        supabase.from("profiles")
+          .select("id, display_name, avatar_url, display_tier")
+          .in("id", ids),
+      ]);
+      const pmap: Record<string, any> = {};
+      (players ?? []).forEach((p: any) => { pmap[p.user_id] = p; });
+      const profMap: Record<string, any> = {};
+      (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
+
+      const sorted = [...(st ?? [])].sort((a: any, b: any) => {
+        if (b.league_points !== a.league_points) return b.league_points - a.league_points;
+        const sdA = a.sets_for - a.sets_against;
+        const sdB = b.sets_for - b.sets_against;
+        if (sdB !== sdA) return sdB - sdA;
+        return b.sets_for - a.sets_for;
+      });
+
+      return sorted.map((r: any, i: number) => {
+        const prevRank = prevRanksRef.current[r.user_id] ?? null;
+        return {
+          ...r,
+          rank: i + 1,
+          prevRank,
+          rating: pmap[r.user_id]?.rating ?? 1500,
+          rd: pmap[r.user_id]?.rating_deviation ?? 350,
+          profile: profMap[r.user_id],
+        } as FlexStandingRow;
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (!seasonId) return;
+    return createSafeChannel(`flex-standings-${seasonId}`, (ch) =>
+      ch.on("postgres_changes",
+        { event: "*", schema: "public", table: "flex_standings", filter: `season_id=eq.${seasonId}` },
+        () => { setTick((t) => t + 1); refetch(); },
+      ),
+    );
+  }, [seasonId, refetch]);
+
+  useEffect(() => {
+    if (!rows) return;
+    const next: Record<string, number> = {};
+    rows.forEach((r) => { next[r.user_id] = r.rank; });
+    prevRanksRef.current = next;
+  }, [rows]);
+
+  if (!seasonId) {
+    return (
+      <TeachingEmpty
+        intro="Live ladder for this division — updates as confirmed results come in."
+        title="No active season"
+        body="Standings appear here once the organizer opens a season."
+      />
+    );
+  }
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!rows?.length) {
+    return (
+      <div className="px-4 mt-5 space-y-2">
+        <ScoringHeader onScoring={onScoring} />
+        <TeachingEmpty
+          intro="Live ladder for this division — sorted by Kotam points, then set difference."
+          title="No matches played yet"
+          body="The table fills in as players report and confirm results. Once two players agree a match happened, both ratings update and the standings re-sort live."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 mt-5 space-y-2">
+      <ScoringHeader onScoring={onScoring} />
+      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden">
+        <div className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
+          <div>#</div>
+          <div>Player</div>
+          <div className="grid grid-cols-5 gap-3 text-right tabular-nums">
+            <span>P</span><span>W</span><span>L</span><span>Pts</span><span>Rating</span>
+          </div>
+        </div>
+        {rows.map((r) => {
+          const tier = asDisplayTier(r.profile?.display_tier ?? "free");
+          const moved = r.prevRank != null && r.prevRank !== r.rank;
+          const up = moved && r.rank < (r.prevRank as number);
+          const isMe = uid === r.user_id;
+          return (
+            <div
+              key={r.user_id}
+              className={`grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0 ${
+                isMe ? "bg-emerald-glow/[0.05]" : ""
+              }`}
+            >
+              <div className="text-sm font-semibold tabular-nums inline-flex items-center gap-0.5">
+                {r.rank}
+                {moved && (up
+                  ? <ChevronUp className="size-3 text-emerald-glow" />
+                  : <ChevronDown className="size-3 text-red-400" />)}
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <AvatarTier
+                  userId={r.user_id}
+                  avatarUrl={r.profile?.avatar_url ?? null}
+                  displayName={r.profile?.display_name ?? "Player"}
+                  tier={tier}
+                  size={26}
+                />
+                <span className="truncate text-sm">
+                  {r.profile?.display_name ?? "Player"}
+                  {isMe && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">You</span>}
+                </span>
+                {tier === "elite" && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
+                    <Crown className="size-3" /> Featured
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-5 gap-3 text-right text-xs tabular-nums text-muted-foreground items-center">
+                <span>{r.played}</span>
+                <span>{r.won}</span>
+                <span>{r.lost}</span>
+                <span className="text-pearl font-semibold">{r.league_points}</span>
+                <span className="inline-flex items-center justify-end">
+                  <span className="rounded-md border border-border/60 bg-background/60 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
+                    {Math.round(r.rating)}
+                  </span>
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ScoringHeader({ onScoring }: { onScoring: () => void }) {
+  return (
+    <div className="flex items-center justify-between">
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">Ladder</div>
+      <button onClick={onScoring} className="inline-flex items-center gap-1 text-[11px] text-primary">
+        <Info className="size-3" /> How scoring works
+      </button>
+    </div>
+  );
+}
+
+/* ── Teaching empty state ─────────────────────────────────────────────── */
+
+function TeachingEmpty({
+  intro, title, body, cta,
+}: {
+  intro: string; title: string; body: string;
+  cta?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div className="px-4 mt-5 space-y-3">
+      <p className="text-xs text-muted-foreground leading-relaxed">{intro}</p>
+      <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
+        <div className="text-sm font-semibold">{title}</div>
+        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">{body}</p>
+        {cta && (
+          <button
+            onClick={cta.onClick}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-medium"
+          >
+            <Swords className="size-3.5" /> {cta.label}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── Scoring sheet ────────────────────────────────────────────────────── */
+
+function ScoringSheet({
+  cfg, isDoubles, onClose,
+}: { cfg: Record<string, any>; isDoubles: boolean; onClose: () => void }) {
+  const winPts    = cfg.win_pts        ?? 3;
+  const lossPts   = cfg.loss_pts       ?? 0;
+  const setBonus  = cfg.set_bonus_pts  ?? 1;
+  const sweepBonus = cfg.sweep_bonus_pts ?? 1;
+  const antiGrind = cfg.same_pair_cap  ?? 2;
+  return (
+    <div className="fixed inset-0 z-[110] bg-black/70 grid place-items-end sm:place-items-center p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold inline-flex items-center gap-2">
+            <Info className="size-4 text-primary" /> How scoring works
+          </h3>
+          <button onClick={onClose} aria-label="Close" className="p-1 -mr-1 text-muted-foreground"><X className="size-4" /></button>
+        </div>
+
+        <div className="space-y-3 text-sm">
+          <Row label="Win">{winPts} Kotam points</Row>
+          <Row label="Loss">{lossPts} points</Row>
+          <Row label="Per set won">+{setBonus} bonus</Row>
+          <Row label="Clean sweep">+{sweepBonus} bonus</Row>
+          <Row label="Anti-grinding">Max {antiGrind} matches vs the same {isDoubles ? "pair" : "opponent"} per season window</Row>
+        </div>
+
+        <div className="rounded-xl border border-emerald-glow/30 bg-emerald-glow/[0.05] p-3 text-xs leading-relaxed text-muted-foreground">
+          <span className="text-emerald-glow font-semibold">Tiebreakers:</span> league points → set difference → sets won.
+          Your rating uses Glicko-1 and updates after every confirmed match.
+        </div>
+
+        <button
+          onClick={onClose}
+          className="w-full rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-medium"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-2 last:border-b-0 last:pb-0">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-medium">{children}</span>
+    </div>
+  );
+}

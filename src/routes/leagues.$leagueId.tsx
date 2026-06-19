@@ -18,6 +18,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
+import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -40,7 +41,7 @@ function LeagueDetail() {
     queryFn: async () => {
       const [{ data: league }, { data: seasons }] = await Promise.all([
         supabase.from("leagues")
-          .select("id, name, sport, city, status, description, sport_config")
+          .select("id, name, sport, city, status, description, sport_config, format")
           .eq("id", leagueId).single(),
         supabase.from("league_seasons")
           .select("id, name, status, entry_fee_cents, currency, max_teams, starts_at")
@@ -56,6 +57,18 @@ function LeagueDetail() {
   if (isLoading) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
   if (!data?.league) return <div className="p-8 text-center text-muted-foreground">League not found.</div>;
   const { league } = data;
+
+  if (league.format === "flex_singles" || league.format === "flex_doubles") {
+    return (
+      <FlexLeagueShell
+        league={league as any}
+        leagueId={leagueId}
+        uid={uid ?? null}
+        myTier={asDisplayTier(myTier)}
+      />
+    );
+  }
+
   const cfg = (league.sport_config ?? {}) as Record<string, number | string>;
 
   return (
