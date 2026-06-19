@@ -55,9 +55,9 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           : Promise.resolve({ data: [] as any[] }),
         supabase
           .from("flex_rating_history")
-          .select("rating_after, recorded_at, season_id")
+          .select("rating_after, computed_at, season_id")
           .eq("user_id", userId)
-          .order("recorded_at", { ascending: true })
+          .order("computed_at", { ascending: true })
           .limit(200),
       ]);
       const leagueIds = Array.from(new Set((seasons ?? []).map((s: any) => s.league_id)));
@@ -69,7 +69,7 @@ export function FlexProfileSection({ userId }: { userId: string }) {
         seasons: (seasons ?? []) as any[],
         leagues: (leagues ?? []) as any[],
         divisions: (divisions ?? []) as any[],
-        history: (history ?? []) as Array<{ rating_after: number; recorded_at: string; season_id: string }>,
+        history: (history ?? []) as Array<{ rating_after: number; computed_at: string; season_id: string }>,
       };
     },
   });
@@ -140,7 +140,7 @@ export function FlexProfileSection({ userId }: { userId: string }) {
   );
 }
 
-function RatingChart({ points }: { points: Array<{ rating_after: number; recorded_at: string }> }) {
+function RatingChart({ points }: { points: Array<{ rating_after: number; computed_at: string }> }) {
   const path = useMemo(() => {
     if (points.length < 2) return null;
     const w = 320, h = 80, pad = 6;
