@@ -285,6 +285,7 @@ import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.st
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
+import { Route as LeaguesLeagueIdFlexMatchMatchIdRouteImport } from './routes/leagues.$leagueId.flex.match.$matchId'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
@@ -1733,6 +1734,12 @@ const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
     path: '/admin/notifications/hitpay-simulator',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const LeaguesLeagueIdFlexMatchMatchIdRoute =
+  LeaguesLeagueIdFlexMatchMatchIdRouteImport.update({
+    id: '/flex/match/$matchId',
+    path: '/flex/match/$matchId',
+    getParentRoute: () => LeaguesLeagueIdRoute,
+  } as any)
 const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
   id: '/api/public/og/user/$handle',
   path: '/api/public/og/user/$handle',
@@ -2067,6 +2074,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
+  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
@@ -2349,6 +2357,7 @@ export interface FileRoutesByTo {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
+  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -2637,6 +2646,7 @@ export interface FileRoutesById {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
+  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -2924,6 +2934,7 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
+    | '/leagues/$leagueId/flex/match/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -3206,6 +3217,7 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
+    | '/leagues/$leagueId/flex/match/$matchId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -3493,6 +3505,7 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
+    | '/leagues/$leagueId/flex/match/$matchId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -5573,6 +5586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/leagues/$leagueId/flex/match/$matchId': {
+      id: '/leagues/$leagueId/flex/match/$matchId'
+      path: '/flex/match/$matchId'
+      fullPath: '/leagues/$leagueId/flex/match/$matchId'
+      preLoaderRoute: typeof LeaguesLeagueIdFlexMatchMatchIdRouteImport
+      parentRoute: typeof LeaguesLeagueIdRoute
+    }
     '/api/public/og/user/$handle': {
       id: '/api/public/og/user/$handle'
       path: '/api/public/og/user/$handle'
@@ -6091,11 +6111,13 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
+  LeaguesLeagueIdFlexMatchMatchIdRoute: typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 
 const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
   LeaguesLeagueIdConsoleRoute: LeaguesLeagueIdConsoleRoute,
   LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
+  LeaguesLeagueIdFlexMatchMatchIdRoute: LeaguesLeagueIdFlexMatchMatchIdRoute,
 }
 
 const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
