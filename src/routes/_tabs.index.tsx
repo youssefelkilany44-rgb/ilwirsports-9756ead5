@@ -569,8 +569,12 @@ function HomePage() {
       {/* Home → Leaderboards entry card (Part 2) */}
       <HomeLeaderboardCard />
 
+      {/* Compete · Flex Leagues entry */}
+      <HomeCompeteCard />
+
       {/* Weekly Top Movers — players climbing the XP board fastest */}
       <HomeTopMoversRail />
+
 
 
 
