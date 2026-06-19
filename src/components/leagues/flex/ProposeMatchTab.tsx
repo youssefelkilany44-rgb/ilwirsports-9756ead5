@@ -75,7 +75,7 @@ export function ProposeMatchTab({
       const matchId = (res as any)?.matchId;
       if (matchId) {
         navigate({
-          to: "/leagues/$leagueId/flex/match/$matchId",
+          to: "/flexmatch/$leagueId/$matchId",
           params: { leagueId, matchId },
         });
       }
