@@ -101,6 +101,19 @@ export function FlexLeagueShell({
           {league.sport}{league.city ? ` · ${league.city}` : ""}
         </div>
         {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
+        {canJoin && (
+          <button
+            onClick={() => setJoinOpen(true)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold"
+          >
+            <Trophy className="size-4" /> Join this league
+          </button>
+        )}
+        {!!meInSeason && (
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/[0.06] px-3 py-1 text-[11px] text-emerald-glow">
+            <Check className="size-3" /> You're in this season
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
