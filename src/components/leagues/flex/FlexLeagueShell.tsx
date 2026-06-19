@@ -220,6 +220,15 @@ export function FlexLeagueShell({
           onClose={() => setScoringOpen(false)}
         />
       )}
+
+      {joinOpen && activeSeason && (
+        <FlexJoinSheet
+          season={activeSeason as any}
+          divisions={divisions as any}
+          leagueName={league.name}
+          onClose={() => setJoinOpen(false)}
+        />
+      )}
     </div>
   );
 }
