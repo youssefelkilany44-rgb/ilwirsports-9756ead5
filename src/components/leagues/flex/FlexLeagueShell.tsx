@@ -9,11 +9,12 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks } from "lucide-react";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { ProposeMatchTab } from "./ProposeMatchTab";
+import { FlexJoinSheet } from "./FlexJoinSheet";
 
 type FlexTab = "overview" | "standings" | "matches" | "propose" | "players";
 
@@ -37,6 +38,7 @@ export function FlexLeagueShell({
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [divisionId, setDivisionId] = useState<string | null>(null);
   const [scoringOpen, setScoringOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
 
   const isDoubles = league.format === "flex_doubles";
 
@@ -66,6 +68,22 @@ export function FlexLeagueShell({
   });
   const activeDivisionId = divisionId ?? divisions[0]?.id ?? null;
 
+  const activeSeason = seasons.find((s: any) => s.id === activeSeasonId) ?? null;
+  const { data: meInSeason } = useQuery({
+    queryKey: ["flex-me-in-season", activeSeasonId, uid],
+    enabled: !!activeSeasonId && !!uid,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("flex_players")
+        .select("id, division_id, status")
+        .eq("season_id", activeSeasonId as string)
+        .eq("user_id", uid as string)
+        .maybeSingle();
+      return data ?? null;
+    },
+  });
+  const canJoin = !!uid && !!activeSeason && !meInSeason && (activeSeason as any).status !== "completed";
+
   return (
     <div className="min-h-screen pb-24">
       {/* Header */}
@@ -83,6 +101,19 @@ export function FlexLeagueShell({
           {league.sport}{league.city ? ` · ${league.city}` : ""}
         </div>
         {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
+        {canJoin && (
+          <button
+            onClick={() => setJoinOpen(true)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold"
+          >
+            <Trophy className="size-4" /> Join this league
+          </button>
+        )}
+        {!!meInSeason && (
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/[0.06] px-3 py-1 text-[11px] text-emerald-glow">
+            <Check className="size-3" /> You're in this season
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -187,6 +218,15 @@ export function FlexLeagueShell({
           cfg={(league.sport_config ?? {}) as Record<string, any>}
           isDoubles={isDoubles}
           onClose={() => setScoringOpen(false)}
+        />
+      )}
+
+      {joinOpen && activeSeason && (
+        <FlexJoinSheet
+          season={activeSeason as any}
+          divisions={divisions as any}
+          leagueName={league.name}
+          onClose={() => setJoinOpen(false)}
         />
       )}
     </div>

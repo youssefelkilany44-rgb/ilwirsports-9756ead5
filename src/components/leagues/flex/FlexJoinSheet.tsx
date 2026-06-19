@@ -1,0 +1,255 @@
+/**
+ * FlexJoinSheet — 3-step Join: Division → Code of Conduct → Pay/Confirm.
+ * Free seasons (entry_fee_cents = 0) join immediately via joinFlexDivision.
+ * Paid seasons surface a HitPay CTA; the platform-flex HitPay order link is
+ * provisioned in Batch 3b, so until then the CTA flags a clear pending state.
+ */
+import { useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
+import { Loader2, X, ShieldCheck, Sparkles, CreditCard, Check } from "lucide-react";
+import { toast } from "sonner";
+import { joinFlexDivision } from "@/lib/flex-leagues.functions";
+
+const DIV_BLURB: Record<string, string> = {
+  E: "Elite — invite/seeded top division",
+  A: "Advanced — competitive, plays often",
+  B: "Intermediate — confident club player",
+  C: "Casual — learning the ropes",
+  V: "Veteran — masters / age bracket",
+  smart_placement: "Let ILWIR place you based on your level",
+};
+
+type Season = {
+  id: string;
+  name: string;
+  entry_fee_cents: number | null;
+  currency: string | null;
+  status: string | null;
+};
+type Division = { id: string; code: string; name: string | null; sort: number };
+
+export function FlexJoinSheet({
+  season, divisions, leagueName, onClose,
+}: {
+  season: Season;
+  divisions: Division[];
+  leagueName: string;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const joinFn = useServerFn(joinFlexDivision);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [divisionCode, setDivisionCode] = useState<string>("smart_placement");
+  const [conductOk, setConductOk] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const entry = season.entry_fee_cents ?? 0;
+  const currency = (season.currency ?? "MYR").toUpperCase();
+  const isPaid = entry > 0;
+  const priceLabel = useMemo(
+    () => new Intl.NumberFormat("en-MY", { style: "currency", currency, maximumFractionDigits: 0 }).format(entry / 100),
+    [entry, currency],
+  );
+
+  async function doFreeJoin() {
+    setBusy(true);
+    try {
+      await joinFn({ data: { season_id: season.id, division_code: divisionCode } });
+      toast.success("You're in", { description: `Welcome to ${leagueName}.` });
+      qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
+      qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
+      qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
+      onClose();
+    } catch (e: any) {
+      const msg = e?.message ?? "";
+      if (msg.includes("already_joined")) toast.error("You're already in this season.");
+      else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
+      else toast.error("Couldn't join", { description: msg });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function doPaidJoin() {
+    // Flex HitPay order-link lands in Batch 3b. Surface a clear pending state
+    // instead of pretending payment succeeded.
+    toast.error("Payments connecting", {
+      description: "HitPay for flex leagues is wiring up in the next update. We'll email you when entry payments open.",
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
+      <div className="relative w-full max-w-md rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl">
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-border text-mist"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="mb-3">
+          <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Join the ladder</p>
+          <h2 className="font-display text-lg font-bold text-pearl mt-0.5">{leagueName}</h2>
+          <p className="text-[11px] text-mist mt-0.5">Season · {season.name}</p>
+        </div>
+
+        <StepDots step={step} />
+
+        {step === 1 && (
+          <>
+            <p className="text-[11px] text-muted-foreground mb-2">Pick the division that matches your level. If you're not sure, pick smart placement and we'll seed you fairly.</p>
+            <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+              {["smart_placement", ...divisions.map((d) => d.code)].map((code) => {
+                const div = divisions.find((d) => d.code === code);
+                const selected = divisionCode === code;
+                return (
+                  <button
+                    key={code}
+                    onClick={() => setDivisionCode(code)}
+                    className={`w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                      selected ? "border-primary bg-primary/10" : "border-border bg-card/40 hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-semibold">
+                          {code === "smart_placement" ? "Smart placement" : (div?.name ?? `Division ${code}`)}
+                        </div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">{DIV_BLURB[code] ?? code}</div>
+                      </div>
+                      {selected && <Check className="size-4 text-primary" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <FooterRow>
+              <PrimaryBtn onClick={() => setStep(2)}>Next</PrimaryBtn>
+            </FooterRow>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div className="rounded-xl border border-emerald-glow/30 bg-emerald-glow/[0.06] p-3 mb-3">
+              <div className="flex items-center gap-2 text-emerald-glow text-sm font-semibold">
+                <ShieldCheck className="size-4" /> Code of Conduct
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
+                ILWIR is built on brotherhood and fair play. By joining you agree to:
+              </p>
+              <ul className="text-[11px] text-muted-foreground mt-1.5 space-y-1 list-disc list-inside leading-relaxed">
+                <li>Show up on time or notify your opponent as early as possible.</li>
+                <li>Report scores honestly within 48 hours of play.</li>
+                <li>Respect officials, opponents, and venues — zero tolerance for abuse.</li>
+                <li>No score collusion or grinding — we cap repeat opponents.</li>
+              </ul>
+            </div>
+            <label className="flex items-start gap-2 text-[12px] text-pearl cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={conductOk}
+                onChange={(e) => setConductOk(e.target.checked)}
+                className="mt-0.5 size-4 rounded border-border accent-emerald-glow"
+              />
+              <span>I agree to the Code of Conduct and understand that violations can lead to suspension.</span>
+            </label>
+            <FooterRow>
+              <SecondaryBtn onClick={() => setStep(1)}>Back</SecondaryBtn>
+              <PrimaryBtn disabled={!conductOk} onClick={() => setStep(3)}>Next</PrimaryBtn>
+            </FooterRow>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <div className="rounded-xl border border-border bg-background/60 p-3 mb-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Entry fee</span>
+                <span className="font-display text-base font-bold text-pearl">
+                  {isPaid ? priceLabel : "Free"}
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] text-muted-foreground">
+                <Bullet>Division · {divisionCode === "smart_placement" ? "Smart" : divisionCode}</Bullet>
+                <Bullet>Season · {season.name}</Bullet>
+              </div>
+            </div>
+
+            {isPaid ? (
+              <>
+                <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90">
+                  <div className="font-semibold uppercase tracking-wider text-[9px] mb-1 flex items-center gap-1">
+                    <Sparkles className="size-3" /> HitPay
+                  </div>
+                  Platform leagues accept HitPay only. You'll be redirected to a secure checkout and bounced back here once payment succeeds.
+                </div>
+                <FooterRow>
+                  <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
+                  <PrimaryBtn onClick={doPaidJoin} icon={<CreditCard className="size-4" />}>
+                    Pay {priceLabel}
+                  </PrimaryBtn>
+                </FooterRow>
+              </>
+            ) : (
+              <>
+                <div className="rounded-xl border border-emerald-glow/30 bg-emerald-glow/[0.06] p-3 text-[11px] text-emerald-glow">
+                  This season is free to enter. Tap Join to be added to the ladder.
+                </div>
+                <FooterRow>
+                  <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
+                  <PrimaryBtn onClick={doFreeJoin} disabled={busy}>
+                    {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Join
+                  </PrimaryBtn>
+                </FooterRow>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StepDots({ step }: { step: 1 | 2 | 3 }) {
+  return (
+    <div className="flex items-center gap-2 mb-4">
+      {[1, 2, 3].map((n) => (
+        <div
+          key={n}
+          className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-primary" : "bg-border/60"}`}
+        />
+      ))}
+    </div>
+  );
+}
+function Bullet({ children }: { children: React.ReactNode }) {
+  return <div className="flex items-center gap-1"><span className="size-1 rounded-full bg-muted-foreground/60" />{children}</div>;
+}
+function FooterRow({ children }: { children: React.ReactNode }) {
+  return <div className="mt-4 flex items-center justify-end gap-2">{children}</div>;
+}
+function PrimaryBtn({ children, onClick, disabled, icon }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; icon?: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-semibold disabled:opacity-50"
+    >
+      {icon}{children}
+    </button>
+  );
+}
+function SecondaryBtn({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center justify-center rounded-full border border-border px-4 py-2 text-sm font-medium text-muted-foreground"
+    >
+      {children}
+    </button>
+  );
+}
