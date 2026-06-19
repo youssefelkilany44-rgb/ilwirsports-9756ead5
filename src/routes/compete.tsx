@@ -53,7 +53,7 @@ function CompetePage() {
           id, name, status, entry_fee_cents, currency, starts_at, ends_at,
           league:leagues!inner(id, name, format, sport)
         `)
-        .in("status", ["upcoming", "active", "registration_open"])
+        .in("status", ["open", "active"])
         .order("starts_at", { ascending: true });
       if (error) throw error;
 

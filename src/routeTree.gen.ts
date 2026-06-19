@@ -53,6 +53,7 @@ import { Route as FootballJohorRouteImport } from './routes/football-johor'
 import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
+import { Route as CompeteRouteImport } from './routes/compete'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as BlogRouteImport } from './routes/blog'
@@ -515,6 +516,11 @@ const EliteRoute = EliteRouteImport.update({
 const DiscoverRoute = DiscoverRouteImport.update({
   id: '/discover',
   path: '/discover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CompeteRoute = CompeteRouteImport.update({
+  id: '/compete',
+  path: '/compete',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -1801,6 +1807,7 @@ export interface FileRoutesByFullPath {
   '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/compete': typeof CompeteRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -2085,6 +2092,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/compete': typeof CompeteRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -2372,6 +2380,7 @@ export interface FileRoutesById {
   '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
+  '/compete': typeof CompeteRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
@@ -2661,6 +2670,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/cart'
     | '/checkout'
+    | '/compete'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -2945,6 +2955,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/cart'
     | '/checkout'
+    | '/compete'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -3231,6 +3242,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/cart'
     | '/checkout'
+    | '/compete'
     | '/discover'
     | '/elite'
     | '/find-sports-partner-malaysia'
@@ -3520,6 +3532,7 @@ export interface RootRouteChildren {
   BlogRoute: typeof BlogRouteWithChildren
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
+  CompeteRoute: typeof CompeteRoute
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
   FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
@@ -3961,6 +3974,13 @@ declare module '@tanstack/react-router' {
       path: '/discover'
       fullPath: '/discover'
       preLoaderRoute: typeof DiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compete': {
+      id: '/compete'
+      path: '/compete'
+      fullPath: '/compete'
+      preLoaderRoute: typeof CompeteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -6187,6 +6207,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogRoute: BlogRouteWithChildren,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
+  CompeteRoute: CompeteRoute,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
   FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
