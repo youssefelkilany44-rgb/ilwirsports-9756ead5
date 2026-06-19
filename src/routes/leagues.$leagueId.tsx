@@ -60,15 +60,12 @@ function LeagueDetail() {
 
   if (league.format === "flex_singles" || league.format === "flex_doubles") {
     return (
-      <>
-        <FlexLeagueShell
-          league={league as any}
-          leagueId={leagueId}
-          uid={uid ?? null}
-          myTier={asDisplayTier(myTier)}
-        />
-        <Outlet />
-      </>
+      <FlexLeagueShell
+        league={league as any}
+        leagueId={leagueId}
+        uid={uid ?? null}
+        myTier={asDisplayTier(myTier)}
+      />
     );
   }
 
