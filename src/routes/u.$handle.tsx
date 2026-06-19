@@ -47,6 +47,7 @@ import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
+import { FlexProfileSection } from "@/components/flex/FlexProfileSection";
 import { getMembershipTier } from "@/lib/membership-perks";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
