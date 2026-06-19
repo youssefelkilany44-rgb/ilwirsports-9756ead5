@@ -173,6 +173,8 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
     z.object({
       season_id: z.string().uuid(),
       division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+      payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
+      payment_ref: z.string().trim().min(1).max(500).optional(),
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -180,10 +182,18 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
 
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id")
+      .select("id, league_id, entry_fee_cents")
       .eq("id", data.season_id)
       .maybeSingle();
     if (sErr || !season) throw new Error("season_not_found");
+
+    const entry = Number(season.entry_fee_cents ?? 0);
+    const isPaid = entry > 0;
+    const method = data.payment_method ?? (isPaid ? "duitnow_receipt" : "free");
+    if (isPaid && method === "free") throw new Error("payment_required");
+    if (isPaid && method === "duitnow_receipt" && !(data.payment_ref && data.payment_ref.length >= 4)) {
+      throw new Error("payment_ref_required");
+    }
 
     let divisionId: string | null = null;
     if (data.division_code === "smart_placement") {
@@ -219,6 +229,20 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error || !row) throw new Error(error?.message ?? "join_failed");
+
+    if (isPaid) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("payment_audit_logs").insert({
+          actor_id: userId,
+          action: "flex_join_payment",
+          new_status: method === "hitpay" ? "pending_hitpay" : "pending_receipt",
+          reason: `season:${data.season_id} method:${method}${data.payment_ref ? ` ref:${data.payment_ref}` : ""}`,
+        } as any);
+      } catch {
+        // non-fatal
+      }
+    }
     return row;
   });
 
