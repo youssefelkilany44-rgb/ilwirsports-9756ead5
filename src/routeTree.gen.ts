@@ -219,6 +219,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
+import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
@@ -285,7 +286,6 @@ import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.st
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
-import { Route as LeaguesLeagueIdFlexMatchMatchIdRouteImport } from './routes/leagues.$leagueId.flex.match.$matchId'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
 import { Route as ApiPublicOgSessionSlugSlugRouteImport } from './routes/api.public.og.session-slug.$slug'
@@ -1371,6 +1371,12 @@ const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
   path: '/console',
   getParentRoute: () => LeaguesLeagueIdRoute,
 } as any)
+const FlexmatchLeagueIdMatchIdRoute =
+  FlexmatchLeagueIdMatchIdRouteImport.update({
+    id: '/flexmatch/$leagueId/$matchId',
+    path: '/flexmatch/$leagueId/$matchId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ClubsClubIdRoomRoute = ClubsClubIdRoomRouteImport.update({
   id: '/clubs_/$clubId/room',
   path: '/clubs/$clubId/room',
@@ -1734,12 +1740,6 @@ const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
     path: '/admin/notifications/hitpay-simulator',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const LeaguesLeagueIdFlexMatchMatchIdRoute =
-  LeaguesLeagueIdFlexMatchMatchIdRouteImport.update({
-    id: '/flex/match/$matchId',
-    path: '/flex/match/$matchId',
-    getParentRoute: () => LeaguesLeagueIdRoute,
-  } as any)
 const ApiPublicOgUserHandleRoute = ApiPublicOgUserHandleRouteImport.update({
   id: '/api/public/og/user/$handle',
   path: '/api/public/og/user/$handle',
@@ -2005,6 +2005,7 @@ export interface FileRoutesByFullPath {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2074,7 +2075,6 @@ export interface FileRoutesByFullPath {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
-  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof TabsIndexRoute
@@ -2288,6 +2288,7 @@ export interface FileRoutesByTo {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2357,7 +2358,6 @@ export interface FileRoutesByTo {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
-  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -2577,6 +2577,7 @@ export interface FileRoutesById {
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
+  '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2646,7 +2647,6 @@ export interface FileRoutesById {
   '/api/public/og/session-slug/$slug': typeof ApiPublicOgSessionSlugSlugRoute
   '/api/public/og/session/$sessionId': typeof ApiPublicOgSessionSessionIdRoute
   '/api/public/og/user/$handle': typeof ApiPublicOgUserHandleRoute
-  '/leagues/$leagueId/flex/match/$matchId': typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -2865,6 +2865,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -2934,7 +2935,6 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
-    | '/leagues/$leagueId/flex/match/$matchId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -3148,6 +3148,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
+    | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3217,7 +3218,6 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
-    | '/leagues/$leagueId/flex/match/$matchId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -3436,6 +3436,7 @@ export interface FileRouteTypes {
     | '/api/public/sw-error'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
+    | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
     | '/sessions/$sessionId/checkin'
@@ -3505,7 +3506,6 @@ export interface FileRouteTypes {
     | '/api/public/og/session-slug/$slug'
     | '/api/public/og/session/$sessionId'
     | '/api/public/og/user/$handle'
-    | '/leagues/$leagueId/flex/match/$matchId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -3608,6 +3608,7 @@ export interface RootRouteChildren {
   ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
   ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
+  FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
@@ -5124,6 +5125,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LeaguesLeagueIdConsoleRouteImport
       parentRoute: typeof LeaguesLeagueIdRoute
     }
+    '/flexmatch/$leagueId/$matchId': {
+      id: '/flexmatch/$leagueId/$matchId'
+      path: '/flexmatch/$leagueId/$matchId'
+      fullPath: '/flexmatch/$leagueId/$matchId'
+      preLoaderRoute: typeof FlexmatchLeagueIdMatchIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clubs_/$clubId/room': {
       id: '/clubs_/$clubId/room'
       path: '/clubs/$clubId/room'
@@ -5585,13 +5593,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/notifications/hitpay-simulator'
       preLoaderRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/leagues/$leagueId/flex/match/$matchId': {
-      id: '/leagues/$leagueId/flex/match/$matchId'
-      path: '/flex/match/$matchId'
-      fullPath: '/leagues/$leagueId/flex/match/$matchId'
-      preLoaderRoute: typeof LeaguesLeagueIdFlexMatchMatchIdRouteImport
-      parentRoute: typeof LeaguesLeagueIdRoute
     }
     '/api/public/og/user/$handle': {
       id: '/api/public/og/user/$handle'
@@ -6111,13 +6112,11 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
-  LeaguesLeagueIdFlexMatchMatchIdRoute: typeof LeaguesLeagueIdFlexMatchMatchIdRoute
 }
 
 const LeaguesLeagueIdRouteChildren: LeaguesLeagueIdRouteChildren = {
   LeaguesLeagueIdConsoleRoute: LeaguesLeagueIdConsoleRoute,
   LeaguesLeagueIdRegisterSeasonIdRoute: LeaguesLeagueIdRegisterSeasonIdRoute,
-  LeaguesLeagueIdFlexMatchMatchIdRoute: LeaguesLeagueIdFlexMatchMatchIdRoute,
 }
 
 const LeaguesLeagueIdRouteWithChildren = LeaguesLeagueIdRoute._addFileChildren(
@@ -6277,6 +6276,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
   ClubsClubIdManageRoute: ClubsClubIdManageRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
+  FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
