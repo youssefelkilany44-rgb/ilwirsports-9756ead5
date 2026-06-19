@@ -26,6 +26,7 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
+import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
 import { MembershipHomeSpotlight } from "@/components/membership/MembershipEntry";
@@ -568,8 +569,12 @@ function HomePage() {
       {/* Home → Leaderboards entry card (Part 2) */}
       <HomeLeaderboardCard />
 
+      {/* Compete · Flex Leagues entry */}
+      <HomeCompeteCard />
+
       {/* Weekly Top Movers — players climbing the XP board fastest */}
       <HomeTopMoversRail />
+
 
 
 
