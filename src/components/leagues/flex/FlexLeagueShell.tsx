@@ -38,6 +38,7 @@ export function FlexLeagueShell({
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [divisionId, setDivisionId] = useState<string | null>(null);
   const [scoringOpen, setScoringOpen] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
 
   const isDoubles = league.format === "flex_doubles";
 
