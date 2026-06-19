@@ -26,6 +26,7 @@ import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
+import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
 import { MembershipHomeSpotlight } from "@/components/membership/MembershipEntry";
