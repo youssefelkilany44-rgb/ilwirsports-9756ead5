@@ -43,6 +43,8 @@ export function FlexJoinSheet({
   const [divisionCode, setDivisionCode] = useState<string>("smart_placement");
   const [conductOk, setConductOk] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
+  const [receiptRef, setReceiptRef] = useState("");
 
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
@@ -52,11 +54,24 @@ export function FlexJoinSheet({
     [entry, currency],
   );
 
-  async function doFreeJoin() {
+  async function doJoin(method: "free" | "hitpay" | "duitnow_receipt") {
+    if (method === "duitnow_receipt" && receiptRef.trim().length < 4) {
+      return toast.error("Enter the DuitNow receipt reference (min 4 chars).");
+    }
     setBusy(true);
     try {
-      await joinFn({ data: { season_id: season.id, division_code: divisionCode } });
-      toast.success("You're in", { description: `Welcome to ${leagueName}.` });
+      await joinFn({
+        data: {
+          season_id: season.id,
+          division_code: divisionCode,
+          payment_method: method,
+          ...(method === "duitnow_receipt" ? { payment_ref: receiptRef.trim() } : {}),
+        },
+      });
+      toast.success(
+        method === "free" ? "You're in" : "Joined — payment pending review",
+        { description: method === "free" ? `Welcome to ${leagueName}.` : "Organizers will confirm your entry shortly." },
+      );
       qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
       qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
@@ -65,18 +80,11 @@ export function FlexJoinSheet({
       const msg = e?.message ?? "";
       if (msg.includes("already_joined")) toast.error("You're already in this season.");
       else if (msg.includes("division_not_found")) toast.error("Pick a different division.");
+      else if (msg.includes("payment_ref_required")) toast.error("Enter the DuitNow receipt reference.");
       else toast.error("Couldn't join", { description: msg });
     } finally {
       setBusy(false);
     }
-  }
-
-  async function doPaidJoin() {
-    // Flex HitPay order-link lands in Batch 3b. Surface a clear pending state
-    // instead of pretending payment succeeded.
-    toast.error("Payments connecting", {
-      description: "HitPay for flex leagues is wiring up in the next update. We'll email you when entry payments open.",
-    });
   }
 
   return (
