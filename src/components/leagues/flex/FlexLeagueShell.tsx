@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { ProposeMatchTab } from "./ProposeMatchTab";
+import { FlexJoinSheet } from "./FlexJoinSheet";
 
 type FlexTab = "overview" | "standings" | "matches" | "propose" | "players";
 
