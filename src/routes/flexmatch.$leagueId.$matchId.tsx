@@ -19,7 +19,7 @@ import {
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/leagues/$leagueId/flex/match/$matchId")({
+export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
   component: FlexMatchDetail,
 });
