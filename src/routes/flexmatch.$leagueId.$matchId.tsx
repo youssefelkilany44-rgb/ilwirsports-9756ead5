@@ -1,0 +1,464 @@
+/**
+ * Flex match detail — opponent header, QR/self-attest attendance, score
+ * submission (sets), confirm/dispute card for the receiver. Pulls match,
+ * result, and attendance live.
+ */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, MessageCircle, CheckCircle2, AlertTriangle, Trophy, MapPin, Clock, ChevronLeft, Plus, Minus } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
+import { useUserId } from "@/hooks/use-user-id";
+import {
+  recordMatchAttendance,
+  reportFlexResult,
+  confirmFlexResult,
+  disputeFlexResult,
+} from "@/lib/flex-leagues.functions";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
+  head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
+  component: FlexMatchDetail,
+});
+
+type Side = "a" | "b";
+type Participant = {
+  user_id: string;
+  side: Side;
+  isPartner: boolean;
+  rating: number;
+  profile: { display_name: string | null; avatar_url: string | null; display_tier: string | null } | null;
+};
+
+function FlexMatchDetail() {
+  const { leagueId, matchId } = Route.useParams();
+  const me = useUserId();
+  const qc = useQueryClient();
+
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["flex-match-detail", matchId],
+    queryFn: async () => {
+      const [{ data: match }, { data: result }, { data: attendance }] = await Promise.all([
+        supabase
+          .from("flex_matches")
+          .select(
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, " +
+              "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating), " +
+              "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating), " +
+              "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating), " +
+              "partner_b:flex_players!flex_matches_partner_b_id_fkey(user_id, rating)",
+          )
+          .eq("id", matchId)
+          .maybeSingle(),
+        supabase
+          .from("flex_match_results")
+          .select("id, status, winner_side, sets, reported_by, confirmed_by, dispute_note, counter_sets, counter_winner_side, reported_at, confirmed_at")
+          .eq("match_id", matchId)
+          .maybeSingle(),
+        supabase
+          .from("flex_match_attendance")
+          .select("user_id, attended_at")
+          .eq("match_id", matchId),
+      ]);
+      if (!match) return null;
+      const m: any = match;
+
+      const sides: Array<{ rec: any; side: Side; isPartner: boolean }> = [
+        { rec: m.side_a, side: "a" as Side, isPartner: false },
+        { rec: m.partner_a, side: "a" as Side, isPartner: true },
+        { rec: m.side_b, side: "b" as Side, isPartner: false },
+        { rec: m.partner_b, side: "b" as Side, isPartner: true },
+      ].filter((x) => x.rec?.user_id);
+
+      const ids = sides.map((s) => s.rec.user_id);
+      const { data: profs } = ids.length
+        ? await supabase
+            .from("profiles")
+            .select("id, display_name, avatar_url, display_tier")
+            .in("id", ids)
+        : { data: [] as any[] };
+      const pm: Record<string, any> = {};
+      (profs ?? []).forEach((p: any) => { pm[p.id] = p; });
+
+      const participants: Participant[] = sides.map((s) => ({
+        user_id: s.rec.user_id,
+        side: s.side,
+        isPartner: s.isPartner,
+        rating: s.rec.rating ?? 1500,
+        profile: pm[s.rec.user_id] ?? null,
+      }));
+
+      const attendanceSet = new Set((attendance ?? []).map((a: any) => a.user_id));
+      return { match, result, participants, attendanceSet };
+    },
+  });
+
+  if (isLoading) {
+    return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
+  }
+  if (!data) {
+    return <div className="p-8 text-center text-muted-foreground">Match not found.</div>;
+  }
+
+  const { match: rawMatch, result, participants, attendanceSet } = data;
+  const match = rawMatch as any;
+  const mySide = participants.find((p) => p.user_id === me)?.side ?? null;
+  const opponentSide: Side | null = mySide ? (mySide === "a" ? "b" : "a") : null;
+  const opponents = participants.filter((p) => p.side !== mySide);
+  const isParticipant = !!mySide;
+  const attended = match.status === "attended" || match.status === "reported" || match.status === "confirmed" || match.status === "auto_confirmed";
+  const opponentMain = opponents.find((p) => !p.isPartner) ?? opponents[0];
+
+  const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["flex-match-detail", matchId] }); };
+
+  return (
+    <div className="min-h-screen pb-24">
+      <div className="px-4 pt-5">
+        <Link
+          to="/leagues/$leagueId"
+          params={{ leagueId }}
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground"
+        >
+          <ChevronLeft className="size-3.5" /> Back to league
+        </Link>
+      </div>
+
+      {/* Opponent header */}
+      <div className="px-4 mt-4">
+        <div className="rounded-2xl border border-border bg-card/60 p-4 flex items-center gap-3">
+          {opponentMain ? (
+            <>
+              <AvatarTier
+                userId={opponentMain.user_id}
+                avatarUrl={opponentMain.profile?.avatar_url ?? null}
+                displayName={opponentMain.profile?.display_name ?? "Opponent"}
+                tier={asDisplayTier(opponentMain.profile?.display_tier ?? "free") as DisplayTier}
+                size={44}
+              />
+              <div className="flex-1 min-w-0">
+                <div className="font-semibold truncate">{opponentMain.profile?.display_name ?? "Opponent"}</div>
+                <div className="text-[11px] text-muted-foreground">
+                  Rating {Math.round(opponentMain.rating)} · {match.deuce_format}
+                </div>
+              </div>
+              <Link
+                to="/dm/$userId"
+                params={{ userId: opponentMain.user_id }}
+                className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[11px] font-medium hover:bg-card"
+              >
+                <MessageCircle className="size-3" /> Coordinate
+              </Link>
+            </>
+          ) : (
+            <div className="text-sm text-muted-foreground">Match participants loading…</div>
+          )}
+        </div>
+      </div>
+
+      {/* Meta */}
+      <div className="px-4 mt-3 grid grid-cols-2 gap-2">
+        <Meta icon={Clock} label="Scheduled" value={match.scheduled_at ? new Date(match.scheduled_at).toLocaleString() : "Coordinate in chat"} />
+        <Meta
+          icon={MapPin}
+          label="Venue / Session"
+          value={
+            match.session_id ? (
+              <Link to="/sessions/$sessionId" params={{ sessionId: match.session_id }} className="text-primary">Open session</Link>
+            ) : (
+              "TBD"
+            )
+          }
+        />
+      </div>
+
+      {/* Attendance */}
+      <SectionCard title="Attendance" subtitle="Both sides must mark attended before scores can be reported.">
+        <div className="space-y-1.5">
+          {participants.map((p) => {
+            const here = attendanceSet.has(p.user_id);
+            const isMe = p.user_id === me;
+            return (
+              <div key={p.user_id} className="flex items-center gap-2.5">
+                <AvatarTier
+                  userId={p.user_id}
+                  avatarUrl={p.profile?.avatar_url ?? null}
+                  displayName={p.profile?.display_name ?? "Player"}
+                  tier={asDisplayTier(p.profile?.display_tier ?? "free")}
+                  size={22}
+                  noOpen
+                />
+                <span className="text-sm flex-1 truncate">
+                  {p.profile?.display_name ?? "Player"}
+                  {isMe && <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">You</span>}
+                </span>
+                {here ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-emerald-glow font-semibold">
+                    <CheckCircle2 className="size-3" /> Here
+                  </span>
+                ) : isMe ? (
+                  <MarkAttendedButton matchId={matchId} userId={p.user_id} onDone={refresh} />
+                ) : (
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Waiting</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!attended && (
+          <p className="mt-3 text-[11px] text-muted-foreground leading-relaxed">
+            Scan the venue QR code at the session, or tap "I'm here" once you arrive.
+          </p>
+        )}
+      </SectionCard>
+
+      {/* Score / Result */}
+      {result ? (
+        <ResultCard
+          result={result}
+          participants={participants}
+          mySide={mySide}
+          matchId={matchId}
+          onDone={refresh}
+        />
+      ) : isParticipant && attended ? (
+        <ReportScoreCard matchId={matchId} onDone={refresh} />
+      ) : isParticipant ? (
+        <SectionCard title="Submit result">
+          <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90 flex gap-2">
+            <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+            <span>You'll be able to submit the score once both sides are marked attended. Mark yourself attended above.</span>
+          </div>
+        </SectionCard>
+      ) : null}
+    </div>
+  );
+}
+
+function Meta({ icon: Icon, label, value }: { icon: any; label: string; value: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-border bg-card/40 p-3">
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1">
+        <Icon className="size-3" /> {label}
+      </div>
+      <div className="mt-1 text-sm">{value}</div>
+    </div>
+  );
+}
+
+function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  return (
+    <div className="px-4 mt-4">
+      <div className="rounded-2xl border border-border bg-card/60 p-4">
+        <div className="text-sm font-semibold">{title}</div>
+        {subtitle && <div className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</div>}
+        <div className="mt-3">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function MarkAttendedButton({ matchId, userId, onDone }: { matchId: string; userId: string; onDone: () => void }) {
+  const fn = useServerFn(recordMatchAttendance);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await fn({ data: { match_id: matchId, user_id: userId } });
+          toast.success("Marked attended");
+          onDone();
+        } catch (e: any) {
+          toast.error("Couldn't mark attendance", { description: e?.message });
+        } finally { setBusy(false); }
+      }}
+      disabled={busy}
+      className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+    >
+      {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm here
+    </button>
+  );
+}
+
+function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => void }) {
+  const fn = useServerFn(reportFlexResult);
+  const [sets, setSets] = useState<Array<{ a: number; b: number }>>([{ a: 0, b: 0 }]);
+  const [busy, setBusy] = useState(false);
+
+  const winnerSide = useMemo<Side | null>(() => {
+    let aSets = 0, bSets = 0;
+    sets.forEach((s) => { if (s.a > s.b) aSets++; else if (s.b > s.a) bSets++; });
+    if (aSets === bSets) return null;
+    return aSets > bSets ? "a" : "b";
+  }, [sets]);
+
+  const setSet = (i: number, side: Side, val: number) => {
+    setSets((cur) => cur.map((s, idx) => (idx === i ? { ...s, [side]: Math.max(0, val) } : s)));
+  };
+
+  const submit = async () => {
+    if (!winnerSide) {
+      toast.error("Add a winning set difference");
+      return;
+    }
+    setBusy(true);
+    try {
+      await fn({ data: { match_id: matchId, winner_side: winnerSide, sets, match_format: "best_of_3_sets" } });
+      toast.success("Score reported", { description: "Your opponent will confirm or dispute." });
+      onDone();
+    } catch (e: any) {
+      toast.error("Couldn't submit", { description: e?.message });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <SectionCard title="Submit result" subtitle="Enter the games won per set. Your opponent confirms after.">
+      <div className="space-y-2">
+        {sets.map((s, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
+            <div className="text-[11px] text-muted-foreground">Set {i + 1}</div>
+            <SetStepper label="You" value={s.a} onChange={(v) => setSet(i, "a", v)} />
+            <span className="text-xs text-muted-foreground">—</span>
+            <SetStepper label="Opp" value={s.b} onChange={(v) => setSet(i, "b", v)} />
+          </div>
+        ))}
+        <div className="flex gap-2">
+          {sets.length < 5 && (
+            <button onClick={() => setSets([...sets, { a: 0, b: 0 }])}
+              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground">
+              + Set
+            </button>
+          )}
+          {sets.length > 1 && (
+            <button onClick={() => setSets(sets.slice(0, -1))}
+              className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground">
+              − Set
+            </button>
+          )}
+        </div>
+        <button
+          onClick={submit}
+          disabled={busy || !winnerSide}
+          className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-semibold disabled:opacity-50"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Trophy className="size-4" />}
+          Submit score
+        </button>
+      </div>
+    </SectionCard>
+  );
+}
+
+function SetStepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="inline-flex items-center gap-1">
+      <button onClick={() => onChange(value - 1)} aria-label={`Decrease ${label}`}
+        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground">
+        <Minus className="size-3" />
+      </button>
+      <div className="w-8 text-center text-sm font-semibold tabular-nums">{value}</div>
+      <button onClick={() => onChange(value + 1)} aria-label={`Increase ${label}`}
+        className="rounded-md border border-border w-7 h-7 grid place-items-center text-muted-foreground">
+        <Plus className="size-3" />
+      </button>
+    </div>
+  );
+}
+
+function ResultCard({
+  result, participants, mySide, matchId, onDone,
+}: {
+  result: any; participants: Participant[]; mySide: Side | null; matchId: string; onDone: () => void;
+}) {
+  const confirmFn = useServerFn(confirmFlexResult);
+  const disputeFn = useServerFn(disputeFlexResult);
+  const me = useUserId();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState<"confirm" | "dispute" | null>(null);
+  const iAmReceiver = result.status === "pending_confirm" && result.reported_by !== me && mySide;
+  const sets: Array<{ a: number; b: number }> = Array.isArray(result.sets) ? result.sets : [];
+
+  const status = result.status as string;
+  const statusLabel: Record<string, { label: string; tone: string }> = {
+    pending_confirm: { label: "Awaiting confirm", tone: "border-amber-400/40 text-amber-200 bg-amber-500/10" },
+    confirmed:       { label: "Confirmed",        tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
+    auto_confirmed:  { label: "Auto-confirmed",   tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
+    disputed:        { label: "Disputed — organizer",  tone: "border-red-400/40 text-red-300 bg-red-500/10" },
+    organizer_resolved: { label: "Organizer resolved", tone: "border-emerald-glow/40 text-emerald-glow bg-emerald-glow/10" },
+  };
+  const meta = statusLabel[status] ?? { label: status, tone: "border-border text-muted-foreground" };
+
+  return (
+    <SectionCard title="Result">
+      <div className="flex items-center justify-between">
+        <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${meta.tone}`}>{meta.label}</span>
+        <span className="text-[11px] text-muted-foreground">Winner: side {String(result.winner_side ?? "").toUpperCase()}</span>
+      </div>
+      <div className="mt-3 grid grid-cols-[auto_1fr] gap-y-1 gap-x-3 text-sm">
+        {sets.map((s, i) => (
+          <RowSet key={i} label={`Set ${i + 1}`} a={s.a} b={s.b} />
+        ))}
+      </div>
+
+      {iAmReceiver && (
+        <div className="mt-4 space-y-2 border-t border-border/60 pt-3">
+          <div className="text-[11px] text-muted-foreground">
+            Your opponent reported this score. Confirm if correct, or dispute and add a note for the organizer.
+          </div>
+          <textarea
+            placeholder="Optional dispute note (only used if you dispute)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs"
+            rows={2}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              disabled={!!busy}
+              onClick={async () => {
+                setBusy("confirm");
+                try { await confirmFn({ data: { match_id: matchId } }); toast.success("Confirmed"); onDone(); }
+                catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                finally { setBusy(null); }
+              }}
+              className="rounded-full bg-primary text-primary-foreground py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {busy === "confirm" ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />} Confirm
+            </button>
+            <button
+              disabled={!!busy || note.trim().length < 2}
+              onClick={async () => {
+                setBusy("dispute");
+                try { await disputeFn({ data: { match_id: matchId, note: note.trim() } }); toast.success("Dispute filed"); onDone(); }
+                catch (e: any) { toast.error(e?.message ?? "Failed"); }
+                finally { setBusy(null); }
+              }}
+              className="rounded-full border border-red-400/40 text-red-300 py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {busy === "dispute" ? <Loader2 className="size-3.5 animate-spin" /> : <AlertTriangle className="size-3.5" />} Dispute
+            </button>
+          </div>
+        </div>
+      )}
+
+      {status === "disputed" && result.dispute_note && (
+        <div className="mt-4 rounded-xl border border-red-400/30 bg-red-500/[0.06] p-3 text-[11px] text-red-200/90">
+          <div className="font-semibold uppercase tracking-wider text-[9px] mb-1">Dispute note</div>
+          {result.dispute_note}
+        </div>
+      )}
+    </SectionCard>
+  );
+}
+
+function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
+  return (
+    <>
+      <span className="text-[11px] text-muted-foreground self-center">{label}</span>
+      <span className="tabular-nums font-semibold">{a} <span className="text-muted-foreground mx-1">—</span> {b}</span>
+    </>
+  );
+}
