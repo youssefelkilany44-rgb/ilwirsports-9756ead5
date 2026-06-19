@@ -60,7 +60,7 @@ function FlexMatchDetail() {
           .maybeSingle(),
         supabase
           .from("flex_match_attendance")
-          .select("user_id, scanned_at")
+          .select("user_id, attended_at")
           .eq("match_id", matchId),
       ]);
       if (!match) return null;
