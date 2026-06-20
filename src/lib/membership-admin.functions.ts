@@ -210,7 +210,14 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    let before: unknown = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows } = await supabaseAdmin
+        .from("memberships").select("*").eq("user_id", data.user_id);
+      before = rows;
+    } catch {}
     const { error } = await supabase.rpc("admin_reset_test_membership", {
       _user_id: data.user_id,
       _note: data.note ?? null,
