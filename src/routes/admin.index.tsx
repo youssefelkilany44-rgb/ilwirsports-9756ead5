@@ -5,7 +5,10 @@
  * Function-first grid of every admin area, admin-gated by the parent
  * /admin route (see src/routes/admin.tsx beforeLoad → has_role 'admin').
  */
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import {
   LayoutDashboard,
   Trophy,
@@ -19,7 +22,10 @@ import {
   Bell,
   ArrowUpRight,
   Sparkles,
+  FlaskConical,
+  Copy,
 } from "lucide-react";
+import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -84,7 +90,84 @@ function AdminMissionControl() {
           </div>
         </section>
       )}
+
+      <E2ESeedPanel />
     </div>
+  );
+}
+
+function E2ESeedPanel() {
+  const run = useServerFn(seedFlexE2EUsers);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<any>(null);
+
+  const onClick = async () => {
+    setBusy(true);
+    try {
+      const r = await run();
+      setResult(r);
+      toast.success("E2E seed complete");
+      (r as any)?.warnings?.forEach((w: string) => toast.warning(w));
+    } catch (e: any) {
+      toast.error(e?.message ?? "Seed failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const json = result ? JSON.stringify(result, null, 2) : "";
+  const copy = async () => {
+    if (!json) return;
+    await navigator.clipboard.writeText(json);
+    toast.success("Copied JSON");
+  };
+
+  return (
+    <section>
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        Developer tools
+      </h2>
+      <div className="rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-[#04100c] to-[#02080a] p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <FlaskConical className="h-4 w-4 text-emerald-300" />
+              <h3 className="font-display text-lg font-bold text-emerald-50">Seed E2E test data</h3>
+            </div>
+            <p className="mt-1 text-sm text-emerald-100/60">
+              Idempotent fixture for the flex-feed-reactions cross-account spec. Provisions two
+              confirmed users, a tennis-singles league, season, division, and one confirmed match.
+            </p>
+          </div>
+          <button
+            onClick={onClick}
+            disabled={busy}
+            data-testid="seed-flex-e2e-users"
+            className="rounded-full bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 transition-colors hover:bg-emerald-500/30 disabled:opacity-60"
+          >
+            {busy ? "Seeding…" : "Run seed"}
+          </button>
+        </div>
+        {result && (
+          <div className="mt-4">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200/60">
+                Copy into GitHub secrets
+              </p>
+              <button
+                onClick={copy}
+                className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-xs text-emerald-200 ring-1 ring-emerald-400/20"
+              >
+                <Copy className="h-3 w-3" /> Copy
+              </button>
+            </div>
+            <pre className="overflow-x-auto rounded-lg bg-black/40 p-3 text-[11px] leading-relaxed text-emerald-100/80 ring-1 ring-emerald-500/10">
+{json}
+            </pre>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
