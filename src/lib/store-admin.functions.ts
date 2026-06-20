@@ -304,6 +304,14 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
       _version_id: data.version_id,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.rollback",
+      targetTable: "store_versions",
+      targetId: data.version_id,
+      before: null,
+      after: result as any,
+    });
     return result;
   });
 
