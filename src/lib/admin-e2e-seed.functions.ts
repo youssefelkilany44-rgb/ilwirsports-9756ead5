@@ -204,7 +204,8 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       divisionId = data.id as string;
     }
 
-    // 6) flex_players
+    // 6) flex_players (capture player row IDs)
+    const playerIdByUser: Record<string, string> = {};
     for (const uid of [alphaUserId, betaUserId, modUserId, plainUserId]) {
       const { data: existing } = await supabaseAdmin
         .from("flex_players")
@@ -212,24 +213,33 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .eq("season_id", seasonId)
         .eq("user_id", uid)
         .maybeSingle();
-      if (!existing) {
-        const { error } = await supabaseAdmin.from("flex_players").insert({
-          season_id: seasonId,
-          user_id: uid,
-          division_id: divisionId,
-          status: "active",
-        });
+      if (existing?.id) {
+        playerIdByUser[uid] = existing.id as string;
+      } else {
+        const { data, error } = await supabaseAdmin
+          .from("flex_players")
+          .insert({
+            season_id: seasonId,
+            user_id: uid,
+            division_id: divisionId,
+            status: "active",
+          })
+          .select("id")
+          .single();
         if (error) throw new Error(`flex_players insert (${uid}): ${error.message}`);
+        playerIdByUser[uid] = data.id as string;
       }
     }
+    const alphaPlayerId = playerIdByUser[alphaUserId];
+    const betaPlayerId  = playerIdByUser[betaUserId];
 
     // 7) flex_match
     const { data: existingMatch } = await supabaseAdmin
       .from("flex_matches")
       .select("id")
       .eq("season_id", seasonId)
-      .eq("side_a_player_id", alphaUserId)
-      .eq("side_b_player_id", betaUserId)
+      .eq("side_a_player_id", alphaPlayerId)
+      .eq("side_b_player_id", betaPlayerId)
       .maybeSingle();
     let matchId: string = (existingMatch?.id as string) ?? "";
     if (!matchId) {
@@ -238,8 +248,8 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .insert({
           season_id: seasonId,
           division_id: divisionId,
-          side_a_player_id: alphaUserId,
-          side_b_player_id: betaUserId,
+          side_a_player_id: alphaPlayerId,
+          side_b_player_id: betaPlayerId,
           status: "confirmed",
         })
         .select("id")
