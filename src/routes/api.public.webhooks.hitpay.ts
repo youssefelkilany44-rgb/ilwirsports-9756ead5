@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { recordHitpayWebhookEvent } from "@/lib/hitpay-idempotency.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
 function verifyHmac(payload: Record<string, string>, salt: string): boolean {
@@ -107,6 +108,33 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           });
           return new Response("Invalid signature", { status: 401 });
         }
+
+        // ---- Idempotency gate (Batch 4) ----
+        // HitPay retries on non-2xx (and occasionally even after 2xx). Without
+        // a dedupe gate, a retried "completed" event would re-activate the
+        // same flex_players row + double-insert payment_audit_logs. Insert
+        // into hitpay_webhook_events (UNIQUE on payment_request_id+event_type)
+        // BEFORE any downstream writes; if duplicate, short-circuit 200 OK.
+        const dedupeKey = providerRef ?? orderId ?? recurringBillingId;
+        if (dedupeKey && eventType) {
+          const { duplicate } = await recordHitpayWebhookEvent(
+            supabaseAdmin as any,
+            { paymentRequestId: dedupeKey, eventType, payload },
+          );
+          if (duplicate) {
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: "duplicate ignored",
+            });
+            return new Response("duplicate ignored", { status: 200 });
+          }
+        }
+
 
         // ---- Membership recurring billing branch ----
         // Initial activation arrives with reference `mem_<intentId>`.
@@ -370,7 +398,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         } else if (newPaymentStatus === "failed") {
           await supabaseAdmin
             .from("orders")
-            .update({ status: "cancelled" })
+            .update({ status: "failed" as any })
             .eq("id", orderId);
         }
 

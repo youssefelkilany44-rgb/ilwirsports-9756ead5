@@ -2286,6 +2286,30 @@ export type Database = {
         }
         Relationships: []
       }
+      hitpay_webhook_events: {
+        Row: {
+          event_type: string
+          id: string
+          payment_request_id: string
+          raw_payload: Json | null
+          received_at: string
+        }
+        Insert: {
+          event_type: string
+          id?: string
+          payment_request_id: string
+          raw_payload?: Json | null
+          received_at?: string
+        }
+        Update: {
+          event_type?: string
+          id?: string
+          payment_request_id?: string
+          raw_payload?: Json | null
+          received_at?: string
+        }
+        Relationships: []
+      }
       invite_short_codes: {
         Row: {
           club_id: string | null
@@ -8290,6 +8314,8 @@ export type Database = {
         | "refunded"
         | "packed"
         | "pending_review"
+        | "failed"
+        | "abandoned"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
       payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
@@ -8570,6 +8596,8 @@ export const Constants = {
         "refunded",
         "packed",
         "pending_review",
+        "failed",
+        "abandoned",
       ],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
       payment_message_kind: ["text", "image", "system", "quick_action"],

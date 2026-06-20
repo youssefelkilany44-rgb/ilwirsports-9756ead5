@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
+import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 
 const DIV_BLURB: Record<string, string> = {
@@ -44,6 +45,7 @@ export function FlexJoinSheet({
   const qc = useQueryClient();
   const joinFn = useServerFn(joinFlexDivision);
   const startCheckout = useServerFn(startFlexEntryCheckout);
+  const markOrder = useServerFn(markFlexOrderState);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [divisionCode, setDivisionCode] = useState<string>("smart_placement");
   const [conductOk, setConductOk] = useState(false);
@@ -51,7 +53,7 @@ export function FlexJoinSheet({
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
-  const [embed, setEmbed] = useState<{ url: string; id: string; mode: "sandbox" | "live" } | null>(null);
+  const [embed, setEmbed] = useState<{ url: string; id: string; mode: "sandbox" | "live"; orderId: string } | null>(null);
 
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
@@ -69,8 +71,8 @@ export function FlexJoinSheet({
           data: { season_id: season.id, division_code: divisionCode },
         });
         // Drop-in / embedded: render HitPay's iframe checkout INSIDE the sheet.
-        if (res?.url && res?.payment_request_id) {
-          setEmbed({ url: res.url, id: res.payment_request_id, mode: res.mode ?? "sandbox" });
+        if (res?.url && res?.payment_request_id && res?.order_id) {
+          setEmbed({ url: res.url, id: res.payment_request_id, mode: res.mode ?? "sandbox", orderId: res.order_id });
           return;
         }
         toast.error("Couldn't start checkout");
@@ -215,11 +217,29 @@ export function FlexJoinSheet({
                 setEmbed(null);
                 onClose();
               }}
-              onClose={() => setEmbed(null)}
-              onError={(e: any) => toast.error("Payment failed", { description: e?.message ?? "Try again." })}
+              onClose={() => {
+                // User closed the drop-in without paying — mark abandoned so
+                // pending orders don't accumulate. Late-arriving webhook can
+                // still flip it to paid (idempotent on the server).
+                markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+                setEmbed(null);
+              }}
+              onError={(e: any) => {
+                toast.error("Payment failed", { description: e?.message ?? "Try again." });
+                markOrder({ data: { order_id: embed.orderId, state: "failed" } }).catch(() => {});
+                setEmbed(null);
+                setStep(2);
+              }}
             />
             <FooterRow>
-              <SecondaryBtn onClick={() => setEmbed(null)}>Cancel</SecondaryBtn>
+              <SecondaryBtn
+                onClick={() => {
+                  markOrder({ data: { order_id: embed.orderId, state: "abandoned" } }).catch(() => {});
+                  setEmbed(null);
+                }}
+              >
+                Cancel
+              </SecondaryBtn>
             </FooterRow>
           </>
         )}
