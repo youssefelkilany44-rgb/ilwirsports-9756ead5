@@ -29,7 +29,7 @@ const TABS: Array<{ k: FlexTab; label: string; icon: React.ComponentType<{ class
 export function FlexLeagueShell({
   league, leagueId, uid, myTier,
 }: {
-  league: { id: string; name: string; sport: string; format: string; city: string | null; description: string | null; sport_config: any };
+  league: { id: string; name: string; sport: string; format: string; city: string | null; description: string | null; sport_config: any; club_id?: string | null };
   leagueId: string;
   uid: string | null;
   myTier: DisplayTier;
@@ -226,6 +226,7 @@ export function FlexLeagueShell({
           season={activeSeason as any}
           divisions={divisions as any}
           leagueName={league.name}
+          isPlatformLeague={!league.club_id}
           onClose={() => setJoinOpen(false)}
         />
       )}

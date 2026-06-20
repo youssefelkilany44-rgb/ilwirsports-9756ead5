@@ -282,8 +282,59 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select("user_id")
+            .select("user_id, notes")
             .maybeSingle();
+
+          // Activate flex_players row for flex-league entry orders.
+          const notes = (order as any)?.notes as string | null;
+          if (order?.user_id && notes && notes.startsWith("flex_entry:")) {
+            try {
+              const [, seasonId, divCode] = notes.split(":");
+              // Resolve division id
+              const { data: season } = await supabaseAdmin
+                .from("league_seasons")
+                .select("league_id")
+                .eq("id", seasonId)
+                .maybeSingle();
+              let divisionId: string | null = null;
+              if (season?.league_id) {
+                const code = divCode === "smart_placement" ? "C" : divCode;
+                const { data: div } = await supabaseAdmin
+                  .from("league_divisions")
+                  .select("id")
+                  .eq("league_id", season.league_id)
+                  .eq("code", code)
+                  .maybeSingle();
+                divisionId = (div?.id as string) ?? null;
+              }
+              if (divisionId) {
+                const { data: existing } = await supabaseAdmin
+                  .from("flex_players")
+                  .select("id")
+                  .eq("season_id", seasonId)
+                  .eq("user_id", order.user_id as string)
+                  .maybeSingle();
+                if (!existing?.id) {
+                  await supabaseAdmin.from("flex_players").insert({
+                    season_id: seasonId,
+                    user_id: order.user_id as string,
+                    division_id: divisionId,
+                    rating: 1500,
+                    rating_deviation: 350,
+                  } as any);
+                }
+                await supabaseAdmin.from("payment_audit_logs").insert({
+                  actor_id: order.user_id as string,
+                  action: "flex_entry_confirmed",
+                  new_status: "active",
+                  reason: `order:${orderId} ${notes}`,
+                } as any);
+              }
+            } catch (e) {
+              console.warn("[hitpay] flex activation failed", (e as Error).message);
+            }
+          }
+
           if (order?.user_id) {
             try {
               const { notifyUsers } = await import("@/lib/notify.server");
