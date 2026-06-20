@@ -341,6 +341,8 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   action: "flex_entry_confirmed",
                   new_status: "active",
                   reason: `order:${orderId} ${notes}`,
+                  payment_id: priorPayment?.id ?? null,
+                  session_id: null,
                 } as any);
               }
             } catch (e) {
