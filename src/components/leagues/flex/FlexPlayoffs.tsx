@@ -204,10 +204,10 @@ export function FlexPlayoffs({
         </span>
       </div>
 
-      <div className="overflow-x-auto -mx-4 px-4">
+      <div className="overflow-x-auto -mx-4 px-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex gap-4 min-w-max pb-4">
           {data.pairs.map((round, ri) => (
-            <div key={ri} className="flex flex-col gap-3 min-w-[220px]">
+            <div key={ri} className="flex flex-col gap-3 min-w-[78vw] sm:min-w-[240px] snap-start">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 {titles[ri]}
               </div>
@@ -241,18 +241,31 @@ function SlotRow({ slot, winner }: { slot: Slot; winner: boolean }) {
       winner ? "bg-emerald-glow/[0.07]" : ""
     }`}>
       <div className="min-w-0 flex items-center gap-2">
-        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-border/60 bg-background/40 text-[10px] font-semibold tabular-nums text-muted-foreground">
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background/40 text-[10px] font-semibold tabular-nums text-muted-foreground">
           {slot.seed ?? "—"}
         </span>
+        {slot.user_id ? (
+          <AvatarTier
+            userId={slot.user_id}
+            avatarUrl={slot.avatar_url}
+            displayName={slot.name}
+            tier={asDisplayTier(slot.tier ?? "free")}
+            size={22}
+            noOpen
+          />
+        ) : (
+          <span className="h-[22px] w-[22px] shrink-0 rounded-full border border-dashed border-border/60" aria-hidden />
+        )}
         <span className={`truncate ${winner ? "text-emerald-glow font-semibold" : !slot.decided ? "text-muted-foreground italic" : ""}`}>
           {slot.name}
         </span>
       </div>
       {slot.rating != null && (
-        <span className="text-[10px] tabular-nums text-muted-foreground">{Math.round(slot.rating)}</span>
+        <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(slot.rating)}</span>
       )}
     </div>
   );
+}
 }
 
 function pairKey(a: string, b: string) {
