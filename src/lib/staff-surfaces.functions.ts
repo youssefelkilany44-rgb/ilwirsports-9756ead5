@@ -450,12 +450,8 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
           targets.map((p: any) => ({
             user_id: p.user_id,
             type: "session_cancelled",
-            payload: {
-              session_id: data.sessionId,
-              session_title: (before as any).title,
-              reason: data.reason,
-              by: "staff",
-            },
+            title: `Session cancelled: ${(before as any).title ?? "session"}`,
+            body: data.reason,
           })),
         );
       }
