@@ -411,6 +411,14 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[approveManualPayment] notify failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "payment.manual_approve",
+      targetTable: "payments",
+      targetId: payment.id,
+      before: { ...payment, status: "pending" },
+      after: { ...payment, status: "succeeded" },
+    });
     return { ok: true };
   });
 
