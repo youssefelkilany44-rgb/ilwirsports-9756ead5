@@ -3349,6 +3349,93 @@ export type Database = {
         }
         Relationships: []
       }
+      organizer_applications: {
+        Row: {
+          city: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          ig_handle: string | null
+          pitch_text: string
+          reviewer_id: string | null
+          reviewer_note: string | null
+          sport: string
+          status: Database["public"]["Enums"]["organizer_application_status"]
+          support_thread_id: string | null
+          user_id: string
+          venues_text: string
+          whatsapp: string
+        }
+        Insert: {
+          city: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          ig_handle?: string | null
+          pitch_text: string
+          reviewer_id?: string | null
+          reviewer_note?: string | null
+          sport: string
+          status?: Database["public"]["Enums"]["organizer_application_status"]
+          support_thread_id?: string | null
+          user_id: string
+          venues_text: string
+          whatsapp: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          ig_handle?: string | null
+          pitch_text?: string
+          reviewer_id?: string | null
+          reviewer_note?: string | null
+          sport?: string
+          status?: Database["public"]["Enums"]["organizer_application_status"]
+          support_thread_id?: string | null
+          user_id?: string
+          venues_text?: string
+          whatsapp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizer_applications_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "organizer_applications_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organizer_applications_support_thread_id_fkey"
+            columns: ["support_thread_id"]
+            isOneToOne: false
+            referencedRelation: "dm_threads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organizer_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "organizer_applications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       participant_payments: {
         Row: {
           amount_cents: number | null
@@ -4234,6 +4321,7 @@ export type Database = {
           avatar_url: string | null
           bio: string | null
           bio_public: string | null
+          can_organize: boolean
           city: string | null
           created_at: string
           display_name: string | null
@@ -4241,15 +4329,20 @@ export type Database = {
           fit_pref: string | null
           id: string
           is_public: boolean
+          is_verified: boolean
           jersey_size: string | null
           onboarded: boolean
+          organizer_approved_at: string | null
           updated_at: string
           username: string | null
+          verified_at: string | null
+          verified_by: string | null
         }
         Insert: {
           avatar_url?: string | null
           bio?: string | null
           bio_public?: string | null
+          can_organize?: boolean
           city?: string | null
           created_at?: string
           display_name?: string | null
@@ -4257,15 +4350,20 @@ export type Database = {
           fit_pref?: string | null
           id: string
           is_public?: boolean
+          is_verified?: boolean
           jersey_size?: string | null
           onboarded?: boolean
+          organizer_approved_at?: string | null
           updated_at?: string
           username?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
         Update: {
           avatar_url?: string | null
           bio?: string | null
           bio_public?: string | null
+          can_organize?: boolean
           city?: string | null
           created_at?: string
           display_name?: string | null
@@ -4273,12 +4371,31 @@ export type Database = {
           fit_pref?: string | null
           id?: string
           is_public?: boolean
+          is_verified?: boolean
           jersey_size?: string | null
           onboarded?: boolean
+          organizer_approved_at?: string | null
           updated_at?: string
           username?: string | null
+          verified_at?: string | null
+          verified_by?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "profiles_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles_private: {
         Row: {
@@ -8372,6 +8489,11 @@ export type Database = {
         | "pending_review"
         | "failed"
         | "abandoned"
+      organizer_application_status:
+        | "pending"
+        | "needs_info"
+        | "approved"
+        | "rejected"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
       payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
@@ -8654,6 +8776,12 @@ export const Constants = {
         "pending_review",
         "failed",
         "abandoned",
+      ],
+      organizer_application_status: [
+        "pending",
+        "needs_info",
+        "approved",
+        "rejected",
       ],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
       payment_message_kind: ["text", "image", "system", "quick_action"],
