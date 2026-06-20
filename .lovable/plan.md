@@ -1,164 +1,68 @@
+# Staff Lens v1
 
-## Scope
+A toggle that lets staff perform inline admin actions on public pages, without leaving for `/admin`. Modeled on Twitter/Reddit/Discord staff tools.
 
-Audit (`psql` against `pg_class` + `pg_policies`) returned **23** tables — not 81 — with `relrowsecurity = true` and zero policies. All other RLS-enabled public tables already have policies and are out of scope. One migration file, no table drops, no `DISABLE RLS`, no `USING (true)` on sensitive tables.
+## Part 1 — Foundation (shared, used everywhere)
 
-Helper functions available (verified): `public.has_role(uuid, app_role)`, `public.is_session_participant(uuid, uuid)`, `public.is_session_host(uuid, uuid)`.
+**New files**
+- `src/hooks/useStaffLens.ts` — reads `localStorage["ilwir.staff_lens"]`; gated by an `isStaff` check (uses existing `has_role` via current session/role context). Returns `false` for non-staff regardless of localStorage. Exposes `{ enabled, isStaff, toggle, actionsTodayCount }`.
+- `src/components/staff/StaffLensToggle.tsx` — single switch with a small gold chip; rendered in the main app nav, visible only to staff.
+- `src/components/staff/StaffOnly.tsx` — renders children only when `enabled && isStaff`.
+- `src/components/staff/StaffChip.tsx` — gold-bordered strip; slots: `actions`, `viewInAdminHref`, `auditTarget={ table, id }` → opens `/admin/audit?target_table=X&target_id=Y`. Uses existing gold token (no hardcode). Reduced-motion-safe first-render pulse.
+- `src/components/staff/StaffLensBanner.tsx` — when enabled, thin gold strip at the top of every page: `STAFF LENS · N actions today · open /admin`. Mounted in `src/routes/__root.tsx`.
 
-## Classification (23 tables)
+**Permission helpers**
+- `src/hooks/useStaffPermissions.ts` — reads current user role(s); exposes `canChangeTier`, `canSuspend`, `canEditLeague`, `canRefund`, etc. Wraps each inline button: disabled + tooltip if missing.
 
-**A. Admin-only (full access via `has_role(auth.uid(),'admin')`, no client read/write):**
-admin_invites, attendance_audit_log, discount_codes, feature_flag_history, notification_campaigns, payment_audit_logs, payment_message_reports*, payment_refund_events, scan_audit_log, session_change_log, session_email_dispatches, session_qr_scan_attempts, store_audit_log, store_versions, user_suspensions, verification_events
+## Part 2 — 4 surfaces (additive only, reuse existing admin server fns)
 
-*`payment_message_reports` also gets owner SELECT for `reporter_id`.
+**A. User profile — `/u/$handle`**
+- Show: email, signup date, last login, tier + expiry, suspended flag (from `profiles_private` / membership).
+- Buttons → existing `suspendUser`, membership-admin tier change fn. Confirm dialogs with reason input.
 
-**B. Owner SELECT + admin ALL (writes via server functions / service_role):**
-- `payments` — owner = `user_id`
-- `invite_short_codes` — owner = `created_by`
-- `share_referral_joins` — owner = `sharer_user_id` OR `joined_user_id`
-- `session_qr_nonces` — owner = `user_id` (SELECT own only; issuance via service_role)
+**B. League page — `/leagues/$slug`**
+- Show: total entries, revenue, commission split.
+- Buttons → `adminUpdateSeason` (price), toggle Featured, `adminCloseSeason`.
 
-**C. Public catalog (published rows) + admin ALL:**
-- `store_collections` — anon/auth SELECT where `status='published'`
-- `store_homepage_sections` — anon/auth SELECT where `status='published'`
+**C. Flex match detail — `/flexmatch/$leagueId/$matchId`**
+- Buttons: Force-confirm result (reuses `organizerResolveDispute` with auto "staff override" reason); Void match (status='void' + reverse rating/standings).
+- New audit actions: `match.force_confirm`, `match.void`. Add to `flex-leagues.functions.ts` or `flex-matches.functions.ts`.
 
-**D. Service-role only (no policies — default-deny for anon/authenticated by design):**
-- `app_secrets` — intentionally zero policies. Access only via service_role / SECURITY DEFINER functions. No GRANT to anon/authenticated. The audit will continue to list it; that is correct and we document it in the migration comment.
+**D. Order/payment confirm page**
+- Show: collapsible panel listing all `hitpay_webhook_events` rows for the order.
+- Buttons: Issue full refund (HitPay refund API call; else mark `pending_refund`); Replay webhook → `replayHitpayCompletedWebhook`.
+- New audit actions: `order.refund_initiated`, `order.webhook_replayed`.
 
-## Guardrails honored
-- No `DISABLE ROW LEVEL SECURITY`.
-- No `USING (true)` on any payments / orders / messages / support / roles / private table.
-- No `DROP TABLE` or `CREATE TABLE` — policies only.
-- Admin role gate uses existing `public.has_role(auth.uid(),'admin')`.
-- Owner writes only on `payments` / financial tables go through existing server functions (no client INSERT policy added).
+## Part 3 — Polish
+- Gold theme token, obsidian bg, subtle one-shot pulse (reduced-motion gated).
+- Top staff banner counts the user's audit-log writes for today.
+- Every inline button gates on specific permission; tooltip when disabled.
 
-## Full SQL (single migration)
+## Server-fn additions (small)
+- `voidFlexMatch({ matchId, reason })` in `src/lib/flex-leagues.functions.ts` — admin only, writes audit `match.void`, reverses standings + rating history.
+- `forceConfirmFlexMatch({ matchId, reason })` — wraps existing dispute-resolve path, audit `match.force_confirm`.
+- `initiateOrderRefund({ orderId, reason })` in `src/lib/store-admin.functions.ts` (or `payments-admin.functions.ts`) — calls HitPay refund or marks `pending_refund`, audit `order.refund_initiated`.
+- `listHitpayEventsForOrder({ orderId })` — read-only, admin gated.
+- `replayHitpayCompletedWebhook` — already exists per spec; reused as-is. (Verify; if absent, add a thin wrapper that re-invokes the webhook handler with the stored payload, audit `order.webhook_replayed`.)
 
-```sql
--- Baseline RLS policies for 23 RLS-enabled tables with zero policies.
--- NOTE: app_secrets intentionally has no policies; access is service_role only.
+## Verification (Gatekeeper)
+- Lens OFF on `/u/$handle` looks identical to non-staff view.
+- Lens ON → admin chip appears; suspend a test user → `/admin/audit` shows `user.suspend`.
+- Edit league price → audit `season.price_update`.
+- Force-confirm flex match → audit `match.force_confirm` + standings updated.
+- Replay webhook → audit `order.webhook_replayed` + event chain visible.
+- Non-staff account: zero chips on all 4 surfaces.
 
--- =========================================================
--- A. Admin-only tables (full access for admins, nothing for clients)
--- =========================================================
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'admin_invites','attendance_audit_log','discount_codes','feature_flag_history',
-    'notification_campaigns','payment_audit_logs','payment_refund_events',
-    'scan_audit_log','session_change_log','session_email_dispatches',
-    'session_qr_scan_attempts','store_audit_log','store_versions',
-    'user_suspensions','verification_events'
-  ]
-  LOOP
-    EXECUTE format($f$
-      CREATE POLICY "admin_all" ON public.%I
-      FOR ALL TO authenticated
-      USING (public.has_role(auth.uid(),'admin'::app_role))
-      WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-    $f$, t);
-  END LOOP;
-END $$;
+## Risks / Rollback
+- **Risk**: leaking real email/last-login through SSR if `StaffOnly` is server-rendered. Mitigation: all staff data fetched via authenticated server fn behind `requireSupabaseAuth` + role check; chip renders client-only after hydration.
+- **Risk**: voiding a match must reverse `flex_rating_history` and `flex_standings`. Wrap in a single SECURITY DEFINER RPC `void_flex_match(match_id, reason)` so partial failures roll back.
+- **Rollback**: lens is additive — remove `<StaffLensToggle/>` from nav + `<StaffLensBanner/>` from root; new server fns are admin-gated and safe to leave dormant.
 
--- payment_message_reports: admin all + reporter SELECT own
-CREATE POLICY "admin_all" ON public.payment_message_reports
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-CREATE POLICY "reporter_select_own" ON public.payment_message_reports
-  FOR SELECT TO authenticated
-  USING (reporter_id = auth.uid());
-
--- =========================================================
--- B. Owner SELECT + admin ALL
--- =========================================================
-
--- payments: owner SELECT only; INSERT/UPDATE via server functions (service_role)
-CREATE POLICY "owner_select" ON public.payments
-  FOR SELECT TO authenticated
-  USING (user_id = auth.uid());
-CREATE POLICY "admin_all" ON public.payments
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
--- invite_short_codes
-CREATE POLICY "owner_select" ON public.invite_short_codes
-  FOR SELECT TO authenticated
-  USING (created_by = auth.uid());
-CREATE POLICY "admin_all" ON public.invite_short_codes
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
--- share_referral_joins
-CREATE POLICY "participant_select" ON public.share_referral_joins
-  FOR SELECT TO authenticated
-  USING (sharer_user_id = auth.uid() OR joined_user_id = auth.uid());
-CREATE POLICY "admin_all" ON public.share_referral_joins
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
--- session_qr_nonces: owner SELECT only; nonce issuance via service_role
-CREATE POLICY "owner_select" ON public.session_qr_nonces
-  FOR SELECT TO authenticated
-  USING (user_id = auth.uid());
-CREATE POLICY "admin_all" ON public.session_qr_nonces
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
--- =========================================================
--- C. Public catalog (published rows readable by anon + authenticated)
--- =========================================================
-CREATE POLICY "public_read_published" ON public.store_collections
-  FOR SELECT TO anon, authenticated
-  USING (status = 'published');
-CREATE POLICY "admin_all" ON public.store_collections
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
-CREATE POLICY "public_read_published" ON public.store_homepage_sections
-  FOR SELECT TO anon, authenticated
-  USING (status = 'published');
-CREATE POLICY "admin_all" ON public.store_homepage_sections
-  FOR ALL TO authenticated
-  USING (public.has_role(auth.uid(),'admin'::app_role))
-  WITH CHECK (public.has_role(auth.uid(),'admin'::app_role));
-
--- =========================================================
--- D. app_secrets: intentionally no policies (service_role only).
--- Default-deny for anon/authenticated is the desired posture.
--- =========================================================
-COMMENT ON TABLE public.app_secrets IS
-  'Service-role access only. RLS enabled with zero policies by design; no client role may read or write.';
-```
-
-## Step 0d — GitHub secrets for `db-access-guard.yml`
-
-The workflow already exists; it just needs repo secrets. Required (Repo → Settings → Secrets and variables → Actions):
-
-- `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` — Lovable Cloud DB connection (read-only pooler user recommended)
-- `DATABASE_URL` — `postgresql://USER:PASSWORD@HOST:PORT/DBNAME?sslmode=require`
-- Optional notification: `SLACK_DB_ACCESS_GUARD_WEBHOOK`, `MAIL_SERVER` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_FROM` / `DB_ACCESS_GUARD_NOTIFY_TO`
-
-**Lovable Cloud constraint:** the service-role key and DB password are not retrievable from this sandbox. You must paste these yourself in GitHub. Once set, the workflow runs on every PR touching `supabase/migrations/**` and blocks regressions.
-
-## Post-migration verification (I will run and paste full output)
-
-```
-node scripts/audit-db-rls-grants.mjs --out=db-audit-results
-npm run audit:db-access      || node scripts/audit-db-rls-grants.mjs
-npm run verify:data-access   || node scripts/verify-db-role-access.mjs
-```
-
-Expected: zero-policy table count drops from 23 → 1 (`app_secrets`, explicitly documented).
-
-## Risks & rollback
-- Risk: an admin UI that previously read a no-policy table via a service-role server fn keeps working; a client component that bypassed policies will now correctly be denied — flag any 401/403 after deploy and route the read through a server fn.
-- Rollback: single migration → drop the created policies in a follow-up migration (table-by-table `DROP POLICY ... ON ...`). No schema change, fully reversible.
-
-**Awaiting your approval before I apply the migration.**
+## Execution order
+1. Foundation (hook + 4 components + banner in `__root.tsx`).
+2. Surface A (`/u/$handle`).
+3. Surface B (`/leagues/$slug`).
+4. Surface C (`/flexmatch/...`) + `voidFlexMatch` migration RPC + server fns.
+5. Surface D (order page) + refund/replay server fns.
+6. Permission gating + tooltips.
+7. Gatekeeper verification screenshots.
