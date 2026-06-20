@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
+import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
@@ -50,6 +51,7 @@ export function FlexJoinSheet({
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
+  const [embed, setEmbed] = useState<{ url: string; id: string; mode: "sandbox" | "live" } | null>(null);
 
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
@@ -66,9 +68,9 @@ export function FlexJoinSheet({
         const res = await startCheckout({
           data: { season_id: season.id, division_code: divisionCode },
         });
-        // Hand off to HitPay-hosted checkout (DuitNow QR available there).
-        if (res?.url) {
-          window.location.href = res.url;
+        // Drop-in / embedded: render HitPay's iframe checkout INSIDE the sheet.
+        if (res?.url && res?.payment_request_id) {
+          setEmbed({ url: res.url, id: res.payment_request_id, mode: res.mode ?? "sandbox" });
           return;
         }
         toast.error("Couldn't start checkout");
@@ -196,7 +198,33 @@ export function FlexJoinSheet({
           </>
         )}
 
-        {step === 3 && (
+        {step === 3 && embed && (
+          <>
+            <div className="mb-3 text-[11px] text-muted-foreground">
+              Complete payment below — you stay inside ILWIR the whole time. We'll confirm your spot the moment payment succeeds.
+            </div>
+            <HitPayEmbed
+              url={embed.url}
+              paymentRequestId={embed.id}
+              mode={embed.mode}
+              onSuccess={() => {
+                toast.success("Payment received — you're in!", { description: `Welcome to ${leagueName}.` });
+                qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
+                qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
+                qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
+                setEmbed(null);
+                onClose();
+              }}
+              onClose={() => setEmbed(null)}
+              onError={(e: any) => toast.error("Payment failed", { description: e?.message ?? "Try again." })}
+            />
+            <FooterRow>
+              <SecondaryBtn onClick={() => setEmbed(null)}>Cancel</SecondaryBtn>
+            </FooterRow>
+          </>
+        )}
+
+        {step === 3 && !embed && (
           <>
             <div className="rounded-xl border border-border bg-background/60 p-3 mb-3">
               <div className="flex items-center justify-between">
