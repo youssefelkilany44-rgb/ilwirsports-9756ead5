@@ -52,8 +52,13 @@ function writeRx(resultId: string, v: Record<Emoji, number>) {
   try { localStorage.setItem(reactionKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
 }
 function mineKey(resultId: string) { return `flex.feed.mine.${resultId}`; }
+const EMPTY_MINE: Record<Emoji, boolean> = { "🔥": false, "👏": false, "💪": false, "🏆": false };
 function readMine(resultId: string): Record<Emoji, boolean> {
-  try { return JSON.parse(localStorage.getItem(mineKey(resultId)) || "{}"); } catch { return {}; }
+  try {
+    const raw = localStorage.getItem(mineKey(resultId));
+    if (!raw) return { ...EMPTY_MINE };
+    return { ...EMPTY_MINE, ...JSON.parse(raw) };
+  } catch { return { ...EMPTY_MINE }; }
 }
 function writeMine(resultId: string, v: Record<Emoji, boolean>) {
   try { localStorage.setItem(mineKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
