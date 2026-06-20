@@ -2760,7 +2760,12 @@ export type Database = {
           logo_url: string | null
           name: string
           organizer_id: string
+          organizer_user_id: string | null
           region: string | null
+          review_note: string | null
+          review_status: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at: string | null
+          reviewed_by: string | null
           slug: string
           sport: string
           sport_config: Json
@@ -2777,7 +2782,12 @@ export type Database = {
           logo_url?: string | null
           name: string
           organizer_id: string
+          organizer_user_id?: string | null
           region?: string | null
+          review_note?: string | null
+          review_status?: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           slug: string
           sport: string
           sport_config?: Json
@@ -2794,7 +2804,12 @@ export type Database = {
           logo_url?: string | null
           name?: string
           organizer_id?: string
+          organizer_user_id?: string | null
           region?: string | null
+          review_note?: string | null
+          review_status?: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           slug?: string
           sport?: string
           sport_config?: Json
@@ -2807,6 +2822,34 @@ export type Database = {
             columns: ["club_id"]
             isOneToOne: false
             referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leagues_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "leagues_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leagues_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "leagues_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -6900,7 +6943,12 @@ export type Database = {
           league_season_id: string | null
           max_teams: number
           name: string
+          organizer_user_id: string | null
           registration_closes_at: string | null
+          review_note: string | null
+          review_status: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at: string | null
+          reviewed_by: string | null
           starts_at: string | null
           status: Database["public"]["Enums"]["tournament_status"]
           teams_joined: number
@@ -6925,7 +6973,12 @@ export type Database = {
           league_season_id?: string | null
           max_teams?: number
           name: string
+          organizer_user_id?: string | null
           registration_closes_at?: string | null
+          review_note?: string | null
+          review_status?: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           starts_at?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
           teams_joined?: number
@@ -6950,7 +7003,12 @@ export type Database = {
           league_season_id?: string | null
           max_teams?: number
           name?: string
+          organizer_user_id?: string | null
           registration_closes_at?: string | null
+          review_note?: string | null
+          review_status?: Database["public"]["Enums"]["competition_review_status"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           starts_at?: string | null
           status?: Database["public"]["Enums"]["tournament_status"]
           teams_joined?: number
@@ -6969,6 +7027,34 @@ export type Database = {
             columns: ["league_season_id"]
             isOneToOne: false
             referencedRelation: "league_seasons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournaments_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "tournaments_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tournaments_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "tournaments_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -8450,6 +8536,7 @@ export type Database = {
         | "failed"
       chat_kind: "text" | "image" | "voice" | "system"
       club_role: "owner" | "admin" | "member"
+      competition_review_status: "pending_review" | "approved" | "rejected"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
       friendship_status: "pending" | "accepted" | "blocked"
       league_fixture_status: "scheduled" | "played" | "postponed" | "void"
@@ -8735,6 +8822,7 @@ export const Constants = {
       ],
       chat_kind: ["text", "image", "voice", "system"],
       club_role: ["owner", "admin", "member"],
+      competition_review_status: ["pending_review", "approved", "rejected"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
       friendship_status: ["pending", "accepted", "blocked"],
       league_fixture_status: ["scheduled", "played", "postponed", "void"],
