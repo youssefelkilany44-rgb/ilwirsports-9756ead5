@@ -226,6 +226,7 @@ export function FlexLeagueShell({
           season={activeSeason as any}
           divisions={divisions as any}
           leagueName={league.name}
+          isPlatformLeague={!league.club_id}
           onClose={() => setJoinOpen(false)}
         />
       )}
