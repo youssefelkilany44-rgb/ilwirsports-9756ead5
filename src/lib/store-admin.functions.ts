@@ -282,6 +282,15 @@ export const deployStoreLive = createServerFn({ method: "POST" })
       _notes: data.notes ?? null,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.deploy_live",
+      targetTable: "store_deployment",
+      targetId: null,
+      before: null,
+      after: result as any,
+      metadata: { label: data.label, notes: data.notes ?? null },
+    });
     return result;
   });
 
