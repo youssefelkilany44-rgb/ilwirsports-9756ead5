@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
+import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
