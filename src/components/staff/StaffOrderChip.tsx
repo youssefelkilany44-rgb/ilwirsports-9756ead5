@@ -48,7 +48,7 @@ function Inner({ orderId }: { orderId: string }) {
     mutationFn: async () => {
       const providerRef = (data as any)?.order?.provider_ref;
       if (!providerRef) throw new Error("No provider_ref on order");
-      return callReplay({ data: { payment_request_id: providerRef } as any });
+      return callReplay({ data: { orderId } as any });
     },
     onSuccess: () => {
       toast.success("Webhook replayed");
