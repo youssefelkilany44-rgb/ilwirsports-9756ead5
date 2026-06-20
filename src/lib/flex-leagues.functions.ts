@@ -347,10 +347,12 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       },
       body,
     });
-    const json: any = await res.json();
+    const rawText = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(rawText); } catch { json = { raw: rawText }; }
     if (!res.ok) {
-      console.error("[flex] HitPay create failed", json);
-      throw new Error(json?.message || "Failed to start payment");
+      console.error("[flex] HitPay create failed", res.status, rawText.slice(0, 800));
+      throw new Error(json?.message || `Failed to start payment (${res.status})`);
     }
     await supabaseAdmin.from("payments").insert({
       user_id: userId,
