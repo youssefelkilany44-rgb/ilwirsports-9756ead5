@@ -405,7 +405,7 @@ function StandingsBody({
         <TeachingEmpty
           intro="Live ladder for this division — sorted by Honours, then set difference."
           title="No matches played yet"
-          body="The table fills in as players report and confirm results. Once two players agree a match happened, both ratings update and the standings re-sort live."
+          body="Once players report and confirm results, the Honours Board fills up here."
         />
       </div>
     );
