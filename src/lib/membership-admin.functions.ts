@@ -7,6 +7,34 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[membership-admin.audit] failed", e);
+  }
+}
+
+async function snapshotMembership(userId: string, tier: string) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("memberships").select("*").eq("user_id", userId).eq("tier", tier as any).maybeSingle();
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 const TIER = z.enum(["plus", "pro", "elite"]);
 const ALL_TIER = z.enum(["free", "plus", "pro", "elite"]);
 const STATUS = z.enum(["active", "past_due", "cancelled", "expired"]);
@@ -97,7 +125,8 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
     const { error } = await supabase.rpc("admin_grant_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -105,6 +134,16 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: before ? "membership.tier_change" : "membership.grant",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, cycle: data.cycle ?? "monthly", note: data.note ?? null },
+    });
     return { ok: true };
   });
 
@@ -122,7 +161,8 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
     const { error } = await supabase.rpc("admin_revoke_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -146,6 +186,16 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[membership-admin] hitpay cancel failed", (e as Error).message);
     }
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: data.hard ? "membership.cancel" : "membership.revoke",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, hard: data.hard ?? false, note: data.note ?? null },
+    });
     return { ok: true };
   });
 
@@ -160,7 +210,14 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    let before: unknown = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: rows } = await supabaseAdmin
+        .from("memberships").select("*").eq("user_id", data.user_id);
+      before = rows;
+    } catch {}
     const { error } = await supabase.rpc("admin_reset_test_membership", {
       _user_id: data.user_id,
       _note: data.note ?? null,
@@ -182,6 +239,15 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[membership-admin] reset hitpay cancel failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "membership.reset",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after: null,
+      metadata: { note: data.note ?? null },
+    });
     return { ok: true };
   });
 

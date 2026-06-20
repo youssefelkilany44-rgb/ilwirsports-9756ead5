@@ -269,6 +269,19 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .eq("id", existingResult.id);
     }
 
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "system.e2e_seed",
+        targetTable: "leagues",
+        targetId: leagueId,
+        before: null,
+        after: null,
+        metadata: { leagueSlug: LEAGUE_SLUG, leagueId, seasonId, divisionId, matchId, alphaUserId, betaUserId, warnings },
+      });
+    } catch (e) { console.warn("[admin-e2e-seed.audit] failed", e); }
+
     return {
       leagueSlug: LEAGUE_SLUG,
       leagueId,

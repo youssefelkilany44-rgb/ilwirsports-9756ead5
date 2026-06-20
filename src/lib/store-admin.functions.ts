@@ -3,6 +3,23 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[store-admin.audit] failed", e);
+  }
+}
+
 // Role-based permissions for the Store admin
 //   super_admin / admin : full (deploy + rollback + edit)
 //   store_manager       : edit catalog (no deploy / rollback)
@@ -85,12 +102,24 @@ export const upsertCollection = createServerFn({ method: "POST" })
     await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("store_collections").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("store_collections")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.collection_update",
+      targetTable: "store_collections",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
@@ -100,8 +129,18 @@ export const deleteCollection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
+    const { data: before } = await supabaseAdmin
+      .from("store_collections").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("store_collections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.collection_delete",
+      targetTable: "store_collections",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
@@ -149,12 +188,24 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
     await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("store_homepage_sections").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.homepage_update",
+      targetTable: "store_homepage_sections",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
@@ -164,8 +215,18 @@ export const deleteHomepageSection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
+    const { data: before } = await supabaseAdmin
+      .from("store_homepage_sections").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("store_homepage_sections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.homepage_delete",
+      targetTable: "store_homepage_sections",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
@@ -221,6 +282,15 @@ export const deployStoreLive = createServerFn({ method: "POST" })
       _notes: data.notes ?? null,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.deploy_live",
+      targetTable: "store_deployment",
+      targetId: null,
+      before: null,
+      after: result as any,
+      metadata: { label: data.label, notes: data.notes ?? null },
+    });
     return result;
   });
 
@@ -234,6 +304,14 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
       _version_id: data.version_id,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.rollback",
+      targetTable: "store_versions",
+      targetId: data.version_id,
+      before: null,
+      after: result as any,
+    });
     return result;
   });
 

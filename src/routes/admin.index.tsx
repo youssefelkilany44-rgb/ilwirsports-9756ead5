@@ -8,7 +8,9 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
 import {
   LayoutDashboard,
   Trophy,
@@ -76,6 +78,8 @@ function AdminMissionControl() {
           Every operator surface in one place. Use the legacy dashboard for KPIs and activity.
         </p>
       </header>
+
+      <RecentActivityFeed />
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Live surfaces</h2>
@@ -201,5 +205,92 @@ function HubTile({ tile }: { tile: Tile }) {
     <Link to={tile.to as any} className={`${cls} hover:border-emerald-400/40`} data-tile={tile.title}>
       {Body}
     </Link>
+  );
+}
+
+function relativeTime(iso: string): string {
+  const t = new Date(iso).getTime();
+  const diff = Math.max(0, Date.now() - t);
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return `${d}d ago`;
+}
+
+function actionTone(action: string): string {
+  if (/\.(create|grant|broadcast|set_featured|publish|deploy|approve|reset|e2e_seed)$/.test(action))
+    return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
+  if (/\.(update|tier_change|price_update|rollback|resolve|homepage_update|collection_update|product_update|extend|unsuspend|unpublish|role_revoke)$/.test(action))
+    return "bg-amber-500/10 text-amber-200 ring-amber-400/30";
+  if (/\.(delete|archive|suspend|reject|cancel|revoke|product_archive|collection_delete|homepage_delete)$/.test(action))
+    return "bg-rose-500/10 text-rose-200 ring-rose-400/30";
+  return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
+}
+
+function RecentActivityFeed() {
+  const fn = useServerFn(listRecentAdminActivity);
+  const { data } = useQuery({
+    queryKey: ["admin-hub-recent-activity"],
+    queryFn: () => fn(),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+  const rows = data?.rows ?? [];
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Recent admin activity</h2>
+        <Link to="/admin/audit" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
+      </div>
+      {rows.length === 0 ? (
+        <div className="rounded-2xl border border-emerald-500/15 bg-[#02080a] p-5 text-sm text-emerald-200/50">
+          Admin actions will appear here as you make changes.
+        </div>
+      ) : (
+        <ul className="space-y-1.5 rounded-2xl border border-emerald-500/15 bg-[#02080a] p-3">
+          {rows.map((r: any) => {
+            const actorLabel = r.actor?.display_name ?? r.actor?.username ?? r.actor_email ?? r.actor_id?.slice(0, 8) ?? "—";
+            return (
+              <li key={r.id}>
+                <Link
+                  to="/admin/audit"
+                  search={{ focus: r.id } as any}
+                  className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-emerald-500/[0.04]"
+                  data-testid="admin-hub-activity-row"
+                >
+                  <Avatar url={r.actor?.avatar_url} label={actorLabel} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-medium text-emerald-50">{actorLabel}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${actionTone(r.action)}`}>{r.action}</span>
+                    </div>
+                    <div className="truncate text-[11px] text-emerald-200/50">
+                      {r.target_table ?? "—"}{r.target_id ? ` · ${String(r.target_id).slice(0, 12)}` : ""}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-emerald-200/40">{relativeTime(r.created_at)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Avatar({ url, label }: { url?: string | null; label: string }) {
+  if (url) {
+    return <img src={url} alt={label} className="h-8 w-8 rounded-full object-cover ring-1 ring-emerald-400/20" />;
+  }
+  const initial = label.charAt(0).toUpperCase();
+  return (
+    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/20">
+      {initial}
+    </div>
   );
 }

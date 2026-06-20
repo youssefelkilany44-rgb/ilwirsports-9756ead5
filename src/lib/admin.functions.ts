@@ -3,6 +3,24 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+/** Best-effort Mission Control audit writer. Never throws, never blocks. */
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[admin.audit] failed", e);
+  }
+}
+
 const STAFF_ROLES = [
   "admin",
   "moderator",
@@ -393,6 +411,14 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[approveManualPayment] notify failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "payment.manual_approve",
+      targetTable: "payments",
+      targetId: payment.id,
+      before: { ...payment, status: "pending" },
+      after: { ...payment, status: "succeeded" },
+    });
     return { ok: true };
   });
 
@@ -439,6 +465,15 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[rejectManualPayment] notify failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "payment.manual_reject",
+      targetTable: "payments",
+      targetId: payment.id,
+      before: { ...payment, status: "pending" },
+      after: { ...payment, status: "failed" },
+      metadata: { reason: data.reason ?? null },
+    });
     return { ok: true };
   });
 
@@ -509,6 +544,8 @@ export const resolveReport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
+    const { data: before } = await supabaseAdmin
+      .from("reports").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin
       .from("reports")
       .update({
@@ -518,6 +555,16 @@ export const resolveReport = createServerFn({ method: "POST" })
       })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabaseAdmin
+      .from("reports").select("*").eq("id", data.id).maybeSingle();
+    await auditSafe({
+      actorUserId: userId,
+      action: "report.resolve",
+      targetTable: "reports",
+      targetId: data.id,
+      before,
+      after,
+    });
     return { ok: true };
   });
 
@@ -585,6 +632,8 @@ export const setUserRole = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin
+      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
     if (data.grant) {
       await supabaseAdmin
         .from("user_roles")
@@ -598,6 +647,17 @@ export const setUserRole = createServerFn({ method: "POST" })
         .eq("user_id", data.user_id)
         .eq("role", data.role as any);
     }
+    const { data: after } = await supabaseAdmin
+      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
+    await auditSafe({
+      actorUserId: userId,
+      action: data.grant ? "user.role_grant" : "user.role_revoke",
+      targetTable: "user_roles",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { role: data.role },
+    });
     return { ok: true };
   });
 
@@ -621,12 +681,12 @@ export const suspendUser = createServerFn({ method: "POST" })
       .update({ lifted_at: new Date().toISOString() })
       .eq("user_id", data.user_id)
       .is("lifted_at", null);
-    const { error } = await supabaseAdmin.from("user_suspensions").insert({
+    const { data: row, error } = await supabaseAdmin.from("user_suspensions").insert({
       user_id: data.user_id,
       reason: data.reason ?? null,
       suspended_by: userId,
       expires_at: data.expires_at ?? null,
-    });
+    }).select().maybeSingle();
     if (error) throw new Error(error.message);
 
     await supabaseAdmin.rpc("create_notification", {
@@ -635,6 +695,15 @@ export const suspendUser = createServerFn({ method: "POST" })
       _title: "Account suspended",
       _body: data.reason ?? "Your account has been suspended. Contact support for details.",
       _link: undefined,
+    });
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.suspend",
+      targetTable: "user_suspensions",
+      targetId: data.user_id,
+      before: null,
+      after: row,
+      metadata: { reason: data.reason ?? null, expires_at: data.expires_at ?? null },
     });
     return { ok: true };
   });
@@ -647,12 +716,22 @@ export const liftSuspension = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin
+      .from("user_suspensions").select("*").eq("user_id", data.user_id).is("lifted_at", null).maybeSingle();
     const { error } = await supabaseAdmin
       .from("user_suspensions")
       .update({ lifted_at: new Date().toISOString() })
       .eq("user_id", data.user_id)
       .is("lifted_at", null);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.unsuspend",
+      targetTable: "user_suspensions",
+      targetId: data.user_id,
+      before,
+      after: { ...(before ?? {}), lifted_at: new Date().toISOString() },
+    });
     return { ok: true };
   });
 
@@ -797,12 +876,24 @@ export const upsertSponsor = createServerFn({ method: "POST" })
       validateSponsorAsset(payload.banner_url, "banner"),
     ]);
 
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("sponsors").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("sponsors")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: beforeId ? "sponsor.update" : "sponsor.create",
+      targetTable: "sponsors",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
@@ -812,8 +903,17 @@ export const deleteSponsor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin.from("sponsors").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("sponsors").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "sponsor.delete",
+      targetTable: "sponsors",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
@@ -877,12 +977,27 @@ export const upsertProduct = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("products").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("products")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    const priceChanged = beforeId && before && before.price_cents !== row.price_cents;
+    await auditSafe({
+      actorUserId: userId,
+      action: !beforeId
+        ? "store.product_create"
+        : priceChanged ? "store.price_update" : "store.product_update",
+      targetTable: "products",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
@@ -892,8 +1007,17 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: before } = await supabaseAdmin.from("products").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.product_archive",
+      targetTable: "products",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
@@ -1212,8 +1336,17 @@ export const setFeatured = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const table =
       data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
+    const { data: before } = await supabaseAdmin.from(table).select("id, featured").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from(table).update({ featured: data.value }).eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: `${data.type}.set_featured`,
+      targetTable: table,
+      targetId: data.id,
+      before,
+      after: { ...(before ?? {}), featured: data.value },
+    });
     return { ok: true };
   });
 
@@ -1265,6 +1398,14 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
       _link: data.link ?? null,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "announcement.broadcast",
+      targetTable: "notifications",
+      targetId: null,
+      before: null,
+      after: { title: data.title, body: data.body, link: data.link ?? null, recipient_count: count },
+    });
     return { ok: true, count };
   });
 
