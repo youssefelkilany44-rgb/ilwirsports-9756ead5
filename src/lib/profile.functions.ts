@@ -114,6 +114,7 @@ async function syncRewardUnlocks(_supabase: any, userId: string, level: number) 
     label: r.label,
   }));
   // Use admin client: reward_unlocks INSERT is server-only for security.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
 }
 
