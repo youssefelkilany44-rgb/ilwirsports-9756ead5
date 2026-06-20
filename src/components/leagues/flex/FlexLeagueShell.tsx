@@ -397,7 +397,7 @@ function StandingsBody({
           <div>#</div>
           <div>Player</div>
           <div className="grid grid-cols-5 gap-3 text-right tabular-nums">
-            <span>P</span><span>W</span><span>L</span><span>Pts</span><span>Rating</span>
+            <span>P</span><span>W</span><span>L</span><span>HON</span><span>Rating</span>
           </div>
         </div>
         {rows.map((r) => {
