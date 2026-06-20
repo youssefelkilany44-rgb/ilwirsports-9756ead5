@@ -142,8 +142,19 @@ export const adminUpdateLeague = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
     const { error } = await supabase.from("leagues").update(data.patch).eq("id", data.leagueId);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
+    await audit({
+      actorUserId: userId,
+      action: "league.update",
+      targetTable: "leagues",
+      targetId: data.leagueId,
+      before,
+      after,
+      metadata: { patch: data.patch },
+    });
     return { ok: true };
   });
 
