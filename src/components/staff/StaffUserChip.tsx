@@ -7,6 +7,8 @@ import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
 import { getStaffUserDetail } from "@/lib/staff-surfaces.functions";
 import { suspendUser, setUserSuspension } from "@/lib/admin.functions";
 import { adminGrantMembership } from "@/lib/membership-admin.functions";
+import { setProfileVerified } from "@/lib/organizer.functions";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +45,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   const callSuspend = useServerFn(suspendUser);
   const callUnsuspend = useServerFn(setUserSuspension);
   const callTier = useServerFn(adminGrantMembership);
+  const callSetVerified = useServerFn(setProfileVerified);
 
   const { data, isLoading } = useQuery({
     queryKey: ["staff-user-detail", userId],
@@ -81,6 +84,19 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
 
+  const verifyMut = useMutation({
+    mutationFn: () =>
+      callSetVerified({
+        data: { userId, verified: !data?.isVerified, reason: "staff_lens_toggle" },
+      }),
+    onSuccess: (r: any) => {
+      toast.success(r?.isVerified ? "Verified ✓" : "Verification removed");
+      qc.invalidateQueries({ queryKey: ["staff-user-detail", userId] });
+      qc.invalidateQueries({ queryKey: ["player-quick-profile", userId] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
   if (isLoading || !data) return null;
 
   return (
@@ -97,6 +113,21 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
             k="Tier"
             v={`${data.tier ?? "free"}${data.tierExpiresAt ? ` · until ${fmt(data.tierExpiresAt)}` : ""}`}
           />
+          <StaffChipMetaRow
+            k="Verified"
+            v={
+              data.isVerified ? (
+                <span className="inline-flex items-center gap-1 text-pearl">
+                  <VerifiedTick size="xs" /> yes
+                </span>
+              ) : (
+                <span className="text-mist">no</span>
+              )
+            }
+          />
+          {data.canOrganize && (
+            <StaffChipMetaRow k="Organizer" v={<span className="text-gold">yes</span>} />
+          )}
           {data.suspended && (
             <StaffChipMetaRow k="Status" v={<span className="text-red-400">Suspended</span>} />
           )}
@@ -104,6 +135,13 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
       }
       actions={
         <>
+          <button
+            disabled={verifyMut.isPending}
+            onClick={() => verifyMut.mutate()}
+            className="inline-flex items-center gap-1 rounded-md border border-sky-400/40 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-sky-500/20 disabled:opacity-50"
+          >
+            <VerifiedTick size="xs" /> {data.isVerified ? "Remove tick" : "Toggle blue tick"}
+          </button>
           <Dialog open={suspendOpen} onOpenChange={setSuspendOpen}>
             <DialogTrigger asChild>
               <button className="rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/20">

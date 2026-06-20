@@ -18,6 +18,8 @@ export type PlayerQuickProfile = {
   bio: string | null;
   member_since: string;
   city: string | null;
+  is_verified: boolean;
+  can_organize: boolean;
   sports: Array<{ id: string; name: string; skill_level: string; positions: string[] | null }>;
   clubs: Array<{ id: string; name: string; avatar_url: string | null }>;
   mutual: {
@@ -90,7 +92,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       await Promise.all([
         supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, bio, created_at, display_tier")
+          .select("id, display_name, username, avatar_url, bio, created_at, display_tier, is_verified, can_organize")
           .eq("id", targetId)
           .maybeSingle(),
         // profiles_private might be RLS-blocked for other users — silently skip
@@ -254,6 +256,8 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       bio: profile.bio,
       member_since: profile.created_at,
       city: priv?.preferred_city ?? priv?.location ?? null,
+      is_verified: !!profile.is_verified,
+      can_organize: !!profile.can_organize,
       sports,
       clubs,
       mutual: {

@@ -7,49 +7,68 @@
  *   - elite → richer gold gradient + slow sheen
  *
  * Reduced motion → solid tier color, bold weight, no animation.
- * Used by ChatBubble (sender name) and DM header. Presentation only.
+ *
+ * Verified seam: when `verified` is true, a `<VerifiedTick />` is rendered
+ * immediately after the name. This is the SINGLE place to wire the blue
+ * tick — every surface that renders names through TierName inherits it for
+ * free, as soon as its data layer selects `profiles.is_verified`.
  */
 import { asDisplayTier, type DisplayTier } from "./AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { VerifiedTick, type VerifiedTickSize } from "./VerifiedTick";
 
 export function TierName({
   name,
   tier,
   className = "",
   fallbackColor,
+  verified = false,
+  verifiedSize = "sm",
 }: {
   name: string | null | undefined;
   tier: DisplayTier | string | null | undefined;
   className?: string;
   /** Tailwind text color class used when tier === 'free' (e.g. 'text-pearl'). */
   fallbackColor?: string;
+  verified?: boolean | null;
+  verifiedSize?: VerifiedTickSize;
 }) {
   const t = asDisplayTier(tier);
   const label = name ?? "Player";
+  const tick = verified ? (
+    <VerifiedTick size={verifiedSize} className="ml-1" />
+  ) : null;
+
   if (t === "free") {
     return (
-      <span className={`font-bold ${fallbackColor ?? ""} ${className}`}>{label}</span>
+      <span className={`inline-flex items-center font-bold ${fallbackColor ?? ""} ${className}`}>
+        <span>{label}</span>
+        {tick}
+      </span>
     );
   }
   return (
-    <span
-      className={`relative inline-block font-bold bg-clip-text text-transparent tier-name-shine motion-reduce:[animation:none] ${className}`}
-      style={{
-        backgroundImage: TIER_THEME[t].textGradient,
-        backgroundSize: "200% 100%",
-      }}
-    >
-      {label}
-      <style>{`
-        @keyframes tier-name-shine {
-          0% { background-position: 0% 50%; }
-          100% { background-position: 200% 50%; }
-        }
-        .tier-name-shine { animation: tier-name-shine 4s linear infinite; will-change: background-position; }
-        @media (prefers-reduced-motion: reduce) {
-          .tier-name-shine { animation: none !important; }
-        }
-      `}</style>
+    <span className={`inline-flex items-center ${className}`}>
+      <span
+        className="relative inline-block font-bold bg-clip-text text-transparent tier-name-shine motion-reduce:[animation:none]"
+        style={{
+          backgroundImage: TIER_THEME[t].textGradient,
+          backgroundSize: "200% 100%",
+        }}
+      >
+        {label}
+        <style>{`
+          @keyframes tier-name-shine {
+            0% { background-position: 0% 50%; }
+            100% { background-position: 200% 50%; }
+          }
+          .tier-name-shine { animation: tier-name-shine 4s linear infinite; will-change: background-position; }
+          @media (prefers-reduced-motion: reduce) {
+            .tier-name-shine { animation: none !important; }
+          }
+        `}</style>
+      </span>
+      {tick}
     </span>
   );
 }
