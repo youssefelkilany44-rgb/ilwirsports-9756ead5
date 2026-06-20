@@ -1,0 +1,362 @@
+/**
+ * FlexActivityFeed — Step 19v2 4b: premium activity feed for a flex season.
+ *
+ * Reads confirmed `flex_match_results` joined with `flex_matches` + profiles +
+ * `flex_rating_history` to render entries like:
+ *   "Yusuf def. Imran 6-4 6-2 · +18 rating"
+ *
+ * Reactions are tracked client-side via localStorage (one tap per emoji per
+ * entry per device). Counts are local-only — a true cross-device reactions
+ * table is intentionally out of scope for this additive sub-batch.
+ *
+ * Share-to-story renders the entry into an offscreen canvas → PNG and routes
+ * through `shareImageWithCaption` (save-first, then native/Web Share Sheet
+ * with the IG Stories deep-link path).
+ */
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Share2, Trophy, TrendingUp } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { shareImageWithCaption } from "@/lib/native-share";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+
+const REACTIONS = ["🔥", "👏", "💪", "🏆"] as const;
+type Emoji = (typeof REACTIONS)[number];
+
+type FeedEntry = {
+  matchId: string;
+  resultId: string;
+  confirmedAt: string;
+  winnerId: string;
+  loserId: string;
+  setsLabel: string;
+  winnerDelta: number | null;
+  winner: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
+  loser:  { display_name: string | null; avatar_url: string | null; display_tier: string | null };
+};
+
+function reactionKey(resultId: string) { return `flex.feed.rx.${resultId}`; }
+
+function readRx(resultId: string): Record<Emoji, number> {
+  try {
+    const raw = localStorage.getItem(reactionKey(resultId));
+    if (!raw) return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
+    const parsed = JSON.parse(raw);
+    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0, ...parsed };
+  } catch {
+    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
+  }
+}
+function writeRx(resultId: string, v: Record<Emoji, number>) {
+  try { localStorage.setItem(reactionKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
+}
+function mineKey(resultId: string) { return `flex.feed.mine.${resultId}`; }
+const EMPTY_MINE: Record<Emoji, boolean> = { "🔥": false, "👏": false, "💪": false, "🏆": false };
+function readMine(resultId: string): Record<Emoji, boolean> {
+  try {
+    const raw = localStorage.getItem(mineKey(resultId));
+    if (!raw) return { ...EMPTY_MINE };
+    return { ...EMPTY_MINE, ...JSON.parse(raw) };
+  } catch { return { ...EMPTY_MINE }; }
+}
+function writeMine(resultId: string, v: Record<Emoji, boolean>) {
+  try { localStorage.setItem(mineKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
+}
+
+export function FlexActivityFeed({
+  seasonId, divisionId, leagueName,
+}: { seasonId: string | null; divisionId: string | null; leagueName: string }) {
+  const [tick, setTick] = useState(0);
+
+  const { data: entries = [], isLoading, refetch } = useQuery({
+    queryKey: ["flex-feed", seasonId, divisionId, tick],
+    enabled: !!seasonId,
+    queryFn: async (): Promise<FeedEntry[]> => {
+      if (!seasonId) return [];
+      let mq = supabase
+        .from("flex_matches")
+        .select("id, side_a_player_id, side_b_player_id, division_id")
+        .eq("season_id", seasonId);
+      if (divisionId) mq = mq.eq("division_id", divisionId);
+      const { data: matches } = await mq;
+      const matchIds = (matches ?? []).map((m: any) => m.id);
+      if (!matchIds.length) return [];
+
+      const { data: results } = await supabase
+        .from("flex_match_results")
+        .select("id, match_id, winner_side, sets, confirmed_at, status")
+        .in("match_id", matchIds)
+        .eq("status", "confirmed")
+        .not("confirmed_at", "is", null)
+        .order("confirmed_at", { ascending: false })
+        .limit(50);
+      if (!results?.length) return [];
+
+      const userIds = Array.from(new Set(
+        (matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean),
+      ));
+      const [{ data: profs }, { data: history }] = await Promise.all([
+        supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", userIds),
+        supabase.from("flex_rating_history")
+          .select("user_id, match_id, rating_before, rating_after")
+          .in("match_id", matchIds),
+      ]);
+      const profMap: Record<string, any> = {};
+      (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
+      const histMap: Record<string, { before: number; after: number }> = {};
+      (history ?? []).forEach((h: any) => {
+        histMap[`${h.match_id}:${h.user_id}`] = { before: Number(h.rating_before), after: Number(h.rating_after) };
+      });
+      const matchMap: Record<string, any> = {};
+      (matches ?? []).forEach((m: any) => { matchMap[m.id] = m; });
+
+      return results.map((r: any): FeedEntry | null => {
+        const m = matchMap[r.match_id];
+        if (!m) return null;
+        const winnerId = r.winner_side === "a" ? m.side_a_player_id : m.side_b_player_id;
+        const loserId  = r.winner_side === "a" ? m.side_b_player_id : m.side_a_player_id;
+        if (!winnerId || !loserId) return null;
+        const setsArr: Array<{ a: number; b: number }> = Array.isArray(r.sets) ? r.sets : [];
+        const setsLabel = setsArr
+          .map((s) => r.winner_side === "a" ? `${s.a}-${s.b}` : `${s.b}-${s.a}`)
+          .join(" ");
+        const h = histMap[`${r.match_id}:${winnerId}`];
+        const delta = h ? Math.round(h.after - h.before) : null;
+        return {
+          matchId: m.id,
+          resultId: r.id,
+          confirmedAt: r.confirmed_at,
+          winnerId, loserId, setsLabel,
+          winnerDelta: delta,
+          winner: profMap[winnerId] ?? {},
+          loser:  profMap[loserId]  ?? {},
+        };
+      }).filter(Boolean) as FeedEntry[];
+    },
+  });
+
+  useEffect(() => {
+    if (!seasonId) return;
+    return createSafeChannel(`flex-feed-${seasonId}`, (ch) =>
+      ch.on("postgres_changes",
+        { event: "*", schema: "public", table: "flex_match_results" },
+        () => { setTick((t) => t + 1); refetch(); },
+      ),
+    );
+  }, [seasonId, refetch]);
+
+  if (!seasonId) {
+    return (
+      <div className="px-4 mt-6 text-sm text-muted-foreground">
+        Activity will appear here once a season is open.
+      </div>
+    );
+  }
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (!entries.length) {
+    return (
+      <div className="px-4 mt-5">
+        <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
+          <div className="text-sm font-semibold">No confirmed results yet</div>
+          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
+            Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 mt-5 space-y-3">
+      {entries.map((e) => (
+        <FeedCard key={e.resultId} entry={e} leagueName={leagueName} />
+      ))}
+    </div>
+  );
+}
+
+function FeedCard({ entry, leagueName }: { entry: FeedEntry; leagueName: string }) {
+  const [rx, setRx] = useState<Record<Emoji, number>>(() => readRx(entry.resultId));
+  const [mine, setMine] = useState<Record<Emoji, boolean>>(() => readMine(entry.resultId));
+  const [sharing, setSharing] = useState(false);
+
+  const toggle = (em: Emoji) => {
+    const isMine = !!mine[em];
+    const nextMine = { ...mine, [em]: !isMine };
+    const nextRx = { ...rx, [em]: Math.max(0, (rx[em] ?? 0) + (isMine ? -1 : 1)) };
+    setMine(nextMine); setRx(nextRx);
+    writeMine(entry.resultId, nextMine); writeRx(entry.resultId, nextRx);
+  };
+
+  const winnerTier = asDisplayTier(entry.winner.display_tier ?? "free");
+  const loserTier = asDisplayTier(entry.loser.display_tier ?? "free");
+  const winnerName = entry.winner.display_name ?? "Player";
+  const loserName  = entry.loser.display_name  ?? "Player";
+
+  const onShare = async () => {
+    setSharing(true);
+    try {
+      const blob = await renderFeedCardPNG({
+        winnerName, loserName,
+        sets: entry.setsLabel,
+        delta: entry.winnerDelta,
+        league: leagueName,
+      });
+      await shareImageWithCaption({
+        blob,
+        filename: `ilwir-flex-${entry.resultId}.png`,
+        caption: `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`,
+        target: "instagram_story",
+      });
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <div className="rounded-2xl border border-border bg-card/60 p-3">
+      <div className="flex items-start gap-3">
+        <AvatarTier
+          userId={entry.winnerId}
+          avatarUrl={entry.winner.avatar_url ?? null}
+          displayName={winnerName}
+          tier={winnerTier}
+          size={36}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm leading-snug">
+            <span className="font-semibold">{winnerName}</span>
+            <span className="text-muted-foreground"> def. </span>
+            <span className="font-medium">{loserName}</span>
+          </div>
+          <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+            {entry.setsLabel}
+            {entry.winnerDelta != null && (
+              <span className="ml-2 inline-flex items-center gap-0.5 text-emerald-glow">
+                <TrendingUp className="size-3" />
+                +{entry.winnerDelta}
+              </span>
+            )}
+          </div>
+        </div>
+        <AvatarTier
+          userId={entry.loserId}
+          avatarUrl={entry.loser.avatar_url ?? null}
+          displayName={loserName}
+          tier={loserTier}
+          size={28}
+        />
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          {REACTIONS.map((em) => {
+            const isMine = !!mine[em];
+            const count = rx[em] ?? 0;
+            return (
+              <button
+                key={em}
+                onClick={() => toggle(em)}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors ${
+                  isMine ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-border text-muted-foreground"
+                }`}
+                aria-pressed={isMine}
+                aria-label={`React with ${em}`}
+              >
+                <span aria-hidden>{em}</span>
+                {count > 0 && <span className="tabular-nums">{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          onClick={onShare}
+          disabled={sharing}
+          className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gradient-to-r from-gold/15 to-gold/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gold disabled:opacity-60"
+          aria-label="Share to story"
+        >
+          <Share2 className="size-3.5" />
+          {sharing ? "Saving…" : "Share"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── PNG render for share-to-story ────────────────────────────────────── */
+
+async function renderFeedCardPNG(p: {
+  winnerName: string; loserName: string;
+  sets: string; delta: number | null; league: string;
+}): Promise<Blob> {
+  const W = 1080, H = 1920;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
+  // Bg gradient
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#0a1a14");
+  g.addColorStop(1, "#021008");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // Accent ring
+  ctx.strokeStyle = "rgba(48,222,156,0.35)";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+
+  ctx.fillStyle = "#30de9c";
+  ctx.font = "700 44px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("ILWIR · FLEX LEAGUE", W / 2, 180);
+
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.font = "500 36px system-ui, sans-serif";
+  ctx.fillText(p.league, W / 2, 240);
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 90px system-ui, sans-serif";
+  wrapText(ctx, p.winnerName, W / 2, H / 2 - 160, W - 200, 100);
+
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.font = "500 44px system-ui, sans-serif";
+  ctx.fillText("def.", W / 2, H / 2 - 40);
+
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.font = "700 64px system-ui, sans-serif";
+  wrapText(ctx, p.loserName, W / 2, H / 2 + 40, W - 200, 80);
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 112px ui-monospace, monospace";
+  ctx.fillText(p.sets || "—", W / 2, H / 2 + 240);
+
+  if (p.delta != null) {
+    ctx.fillStyle = "#30de9c";
+    ctx.font = "700 56px system-ui, sans-serif";
+    ctx.fillText(`+${p.delta} rating`, W / 2, H / 2 + 340);
+  }
+
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.font = "500 32px system-ui, sans-serif";
+  ctx.fillText("ilwirsports.app", W / 2, H - 120);
+
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"),
+  );
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
+  const words = text.split(/\s+/);
+  let line = "";
+  let yy = y;
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, yy);
+      line = words[i];
+      yy += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  ctx.fillText(line, x, yy);
+}
