@@ -1,0 +1,62 @@
+name: e2e-flex-feed-reactions
+# Cross-account proof that flex_feed_reactions persists + syncs between
+# two users. Runs against a deployed preview/staging URL (never prod).
+#
+# Required GitHub repo secrets:
+#   PLAYWRIGHT_BASE_URL    Deployed preview/staging URL (e.g. id-preview--*.lovable.app)
+#   E2E_ALPHA_EMAIL        Pre-seeded test user A email
+#   E2E_ALPHA_PASSWORD     Pre-seeded test user A password
+#   E2E_BETA_EMAIL         Pre-seeded test user B email
+#   E2E_BETA_PASSWORD      Pre-seeded test user B password
+#   E2E_SEEDED_LEAGUE_SLUG /leagues/$slug route param for the seeded league
+#
+# Both users must already be members of the same flex season + division
+# and have one confirmed match producing a FlexActivityFeed row.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  flex-reactions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install deps
+        run: bun install --frozen-lockfile
+
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run flex feed reactions spec
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ secrets.PLAYWRIGHT_BASE_URL }}
+          E2E_ALPHA_EMAIL: ${{ secrets.E2E_ALPHA_EMAIL }}
+          E2E_ALPHA_PASSWORD: ${{ secrets.E2E_ALPHA_PASSWORD }}
+          E2E_BETA_EMAIL: ${{ secrets.E2E_BETA_EMAIL }}
+          E2E_BETA_PASSWORD: ${{ secrets.E2E_BETA_PASSWORD }}
+          E2E_SEEDED_LEAGUE_SLUG: ${{ secrets.E2E_SEEDED_LEAGUE_SLUG }}
+        run: |
+          bunx playwright test \
+            --project=chromium \
+            flex-feed-reactions-cross-account.spec.ts \
+            --reporter=list,html
+
+      - name: Upload Playwright report + traces (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flex-reactions-playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+          if-no-files-found: ignore
