@@ -141,7 +141,7 @@ function Console() {
 
       {activeSeason && (
         <>
-          <div className="px-4 mt-6 flex gap-2">
+          <div className="px-4 mt-6 flex gap-2 flex-wrap">
             <button onClick={() => setTab("registrations")}
               className={`rounded-full px-3 py-1.5 text-xs border ${tab === "registrations" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
               Registrations
@@ -150,15 +150,21 @@ function Console() {
               className={`rounded-full px-3 py-1.5 text-xs border ${tab === "fixtures" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
               Fixtures
             </button>
+            <button onClick={() => setTab("disputes")}
+              className={`rounded-full px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${tab === "disputes" ? "border-red-400/60 bg-red-500/10 text-red-300" : "border-border text-muted-foreground"}`}>
+              <AlertTriangle className="size-3" /> Disputes
+            </button>
           </div>
 
           {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} />}
           {tab === "fixtures" && <FixturesTab seasonId={activeSeason.id} />}
+          {tab === "disputes" && <DisputesTab seasonId={activeSeason.id} />}
         </>
       )}
     </div>
   );
 }
+
 
 function RegistrationsTab({ seasonId }: { seasonId: string }) {
   const qc = useQueryClient();
