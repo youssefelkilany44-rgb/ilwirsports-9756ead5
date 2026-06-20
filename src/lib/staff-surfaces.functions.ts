@@ -524,3 +524,223 @@ export const kickStaffSessionParticipant = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+// ---------------- F. Club detail ----------------
+
+export const getStaffClubDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string }) =>
+    z.object({ clubId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (!(await isStaff(supabase, userId))) return null;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: club } = await supabaseAdmin
+      .from("clubs")
+      .select("id, name, slug, owner_id, member_count, featured, is_public, created_at, suspended, suspended_at, suspended_reason")
+      .eq("id", data.clubId)
+      .maybeSingle();
+    if (!club) return null;
+
+    const [ownerRes, planRes, memCountRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .eq("id", (club as any).owner_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("club_membership_plans")
+        .select("id, price_cents, is_active")
+        .eq("club_id", data.clubId),
+      supabaseAdmin
+        .from("club_members")
+        .select("id", { count: "exact", head: true })
+        .eq("club_id", data.clubId),
+    ]);
+
+    // Revenue: sum of paid club_memberships × plan price (best-effort)
+    let revenueCents = 0;
+    try {
+      const planIds = (planRes.data ?? []).map((p: any) => p.id);
+      if (planIds.length) {
+        const { data: mems } = await supabaseAdmin
+          .from("club_memberships")
+          .select("plan_id, status")
+          .in("plan_id", planIds)
+          .eq("status", "active" as any);
+        for (const m of mems ?? []) {
+          const plan = (planRes.data ?? []).find((p: any) => p.id === (m as any).plan_id);
+          revenueCents += (plan as any)?.price_cents ?? 0;
+        }
+      }
+    } catch {
+      /* noop */
+    }
+
+    return {
+      club,
+      owner: ownerRes.data,
+      memberCount: memCountRes.count ?? (club as any).member_count ?? 0,
+      planCount: (planRes.data ?? []).length,
+      revenueCents,
+    };
+  });
+
+export const featureStaffClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string; featured: boolean }) =>
+    z.object({ clubId: z.string().uuid(), featured: z.boolean() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertPermission(supabase, userId, "canFeatureContent");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+    if (!before) throw new Error("Club not found");
+
+    const { error } = await supabaseAdmin
+      .from("clubs")
+      .update({ featured: data.featured })
+      .eq("id", data.clubId);
+    if (error) throw error;
+
+    const { data: after } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "club.feature",
+        targetTable: "clubs",
+        targetId: data.clubId,
+        before,
+        after,
+        metadata: { featured: data.featured },
+      });
+    } catch (e) {
+      console.warn("[featureStaffClub] audit failed", e);
+    }
+
+    return { ok: true, featured: data.featured };
+  });
+
+export const suspendStaffClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string; suspended: boolean; reason: string }) =>
+    z.object({
+      clubId: z.string().uuid(),
+      suspended: z.boolean(),
+      reason: z.string().min(3).max(500),
+    }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertPermission(supabase, userId, "canSuspend");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+    if (!before) throw new Error("Club not found");
+
+    const patch: any = data.suspended
+      ? {
+          suspended: true,
+          suspended_at: new Date().toISOString(),
+          suspended_reason: data.reason,
+          suspended_by: userId,
+        }
+      : {
+          suspended: false,
+          suspended_at: null,
+          suspended_reason: null,
+          suspended_by: null,
+        };
+
+    const { error } = await supabaseAdmin
+      .from("clubs")
+      .update(patch)
+      .eq("id", data.clubId);
+    if (error) throw error;
+
+    const { data: after } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "club.suspend",
+        targetTable: "clubs",
+        targetId: data.clubId,
+        before,
+        after,
+        metadata: { reason: data.reason, suspended: data.suspended },
+      });
+    } catch (e) {
+      console.warn("[suspendStaffClub] audit failed", e);
+    }
+
+    return { ok: true };
+  });
+
+export const transferStaffClubOwnership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string; newOwnerId: string; reason: string }) =>
+    z.object({
+      clubId: z.string().uuid(),
+      newOwnerId: z.string().uuid(),
+      reason: z.string().min(3).max(500),
+    }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertPermission(supabase, userId, "canTransferOwnership");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+    if (!before) throw new Error("Club not found");
+
+    // Verify the new owner exists.
+    const { data: target } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", data.newOwnerId)
+      .maybeSingle();
+    if (!target) throw new Error("New owner not found");
+
+    const { error } = await supabaseAdmin
+      .from("clubs")
+      .update({ owner_id: data.newOwnerId })
+      .eq("id", data.clubId);
+    if (error) throw error;
+
+    const { data: after } = await supabaseAdmin
+      .from("clubs").select("*").eq("id", data.clubId).maybeSingle();
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "club.transfer_ownership",
+        targetTable: "clubs",
+        targetId: data.clubId,
+        before,
+        after,
+        metadata: {
+          reason: data.reason,
+          from_user: (before as any).owner_id,
+          to_user: data.newOwnerId,
+        },
+      });
+    } catch (e) {
+      console.warn("[transferStaffClubOwnership] audit failed", e);
+    }
+
+    return { ok: true };
+  });

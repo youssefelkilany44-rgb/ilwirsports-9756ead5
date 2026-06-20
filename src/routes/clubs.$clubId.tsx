@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
+import { StaffClubChip } from "@/components/staff/StaffClubChip";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { listClubPlans } from "@/lib/club-fees.functions";
@@ -260,6 +261,12 @@ function ClubDetailPage() {
           <p className="mt-3 text-sm leading-relaxed text-mist">{c.description}</p>
         )}
       </div>
+
+      <div className="px-5">
+        <StaffClubChip clubId={c.id} />
+      </div>
+
+
 
 
       <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

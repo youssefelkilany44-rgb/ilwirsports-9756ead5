@@ -877,6 +877,10 @@ export type Database = {
           region: string | null
           slug: string
           sport_id: string | null
+          suspended: boolean
+          suspended_at: string | null
+          suspended_by: string | null
+          suspended_reason: string | null
           tags: string[]
           updated_at: string
         }
@@ -897,6 +901,10 @@ export type Database = {
           region?: string | null
           slug: string
           sport_id?: string | null
+          suspended?: boolean
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
           tags?: string[]
           updated_at?: string
         }
@@ -917,6 +925,10 @@ export type Database = {
           region?: string | null
           slug?: string
           sport_id?: string | null
+          suspended?: boolean
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
           tags?: string[]
           updated_at?: string
         }
