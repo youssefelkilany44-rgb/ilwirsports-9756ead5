@@ -306,6 +306,19 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   .eq("code", code)
                   .maybeSingle();
                 divisionId = (div?.id as string) ?? null;
+                // Fallback — if the requested division doesn't exist for this
+                // league (e.g. smart_placement → C on a league with only A/B),
+                // place the player in the lowest available division by sort.
+                if (!divisionId) {
+                  const { data: anyDiv } = await supabaseAdmin
+                    .from("league_divisions")
+                    .select("id, sort")
+                    .eq("league_id", season.league_id)
+                    .order("sort", { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                  divisionId = (anyDiv?.id as string) ?? null;
+                }
               }
               if (divisionId) {
                 const { data: existing } = await supabaseAdmin

@@ -27,6 +27,7 @@ import {
   type PerkKey,
 } from "@/lib/membership-perks";
 import { TiltCard } from "@/components/membership/TiltCard";
+import { SecureCheckoutHandoff } from "@/components/membership/SecureCheckoutHandoff";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -207,6 +208,7 @@ function MembershipLanding() {
   const { tier: currentTier } = useMembership();
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<{ tier: PaidTier; cycle: Cycle } | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
@@ -265,11 +267,15 @@ function MembershipLanding() {
 
   async function subscribe(tier: PaidTier) {
     setBusy(`${tier}-${cycle}`);
+    setHandoff({ tier, cycle });
     try {
       const r = await checkoutFn({ data: { tier, cycle } });
       if (!r?.url) throw new Error("Checkout couldn't start — please try again");
+      // Brief intentional pause so the user perceives the secure handoff before redirecting.
+      await new Promise((resolve) => setTimeout(resolve, 650));
       window.location.href = r.url;
     } catch (e: any) {
+      setHandoff(null);
       toast.error(e?.message ?? "Couldn't start checkout");
     } finally {
       setBusy(null);
@@ -310,6 +316,12 @@ function MembershipLanding() {
       className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
+      {handoff && (
+        <SecureCheckoutHandoff
+          tierLabel={TIER_LABEL[handoff.tier]}
+          cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
+        />
+      )}
       {/* Ended-state banner — graceful state when last paid tier lapsed to free. */}
       {ended ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">

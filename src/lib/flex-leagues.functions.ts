@@ -330,6 +330,13 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       name: `Flex Entry · ${(season.leagues as any)?.name ?? "League"}`,
       email: customerEmail.trim().toLowerCase(),
     });
+    // Explicitly request every method we want surfaced inside the drop-in
+    // (HitPay only shows methods enabled on the merchant account, but
+    // passing the list ensures the picker renders instead of jumping
+    // straight into a single default method like card-only).
+    for (const m of ["card", "paynow_online", "fpx", "duitnow_online_banking", "grabpay", "shopeepay", "alipay", "wechat"]) {
+      body.append("payment_methods[]", m);
+    }
 
     const res = await fetch(base, {
       method: "POST",
