@@ -62,7 +62,7 @@ export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () 
   );
 }
 
-type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null };
+type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null; is_verified?: boolean | null };
 type Msg = {
   id: string;
   thread_id: string;
@@ -164,7 +164,7 @@ function DmPage() {
 
       const { data: prof } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username, display_tier")
+        .select("id, display_name, avatar_url, username, display_tier, is_verified")
         .eq("id", otherId).maybeSingle();
 
       if (!active) return;
@@ -552,7 +552,7 @@ function DmPage() {
             </div>
             <div className="min-w-0">
               <p className="truncate font-display text-sm">
-                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" />
+                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" verified={!!other.is_verified} />
               </p>
               <p className="truncate text-[11px] text-mist">
                 {otherTyping ? "typing…" : otherOnline ? "Online now" : "Direct message"}

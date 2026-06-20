@@ -79,7 +79,7 @@ function formatCloseAt(ms: number): string {
   return closeAtTimeFmt.format(new Date(ms));
 }
 
-type Profile = { display_name: string | null; avatar_url: string | null; display_tier?: string | null };
+type Profile = { display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null };
 type Msg = {
   id: string;
   user_id: string;
@@ -218,15 +218,15 @@ function ChatPage() {
         .in("status", ["joined", "attended"])
         .limit(50);
       const partIds = (parts ?? []).map((p) => p.user_id);
-      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null }> = [];
+      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null }> = [];
       if (partIds.length) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
+          .select("id, display_name, avatar_url, display_tier, is_verified")
           .in("id", partIds);
         partProfiles = (profs ?? []) as typeof partProfiles;
         for (const p of partProfiles) {
-          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url, display_tier: p.display_tier ?? null });
+          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url, display_tier: p.display_tier ?? null, is_verified: !!p.is_verified });
         }
       }
       const enriched = partProfiles.map((p) => ({
@@ -274,12 +274,12 @@ function ChatPage() {
       // Load my own profile name for typing presence
       const { data: myProf } = await supabase
         .from("profiles")
-        .select("display_name, avatar_url, display_tier")
+        .select("display_name, avatar_url, display_tier, is_verified")
         .eq("id", uid)
         .maybeSingle();
       if (myProf) {
         setMeName(myProf.display_name ?? "You");
-        profileCache.current.set(uid, myProf);
+        profileCache.current.set(uid, myProf as Profile);
       }
 
       // Initial messages
@@ -296,13 +296,14 @@ function ChatPage() {
       if (ids.length) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
+          .select("id, display_name, avatar_url, display_tier, is_verified")
           .in("id", ids);
-        for (const p of (profs ?? []) as Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null }>) {
+        for (const p of (profs ?? []) as Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null }>) {
           profileCache.current.set(p.id, {
             display_name: p.display_name,
             avatar_url: p.avatar_url,
             display_tier: p.display_tier ?? null,
+            is_verified: !!p.is_verified,
           });
         }
       }
@@ -379,7 +380,7 @@ function ChatPage() {
             if (!prof) {
               const { data: p } = await supabase
                 .from("profiles")
-                .select("display_name, avatar_url, display_tier")
+                .select("display_name, avatar_url, display_tier, is_verified")
                 .eq("id", m.user_id)
                 .maybeSingle();
               prof = p ?? null;

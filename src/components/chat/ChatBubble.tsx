@@ -39,7 +39,7 @@ export type ChatBubbleMsg = {
   media_height: number | null;
   deleted_at: string | null;
   created_at: string;
-  profiles?: { display_name: string | null; avatar_url: string | null; display_tier?: string | null } | null;
+  profiles?: { display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null } | null;
 };
 
 export type Reader = { display_name: string | null };
@@ -125,6 +125,8 @@ export function ChatBubble({
                 <TierName
                   name={msg.profiles?.display_name ?? "Player"}
                   tier={msg.profiles?.display_tier}
+                  verified={!!msg.profiles?.is_verified}
+                  verifiedSize="xs"
                 />
               </p>
 

@@ -89,8 +89,13 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
       </div>
       <AvatarTier userId={r.user_id} avatarUrl={r.avatar_url} displayName={r.display_name ?? "Player"} tier={asDisplayTier(r.display_tier)} size={36} />
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium truncate flex items-center gap-2">
-          <TierName name={r.display_name ?? "Player"} tier={r.display_tier} fallbackColor="text-pearl" />
+        <div className="text-sm font-medium truncate flex items-center gap-2 flex-wrap">
+          <TierName name={r.display_name ?? "Player"} tier={r.display_tier} fallbackColor="text-pearl" verified={r.is_verified} />
+          {r.can_organize && (
+            <span className="text-[10px] uppercase tracking-wider text-[#1DA1F2]/90 border border-[#1DA1F2]/40 rounded px-1.5 py-0.5">
+              ILWIR Organizer
+            </span>
+          )}
           {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary">You</span>}
         </div>
         <div className="text-[11px] text-muted-foreground">

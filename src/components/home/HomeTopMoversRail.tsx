@@ -29,7 +29,7 @@ function MoverCard({ m }: { m: TopMover }) {
         size={56}
       />
       <p className="line-clamp-1 text-[12px]">
-        <TierName name={m.display_name ?? "Player"} tier={m.display_tier} fallbackColor="text-pearl" />
+        <TierName name={m.display_name ?? "Player"} tier={m.display_tier} fallbackColor="text-pearl" verified={m.is_verified} verifiedSize="xs" />
       </p>
       <div className="flex items-center justify-center gap-1.5">
         <span className="grid h-5 w-5 place-items-center rounded-full bg-emerald-glow/15 text-[10px] font-bold text-emerald-glow">

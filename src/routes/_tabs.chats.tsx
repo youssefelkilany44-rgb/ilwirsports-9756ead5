@@ -48,6 +48,8 @@ type ChatRow = {
   otherUserId?: string;
   /** For direct messages: the other user's display tier for ring + name styling. */
   otherTier?: string | null;
+  /** For direct messages: whether the other user has the ILWIR blue tick. */
+  otherVerified?: boolean;
   sortTs?: number;
 
 };
@@ -300,7 +302,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
         <div className="flex items-center gap-2">
           <h3 className={cn("truncate text-[15px] font-semibold", archived ? "text-mist" : "text-pearl")}>
             {isDm ? (
-              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} />
+              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} verified={!!row.otherVerified} />
             ) : (
               row.title
             )}
@@ -694,7 +696,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     const [profilesRes, readsRes, lastMsgsRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username, display_tier")
+        .select("id, display_name, avatar_url, username, display_tier, is_verified")
         .in("id", otherIds),
       supabase
         .from("dm_reads")
@@ -768,6 +770,7 @@ async function fetchChats(): Promise<ChatRow[]> {
         refId: t.id,
         otherUserId: otherId,
         otherTier: prof?.display_tier ?? null,
+        otherVerified: !!prof?.is_verified,
 
         title: prof?.display_name ?? prof?.username ?? "Player",
         preview: mine ? `You: ${previewBody}` : previewBody,
