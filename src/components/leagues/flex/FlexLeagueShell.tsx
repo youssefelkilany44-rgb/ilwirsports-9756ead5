@@ -567,3 +567,31 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
     </div>
   );
 }
+
+/**
+ * CountUp — one-shot count-up to an integer target. Reduced-motion gated:
+ * snaps to the final value when the user prefers reduced motion. Only animates
+ * on value change, so steady-state re-renders don't re-trigger the animation.
+ */
+function CountUp({ value, durationMs = 650 }: { value: number; durationMs?: number }) {
+  const [display, setDisplay] = useState<number>(value);
+  const fromRef = useRef<number>(value);
+  useEffect(() => {
+    if (typeof window === "undefined") { setDisplay(value); return; }
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || value === fromRef.current) { setDisplay(value); fromRef.current = value; return; }
+    const start = performance.now();
+    const from = fromRef.current;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(from + (value - from) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else fromRef.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, durationMs]);
+  return <>{display}</>;
+}
