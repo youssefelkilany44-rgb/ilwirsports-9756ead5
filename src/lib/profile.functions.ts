@@ -390,6 +390,7 @@ export const completeMission = createServerFn({ method: "POST" })
 
     if (!alreadyDone) {
       // Award the mission XP via admin (so RLS-free, idempotent via xp_events).
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
         _amount: data.xp,
