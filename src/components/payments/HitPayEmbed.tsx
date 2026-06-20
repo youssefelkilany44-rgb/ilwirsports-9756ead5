@@ -4,14 +4,15 @@
  * URL we already created server-side, then HitPay.toggle({ paymentRequest })
  * to open the embedded modal. No navigation away from the app.
  *
- * Caller passes the payment_request URL + id + mode returned by
- * startFlexEntryCheckout. Success/Error/Close are surfaced via callbacks.
- *
- * Refs: https://github.com/hit-pay/hitpay-js-example
- *       https://docs.hitpayapp.com/apis/guide/online-payments (Drop-In UI)
+ * Failure UX (Batch 4 hardening):
+ *  - SDK load failure → inline "Retry" button (no silent dead state).
+ *  - iframe `onError` → onError callback fires so caller can mark the
+ *    order `failed` and rewind the sheet to step 2.
+ *  - User closes the embed without paying → onClose fires; caller marks
+ *    the order `abandoned` so pending rows don't accumulate.
  */
-import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 declare global {
   interface Window {
@@ -63,7 +64,15 @@ export function HitPayEmbed({
   onError?: (err: unknown) => void;
 }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [retryNonce, setRetryNonce] = useState(0);
   const opened = useRef(false);
+
+  const retry = useCallback(() => {
+    sdkLoader = null;
+    opened.current = false;
+    setStatus("loading");
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +90,10 @@ export function HitPayEmbed({
             {
               onSuccess: (d: unknown) => onSuccess?.(d),
               onClose: (d: unknown) => onClose?.(d),
-              onError: (e: unknown) => onError?.(e),
+              onError: (e: unknown) => {
+                setStatus("error");
+                onError?.(e);
+              },
             },
           );
           window.HitPay.inited = true;
@@ -101,7 +113,7 @@ export function HitPayEmbed({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, paymentRequestId, mode]);
+  }, [url, paymentRequestId, mode, retryNonce]);
 
   return (
     <div className="rounded-xl border border-border bg-background/60 p-4 text-center">
@@ -116,8 +128,17 @@ export function HitPayEmbed({
         </div>
       )}
       {status === "error" && (
-        <div className="text-[12px] text-rose-300">
-          Could not open the embedded checkout. Please try again.
+        <div className="space-y-2">
+          <div className="text-[12px] text-rose-300">
+            Could not open the embedded checkout.
+          </div>
+          <button
+            type="button"
+            onClick={retry}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-[12px] font-medium text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
+          >
+            <RefreshCw className="size-3.5" /> Retry
+          </button>
         </div>
       )}
     </div>
