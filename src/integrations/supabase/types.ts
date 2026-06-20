@@ -14,24 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      _flex_proof_run: {
-        Row: {
-          created_at: string | null
-          k: string
-          v: string | null
-        }
-        Insert: {
-          created_at?: string | null
-          k: string
-          v?: string | null
-        }
-        Update: {
-          created_at?: string | null
-          k?: string
-          v?: string | null
-        }
-        Relationships: []
-      }
       achievements: {
         Row: {
           category: Database["public"]["Enums"]["xp_category"]
