@@ -652,12 +652,12 @@ export const suspendUser = createServerFn({ method: "POST" })
       .update({ lifted_at: new Date().toISOString() })
       .eq("user_id", data.user_id)
       .is("lifted_at", null);
-    const { error } = await supabaseAdmin.from("user_suspensions").insert({
+    const { data: row, error } = await supabaseAdmin.from("user_suspensions").insert({
       user_id: data.user_id,
       reason: data.reason ?? null,
       suspended_by: userId,
       expires_at: data.expires_at ?? null,
-    });
+    }).select().maybeSingle();
     if (error) throw new Error(error.message);
 
     await supabaseAdmin.rpc("create_notification", {
@@ -666,6 +666,15 @@ export const suspendUser = createServerFn({ method: "POST" })
       _title: "Account suspended",
       _body: data.reason ?? "Your account has been suspended. Contact support for details.",
       _link: undefined,
+    });
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.suspend",
+      targetTable: "user_suspensions",
+      targetId: data.user_id,
+      before: null,
+      after: row,
+      metadata: { reason: data.reason ?? null, expires_at: data.expires_at ?? null },
     });
     return { ok: true };
   });
