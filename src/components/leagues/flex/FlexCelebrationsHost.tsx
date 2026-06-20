@@ -18,16 +18,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 
 function toneForTier(tier: DisplayTier): CompletionTone {
-  if (tier === "diamond" || tier === "platinum") return "violet";
-  if (tier === "gold") return "gold";
-  if (tier === "silver" || tier === "bronze") return "mixed";
+  if (tier === "elite") return "violet";
+  if (tier === "pro") return "gold";
+  if (tier === "plus") return "mixed";
   return "emerald";
 }
 
 export function FlexCelebrationsHost() {
   const { user } = useAuth();
   const { event, dismiss } = useFlexCelebrations();
-  const [tier, setTier] = useState<DisplayTier>("base");
+  const [tier, setTier] = useState<DisplayTier>("free");
 
   useEffect(() => {
     let alive = true;
