@@ -9,20 +9,22 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check, Activity } from "lucide-react";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check, Activity, GitBranch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { ProposeMatchTab } from "./ProposeMatchTab";
 import { FlexJoinSheet } from "./FlexJoinSheet";
 import { FlexActivityFeed } from "./FlexActivityFeed";
+import { FlexPlayoffs } from "./FlexPlayoffs";
 
-type FlexTab = "overview" | "standings" | "feed" | "matches" | "propose" | "players";
+type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
 const TABS: Array<{ k: FlexTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { k: "overview",  label: "Overview",      icon: Sparkles },
   { k: "standings", label: "Standings",     icon: Trophy },
   { k: "feed",      label: "Activity",      icon: Activity },
+  { k: "playoffs",  label: "Playoffs",      icon: GitBranch },
   { k: "matches",   label: "My Matches",    icon: ListChecks },
   { k: "propose",   label: "Propose Match", icon: Swords },
   { k: "players",   label: "Players",       icon: Users },
