@@ -239,6 +239,15 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[membership-admin] reset hitpay cancel failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "membership.reset",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after: null,
+      metadata: { note: data.note ?? null },
+    });
     return { ok: true };
   });
 
