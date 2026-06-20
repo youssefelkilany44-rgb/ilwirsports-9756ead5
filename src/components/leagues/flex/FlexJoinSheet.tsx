@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, X, ShieldCheck, Sparkles, CreditCard, Check } from "lucide-react";
+import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
 
