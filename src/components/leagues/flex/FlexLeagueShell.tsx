@@ -514,15 +514,15 @@ function ScoringSheet({
         </div>
 
         <div className="space-y-3 text-sm">
-          <Row label="Win">{winPts} Kotam points</Row>
-          <Row label="Loss">{lossPts} points</Row>
-          <Row label="Per set won">+{setBonus} bonus</Row>
-          <Row label="Clean sweep">+{sweepBonus} bonus</Row>
+          <Row label="Win">{winPts} {winPts === 1 ? "Honour" : "Honours"}</Row>
+          <Row label="Loss">{lossPts} {lossPts === 1 ? "Honour" : "Honours"}</Row>
+          <Row label="Per set won">+{setBonus} {setBonus === 1 ? "Honour" : "Honours"}</Row>
+          <Row label="Clean sweep">+{sweepBonus} {sweepBonus === 1 ? "Honour" : "Honours"}</Row>
           <Row label="Anti-grinding">Max {antiGrind} matches vs the same {isDoubles ? "pair" : "opponent"} per season window</Row>
         </div>
 
         <div className="rounded-xl border border-emerald-glow/30 bg-emerald-glow/[0.05] p-3 text-xs leading-relaxed text-muted-foreground">
-          <span className="text-emerald-glow font-semibold">Tiebreakers:</span> league points → set difference → sets won.
+          <span className="text-emerald-glow font-semibold">Tiebreakers:</span> Honours → set difference → sets won.
           Your rating uses Glicko-1 and updates after every confirmed match.
         </div>
 
