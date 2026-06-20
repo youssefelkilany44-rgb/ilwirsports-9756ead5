@@ -157,7 +157,18 @@ function ManagePage() {
         </div>
       </div>
 
+      <div className="px-4 mt-4">
+        <ReviewStatusBanner
+          competitionType="tournament"
+          competitionId={tournamentId}
+          reviewStatus={(t as any).review_status}
+          reviewNote={(t as any).review_note}
+          invalidateKey={["t-manage", tournamentId]}
+        />
+      </div>
+
       <div className="px-4 mt-6 grid grid-cols-3 gap-3">
+
         <Stat label="Teams" value={`${t.teams_joined ?? 0}/${t.max_teams}`} />
         <Stat label="Pending" value={String(pending.length)} />
         <Stat
