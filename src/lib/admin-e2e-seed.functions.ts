@@ -19,6 +19,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ALPHA_EMAIL = "e2e_alpha@ilwirsports.app";
 const BETA_EMAIL  = "e2e_beta@ilwirsports.app";
+const MOD_EMAIL   = "e2e_mod@ilwirsports.app";
+const PLAIN_EMAIL = "e2e_user@ilwirsports.app";
 const LEAGUE_SLUG = "e2e-flex-tennis-singles";
 
 async function assertAdmin(supabase: any, userId: string) {
