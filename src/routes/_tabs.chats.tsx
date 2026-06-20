@@ -770,6 +770,7 @@ async function fetchChats(): Promise<ChatRow[]> {
         refId: t.id,
         otherUserId: otherId,
         otherTier: prof?.display_tier ?? null,
+        otherVerified: !!prof?.is_verified,
 
         title: prof?.display_name ?? prof?.username ?? "Player",
         preview: mine ? `You: ${previewBody}` : previewBody,
