@@ -39,20 +39,19 @@ async function findUserIdByEmail(admin: any, email: string): Promise<string | nu
   return null;
 }
 
-async function ensureUser(admin: any, email: string, password: string, displayName: string) {
-  let id = await findUserIdByEmail(admin, email);
-  if (!id) {
-    const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { display_name: displayName },
-    });
-    if (error) throw new Error(`createUser(${email}) failed: ${error.message}`);
-    id = data.user!.id;
-  }
-  return id;
+async function ensureUser(admin: any, email: string, password: string, displayName: string): Promise<string> {
+  const existing = await findUserIdByEmail(admin, email);
+  if (existing) return existing;
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name: displayName },
+  });
+  if (error) throw new Error(`createUser(${email}) failed: ${error.message}`);
+  return data.user!.id as string;
 }
+
 
 export const seedFlexE2EUsers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
