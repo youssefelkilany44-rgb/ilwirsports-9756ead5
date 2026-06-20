@@ -41,7 +41,7 @@ function LeagueDetail() {
     queryFn: async () => {
       const [{ data: league }, { data: seasons }] = await Promise.all([
         supabase.from("leagues")
-          .select("id, name, sport, city, status, description, sport_config, format")
+          .select("id, name, sport, city, status, description, sport_config, format, club_id")
           .eq("id", leagueId).single(),
         supabase.from("league_seasons")
           .select("id, name, status, entry_fee_cents, currency, max_teams, starts_at")
