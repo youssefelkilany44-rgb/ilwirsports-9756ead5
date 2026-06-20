@@ -552,7 +552,7 @@ function DmPage() {
             </div>
             <div className="min-w-0">
               <p className="truncate font-display text-sm">
-                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" />
+                <TierName name={otherName} tier={other.display_tier} fallbackColor="text-pearl" verified={!!other.is_verified} />
               </p>
               <p className="truncate text-[11px] text-mist">
                 {otherTyping ? "typing…" : otherOnline ? "Online now" : "Direct message"}
