@@ -247,7 +247,7 @@ function OverviewBody({
         <p className="mt-2 text-sm leading-relaxed">
           This is a <span className="font-semibold">flex {isDoubles ? "doubles" : "singles"} ladder</span> for {sport}.
           You pick a division, propose matches with other players, agree a time + venue,
-          play, and report the result. Standings update automatically using Kotam-style scoring,
+          play, and report the result. Standings update automatically using ILWIR Honours scoring,
           and your rating moves with every confirmed match.
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
