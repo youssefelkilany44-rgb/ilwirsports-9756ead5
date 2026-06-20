@@ -3,6 +3,23 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[store-admin.audit] failed", e);
+  }
+}
+
 // Role-based permissions for the Store admin
 //   super_admin / admin : full (deploy + rollback + edit)
 //   store_manager       : edit catalog (no deploy / rollback)
