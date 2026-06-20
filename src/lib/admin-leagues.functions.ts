@@ -9,6 +9,27 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * Best-effort audit writer — never throws, never blocks the mutation.
+ * Loads supabaseAdmin lazily so this module stays client-bundle-safe.
+ */
+async function audit(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId: string;
+  before: unknown;
+  after: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[admin-leagues] audit failed", e);
+  }
+}
+
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) throw new Error(`role_check_failed: ${error.message}`);
@@ -121,8 +142,19 @@ export const adminUpdateLeague = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
     const { error } = await supabase.from("leagues").update(data.patch).eq("id", data.leagueId);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
+    await audit({
+      actorUserId: userId,
+      action: "league.update",
+      targetTable: "leagues",
+      targetId: data.leagueId,
+      before,
+      after,
+      metadata: { patch: data.patch },
+    });
     return { ok: true };
   });
 
@@ -147,13 +179,26 @@ export const adminUpdateSeason = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabase.from("league_seasons").select("*").eq("id", data.seasonId).maybeSingle();
     // Guard: don't allow entry_fee_cents change while season is active
     if (typeof data.patch.entry_fee_cents === "number") {
-      const { data: s } = await supabase.from("league_seasons").select("status").eq("id", data.seasonId).maybeSingle();
-      if (s?.status === "active") throw new Error("Cannot change entry fee while season is active");
+      if (before?.status === "active") throw new Error("Cannot change entry fee while season is active");
     }
     const { error } = await supabase.from("league_seasons").update(data.patch).eq("id", data.seasonId);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabase.from("league_seasons").select("*").eq("id", data.seasonId).maybeSingle();
+    const priceChanged =
+      typeof data.patch.entry_fee_cents === "number" &&
+      before?.entry_fee_cents !== after?.entry_fee_cents;
+    await audit({
+      actorUserId: userId,
+      action: priceChanged ? "season.price_update" : "season.update",
+      targetTable: "league_seasons",
+      targetId: data.seasonId,
+      before,
+      after,
+      metadata: { patch: data.patch },
+    });
     return { ok: true };
   });
 
@@ -164,7 +209,17 @@ export const adminArchiveLeague = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
     const { error } = await supabase.from("leagues").update({ status: "archived" }).eq("id", data.leagueId);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabase.from("leagues").select("*").eq("id", data.leagueId).maybeSingle();
+    await audit({
+      actorUserId: userId,
+      action: "league.archive",
+      targetTable: "leagues",
+      targetId: data.leagueId,
+      before,
+      after,
+    });
     return { ok: true };
   });

@@ -24,6 +24,7 @@ import {
   Sparkles,
   FlaskConical,
   Copy,
+  ScrollText,
 } from "lucide-react";
 import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
@@ -56,6 +57,7 @@ const TILES: Tile[] = [
   { to: "/admin/users", title: "Users", desc: "Roles, suspensions, profile audit.", icon: Users, status: "live" },
   { to: "/admin/announcements", title: "Announcements", desc: "Broadcast updates to the app.", icon: Megaphone, status: "live" },
   { to: "/admin/notifications", title: "Notifications", desc: "Push campaigns and segments.", icon: Bell, status: "live" },
+  { to: "/admin/audit", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },
 ];
 
 function AdminMissionControl() {

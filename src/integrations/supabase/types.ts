@@ -67,31 +67,43 @@ export type Database = {
           action: string
           actor_email: string | null
           actor_id: string
+          after: Json | null
+          before: Json | null
           created_at: string
           id: string
           metadata: Json
           resource_id: string | null
           resource_type: string
+          target_id: string | null
+          target_table: string | null
         }
         Insert: {
           action: string
           actor_email?: string | null
           actor_id: string
+          after?: Json | null
+          before?: Json | null
           created_at?: string
           id?: string
           metadata?: Json
           resource_id?: string | null
           resource_type: string
+          target_id?: string | null
+          target_table?: string | null
         }
         Update: {
           action?: string
           actor_email?: string | null
           actor_id?: string
+          after?: Json | null
+          before?: Json | null
           created_at?: string
           id?: string
           metadata?: Json
           resource_id?: string | null
           resource_type?: string
+          target_id?: string | null
+          target_table?: string | null
         }
         Relationships: []
       }

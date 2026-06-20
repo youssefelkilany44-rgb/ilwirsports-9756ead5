@@ -180,6 +180,7 @@ import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.a
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
 import { Route as AdminAuthEmailDiagnosticsRouteImport } from './routes/admin.auth-email-diagnostics'
 import { Route as AdminAuditLogRouteImport } from './routes/admin.audit-log'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
 import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
@@ -1170,6 +1171,11 @@ const AdminAuditLogRoute = AdminAuditLogRouteImport.update({
   path: '/audit-log',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminArticlesRoute = AdminArticlesRouteImport.update({
   id: '/articles',
   path: '/articles',
@@ -1896,6 +1902,7 @@ export interface FileRoutesByFullPath {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -2186,6 +2193,7 @@ export interface FileRoutesByTo {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -2478,6 +2486,7 @@ export interface FileRoutesById {
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
   '/admin/articles': typeof AdminArticlesRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
   '/admin/audit-log': typeof AdminAuditLogRoute
   '/admin/auth-email-diagnostics': typeof AdminAuthEmailDiagnosticsRoute
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
@@ -2773,6 +2782,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/article-clusters'
     | '/admin/articles'
+    | '/admin/audit'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -3063,6 +3073,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/article-clusters'
     | '/admin/articles'
+    | '/admin/audit'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -3354,6 +3365,7 @@ export interface FileRouteTypes {
     | '/admin/announcements'
     | '/admin/article-clusters'
     | '/admin/articles'
+    | '/admin/audit'
     | '/admin/audit-log'
     | '/admin/auth-email-diagnostics'
     | '/admin/auth-emails'
@@ -4925,6 +4937,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAuditLogRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/articles': {
       id: '/admin/articles'
       path: '/articles'
@@ -5947,6 +5966,7 @@ interface AdminRouteChildren {
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminArticleClustersRoute: typeof AdminArticleClustersRoute
   AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
+  AdminAuditRoute: typeof AdminAuditRoute
   AdminAuditLogRoute: typeof AdminAuditLogRoute
   AdminAuthEmailDiagnosticsRoute: typeof AdminAuthEmailDiagnosticsRoute
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
@@ -6016,6 +6036,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminArticleClustersRoute: AdminArticleClustersRoute,
   AdminArticlesRoute: AdminArticlesRouteWithChildren,
+  AdminAuditRoute: AdminAuditRoute,
   AdminAuditLogRoute: AdminAuditLogRoute,
   AdminAuthEmailDiagnosticsRoute: AdminAuthEmailDiagnosticsRoute,
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
