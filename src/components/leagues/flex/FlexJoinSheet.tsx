@@ -9,7 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, Sparkles, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
-import { joinFlexDivision } from "@/lib/flex-leagues.functions";
+import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
