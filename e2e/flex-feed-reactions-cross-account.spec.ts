@@ -50,22 +50,27 @@ test.describe("flex feed reactions — cross-account persistence", () => {
     await page.waitForURL((url) => !url.pathname.startsWith("/auth"), { timeout: 30_000 });
   }
 
+  // Prefer data-testid (stable across multi-card renders); fall back to aria-label.
+  function firstFeedRow(page: Page) {
+    return page.locator('[data-testid^="flex-feed-row-"]').first();
+  }
+  async function reactionBtn(page: Page, emoji: "🔥" | "👏") {
+    const row = firstFeedRow(page);
+    await row.waitFor({ state: "visible", timeout: 20_000 });
+    const testidBtn = row.locator(`[data-testid$="-${emoji}"]`).first();
+    if (await testidBtn.count()) return testidBtn;
+    return row.getByRole("button", { name: new RegExp(`React with ${emoji}`, "i") }).first();
+  }
+
   async function gotoActivity(page: Page) {
     await page.goto(`/leagues/${env.E2E_SEEDED_LEAGUE_SLUG}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("tab", { name: /activity/i }).click();
-    // First reaction row must be visible (proves a feed card exists).
-    await page
-      .getByRole("button", { name: /React with 🔥/i })
-      .first()
-      .waitFor({ state: "visible", timeout: 20_000 });
+    await firstFeedRow(page).waitFor({ state: "visible", timeout: 20_000 });
   }
 
-  function fireBtn(page: Page) {
-    return page.getByRole("button", { name: /React with 🔥/i }).first();
-  }
-  function clapBtn(page: Page) {
-    return page.getByRole("button", { name: /React with 👏/i }).first();
-  }
+  const fireBtn = (page: Page) => reactionBtn(page, "🔥");
+  const clapBtn = (page: Page) => reactionBtn(page, "👏");
+
 
   test("alpha reacts 🔥, beta reacts 👏, both see each other", async ({ browser }, testInfo) => {
     const ctxA = await browser.newContext();
