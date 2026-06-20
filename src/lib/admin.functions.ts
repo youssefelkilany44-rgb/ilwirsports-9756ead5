@@ -977,12 +977,27 @@ export const upsertProduct = createServerFn({ method: "POST" })
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
     const payload: any = { ...data };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("products").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("products")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    const priceChanged = beforeId && before && before.price_cents !== row.price_cents;
+    await auditSafe({
+      actorUserId: userId,
+      action: !beforeId
+        ? "store.product_create"
+        : priceChanged ? "store.price_update" : "store.product_update",
+      targetTable: "products",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
