@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+// NOTE: supabaseAdmin is imported lazily inside handlers to avoid pulling
+// `@/integrations/supabase/client.server` into the client bundle via the
+// server-fn split transform (top-level imports in *.functions.ts ship to
+// the client; only handler bodies are stripped).
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
