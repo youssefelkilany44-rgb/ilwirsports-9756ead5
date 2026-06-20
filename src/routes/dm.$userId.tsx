@@ -164,7 +164,7 @@ function DmPage() {
 
       const { data: prof } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, username, display_tier")
+        .select("id, display_name, avatar_url, username, display_tier, is_verified")
         .eq("id", otherId).maybeSingle();
 
       if (!active) return;
