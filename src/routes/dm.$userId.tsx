@@ -62,7 +62,7 @@ export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () 
   );
 }
 
-type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null };
+type Profile = { id: string; display_name: string | null; avatar_url: string | null; username: string | null; display_tier?: string | null; is_verified?: boolean | null };
 type Msg = {
   id: string;
   thread_id: string;
