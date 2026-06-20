@@ -161,7 +161,8 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
     const { error } = await supabase.rpc("admin_revoke_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -185,6 +186,16 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[membership-admin] hitpay cancel failed", (e as Error).message);
     }
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: data.hard ? "membership.cancel" : "membership.revoke",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, hard: data.hard ?? false, note: data.note ?? null },
+    });
     return { ok: true };
   });
 
