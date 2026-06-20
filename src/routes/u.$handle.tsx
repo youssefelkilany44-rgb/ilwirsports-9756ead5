@@ -55,6 +55,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { cn } from "@/lib/utils";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
+import { StaffUserChipWrapper } from "@/components/staff/StaffUserChip";
 
 export const Route = createFileRoute("/u/$handle")({
   loader: async ({ params }) => {
@@ -350,6 +351,9 @@ function ProfileView({
           </p>
         </div>
       </div>
+
+      <StaffUserChipWrapper userId={userId} handle={handle} />
+
 
       {/* Hero — Elite Identity Card */}
       <div className="relative">
