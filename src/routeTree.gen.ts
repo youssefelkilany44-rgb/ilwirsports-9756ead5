@@ -150,6 +150,7 @@ import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/adm
 import { Route as AdminPerfRouteImport } from './routes/admin.perf'
 import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
+import { Route as AdminOrganizersRouteImport } from './routes/admin.organizers'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
@@ -191,6 +192,7 @@ import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
+import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
@@ -1018,6 +1020,11 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
   path: '/payments',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOrganizersRoute = AdminOrganizersRouteImport.update({
+  id: '/organizers',
+  path: '/organizers',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminOrdersRoute = AdminOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
@@ -1226,6 +1233,12 @@ const TabsChatsRoute = TabsChatsRouteImport.update({
   path: '/chats',
   getParentRoute: () => TabsRoute,
 } as any)
+const AuthenticatedBecomeOrganizerRoute =
+  AuthenticatedBecomeOrganizerRouteImport.update({
+    id: '/become-organizer',
+    path: '/become-organizer',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const DotwellKnownAssetlinksDotjsonRoute =
   DotwellKnownAssetlinksDotjsonRouteImport.update({
     id: '/.well-known/assetlinks.json',
@@ -1892,6 +1905,7 @@ export interface FileRoutesByFullPath {
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -1933,6 +1947,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
@@ -2183,6 +2198,7 @@ export interface FileRoutesByTo {
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -2223,6 +2239,7 @@ export interface FileRoutesByTo {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
@@ -2476,6 +2493,7 @@ export interface FileRoutesById {
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
+  '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
@@ -2517,6 +2535,7 @@ export interface FileRoutesById {
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
   '/admin/perf': typeof AdminPerfRoute
@@ -2772,6 +2791,7 @@ export interface FileRouteTypes {
     | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/become-organizer'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -2813,6 +2833,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
     | '/admin/orders'
+    | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
@@ -3063,6 +3084,7 @@ export interface FileRouteTypes {
     | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/become-organizer'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -3103,6 +3125,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
     | '/admin/orders'
+    | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
@@ -3355,6 +3378,7 @@ export interface FileRouteTypes {
     | '/$locale/$sportCity'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
+    | '/_authenticated/become-organizer'
     | '/_tabs/chats'
     | '/_tabs/clubs'
     | '/_tabs/deen'
@@ -3396,6 +3420,7 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
     | '/admin/orders'
+    | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
     | '/admin/perf'
@@ -4727,6 +4752,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPaymentsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/organizers': {
+      id: '/admin/organizers'
+      path: '/organizers'
+      fullPath: '/admin/organizers'
+      preLoaderRoute: typeof AdminOrganizersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/orders': {
       id: '/admin/orders'
       path: '/orders'
@@ -5013,6 +5045,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/chats'
       preLoaderRoute: typeof TabsChatsRouteImport
       parentRoute: typeof TabsRoute
+    }
+    '/_authenticated/become-organizer': {
+      id: '/_authenticated/become-organizer'
+      path: '/become-organizer'
+      fullPath: '/become-organizer'
+      preLoaderRoute: typeof AuthenticatedBecomeOrganizerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/.well-known/assetlinks.json': {
       id: '/.well-known/assetlinks.json'
@@ -5795,6 +5834,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBecomeOrganizerRoute: typeof AuthenticatedBecomeOrganizerRoute
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
@@ -5803,6 +5843,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBecomeOrganizerRoute: AuthenticatedBecomeOrganizerRoute,
   AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
@@ -5997,6 +6038,7 @@ interface AdminRouteChildren {
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOnboardingDiagnosticsRoute: typeof AdminOnboardingDiagnosticsRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
+  AdminOrganizersRoute: typeof AdminOrganizersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
   AdminPerfRoute: typeof AdminPerfRoute
@@ -6067,6 +6109,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOnboardingDiagnosticsRoute: AdminOnboardingDiagnosticsRoute,
   AdminOrdersRoute: AdminOrdersRoute,
+  AdminOrganizersRoute: AdminOrganizersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
   AdminPerfRoute: AdminPerfRoute,
