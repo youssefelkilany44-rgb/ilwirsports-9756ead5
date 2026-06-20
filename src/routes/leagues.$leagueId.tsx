@@ -8,6 +8,7 @@
  * StandingsRankUp takeover once per move.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { StaffLeagueChip } from "@/components/staff/StaffLeagueChip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X } from "lucide-react";
@@ -73,6 +74,7 @@ function LeagueDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <StaffLeagueChip leagueId={leagueId} />
       <div className="px-4 pt-6">
         <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">League</p>
         <h1 className="text-2xl font-bold">{league.name}</h1>
