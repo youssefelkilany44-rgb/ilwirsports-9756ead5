@@ -24,6 +24,7 @@ import {
   Sparkles,
   FlaskConical,
   Copy,
+  ScrollText,
 } from "lucide-react";
 import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
