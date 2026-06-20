@@ -157,6 +157,7 @@ import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminLegacyRouteImport } from './routes/admin.legacy'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
 import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
@@ -1049,6 +1050,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLegacyRoute = AdminLegacyRouteImport.update({
+  id: '/legacy',
+  path: '/legacy',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
   id: '/invite-tokens',
   path: '/invite-tokens',
@@ -1893,6 +1899,7 @@ export interface FileRoutesByFullPath {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -2179,6 +2186,7 @@ export interface FileRoutesByTo {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -2468,6 +2476,7 @@ export interface FileRoutesById {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -2759,6 +2768,7 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -3045,6 +3055,7 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -3333,6 +3344,7 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -4718,6 +4730,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/legacy': {
+      id: '/admin/legacy'
+      path: '/legacy'
+      fullPath: '/admin/legacy'
+      preLoaderRoute: typeof AdminLegacyRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/invite-tokens': {
       id: '/admin/invite-tokens'
       path: '/invite-tokens'
@@ -5880,6 +5899,7 @@ interface AdminRouteChildren {
   AdminInstallsRoute: typeof AdminInstallsRoute
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
+  AdminLegacyRoute: typeof AdminLegacyRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMembershipsRoute: typeof AdminMembershipsRoute
   AdminMonitoringRoute: typeof AdminMonitoringRoute
@@ -5947,6 +5967,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInstallsRoute: AdminInstallsRoute,
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
+  AdminLegacyRoute: AdminLegacyRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMembershipsRoute: AdminMembershipsRoute,
   AdminMonitoringRoute: AdminMonitoringRoute,
@@ -6371,13 +6392,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
