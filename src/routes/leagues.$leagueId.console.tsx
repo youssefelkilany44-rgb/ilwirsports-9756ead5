@@ -105,8 +105,19 @@ function Console() {
         </div>
       </div>
 
+      <div className="px-4 mt-4">
+        <ReviewStatusBanner
+          competitionType="league"
+          competitionId={leagueId}
+          reviewStatus={(league as any).review_status}
+          reviewNote={(league as any).review_note}
+          invalidateKey={["league-console", leagueId]}
+        />
+      </div>
+
       {/* Seasons */}
       <div className="px-4 mt-6">
+
         <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seasons</div>
         <div className="flex flex-wrap gap-2">
           {seasons.map((s) => (
