@@ -524,6 +524,7 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !dupe) return { ok: false, error: insErr.message };
     if (!dupe) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId, _amount: xp, _reason: "weekly_mission",
         _ref_type: "weekly_mission", _ref_id: undefined,
