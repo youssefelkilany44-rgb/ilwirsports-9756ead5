@@ -458,7 +458,7 @@ function StandingsBody({
 function ScoringHeader({ onScoring }: { onScoring: () => void }) {
   return (
     <div className="flex items-center justify-between">
-      <div className="text-xs uppercase tracking-wider text-muted-foreground">Ladder</div>
+      <div className="text-xs uppercase tracking-wider text-muted-foreground">Honours Board</div>
       <button onClick={onScoring} className="inline-flex items-center gap-1 text-[11px] text-primary">
         <Info className="size-3" /> How scoring works
       </button>
