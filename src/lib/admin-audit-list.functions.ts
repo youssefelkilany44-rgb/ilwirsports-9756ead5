@@ -94,6 +94,8 @@ export const listAdminAuditActions = createServerFn({ method: "GET" })
       if (r.action) actions.add(r.action);
       const t = r.target_table ?? r.resource_type;
       if (t) tables.add(t);
+    });
+    return { actions: Array.from(actions).sort(), targetTables: Array.from(tables).sort() };
   });
 
 /**
@@ -127,6 +129,4 @@ export const listRecentAdminActivity = createServerFn({ method: "GET" })
         actor: profilesMap.get(r.actor_id) ?? null,
       })),
     };
-  });
-    return { actions: Array.from(actions).sort(), targetTables: Array.from(tables).sort() };
   });
