@@ -316,6 +316,12 @@ function MembershipLanding() {
       className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
+      {handoff && (
+        <SecureCheckoutHandoff
+          tierLabel={TIER_LABEL[handoff.tier]}
+          cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
+        />
+      )}
       {/* Ended-state banner — graceful state when last paid tier lapsed to free. */}
       {ended ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">
