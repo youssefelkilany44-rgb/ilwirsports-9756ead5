@@ -48,6 +48,8 @@ type ChatRow = {
   otherUserId?: string;
   /** For direct messages: the other user's display tier for ring + name styling. */
   otherTier?: string | null;
+  /** For direct messages: whether the other user has the ILWIR blue tick. */
+  otherVerified?: boolean;
   sortTs?: number;
 
 };
