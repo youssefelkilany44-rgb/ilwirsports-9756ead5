@@ -9,13 +9,39 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
 
-async function isStaff(supabase: any, userId: string): Promise<boolean> {
+async function getRoles(supabase: any, userId: string) {
   const [a, m] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
   ]);
-  return (!a.error && a.data === true) || (!m.error && m.data === true);
+  return {
+    isAdmin: !a.error && a.data === true,
+    isModerator: !m.error && m.data === true,
+  };
+}
+
+async function isStaff(supabase: any, userId: string): Promise<boolean> {
+  const { isAdmin, isModerator } = await getRoles(supabase, userId);
+  return isAdmin || isModerator;
+}
+
+/**
+ * Server-side permission gate. Throws a 403-shaped error with a friendly
+ * message when the caller lacks the required permission. Friendly text is
+ * surfaced to the client toast.
+ */
+async function assertPermission(
+  supabase: any,
+  userId: string,
+  required: keyof StaffPermissions,
+) {
+  const { isAdmin, isModerator } = await getRoles(supabase, userId);
+  const perms = derivePermissions(isAdmin, isModerator);
+  if (!perms[required]) {
+    throw new Error("Your staff role can't do this — ask an admin");
+  }
 }
 
 async function assertStaff(supabase: any, userId: string) {
