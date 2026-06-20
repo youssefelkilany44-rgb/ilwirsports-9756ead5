@@ -79,7 +79,7 @@ function formatCloseAt(ms: number): string {
   return closeAtTimeFmt.format(new Date(ms));
 }
 
-type Profile = { display_name: string | null; avatar_url: string | null; display_tier?: string | null };
+type Profile = { display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null };
 type Msg = {
   id: string;
   user_id: string;
