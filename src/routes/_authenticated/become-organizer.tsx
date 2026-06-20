@@ -412,8 +412,7 @@ function StatusCard({
       <div className="mt-4 flex flex-wrap gap-2">
         {threadId && (
           <Link
-            to="/chats/$threadId"
-            params={{ threadId }}
+            to="/_tabs/chats"
             className="inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-onyx"
           >
             <MessageCircle className="h-4 w-4" /> Open thread
@@ -442,8 +441,7 @@ function SuccessScreen({ threadId }: { threadId: string | null }) {
       </p>
       {threadId && (
         <Link
-          to="/chats/$threadId"
-          params={{ threadId }}
+          to="/_tabs/chats"
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-onyx"
         >
           <MessageCircle className="h-4 w-4" /> Open thread

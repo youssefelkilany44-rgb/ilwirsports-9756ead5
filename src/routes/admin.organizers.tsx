@@ -143,8 +143,7 @@ function AdminOrganizersPage() {
                 </span>
                 {row.support_thread_id && (
                   <Link
-                    to="/chats/$threadId"
-                    params={{ threadId: row.support_thread_id }}
+                    to="/_tabs/chats"
                     className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-mist hover:text-pearl"
                   >
                     <MessageCircle className="h-3 w-3" /> Thread
