@@ -246,34 +246,29 @@ function Checklist({ el }: { el: Eligibility }) {
   );
 }
 
-function FormStepper({
-  step,
-  setStep,
-  form,
-  setForm,
-  onSubmit,
-  submitting,
-  disabled,
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+  textarea,
+  required,
+  min,
 }: {
-  step: 1 | 2;
-  setStep: (s: 1 | 2) => void;
-  form: any;
-  setForm: (f: any) => void;
-  onSubmit: () => void;
-  submitting: boolean;
-  disabled: boolean;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  textarea?: boolean;
+  required?: boolean;
+  min?: number;
 }) {
-  const Field = ({
-    label,
-    value,
-    onChange,
-    placeholder,
-    textarea,
-    required,
-    min,
-  }: any) => (
+  return (
     <label className="block">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-mist">{label}{required ? " *" : ""}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-mist">
+        {label}
+        {required ? " *" : ""}
+      </span>
       {textarea ? (
         <textarea
           value={value}
@@ -294,6 +289,25 @@ function FormStepper({
       )}
     </label>
   );
+}
+
+function FormStepper({
+  step,
+  setStep,
+  form,
+  setForm,
+  onSubmit,
+  submitting,
+  disabled,
+}: {
+  step: 1 | 2;
+  setStep: (s: 1 | 2) => void;
+  form: any;
+  setForm: (f: any) => void;
+  onSubmit: () => void;
+  submitting: boolean;
+  disabled: boolean;
+}) {
 
   const step1Ok = form.sport.trim() && form.city.trim() && form.whatsapp.trim().length >= 5;
   const step2Ok = form.venuesText.trim().length >= 5 && form.pitchText.trim().length >= 20;
