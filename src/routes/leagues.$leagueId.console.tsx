@@ -314,3 +314,114 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
     </div>
   );
 }
+
+function DisputesTab({ seasonId }: { seasonId: string }) {
+  const qc = useQueryClient();
+  const resolveFn = useServerFn(organizerResolveDispute);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["flex-disputes", seasonId],
+    queryFn: async () => {
+      const { data: matches } = await supabase
+        .from("flex_matches")
+        .select("id, status, side_a_player_id, side_b_player_id, partner_a_id, partner_b_id, scheduled_at")
+        .eq("season_id", seasonId)
+        .eq("status", "disputed")
+        .order("scheduled_at", { ascending: false, nullsFirst: false });
+      const ids = (matches ?? []).map((m: any) => m.id);
+      if (!ids.length) return [];
+      const { data: results } = await supabase
+        .from("flex_match_results")
+        .select("match_id, reported_by, winner_side, sets, counter_winner_side, counter_sets, dispute_note, reported_at")
+        .in("match_id", ids);
+      const userIds = Array.from(new Set((matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean)));
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", userIds);
+      const byMatch = new Map((results ?? []).map((r: any) => [r.match_id, r]));
+      const byUser = new Map((profiles ?? []).map((p: any) => [p.id, p.display_name as string]));
+      return (matches ?? []).map((m: any) => ({
+        ...m,
+        result: byMatch.get(m.id) ?? null,
+        a_name: byUser.get(m.side_a_player_id) ?? "Side A",
+        b_name: byUser.get(m.side_b_player_id) ?? "Side B",
+      }));
+    },
+  });
+
+  async function resolve(matchId: string, winner_side: "a" | "b", sets: Array<{ a: number; b: number }>) {
+    setBusyId(matchId);
+    try {
+      await resolveFn({ data: { match_id: matchId, winner_side, sets } });
+      toast.success("Dispute resolved");
+      qc.invalidateQueries({ queryKey: ["flex-disputes", seasonId] });
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusyId(null); }
+  }
+
+  if (isLoading) return <div className="px-4 mt-4 text-sm text-muted-foreground">Loading…</div>;
+  if (!data?.length) {
+    return (
+      <div className="px-4 mt-4 rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+        No open disputes. 🎉
+      </div>
+    );
+  }
+
+  const renderSets = (s?: Array<{ a: number; b: number }> | null) =>
+    s?.length ? s.map((x) => `${x.a}-${x.b}`).join(", ") : "—";
+
+  return (
+    <div className="px-4 mt-4 space-y-3">
+      {data.map((m: any) => {
+        const r = m.result;
+        const originalSets = (r?.sets ?? []) as Array<{ a: number; b: number }>;
+        const counterSets = (r?.counter_sets ?? []) as Array<{ a: number; b: number }>;
+        return (
+          <div key={m.id} className="rounded-2xl border border-red-400/30 bg-red-500/5 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-sm font-medium truncate">
+                {m.a_name} <span className="text-muted-foreground">vs</span> {m.b_name}
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-red-300">
+                <AlertTriangle className="size-3" /> Disputed
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl border border-border bg-background/40 p-2">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Reporter</div>
+                <div className="font-medium">Winner: side {r?.winner_side ?? "?"}</div>
+                <div className="text-muted-foreground tabular-nums">{renderSets(originalSets)}</div>
+              </div>
+              <div className="rounded-xl border border-border bg-background/40 p-2">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Counter</div>
+                <div className="font-medium">Winner: side {r?.counter_winner_side ?? "?"}</div>
+                <div className="text-muted-foreground tabular-nums">{renderSets(counterSets)}</div>
+              </div>
+            </div>
+            {r?.dispute_note && (
+              <div className="text-xs text-red-200/90 italic">"{r.dispute_note}"</div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button
+                disabled={busyId === m.id || !originalSets.length}
+                onClick={() => resolve(m.id, (r?.winner_side ?? "a") as "a" | "b", originalSets)}
+                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
+                <Gavel className="size-3.5" /> Accept reporter
+              </button>
+              <button
+                disabled={busyId === m.id || !counterSets.length}
+                onClick={() => resolve(m.id, (r?.counter_winner_side ?? "b") as "a" | "b", counterSets)}
+                className="rounded-full bg-primary/10 text-primary border border-primary/40 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50">
+                <Gavel className="size-3.5" /> Accept counter
+              </button>
+              {busyId === m.id && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
