@@ -28,7 +28,7 @@ async function snapshotMembership(userId: string, tier: string) {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin
-      .from("memberships").select("*").eq("user_id", userId).eq("tier", tier).maybeSingle();
+      .from("memberships").select("*").eq("user_id", userId).eq("tier", tier as any).maybeSingle();
     return data;
   } catch {
     return null;
