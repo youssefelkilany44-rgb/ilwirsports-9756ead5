@@ -110,12 +110,15 @@ export function FlexPlayoffs({
         if (!(key in winners)) winners[key] = winner; // keep most-recent confirmed
       });
 
+      const EMPTY_SLOT: Slot = { seed: null, user_id: null, name: "TBD", rating: null, decided: false, avatar_url: null, tier: null };
       const slotOf = (seed: Seed | null, decided = true): Slot => ({
         seed: seed?.rank ?? null,
         user_id: seed?.user_id ?? null,
         name: seed?.display_name ?? "TBD",
         rating: seed?.rating ?? null,
         decided,
+        avatar_url: seed?.avatar_url ?? null,
+        tier: seed?.tier ?? null,
       });
       const winnerOf = (a: Seed, b: Seed): { winner: Slot | null; provisional: Slot } => {
         const key = pairKey(a.user_id, b.user_id);
@@ -127,6 +130,10 @@ export function FlexPlayoffs({
         const won = wid === a.user_id ? a : b;
         return { winner: slotOf(won, true), provisional: slotOf(won, true) };
       };
+      const slotToSeed = (s: Slot): Seed => ({
+        user_id: s.user_id!, rank: s.seed ?? 99, display_name: s.name,
+        rating: s.rating ?? 1500, avatar_url: s.avatar_url, tier: s.tier,
+      });
 
       // QF pairings 1v8, 4v5, 3v6, 2v7 (standard 8-seed)
       const pad = (i: number): Seed | null => seeds[i] ?? null;
@@ -139,13 +146,11 @@ export function FlexPlayoffs({
         return { a: aSlot, b: bSlot, winner: winner ?? provisional };
       });
 
-      const sfWinners = (idx: number): Slot => qf[idx].winner ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false };
+      const sfWinners = (idx: number): Slot => qf[idx].winner ?? EMPTY_SLOT;
       const sfPair = (i: number, j: number): Pair => {
         const a = sfWinners(i); const b = sfWinners(j);
         if (!a.user_id || !b.user_id) return { a, b, winner: null };
-        const aSeed: Seed = { user_id: a.user_id, rank: a.seed ?? 99, display_name: a.name, rating: a.rating ?? 1500 };
-        const bSeed: Seed = { user_id: b.user_id, rank: b.seed ?? 99, display_name: b.name, rating: b.rating ?? 1500 };
-        const { winner, provisional } = winnerOf(aSeed, bSeed);
+        const { winner, provisional } = winnerOf(slotToSeed(a), slotToSeed(b));
         return { a, b, winner: winner ?? provisional };
       };
       const sf: Pair[] = [sfPair(0, 1), sfPair(2, 3)];
@@ -153,16 +158,10 @@ export function FlexPlayoffs({
       const fa = sf[0].winner; const fb = sf[1].winner;
       let final: Pair;
       if (fa?.user_id && fb?.user_id) {
-        const aSeed: Seed = { user_id: fa.user_id, rank: fa.seed ?? 99, display_name: fa.name, rating: fa.rating ?? 1500 };
-        const bSeed: Seed = { user_id: fb.user_id, rank: fb.seed ?? 99, display_name: fb.name, rating: fb.rating ?? 1500 };
-        const { winner, provisional } = winnerOf(aSeed, bSeed);
+        const { winner, provisional } = winnerOf(slotToSeed(fa), slotToSeed(fb));
         final = { a: fa, b: fb, winner: winner ?? provisional };
       } else {
-        final = {
-          a: fa ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false },
-          b: fb ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false },
-          winner: null,
-        };
+        final = { a: fa ?? EMPTY_SLOT, b: fb ?? EMPTY_SLOT, winner: null };
       }
 
       return { seeds, pairs: [qf, sf, [final]] as Pair[][] };
