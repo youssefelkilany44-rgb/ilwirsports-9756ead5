@@ -64,18 +64,22 @@ export function FlexPlayoffs({
       const ids = top.map((r: any) => r.user_id);
       const [{ data: players }, { data: profs }] = await Promise.all([
         supabase.from("flex_players").select("user_id, rating").eq("season_id", seasonId).in("user_id", ids),
-        supabase.from("profiles").select("id, display_name").in("id", ids),
+        supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", ids),
       ]);
       const pmap: Record<string, number> = {};
       (players ?? []).forEach((p: any) => { pmap[p.user_id] = Number(p.rating ?? 1500); });
-      const profMap: Record<string, string | null> = {};
-      (profs ?? []).forEach((p: any) => { profMap[p.id] = p.display_name; });
+      const profMap: Record<string, { name: string | null; avatar: string | null; tier: string | null }> = {};
+      (profs ?? []).forEach((p: any) => {
+        profMap[p.id] = { name: p.display_name, avatar: p.avatar_url, tier: p.display_tier };
+      });
 
       const seeds: Seed[] = top.map((r: any, i: number) => ({
         user_id: r.user_id,
         rank: i + 1,
-        display_name: profMap[r.user_id] ?? "Player",
+        display_name: profMap[r.user_id]?.name ?? "Player",
         rating: pmap[r.user_id] ?? 1500,
+        avatar_url: profMap[r.user_id]?.avatar ?? null,
+        tier: profMap[r.user_id]?.tier ?? null,
       }));
 
       // 2) confirmed head-to-head results in this season
