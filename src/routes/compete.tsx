@@ -6,9 +6,13 @@
  * browser supabase client (RLS lets signed-in users read leagues).
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trophy, Users, ArrowRight, Sparkles } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyOrganizerCapability } from "@/lib/organizer.functions";
+import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
