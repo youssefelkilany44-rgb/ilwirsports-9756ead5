@@ -307,6 +307,7 @@ function FeedCard({
                 key={em}
                 onClick={() => toggle(em)}
                 disabled={!canReact}
+                data-testid={`flex-feed-reaction-${entry.matchId}-${em}`}
                 className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors disabled:opacity-50 ${
                   isMine ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-border text-muted-foreground"
                 }`}
