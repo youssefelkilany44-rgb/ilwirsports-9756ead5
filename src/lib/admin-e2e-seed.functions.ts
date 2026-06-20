@@ -43,13 +43,22 @@ async function findUserIdByEmail(admin: any, email: string): Promise<string | nu
   // Fallback: paged auth admin listUsers. Wrap so the raw GoTrue string
   // ("Database error finding users") is replaced with an actionable hint.
   for (let page = 1; page <= 10; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) {
-      const hint =
-        /database error/i.test(error.message)
-          ? "GoTrue could not query auth.users — usually a broken trigger on auth.users (e.g. handle_new_user) or a service-role key mismatch. Check recent migrations and SUPABASE_SERVICE_ROLE_KEY."
-          : "Check SUPABASE_SERVICE_ROLE_KEY and recent auth-related migrations.";
-      throw new Error(`auth.admin.listUsers failed: ${error.message}. ${hint}`);
+    // Retry up to 2 extra times on transient "Database error finding users"
+    // (GoTrue ↔ Postgres pool blips). Bail out fast on any other error.
+    let lastErr: any = null;
+    let data: any = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const res = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (!res.error) { data = res.data; lastErr = null; break; }
+      lastErr = res.error;
+      if (!/database error/i.test(res.error.message)) break;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+    if (lastErr) {
+      const hint = /database error/i.test(lastErr.message)
+        ? "GoTrue could not query auth.users after 3 attempts — usually a broken trigger on auth.users (e.g. handle_new_user) or a service-role key mismatch. Check recent migrations and SUPABASE_SERVICE_ROLE_KEY."
+        : "Check SUPABASE_SERVICE_ROLE_KEY and recent auth-related migrations.";
+      throw new Error(`auth.admin.listUsers failed: ${lastErr.message}. ${hint}`);
     }
     const hit = data?.users?.find((u: any) => (u.email ?? "").toLowerCase() === email.toLowerCase());
     if (hit) return hit.id;
