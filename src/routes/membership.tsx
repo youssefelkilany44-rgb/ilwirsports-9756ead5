@@ -208,6 +208,7 @@ function MembershipLanding() {
   const { tier: currentTier } = useMembership();
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<{ tier: PaidTier; cycle: Cycle } | null>(null);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const duitnowFn = useServerFn(submitMembershipDuitnowReceipt);
   const { user } = useAuthReady();
