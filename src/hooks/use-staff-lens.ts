@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getMyStaffStatus } from "@/lib/staff-lens.functions";
+import { getMyStaffStatus, derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
 
 const LS_KEY = "ilwir.staff_lens";
 
@@ -25,13 +25,14 @@ function writeEnabled(next: boolean) {
 }
 
 export type StaffLensState = {
-  /** True only when user is staff AND localStorage opt-in is on. */
+  /** True only when user is staff AND lens kill-switch ON AND localStorage opt-in. */
   enabled: boolean;
-  /** Has admin or moderator role. */
   isStaff: boolean;
   isAdmin: boolean;
   isModerator: boolean;
-  /** Count of audit-log writes by current user today. */
+  /** Global admin kill-switch. When false, no staff sees the lens. */
+  killSwitchEnabled: boolean;
+  permissions: StaffPermissions;
   actionsToday: number;
   toggle: () => void;
   setEnabled: (next: boolean) => void;
@@ -51,7 +52,9 @@ export function useStaffLens(): StaffLensState {
   const isStaff = !!data?.isStaff;
   const isAdmin = !!data?.isAdmin;
   const isModerator = !!data?.isModerator;
+  const killSwitchEnabled = data?.killSwitchEnabled !== false;
   const actionsToday = data?.actionsToday ?? 0;
+  const permissions = data?.permissions ?? derivePermissions(isAdmin, isModerator);
 
   const [optedIn, setOptedIn] = useState<boolean>(false);
 
@@ -73,10 +76,12 @@ export function useStaffLens(): StaffLensState {
   const toggle = useCallback(() => setEnabled(!optedIn), [optedIn, setEnabled]);
 
   return {
-    enabled: isStaff && optedIn,
+    enabled: isStaff && killSwitchEnabled && optedIn,
     isStaff,
     isAdmin,
     isModerator,
+    killSwitchEnabled,
+    permissions,
     actionsToday,
     toggle,
     setEnabled,
