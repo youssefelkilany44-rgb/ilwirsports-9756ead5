@@ -3,6 +3,24 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
+/** Best-effort Mission Control audit writer. Never throws, never blocks. */
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[admin.audit] failed", e);
+  }
+}
+
 const STAFF_ROLES = [
   "admin",
   "moderator",
