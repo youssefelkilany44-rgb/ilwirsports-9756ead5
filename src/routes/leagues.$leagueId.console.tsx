@@ -20,8 +20,12 @@ import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    tab: (s.tab === "disputes" || s.tab === "fixtures" || s.tab === "registrations") ? s.tab : undefined,
+  }),
   component: Console,
 });
+
 
 function Console() {
   const { leagueId } = Route.useParams();
