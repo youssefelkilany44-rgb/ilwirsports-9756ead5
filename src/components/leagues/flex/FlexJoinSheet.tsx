@@ -68,9 +68,9 @@ export function FlexJoinSheet({
         const res = await startCheckout({
           data: { season_id: season.id, division_code: divisionCode },
         });
-        // Hand off to HitPay-hosted checkout (DuitNow QR available there).
-        if (res?.url) {
-          window.location.href = res.url;
+        // Drop-in / embedded: render HitPay's iframe checkout INSIDE the sheet.
+        if (res?.url && res?.payment_request_id) {
+          setEmbed({ url: res.url, id: res.payment_request_id, mode: res.mode ?? "sandbox" });
           return;
         }
         toast.error("Couldn't start checkout");
