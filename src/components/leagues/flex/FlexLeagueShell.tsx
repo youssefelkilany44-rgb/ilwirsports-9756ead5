@@ -200,6 +200,13 @@ export function FlexLeagueShell({
           leagueName={league.name}
         />
       )}
+      {tab === "playoffs" && (
+        <FlexPlayoffs
+          seasonId={activeSeasonId}
+          seasonStatus={(activeSeason as any)?.status ?? null}
+          divisionId={activeDivisionId}
+        />
+      )}
       {tab === "matches" && (
         <TeachingEmpty
           intro="Your matches in this league live here — proposals, scheduled, awaiting confirm, and history."
