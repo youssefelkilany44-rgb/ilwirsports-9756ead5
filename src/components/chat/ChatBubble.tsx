@@ -125,6 +125,8 @@ export function ChatBubble({
                 <TierName
                   name={msg.profiles?.display_name ?? "Player"}
                   tier={msg.profiles?.display_tier}
+                  verified={!!msg.profiles?.is_verified}
+                  verifiedSize="xs"
                 />
               </p>
 
