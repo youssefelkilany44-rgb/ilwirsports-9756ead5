@@ -129,8 +129,18 @@ export const deleteCollection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
+    const { data: before } = await supabaseAdmin
+      .from("store_collections").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("store_collections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.collection_delete",
+      targetTable: "store_collections",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
