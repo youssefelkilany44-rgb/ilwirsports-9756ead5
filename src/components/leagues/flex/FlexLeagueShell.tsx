@@ -381,7 +381,7 @@ function StandingsBody({
       <div className="px-4 mt-5 space-y-2">
         <ScoringHeader onScoring={onScoring} />
         <TeachingEmpty
-          intro="Live ladder for this division — sorted by Kotam points, then set difference."
+          intro="Live ladder for this division — sorted by Honours, then set difference."
           title="No matches played yet"
           body="The table fills in as players report and confirm results. Once two players agree a match happened, both ratings update and the standings re-sort live."
         />
