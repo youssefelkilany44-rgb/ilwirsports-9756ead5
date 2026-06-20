@@ -13,6 +13,8 @@ export type StaffChipProps = {
   viewInAdminHref?: string;
   /** When provided, an audit-trail clock icon links to /admin/audit?... */
   auditTarget?: { table: string; id: string } | null;
+  /** Optional extra content rendered below actions (e.g. roster lists). */
+  children?: ReactNode;
   className?: string;
 };
 
@@ -29,6 +31,7 @@ export function StaffChip({
   meta,
   viewInAdminHref,
   auditTarget,
+  children,
   className,
 }: StaffChipProps) {
   const [pulse, setPulse] = useState(true);
@@ -86,6 +89,7 @@ export function StaffChip({
 
       {meta && <div className="mb-2 grid gap-1 text-[11px] text-mist">{meta}</div>}
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {children}
     </div>
   );
 }

@@ -332,3 +332,195 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+// ---------------- E. Session detail (host) ----------------
+
+export const getStaffSessionDetail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string }) =>
+    z.object({ sessionId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (!(await isStaff(supabase, userId))) return null;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: s } = await supabaseAdmin
+      .from("sessions")
+      .select("id, host_id, title, status, capacity, fee_cents, currency, start_at")
+      .eq("id", data.sessionId)
+      .maybeSingle();
+    if (!s) return null;
+
+    const [hostRes, partsRes, memRes] = await Promise.all([
+      supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .eq("id", (s as any).host_id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("session_participants")
+        .select("id, user_id, status, joined_at")
+        .eq("session_id", data.sessionId),
+      supabaseAdmin
+        .from("memberships")
+        .select("tier, status")
+        .eq("user_id", (s as any).host_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const parts = (partsRes.data ?? []) as any[];
+    const joiners = parts.filter((p) => p.status === "joined" || p.status === "attended");
+
+    // Fetch profile info for the first 12 joiners.
+    const joinerIds = joiners.slice(0, 12).map((p) => p.user_id);
+    let joinerProfiles: any[] = [];
+    if (joinerIds.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, username, avatar_url")
+        .in("id", joinerIds);
+      joinerProfiles = profs ?? [];
+    }
+
+    // Revenue: count of paid participant_payments × fee
+    let revenueCents = 0;
+    if ((s as any).fee_cents) {
+      const { count } = await supabaseAdmin
+        .from("participant_payments")
+        .select("id", { count: "exact", head: true })
+        .eq("session_id", data.sessionId)
+        .eq("status", "paid" as any);
+      revenueCents = (count ?? 0) * ((s as any).fee_cents ?? 0);
+    }
+
+    return {
+      session: s,
+      host: hostRes.data,
+      hostTier: (memRes.data as any)?.tier ?? "free",
+      joinerCount: joiners.length,
+      capacity: (s as any).capacity,
+      revenueCents,
+      currency: (s as any).currency ?? "MYR",
+      roster: joiners.slice(0, 12).map((p) => {
+        const prof = joinerProfiles.find((pr) => pr.id === p.user_id);
+        return {
+          participantId: p.id,
+          userId: p.user_id,
+          status: p.status,
+          displayName: prof?.display_name ?? prof?.username ?? "Player",
+          username: prof?.username ?? null,
+          avatarUrl: prof?.avatar_url ?? null,
+        };
+      }),
+    };
+  });
+
+export const cancelStaffSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; reason: string }) =>
+    z.object({ sessionId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertPermission(supabase, userId, "canSuspend");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("sessions").select("*").eq("id", data.sessionId).maybeSingle();
+    if (!before) throw new Error("Session not found");
+
+    const { error } = await supabaseAdmin
+      .from("sessions")
+      .update({ status: "cancelled" as any })
+      .eq("id", data.sessionId);
+    if (error) throw error;
+
+    // Best-effort: notify joined participants.
+    try {
+      const { data: parts } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, status")
+        .eq("session_id", data.sessionId);
+      const targets = (parts ?? []).filter((p: any) => p.status === "joined");
+      if (targets.length) {
+        await supabaseAdmin.from("notifications").insert(
+          targets.map((p: any) => ({
+            user_id: p.user_id,
+            type: "session_cancelled",
+            title: `Session cancelled: ${(before as any).title ?? "session"}`,
+            body: data.reason,
+          })),
+        );
+      }
+    } catch (e) {
+      console.warn("[cancelStaffSession] notify failed", e);
+    }
+
+    const { data: after } = await supabaseAdmin
+      .from("sessions").select("*").eq("id", data.sessionId).maybeSingle();
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "session.cancel",
+        targetTable: "sessions",
+        targetId: data.sessionId,
+        before,
+        after,
+        metadata: { reason: data.reason },
+      });
+    } catch (e) {
+      console.warn("[cancelStaffSession] audit failed", e);
+    }
+
+    return { ok: true };
+  });
+
+export const kickStaffSessionParticipant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; participantId: string; reason: string }) =>
+    z.object({
+      sessionId: z.string().uuid(),
+      participantId: z.string().uuid(),
+      reason: z.string().min(3).max(500),
+    }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertPermission(supabase, userId, "canDeleteContent");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("session_participants")
+      .select("*")
+      .eq("id", data.participantId)
+      .maybeSingle();
+    if (!before) throw new Error("Participant not found");
+
+    const { error } = await supabaseAdmin
+      .from("session_participants")
+      .delete()
+      .eq("id", data.participantId);
+    if (error) throw error;
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "session.kick",
+        targetTable: "session_participants",
+        targetId: data.participantId,
+        before,
+        after: null,
+        metadata: { reason: data.reason, session_id: data.sessionId },
+      });
+    } catch (e) {
+      console.warn("[kickStaffSessionParticipant] audit failed", e);
+    }
+
+    return { ok: true };
+  });

@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
+import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
@@ -751,6 +752,7 @@ function SessionDetailPageInner() {
       />
 
       <section className="px-5 pt-4">
+        <StaffSessionChip sessionId={sessionId} />
         <SessionMvpBanner sessionId={sessionId} currentUserId={me?.id ?? null} />
       </section>
 
