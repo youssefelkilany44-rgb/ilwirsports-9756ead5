@@ -13,6 +13,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 
 type Seed = {
   user_id: string;
