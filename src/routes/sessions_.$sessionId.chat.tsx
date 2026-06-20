@@ -274,12 +274,12 @@ function ChatPage() {
       // Load my own profile name for typing presence
       const { data: myProf } = await supabase
         .from("profiles")
-        .select("display_name, avatar_url, display_tier")
+        .select("display_name, avatar_url, display_tier, is_verified")
         .eq("id", uid)
         .maybeSingle();
       if (myProf) {
         setMeName(myProf.display_name ?? "You");
-        profileCache.current.set(uid, myProf);
+        profileCache.current.set(uid, myProf as Profile);
       }
 
       // Initial messages
