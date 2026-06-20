@@ -603,6 +603,8 @@ export const setUserRole = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin
+      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
     if (data.grant) {
       await supabaseAdmin
         .from("user_roles")
@@ -616,6 +618,17 @@ export const setUserRole = createServerFn({ method: "POST" })
         .eq("user_id", data.user_id)
         .eq("role", data.role as any);
     }
+    const { data: after } = await supabaseAdmin
+      .from("user_roles").select("*").eq("user_id", data.user_id).eq("role", data.role as any);
+    await auditSafe({
+      actorUserId: userId,
+      action: data.grant ? "user.role_grant" : "user.role_revoke",
+      targetTable: "user_roles",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { role: data.role },
+    });
     return { ok: true };
   });
 
