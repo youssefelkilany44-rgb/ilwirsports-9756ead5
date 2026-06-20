@@ -2,7 +2,7 @@
  * FlexLeagueShell — public flex (individual ladder) league experience.
  * Step 19v2 Batch 3a-i: tabs + division sub-tabs + teaching empty states +
  * full Standings table with AvatarTier rings, ▲▼, rating chip, FEATURED
- * Elite chip, and a "How scoring works" sheet (Kotam weighting).
+ * Elite chip, and a "How scoring works" sheet (Honours weighting).
  *
  * Propose Match / My Matches / Players bodies are intentionally minimal
  * teaching shells in this sub-batch — wired in 3a-ii/iii.
