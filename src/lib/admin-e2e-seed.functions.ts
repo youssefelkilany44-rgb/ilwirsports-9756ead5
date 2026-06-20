@@ -28,10 +28,29 @@ async function assertAdmin(supabase: any, userId: string) {
 }
 
 async function findUserIdByEmail(admin: any, email: string): Promise<string | null> {
-  // paginate up to 10 pages * 200 = 2000 users
+  // Try profiles-by-username first (we sync username = email local-part on create).
+  // This avoids auth.admin.listUsers entirely on the happy path, sidestepping the
+  // GoTrue "Database error finding users" error when a trigger/index on auth.users
+  // is misconfigured.
+  const username = email.split("@")[0];
+  const { data: prof } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("username", username)
+    .maybeSingle();
+  if (prof?.id) return prof.id as string;
+
+  // Fallback: paged auth admin listUsers. Wrap so the raw GoTrue string
+  // ("Database error finding users") is replaced with an actionable hint.
   for (let page = 1; page <= 10; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(`listUsers failed: ${error.message}`);
+    if (error) {
+      const hint =
+        /database error/i.test(error.message)
+          ? "GoTrue could not query auth.users — usually a broken trigger on auth.users (e.g. handle_new_user) or a service-role key mismatch. Check recent migrations and SUPABASE_SERVICE_ROLE_KEY."
+          : "Check SUPABASE_SERVICE_ROLE_KEY and recent auth-related migrations.";
+      throw new Error(`auth.admin.listUsers failed: ${error.message}. ${hint}`);
+    }
     const hit = data?.users?.find((u: any) => (u.email ?? "").toLowerCase() === email.toLowerCase());
     if (hit) return hit.id;
     if (!data?.users?.length || data.users.length < 200) return null;
@@ -48,7 +67,15 @@ async function ensureUser(admin: any, email: string, password: string, displayNa
     email_confirm: true,
     user_metadata: { display_name: displayName },
   });
-  if (error) throw new Error(`createUser(${email}) failed: ${error.message}`);
+  if (error) {
+    if (/already.*registered|already.*exists/i.test(error.message)) {
+      throw new Error(
+        `createUser(${email}) says the user already exists, but no matching profile was found for username "${email.split("@")[0]}". ` +
+        `An orphan auth.users row likely exists — delete it or backfill the profile, then re-run.`,
+      );
+    }
+    throw new Error(`createUser(${email}) failed: ${error.message}`);
+  }
   return data.user!.id as string;
 }
 
