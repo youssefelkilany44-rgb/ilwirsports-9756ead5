@@ -532,6 +532,16 @@ export const setProfileVerified = createServerFn({ method: "POST" })
 
 // ─── Batch 2: Competition creation + review workflow ─────────────────────────
 
+export const getMyOrganizerCapability = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
+    return gate;
+  });
+
+
 async function loadCanOrganize(
   supabase: any,
   supabaseAdmin: any,
