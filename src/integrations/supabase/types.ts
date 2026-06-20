@@ -1551,6 +1551,38 @@ export type Database = {
         }
         Relationships: []
       }
+      flex_feed_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          match_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          id?: string
+          match_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          match_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_feed_reactions_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       flex_match_attendance: {
         Row: {
           attended_at: string
