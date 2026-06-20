@@ -198,7 +198,33 @@ export function FlexJoinSheet({
           </>
         )}
 
-        {step === 3 && (
+        {step === 3 && embed && (
+          <>
+            <div className="mb-3 text-[11px] text-muted-foreground">
+              Complete payment below — you stay inside ILWIR the whole time. We'll confirm your spot the moment payment succeeds.
+            </div>
+            <HitPayEmbed
+              url={embed.url}
+              paymentRequestId={embed.id}
+              mode={embed.mode}
+              onSuccess={() => {
+                toast.success("Payment received — you're in!", { description: `Welcome to ${leagueName}.` });
+                qc.invalidateQueries({ queryKey: ["flex-me-in-season", season.id] });
+                qc.invalidateQueries({ queryKey: ["flex-standings", season.id] });
+                qc.invalidateQueries({ queryKey: ["flex-division-players", season.id] });
+                setEmbed(null);
+                onClose();
+              }}
+              onClose={() => setEmbed(null)}
+              onError={(e: any) => toast.error("Payment failed", { description: e?.message ?? "Try again." })}
+            />
+            <FooterRow>
+              <SecondaryBtn onClick={() => setEmbed(null)}>Cancel</SecondaryBtn>
+            </FooterRow>
+          </>
+        )}
+
+        {step === 3 && !embed && (
           <>
             <div className="rounded-xl border border-border bg-background/60 p-3 mb-3">
               <div className="flex items-center justify-between">
