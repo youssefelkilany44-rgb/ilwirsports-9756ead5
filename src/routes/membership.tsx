@@ -27,6 +27,7 @@ import {
   type PerkKey,
 } from "@/lib/membership-perks";
 import { TiltCard } from "@/components/membership/TiltCard";
+import { SecureCheckoutHandoff } from "@/components/membership/SecureCheckoutHandoff";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
