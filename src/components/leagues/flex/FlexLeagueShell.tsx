@@ -215,7 +215,7 @@ export function FlexLeagueShell({
         <TeachingEmpty
           intro="Your matches in this league live here — proposals, scheduled, awaiting confirm, and history."
           title="No matches yet"
-          body="Head to Propose Match to challenge someone in your division. Once they accept, you'll coordinate the time and venue right inside the app."
+          body="You haven't proposed a match yet — tap Propose to challenge someone in your division."
           cta={{ label: "Propose a match", onClick: () => setTab("propose") }}
         />
       )}
