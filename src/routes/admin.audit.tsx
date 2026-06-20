@@ -33,6 +33,8 @@ const PAGE_SIZE = 50;
 function AdminAuditPage() {
   const listFn = useServerFn(listAdminAuditMutations);
   const actionsFn = useServerFn(listAdminAuditActions);
+  const { focus } = Route.useSearch();
+
 
   const [page, setPage] = useState(0);
   const [actions, setActions] = useState<string[]>([]);
