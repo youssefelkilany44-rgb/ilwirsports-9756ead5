@@ -7,14 +7,16 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink, AlertTriangle, Gavel } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createSeason, listRegistrations, approveRegistration,
   generateFixtures, enterResult, scheduleFixtureAsSession,
 } from "@/lib/leagues.functions";
+import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
+
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
