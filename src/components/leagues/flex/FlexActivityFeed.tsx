@@ -14,12 +14,13 @@
  * with the IG Stories deep-link path).
  */
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Share2, Trophy, TrendingUp } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Share2, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { shareImageWithCaption } from "@/lib/native-share";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { useUserId } from "@/hooks/use-user-id";
 
 const REACTIONS = ["🔥", "👏", "💪", "🏆"] as const;
 type Emoji = (typeof REACTIONS)[number];
@@ -36,33 +37,7 @@ type FeedEntry = {
   loser:  { display_name: string | null; avatar_url: string | null; display_tier: string | null };
 };
 
-function reactionKey(resultId: string) { return `flex.feed.rx.${resultId}`; }
-
-function readRx(resultId: string): Record<Emoji, number> {
-  try {
-    const raw = localStorage.getItem(reactionKey(resultId));
-    if (!raw) return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
-    const parsed = JSON.parse(raw);
-    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0, ...parsed };
-  } catch {
-    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
-  }
-}
-function writeRx(resultId: string, v: Record<Emoji, number>) {
-  try { localStorage.setItem(reactionKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
-}
-function mineKey(resultId: string) { return `flex.feed.mine.${resultId}`; }
-const EMPTY_MINE: Record<Emoji, boolean> = { "🔥": false, "👏": false, "💪": false, "🏆": false };
-function readMine(resultId: string): Record<Emoji, boolean> {
-  try {
-    const raw = localStorage.getItem(mineKey(resultId));
-    if (!raw) return { ...EMPTY_MINE };
-    return { ...EMPTY_MINE, ...JSON.parse(raw) };
-  } catch { return { ...EMPTY_MINE }; }
-}
-function writeMine(resultId: string, v: Record<Emoji, boolean>) {
-  try { localStorage.setItem(mineKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
-}
+type ReactionRow = { match_id: string; user_id: string; emoji: string };
 
 export function FlexActivityFeed({
   seasonId, divisionId, leagueName,
