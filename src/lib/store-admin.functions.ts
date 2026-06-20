@@ -102,12 +102,24 @@ export const upsertCollection = createServerFn({ method: "POST" })
     await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("store_collections").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("store_collections")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.collection_update",
+      targetTable: "store_collections",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
