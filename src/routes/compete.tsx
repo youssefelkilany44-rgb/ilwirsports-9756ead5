@@ -153,6 +153,12 @@ function CompetePage() {
           ))}
         </div>
       )}
+
+      <CreateCompetitionDialog
+        open={!!createKind}
+        onOpenChange={(v) => { if (!v) setCreateKind(null); }}
+        kind={createKind ?? "league"}
+      />
     </main>
   );
 }
