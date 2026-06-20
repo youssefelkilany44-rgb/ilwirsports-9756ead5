@@ -593,15 +593,21 @@ export const deleteArticle = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin((context as any).userId);
+    const { data: before } = await supabaseAdmin.from("articles").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("articles").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
-    await recordAdminAudit({
-      actorId: (context as any).userId,
-      actorEmail: (context as any).claims?.email ?? null,
-      action: "article.delete",
-      resourceType: "article",
-      resourceId: data.id,
-    });
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: (context as any).userId,
+        actorEmail: (context as any).claims?.email ?? null,
+        action: "article.delete",
+        targetTable: "articles",
+        targetId: data.id,
+        before,
+        after: null,
+      });
+    } catch (e) { console.warn("[admin-articles.audit] failed", e); }
     return { ok: true };
   });
 
