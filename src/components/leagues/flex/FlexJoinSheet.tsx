@@ -213,49 +213,60 @@ export function FlexJoinSheet({
 
             {isPaid ? (
               <>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRail("hitpay")}
-                    className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
-                  >
-                    <div className="font-semibold text-pearl flex items-center gap-1"><CreditCard className="size-3.5" />HitPay</div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">Cards · FPX · e-wallets</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRail("duitnow_receipt")}
-                    className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
-                  >
-                    <div className="font-semibold text-pearl">DuitNow receipt</div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">Submit ref for review</div>
-                  </button>
-                </div>
-
-                {rail === "hitpay" ? (
-                  <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90">
-                    <div className="font-semibold uppercase tracking-wider text-[9px] mb-1 flex items-center gap-1">
-                      <Sparkles className="size-3" /> HitPay checkout
+                {isPlatformLeague ? (
+                  /* PLATFORM LEAGUE → HitPay ONLY (DuitNow QR is a method inside HitPay). */
+                  <div className="rounded-xl border border-primary/40 bg-primary/[0.06] p-3">
+                    <div className="font-semibold text-pearl flex items-center gap-1.5 text-sm">
+                      <CreditCard className="size-4" /> HitPay secure checkout
                     </div>
-                    HitPay redirect for flex entries is rolling out — your spot will be reserved as <span className="font-semibold">pending payment</span> and organizers will follow up with the secure link.
+                    <p className="text-[11px] text-muted-foreground mt-1.5 leading-relaxed">
+                      ILWIR platform leagues use HitPay only. Pay with cards, FPX, e-wallets, or DuitNow QR — all inside the HitPay checkout. Your spot is confirmed automatically the moment payment succeeds.
+                    </p>
                   </div>
                 ) : (
-                  <div className="mt-3">
-                    <label className="text-[10px] uppercase tracking-wider text-muted-foreground">DuitNow receipt reference</label>
-                    <input
-                      value={receiptRef}
-                      onChange={(e) => setReceiptRef(e.target.value)}
-                      placeholder="e.g. DN24061900012345"
-                      className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
-                    />
-                    <p className="text-[10px] text-muted-foreground mt-1">Keep your bank screenshot — organizers may ask to verify.</p>
-                  </div>
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRail("hitpay")}
+                        className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
+                      >
+                        <div className="font-semibold text-pearl flex items-center gap-1"><CreditCard className="size-3.5" />HitPay</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">Cards · FPX · e-wallets · DuitNow QR</div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRail("duitnow_receipt")}
+                        className={`rounded-xl border p-2.5 text-[12px] text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
+                      >
+                        <div className="font-semibold text-pearl">DuitNow receipt</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">Submit ref for review</div>
+                      </button>
+                    </div>
+
+                    {rail === "duitnow_receipt" && (
+                      <div className="mt-3">
+                        <label className="text-[10px] uppercase tracking-wider text-muted-foreground">DuitNow receipt reference</label>
+                        <input
+                          value={receiptRef}
+                          onChange={(e) => setReceiptRef(e.target.value)}
+                          placeholder="e.g. DN24061900012345"
+                          className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                        />
+                        <p className="text-[10px] text-muted-foreground mt-1">Keep your bank screenshot — organizers may ask to verify.</p>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 <FooterRow>
                   <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>
-                  <PrimaryBtn onClick={() => doJoin(rail)} disabled={busy} icon={busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}>
-                    {rail === "hitpay" ? `Reserve ${priceLabel}` : `Submit ${priceLabel}`}
+                  <PrimaryBtn
+                    onClick={() => doJoin(isPlatformLeague ? "hitpay" : rail)}
+                    disabled={busy}
+                    icon={busy ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+                  >
+                    {(isPlatformLeague || rail === "hitpay") ? `Pay ${priceLabel}` : `Submit ${priceLabel}`}
                   </PrimaryBtn>
                 </FooterRow>
               </>
