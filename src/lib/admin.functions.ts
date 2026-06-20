@@ -876,12 +876,24 @@ export const upsertSponsor = createServerFn({ method: "POST" })
       validateSponsorAsset(payload.banner_url, "banner"),
     ]);
 
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("sponsors").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("sponsors")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: beforeId ? "sponsor.update" : "sponsor.create",
+      targetTable: "sponsors",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
