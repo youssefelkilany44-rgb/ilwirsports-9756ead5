@@ -9,6 +9,27 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * Best-effort audit writer — never throws, never blocks the mutation.
+ * Loads supabaseAdmin lazily so this module stays client-bundle-safe.
+ */
+async function audit(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId: string;
+  before: unknown;
+  after: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[admin-leagues] audit failed", e);
+  }
+}
+
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
   if (error) throw new Error(`role_check_failed: ${error.message}`);
