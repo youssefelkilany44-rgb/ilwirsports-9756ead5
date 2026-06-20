@@ -61,7 +61,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const [authRes, suspRes, memRes] = await Promise.all([
+    const [authRes, suspRes, memRes, profRes] = await Promise.all([
       supabaseAdmin.auth.admin.getUserById(data.userId).catch(() => null),
       supabaseAdmin
         .from("user_suspensions")
@@ -78,6 +78,11 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabaseAdmin
+        .from("profiles")
+        .select("is_verified, can_organize, organizer_approved_at, verified_at")
+        .eq("id", data.userId)
+        .maybeSingle(),
     ]);
 
     const u = (authRes as any)?.data?.user ?? null;
@@ -90,6 +95,10 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       tier: (memRes.data as any)?.tier ?? "free",
       tierStatus: (memRes.data as any)?.status ?? null,
       tierExpiresAt: (memRes.data as any)?.current_period_end ?? null,
+      isVerified: !!(profRes.data as any)?.is_verified,
+      canOrganize: !!(profRes.data as any)?.can_organize,
+      organizerApprovedAt: (profRes.data as any)?.organizer_approved_at ?? null,
+      verifiedAt: (profRes.data as any)?.verified_at ?? null,
     };
   });
 

@@ -40,6 +40,7 @@ import {
 } from "@/lib/social.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { EliteIdentityCard } from "@/components/identity/EliteIdentityCard";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
@@ -345,9 +346,17 @@ function ProfileView({
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-bold text-pearl">{name}</p>
+          <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-pearl">
+            <span className="truncate">{name}</span>
+            {profile.is_verified && <VerifiedTick size="xs" />}
+          </p>
           <p className="truncate font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
             @{handle}
+            {profile.can_organize && (
+              <span className="ml-2 inline-flex items-center rounded-full border border-gold/50 bg-gold/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-gold">
+                ILWIR ORGANIZER
+              </span>
+            )}
           </p>
         </div>
       </div>
