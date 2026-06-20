@@ -17,6 +17,7 @@ import {
   scheduleMatchAsSession,
 } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
