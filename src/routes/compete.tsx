@@ -98,6 +98,15 @@ function CompetePage() {
   const live = (data ?? []).filter((r) => r.status === "active");
   const open = (data ?? []).filter((r) => r.status !== "active");
 
+  const capFn = useServerFn(getMyOrganizerCapability);
+  const { data: cap } = useQuery({
+    queryKey: ["my-organizer-capability"],
+    queryFn: () => capFn({ data: {} as any }).catch(() => ({ canOrganize: false, isAdmin: false, reason: "anon" })),
+    staleTime: 60_000,
+  });
+  const canOrganize = !!(cap as any)?.canOrganize;
+  const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
       <header className="mb-6">
@@ -106,6 +115,27 @@ function CompetePage() {
         <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
           Play on your schedule. Propose matches to opponents in your division, attend, and the Honours-weighted ladder updates instantly. No fixed weeknights.
         </p>
+        {canOrganize && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCreateKind("league")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 hover:bg-primary/25 text-primary px-3 py-1.5 text-[12px] font-semibold transition-colors"
+            >
+              <Plus className="size-3.5" /> Create league
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateKind("tournament")}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 hover:bg-gold/25 text-gold px-3 py-1.5 text-[12px] font-semibold transition-colors"
+            >
+              <Swords className="size-3.5" /> Create tournament
+            </button>
+            <Link to="/me/organizing" className="text-[11px] text-muted-foreground hover:text-pearl underline-offset-2 hover:underline ml-1">
+              My organizing
+            </Link>
+          </div>
+        )}
       </header>
 
       <Section title="Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live flex seasons right now.">
