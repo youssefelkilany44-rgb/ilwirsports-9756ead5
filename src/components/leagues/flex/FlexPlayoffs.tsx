@@ -13,12 +13,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 
 type Seed = {
   user_id: string;
   rank: number;
   display_name: string | null;
   rating: number;
+  avatar_url: string | null;
+  tier: string | null;
 };
 
 type Slot = {
@@ -27,6 +30,8 @@ type Slot = {
   name: string;
   rating: number | null;
   decided: boolean; // true when this slot comes from a confirmed result
+  avatar_url: string | null;
+  tier: string | null;
 };
 
 type Pair = { a: Slot; b: Slot; winner: Slot | null };
@@ -59,18 +64,22 @@ export function FlexPlayoffs({
       const ids = top.map((r: any) => r.user_id);
       const [{ data: players }, { data: profs }] = await Promise.all([
         supabase.from("flex_players").select("user_id, rating").eq("season_id", seasonId).in("user_id", ids),
-        supabase.from("profiles").select("id, display_name").in("id", ids),
+        supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", ids),
       ]);
       const pmap: Record<string, number> = {};
       (players ?? []).forEach((p: any) => { pmap[p.user_id] = Number(p.rating ?? 1500); });
-      const profMap: Record<string, string | null> = {};
-      (profs ?? []).forEach((p: any) => { profMap[p.id] = p.display_name; });
+      const profMap: Record<string, { name: string | null; avatar: string | null; tier: string | null }> = {};
+      (profs ?? []).forEach((p: any) => {
+        profMap[p.id] = { name: p.display_name, avatar: p.avatar_url, tier: p.display_tier };
+      });
 
       const seeds: Seed[] = top.map((r: any, i: number) => ({
         user_id: r.user_id,
         rank: i + 1,
-        display_name: profMap[r.user_id] ?? "Player",
+        display_name: profMap[r.user_id]?.name ?? "Player",
         rating: pmap[r.user_id] ?? 1500,
+        avatar_url: profMap[r.user_id]?.avatar ?? null,
+        tier: profMap[r.user_id]?.tier ?? null,
       }));
 
       // 2) confirmed head-to-head results in this season
@@ -101,12 +110,15 @@ export function FlexPlayoffs({
         if (!(key in winners)) winners[key] = winner; // keep most-recent confirmed
       });
 
+      const EMPTY_SLOT: Slot = { seed: null, user_id: null, name: "TBD", rating: null, decided: false, avatar_url: null, tier: null };
       const slotOf = (seed: Seed | null, decided = true): Slot => ({
         seed: seed?.rank ?? null,
         user_id: seed?.user_id ?? null,
         name: seed?.display_name ?? "TBD",
         rating: seed?.rating ?? null,
         decided,
+        avatar_url: seed?.avatar_url ?? null,
+        tier: seed?.tier ?? null,
       });
       const winnerOf = (a: Seed, b: Seed): { winner: Slot | null; provisional: Slot } => {
         const key = pairKey(a.user_id, b.user_id);
@@ -118,6 +130,10 @@ export function FlexPlayoffs({
         const won = wid === a.user_id ? a : b;
         return { winner: slotOf(won, true), provisional: slotOf(won, true) };
       };
+      const slotToSeed = (s: Slot): Seed => ({
+        user_id: s.user_id!, rank: s.seed ?? 99, display_name: s.name,
+        rating: s.rating ?? 1500, avatar_url: s.avatar_url, tier: s.tier,
+      });
 
       // QF pairings 1v8, 4v5, 3v6, 2v7 (standard 8-seed)
       const pad = (i: number): Seed | null => seeds[i] ?? null;
@@ -130,13 +146,11 @@ export function FlexPlayoffs({
         return { a: aSlot, b: bSlot, winner: winner ?? provisional };
       });
 
-      const sfWinners = (idx: number): Slot => qf[idx].winner ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false };
+      const sfWinners = (idx: number): Slot => qf[idx].winner ?? EMPTY_SLOT;
       const sfPair = (i: number, j: number): Pair => {
         const a = sfWinners(i); const b = sfWinners(j);
         if (!a.user_id || !b.user_id) return { a, b, winner: null };
-        const aSeed: Seed = { user_id: a.user_id, rank: a.seed ?? 99, display_name: a.name, rating: a.rating ?? 1500 };
-        const bSeed: Seed = { user_id: b.user_id, rank: b.seed ?? 99, display_name: b.name, rating: b.rating ?? 1500 };
-        const { winner, provisional } = winnerOf(aSeed, bSeed);
+        const { winner, provisional } = winnerOf(slotToSeed(a), slotToSeed(b));
         return { a, b, winner: winner ?? provisional };
       };
       const sf: Pair[] = [sfPair(0, 1), sfPair(2, 3)];
@@ -144,16 +158,10 @@ export function FlexPlayoffs({
       const fa = sf[0].winner; const fb = sf[1].winner;
       let final: Pair;
       if (fa?.user_id && fb?.user_id) {
-        const aSeed: Seed = { user_id: fa.user_id, rank: fa.seed ?? 99, display_name: fa.name, rating: fa.rating ?? 1500 };
-        const bSeed: Seed = { user_id: fb.user_id, rank: fb.seed ?? 99, display_name: fb.name, rating: fb.rating ?? 1500 };
-        const { winner, provisional } = winnerOf(aSeed, bSeed);
+        const { winner, provisional } = winnerOf(slotToSeed(fa), slotToSeed(fb));
         final = { a: fa, b: fb, winner: winner ?? provisional };
       } else {
-        final = {
-          a: fa ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false },
-          b: fb ?? { seed: null, user_id: null, name: "TBD", rating: null, decided: false },
-          winner: null,
-        };
+        final = { a: fa ?? EMPTY_SLOT, b: fb ?? EMPTY_SLOT, winner: null };
       }
 
       return { seeds, pairs: [qf, sf, [final]] as Pair[][] };
@@ -196,10 +204,10 @@ export function FlexPlayoffs({
         </span>
       </div>
 
-      <div className="overflow-x-auto -mx-4 px-4">
+      <div className="overflow-x-auto -mx-4 px-4 snap-x snap-mandatory [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex gap-4 min-w-max pb-4">
           {data.pairs.map((round, ri) => (
-            <div key={ri} className="flex flex-col gap-3 min-w-[220px]">
+            <div key={ri} className="flex flex-col gap-3 min-w-[78vw] sm:min-w-[240px] snap-start">
               <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 {titles[ri]}
               </div>
@@ -233,15 +241,27 @@ function SlotRow({ slot, winner }: { slot: Slot; winner: boolean }) {
       winner ? "bg-emerald-glow/[0.07]" : ""
     }`}>
       <div className="min-w-0 flex items-center gap-2">
-        <span className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-border/60 bg-background/40 text-[10px] font-semibold tabular-nums text-muted-foreground">
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background/40 text-[10px] font-semibold tabular-nums text-muted-foreground">
           {slot.seed ?? "—"}
         </span>
+        {slot.user_id ? (
+          <AvatarTier
+            userId={slot.user_id}
+            avatarUrl={slot.avatar_url}
+            displayName={slot.name}
+            tier={asDisplayTier(slot.tier ?? "free")}
+            size={22}
+            noOpen
+          />
+        ) : (
+          <span className="h-[22px] w-[22px] shrink-0 rounded-full border border-dashed border-border/60" aria-hidden />
+        )}
         <span className={`truncate ${winner ? "text-emerald-glow font-semibold" : !slot.decided ? "text-muted-foreground italic" : ""}`}>
           {slot.name}
         </span>
       </div>
       {slot.rating != null && (
-        <span className="text-[10px] tabular-nums text-muted-foreground">{Math.round(slot.rating)}</span>
+        <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">{Math.round(slot.rating)}</span>
       )}
     </div>
   );
