@@ -51,6 +51,7 @@ import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
 import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
 import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
 import { FlexCelebrationsHost } from "@/components/leagues/flex/FlexCelebrationsHost";
+import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -476,6 +477,7 @@ function RootComponent() {
         <RegionProvider>
         <PlayerIdentityProvider>
         <MembershipHydrator />
+        <StaffLensBanner />
         <MembershipBanner />
         <ReportingErrorBoundary
           source="root-react-boundary"

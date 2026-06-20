@@ -1,0 +1,189 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { StaffOnly } from "@/components/staff/StaffOnly";
+import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
+import { getStaffUserDetail } from "@/lib/staff-surfaces.functions";
+import { suspendUser, setUserSuspension } from "@/lib/admin.functions";
+import { adminGrantMembership } from "@/lib/membership-admin.functions";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+function fmt(iso?: string | null) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function StaffUserChip({ userId, handle }: { userId: string; handle?: string }) {
+  const qc = useQueryClient();
+  const fetchDetail = useServerFn(getStaffUserDetail);
+  const callSuspend = useServerFn(suspendUser);
+  const callUnsuspend = useServerFn(setUserSuspension);
+  const callTier = useServerFn(adminGrantMembership);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["staff-user-detail", userId],
+    queryFn: () => fetchDetail({ data: { userId } }),
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [tierOpen, setTierOpen] = useState(false);
+  const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
+
+  const suspendMut = useMutation({
+    mutationFn: async () =>
+      data?.suspended
+        ? callUnsuspend({ data: { userId, action: "lift" } as any })
+        : callSuspend({ data: { user_id: userId, reason } as any }),
+    onSuccess: () => {
+      toast.success(data?.suspended ? "User unsuspended" : "User suspended");
+      setSuspendOpen(false);
+      setReason("");
+      qc.invalidateQueries({ queryKey: ["staff-user-detail", userId] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  const tierMut = useMutation({
+    mutationFn: () =>
+      callTier({ data: { user_id: userId, tier, cycle: "monthly" } as any }),
+    onSuccess: () => {
+      toast.success(`Tier set to ${tier}`);
+      setTierOpen(false);
+      qc.invalidateQueries({ queryKey: ["staff-user-detail", userId] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed"),
+  });
+
+  if (isLoading || !data) return null;
+
+  return (
+    <StaffChip
+      label={`STAFF · ${handle ?? "user"}`}
+      viewInAdminHref={`/admin/users?focus=${userId}`}
+      auditTarget={{ table: "profiles", id: userId }}
+      meta={
+        <>
+          <StaffChipMetaRow k="Email" v={data.email ?? "—"} />
+          <StaffChipMetaRow k="Signed up" v={fmt(data.signedUpAt)} />
+          <StaffChipMetaRow k="Last login" v={fmt(data.lastSignInAt)} />
+          <StaffChipMetaRow
+            k="Tier"
+            v={`${data.tier ?? "free"}${data.tierExpiresAt ? ` · until ${fmt(data.tierExpiresAt)}` : ""}`}
+          />
+          {data.suspended && (
+            <StaffChipMetaRow k="Status" v={<span className="text-red-400">Suspended</span>} />
+          )}
+        </>
+      }
+      actions={
+        <>
+          <Dialog open={suspendOpen} onOpenChange={setSuspendOpen}>
+            <DialogTrigger asChild>
+              <button className="rounded-md border border-red-400/40 bg-red-500/10 px-2.5 py-1 text-[11px] font-medium text-red-200 hover:bg-red-500/20">
+                {data.suspended ? "Unsuspend" : "Suspend"}
+              </button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{data.suspended ? "Unsuspend user" : "Suspend user"}</DialogTitle>
+                <DialogDescription>
+                  This will be logged in /admin/audit.
+                </DialogDescription>
+              </DialogHeader>
+              {!data.suspended && (
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Reason (required)"
+                  className="w-full rounded-md border border-border bg-card/40 p-2 text-sm text-pearl"
+                  rows={3}
+                />
+              )}
+              <DialogFooter>
+                <button
+                  disabled={(!data.suspended && reason.trim().length < 3) || suspendMut.isPending}
+                  onClick={() => suspendMut.mutate()}
+                  className="rounded-md bg-gold/80 px-3 py-1.5 text-[12px] font-semibold text-onyx disabled:opacity-50"
+                >
+                  Confirm
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={tierOpen} onOpenChange={setTierOpen}>
+            <DialogTrigger asChild>
+              <button className="rounded-md border border-gold/40 bg-gold/10 px-2.5 py-1 text-[11px] font-medium text-gold hover:bg-gold/20">
+                Change tier
+              </button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Change membership tier</DialogTitle>
+                <DialogDescription>
+                  Currently: <strong>{data.tier ?? "free"}</strong>
+                </DialogDescription>
+              </DialogHeader>
+              <Select value={tier} onValueChange={(v) => setTier(v as any)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="plus">ILWIR+</SelectItem>
+                  <SelectItem value="pro">Pro</SelectItem>
+                  <SelectItem value="elite">Elite</SelectItem>
+                </SelectContent>
+              </Select>
+              <DialogFooter>
+                <button
+                  disabled={tierMut.isPending}
+                  onClick={() => tierMut.mutate()}
+                  className="rounded-md bg-gold/80 px-3 py-1.5 text-[12px] font-semibold text-onyx disabled:opacity-50"
+                >
+                  Apply
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      }
+    />
+  );
+}
+
+export function StaffUserChipWrapper(props: { userId: string; handle?: string }) {
+  return (
+    <StaffOnly>
+      <div className="px-4 pt-3">
+        <StaffUserChip {...props} />
+      </div>
+    </StaffOnly>
+  );
+}

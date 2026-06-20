@@ -18,6 +18,7 @@ import {
   disputeFlexResult,
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
+import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
@@ -116,6 +117,7 @@ function FlexMatchDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <StaffFlexMatchChip matchId={matchId} />
       <div className="px-4 pt-5">
         <Link
           to="/leagues/$leagueId"
