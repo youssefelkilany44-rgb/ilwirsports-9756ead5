@@ -240,7 +240,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
           division_id: divisionId,
           side_a_player_id: alphaUserId,
           side_b_player_id: betaUserId,
-          status: "completed",
+          status: "confirmed",
         })
         .select("id")
         .single();
