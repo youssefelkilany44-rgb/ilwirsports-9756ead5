@@ -347,6 +347,7 @@ export type TopMover = {
   display_name: string | null;
   avatar_url: string | null;
   display_tier: string | null;
+  is_verified: boolean;
 };
 
 export const getTopMovers = createServerFn({ method: "GET" })
