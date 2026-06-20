@@ -59,7 +59,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
   const suspendMut = useMutation({
     mutationFn: async () =>
       data?.suspended
-        ? callUnsuspend({ data: { user_id: userId, suspend: false } as any })
+        ? callUnsuspend({ data: { userId, action: "lift" } as any })
         : callSuspend({ data: { user_id: userId, reason } as any }),
     onSuccess: () => {
       toast.success(data?.suspended ? "User unsuspended" : "User suspended");
