@@ -191,6 +191,13 @@ export function FlexLeagueShell({
           onScoring={() => setScoringOpen(true)}
         />
       )}
+      {tab === "feed" && (
+        <FlexActivityFeed
+          seasonId={activeSeasonId}
+          divisionId={activeDivisionId}
+          leagueName={league.name}
+        />
+      )}
       {tab === "matches" && (
         <TeachingEmpty
           intro="Your matches in this league live here — proposals, scheduled, awaiting confirm, and history."
