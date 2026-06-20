@@ -247,6 +247,124 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 3b) startFlexEntryCheckout — REAL HitPay for flex-league season entry.
+// Creates an `orders` row + HitPay payment-request; webhook activates
+// flex_players on succeeded. Use for paid seasons only.
+// ═══════════════════════════════════════════════════════════════════════════
+export const startFlexEntryCheckout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      season_id: z.string().uuid(),
+      division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId, claims } = context as any;
+
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, league_id, entry_fee_cents, currency, name, leagues:league_id(name)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("season_not_found");
+    const entry = Number(season.entry_fee_cents ?? 0);
+    if (entry <= 0) throw new Error("season_is_free");
+
+    // Refuse if already an active flex_players row.
+    const { data: existing } = await supabase
+      .from("flex_players")
+      .select("id")
+      .eq("season_id", data.season_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (existing?.id) throw new Error("already_joined");
+
+    const apiKey = process.env.HITPAY_API_KEY;
+    const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
+    if (!apiKey) throw new Error("HitPay is not configured");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const customerEmail =
+      (claims?.email as string | undefined) ??
+      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
+      "";
+    if (!customerEmail) throw new Error("Email required to start payment");
+
+    const currency = (season.currency ?? "MYR").toUpperCase();
+    const notesTag = `flex_entry:${data.season_id}:${data.division_code}`;
+
+    // Create the order (no items — service charge).
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        user_id: userId,
+        status: "pending",
+        subtotal_cents: entry,
+        shipping_cents: 0,
+        total_cents: entry,
+        currency,
+        notes: notesTag,
+        shipping_name: (season.leagues as any)?.name ?? "Flex League Entry",
+      })
+      .select("id")
+      .single();
+    if (oErr || !order) throw new Error(oErr?.message ?? "order_create_failed");
+
+    // App origin (mirror startHitpayCheckout's resolver loosely).
+    const origin =
+      (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/$/, "") ||
+      "https://ilwirsports.app";
+
+    const base =
+      mode === "live"
+        ? "https://api.hit-pay.com/v1/payment-requests"
+        : "https://api.sandbox.hit-pay.com/v1/payment-requests";
+
+    const body = new URLSearchParams({
+      amount: (entry / 100).toFixed(2),
+      currency,
+      reference_number: order.id,
+      redirect_url: `${origin}/leagues/${season.league_id}?flex_paid=${order.id}`,
+      webhook: `${origin}/api/public/webhooks/hitpay`,
+      name: `Flex Entry · ${(season.leagues as any)?.name ?? "League"}`,
+      email: customerEmail.trim().toLowerCase(),
+    });
+
+    const res = await fetch(base, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-BUSINESS-API-KEY": apiKey,
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body,
+    });
+    const json: any = await res.json();
+    if (!res.ok) {
+      console.error("[flex] HitPay create failed", json);
+      throw new Error(json?.message || "Failed to start payment");
+    }
+    await supabaseAdmin.from("payments").insert({
+      user_id: userId,
+      order_id: order.id,
+      provider: "hitpay",
+      amount_cents: entry,
+      currency,
+      status: "pending",
+      provider_ref: json.id,
+    });
+    await supabaseAdmin.from("payment_audit_logs").insert({
+      actor_id: userId,
+      action: "flex_entry_checkout_started",
+      new_status: "pending_hitpay",
+      reason: `order:${order.id} ${notesTag}`,
+    } as any);
+
+    return { url: json.url as string, order_id: order.id as string };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 4) proposeFlexMatch
 // ═══════════════════════════════════════════════════════════════════════════
 async function ensureDmThread(
