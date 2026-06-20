@@ -294,7 +294,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         targetId: leagueId,
         before: null,
         after: null,
-        metadata: { leagueSlug: LEAGUE_SLUG, leagueId, seasonId, divisionId, matchId, alphaUserId, betaUserId, warnings },
+        metadata: { leagueSlug: LEAGUE_SLUG, leagueId, seasonId, divisionId, matchId, alphaUserId, betaUserId, modUserId, plainUserId, warnings },
       });
     } catch (e) { console.warn("[admin-e2e-seed.audit] failed", e); }
 
@@ -306,8 +306,12 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       matchId,
       alphaUserId,
       betaUserId,
+      modUserId,
+      plainUserId,
       alphaEmail: ALPHA_EMAIL,
       betaEmail: BETA_EMAIL,
+      modEmail: MOD_EMAIL,
+      plainEmail: PLAIN_EMAIL,
       warnings,
     };
   });
