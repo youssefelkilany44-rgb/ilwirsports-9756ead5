@@ -120,15 +120,19 @@ export function FlexLeagueShell({
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Flex league sections">
+      {/* Tabs — horizontally snap-scroll on mobile */}
+      <div
+        className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory"
+        role="tablist"
+        aria-label="Flex league sections"
+      >
         {TABS.map(({ k, label, icon: Icon }) => (
           <button
             key={k}
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
+            className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
               tab === k
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:text-foreground"
@@ -211,7 +215,7 @@ export function FlexLeagueShell({
         <TeachingEmpty
           intro="Your matches in this league live here — proposals, scheduled, awaiting confirm, and history."
           title="No matches yet"
-          body="Head to Propose Match to challenge someone in your division. Once they accept, you'll coordinate the time and venue right inside the app."
+          body="You haven't proposed a match yet — tap Propose to challenge someone in your division."
           cta={{ label: "Propose a match", onClick: () => setTab("propose") }}
         />
       )}
@@ -401,7 +405,7 @@ function StandingsBody({
         <TeachingEmpty
           intro="Live ladder for this division — sorted by Honours, then set difference."
           title="No matches played yet"
-          body="The table fills in as players report and confirm results. Once two players agree a match happened, both ratings update and the standings re-sort live."
+          body="Once players report and confirm results, the Honours Board fills up here."
         />
       </div>
     );
@@ -426,7 +430,7 @@ function StandingsBody({
           return (
             <div
               key={r.user_id}
-              className={`grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0 ${
+              className={`grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0 animate-fade-in motion-reduce:animate-none ${
                 isMe ? "bg-emerald-glow/[0.05]" : ""
               }`}
             >

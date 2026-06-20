@@ -14,12 +14,13 @@
  * with the IG Stories deep-link path).
  */
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Share2, Trophy, TrendingUp } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Share2, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { shareImageWithCaption } from "@/lib/native-share";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { useUserId } from "@/hooks/use-user-id";
 
 const REACTIONS = ["🔥", "👏", "💪", "🏆"] as const;
 type Emoji = (typeof REACTIONS)[number];
@@ -36,33 +37,7 @@ type FeedEntry = {
   loser:  { display_name: string | null; avatar_url: string | null; display_tier: string | null };
 };
 
-function reactionKey(resultId: string) { return `flex.feed.rx.${resultId}`; }
-
-function readRx(resultId: string): Record<Emoji, number> {
-  try {
-    const raw = localStorage.getItem(reactionKey(resultId));
-    if (!raw) return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
-    const parsed = JSON.parse(raw);
-    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0, ...parsed };
-  } catch {
-    return { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
-  }
-}
-function writeRx(resultId: string, v: Record<Emoji, number>) {
-  try { localStorage.setItem(reactionKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
-}
-function mineKey(resultId: string) { return `flex.feed.mine.${resultId}`; }
-const EMPTY_MINE: Record<Emoji, boolean> = { "🔥": false, "👏": false, "💪": false, "🏆": false };
-function readMine(resultId: string): Record<Emoji, boolean> {
-  try {
-    const raw = localStorage.getItem(mineKey(resultId));
-    if (!raw) return { ...EMPTY_MINE };
-    return { ...EMPTY_MINE, ...JSON.parse(raw) };
-  } catch { return { ...EMPTY_MINE }; }
-}
-function writeMine(resultId: string, v: Record<Emoji, boolean>) {
-  try { localStorage.setItem(mineKey(resultId), JSON.stringify(v)); } catch { /* noop */ }
-}
+type ReactionRow = { match_id: string; user_id: string; emoji: string };
 
 export function FlexActivityFeed({
   seasonId, divisionId, leagueName,
@@ -146,6 +121,51 @@ export function FlexActivityFeed({
     );
   }, [seasonId, refetch]);
 
+  const myId = useUserId();
+  const queryClient = useQueryClient();
+  const matchIds = useMemo(() => entries.map((e) => e.matchId), [entries]);
+  const matchIdsKey = matchIds.join(",");
+
+  const { data: reactions = [] } = useQuery({
+    queryKey: ["flex-feed-reactions", matchIdsKey],
+    enabled: matchIds.length > 0,
+    queryFn: async (): Promise<ReactionRow[]> => {
+      if (!matchIds.length) return [];
+      const { data } = await supabase
+        .from("flex_feed_reactions")
+        .select("match_id, user_id, emoji")
+        .in("match_id", matchIds);
+      return (data ?? []) as ReactionRow[];
+    },
+  });
+
+  // Aggregate counts + my-set per match
+  const byMatch = useMemo(() => {
+    const counts: Record<string, Record<Emoji, number>> = {};
+    const mine: Record<string, Set<Emoji>> = {};
+    for (const r of reactions) {
+      const em = r.emoji as Emoji;
+      if (!REACTIONS.includes(em)) continue;
+      counts[r.match_id] ??= { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
+      counts[r.match_id][em] = (counts[r.match_id][em] ?? 0) + 1;
+      if (myId && r.user_id === myId) {
+        mine[r.match_id] ??= new Set();
+        mine[r.match_id].add(em);
+      }
+    }
+    return { counts, mine };
+  }, [reactions, myId]);
+
+  useEffect(() => {
+    if (!matchIds.length) return;
+    return createSafeChannel(`flex-feed-rx-${seasonId ?? "all"}`, (ch) =>
+      ch.on("postgres_changes",
+        { event: "*", schema: "public", table: "flex_feed_reactions" },
+        () => { queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] }); },
+      ),
+    );
+  }, [matchIdsKey, seasonId, queryClient, matchIds.length]);
+
   if (!seasonId) {
     return (
       <div className="px-4 mt-6 text-sm text-muted-foreground">
@@ -167,27 +187,52 @@ export function FlexActivityFeed({
     );
   }
 
+  const toggleReaction = async (matchId: string, em: Emoji) => {
+    if (!myId) return;
+    const hasMine = byMatch.mine[matchId]?.has(em) ?? false;
+    if (hasMine) {
+      await supabase.from("flex_feed_reactions")
+        .delete()
+        .eq("match_id", matchId)
+        .eq("user_id", myId)
+        .eq("emoji", em);
+    } else {
+      await supabase.from("flex_feed_reactions")
+        .insert({ match_id: matchId, user_id: myId, emoji: em });
+    }
+    queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
+  };
+
   return (
     <div className="px-4 mt-5 space-y-3">
       {entries.map((e) => (
-        <FeedCard key={e.resultId} entry={e} leagueName={leagueName} />
+        <FeedCard
+          key={e.resultId}
+          entry={e}
+          leagueName={leagueName}
+          counts={byMatch.counts[e.matchId] ?? { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 }}
+          mine={byMatch.mine[e.matchId] ?? new Set()}
+          canReact={!!myId}
+          onToggle={(em) => toggleReaction(e.matchId, em)}
+        />
       ))}
     </div>
   );
 }
 
-function FeedCard({ entry, leagueName }: { entry: FeedEntry; leagueName: string }) {
-  const [rx, setRx] = useState<Record<Emoji, number>>(() => readRx(entry.resultId));
-  const [mine, setMine] = useState<Record<Emoji, boolean>>(() => readMine(entry.resultId));
+function FeedCard({
+  entry, leagueName, counts, mine, canReact, onToggle,
+}: {
+  entry: FeedEntry;
+  leagueName: string;
+  counts: Record<Emoji, number>;
+  mine: Set<Emoji>;
+  canReact: boolean;
+  onToggle: (em: Emoji) => void;
+}) {
   const [sharing, setSharing] = useState(false);
-
-  const toggle = (em: Emoji) => {
-    const isMine = !!mine[em];
-    const nextMine = { ...mine, [em]: !isMine };
-    const nextRx = { ...rx, [em]: Math.max(0, (rx[em] ?? 0) + (isMine ? -1 : 1)) };
-    setMine(nextMine); setRx(nextRx);
-    writeMine(entry.resultId, nextMine); writeRx(entry.resultId, nextRx);
-  };
+  const rx = counts;
+  const toggle = (em: Emoji) => onToggle(em);
 
   const winnerTier = asDisplayTier(entry.winner.display_tier ?? "free");
   const loserTier = asDisplayTier(entry.loser.display_tier ?? "free");
@@ -252,13 +297,14 @@ function FeedCard({ entry, leagueName }: { entry: FeedEntry; leagueName: string 
       <div className="mt-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           {REACTIONS.map((em) => {
-            const isMine = !!mine[em];
+            const isMine = mine.has(em);
             const count = rx[em] ?? 0;
             return (
               <button
                 key={em}
                 onClick={() => toggle(em)}
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors ${
+                disabled={!canReact}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors disabled:opacity-50 ${
                   isMine ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-border text-muted-foreground"
                 }`}
                 aria-pressed={isMine}
