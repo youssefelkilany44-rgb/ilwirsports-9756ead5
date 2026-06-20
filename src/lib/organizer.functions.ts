@@ -529,3 +529,547 @@ export const setProfileVerified = createServerFn({ method: "POST" })
 
     return { ok: true, isVerified: data.verified };
   });
+
+// ─── Batch 2: Competition creation + review workflow ─────────────────────────
+
+async function loadCanOrganize(
+  supabase: any,
+  supabaseAdmin: any,
+  userId: string,
+): Promise<{ canOrganize: boolean; isAdmin: boolean; reason: string }> {
+  const isAdmin = await loadIsAdmin(supabase, userId);
+  if (isAdmin) return { canOrganize: true, isAdmin: true, reason: "admin" };
+  const { data: prof } = await supabaseAdmin
+    .from("profiles")
+    .select("can_organize")
+    .eq("id", userId)
+    .maybeSingle();
+  if ((prof as any)?.can_organize) {
+    return { canOrganize: true, isAdmin: false, reason: "organizer" };
+  }
+  const { count } = await supabaseAdmin
+    .from("clubs")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", userId);
+  if ((count ?? 0) > 0) return { canOrganize: true, isAdmin: false, reason: "club_owner" };
+  return { canOrganize: false, isAdmin: false, reason: "none" };
+}
+
+function slugify(s: string): string {
+  return (
+    (s
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+      .slice(0, 60) || "competition") +
+    "-" +
+    Math.random().toString(36).slice(2, 7)
+  );
+}
+
+async function ensureOrganizerSupportThread(
+  supabaseAdmin: any,
+  organizerId: string,
+): Promise<string | null> {
+  const admin = await pickAdminRecipient(supabaseAdmin);
+  if (!admin || admin === organizerId) return null;
+  try {
+    return await ensureDmThread(supabaseAdmin, organizerId, admin);
+  } catch (e) {
+    console.warn("[organizer] support thread bootstrap failed", e);
+    return null;
+  }
+}
+
+async function notifyAdmins(
+  supabaseAdmin: any,
+  title: string,
+  body: string,
+  url: string,
+  dedupeKey: string,
+) {
+  try {
+    const { notifyUsers } = await import("@/lib/notify.server");
+    const { data: admins } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .eq("role", "admin");
+    const ids = ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id);
+    if (ids.length > 0) {
+      await notifyUsers({
+        userIds: ids,
+        category: "general",
+        title,
+        body,
+        url,
+        source: "organizer.review",
+        dedupeKey,
+      });
+    }
+  } catch (e) {
+    console.warn("[organizer] notify admins failed", e);
+  }
+}
+
+const CreateLeagueSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  sport: z.string().trim().min(1).max(60),
+  format: z.string().trim().min(1).max(40).default("team"),
+  city: z.string().trim().max(120).optional().nullable(),
+  region: z.string().trim().max(120).optional().nullable(),
+  description: z.string().trim().max(4000).optional().nullable(),
+  logoUrl: z.string().url().max(1000).optional().nullable(),
+  clubId: z.string().uuid().optional().nullable(),
+  sportConfig: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const createOrganizerLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => CreateLeagueSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
+    if (!gate.canOrganize) {
+      throw new Error(
+        "Forbidden: you need to be an approved ILWIR Organizer to create a competition.",
+      );
+    }
+
+    const reviewStatus = gate.isAdmin ? "approved" : "pending_review";
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const { data: created, error } = await supabaseAdmin
+      .from("leagues")
+      .insert({
+        name: data.name,
+        slug: slugify(data.name),
+        sport: data.sport,
+        format: data.format ?? "team",
+        city: data.city ?? null,
+        region: data.region ?? null,
+        description: data.description ?? null,
+        logo_url: data.logoUrl ?? null,
+        club_id: data.clubId ?? null,
+        organizer_id: userId,
+        organizer_user_id: userId,
+        sport_config: data.sportConfig ?? {},
+        status: "draft",
+        review_status: reviewStatus,
+      } as any)
+      .select("id,name,slug,review_status")
+      .single();
+    if (error) throw new Error(`League create failed: ${error.message}`);
+    const leagueId = (created as { id: string }).id;
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: gate.isAdmin ? "league.created" : "league.submitted_for_review",
+        targetTable: "leagues",
+        targetId: leagueId,
+        after: { name: data.name, sport: data.sport, review_status: reviewStatus },
+      });
+    } catch {}
+
+    if (!gate.isAdmin) {
+      const threadId = await ensureOrganizerSupportThread(supabaseAdmin, userId);
+      if (threadId) {
+        try {
+          await postSystemMessage(
+            supabaseAdmin,
+            threadId,
+            userId,
+            `📨 Submitted league "${data.name}" (${data.sport}) for review.`,
+          );
+        } catch {}
+      }
+      await notifyAdmins(
+        supabaseAdmin,
+        "New league pending review",
+        `${(profile as any)?.display_name ?? "An organizer"} submitted "${data.name}" (${data.sport}).`,
+        `/admin/competitions-queue?id=${leagueId}&type=league`,
+        `league_submitted:${leagueId}`,
+      );
+    }
+
+    return { ok: true, leagueId, reviewStatus };
+  });
+
+const CreateTournamentSchema = z.object({
+  name: z.string().trim().min(3).max(120),
+  sport: z.string().trim().min(1).max(60),
+  format: z
+    .enum(["single_elim", "double_elim", "round_robin", "swiss"])
+    .default("single_elim"),
+  city: z.string().trim().max(120).optional().nullable(),
+  description: z.string().trim().max(4000).optional().nullable(),
+  bannerUrl: z.string().url().max(1000).optional().nullable(),
+  clubId: z.string().uuid().optional().nullable(),
+  maxTeams: z.number().int().min(2).max(256).default(8),
+  feeCents: z.number().int().min(0).max(10_000_000).default(0),
+  startsAt: z.string().datetime().optional().nullable(),
+  endsAt: z.string().datetime().optional().nullable(),
+  registrationClosesAt: z.string().datetime().optional().nullable(),
+  isPublic: z.boolean().default(true),
+});
+
+export const createOrganizerTournament = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => CreateTournamentSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
+    if (!gate.canOrganize) {
+      throw new Error(
+        "Forbidden: you need to be an approved ILWIR Organizer to create a competition.",
+      );
+    }
+
+    const reviewStatus = gate.isAdmin ? "approved" : "pending_review";
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("display_name")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const { data: created, error } = await supabaseAdmin
+      .from("tournaments")
+      .insert({
+        name: data.name,
+        description: data.description ?? null,
+        banner_url: data.bannerUrl ?? null,
+        club_id: data.clubId ?? null,
+        created_by: userId,
+        organizer_user_id: userId,
+        format: data.format,
+        status: "draft",
+        max_teams: data.maxTeams,
+        fee_cents: data.feeCents,
+        starts_at: data.startsAt ?? null,
+        ends_at: data.endsAt ?? null,
+        registration_closes_at: data.registrationClosesAt ?? null,
+        is_public: data.isPublic,
+        city: data.city ?? null,
+        review_status: reviewStatus,
+      } as any)
+      .select("id,name,review_status")
+      .single();
+    if (error) throw new Error(`Tournament create failed: ${error.message}`);
+    const tournamentId = (created as { id: string }).id;
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: gate.isAdmin ? "tournament.created" : "tournament.submitted_for_review",
+        targetTable: "tournaments",
+        targetId: tournamentId,
+        after: { name: data.name, sport: data.sport, review_status: reviewStatus },
+      });
+    } catch {}
+
+    if (!gate.isAdmin) {
+      const threadId = await ensureOrganizerSupportThread(supabaseAdmin, userId);
+      if (threadId) {
+        try {
+          await postSystemMessage(
+            supabaseAdmin,
+            threadId,
+            userId,
+            `📨 Submitted tournament "${data.name}" (${data.sport}) for review.`,
+          );
+        } catch {}
+      }
+      await notifyAdmins(
+        supabaseAdmin,
+        "New tournament pending review",
+        `${(profile as any)?.display_name ?? "An organizer"} submitted "${data.name}" (${data.sport}).`,
+        `/admin/competitions-queue?id=${tournamentId}&type=tournament`,
+        `tournament_submitted:${tournamentId}`,
+      );
+    }
+
+    return { ok: true, tournamentId, reviewStatus };
+  });
+
+export const listCompetitionsPendingReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        status: z.enum(["pending_review", "approved", "rejected"]).optional(),
+        page: z.number().int().min(1).max(1000).optional(),
+        pageSize: z.number().int().min(1).max(100).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (!(await loadIsAdmin(supabase, userId))) throw new Error("Forbidden: admin only.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const reviewStatus = data.status ?? "pending_review";
+    const page = data.page ?? 1;
+    const pageSize = data.pageSize ?? 25;
+
+    const [leaguesRes, tournamentsRes] = await Promise.all([
+      supabaseAdmin
+        .from("leagues")
+        .select(
+          "id,name,sport,organizer_user_id,review_status,review_note,reviewed_at,created_at,status",
+        )
+        .eq("review_status", reviewStatus)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      supabaseAdmin
+        .from("tournaments")
+        .select(
+          "id,name,organizer_user_id,review_status,review_note,reviewed_at,created_at,status,fee_cents",
+        )
+        .eq("review_status", reviewStatus)
+        .order("created_at", { ascending: false })
+        .limit(200),
+    ]);
+    if (leaguesRes.error) throw new Error(leaguesRes.error.message);
+    if (tournamentsRes.error) throw new Error(tournamentsRes.error.message);
+
+    const merged = [
+      ...((leaguesRes.data ?? []) as any[]).map((r) => ({ ...r, _type: "league" as const })),
+      ...((tournamentsRes.data ?? []) as any[]).map((r) => ({
+        ...r,
+        _type: "tournament" as const,
+        sport: null,
+      })),
+    ].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+
+    const total = merged.length;
+    const from = (page - 1) * pageSize;
+    const items = merged.slice(from, from + pageSize);
+
+    const organizerIds = Array.from(
+      new Set(items.map((r) => r.organizer_user_id).filter((x): x is string => !!x)),
+    );
+    const profilesById = new Map<string, any>();
+    if (organizerIds.length > 0) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select(
+          "id,username,display_name,avatar_url,is_verified,can_organize,display_tier",
+        )
+        .in("id", organizerIds);
+      for (const p of (profs ?? []) as any[]) profilesById.set(p.id, p);
+    }
+
+    return {
+      items: items.map((r) => ({
+        ...r,
+        organizer: r.organizer_user_id ? profilesById.get(r.organizer_user_id) ?? null : null,
+      })),
+      total,
+      page,
+      pageSize,
+    };
+  });
+
+export const decideCompetitionReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        competitionType: z.enum(["league", "tournament"]),
+        competitionId: z.string().uuid(),
+        decision: z.enum(["approve", "reject"]),
+        note: z.string().trim().max(2000).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    if (!(await loadIsAdmin(supabase, userId))) throw new Error("Forbidden: admin only.");
+    if (data.decision === "reject" && !data.note) {
+      throw new Error("A note is required when rejecting a competition.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { snapshotRow, writeAdminAudit } = await import("@/lib/admin-audit.server");
+    const table = data.competitionType === "league" ? "leagues" : "tournaments";
+    const before = await snapshotRow(table, data.competitionId);
+    if (!before) throw new Error("Competition not found.");
+
+    const nextStatus = data.decision === "approve" ? "approved" : "rejected";
+    const nowIso = new Date().toISOString();
+    const { data: after, error } = await supabaseAdmin
+      .from(table as any)
+      .update({
+        review_status: nextStatus,
+        reviewed_by: userId,
+        reviewed_at: nowIso,
+        review_note: data.note ?? (before as any).review_note ?? null,
+      })
+      .eq("id", data.competitionId)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+
+    const organizerId = (before as any).organizer_user_id as string | null;
+    const compName = (before as any).name as string;
+
+    try {
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: `${data.competitionType}.${data.decision === "approve" ? "approved" : "rejected"}`,
+        targetTable: table,
+        targetId: data.competitionId,
+        before,
+        after,
+        metadata: { note: data.note ?? null },
+      });
+    } catch {}
+
+    if (organizerId) {
+      const threadId = await ensureOrganizerSupportThread(supabaseAdmin, organizerId);
+      if (threadId) {
+        const msg =
+          data.decision === "approve"
+            ? `✅ Your ${data.competitionType} "${compName}" has been approved and is now visible to players.`
+            : `❌ Your ${data.competitionType} "${compName}" was rejected. Note: ${data.note}`;
+        try {
+          await postSystemMessage(supabaseAdmin, threadId, userId, msg);
+        } catch {}
+      }
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [organizerId],
+          category: "general",
+          title:
+            data.decision === "approve"
+              ? `Your ${data.competitionType} was approved 🎉`
+              : `Your ${data.competitionType} needs changes`,
+          body:
+            data.decision === "approve"
+              ? `"${compName}" is now live.`
+              : data.note ?? "Tap to see the reviewer's note.",
+          url: "/me/organizing",
+          source: "organizer.competition_decided",
+          dedupeKey: `comp_decided:${data.competitionType}:${data.competitionId}:${nextStatus}`,
+        });
+      } catch (e) {
+        console.warn("[organizer] notify organizer failed", e);
+      }
+    }
+
+    return { ok: true, status: nextStatus };
+  });
+
+export const listMyOrganizing = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        status: z.enum(["pending_review", "approved", "rejected"]).optional(),
+      })
+      .parse(d ?? {}),
+  )
+  .handler(async ({ context, data }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let lq = supabaseAdmin
+      .from("leagues")
+      .select(
+        "id,name,sport,review_status,review_note,reviewed_at,created_at,status,slug",
+      )
+      .eq("organizer_user_id", userId)
+      .order("created_at", { ascending: false });
+    let tq = supabaseAdmin
+      .from("tournaments")
+      .select(
+        "id,name,review_status,review_note,reviewed_at,created_at,status,fee_cents",
+      )
+      .eq("organizer_user_id", userId)
+      .order("created_at", { ascending: false });
+    if (data.status) {
+      lq = lq.eq("review_status", data.status);
+      tq = tq.eq("review_status", data.status);
+    }
+    const [lRes, tRes] = await Promise.all([lq, tq]);
+    if (lRes.error) throw new Error(lRes.error.message);
+    if (tRes.error) throw new Error(tRes.error.message);
+
+    const items = [
+      ...((lRes.data ?? []) as any[]).map((r) => ({ ...r, _type: "league" as const })),
+      ...((tRes.data ?? []) as any[]).map((r) => ({
+        ...r,
+        _type: "tournament" as const,
+        sport: null,
+      })),
+    ].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+
+    return { items };
+  });
+
+export const resubmitCompetitionForReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        competitionType: z.enum(["league", "tournament"]),
+        competitionId: z.string().uuid(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { snapshotRow, writeAdminAudit } = await import("@/lib/admin-audit.server");
+    const table = data.competitionType === "league" ? "leagues" : "tournaments";
+    const before = await snapshotRow(table, data.competitionId);
+    if (!before) throw new Error("Competition not found.");
+    if ((before as any).organizer_user_id !== userId) throw new Error("Not your competition.");
+    if ((before as any).review_status !== "rejected") {
+      throw new Error("Only rejected competitions can be resubmitted.");
+    }
+
+    const { data: after, error } = await supabaseAdmin
+      .from(table as any)
+      .update({
+        review_status: "pending_review",
+        reviewed_by: null,
+        reviewed_at: null,
+        review_note: null,
+      })
+      .eq("id", data.competitionId)
+      .select("*")
+      .single();
+    if (error) throw new Error(error.message);
+
+    try {
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: `${data.competitionType}.resubmitted_for_review`,
+        targetTable: table,
+        targetId: data.competitionId,
+        before,
+        after,
+      });
+    } catch {}
+
+    await notifyAdmins(
+      supabaseAdmin,
+      `Resubmitted ${data.competitionType} for review`,
+      `"${(before as any).name}" is back in the queue.`,
+      `/admin/competitions-queue?id=${data.competitionId}&type=${data.competitionType}`,
+      `comp_resubmit:${data.competitionType}:${data.competitionId}:${Date.now()}`,
+    );
+
+    return { ok: true };
+  });
