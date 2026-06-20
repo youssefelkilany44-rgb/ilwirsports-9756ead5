@@ -352,7 +352,7 @@ function ProfileView({
         </div>
       </div>
 
-      <StaffUserChipWrapper userId={userId} handle={handle} />
+      <StaffUserChipWrapper userId={profile.id} handle={handle} />
 
 
       {/* Hero — Elite Identity Card */}
