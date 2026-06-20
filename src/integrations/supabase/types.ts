@@ -3398,7 +3398,7 @@ export type Database = {
           payment_id: string
           previous_status: string | null
           reason: string | null
-          session_id: string
+          session_id: string | null
         }
         Insert: {
           action: string
@@ -3409,7 +3409,7 @@ export type Database = {
           payment_id: string
           previous_status?: string | null
           reason?: string | null
-          session_id: string
+          session_id?: string | null
         }
         Update: {
           action?: string
@@ -3420,7 +3420,7 @@ export type Database = {
           payment_id?: string
           previous_status?: string | null
           reason?: string | null
-          session_id?: string
+          session_id?: string | null
         }
         Relationships: [
           {

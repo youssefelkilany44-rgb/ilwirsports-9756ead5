@@ -330,13 +330,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       name: `Flex Entry · ${(season.leagues as any)?.name ?? "League"}`,
       email: customerEmail.trim().toLowerCase(),
     });
-    // Explicitly request every method we want surfaced inside the drop-in
-    // (HitPay only shows methods enabled on the merchant account, but
-    // passing the list ensures the picker renders instead of jumping
-    // straight into a single default method like card-only).
-    for (const m of ["card", "paynow_online", "fpx", "duitnow_online_banking", "grabpay", "shopeepay", "alipay", "wechat"]) {
-      body.append("payment_methods[]", m);
-    }
+    // Let HitPay surface whatever methods the merchant account has enabled.
+    // Forcing payment_methods[] here previously caused 422 in sandbox accounts
+    // where paynow_online / duitnow_online_banking weren't provisioned.
 
     const res = await fetch(base, {
       method: "POST",
@@ -347,10 +343,12 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       },
       body,
     });
-    const json: any = await res.json();
+    const rawText = await res.text();
+    let json: any = {};
+    try { json = JSON.parse(rawText); } catch { json = { raw: rawText }; }
     if (!res.ok) {
-      console.error("[flex] HitPay create failed", json);
-      throw new Error(json?.message || "Failed to start payment");
+      console.error(`[flex] HitPay create failed status=${res.status} body=${rawText.slice(0,500).replace(/\s+/g," ")}`);
+      throw new Error(json?.message || `Failed to start payment (${res.status})`);
     }
     await supabaseAdmin.from("payments").insert({
       user_id: userId,
