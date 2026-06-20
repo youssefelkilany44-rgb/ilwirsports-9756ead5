@@ -30,19 +30,24 @@ type Season = {
 type Division = { id: string; code: string; name: string | null; sort: number };
 
 export function FlexJoinSheet({
-  season, divisions, leagueName, onClose,
+  season, divisions, leagueName, onClose, isPlatformLeague = true,
 }: {
   season: Season;
   divisions: Division[];
   leagueName: string;
   onClose: () => void;
+  /** ILWIR platform leagues (club_id is null) use HitPay ONLY. Club/community
+   *  organizer leagues may also use a manual DuitNow-receipt rail. */
+  isPlatformLeague?: boolean;
 }) {
   const qc = useQueryClient();
   const joinFn = useServerFn(joinFlexDivision);
+  const startCheckout = useServerFn(startFlexEntryCheckout);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [divisionCode, setDivisionCode] = useState<string>("smart_placement");
   const [conductOk, setConductOk] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
 
@@ -55,6 +60,25 @@ export function FlexJoinSheet({
   );
 
   async function doJoin(method: "free" | "hitpay" | "duitnow_receipt") {
+    if (method === "hitpay") {
+      setBusy(true);
+      try {
+        const res = await startCheckout({
+          data: { season_id: season.id, division_code: divisionCode },
+        });
+        // Hand off to HitPay-hosted checkout (DuitNow QR available there).
+        if (res?.url) {
+          window.location.href = res.url;
+          return;
+        }
+        toast.error("Couldn't start checkout");
+      } catch (e: any) {
+        toast.error("Couldn't start HitPay checkout", { description: e?.message ?? "" });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (method === "duitnow_receipt" && receiptRef.trim().length < 4) {
       return toast.error("Enter the DuitNow receipt reference (min 4 chars).");
     }
