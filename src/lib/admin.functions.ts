@@ -903,8 +903,17 @@ export const deleteSponsor = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin.from("sponsors").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("sponsors").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "sponsor.delete",
+      targetTable: "sponsors",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
