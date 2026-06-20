@@ -462,7 +462,7 @@ function StandingsBody({
                 <span>{r.played}</span>
                 <span>{r.won}</span>
                 <span>{r.lost}</span>
-                <span className="text-pearl font-semibold">{r.league_points}</span>
+                <span className="text-pearl font-semibold"><CountUp value={r.league_points} /></span>
                 <span className="inline-flex items-center justify-end">
                   <span className="rounded-md border border-border/60 bg-background/60 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                     {Math.round(r.rating)}
