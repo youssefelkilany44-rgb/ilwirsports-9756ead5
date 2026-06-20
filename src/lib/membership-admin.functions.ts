@@ -7,6 +7,34 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[membership-admin.audit] failed", e);
+  }
+}
+
+async function snapshotMembership(userId: string, tier: string) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("memberships").select("*").eq("user_id", userId).eq("tier", tier).maybeSingle();
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 const TIER = z.enum(["plus", "pro", "elite"]);
 const ALL_TIER = z.enum(["free", "plus", "pro", "elite"]);
 const STATUS = z.enum(["active", "past_due", "cancelled", "expired"]);
