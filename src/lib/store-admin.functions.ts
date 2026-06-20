@@ -188,12 +188,24 @@ export const upsertHomepageSection = createServerFn({ method: "POST" })
     await assertPerm(supabase, userId, "edit");
     const payload: any = { ...data, created_by: userId };
     if (!payload.id) delete payload.id;
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("store_homepage_sections").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("store_homepage_sections")
       .upsert(payload)
       .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.homepage_update",
+      targetTable: "store_homepage_sections",
+      targetId: row?.id ?? beforeId ?? null,
+      before,
+      after: row,
+    });
     return row;
   });
 
