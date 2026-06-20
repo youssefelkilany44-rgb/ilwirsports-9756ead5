@@ -267,11 +267,15 @@ function MembershipLanding() {
 
   async function subscribe(tier: PaidTier) {
     setBusy(`${tier}-${cycle}`);
+    setHandoff({ tier, cycle });
     try {
       const r = await checkoutFn({ data: { tier, cycle } });
       if (!r?.url) throw new Error("Checkout couldn't start — please try again");
+      // Brief intentional pause so the user perceives the secure handoff before redirecting.
+      await new Promise((resolve) => setTimeout(resolve, 650));
       window.location.href = r.url;
     } catch (e: any) {
+      setHandoff(null);
       toast.error(e?.message ?? "Couldn't start checkout");
     } finally {
       setBusy(null);
