@@ -3,20 +3,25 @@
  *
  * Spawns two isolated browser contexts (Alpha + Beta), logs each in as a
  * different pre-seeded test user, exercises the FlexActivityFeed reaction
- * UI on a pre-seeded match, and asserts each side sees the other's
- * reaction. Cleans up the rows it inserted so reruns are idempotent.
+ * UI on the seeded league's Activity tab, and asserts each side sees the
+ * other's reaction. Cleans up the rows it inserted so reruns are
+ * idempotent.
+ *
+ * Selectors are intentionally aria/role-based — no app code changes:
+ *   - Tabs use accessible name /activity/i.
+ *   - Reaction buttons use aria-label "React with 🔥|👏|💪|🏆".
+ *   - Selected state is read via aria-pressed="true".
+ *   - The seeded league should have exactly one confirmed match between
+ *     Alpha and Beta, so the FIRST activity card is the target.
  *
  * Required env (set as CI secrets, see .github/workflows/e2e-flex.yml):
  *   PLAYWRIGHT_BASE_URL       Deployed preview or staging URL (NOT prod).
- *   E2E_ALPHA_EMAIL           Alpha test account email.
- *   E2E_ALPHA_PASSWORD        Alpha test account password.
- *   E2E_BETA_EMAIL            Beta test account email.
- *   E2E_BETA_PASSWORD         Beta test account password.
- *   E2E_SEEDED_LEAGUE_SLUG    Slug or id used in /leagues/$slug route.
- *   E2E_SEEDED_MATCH_ID       Confirmed flex match between the two users.
+ *   E2E_ALPHA_EMAIL/PASSWORD  Alpha test account.
+ *   E2E_BETA_EMAIL/PASSWORD   Beta test account.
+ *   E2E_SEEDED_LEAGUE_SLUG    /leagues/$slug route param.
  *
  * Both accounts must already be members of the same flex season + division
- * and have one confirmed match producing a row in the FlexActivityFeed.
+ * and have one confirmed match producing exactly one FlexActivityFeed row.
  */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -26,7 +31,6 @@ const REQUIRED = [
   "E2E_BETA_EMAIL",
   "E2E_BETA_PASSWORD",
   "E2E_SEEDED_LEAGUE_SLUG",
-  "E2E_SEEDED_MATCH_ID",
 ] as const;
 
 const env = Object.fromEntries(REQUIRED.map((k) => [k, process.env[k] ?? ""])) as Record<
@@ -49,18 +53,18 @@ test.describe("flex feed reactions — cross-account persistence", () => {
   async function gotoActivity(page: Page) {
     await page.goto(`/leagues/${env.E2E_SEEDED_LEAGUE_SLUG}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("tab", { name: /activity/i }).click();
-    // Wait until the seeded match row is on screen.
+    // First reaction row must be visible (proves a feed card exists).
     await page
-      .locator(`[data-match-id="${env.E2E_SEEDED_MATCH_ID}"]`)
+      .getByRole("button", { name: /React with 🔥/i })
       .first()
       .waitFor({ state: "visible", timeout: 20_000 });
   }
 
-  function reactionBtn(page: Page, emoji: string) {
-    return page
-      .locator(`[data-match-id="${env.E2E_SEEDED_MATCH_ID}"]`)
-      .first()
-      .getByRole("button", { name: new RegExp(emoji) });
+  function fireBtn(page: Page) {
+    return page.getByRole("button", { name: /React with 🔥/i }).first();
+  }
+  function clapBtn(page: Page) {
+    return page.getByRole("button", { name: /React with 👏/i }).first();
   }
 
   test("alpha reacts 🔥, beta reacts 👏, both see each other", async ({ browser }, testInfo) => {
@@ -75,45 +79,43 @@ test.describe("flex feed reactions — cross-account persistence", () => {
 
       // 1) Alpha reacts 🔥
       await gotoActivity(pageA);
-      await reactionBtn(pageA, "🔥").click();
-      await expect(reactionBtn(pageA, "🔥")).toHaveAttribute(
-        "data-selected",
-        "true",
-        { timeout: 10_000 },
-      );
-      await testInfo.attach("alpha-reacted-fire.png", {
-        body: await pageA.screenshot({ fullPage: false }),
+      await fireBtn(pageA).click();
+      await expect(fireBtn(pageA)).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
+      await testInfo.attach("1-alpha-reacted-fire.png", {
+        body: await pageA.screenshot(),
         contentType: "image/png",
       });
 
-      // 2) Beta loads feed, sees Alpha's 🔥
+      // 2) Beta loads feed, sees Alpha's 🔥 reflected in the count
       await gotoActivity(pageB);
-      await expect(reactionBtn(pageB, "🔥")).toContainText(/[1-9]/, { timeout: 15_000 });
-      await testInfo.attach("beta-sees-alpha-fire.png", {
-        body: await pageB.screenshot({ fullPage: false }),
+      await expect(fireBtn(pageB)).toContainText(/[1-9]/, { timeout: 15_000 });
+      await testInfo.attach("2-beta-sees-alpha-fire.png", {
+        body: await pageB.screenshot(),
         contentType: "image/png",
       });
 
       // 3) Beta reacts 👏
-      await reactionBtn(pageB, "👏").click();
-      await expect(reactionBtn(pageB, "👏")).toHaveAttribute(
-        "data-selected",
-        "true",
-        { timeout: 10_000 },
-      );
+      await clapBtn(pageB).click();
+      await expect(clapBtn(pageB)).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
 
-      // 4) Refresh Alpha, see Beta's 👏
+      // 4) Refresh Alpha, sees Beta's 👏
       await pageA.reload({ waitUntil: "domcontentloaded" });
       await pageA.getByRole("tab", { name: /activity/i }).click();
-      await expect(reactionBtn(pageA, "👏")).toContainText(/[1-9]/, { timeout: 15_000 });
-      await testInfo.attach("alpha-sees-beta-clap.png", {
-        body: await pageA.screenshot({ fullPage: false }),
+      await expect(clapBtn(pageA)).toContainText(/[1-9]/, { timeout: 15_000 });
+      await testInfo.attach("3-alpha-sees-beta-clap.png", {
+        body: await pageA.screenshot(),
         contentType: "image/png",
       });
     } finally {
-      // Cleanup: each user removes their own reaction (RLS: own row only).
-      try { await reactionBtn(pageA, "🔥").click({ timeout: 5_000 }); } catch { /* noop */ }
-      try { await reactionBtn(pageB, "👏").click({ timeout: 5_000 }); } catch { /* noop */ }
+      // Cleanup — each user can only delete their own row per RLS.
+      try {
+        const a = fireBtn(pageA);
+        if ((await a.getAttribute("aria-pressed")) === "true") await a.click({ timeout: 5_000 });
+      } catch { /* noop */ }
+      try {
+        const b = clapBtn(pageB);
+        if ((await b.getAttribute("aria-pressed")) === "true") await b.click({ timeout: 5_000 });
+      } catch { /* noop */ }
       await ctxA.close();
       await ctxB.close();
     }
