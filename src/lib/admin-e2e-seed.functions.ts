@@ -90,7 +90,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       .select("id")
       .eq("slug", LEAGUE_SLUG)
       .maybeSingle();
-    let leagueId = existingLeague?.id as string | undefined;
+    let leagueId: string = (existingLeague?.id as string) ?? "";
     if (!leagueId) {
       const { data, error } = await supabaseAdmin
         .from("leagues")
@@ -116,7 +116,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
-    let seasonId = existingSeason?.id as string | undefined;
+    let seasonId: string = (existingSeason?.id as string) ?? "";
     if (!seasonId) {
       const { data, error } = await supabaseAdmin
         .from("league_seasons")
@@ -141,7 +141,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       .eq("league_id", leagueId)
       .eq("code", "A")
       .maybeSingle();
-    let divisionId = existingDivision?.id as string | undefined;
+    let divisionId: string = (existingDivision?.id as string) ?? "";
     if (!divisionId) {
       const { data, error } = await supabaseAdmin
         .from("league_divisions")
@@ -179,7 +179,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       .eq("side_a_player_id", alphaUserId)
       .eq("side_b_player_id", betaUserId)
       .maybeSingle();
-    let matchId = existingMatch?.id as string | undefined;
+    let matchId: string = (existingMatch?.id as string) ?? "";
     if (!matchId) {
       const { data, error } = await supabaseAdmin
         .from("flex_matches")
