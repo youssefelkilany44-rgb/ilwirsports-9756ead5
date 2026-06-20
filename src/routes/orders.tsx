@@ -10,6 +10,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
+import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -142,6 +143,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                 <span className="font-bold text-pearl">{fmt(o.total_cents, o.currency)}</span>
               </div>
               <OrderTimeline orderId={o.id} />
+              <StaffOrderChip orderId={o.id} />
             </div>
           </div>
         );
