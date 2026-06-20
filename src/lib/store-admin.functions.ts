@@ -215,8 +215,18 @@ export const deleteHomepageSection = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPerm(supabase, userId, "edit");
+    const { data: before } = await supabaseAdmin
+      .from("store_homepage_sections").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("store_homepage_sections").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.homepage_delete",
+      targetTable: "store_homepage_sections",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
