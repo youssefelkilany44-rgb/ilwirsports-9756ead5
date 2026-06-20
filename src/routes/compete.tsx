@@ -100,7 +100,7 @@ function CompetePage() {
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">ILWIR Compete</p>
         <h1 className="font-display text-2xl font-bold text-pearl mt-1">Flex Leagues</h1>
         <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-          Play on your schedule. Propose matches to opponents in your division, attend, and the Kotam-weighted ladder updates instantly. No fixed weeknights.
+          Play on your schedule. Propose matches to opponents in your division, attend, and the Honours-weighted ladder updates instantly. No fixed weeknights.
         </p>
       </header>
 
