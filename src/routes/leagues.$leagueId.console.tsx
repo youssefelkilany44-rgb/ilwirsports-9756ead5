@@ -38,7 +38,7 @@ function Console() {
     queryFn: async () => {
       const { data } = await supabase
         .from("leagues")
-        .select("id, name, sport, organizer_id, league_seasons(id, name, status, entry_fee_cents, max_teams)")
+        .select("id, name, sport, organizer_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)")
         .eq("id", leagueId)
         .single();
       return data;
