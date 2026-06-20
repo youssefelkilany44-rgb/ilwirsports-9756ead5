@@ -105,7 +105,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (error) throw new Error(`leagues insert: ${error.message}`);
-      leagueId = data.id;
+      leagueId = data.id as string;
     }
 
     // 4) season
@@ -131,7 +131,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (error) throw new Error(`league_seasons insert: ${error.message}`);
-      seasonId = data.id;
+      seasonId = data.id as string;
     }
 
     // 5) division
@@ -149,7 +149,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (error) throw new Error(`league_divisions insert: ${error.message}`);
-      divisionId = data.id;
+      divisionId = data.id as string;
     }
 
     // 6) flex_players
@@ -193,7 +193,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (error) throw new Error(`flex_matches insert: ${error.message}`);
-      matchId = data.id;
+      matchId = data.id as string;
     }
 
     // 8) attendance
