@@ -687,12 +687,22 @@ export const liftSuspension = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const { data: before } = await supabaseAdmin
+      .from("user_suspensions").select("*").eq("user_id", data.user_id).is("lifted_at", null).maybeSingle();
     const { error } = await supabaseAdmin
       .from("user_suspensions")
       .update({ lifted_at: new Date().toISOString() })
       .eq("user_id", data.user_id)
       .is("lifted_at", null);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.unsuspend",
+      targetTable: "user_suspensions",
+      targetId: data.user_id,
+      before,
+      after: { ...(before ?? {}), lifted_at: new Date().toISOString() },
+    });
     return { ok: true };
   });
 
