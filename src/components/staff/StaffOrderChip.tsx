@@ -45,11 +45,7 @@ function Inner({ orderId }: { orderId: string }) {
   });
 
   const replayMut = useMutation({
-    mutationFn: async () => {
-      const providerRef = (data as any)?.order?.provider_ref;
-      if (!providerRef) throw new Error("No provider_ref on order");
-      return callReplay({ data: { orderId } as any });
-    },
+    mutationFn: async () => callReplay({ data: { orderId } as any }),
     onSuccess: () => {
       toast.success("Webhook replayed");
       qc.invalidateQueries({ queryKey: ["staff-order-detail", orderId] });
