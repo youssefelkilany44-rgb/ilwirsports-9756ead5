@@ -555,23 +555,36 @@ export const upsertArticle = createServerFn({ method: "POST" })
       payload.published_at = new Date().toISOString();
     }
 
+    const beforeId = payload.id as string | undefined;
+    const { data: before } = beforeId
+      ? await supabaseAdmin.from("articles").select("*").eq("id", beforeId).maybeSingle()
+      : { data: null as any };
     const { data: row, error } = await supabaseAdmin
       .from("articles").upsert(payload, { onConflict: "id" })
       .select("*").maybeSingle();
     if (error) throw new Error(error.message);
-    await recordAdminAudit({
-      actorId: (context as any).userId,
-      actorEmail: (context as any).claims?.email ?? null,
-      action: `article.${payload.status}`,
-      resourceType: "article",
-      resourceId: row?.id ?? payload.id ?? null,
-      metadata: {
-        slug: payload.slug,
-        sport_slug: payload.sport_slug ?? null,
-        country_code: payload.country_code ?? null,
-        published_at: payload.published_at ?? null,
-      },
-    });
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      const action =
+        before?.status !== "published" && row?.status === "published" ? "article.publish"
+        : before?.status === "published" && row?.status !== "published" ? "article.unpublish"
+        : `article.${row?.status ?? payload.status}`;
+      await writeAdminAudit({
+        actorUserId: (context as any).userId,
+        actorEmail: (context as any).claims?.email ?? null,
+        action,
+        targetTable: "articles",
+        targetId: row?.id ?? payload.id ?? null,
+        before,
+        after: row,
+        metadata: {
+          slug: payload.slug,
+          sport_slug: payload.sport_slug ?? null,
+          country_code: payload.country_code ?? null,
+          published_at: payload.published_at ?? null,
+        },
+      });
+    } catch (e) { console.warn("[admin-articles.audit] failed", e); }
     return row;
   });
 
