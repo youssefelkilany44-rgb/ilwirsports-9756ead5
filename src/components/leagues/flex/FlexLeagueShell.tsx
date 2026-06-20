@@ -120,15 +120,19 @@ export function FlexLeagueShell({
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar" role="tablist" aria-label="Flex league sections">
+      {/* Tabs — horizontally snap-scroll on mobile */}
+      <div
+        className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory"
+        role="tablist"
+        aria-label="Flex league sections"
+      >
         {TABS.map(({ k, label, icon: Icon }) => (
           <button
             key={k}
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
+            className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
               tab === k
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:text-foreground"
