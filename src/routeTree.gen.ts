@@ -176,6 +176,7 @@ import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
+import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
@@ -255,6 +256,7 @@ import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
+import { Route as AuthenticatedMeOrganizingRouteImport } from './routes/_authenticated/me.organizing'
 import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
@@ -1151,6 +1153,11 @@ const AdminControlCenterRoute = AdminControlCenterRouteImport.update({
   path: '/control-center',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
+  id: '/competitions-queue',
+  path: '/competitions-queue',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminBrandingRoute = AdminBrandingRouteImport.update({
   id: '/branding',
   path: '/branding',
@@ -1565,6 +1572,12 @@ const TabsProductSlugRoute = TabsProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => TabsRoute,
 } as any)
+const AuthenticatedMeOrganizingRoute =
+  AuthenticatedMeOrganizingRouteImport.update({
+    id: '/me/organizing',
+    path: '/me/organizing',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminSwErrorsRoute =
   AuthenticatedAdminSwErrorsRouteImport.update({
     id: '/admin/sw-errors',
@@ -1922,6 +1935,7 @@ export interface FileRoutesByFullPath {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2040,6 +2054,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2215,6 +2230,7 @@ export interface FileRoutesByTo {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2332,6 +2348,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2510,6 +2527,7 @@ export interface FileRoutesById {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2629,6 +2647,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2808,6 +2827,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions-queue'
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -2926,6 +2946,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/me/organizing'
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -3101,6 +3122,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions-queue'
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -3218,6 +3240,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/me/organizing'
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -3395,6 +3418,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions-queue'
     | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -3514,6 +3538,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
     | '/_authenticated/admin/sw-errors'
+    | '/_authenticated/me/organizing'
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -4934,6 +4959,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminControlCenterRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/competitions-queue': {
+      id: '/admin/competitions-queue'
+      path: '/competitions-queue'
+      fullPath: '/admin/competitions-queue'
+      preLoaderRoute: typeof AdminCompetitionsQueueRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/branding': {
       id: '/admin/branding'
       path: '/branding'
@@ -5487,6 +5519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsProductSlugRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_authenticated/me/organizing': {
+      id: '/_authenticated/me/organizing'
+      path: '/me/organizing'
+      fullPath: '/me/organizing'
+      preLoaderRoute: typeof AuthenticatedMeOrganizingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/sw-errors': {
       id: '/_authenticated/admin/sw-errors'
       path: '/admin/sw-errors'
@@ -5839,6 +5878,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
   AuthenticatedAdminSwErrorsRoute: typeof AuthenticatedAdminSwErrorsRoute
+  AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRoute
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
 
@@ -5848,6 +5888,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
   AuthenticatedAdminSwErrorsRoute: AuthenticatedAdminSwErrorsRoute,
+  AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRoute,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
 }
@@ -6013,6 +6054,7 @@ interface AdminRouteChildren {
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
+  AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
   AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
@@ -6084,6 +6126,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
+  AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
   AdminControlCenterRoute: AdminControlCenterRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,

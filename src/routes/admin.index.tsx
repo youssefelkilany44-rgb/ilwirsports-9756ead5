@@ -29,6 +29,7 @@ import {
   Copy,
   ScrollText,
   BadgeCheck,
+  Gavel,
 } from "lucide-react";
 import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
