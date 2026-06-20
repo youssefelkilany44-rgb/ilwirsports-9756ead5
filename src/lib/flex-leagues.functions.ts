@@ -351,7 +351,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     let json: any = {};
     try { json = JSON.parse(rawText); } catch { json = { raw: rawText }; }
     if (!res.ok) {
-      console.error("[flex] HitPay create failed", res.status, rawText.slice(0, 800));
+      console.error(`[flex] HitPay create failed status=${res.status} body=${rawText.slice(0,500).replace(/\s+/g," ")}`);
       throw new Error(json?.message || `Failed to start payment (${res.status})`);
     }
     await supabaseAdmin.from("payments").insert({
