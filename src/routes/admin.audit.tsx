@@ -181,8 +181,15 @@ function AdminAuditPage() {
   );
 }
 
-function AuditRow({ row }: { row: any }) {
-  const [open, setOpen] = useState(false);
+function AuditRow({ row, focused = false }: { row: any; focused?: boolean }) {
+  const [open, setOpen] = useState(focused);
+  const ref = useRef<HTMLTableRowElement | null>(null);
+  useEffect(() => {
+    if (focused) {
+      setOpen(true);
+      ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [focused]);
   const actorLabel = row.actor?.display_name ?? row.actor?.username ?? row.actor_email ?? row.actor_id?.slice(0, 8) ?? "—";
   const when = (() => {
     try { return new Date(row.created_at).toLocaleString(); } catch { return row.created_at; }
@@ -190,7 +197,8 @@ function AuditRow({ row }: { row: any }) {
   return (
     <>
       <tr
-        className="cursor-pointer border-t border-emerald-900/30 hover:bg-emerald-500/[0.04]"
+        ref={ref}
+        className={`cursor-pointer border-t border-emerald-900/30 hover:bg-emerald-500/[0.04] ${focused ? "bg-emerald-500/[0.06] ring-1 ring-emerald-400/30" : ""}`}
         onClick={() => setOpen((o) => !o)}
         data-testid="audit-row"
       >
