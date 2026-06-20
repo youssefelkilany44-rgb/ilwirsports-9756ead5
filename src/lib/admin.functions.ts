@@ -465,6 +465,15 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[rejectManualPayment] notify failed", (e as Error).message);
     }
+    await auditSafe({
+      actorUserId: userId,
+      action: "payment.manual_reject",
+      targetTable: "payments",
+      targetId: payment.id,
+      before: { ...payment, status: "pending" },
+      after: { ...payment, status: "failed" },
+      metadata: { reason: data.reason ?? null },
+    });
     return { ok: true };
   });
 
