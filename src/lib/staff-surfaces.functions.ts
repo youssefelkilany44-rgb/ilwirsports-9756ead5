@@ -150,7 +150,7 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    await assertStaff(supabase, userId);
+    await assertPermission(supabase, userId, "canVoidMatch");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -213,7 +213,7 @@ export const forceConfirmFlexMatch = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    await assertStaff(supabase, userId);
+    await assertPermission(supabase, userId, "canForceConfirm");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -296,7 +296,7 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    await assertStaff(supabase, userId);
+    await assertPermission(supabase, userId, "canRefund");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
