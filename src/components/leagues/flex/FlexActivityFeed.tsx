@@ -297,13 +297,14 @@ function FeedCard({
       <div className="mt-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           {REACTIONS.map((em) => {
-            const isMine = !!mine[em];
+            const isMine = mine.has(em);
             const count = rx[em] ?? 0;
             return (
               <button
                 key={em}
                 onClick={() => toggle(em)}
-                className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors ${
+                disabled={!canReact}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs border transition-colors disabled:opacity-50 ${
                   isMine ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow" : "border-border text-muted-foreground"
                 }`}
                 aria-pressed={isMine}
