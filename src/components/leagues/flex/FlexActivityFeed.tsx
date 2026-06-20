@@ -121,6 +121,51 @@ export function FlexActivityFeed({
     );
   }, [seasonId, refetch]);
 
+  const myId = useUserId();
+  const queryClient = useQueryClient();
+  const matchIds = useMemo(() => entries.map((e) => e.matchId), [entries]);
+  const matchIdsKey = matchIds.join(",");
+
+  const { data: reactions = [] } = useQuery({
+    queryKey: ["flex-feed-reactions", matchIdsKey],
+    enabled: matchIds.length > 0,
+    queryFn: async (): Promise<ReactionRow[]> => {
+      if (!matchIds.length) return [];
+      const { data } = await supabase
+        .from("flex_feed_reactions")
+        .select("match_id, user_id, emoji")
+        .in("match_id", matchIds);
+      return (data ?? []) as ReactionRow[];
+    },
+  });
+
+  // Aggregate counts + my-set per match
+  const byMatch = useMemo(() => {
+    const counts: Record<string, Record<Emoji, number>> = {};
+    const mine: Record<string, Set<Emoji>> = {};
+    for (const r of reactions) {
+      const em = r.emoji as Emoji;
+      if (!REACTIONS.includes(em)) continue;
+      counts[r.match_id] ??= { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 };
+      counts[r.match_id][em] = (counts[r.match_id][em] ?? 0) + 1;
+      if (myId && r.user_id === myId) {
+        mine[r.match_id] ??= new Set();
+        mine[r.match_id].add(em);
+      }
+    }
+    return { counts, mine };
+  }, [reactions, myId]);
+
+  useEffect(() => {
+    if (!matchIds.length) return;
+    return createSafeChannel(`flex-feed-rx-${seasonId ?? "all"}`, (ch) =>
+      ch.on("postgres_changes",
+        { event: "*", schema: "public", table: "flex_feed_reactions" },
+        () => { queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] }); },
+      ),
+    );
+  }, [matchIdsKey, seasonId, queryClient, matchIds.length]);
+
   if (!seasonId) {
     return (
       <div className="px-4 mt-6 text-sm text-muted-foreground">
@@ -142,10 +187,34 @@ export function FlexActivityFeed({
     );
   }
 
+  const toggleReaction = async (matchId: string, em: Emoji) => {
+    if (!myId) return;
+    const hasMine = byMatch.mine[matchId]?.has(em) ?? false;
+    if (hasMine) {
+      await supabase.from("flex_feed_reactions")
+        .delete()
+        .eq("match_id", matchId)
+        .eq("user_id", myId)
+        .eq("emoji", em);
+    } else {
+      await supabase.from("flex_feed_reactions")
+        .insert({ match_id: matchId, user_id: myId, emoji: em });
+    }
+    queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
+  };
+
   return (
     <div className="px-4 mt-5 space-y-3">
       {entries.map((e) => (
-        <FeedCard key={e.resultId} entry={e} leagueName={leagueName} />
+        <FeedCard
+          key={e.resultId}
+          entry={e}
+          leagueName={leagueName}
+          counts={byMatch.counts[e.matchId] ?? { "🔥": 0, "👏": 0, "💪": 0, "🏆": 0 }}
+          mine={byMatch.mine[e.matchId] ?? new Set()}
+          canReact={!!myId}
+          onToggle={(em) => toggleReaction(e.matchId, em)}
+        />
       ))}
     </div>
   );
