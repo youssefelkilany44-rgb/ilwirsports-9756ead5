@@ -19,6 +19,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const ALPHA_EMAIL = "e2e_alpha@ilwirsports.app";
 const BETA_EMAIL  = "e2e_beta@ilwirsports.app";
+const MOD_EMAIL   = "e2e_mod@ilwirsports.app";
+const PLAIN_EMAIL = "e2e_user@ilwirsports.app";
 const LEAGUE_SLUG = "e2e-flex-tennis-singles";
 
 async function assertAdmin(supabase: any, userId: string) {
@@ -106,19 +108,33 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
     let betaPwResolved = betaPw;
     if (!alphaPw) { alphaPwResolved = fallback(); warnings.push("E2E_ALPHA_PASSWORD missing — used random fallback"); }
     if (!betaPw)  { betaPwResolved  = fallback(); warnings.push("E2E_BETA_PASSWORD missing — used random fallback"); }
+    const modPwResolved   = process.env.E2E_MOD_PASSWORD   ?? (warnings.push("E2E_MOD_PASSWORD missing — used random fallback"), fallback());
+    const plainPwResolved = process.env.E2E_PLAIN_PASSWORD ?? (warnings.push("E2E_PLAIN_PASSWORD missing — used random fallback"), fallback());
 
     // 1) users
     const alphaUserId = await ensureUser(supabaseAdmin, ALPHA_EMAIL, alphaPwResolved!, "E2E Alpha");
     const betaUserId  = await ensureUser(supabaseAdmin, BETA_EMAIL,  betaPwResolved!,  "E2E Beta");
+    const modUserId   = await ensureUser(supabaseAdmin, MOD_EMAIL,   modPwResolved,    "E2E Mod");
+    const plainUserId = await ensureUser(supabaseAdmin, PLAIN_EMAIL, plainPwResolved,  "E2E User");
 
     // 2) profiles
     await supabaseAdmin.from("profiles").upsert(
       [
         { id: alphaUserId, username: "e2e_alpha", display_name: "E2E Alpha", onboarded: true },
         { id: betaUserId,  username: "e2e_beta",  display_name: "E2E Beta",  onboarded: true },
+        { id: modUserId,   username: "e2e_mod",   display_name: "E2E Mod",   onboarded: true },
+        { id: plainUserId, username: "e2e_user",  display_name: "E2E User",  onboarded: true },
       ],
       { onConflict: "id" },
     );
+
+    // 2b) moderator role (idempotent)
+    {
+      const { error } = await supabaseAdmin
+        .from("user_roles")
+        .upsert({ user_id: modUserId, role: "moderator" }, { onConflict: "user_id,role" });
+      if (error) throw new Error(`user_roles insert (moderator): ${error.message}`);
+    }
 
     // 3) league
     const { data: existingLeague } = await supabaseAdmin
@@ -189,7 +205,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
     }
 
     // 6) flex_players
-    for (const uid of [alphaUserId, betaUserId]) {
+    for (const uid of [alphaUserId, betaUserId, modUserId, plainUserId]) {
       const { data: existing } = await supabaseAdmin
         .from("flex_players")
         .select("id")
@@ -278,7 +294,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
         targetId: leagueId,
         before: null,
         after: null,
-        metadata: { leagueSlug: LEAGUE_SLUG, leagueId, seasonId, divisionId, matchId, alphaUserId, betaUserId, warnings },
+        metadata: { leagueSlug: LEAGUE_SLUG, leagueId, seasonId, divisionId, matchId, alphaUserId, betaUserId, modUserId, plainUserId, warnings },
       });
     } catch (e) { console.warn("[admin-e2e-seed.audit] failed", e); }
 
@@ -290,8 +306,12 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
       matchId,
       alphaUserId,
       betaUserId,
+      modUserId,
+      plainUserId,
       alphaEmail: ALPHA_EMAIL,
       betaEmail: BETA_EMAIL,
+      modEmail: MOD_EMAIL,
+      plainEmail: PLAIN_EMAIL,
       warnings,
     };
   });
