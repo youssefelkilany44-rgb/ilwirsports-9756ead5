@@ -205,7 +205,7 @@ export const seedFlexE2EUsers = createServerFn({ method: "POST" })
     }
 
     // 6) flex_players
-    for (const uid of [alphaUserId, betaUserId]) {
+    for (const uid of [alphaUserId, betaUserId, modUserId, plainUserId]) {
       const { data: existing } = await supabaseAdmin
         .from("flex_players")
         .select("id")
