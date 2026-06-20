@@ -22,4 +22,16 @@ export interface TemplateEntry {
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'event-notification': eventNotificationTemplate,
   'membership-receipt': membershipReceiptTemplate,
+  // Host session-email templates — render through the shared
+  // event-notification shell until each gets a bespoke design.
+  'session-prep': eventNotificationTemplate,
+  'session-arrival': eventNotificationTemplate,
+  'check-in-open': eventNotificationTemplate,
+  'session-thank-you': eventNotificationTemplate,
+  'host-announcement': eventNotificationTemplate,
+  'ramadan-adjustment': eventNotificationTemplate,
+  'session-rescheduled': eventNotificationTemplate,
+  'venue-update': eventNotificationTemplate,
+  'weather-alert': eventNotificationTemplate,
+  'session-cancelled': eventNotificationTemplate,
 }
