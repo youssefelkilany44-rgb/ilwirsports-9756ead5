@@ -196,7 +196,7 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
     const { data: profs } = ids.length
       ? await supabase
           .from("profiles")
-          .select("id, display_name, username, avatar_url, is_public, display_tier")
+          .select("id, display_name, username, avatar_url, is_public, display_tier, is_verified, can_organize")
           .in("id", ids)
       : { data: [] as any[] };
     const pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
@@ -214,6 +214,8 @@ export const getFriendsLeaderboard = createServerFn({ method: "POST" })
         username: visible ? p?.username ?? null : null,
         avatar_url: visible ? p?.avatar_url ?? null : null,
         display_tier: visible ? p?.display_tier ?? null : null,
+        is_verified: visible ? !!p?.is_verified : false,
+        can_organize: visible ? !!p?.can_organize : false,
         is_self: isSelf,
       };
     });
