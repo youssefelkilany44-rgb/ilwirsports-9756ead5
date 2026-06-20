@@ -252,10 +252,12 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
       const { data: ev } = await supabaseAdmin
         .from("hitpay_webhook_events")
         .select("*")
-        .or(`payload->>'payment_request_id'.eq.${providerRef},payload->>'reference_number'.eq.${providerRef}`)
         .order("created_at", { ascending: false })
         .limit(50);
-      events = ev ?? [];
+      events = (ev ?? []).filter((row: any) => {
+        const p = row?.payload ?? {};
+        return p.payment_request_id === providerRef || p.reference_number === providerRef;
+      });
     }
 
     return { order, events };
