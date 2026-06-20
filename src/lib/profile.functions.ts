@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+// NOTE: supabaseAdmin is imported lazily inside handlers to avoid pulling
+// `@/integrations/supabase/client.server` into the client bundle via the
+// server-fn split transform (top-level imports in *.functions.ts ship to
+// the client; only handler bodies are stripped).
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
@@ -111,6 +114,7 @@ async function syncRewardUnlocks(_supabase: any, userId: string, level: number) 
     label: r.label,
   }));
   // Use admin client: reward_unlocks INSERT is server-only for security.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   await supabaseAdmin.from("reward_unlocks").upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
 }
 
@@ -386,6 +390,7 @@ export const completeMission = createServerFn({ method: "POST" })
 
     if (!alreadyDone) {
       // Award the mission XP via admin (so RLS-free, idempotent via xp_events).
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
         _amount: data.xp,
@@ -519,6 +524,7 @@ export const togglePlanItem = createServerFn({ method: "POST" })
     const dupe = !inserted && (insErr?.code === "23505" || /duplicate key/i.test(insErr?.message ?? ""));
     if (insErr && !dupe) return { ok: false, error: insErr.message };
     if (!dupe) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId, _amount: xp, _reason: "weekly_mission",
         _ref_type: "weekly_mission", _ref_id: undefined,
