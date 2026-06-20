@@ -220,18 +220,19 @@ export function FlexActivityFeed({
   );
 }
 
-function FeedCard({ entry, leagueName }: { entry: FeedEntry; leagueName: string }) {
-  const [rx, setRx] = useState<Record<Emoji, number>>(() => readRx(entry.resultId));
-  const [mine, setMine] = useState<Record<Emoji, boolean>>(() => readMine(entry.resultId));
+function FeedCard({
+  entry, leagueName, counts, mine, canReact, onToggle,
+}: {
+  entry: FeedEntry;
+  leagueName: string;
+  counts: Record<Emoji, number>;
+  mine: Set<Emoji>;
+  canReact: boolean;
+  onToggle: (em: Emoji) => void;
+}) {
   const [sharing, setSharing] = useState(false);
-
-  const toggle = (em: Emoji) => {
-    const isMine = !!mine[em];
-    const nextMine = { ...mine, [em]: !isMine };
-    const nextRx = { ...rx, [em]: Math.max(0, (rx[em] ?? 0) + (isMine ? -1 : 1)) };
-    setMine(nextMine); setRx(nextRx);
-    writeMine(entry.resultId, nextMine); writeRx(entry.resultId, nextRx);
-  };
+  const rx = counts;
+  const toggle = (em: Emoji) => onToggle(em);
 
   const winnerTier = asDisplayTier(entry.winner.display_tier ?? "free");
   const loserTier = asDisplayTier(entry.loser.display_tier ?? "free");
