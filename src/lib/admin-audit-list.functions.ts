@@ -94,6 +94,39 @@ export const listAdminAuditActions = createServerFn({ method: "GET" })
       if (r.action) actions.add(r.action);
       const t = r.target_table ?? r.resource_type;
       if (t) tables.add(t);
-    });
+  });
+
+/**
+ * Compact feed for /admin hub — 5 most recent audit entries with actor profile.
+ */
+export const listRecentAdminActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    if (!isAdmin) return { rows: [] };
+    const { data: rows } = await supabase
+      .from("admin_audit_log")
+      .select("id,created_at,actor_id,actor_email,action,target_table,target_id,resource_type,resource_id")
+      .order("created_at", { ascending: false })
+      .limit(5);
+    const actorIds = Array.from(new Set((rows ?? []).map((r: any) => r.actor_id).filter(Boolean)));
+    let profilesMap = new Map<string, any>();
+    if (actorIds.length > 0) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,username,avatar_url")
+        .in("id", actorIds);
+      profilesMap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    }
+    return {
+      rows: (rows ?? []).map((r: any) => ({
+        ...r,
+        target_table: r.target_table ?? r.resource_type ?? null,
+        target_id: r.target_id ?? r.resource_id ?? null,
+        actor: profilesMap.get(r.actor_id) ?? null,
+      })),
+    };
+  });
     return { actions: Array.from(actions).sort(), targetTables: Array.from(tables).sort() };
   });
