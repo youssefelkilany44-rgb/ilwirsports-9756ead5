@@ -218,15 +218,15 @@ function ChatPage() {
         .in("status", ["joined", "attended"])
         .limit(50);
       const partIds = (parts ?? []).map((p) => p.user_id);
-      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null }> = [];
+      let partProfiles: Array<{ id: string; display_name: string | null; avatar_url: string | null; display_tier?: string | null; is_verified?: boolean | null }> = [];
       if (partIds.length) {
         const { data: profs } = await supabase
           .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
+          .select("id, display_name, avatar_url, display_tier, is_verified")
           .in("id", partIds);
         partProfiles = (profs ?? []) as typeof partProfiles;
         for (const p of partProfiles) {
-          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url, display_tier: p.display_tier ?? null });
+          profileCache.current.set(p.id, { display_name: p.display_name, avatar_url: p.avatar_url, display_tier: p.display_tier ?? null, is_verified: !!p.is_verified });
         }
       }
       const enriched = partProfiles.map((p) => ({
