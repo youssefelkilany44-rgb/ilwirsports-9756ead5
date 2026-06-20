@@ -20,6 +20,8 @@ type Seed = {
   rank: number;
   display_name: string | null;
   rating: number;
+  avatar_url: string | null;
+  tier: string | null;
 };
 
 type Slot = {
@@ -28,6 +30,8 @@ type Slot = {
   name: string;
   rating: number | null;
   decided: boolean; // true when this slot comes from a confirmed result
+  avatar_url: string | null;
+  tier: string | null;
 };
 
 type Pair = { a: Slot; b: Slot; winner: Slot | null };
