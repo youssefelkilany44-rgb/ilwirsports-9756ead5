@@ -61,21 +61,31 @@ export const replayHitpayCompletedWebhook = createServerFn({ method: "POST" })
     // table still gets a deterministic key.
     const { data: payment } = await supabaseAdmin
       .from("payments")
-      .select("id, provider_ref, amount, currency")
+      .select("id, provider_ref")
       .eq("order_id", data.orderId)
       .eq("provider", "hitpay")
       .maybeSingle();
 
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("total_cents, currency")
+      .eq("id", data.orderId)
+      .maybeSingle();
+
     const paymentRequestId =
       payment?.provider_ref || `replay_${data.orderId.replace(/-/g, "").slice(0, 16)}`;
+
+    const amountStr = order
+      ? (Number((order as any).total_cents ?? 0) / 100).toFixed(2)
+      : "0.00";
 
     const payload: Record<string, string> = {
       payment_id: paymentRequestId,
       payment_request_id: paymentRequestId,
       reference_number: data.orderId,
       status: data.status,
-      amount: String((payment as any)?.amount ?? "0.00"),
-      currency: String((payment as any)?.currency ?? "SGD"),
+      amount: amountStr,
+      currency: String((order as any)?.currency ?? "SGD"),
     };
     payload.hmac = signHitpayPayload(payload, salt);
 
