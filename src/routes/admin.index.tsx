@@ -29,6 +29,7 @@ import {
   Copy,
   ScrollText,
   BadgeCheck,
+  Gavel,
 } from "lucide-react";
 import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
@@ -60,6 +61,7 @@ const TILES: Tile[] = [
   { to: "/admin/payments", title: "Payments", desc: "HitPay events, refunds, reconciliation.", icon: Receipt, status: "live" },
   { to: "/admin/users", title: "Users", desc: "Roles, suspensions, profile audit.", icon: Users, status: "live" },
   { to: "/admin/organizers", title: "Organizers", desc: "Review applications, approve verified hosts.", icon: BadgeCheck, status: "live" },
+  { to: "/admin/competitions-queue", title: "Review queue", desc: "Approve community-organized leagues & tournaments.", icon: Gavel, status: "live" },
   { to: "/admin/announcements", title: "Announcements", desc: "Broadcast updates to the app.", icon: Megaphone, status: "live" },
   { to: "/admin/notifications", title: "Notifications", desc: "Push campaigns and segments.", icon: Bell, status: "live" },
   { to: "/admin/audit", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },

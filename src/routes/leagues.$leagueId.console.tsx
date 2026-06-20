@@ -16,6 +16,7 @@ import {
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
@@ -38,7 +39,7 @@ function Console() {
     queryFn: async () => {
       const { data } = await supabase
         .from("leagues")
-        .select("id, name, sport, organizer_id, league_seasons(id, name, status, entry_fee_cents, max_teams)")
+        .select("id, name, sport, organizer_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)")
         .eq("id", leagueId)
         .single();
       return data;
@@ -105,8 +106,19 @@ function Console() {
         </div>
       </div>
 
+      <div className="px-4 mt-4">
+        <ReviewStatusBanner
+          competitionType="league"
+          competitionId={leagueId}
+          reviewStatus={(league as any).review_status}
+          reviewNote={(league as any).review_note}
+          invalidateKey={["league-console", leagueId]}
+        />
+      </div>
+
       {/* Seasons */}
       <div className="px-4 mt-6">
+
         <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seasons</div>
         <div className="flex flex-wrap gap-2">
           {seasons.map((s) => (

@@ -17,6 +17,7 @@ import {
   scheduleMatchAsSession,
 } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
@@ -42,7 +43,7 @@ function ManagePage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("tournaments")
-        .select("id, name, created_by, status, fee_cents, max_teams, teams_joined")
+        .select("id, name, created_by, status, fee_cents, max_teams, teams_joined, review_status, review_note")
         .eq("id", tournamentId)
         .single();
       return data;
@@ -157,7 +158,18 @@ function ManagePage() {
         </div>
       </div>
 
+      <div className="px-4 mt-4">
+        <ReviewStatusBanner
+          competitionType="tournament"
+          competitionId={tournamentId}
+          reviewStatus={(t as any).review_status}
+          reviewNote={(t as any).review_note}
+          invalidateKey={["t-manage", tournamentId]}
+        />
+      </div>
+
       <div className="px-4 mt-6 grid grid-cols-3 gap-3">
+
         <Stat label="Teams" value={`${t.teams_joined ?? 0}/${t.max_teams}`} />
         <Stat label="Pending" value={String(pending.length)} />
         <Stat
