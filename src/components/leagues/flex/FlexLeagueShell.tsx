@@ -430,7 +430,7 @@ function StandingsBody({
           return (
             <div
               key={r.user_id}
-              className={`grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0 ${
+              className={`grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2.5 items-center border-b border-border/40 last:border-b-0 animate-fade-in motion-reduce:animate-none ${
                 isMe ? "bg-emerald-glow/[0.05]" : ""
               }`}
             >
