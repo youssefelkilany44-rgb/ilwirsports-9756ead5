@@ -1336,8 +1336,17 @@ export const setFeatured = createServerFn({ method: "POST" })
     await assertAdmin(supabase, userId);
     const table =
       data.type === "club" ? "clubs" : data.type === "session" ? "sessions" : "tournaments";
+    const { data: before } = await supabaseAdmin.from(table).select("id, featured").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from(table).update({ featured: data.value }).eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: `${data.type}.set_featured`,
+      targetTable: table,
+      targetId: data.id,
+      before,
+      after: { ...(before ?? {}), featured: data.value },
+    });
     return { ok: true };
   });
 
