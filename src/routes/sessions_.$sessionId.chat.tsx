@@ -380,7 +380,7 @@ function ChatPage() {
             if (!prof) {
               const { data: p } = await supabase
                 .from("profiles")
-                .select("display_name, avatar_url, display_tier")
+                .select("display_name, avatar_url, display_tier, is_verified")
                 .eq("id", m.user_id)
                 .maybeSingle();
               prof = p ?? null;
