@@ -117,7 +117,7 @@ export function FlexJoinSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
-      <div className="relative w-full max-w-md rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl">
+      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]">
         <button
           onClick={onClose}
           aria-label="Close"

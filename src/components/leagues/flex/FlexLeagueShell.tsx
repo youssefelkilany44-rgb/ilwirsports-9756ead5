@@ -462,7 +462,7 @@ function StandingsBody({
                 <span>{r.played}</span>
                 <span>{r.won}</span>
                 <span>{r.lost}</span>
-                <span className="text-pearl font-semibold">{r.league_points}</span>
+                <span className="text-pearl font-semibold"><CountUp value={r.league_points} /></span>
                 <span className="inline-flex items-center justify-end">
                   <span className="rounded-md border border-border/60 bg-background/60 px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
                     {Math.round(r.rating)}
@@ -566,4 +566,32 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <span className="text-right font-medium">{children}</span>
     </div>
   );
+}
+
+/**
+ * CountUp — one-shot count-up to an integer target. Reduced-motion gated:
+ * snaps to the final value when the user prefers reduced motion. Only animates
+ * on value change, so steady-state re-renders don't re-trigger the animation.
+ */
+function CountUp({ value, durationMs = 650 }: { value: number; durationMs?: number }) {
+  const [display, setDisplay] = useState<number>(value);
+  const fromRef = useRef<number>(value);
+  useEffect(() => {
+    if (typeof window === "undefined") { setDisplay(value); return; }
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || value === fromRef.current) { setDisplay(value); fromRef.current = value; return; }
+    const start = performance.now();
+    const from = fromRef.current;
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(from + (value - from) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+      else fromRef.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, durationMs]);
+  return <>{display}</>;
 }
