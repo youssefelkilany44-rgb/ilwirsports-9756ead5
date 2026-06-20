@@ -361,7 +361,12 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       reason: `order:${order.id} ${notesTag}`,
     } as any);
 
-    return { url: json.url as string, order_id: order.id as string };
+    return {
+      url: json.url as string,
+      order_id: order.id as string,
+      payment_request_id: json.id as string,
+      mode: (process.env.HITPAY_MODE === "live" ? "live" : "sandbox") as "live" | "sandbox",
+    };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
