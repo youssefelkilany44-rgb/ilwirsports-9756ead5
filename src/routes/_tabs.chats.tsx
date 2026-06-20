@@ -302,7 +302,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
         <div className="flex items-center gap-2">
           <h3 className={cn("truncate text-[15px] font-semibold", archived ? "text-mist" : "text-pearl")}>
             {isDm ? (
-              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} />
+              <TierName name={row.title} tier={row.otherTier} fallbackColor={archived ? "text-mist" : "text-pearl"} verified={!!row.otherVerified} />
             ) : (
               row.title
             )}
