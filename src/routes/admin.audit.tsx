@@ -154,7 +154,7 @@ function AdminAuditPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r: any) => <AuditRow key={r.id} row={r} />)}
+              {rows.map((r: any) => <AuditRow key={r.id} row={r} focused={r.id === focus} />)}
             </tbody>
           </table>
         </div>
