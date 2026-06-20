@@ -14,6 +14,8 @@ export type LeaderboardRow = {
   username: string | null;
   avatar_url: string | null;
   display_tier: string | null;
+  is_verified: boolean;
+  can_organize: boolean;
   is_self: boolean;
 };
 
