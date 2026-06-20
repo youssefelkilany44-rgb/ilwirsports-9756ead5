@@ -1007,8 +1007,17 @@ export const deleteProduct = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: before } = await supabaseAdmin.from("products").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.product_archive",
+      targetTable: "products",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
 
