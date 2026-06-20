@@ -144,8 +144,8 @@ function E2ESeedPanel() {
               <h3 className="font-display text-lg font-bold text-emerald-50">Seed E2E test data</h3>
             </div>
             <p className="mt-1 text-sm text-emerald-100/60">
-              Idempotent fixture for the flex-feed-reactions cross-account spec. Provisions two
-              confirmed users, a tennis-singles league, season, division, and one confirmed match.
+              Provisions four users (admin-alpha, regular-beta, moderator, plain-user), a
+              tennis-singles league with one confirmed match — all idempotent.
             </p>
           </div>
           <button
