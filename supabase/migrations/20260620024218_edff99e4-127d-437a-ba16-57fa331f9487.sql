@@ -1,0 +1,1 @@
+ALTER TABLE public.payment_audit_logs ALTER COLUMN session_id DROP NOT NULL;
