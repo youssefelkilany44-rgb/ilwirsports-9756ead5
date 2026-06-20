@@ -101,6 +101,21 @@ export const createFlexLeague = createServerFn({ method: "POST" })
       );
     if (divErr) throw new Error(`divisions_seed_failed: ${divErr.message}`);
 
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: full } = await supabaseAdmin.from("leagues").select("*").eq("id", league.id).maybeSingle();
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "league.create",
+        targetTable: "leagues",
+        targetId: league.id as string,
+        before: null,
+        after: full,
+        metadata: { slug: data.slug, sport: data.sport, format: data.format },
+      });
+    } catch (e) { console.warn("[flex-leagues.audit] failed", e); }
+
     return { leagueId: league.id as string };
   });
 
