@@ -51,6 +51,7 @@ export function FlexJoinSheet({
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
   const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
   const [receiptRef, setReceiptRef] = useState("");
+  const [embed, setEmbed] = useState<{ url: string; id: string; mode: "sandbox" | "live" } | null>(null);
 
   const entry = season.entry_fee_cents ?? 0;
   const currency = (season.currency ?? "MYR").toUpperCase();
