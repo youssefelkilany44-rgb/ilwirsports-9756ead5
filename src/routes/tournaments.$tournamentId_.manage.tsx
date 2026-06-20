@@ -42,7 +42,7 @@ function ManagePage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("tournaments")
-        .select("id, name, created_by, status, fee_cents, max_teams, teams_joined")
+        .select("id, name, created_by, status, fee_cents, max_teams, teams_joined, review_status, review_note")
         .eq("id", tournamentId)
         .single();
       return data;
