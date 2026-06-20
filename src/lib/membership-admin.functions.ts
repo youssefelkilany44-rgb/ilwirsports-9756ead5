@@ -125,7 +125,8 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
-    const { supabase } = context as any;
+    const { supabase, userId } = context as any;
+    const before = await snapshotMembership(data.user_id, data.tier);
     const { error } = await supabase.rpc("admin_grant_membership", {
       _user_id: data.user_id,
       _tier: data.tier,
@@ -133,6 +134,16 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
       _note: data.note ?? null,
     });
     if (error) throw new Error(error.message);
+    const after = await snapshotMembership(data.user_id, data.tier);
+    await auditSafe({
+      actorUserId: userId,
+      action: before ? "membership.tier_change" : "membership.grant",
+      targetTable: "memberships",
+      targetId: data.user_id,
+      before,
+      after,
+      metadata: { tier: data.tier, cycle: data.cycle ?? "monthly", note: data.note ?? null },
+    });
     return { ok: true };
   });
 
