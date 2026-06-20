@@ -1398,6 +1398,14 @@ export const broadcastAnnouncement = createServerFn({ method: "POST" })
       _link: data.link ?? null,
     });
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "announcement.broadcast",
+      targetTable: "notifications",
+      targetId: null,
+      before: null,
+      after: { title: data.title, body: data.body, link: data.link ?? null, recipient_count: count },
+    });
     return { ok: true, count };
   });
 
