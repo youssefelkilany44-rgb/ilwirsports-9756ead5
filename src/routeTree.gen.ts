@@ -157,6 +157,8 @@ import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
 import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
+import { Route as AdminLegacyRouteImport } from './routes/admin.legacy'
+import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
 import { Route as AdminInstallsRouteImport } from './routes/admin.installs'
@@ -191,6 +193,7 @@ import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as LocaleSportCityRouteImport } from './routes/$locale.$sportCity'
+import { Route as AdminLeaguesIndexRouteImport } from './routes/admin.leagues.index'
 import { Route as TournamentsTournamentIdRegisterRouteImport } from './routes/tournaments.$tournamentId_.register'
 import { Route as TournamentsTournamentIdManageRouteImport } from './routes/tournaments.$tournamentId_.manage'
 import { Route as SportsSportCityRouteImport } from './routes/sports.$sport.$city'
@@ -245,6 +248,7 @@ import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.an
 import { Route as AdminNotificationsMonitoringRouteImport } from './routes/admin.notifications.monitoring'
 import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/admin.notifications.deep-link-tester'
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
+import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
@@ -1049,6 +1053,16 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminLegacyRoute = AdminLegacyRouteImport.update({
+  id: '/legacy',
+  path: '/legacy',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLeaguesRoute = AdminLeaguesRouteImport.update({
+  id: '/leagues',
+  path: '/leagues',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInviteTokensRoute = AdminInviteTokensRouteImport.update({
   id: '/invite-tokens',
   path: '/invite-tokens',
@@ -1222,6 +1236,11 @@ const LocaleSportCityRoute = LocaleSportCityRouteImport.update({
   id: '/$sportCity',
   path: '/$sportCity',
   getParentRoute: () => LocaleRoute,
+} as any)
+const AdminLeaguesIndexRoute = AdminLeaguesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminLeaguesRoute,
 } as any)
 const TournamentsTournamentIdRegisterRoute =
   TournamentsTournamentIdRegisterRouteImport.update({
@@ -1507,6 +1526,11 @@ const AdminNotificationsCampaignsRoute =
     path: '/campaigns',
     getParentRoute: () => AdminNotificationsRoute,
   } as any)
+const AdminLeaguesLeagueIdRoute = AdminLeaguesLeagueIdRouteImport.update({
+  id: '/$leagueId',
+  path: '/$leagueId',
+  getParentRoute: () => AdminLeaguesRoute,
+} as any)
 const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -1893,6 +1917,8 @@ export interface FileRoutesByFullPath {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/leagues': typeof AdminLeaguesRouteWithChildren
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -1995,6 +2021,7 @@ export interface FileRoutesByFullPath {
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -2049,6 +2076,7 @@ export interface FileRoutesByFullPath {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -2179,6 +2207,7 @@ export interface FileRoutesByTo {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -2281,6 +2310,7 @@ export interface FileRoutesByTo {
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -2334,6 +2364,7 @@ export interface FileRoutesByTo {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -2468,6 +2499,8 @@ export interface FileRoutesById {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
+  '/admin/leagues': typeof AdminLeaguesRouteWithChildren
+  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
   '/admin/monitoring': typeof AdminMonitoringRoute
@@ -2571,6 +2604,7 @@ export interface FileRoutesById {
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
+  '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
   '/admin/notifications/deep-link-tester': typeof AdminNotificationsDeepLinkTesterRoute
   '/admin/notifications/monitoring': typeof AdminNotificationsMonitoringRoute
@@ -2625,6 +2659,7 @@ export interface FileRoutesById {
   '/sports/$sport/$city': typeof SportsSportCityRoute
   '/tournaments/$tournamentId_/manage': typeof TournamentsTournamentIdManageRoute
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
+  '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -2759,6 +2794,8 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/leagues'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -2861,6 +2898,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
+    | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -2915,6 +2953,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId/manage'
     | '/tournaments/$tournamentId/register'
+    | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -3045,6 +3084,7 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -3147,6 +3187,7 @@ export interface FileRouteTypes {
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
+    | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -3200,6 +3241,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId/manage'
     | '/tournaments/$tournamentId/register'
+    | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -3333,6 +3375,8 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
+    | '/admin/leagues'
+    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
     | '/admin/monitoring'
@@ -3436,6 +3480,7 @@ export interface FileRouteTypes {
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
+    | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
     | '/admin/notifications/deep-link-tester'
     | '/admin/notifications/monitoring'
@@ -3490,6 +3535,7 @@ export interface FileRouteTypes {
     | '/sports/$sport/$city'
     | '/tournaments/$tournamentId_/manage'
     | '/tournaments/$tournamentId_/register'
+    | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -4718,6 +4764,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLoginRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/legacy': {
+      id: '/admin/legacy'
+      path: '/legacy'
+      fullPath: '/admin/legacy'
+      preLoaderRoute: typeof AdminLegacyRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/leagues': {
+      id: '/admin/leagues'
+      path: '/leagues'
+      fullPath: '/admin/leagues'
+      preLoaderRoute: typeof AdminLeaguesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/invite-tokens': {
       id: '/admin/invite-tokens'
       path: '/invite-tokens'
@@ -4955,6 +5015,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$locale/$sportCity'
       preLoaderRoute: typeof LocaleSportCityRouteImport
       parentRoute: typeof LocaleRoute
+    }
+    '/admin/leagues/': {
+      id: '/admin/leagues/'
+      path: '/'
+      fullPath: '/admin/leagues/'
+      preLoaderRoute: typeof AdminLeaguesIndexRouteImport
+      parentRoute: typeof AdminLeaguesRoute
     }
     '/tournaments/$tournamentId_/register': {
       id: '/tournaments/$tournamentId_/register'
@@ -5333,6 +5400,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/notifications/campaigns'
       preLoaderRoute: typeof AdminNotificationsCampaignsRouteImport
       parentRoute: typeof AdminNotificationsRoute
+    }
+    '/admin/leagues/$leagueId': {
+      id: '/admin/leagues/$leagueId'
+      path: '/$leagueId'
+      fullPath: '/admin/leagues/$leagueId'
+      preLoaderRoute: typeof AdminLeaguesLeagueIdRouteImport
+      parentRoute: typeof AdminLeaguesRoute
     }
     '/admin/invite/$token': {
       id: '/admin/invite/$token'
@@ -5778,6 +5852,20 @@ const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
   AdminArticlesRouteChildren,
 )
 
+interface AdminLeaguesRouteChildren {
+  AdminLeaguesLeagueIdRoute: typeof AdminLeaguesLeagueIdRoute
+  AdminLeaguesIndexRoute: typeof AdminLeaguesIndexRoute
+}
+
+const AdminLeaguesRouteChildren: AdminLeaguesRouteChildren = {
+  AdminLeaguesLeagueIdRoute: AdminLeaguesLeagueIdRoute,
+  AdminLeaguesIndexRoute: AdminLeaguesIndexRoute,
+}
+
+const AdminLeaguesRouteWithChildren = AdminLeaguesRoute._addFileChildren(
+  AdminLeaguesRouteChildren,
+)
+
 interface AdminNotificationsCampaignsRouteChildren {
   AdminNotificationsCampaignsCampaignIdRoute: typeof AdminNotificationsCampaignsCampaignIdRoute
 }
@@ -5880,6 +5968,8 @@ interface AdminRouteChildren {
   AdminInstallsRoute: typeof AdminInstallsRoute
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
+  AdminLeaguesRoute: typeof AdminLeaguesRouteWithChildren
+  AdminLegacyRoute: typeof AdminLegacyRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMembershipsRoute: typeof AdminMembershipsRoute
   AdminMonitoringRoute: typeof AdminMonitoringRoute
@@ -5947,6 +6037,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInstallsRoute: AdminInstallsRoute,
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
+  AdminLeaguesRoute: AdminLeaguesRouteWithChildren,
+  AdminLegacyRoute: AdminLegacyRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMembershipsRoute: AdminMembershipsRoute,
   AdminMonitoringRoute: AdminMonitoringRoute,
@@ -6371,13 +6463,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

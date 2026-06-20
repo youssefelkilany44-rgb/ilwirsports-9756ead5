@@ -152,6 +152,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
   {
     label: "Play",
     items: [
+      { to: "/admin/leagues", label: "Leagues", icon: Star },
       { to: "/admin/venues", label: "Venues", icon: Building2 },
       { to: "/admin/venue-signals", label: "Venue Signals", icon: Building2 },
       { to: "/admin/venue-coverage", label: "Venue Coverage", icon: Building2 },
