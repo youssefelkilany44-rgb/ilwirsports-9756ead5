@@ -165,10 +165,10 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       await writeAdminAudit({
-        actor_user_id: userId,
+        actorUserId: userId,
         action: "match.void",
-        target_table: "flex_matches",
-        target_id: data.matchId,
+        targetTable: "flex_matches",
+        targetId: data.matchId,
         before,
         after,
         metadata: { reason: data.reason },
@@ -213,10 +213,10 @@ export const forceConfirmFlexMatch = createServerFn({ method: "POST" })
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       await writeAdminAudit({
-        actor_user_id: userId,
+        actorUserId: userId,
         action: "match.force_confirm",
-        target_table: "flex_matches",
-        target_id: data.matchId,
+        targetTable: "flex_matches",
+        targetId: data.matchId,
         before,
         after,
         metadata: { reason: `staff override: ${data.reason}` },
@@ -290,10 +290,10 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
     try {
       const { writeAdminAudit } = await import("@/lib/admin-audit.server");
       await writeAdminAudit({
-        actor_user_id: userId,
+        actorUserId: userId,
         action: "order.refund_initiated",
-        target_table: "orders",
-        target_id: data.orderId,
+        targetTable: "orders",
+        targetId: data.orderId,
         before,
         after,
         metadata: { reason: data.reason },
