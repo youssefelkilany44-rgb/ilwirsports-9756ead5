@@ -266,7 +266,6 @@ function SlotRow({ slot, winner }: { slot: Slot; winner: boolean }) {
     </div>
   );
 }
-}
 
 function pairKey(a: string, b: string) {
   return a < b ? `${a}|${b}` : `${b}|${a}`;
