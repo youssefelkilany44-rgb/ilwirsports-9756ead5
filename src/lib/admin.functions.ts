@@ -544,6 +544,8 @@ export const resolveReport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "moderator"]);
+    const { data: before } = await supabaseAdmin
+      .from("reports").select("*").eq("id", data.id).maybeSingle();
     const { error } = await supabaseAdmin
       .from("reports")
       .update({
@@ -553,6 +555,16 @@ export const resolveReport = createServerFn({ method: "POST" })
       })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    const { data: after } = await supabaseAdmin
+      .from("reports").select("*").eq("id", data.id).maybeSingle();
+    await auditSafe({
+      actorUserId: userId,
+      action: "report.resolve",
+      targetTable: "reports",
+      targetId: data.id,
+      before,
+      after,
+    });
     return { ok: true };
   });
 
