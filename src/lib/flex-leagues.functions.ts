@@ -136,7 +136,7 @@ export const createFlexSeason = createServerFn({ method: "POST" })
     }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context as { supabase: any };
+    const { supabase, userId } = context as { supabase: any; userId: string };
     const { data: row, error } = await supabase
       .from("league_seasons")
       .insert({
@@ -152,6 +152,20 @@ export const createFlexSeason = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error || !row) throw new Error(error?.message ?? "season_create_failed");
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: full } = await supabaseAdmin.from("league_seasons").select("*").eq("id", row.id).maybeSingle();
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: "season.create",
+        targetTable: "league_seasons",
+        targetId: row.id as string,
+        before: null,
+        after: full,
+        metadata: { league_id: data.league_id, name: data.name },
+      });
+    } catch (e) { console.warn("[flex-leagues.audit] failed", e); }
     return { seasonId: row.id as string };
   });
 
