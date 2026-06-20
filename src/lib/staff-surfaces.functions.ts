@@ -39,9 +39,11 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       supabaseAdmin.auth.admin.getUserById(data.userId).catch(() => null),
       supabaseAdmin
         .from("user_suspensions")
-        .select("active, reason, expires_at, created_at")
+        .select("reason, expires_at, suspended_at, lifted_at")
         .eq("user_id", data.userId)
-        .eq("active", true)
+        .is("lifted_at", null)
+        .order("suspended_at", { ascending: false })
+        .limit(1)
         .maybeSingle(),
       supabaseAdmin
         .from("memberships")
@@ -57,7 +59,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       email: u?.email ?? null,
       signedUpAt: u?.created_at ?? null,
       lastSignInAt: u?.last_sign_in_at ?? null,
-      suspended: !!suspRes.data?.active,
+      suspended: !!(suspRes.data && !(suspRes.data as any).lifted_at),
       suspendReason: (suspRes.data as any)?.reason ?? null,
       tier: (memRes.data as any)?.tier ?? "free",
       tierStatus: (memRes.data as any)?.status ?? null,
@@ -149,7 +151,7 @@ export const voidFlexMatch = createServerFn({ method: "POST" })
       console.warn("[voidFlexMatch] rating reverse failed", e);
     }
     try {
-      await supabaseAdmin.rpc("recompute_flex_standings", { _league_id: (before as any).league_id });
+      await (supabaseAdmin.rpc as any)("recompute_flex_standings", { _league_id: (before as any).league_id });
     } catch {
       /* recompute RPC optional */
     }
