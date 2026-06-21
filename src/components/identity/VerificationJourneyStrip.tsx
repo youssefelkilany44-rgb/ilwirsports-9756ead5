@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { X, QrCode, ChevronRight, Sparkles } from "lucide-react";
+import { X, QrCode, ChevronRight, Sparkles, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { authBoot } from "@/lib/auth-boot";
 import { cn } from "@/lib/utils";
 
 /**
  * VerificationJourneyStrip — 7-tab pre-verification journey.
- * Renders a slim, dismissable strip at the top of every tab page for
- * non-verified users. Each tab gets its own step copy; the final step
- * (Profile) points at QR check-in, which auto-verifies and triggers
- * the celebration modal.
+ *
+ * p8 polish:
+ *  - Auto-hides for verified users (handled by `is_verified` check).
+ *  - Per-step "Done ✓" badge once the user has visited that tab before
+ *    (tracked in localStorage).
+ *  - "Dismiss for good" — long-press / second tap on X persists to
+ *    `profiles.journey_dismissed_at` so the strip never reappears, even on
+ *    a new device.
  */
 
 type Step = {
@@ -60,11 +64,28 @@ const STEPS: Record<string, Step> = {
 };
 
 const DISMISS_KEY = "ilwir.vjourney.dismissed";
+const VISITED_KEY = "ilwir.vjourney.visited";
+
+function readVisited(): Set<number> {
+  try {
+    const raw = localStorage.getItem(VISITED_KEY);
+    if (!raw) return new Set();
+    return new Set(JSON.parse(raw) as number[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeVisited(s: Set<number>) {
+  try {
+    localStorage.setItem(VISITED_KEY, JSON.stringify([...s]));
+  } catch {
+    /* noop */
+  }
+}
 
 function resolveStep(pathname: string): Step | null {
-  // exact match first
   if (STEPS[pathname]) return STEPS[pathname];
-  // map nested tab paths back to the root tab key
   for (const key of Object.keys(STEPS)) {
     if (key !== "/" && pathname.startsWith(key)) return STEPS[key];
   }
@@ -75,12 +96,16 @@ function resolveStep(pathname: string): Step | null {
 export function VerificationJourneyStrip() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [verified, setVerified] = useState<boolean | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [persistedDismiss, setPersistedDismiss] = useState<boolean>(false);
+  const [sessionDismiss, setSessionDismiss] = useState(false);
+  const [visited, setVisited] = useState<Set<number>>(() => new Set());
+  const [confirmKill, setConfirmKill] = useState(false);
 
   useEffect(() => {
     try {
-      setDismissed(sessionStorage.getItem(DISMISS_KEY) === "1");
+      setSessionDismiss(sessionStorage.getItem(DISMISS_KEY) === "1");
     } catch { /* noop */ }
+    setVisited(readVisited());
   }, []);
 
   useEffect(() => {
@@ -90,10 +115,12 @@ export function VerificationJourneyStrip() {
       if (!uid) { setVerified(null); return; }
       const { data } = await supabase
         .from("profiles")
-        .select("is_verified")
+        .select("is_verified, journey_dismissed_at")
         .eq("id", uid)
         .maybeSingle();
-      if (!cancel) setVerified(Boolean(data?.is_verified));
+      if (cancel) return;
+      setVerified(Boolean(data?.is_verified));
+      setPersistedDismiss(Boolean(data?.journey_dismissed_at));
     };
     load();
     const unsub = authBoot.subscribe(load);
@@ -102,21 +129,73 @@ export function VerificationJourneyStrip() {
 
   const step = useMemo(() => resolveStep(pathname), [pathname]);
 
-  if (verified !== false || dismissed || !step) return null;
+  // Mark current step visited so the next time the user lands on it,
+  // we can render a subtle "Done" badge.
+  useEffect(() => {
+    if (!step || verified !== false) return;
+    setVisited((prev) => {
+      if (prev.has(step.step)) return prev;
+      const next = new Set(prev);
+      next.add(step.step);
+      writeVisited(next);
+      return next;
+    });
+  }, [step, verified]);
 
-  const dismiss = () => {
-    try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* noop */ }
-    setDismissed(true);
+  if (verified !== false || persistedDismiss || sessionDismiss || !step) return null;
+
+  const alreadyVisited = visited.has(step.step);
+
+  const softDismiss = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!confirmKill) {
+      try { sessionStorage.setItem(DISMISS_KEY, "1"); } catch { /* noop */ }
+      setSessionDismiss(true);
+      return;
+    }
+    // second tap within ~3s → persist forever
+    persistDismiss();
+  };
+
+  const armKill = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setConfirmKill(true);
+    window.setTimeout(() => setConfirmKill(false), 3000);
+  };
+
+  const persistDismiss = async () => {
+    const uid = authBoot.getState().user?.id;
+    setPersistedDismiss(true);
+    if (!uid) return;
+    try {
+      await supabase
+        .from("profiles")
+        .update({ journey_dismissed_at: new Date().toISOString() })
+        .eq("id", uid);
+    } catch { /* noop */ }
   };
 
   const Inner = (
     <div className="flex items-center gap-3 px-4 py-2.5">
       <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#1DA1F2]/40 bg-[#1DA1F2]/10 text-[#1DA1F2]">
-        {step.step === 7 ? <QrCode className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
+        {alreadyVisited ? (
+          <Check className="h-4 w-4" />
+        ) : step.step === 7 ? (
+          <QrCode className="h-4 w-4" />
+        ) : (
+          <Sparkles className="h-4 w-4" />
+        )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2]">
+        <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#1DA1F2]">
           {step.eyebrow}
+          {alreadyVisited && (
+            <span className="rounded-full bg-[#1DA1F2]/15 px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-[#1DA1F2]">
+              Done ✓
+            </span>
+          )}
         </p>
         <p className="truncate text-[13px] text-pearl">{step.title}</p>
       </div>
@@ -127,11 +206,17 @@ export function VerificationJourneyStrip() {
       )}
       <button
         type="button"
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); dismiss(); }}
-        aria-label="Dismiss verification journey"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-mist hover:text-pearl"
+        onClick={softDismiss}
+        onContextMenu={armKill}
+        onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); persistDismiss(); }}
+        aria-label={confirmKill ? "Tap again to hide forever" : "Dismiss verification journey"}
+        title={confirmKill ? "Tap again to hide forever" : "Dismiss (double-tap to hide forever)"}
+        className={cn(
+          "grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl",
+          confirmKill && "bg-red-500/20 text-red-300",
+        )}
       >
-        <X className="h-3.5 w-3.5" />
+        {confirmKill ? <span className="text-[10px] font-semibold">Hide forever?</span> : <X className="h-3.5 w-3.5" />}
       </button>
     </div>
   );
