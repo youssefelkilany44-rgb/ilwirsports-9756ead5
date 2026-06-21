@@ -4378,8 +4378,10 @@ export type Database = {
           organizer_approved_at: string | null
           updated_at: string
           username: string | null
+          verification_celebrated_at: string | null
           verified_at: string | null
           verified_by: string | null
+          verified_trigger: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -4399,8 +4401,10 @@ export type Database = {
           organizer_approved_at?: string | null
           updated_at?: string
           username?: string | null
+          verification_celebrated_at?: string | null
           verified_at?: string | null
           verified_by?: string | null
+          verified_trigger?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -4420,8 +4424,10 @@ export type Database = {
           organizer_approved_at?: string | null
           updated_at?: string
           username?: string | null
+          verification_celebrated_at?: string | null
           verified_at?: string | null
           verified_by?: string | null
+          verified_trigger?: string | null
         }
         Relationships: [
           {
@@ -4480,6 +4486,7 @@ export type Database = {
           notif_session_emails: boolean
           notif_sessions: boolean
           notif_silent_prayer: boolean
+          notif_support_email: boolean
           online_status_visibility: string
           phone: string | null
           prayer_reminders_enabled: boolean
@@ -4542,6 +4549,7 @@ export type Database = {
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
+          notif_support_email?: boolean
           online_status_visibility?: string
           phone?: string | null
           prayer_reminders_enabled?: boolean
@@ -4604,6 +4612,7 @@ export type Database = {
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
+          notif_support_email?: boolean
           online_status_visibility?: string
           phone?: string | null
           prayer_reminders_enabled?: boolean
@@ -6636,7 +6645,9 @@ export type Database = {
           admin_unread_count: number
           created_at: string
           id: string
+          is_pinned: boolean
           last_message_at: string
+          resolved_at: string | null
           status: string
           subject: string | null
           updated_at: string
@@ -6649,7 +6660,9 @@ export type Database = {
           admin_unread_count?: number
           created_at?: string
           id?: string
+          is_pinned?: boolean
           last_message_at?: string
+          resolved_at?: string | null
           status?: string
           subject?: string | null
           updated_at?: string
@@ -6662,7 +6675,9 @@ export type Database = {
           admin_unread_count?: number
           created_at?: string
           id?: string
+          is_pinned?: boolean
           last_message_at?: string
+          resolved_at?: string | null
           status?: string
           subject?: string | null
           updated_at?: string
