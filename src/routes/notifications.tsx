@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
@@ -18,6 +18,8 @@ export const Route = createFileRoute("/notifications")({
 
 type Row = {
   id: string;
+  source: "push" | "inapp";
+  type: string | null;
   title: string;
   body: string;
   url: string | null;
@@ -27,6 +29,13 @@ type Row = {
   clicked_at: string | null;
   campaign_id: string | null;
 };
+
+function iconFor(row: Row) {
+  if (row.type === "verification_earned") return <ShieldCheck className="h-4 w-4" />;
+  if (row.type?.startsWith("support_")) return <MessageCircle className="h-4 w-4" />;
+  if (row.type === "achievement" || row.type === "mvp_awarded") return <Trophy className="h-4 w-4" />;
+  return null;
+}
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
