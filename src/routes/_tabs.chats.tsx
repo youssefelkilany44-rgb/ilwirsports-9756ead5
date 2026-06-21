@@ -204,6 +204,7 @@ function ChatsPage() {
           <RequestsEmpty />
         ) : (
           <>
+            {!searchActive && <SupportPinnedRows />}
             {!searchActive && <PeopleYouMightKnowRail />}
             {searchActive ? (
               <UniversalSearchResults
