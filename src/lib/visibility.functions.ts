@@ -130,8 +130,7 @@ export const setThirdPartyVisibility = createServerFn({ method: "POST" })
             body: data.visible
               ? "An admin re-enabled community competition visibility."
               : `An admin hid community competitions. Reason: ${data.reason}`,
-            data: { flag: FLAG_KEY, visible: data.visible, by: userId },
-          })),
+          })) as any,
         );
       }
     } catch (e) {
