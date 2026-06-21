@@ -1977,17 +1977,18 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           const msg = (e as Error)?.message ?? "unknown";
           console.warn("[adminUpdatePayment] reversal failed", msg);
           // Best-effort alert pipeline — never block the refund itself.
+          let recipients: string[] = [];
           try {
             const { data: admins } = await supabaseAdmin
               .from("user_roles")
               .select("user_id")
               .eq("role", "admin");
-            const recipients = (admins ?? [])
+            recipients = (admins ?? [])
               .map((r: any) => r.user_id as string)
               .filter(Boolean);
             if (recipients.length) {
               await supabaseAdmin.from("notifications").insert(
-                recipients.map((uid) => ({
+                recipients.map((uid: string) => ({
                   user_id: uid,
                   type: "admin.reversal_failure",
                   title: "Refund reversal failed",
@@ -2026,7 +2027,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
                 .filter((r: any) => r.notif_reversal_failure_email === false)
                 .map((r: any) => r.user_id as string),
             );
-            const targets = recipients.filter((uid) => !optedOut.has(uid));
+            const targets = recipients.filter((uid: string) => !optedOut.has(uid));
             for (const uid of targets) {
               try {
                 const { data: u } = await (supabaseAdmin as any).auth.admin
