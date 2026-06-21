@@ -299,6 +299,7 @@ import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/ap
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
+import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -1822,6 +1823,12 @@ const AdminNotificationsCampaignsCampaignIdRoute =
     path: '/$campaignId',
     getParentRoute: () => AdminNotificationsCampaignsRoute,
   } as any)
+const AuthenticatedMeOrganizingPayoutsRoute =
+  AuthenticatedMeOrganizingPayoutsRouteImport.update({
+    id: '/payouts',
+    path: '/payouts',
+    getParentRoute: () => AuthenticatedMeOrganizingRoute,
+  } as any)
 const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
   AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
     id: '/admin/notifications/hitpay-simulator',
@@ -2074,7 +2081,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2136,6 +2143,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2371,7 +2379,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2432,6 +2440,7 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2673,7 +2682,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2735,6 +2744,7 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3037,6 +3047,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
+    | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3333,6 +3344,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
+    | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3635,6 +3647,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId_/register'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
+    | '/_authenticated/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -5858,6 +5871,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
       parentRoute: typeof AdminNotificationsCampaignsRoute
     }
+    '/_authenticated/me/organizing/payouts': {
+      id: '/_authenticated/me/organizing/payouts'
+      path: '/payouts'
+      fullPath: '/me/organizing/payouts'
+      preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
+      parentRoute: typeof AuthenticatedMeOrganizingRoute
+    }
     '/_authenticated/admin/notifications/hitpay-simulator': {
       id: '/_authenticated/admin/notifications/hitpay-simulator'
       path: '/admin/notifications/hitpay-simulator'
@@ -5931,13 +5951,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedMeOrganizingRouteChildren {
+  AuthenticatedMeOrganizingPayoutsRoute: typeof AuthenticatedMeOrganizingPayoutsRoute
+}
+
+const AuthenticatedMeOrganizingRouteChildren: AuthenticatedMeOrganizingRouteChildren =
+  {
+    AuthenticatedMeOrganizingPayoutsRoute:
+      AuthenticatedMeOrganizingPayoutsRoute,
+  }
+
+const AuthenticatedMeOrganizingRouteWithChildren =
+  AuthenticatedMeOrganizingRoute._addFileChildren(
+    AuthenticatedMeOrganizingRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBecomeOrganizerRoute: typeof AuthenticatedBecomeOrganizerRoute
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
   AuthenticatedAdminSwErrorsRoute: typeof AuthenticatedAdminSwErrorsRoute
-  AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRoute
+  AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
 
@@ -5947,7 +5982,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
   AuthenticatedAdminSwErrorsRoute: AuthenticatedAdminSwErrorsRoute,
-  AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRoute,
+  AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
 }
