@@ -15,7 +15,7 @@
  */
 import { asDisplayTier, type DisplayTier } from "./AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
-import { VerifiedTick, type VerifiedTickSize } from "./VerifiedTick";
+import { VerifiedTick, type VerifiedTickSize, type VerifiedTickVariant } from "./VerifiedTick";
 
 export function TierName({
   name,
@@ -24,6 +24,7 @@ export function TierName({
   fallbackColor,
   verified = false,
   verifiedSize = "sm",
+  verifiedVariant = "blue",
 }: {
   name: string | null | undefined;
   tier: DisplayTier | string | null | undefined;
@@ -32,12 +33,14 @@ export function TierName({
   fallbackColor?: string;
   verified?: boolean | null;
   verifiedSize?: VerifiedTickSize;
+  verifiedVariant?: VerifiedTickVariant;
 }) {
   const t = asDisplayTier(tier);
   const label = name ?? "Player";
   const tick = verified ? (
-    <VerifiedTick size={verifiedSize} className="ml-1" />
+    <VerifiedTick size={verifiedSize} variant={verifiedVariant} className="ml-1" />
   ) : null;
+
 
   if (t === "free") {
     return (
