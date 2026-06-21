@@ -48,7 +48,7 @@ function Console() {
 
   const search = Route.useSearch();
   const [seasonId, setSeasonId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes">(search.tab ?? "registrations");
+  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes" | "earnings">((search.tab as any) ?? "registrations");
 
 
   // New season inline form
