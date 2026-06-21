@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
+import { CheckoutCommissionBreakdown } from "@/components/organizer/CheckoutCommissionBreakdown";
 
 const DIV_BLURB: Record<string, string> = {
   E: "Elite — invite/seeded top division",
@@ -32,7 +33,7 @@ type Season = {
 type Division = { id: string; code: string; name: string | null; sort: number };
 
 export function FlexJoinSheet({
-  season, divisions, leagueName, onClose, isPlatformLeague = true,
+  season, divisions, leagueName, onClose, isPlatformLeague = true, commissionRateBps = null,
 }: {
   season: Season;
   divisions: Division[];
@@ -41,6 +42,9 @@ export function FlexJoinSheet({
   /** ILWIR platform leagues (club_id is null) use HitPay ONLY. Club/community
    *  organizer leagues may also use a manual DuitNow-receipt rail. */
   isPlatformLeague?: boolean;
+  /** Commission snapshot from the parent league. Hides itself on
+   *  platform-organized comps (null / 0). */
+  commissionRateBps?: number | null;
 }) {
   const qc = useQueryClient();
   const joinFn = useServerFn(joinFlexDivision);
@@ -306,6 +310,12 @@ export function FlexJoinSheet({
                     )}
                   </>
                 )}
+
+                <CheckoutCommissionBreakdown
+                  amountCents={entry}
+                  commissionRateBps={commissionRateBps}
+                  currency={currency === "MYR" ? "RM" : currency}
+                />
 
                 <FooterRow>
                   <SecondaryBtn onClick={() => setStep(2)}>Back</SecondaryBtn>

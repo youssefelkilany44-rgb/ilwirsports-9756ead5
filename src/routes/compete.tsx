@@ -13,6 +13,8 @@ import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react"
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
+import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
+import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -37,6 +39,7 @@ type Row = {
   league_name: string;
   league_format: string;
   sport: string | null;
+  organizer_user_id: string | null;
   season_id: string;
   season_name: string;
   status: string;
@@ -55,7 +58,7 @@ function CompetePage() {
         .from("league_seasons")
         .select(`
           id, name, status, entry_fee_cents, currency, starts_at, ends_at,
-          league:leagues!inner(id, name, format, sport)
+          league:leagues!inner(id, name, format, sport, organizer_user_id)
         `)
         .in("status", ["open", "active"])
         .order("starts_at", { ascending: true });
@@ -83,6 +86,7 @@ function CompetePage() {
         league_name: s.league.name,
         league_format: s.league.format,
         sport: s.league.sport ?? null,
+        organizer_user_id: s.league.organizer_user_id ?? null,
         season_id: s.id,
         season_name: s.name,
         status: s.status,
@@ -95,8 +99,22 @@ function CompetePage() {
     },
   });
 
-  const live = (data ?? []).filter((r) => r.status === "active");
-  const open = (data ?? []).filter((r) => r.status !== "active");
+  const { data: thirdPartyVisible = true } = useQuery({
+    queryKey: ["third-party-comps-visible"],
+    queryFn: () => isThirdPartyCompsVisible(),
+    staleTime: 60_000,
+  });
+
+  // When the third-party visibility kill-switch is OFF, hide community/club
+  // comps (organizer_user_id != null) from public browse paths. ILWIR-organized
+  // comps (organizer_user_id IS NULL) always show.
+  const visibleRows = (data ?? []).filter(
+    (r) => thirdPartyVisible || !r.organizer_user_id,
+  );
+  const hadCommunityRows = (data ?? []).some((r) => !!r.organizer_user_id);
+  const showComingSoon = !thirdPartyVisible && hadCommunityRows;
+  const live = visibleRows.filter((r) => r.status === "active");
+  const open = visibleRows.filter((r) => r.status !== "active");
 
   const capFn = useServerFn(getMyOrganizerCapability);
   const { data: cap } = useQuery({
@@ -145,6 +163,12 @@ function CompetePage() {
       <Section title="Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming flex seasons listed.">
         {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
+
+      {showComingSoon && (
+        <div className="mb-7">
+          <CommunityComingSoonCard />
+        </div>
+      )}
 
       {isLoading && (
         <div className="grid gap-3 mt-3">

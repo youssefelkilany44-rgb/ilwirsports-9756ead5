@@ -1967,6 +1967,15 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
         await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id);
       } else if (data.status === "refunded") {
         await supabaseAdmin.from("orders").update({ status: "refunded" }).eq("id", payment.order_id);
+        // Refund-aware commission: insert idempotent negative reversal row so
+        // organizer_earnings + next payout batch reflect the refund.
+        try {
+          await supabaseAdmin.rpc("create_order_refund_reversal" as any, {
+            _order_id: payment.order_id,
+          });
+        } catch (e) {
+          console.warn("[adminUpdatePayment] reversal failed", e);
+        }
       }
     }
     if (payment?.user_id) {
