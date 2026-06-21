@@ -55,7 +55,7 @@ const STEPS: Record<string, Step> = {
     step: 7,
     eyebrow: "Step 7 of 7 · Last step",
     title: "Scan the QR at your session to unlock your blue tick.",
-    cta: { label: "Open QR scanner", to: "/qr" },
+    cta: { label: "Find a session", to: "/sessions" },
   },
 };
 
