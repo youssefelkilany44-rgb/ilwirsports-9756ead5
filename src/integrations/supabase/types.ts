@@ -2753,6 +2753,7 @@ export type Database = {
         Row: {
           city: string | null
           club_id: string | null
+          commission_rate_bps: number | null
           created_at: string
           description: string | null
           format: string
@@ -2775,6 +2776,7 @@ export type Database = {
         Insert: {
           city?: string | null
           club_id?: string | null
+          commission_rate_bps?: number | null
           created_at?: string
           description?: string | null
           format?: string
@@ -2797,6 +2799,7 @@ export type Database = {
         Update: {
           city?: string | null
           club_id?: string | null
+          commission_rate_bps?: number | null
           created_at?: string
           description?: string | null
           format?: string
@@ -3473,6 +3476,92 @@ export type Database = {
           {
             foreignKeyName: "organizer_applications_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizer_payouts: {
+        Row: {
+          commission_cents: number
+          created_at: string
+          failed_reason: string | null
+          gross_cents: number
+          hitpay_payout_id: string | null
+          id: string
+          net_cents: number
+          note: string | null
+          order_count: number
+          organizer_user_id: string
+          paid_at: string | null
+          paid_by: string | null
+          period_end: string
+          period_start: string
+          status: Database["public"]["Enums"]["organizer_payout_status"]
+          updated_at: string
+        }
+        Insert: {
+          commission_cents?: number
+          created_at?: string
+          failed_reason?: string | null
+          gross_cents?: number
+          hitpay_payout_id?: string | null
+          id?: string
+          net_cents?: number
+          note?: string | null
+          order_count?: number
+          organizer_user_id: string
+          paid_at?: string | null
+          paid_by?: string | null
+          period_end: string
+          period_start: string
+          status?: Database["public"]["Enums"]["organizer_payout_status"]
+          updated_at?: string
+        }
+        Update: {
+          commission_cents?: number
+          created_at?: string
+          failed_reason?: string | null
+          gross_cents?: number
+          hitpay_payout_id?: string | null
+          id?: string
+          net_cents?: number
+          note?: string | null
+          order_count?: number
+          organizer_user_id?: string
+          paid_at?: string | null
+          paid_by?: string | null
+          period_end?: string
+          period_start?: string
+          status?: Database["public"]["Enums"]["organizer_payout_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organizer_payouts_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "organizer_payouts_organizer_user_id_fkey"
+            columns: ["organizer_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organizer_payouts_paid_by_fkey"
+            columns: ["paid_by"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "organizer_payouts_paid_by_fkey"
+            columns: ["paid_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -4377,6 +4466,11 @@ export type Database = {
           journey_dismissed_at: string | null
           onboarded: boolean
           organizer_approved_at: string | null
+          payout_bank_account_encrypted: string | null
+          payout_bank_account_last4: string | null
+          payout_bank_name: string | null
+          payout_bank_verified_at: string | null
+          payout_holder_name: string | null
           updated_at: string
           username: string | null
           verification_celebrated_at: string | null
@@ -4401,6 +4495,11 @@ export type Database = {
           journey_dismissed_at?: string | null
           onboarded?: boolean
           organizer_approved_at?: string | null
+          payout_bank_account_encrypted?: string | null
+          payout_bank_account_last4?: string | null
+          payout_bank_name?: string | null
+          payout_bank_verified_at?: string | null
+          payout_holder_name?: string | null
           updated_at?: string
           username?: string | null
           verification_celebrated_at?: string | null
@@ -4425,6 +4524,11 @@ export type Database = {
           journey_dismissed_at?: string | null
           onboarded?: boolean
           organizer_approved_at?: string | null
+          payout_bank_account_encrypted?: string | null
+          payout_bank_account_last4?: string | null
+          payout_bank_name?: string | null
+          payout_bank_verified_at?: string | null
+          payout_holder_name?: string | null
           updated_at?: string
           username?: string | null
           verification_celebrated_at?: string | null
@@ -6850,10 +6954,14 @@ export type Database = {
           amount_cents: number
           approved_at: string | null
           approved_by: string | null
+          commission_cents: number | null
+          commission_rate_bps_snapshot: number | null
           created_at: string
           discount_pct: number
           discount_source_tier: string | null
           id: string
+          net_to_organizer_cents: number | null
+          organizer_user_id: string | null
           payment_method: string | null
           payment_ref: string | null
           status: Database["public"]["Enums"]["tournament_registration_status"]
@@ -6866,10 +6974,14 @@ export type Database = {
           amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
+          commission_cents?: number | null
+          commission_rate_bps_snapshot?: number | null
           created_at?: string
           discount_pct?: number
           discount_source_tier?: string | null
           id?: string
+          net_to_organizer_cents?: number | null
+          organizer_user_id?: string | null
           payment_method?: string | null
           payment_ref?: string | null
           status?: Database["public"]["Enums"]["tournament_registration_status"]
@@ -6882,10 +6994,14 @@ export type Database = {
           amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
+          commission_cents?: number | null
+          commission_rate_bps_snapshot?: number | null
           created_at?: string
           discount_pct?: number
           discount_source_tier?: string | null
           id?: string
+          net_to_organizer_cents?: number | null
+          organizer_user_id?: string | null
           payment_method?: string | null
           payment_ref?: string | null
           status?: Database["public"]["Enums"]["tournament_registration_status"]
@@ -6947,6 +7063,7 @@ export type Database = {
           bracket_size: number | null
           city: string | null
           club_id: string | null
+          commission_rate_bps: number | null
           created_at: string
           created_by: string
           description: string | null
@@ -6977,6 +7094,7 @@ export type Database = {
           bracket_size?: number | null
           city?: string | null
           club_id?: string | null
+          commission_rate_bps?: number | null
           created_at?: string
           created_by: string
           description?: string | null
@@ -7007,6 +7125,7 @@ export type Database = {
           bracket_size?: number | null
           city?: string | null
           club_id?: string | null
+          commission_rate_bps?: number | null
           created_at?: string
           created_by?: string
           description?: string | null
@@ -7986,6 +8105,20 @@ export type Database = {
         }
         Relationships: []
       }
+      organizer_earnings: {
+        Row: {
+          in_flight_cents: number | null
+          lifetime_commission: number | null
+          lifetime_gross: number | null
+          lifetime_net: number | null
+          lifetime_orders: number | null
+          organizer_user_id: string | null
+          paid_out_cents: number | null
+          pending_payout_cents: number | null
+          unbatched_net_cents: number | null
+        }
+        Relationships: []
+      }
       reward_points_balance: {
         Row: {
           balance: number | null
@@ -8229,6 +8362,7 @@ export type Database = {
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
+      get_payout_bank_account: { Args: { _user_id: string }; Returns: string }
       get_session_by_invite_token: {
         Args: { _token: string }
         Returns: {
@@ -8323,6 +8457,10 @@ export type Database = {
       }
       is_dm_participant: {
         Args: { _thread_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_organizer_payout_ready: {
+        Args: { _user_id: string }
         Returns: boolean
       }
       is_session_chat_open: {
@@ -8473,6 +8611,15 @@ export type Database = {
         Args: { _session_id: string }
         Returns: string
       }
+      set_payout_bank_account: {
+        Args: {
+          _account: string
+          _bank_name: string
+          _holder_name: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
       soft_delete_album: { Args: { _album_id: string }; Returns: undefined }
       storage_collect_orphans: {
         Args: never
@@ -8519,6 +8666,7 @@ export type Database = {
           total: number
         }[]
       }
+      verify_payout_bank: { Args: { _user_id: string }; Returns: undefined }
       verify_qr_scan: {
         Args: { _nonce: string; _participant_id: string; _session_id: string }
         Returns: Json
@@ -8599,6 +8747,7 @@ export type Database = {
         | "needs_info"
         | "approved"
         | "rejected"
+      organizer_payout_status: "pending" | "in_progress" | "paid" | "failed"
       participant_status: "joined" | "waitlist" | "left" | "kicked" | "attended"
       payment_message_kind: "text" | "image" | "system" | "quick_action"
       payment_method: "upload" | "venue"
@@ -8889,6 +9038,7 @@ export const Constants = {
         "approved",
         "rejected",
       ],
+      organizer_payout_status: ["pending", "in_progress", "paid", "failed"],
       participant_status: ["joined", "waitlist", "left", "kicked", "attended"],
       payment_message_kind: ["text", "image", "system", "quick_action"],
       payment_method: ["upload", "venue"],
