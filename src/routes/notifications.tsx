@@ -66,27 +66,66 @@ function NotificationsPage() {
         setRows([]);
         return;
       }
-      const { data, error } = await supabase
-        .from("notification_history")
-        .select(
-          "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
-        )
-        .eq("user_id", meId)
-        .order("delivered_at", { ascending: false })
-        .limit(100);
+      const [pushRes, inappRes] = await Promise.all([
+        supabase
+          .from("notification_history")
+          .select(
+            "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
+          )
+          .eq("user_id", meId)
+          .order("delivered_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("notifications")
+          .select("id,type,title,body,link,created_at,read_at")
+          .eq("user_id", meId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
       if (cancel) return;
-      if (error) {
-        setRows([]);
-        return;
-      }
-      setRows((data ?? []) as Row[]);
-      // Mark ALL of this user's unopened rows opened in one scoped update
-      // (not just the first 100 we rendered) so the bell drops to 0.
-      await supabase
-        .from("notification_history")
-        .update({ opened_at: new Date().toISOString() } as never)
-        .eq("user_id", meId)
-        .is("opened_at", null);
+      const pushRows: Row[] = ((pushRes.data ?? []) as any[]).map((r) => ({
+        id: `push:${r.id}`,
+        source: "push",
+        type: r.category ?? null,
+        title: r.title,
+        body: r.body,
+        url: r.url,
+        category: r.category,
+        delivered_at: r.delivered_at,
+        opened_at: r.opened_at,
+        clicked_at: r.clicked_at,
+        campaign_id: r.campaign_id,
+      }));
+      const inappRows: Row[] = ((inappRes.data ?? []) as any[]).map((r) => ({
+        id: `inapp:${r.id}`,
+        source: "inapp",
+        type: r.type,
+        title: r.title,
+        body: r.body ?? "",
+        url: r.link ?? null,
+        category: r.type,
+        delivered_at: r.created_at,
+        opened_at: r.read_at,
+        clicked_at: r.read_at,
+        campaign_id: null,
+      }));
+      const merged = [...pushRows, ...inappRows].sort(
+        (a, b) => new Date(b.delivered_at).getTime() - new Date(a.delivered_at).getTime(),
+      );
+      setRows(merged);
+      // Mark unread rows as opened in BOTH tables.
+      await Promise.all([
+        supabase
+          .from("notification_history")
+          .update({ opened_at: new Date().toISOString() } as never)
+          .eq("user_id", meId)
+          .is("opened_at", null),
+        supabase
+          .from("notifications")
+          .update({ read_at: new Date().toISOString() } as never)
+          .eq("user_id", meId)
+          .is("read_at", null),
+      ]);
     })();
     return () => {
       cancel = true;
