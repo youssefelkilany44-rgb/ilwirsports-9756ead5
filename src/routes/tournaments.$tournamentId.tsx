@@ -13,6 +13,7 @@ import {
   generateBracket,
   getLeaderboard,
 } from "@/lib/tournaments.functions";
+import { cancelTournamentRegistration } from "@/lib/tournament-registrations.functions";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
@@ -42,6 +43,7 @@ function TournamentDetail() {
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
   const fetchLeaderboard = useServerFn(getLeaderboard);
+  const cancelReg = useServerFn(cancelTournamentRegistration);
 
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
@@ -258,15 +260,27 @@ function TournamentDetail() {
                     </div>
                   </div>
                   {(t.captain_id === uid || isHost) && tournament.status === "open" && (
-                    <button
-                      onClick={async () => {
-                        await withdraw({ data: { team_id: t.id } });
-                        qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
-                      }}
-                      className="text-xs text-muted-foreground hover:text-destructive"
-                    >
-                      Remove
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {t.captain_id === uid && (tournament.fee_cents ?? 0) > 0 && (
+                        <CancelRegistrationButton
+                          teamId={t.id}
+                          startsAt={(tournament as any).starts_at ?? null}
+                          onDone={() => {
+                            qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+                          }}
+                          run={cancelReg}
+                        />
+                      )}
+                      <button
+                        onClick={async () => {
+                          await withdraw({ data: { team_id: t.id } });
+                          qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+                        }}
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
