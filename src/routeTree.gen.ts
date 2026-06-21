@@ -80,6 +80,7 @@ import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
+import { Route as SettingsPayoutsRouteImport } from './routes/settings.payouts'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
 import { Route as SettingsDataRouteImport } from './routes/settings.data'
@@ -661,6 +662,11 @@ const SettingsSportsRoute = SettingsSportsRouteImport.update({
 const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsPayoutsRoute = SettingsPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
@@ -2045,6 +2051,7 @@ export interface FileRoutesByFullPath {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2341,6 +2348,7 @@ export interface FileRoutesByTo {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2641,6 +2649,7 @@ export interface FileRoutesById {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2943,6 +2952,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3239,6 +3249,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3538,6 +3549,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -4311,6 +4323,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/settings/privacy'
       preLoaderRoute: typeof SettingsPrivacyRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/payouts': {
+      id: '/settings/payouts'
+      path: '/payouts'
+      fullPath: '/settings/payouts'
+      preLoaderRoute: typeof SettingsPayoutsRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/notifications': {
@@ -6371,6 +6390,7 @@ interface SettingsRouteChildren {
   SettingsDataRoute: typeof SettingsDataRouteWithChildren
   SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsPayoutsRoute: typeof SettingsPayoutsRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
   SettingsSupportRoute: typeof SettingsSupportRouteWithChildren
@@ -6382,6 +6402,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsDataRoute: SettingsDataRouteWithChildren,
   SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
+  SettingsPayoutsRoute: SettingsPayoutsRoute,
   SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
   SettingsSupportRoute: SettingsSupportRouteWithChildren,
