@@ -159,19 +159,26 @@ function CompetePage() {
         )}
       </header>
 
-      <Section title="Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live flex seasons right now.">
+      <Section title="ILWIR Premier · Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live ILWIR Premier seasons right now.">
         {!isLoading && live.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
 
-      <Section title="Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming flex seasons listed.">
+      <Section title="ILWIR Premier · Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming ILWIR Premier seasons listed.">
         {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
 
-      {showComingSoon && (
-        <div className="mb-7">
-          <CommunityComingSoonCard />
-        </div>
-      )}
+      <section className="mb-7">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
+          <Trophy className="size-4 text-emerald-glow" /> Community competitions
+        </h2>
+        {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
+          <div className="grid gap-2.5 mb-3">
+            {communityLive.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+            {communityOpen.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+          </div>
+        )}
+        {showComingSoon && <CommunityComingSoonCard />}
+      </section>
 
       {isLoading && (
         <div className="grid gap-3 mt-3">
