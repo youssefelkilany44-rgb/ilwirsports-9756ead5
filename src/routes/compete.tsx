@@ -13,6 +13,8 @@ import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react"
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
+import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
+import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -55,7 +57,7 @@ function CompetePage() {
         .from("league_seasons")
         .select(`
           id, name, status, entry_fee_cents, currency, starts_at, ends_at,
-          league:leagues!inner(id, name, format, sport)
+          league:leagues!inner(id, name, format, sport, organizer_user_id)
         `)
         .in("status", ["open", "active"])
         .order("starts_at", { ascending: true });
@@ -83,6 +85,7 @@ function CompetePage() {
         league_name: s.league.name,
         league_format: s.league.format,
         sport: s.league.sport ?? null,
+        organizer_user_id: s.league.organizer_user_id ?? null,
         season_id: s.id,
         season_name: s.name,
         status: s.status,
@@ -93,6 +96,12 @@ function CompetePage() {
         player_count: counts.get(s.id) ?? 0,
       }));
     },
+  });
+
+  const { data: thirdPartyVisible = true } = useQuery({
+    queryKey: ["third-party-comps-visible"],
+    queryFn: () => isThirdPartyCompsVisible(),
+    staleTime: 60_000,
   });
 
   const live = (data ?? []).filter((r) => r.status === "active");
