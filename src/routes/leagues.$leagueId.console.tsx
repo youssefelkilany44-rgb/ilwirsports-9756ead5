@@ -166,11 +166,16 @@ function Console() {
               className={`rounded-full px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${tab === "disputes" ? "border-red-400/60 bg-red-500/10 text-red-300" : "border-border text-muted-foreground"}`}>
               <AlertTriangle className="size-3" /> Disputes
             </button>
+            <button onClick={() => setTab("earnings")}
+              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "earnings" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+              Earnings
+            </button>
           </div>
 
           {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} />}
           {tab === "fixtures" && <FixturesTab seasonId={activeSeason.id} />}
           {tab === "disputes" && <DisputesTab seasonId={activeSeason.id} />}
+          {tab === "earnings" && <EarningsTab />}
         </>
       )}
     </div>
