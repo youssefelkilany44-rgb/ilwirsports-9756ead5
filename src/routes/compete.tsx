@@ -108,13 +108,16 @@ function CompetePage() {
   // When the third-party visibility kill-switch is OFF, hide community/club
   // comps (organizer_user_id != null) from public browse paths. ILWIR-organized
   // comps (organizer_user_id IS NULL) always show.
-  const visibleRows = (data ?? []).filter(
-    (r) => thirdPartyVisible || !r.organizer_user_id,
-  );
-  const hadCommunityRows = (data ?? []).some((r) => !!r.organizer_user_id);
-  const showComingSoon = !thirdPartyVisible && hadCommunityRows;
-  const live = visibleRows.filter((r) => r.status === "active");
-  const open = visibleRows.filter((r) => r.status !== "active");
+  const allRows = data ?? [];
+  const ilwirRows = allRows.filter((r) => !r.organizer_user_id);
+  const communityRows = thirdPartyVisible
+    ? allRows.filter((r) => !!r.organizer_user_id)
+    : [];
+  const showComingSoon = !thirdPartyVisible || communityRows.length === 0;
+  const live = ilwirRows.filter((r) => r.status === "active");
+  const open = ilwirRows.filter((r) => r.status !== "active");
+  const communityLive = communityRows.filter((r) => r.status === "active");
+  const communityOpen = communityRows.filter((r) => r.status !== "active");
 
   const capFn = useServerFn(getMyOrganizerCapability);
   const { data: cap } = useQuery({
@@ -156,19 +159,26 @@ function CompetePage() {
         )}
       </header>
 
-      <Section title="Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live flex seasons right now.">
+      <Section title="ILWIR Premier · Live now" icon={<Sparkles className="size-4 text-emerald-glow" />} empty="No live ILWIR Premier seasons right now.">
         {!isLoading && live.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
 
-      <Section title="Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming flex seasons listed.">
+      <Section title="ILWIR Premier · Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming ILWIR Premier seasons listed.">
         {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
 
-      {showComingSoon && (
-        <div className="mb-7">
-          <CommunityComingSoonCard />
-        </div>
-      )}
+      <section className="mb-7">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
+          <Trophy className="size-4 text-emerald-glow" /> Community competitions
+        </h2>
+        {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
+          <div className="grid gap-2.5 mb-3">
+            {communityLive.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+            {communityOpen.map((r) => <LeagueCard key={r.season_id} r={r} />)}
+          </div>
+        )}
+        {showComingSoon && <CommunityComingSoonCard />}
+      </section>
 
       {isLoading && (
         <div className="grid gap-3 mt-3">

@@ -1974,7 +1974,45 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
             _order_id: payment.order_id,
           });
         } catch (e) {
-          console.warn("[adminUpdatePayment] reversal failed", e);
+          const msg = (e as Error)?.message ?? "unknown";
+          console.warn("[adminUpdatePayment] reversal failed", msg);
+          // Best-effort alert pipeline — never block the refund itself.
+          try {
+            const { data: admins } = await supabaseAdmin
+              .from("user_roles")
+              .select("user_id")
+              .eq("role", "admin");
+            const recipients = (admins ?? [])
+              .map((r: any) => r.user_id as string)
+              .filter(Boolean);
+            if (recipients.length) {
+              await supabaseAdmin.from("notifications").insert(
+                recipients.map((uid) => ({
+                  user_id: uid,
+                  type: "admin.reversal_failure",
+                  title: "Refund reversal failed",
+                  body: `Order ${payment.order_id} was refunded but the commission reversal did not write. Organizer earnings may overstate. Reason: ${msg}`,
+                  link: "/admin",
+                })) as any,
+              );
+            }
+          } catch (notifyErr) {
+            console.warn("[adminUpdatePayment] alert notify failed", notifyErr);
+          }
+          try {
+            const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+            await writeAdminAudit({
+              actorUserId: userId,
+              action: "order.reversal_failed",
+              targetTable: "orders",
+              targetId: payment.order_id,
+              before: null,
+              after: null,
+              metadata: { paymentId: data.id, reason: msg },
+            });
+          } catch (auditErr) {
+            console.warn("[adminUpdatePayment] alert audit failed", auditErr);
+          }
         }
       }
     }
