@@ -361,3 +361,46 @@ function Stat({
     </div>
   );
 }
+
+function CancelRegistrationButton({
+  teamId,
+  startsAt,
+  onDone,
+  run,
+}: {
+  teamId: string;
+  startsAt: string | null;
+  onDone: () => void;
+  run: (args: { data: { team_id: string; reason?: string } }) => Promise<any>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const hoursUntil =
+    startsAt ? (new Date(startsAt).getTime() - Date.now()) / 3_600_000 : Infinity;
+  const withinWindow = hoursUntil >= 48;
+  const tooltip = withinWindow
+    ? "Cancel & request refund"
+    : "Cancellation closed (within 48h of start)";
+  return (
+    <button
+      disabled={busy || !withinWindow}
+      title={tooltip}
+      onClick={async () => {
+        if (!confirm("Cancel your registration and request a refund?")) return;
+        setBusy(true);
+        try {
+          await run({ data: { team_id: teamId, reason: "user_cancel" } });
+          toast.success("Registration cancelled. Refund queued.");
+          onDone();
+        } catch (e) {
+          toast.error((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="text-xs text-amber-600 hover:text-amber-700 disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      Cancel & refund
+    </button>
+  );
+}
+
