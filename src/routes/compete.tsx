@@ -39,6 +39,7 @@ type Row = {
   league_name: string;
   league_format: string;
   sport: string | null;
+  organizer_user_id: string | null;
   season_id: string;
   season_name: string;
   status: string;
@@ -104,8 +105,16 @@ function CompetePage() {
     staleTime: 60_000,
   });
 
-  const live = (data ?? []).filter((r) => r.status === "active");
-  const open = (data ?? []).filter((r) => r.status !== "active");
+  // When the third-party visibility kill-switch is OFF, hide community/club
+  // comps (organizer_user_id != null) from public browse paths. ILWIR-organized
+  // comps (organizer_user_id IS NULL) always show.
+  const visibleRows = (data ?? []).filter(
+    (r) => thirdPartyVisible || !r.organizer_user_id,
+  );
+  const hadCommunityRows = (data ?? []).some((r) => !!r.organizer_user_id);
+  const showComingSoon = !thirdPartyVisible && hadCommunityRows;
+  const live = visibleRows.filter((r) => r.status === "active");
+  const open = visibleRows.filter((r) => r.status !== "active");
 
   const capFn = useServerFn(getMyOrganizerCapability);
   const { data: cap } = useQuery({
@@ -154,6 +163,12 @@ function CompetePage() {
       <Section title="Open to join" icon={<Trophy className="size-4 text-gold" />} empty="No upcoming flex seasons listed.">
         {!isLoading && open.map((r) => <LeagueCard key={r.season_id} r={r} />)}
       </Section>
+
+      {showComingSoon && (
+        <div className="mb-7">
+          <CommunityComingSoonCard />
+        </div>
+      )}
 
       {isLoading && (
         <div className="grid gap-3 mt-3">
