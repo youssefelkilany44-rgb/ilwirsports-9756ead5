@@ -80,6 +80,7 @@ import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
+import { Route as SettingsPayoutsRouteImport } from './routes/settings.payouts'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
 import { Route as SettingsDataRouteImport } from './routes/settings.data'
@@ -148,6 +149,7 @@ import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admi
 import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
 import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/admin.permission-denied-analytics'
 import { Route as AdminPerfRouteImport } from './routes/admin.perf'
+import { Route as AdminPayoutsRouteImport } from './routes/admin.payouts'
 import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments-health'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrganizersRouteImport } from './routes/admin.organizers'
@@ -286,6 +288,7 @@ import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
+import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
@@ -297,6 +300,7 @@ import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/ap
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
+import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -662,6 +666,11 @@ const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPayoutsRoute = SettingsPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsNotificationsRoute = SettingsNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -1011,6 +1020,11 @@ const AdminPermissionDeniedAnalyticsRoute =
 const AdminPerfRoute = AdminPerfRouteImport.update({
   id: '/perf',
   path: '/perf',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPayoutsRoute = AdminPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPaymentsHealthRoute = AdminPaymentsHealthRouteImport.update({
@@ -1744,6 +1758,12 @@ const ApiPublicHooksPublishScheduledRoute =
     path: '/api/public/hooks/publish-scheduled',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPayoutCronRoute =
+  ApiPublicHooksPayoutCronRouteImport.update({
+    id: '/api/public/hooks/payout-cron',
+    path: '/api/public/hooks/payout-cron',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksMembershipRemindersRoute =
   ApiPublicHooksMembershipRemindersRouteImport.update({
     id: '/api/public/hooks/membership-reminders',
@@ -1808,6 +1828,12 @@ const AdminNotificationsCampaignsCampaignIdRoute =
     id: '/$campaignId',
     path: '/$campaignId',
     getParentRoute: () => AdminNotificationsCampaignsRoute,
+  } as any)
+const AuthenticatedMeOrganizingPayoutsRoute =
+  AuthenticatedMeOrganizingPayoutsRouteImport.update({
+    id: '/payouts',
+    path: '/payouts',
+    getParentRoute: () => AuthenticatedMeOrganizingRoute,
   } as any)
 const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
   AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
@@ -1970,6 +1996,7 @@ export interface FileRoutesByFullPath {
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
@@ -2038,6 +2065,7 @@ export interface FileRoutesByFullPath {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2060,7 +2088,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2122,6 +2150,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2133,6 +2162,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2265,6 +2295,7 @@ export interface FileRoutesByTo {
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
@@ -2333,6 +2364,7 @@ export interface FileRoutesByTo {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2355,7 +2387,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2416,6 +2448,7 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2427,6 +2460,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2564,6 +2598,7 @@ export interface FileRoutesById {
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/payments-health': typeof AdminPaymentsHealthRoute
+  '/admin/payouts': typeof AdminPayoutsRoute
   '/admin/perf': typeof AdminPerfRoute
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
@@ -2632,6 +2667,7 @@ export interface FileRoutesById {
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
+  '/settings/payouts': typeof SettingsPayoutsRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2655,7 +2691,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
-  '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
@@ -2717,6 +2753,7 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -2728,6 +2765,7 @@ export interface FileRoutesById {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2865,6 +2903,7 @@ export interface FileRouteTypes {
     | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
+    | '/admin/payouts'
     | '/admin/perf'
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
@@ -2933,6 +2972,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3017,6 +3057,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
+    | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3028,6 +3069,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3160,6 +3202,7 @@ export interface FileRouteTypes {
     | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
+    | '/admin/payouts'
     | '/admin/perf'
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
@@ -3228,6 +3271,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3311,6 +3355,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
+    | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3322,6 +3367,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3458,6 +3504,7 @@ export interface FileRouteTypes {
     | '/admin/organizers'
     | '/admin/payments'
     | '/admin/payments-health'
+    | '/admin/payouts'
     | '/admin/perf'
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
@@ -3526,6 +3573,7 @@ export interface FileRouteTypes {
     | '/settings/data'
     | '/settings/notification-preferences'
     | '/settings/notifications'
+    | '/settings/payouts'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3611,6 +3659,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId_/register'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
+    | '/_authenticated/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -3622,6 +3671,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3774,6 +3824,7 @@ export interface RootRouteChildren {
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
+  ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
@@ -4299,6 +4350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsPrivacyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/payouts': {
+      id: '/settings/payouts'
+      path: '/payouts'
+      fullPath: '/settings/payouts'
+      preLoaderRoute: typeof SettingsPayoutsRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/notifications': {
       id: '/settings/notifications'
       path: '/notifications'
@@ -4773,6 +4831,13 @@ declare module '@tanstack/react-router' {
       path: '/perf'
       fullPath: '/admin/perf'
       preLoaderRoute: typeof AdminPerfRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/payouts': {
+      id: '/admin/payouts'
+      path: '/payouts'
+      fullPath: '/admin/payouts'
+      preLoaderRoute: typeof AdminPayoutsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/payments-health': {
@@ -5741,6 +5806,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPublishScheduledRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/payout-cron': {
+      id: '/api/public/hooks/payout-cron'
+      path: '/api/public/hooks/payout-cron'
+      fullPath: '/api/public/hooks/payout-cron'
+      preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/membership-reminders': {
       id: '/api/public/hooks/membership-reminders'
       path: '/api/public/hooks/membership-reminders'
@@ -5818,6 +5890,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminNotificationsCampaignsCampaignIdRouteImport
       parentRoute: typeof AdminNotificationsCampaignsRoute
     }
+    '/_authenticated/me/organizing/payouts': {
+      id: '/_authenticated/me/organizing/payouts'
+      path: '/payouts'
+      fullPath: '/me/organizing/payouts'
+      preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
+      parentRoute: typeof AuthenticatedMeOrganizingRoute
+    }
     '/_authenticated/admin/notifications/hitpay-simulator': {
       id: '/_authenticated/admin/notifications/hitpay-simulator'
       path: '/admin/notifications/hitpay-simulator'
@@ -5891,13 +5970,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedMeOrganizingRouteChildren {
+  AuthenticatedMeOrganizingPayoutsRoute: typeof AuthenticatedMeOrganizingPayoutsRoute
+}
+
+const AuthenticatedMeOrganizingRouteChildren: AuthenticatedMeOrganizingRouteChildren =
+  {
+    AuthenticatedMeOrganizingPayoutsRoute:
+      AuthenticatedMeOrganizingPayoutsRoute,
+  }
+
+const AuthenticatedMeOrganizingRouteWithChildren =
+  AuthenticatedMeOrganizingRoute._addFileChildren(
+    AuthenticatedMeOrganizingRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBecomeOrganizerRoute: typeof AuthenticatedBecomeOrganizerRoute
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
   AuthenticatedAdminSwErrorsRoute: typeof AuthenticatedAdminSwErrorsRoute
-  AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRoute
+  AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
 
@@ -5907,7 +6001,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
   AuthenticatedAdminSwErrorsRoute: AuthenticatedAdminSwErrorsRoute,
-  AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRoute,
+  AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
 }
@@ -6104,6 +6198,7 @@ interface AdminRouteChildren {
   AdminOrganizersRoute: typeof AdminOrganizersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminPaymentsHealthRoute: typeof AdminPaymentsHealthRoute
+  AdminPayoutsRoute: typeof AdminPayoutsRoute
   AdminPerfRoute: typeof AdminPerfRoute
   AdminPermissionDeniedAnalyticsRoute: typeof AdminPermissionDeniedAnalyticsRoute
   AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
@@ -6176,6 +6271,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOrganizersRoute: AdminOrganizersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminPaymentsHealthRoute: AdminPaymentsHealthRoute,
+  AdminPayoutsRoute: AdminPayoutsRoute,
   AdminPerfRoute: AdminPerfRoute,
   AdminPermissionDeniedAnalyticsRoute: AdminPermissionDeniedAnalyticsRoute,
   AdminPermissionsTestRoute: AdminPermissionsTestRoute,
@@ -6350,6 +6446,7 @@ interface SettingsRouteChildren {
   SettingsDataRoute: typeof SettingsDataRouteWithChildren
   SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
+  SettingsPayoutsRoute: typeof SettingsPayoutsRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
   SettingsSupportRoute: typeof SettingsSupportRouteWithChildren
@@ -6361,6 +6458,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsDataRoute: SettingsDataRouteWithChildren,
   SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
+  SettingsPayoutsRoute: SettingsPayoutsRoute,
   SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
   SettingsSupportRoute: SettingsSupportRouteWithChildren,
@@ -6560,6 +6658,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksMembershipRemindersRoute:
     ApiPublicHooksMembershipRemindersRoute,
+  ApiPublicHooksPayoutCronRoute: ApiPublicHooksPayoutCronRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
@@ -6591,13 +6690,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
