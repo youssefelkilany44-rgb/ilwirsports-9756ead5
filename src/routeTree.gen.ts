@@ -286,6 +286,7 @@ import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
+import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
 import { Route as ApiPublicHooksLockStaleChatsRouteImport } from './routes/api/public/hooks/lock-stale-chats'
 import { Route as ApiPublicHooksGscSnapshotRouteImport } from './routes/api/public/hooks/gsc-snapshot'
@@ -1744,6 +1745,12 @@ const ApiPublicHooksPublishScheduledRoute =
     path: '/api/public/hooks/publish-scheduled',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksPayoutCronRoute =
+  ApiPublicHooksPayoutCronRouteImport.update({
+    id: '/api/public/hooks/payout-cron',
+    path: '/api/public/hooks/payout-cron',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksMembershipRemindersRoute =
   ApiPublicHooksMembershipRemindersRouteImport.update({
     id: '/api/public/hooks/membership-reminders',
@@ -2133,6 +2140,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2427,6 +2435,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -2728,6 +2737,7 @@ export interface FileRoutesById {
   '/api/public/hooks/gsc-snapshot': typeof ApiPublicHooksGscSnapshotRoute
   '/api/public/hooks/lock-stale-chats': typeof ApiPublicHooksLockStaleChatsRoute
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
+  '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -3028,6 +3038,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3322,6 +3333,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3622,6 +3634,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/gsc-snapshot'
     | '/api/public/hooks/lock-stale-chats'
     | '/api/public/hooks/membership-reminders'
+    | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -3774,6 +3787,7 @@ export interface RootRouteChildren {
   ApiPublicHooksGscSnapshotRoute: typeof ApiPublicHooksGscSnapshotRoute
   ApiPublicHooksLockStaleChatsRoute: typeof ApiPublicHooksLockStaleChatsRoute
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
+  ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
@@ -5741,6 +5755,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPublishScheduledRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/payout-cron': {
+      id: '/api/public/hooks/payout-cron'
+      path: '/api/public/hooks/payout-cron'
+      fullPath: '/api/public/hooks/payout-cron'
+      preLoaderRoute: typeof ApiPublicHooksPayoutCronRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/membership-reminders': {
       id: '/api/public/hooks/membership-reminders'
       path: '/api/public/hooks/membership-reminders'
@@ -6560,6 +6581,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksLockStaleChatsRoute: ApiPublicHooksLockStaleChatsRoute,
   ApiPublicHooksMembershipRemindersRoute:
     ApiPublicHooksMembershipRemindersRoute,
+  ApiPublicHooksPayoutCronRoute: ApiPublicHooksPayoutCronRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
   ApiPublicHooksSessionRemindersTestRoute:
