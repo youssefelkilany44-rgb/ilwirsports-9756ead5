@@ -3328,10 +3328,14 @@ export type Database = {
       }
       orders: {
         Row: {
+          commission_cents: number | null
+          commission_rate_bps_snapshot: number | null
           created_at: string
           currency: string
           id: string
+          net_to_organizer_cents: number | null
           notes: string | null
+          organizer_user_id: string | null
           reward_code: string | null
           reward_percent: number | null
           shipping_address: string | null
@@ -3350,10 +3354,14 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          commission_cents?: number | null
+          commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
           id?: string
+          net_to_organizer_cents?: number | null
           notes?: string | null
+          organizer_user_id?: string | null
           reward_code?: string | null
           reward_percent?: number | null
           shipping_address?: string | null
@@ -3372,10 +3380,14 @@ export type Database = {
           user_id: string
         }
         Update: {
+          commission_cents?: number | null
+          commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
           id?: string
+          net_to_organizer_cents?: number | null
           notes?: string | null
+          organizer_user_id?: string | null
           reward_code?: string | null
           reward_percent?: number | null
           shipping_address?: string | null

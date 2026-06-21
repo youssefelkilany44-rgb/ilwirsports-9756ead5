@@ -17,6 +17,7 @@ import {
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
+import { EarningsTab } from "@/components/organizer/EarningsTab";
 
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
@@ -48,7 +49,7 @@ function Console() {
 
   const search = Route.useSearch();
   const [seasonId, setSeasonId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes">(search.tab ?? "registrations");
+  const [tab, setTab] = useState<"registrations" | "fixtures" | "disputes" | "earnings">((search.tab as any) ?? "registrations");
 
 
   // New season inline form
@@ -166,11 +167,16 @@ function Console() {
               className={`rounded-full px-3 py-1.5 text-xs border inline-flex items-center gap-1 ${tab === "disputes" ? "border-red-400/60 bg-red-500/10 text-red-300" : "border-border text-muted-foreground"}`}>
               <AlertTriangle className="size-3" /> Disputes
             </button>
+            <button onClick={() => setTab("earnings")}
+              className={`rounded-full px-3 py-1.5 text-xs border ${tab === "earnings" ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
+              Earnings
+            </button>
           </div>
 
           {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} />}
           {tab === "fixtures" && <FixturesTab seasonId={activeSeason.id} />}
           {tab === "disputes" && <DisputesTab seasonId={activeSeason.id} />}
+          {tab === "earnings" && <EarningsTab />}
         </>
       )}
     </div>

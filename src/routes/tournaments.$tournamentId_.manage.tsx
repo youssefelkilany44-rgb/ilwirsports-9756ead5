@@ -18,6 +18,7 @@ import {
 } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
+import { EarningsTab } from "@/components/organizer/EarningsTab";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
@@ -276,6 +277,13 @@ function ManagePage() {
           </div>
         </section>
       )}
+
+      <section className="mt-6 rounded-2xl border border-border bg-card/40">
+        <div className="border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Earnings
+        </div>
+        <EarningsTab />
+      </section>
     </div>
   );
 }

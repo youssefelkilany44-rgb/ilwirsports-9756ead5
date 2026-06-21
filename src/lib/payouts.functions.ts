@@ -32,35 +32,46 @@ export const getOrganizerEarnings = createServerFn({ method: "POST" })
       .eq("organizer_user_id", target)
       .maybeSingle();
 
-    // Last 12 months breakdown by month from tournament_registrations
+    // Last 12 months: tournament_registrations + paid league-entry orders
     const since = new Date();
     since.setUTCMonth(since.getUTCMonth() - 11);
     since.setUTCDate(1);
     since.setUTCHours(0, 0, 0, 0);
-    const { data: rows } = await supabaseAdmin
-      .from("tournament_registrations")
-      .select("amount_cents,commission_cents,net_to_organizer_cents,updated_at,status")
-      .eq("organizer_user_id", target)
-      .eq("status", "confirmed")
-      .gte("updated_at", since.toISOString());
-
+    const [{ data: tregRows }, { data: orderRows }] = await Promise.all([
+      supabaseAdmin
+        .from("tournament_registrations")
+        .select("amount_cents,commission_cents,net_to_organizer_cents,updated_at,status")
+        .eq("organizer_user_id", target)
+        .eq("status", "confirmed")
+        .gte("updated_at", since.toISOString()),
+      supabaseAdmin
+        .from("orders")
+        .select("total_cents,commission_cents,net_to_organizer_cents,updated_at,status")
+        .eq("organizer_user_id", target)
+        .eq("status", "paid")
+        .gte("updated_at", since.toISOString()),
+    ]);
     const months = new Map<
       string,
       { month: string; gross: number; commission: number; net: number; count: number }
     >();
-    for (const r of (rows ?? []) as any[]) {
-      const d = new Date(r.updated_at);
+    const bump = (iso: string, gross: number, commission: number, net: number) => {
+      const d = new Date(iso);
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
       const cur = months.get(key) ?? { month: key, gross: 0, commission: 0, net: 0, count: 0 };
-      cur.gross += r.amount_cents ?? 0;
-      cur.commission += r.commission_cents ?? 0;
-      cur.net += r.net_to_organizer_cents ?? 0;
+      cur.gross += gross;
+      cur.commission += commission;
+      cur.net += net;
       cur.count += 1;
       months.set(key, cur);
+    };
+    for (const r of (tregRows ?? []) as any[]) {
+      bump(r.updated_at, r.amount_cents ?? 0, r.commission_cents ?? 0, r.net_to_organizer_cents ?? 0);
     }
-    const monthly = Array.from(months.values()).sort((a, b) =>
-      a.month.localeCompare(b.month),
-    );
+    for (const r of (orderRows ?? []) as any[]) {
+      bump(r.updated_at, r.total_cents ?? 0, r.commission_cents ?? 0, r.net_to_organizer_cents ?? 0);
+    }
+    const monthly = Array.from(months.values()).sort((a, b) => a.month.localeCompare(b.month));
 
     return {
       organizer_user_id: target,
