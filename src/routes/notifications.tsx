@@ -133,24 +133,31 @@ function NotificationsPage() {
   }, [meId]);
 
   async function openRow(row: Row) {
+    const rawId = row.id.replace(/^(push|inapp):/, "");
     if (!row.clicked_at) {
-      void supabase
-        .from("notification_history")
-        .update({ clicked_at: new Date().toISOString() } as never)
-        .eq("id", row.id);
-      if (row.campaign_id) {
-        void fetch("/api/public/push-track", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            campaignId: row.campaign_id,
-            notificationId: row.id,
-            type: "clicked" }),
-          keepalive: true });
+      if (row.source === "push") {
+        void supabase
+          .from("notification_history")
+          .update({ clicked_at: new Date().toISOString() } as never)
+          .eq("id", rawId);
+        if (row.campaign_id) {
+          void fetch("/api/public/push-track", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              campaignId: row.campaign_id,
+              notificationId: rawId,
+              type: "clicked" }),
+            keepalive: true });
+        }
+      } else {
+        void supabase
+          .from("notifications")
+          .update({ read_at: new Date().toISOString() } as never)
+          .eq("id", rawId);
       }
     }
     if (row.url) {
-      // Same-origin → router; off-site → full nav.
       try {
         const u = new URL(row.url, window.location.origin);
         if (u.origin === window.location.origin) {
