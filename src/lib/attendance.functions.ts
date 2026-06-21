@@ -238,6 +238,9 @@ async function runScan(
     };
   }
 
+  // Best-effort host auto-verify after a successful attendance flip.
+  await tryHostAutoVerify(supabase, sessionId, sess.host_id);
+
   return {
     ok: true,
     already: false,
