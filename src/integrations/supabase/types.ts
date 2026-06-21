@@ -4374,6 +4374,7 @@ export type Database = {
           is_public: boolean
           is_verified: boolean
           jersey_size: string | null
+          journey_dismissed_at: string | null
           onboarded: boolean
           organizer_approved_at: string | null
           updated_at: string
@@ -4397,6 +4398,7 @@ export type Database = {
           is_public?: boolean
           is_verified?: boolean
           jersey_size?: string | null
+          journey_dismissed_at?: string | null
           onboarded?: boolean
           organizer_approved_at?: string | null
           updated_at?: string
@@ -4420,6 +4422,7 @@ export type Database = {
           is_public?: boolean
           is_verified?: boolean
           jersey_size?: string | null
+          journey_dismissed_at?: string | null
           onboarded?: boolean
           organizer_approved_at?: string | null
           updated_at?: string
