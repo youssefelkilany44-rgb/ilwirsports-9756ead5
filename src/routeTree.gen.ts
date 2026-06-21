@@ -256,6 +256,7 @@ import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
+import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
 import { Route as AuthenticatedMeOrganizingRouteImport } from './routes/_authenticated/me.organizing'
 import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
@@ -1572,6 +1573,11 @@ const TabsProductSlugRoute = TabsProductSlugRouteImport.update({
   path: '/product/$slug',
   getParentRoute: () => TabsRoute,
 } as any)
+const TabsChatsAdminSupportRoute = TabsChatsAdminSupportRouteImport.update({
+  id: '/chats_/admin-support',
+  path: '/chats/admin-support',
+  getParentRoute: () => TabsRoute,
+} as any)
 const AuthenticatedMeOrganizingRoute =
   AuthenticatedMeOrganizingRouteImport.update({
     id: '/me/organizing',
@@ -2055,6 +2061,7 @@ export interface FileRoutesByFullPath {
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2349,6 +2356,7 @@ export interface FileRoutesByTo {
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2648,6 +2656,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
   '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRoute
+  '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
@@ -2947,6 +2956,7 @@ export interface FileRouteTypes {
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
     | '/me/organizing'
+    | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -3241,6 +3251,7 @@ export interface FileRouteTypes {
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
     | '/me/organizing'
+    | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -3539,6 +3550,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/rpc-errors'
     | '/_authenticated/admin/sw-errors'
     | '/_authenticated/me/organizing'
+    | '/_tabs/chats_/admin-support'
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
     | '/admin/invite/$token'
@@ -5519,6 +5531,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsProductSlugRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_tabs/chats_/admin-support': {
+      id: '/_tabs/chats_/admin-support'
+      path: '/chats/admin-support'
+      fullPath: '/chats/admin-support'
+      preLoaderRoute: typeof TabsChatsAdminSupportRouteImport
+      parentRoute: typeof TabsRoute
+    }
     '/_authenticated/me/organizing': {
       id: '/_authenticated/me/organizing'
       path: '/me/organizing'
@@ -5925,6 +5944,7 @@ interface TabsRouteChildren {
   TabsSessionsRoute: typeof TabsSessionsRoute
   TabsStoreRoute: typeof TabsStoreRoute
   TabsIndexRoute: typeof TabsIndexRoute
+  TabsChatsAdminSupportRoute: typeof TabsChatsAdminSupportRoute
   TabsProductSlugRoute: typeof TabsProductSlugRoute
 }
 
@@ -5936,6 +5956,7 @@ const TabsRouteChildren: TabsRouteChildren = {
   TabsSessionsRoute: TabsSessionsRoute,
   TabsStoreRoute: TabsStoreRoute,
   TabsIndexRoute: TabsIndexRoute,
+  TabsChatsAdminSupportRoute: TabsChatsAdminSupportRoute,
   TabsProductSlugRoute: TabsProductSlugRoute,
 }
 
