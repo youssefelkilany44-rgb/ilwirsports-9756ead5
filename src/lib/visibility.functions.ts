@@ -1,10 +1,13 @@
 /**
  * Third-party (community/club) competition visibility kill-switch.
  *
- * - `third_party_comps_visible` lives in public.feature_flags.
- * - Default ON. Admin can flip OFF instantly; ILWIR-organized comps
- *   (organizer_user_id IS NULL) remain visible regardless.
- * - Organizers always see their own comps on /me/organizing.
+ * DECISION LOCK (do not change without owner approval):
+ *   - `third_party_comps_visible` lives in public.feature_flags.
+ *   - Default ON. Admin can flip OFF instantly; ILWIR-organized comps
+ *     (organizer_user_id IS NULL) remain visible regardless.
+ *   - The /compete filter is a UX surface, NOT a security boundary —
+ *     RLS still returns community rows so organizers/admins can see them.
+ *   - Organizers always see their own comps on /me/organizing.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
