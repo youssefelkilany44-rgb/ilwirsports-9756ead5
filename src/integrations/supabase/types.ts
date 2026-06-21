@@ -3336,6 +3336,7 @@ export type Database = {
           net_to_organizer_cents: number | null
           notes: string | null
           organizer_user_id: string | null
+          refund_of_order_id: string | null
           reward_code: string | null
           reward_percent: number | null
           shipping_address: string | null
@@ -3362,6 +3363,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          refund_of_order_id?: string | null
           reward_code?: string | null
           reward_percent?: number | null
           shipping_address?: string | null
@@ -3388,6 +3390,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          refund_of_order_id?: string | null
           reward_code?: string | null
           reward_percent?: number | null
           shipping_address?: string | null
@@ -3405,7 +3408,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_refund_of_order_id_fkey"
+            columns: ["refund_of_order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       organizer_applications: {
         Row: {
@@ -6976,6 +6987,7 @@ export type Database = {
           organizer_user_id: string | null
           payment_method: string | null
           payment_ref: string | null
+          refund_of_registration_id: string | null
           status: Database["public"]["Enums"]["tournament_registration_status"]
           team_id: string
           tournament_id: string
@@ -6996,6 +7008,7 @@ export type Database = {
           organizer_user_id?: string | null
           payment_method?: string | null
           payment_ref?: string | null
+          refund_of_registration_id?: string | null
           status?: Database["public"]["Enums"]["tournament_registration_status"]
           team_id: string
           tournament_id: string
@@ -7016,6 +7029,7 @@ export type Database = {
           organizer_user_id?: string | null
           payment_method?: string | null
           payment_ref?: string | null
+          refund_of_registration_id?: string | null
           status?: Database["public"]["Enums"]["tournament_registration_status"]
           team_id?: string
           tournament_id?: string
@@ -7023,6 +7037,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "tournament_registrations_refund_of_registration_id_fkey"
+            columns: ["refund_of_registration_id"]
+            isOneToOne: false
+            referencedRelation: "tournament_registrations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "tournament_registrations_team_id_fkey"
             columns: ["team_id"]
@@ -8302,6 +8323,20 @@ export type Database = {
           _user_id: string
         }
         Returns: string
+      }
+      create_order_refund_reversal: {
+        Args: { _order_id: string }
+        Returns: {
+          id: string
+          was_created: boolean
+        }[]
+      }
+      create_registration_refund_reversal: {
+        Args: { _reg_id: string }
+        Returns: {
+          id: string
+          was_created: boolean
+        }[]
       }
       delete_email: {
         Args: { message_id: number; queue_name: string }
