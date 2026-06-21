@@ -40,6 +40,66 @@ async function writeAudit(
   }
 }
 
+/**
+ * Host auto-verify: when a session reaches >=3 non-self confirmed attendees,
+ * idempotently flip the host's is_verified=true and fire celebration.
+ * The scanner IS the host (enforced upstream), so RLS allows self-update.
+ * Best-effort: never throws — must not block the scan flow.
+ */
+async function tryHostAutoVerify(
+  supabase: any,
+  sessionId: string,
+  hostId: string,
+) {
+  try {
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("is_verified")
+      .eq("id", hostId)
+      .maybeSingle();
+    if (prof?.is_verified) return;
+
+    const { count } = await supabase
+      .from("session_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", sessionId)
+      .eq("status", "attended")
+      .neq("user_id", hostId);
+    if ((count ?? 0) < 3) return;
+
+    const { error: upErr } = await supabase
+      .from("profiles")
+      .update({
+        is_verified: true,
+        verified_trigger: "host_confirm",
+        verification_celebrated_at: null,
+      })
+      .eq("id", hostId)
+      .eq("is_verified", false);
+    if (upErr) return;
+
+    await supabase.from("notifications").insert({
+      user_id: hostId,
+      type: "verification_earned",
+      title: "You're Verified ✓",
+      body: "Hosting a real session earned your ILWIR blue tick.",
+      link: "/profile",
+    });
+
+    try {
+      await supabase.from("admin_audit_log").insert({
+        actor_id: hostId,
+        action: "user.auto_verified",
+        target_type: "profile",
+        target_id: hostId,
+        metadata: { trigger: "host_confirm", sessionId, attendedCount: count },
+      });
+    } catch { /* audit best-effort */ }
+  } catch {
+    /* swallow — auto-verify must never block the scan */
+  }
+}
+
 type ScanRunResult = {
   ok: boolean;
   already?: boolean;
@@ -177,6 +237,9 @@ async function runScan(
       participant_id: participantId,
     };
   }
+
+  // Best-effort host auto-verify after a successful attendance flip.
+  await tryHostAutoVerify(supabase, sessionId, sess.host_id);
 
   return {
     ok: true,
