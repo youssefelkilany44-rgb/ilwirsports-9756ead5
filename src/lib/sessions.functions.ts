@@ -559,8 +559,38 @@ export const checkInWithQr = createServerFn({ method: "POST" })
       })
       .eq("id", existing.id);
     if (error) throw new Error(error.message);
+
+    // Batch 3: first real QR action earns the blue tick. Idempotent;
+    // already-verified users are a noop. Best-effort — must never break
+    // check-in if the verification update fails for any reason.
+    try {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("is_verified")
+        .eq("id", userId)
+        .maybeSingle();
+      if (!prof?.is_verified) {
+        await supabase
+          .from("profiles")
+          .update({
+            is_verified: true,
+            verified_trigger: "qr_checkin",
+            verification_celebrated_at: null,
+          })
+          .eq("id", userId);
+        await supabase.from("notifications").insert({
+          user_id: userId,
+          type: "verification_earned",
+          title: "You're Verified ✓",
+          body: "Your first real check-in earned your ILWIR blue tick.",
+          link: "/profile",
+        });
+      }
+    } catch { /* swallow — never block check-in */ }
+
     return { ok: true };
   });
+
 
 const finiteNumber = z
   .number()
