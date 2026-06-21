@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { ArrowLeft, Bell, BellOff, Check, Inbox } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
@@ -18,6 +18,8 @@ export const Route = createFileRoute("/notifications")({
 
 type Row = {
   id: string;
+  source: "push" | "inapp";
+  type: string | null;
   title: string;
   body: string;
   url: string | null;
@@ -27,6 +29,13 @@ type Row = {
   clicked_at: string | null;
   campaign_id: string | null;
 };
+
+function iconFor(row: Row) {
+  if (row.type === "verification_earned") return <ShieldCheck className="h-4 w-4" />;
+  if (row.type?.startsWith("support_")) return <MessageCircle className="h-4 w-4" />;
+  if (row.type === "achievement" || row.type === "mvp_awarded") return <Trophy className="h-4 w-4" />;
+  return null;
+}
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -57,27 +66,66 @@ function NotificationsPage() {
         setRows([]);
         return;
       }
-      const { data, error } = await supabase
-        .from("notification_history")
-        .select(
-          "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
-        )
-        .eq("user_id", meId)
-        .order("delivered_at", { ascending: false })
-        .limit(100);
+      const [pushRes, inappRes] = await Promise.all([
+        supabase
+          .from("notification_history")
+          .select(
+            "id,title,body,url,category,delivered_at,opened_at,clicked_at,campaign_id",
+          )
+          .eq("user_id", meId)
+          .order("delivered_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("notifications")
+          .select("id,type,title,body,link,created_at,read_at")
+          .eq("user_id", meId)
+          .order("created_at", { ascending: false })
+          .limit(100),
+      ]);
       if (cancel) return;
-      if (error) {
-        setRows([]);
-        return;
-      }
-      setRows((data ?? []) as Row[]);
-      // Mark ALL of this user's unopened rows opened in one scoped update
-      // (not just the first 100 we rendered) so the bell drops to 0.
-      await supabase
-        .from("notification_history")
-        .update({ opened_at: new Date().toISOString() } as never)
-        .eq("user_id", meId)
-        .is("opened_at", null);
+      const pushRows: Row[] = ((pushRes.data ?? []) as any[]).map((r) => ({
+        id: `push:${r.id}`,
+        source: "push",
+        type: r.category ?? null,
+        title: r.title,
+        body: r.body,
+        url: r.url,
+        category: r.category,
+        delivered_at: r.delivered_at,
+        opened_at: r.opened_at,
+        clicked_at: r.clicked_at,
+        campaign_id: r.campaign_id,
+      }));
+      const inappRows: Row[] = ((inappRes.data ?? []) as any[]).map((r) => ({
+        id: `inapp:${r.id}`,
+        source: "inapp",
+        type: r.type,
+        title: r.title,
+        body: r.body ?? "",
+        url: r.link ?? null,
+        category: r.type,
+        delivered_at: r.created_at,
+        opened_at: r.read_at,
+        clicked_at: r.read_at,
+        campaign_id: null,
+      }));
+      const merged = [...pushRows, ...inappRows].sort(
+        (a, b) => new Date(b.delivered_at).getTime() - new Date(a.delivered_at).getTime(),
+      );
+      setRows(merged);
+      // Mark unread rows as opened in BOTH tables.
+      await Promise.all([
+        supabase
+          .from("notification_history")
+          .update({ opened_at: new Date().toISOString() } as never)
+          .eq("user_id", meId)
+          .is("opened_at", null),
+        supabase
+          .from("notifications")
+          .update({ read_at: new Date().toISOString() } as never)
+          .eq("user_id", meId)
+          .is("read_at", null),
+      ]);
     })();
     return () => {
       cancel = true;
@@ -85,24 +133,31 @@ function NotificationsPage() {
   }, [meId]);
 
   async function openRow(row: Row) {
+    const rawId = row.id.replace(/^(push|inapp):/, "");
     if (!row.clicked_at) {
-      void supabase
-        .from("notification_history")
-        .update({ clicked_at: new Date().toISOString() } as never)
-        .eq("id", row.id);
-      if (row.campaign_id) {
-        void fetch("/api/public/push-track", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            campaignId: row.campaign_id,
-            notificationId: row.id,
-            type: "clicked" }),
-          keepalive: true });
+      if (row.source === "push") {
+        void supabase
+          .from("notification_history")
+          .update({ clicked_at: new Date().toISOString() } as never)
+          .eq("id", rawId);
+        if (row.campaign_id) {
+          void fetch("/api/public/push-track", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              campaignId: row.campaign_id,
+              notificationId: rawId,
+              type: "clicked" }),
+            keepalive: true });
+        }
+      } else {
+        void supabase
+          .from("notifications")
+          .update({ read_at: new Date().toISOString() } as never)
+          .eq("id", rawId);
       }
     }
     if (row.url) {
-      // Same-origin → router; off-site → full nav.
       try {
         const u = new URL(row.url, window.location.origin);
         if (u.origin === window.location.origin) {
@@ -171,7 +226,7 @@ function NotificationsPage() {
                           unread ? "bg-emerald-glow/20 text-emerald-glow" : "bg-card text-mist"
                         }`}
                       >
-                        {unread ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+                        {iconFor(row) ?? (unread ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">

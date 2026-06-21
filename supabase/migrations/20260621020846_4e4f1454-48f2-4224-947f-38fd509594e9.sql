@@ -1,0 +1,1 @@
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS journey_dismissed_at TIMESTAMPTZ;
