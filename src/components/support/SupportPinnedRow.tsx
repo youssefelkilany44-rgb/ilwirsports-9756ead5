@@ -1,0 +1,117 @@
+import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { useUserId } from "@/hooks/use-user-id";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { cn } from "@/lib/utils";
+
+/**
+ * Global Support pinned rows for the Chats tab.
+ * - All users see "Official ILWIR Support" → /settings/support/contact
+ * - Admins see "Support inbox · N waiting" → /admin/support
+ */
+export function SupportPinnedRows() {
+  const uid = useUserId();
+  const isAdmin = useIsAdmin();
+  const [unread, setUnread] = useState(0);
+  const [adminWaiting, setAdminWaiting] = useState(0);
+
+  // user's thread unread
+  useEffect(() => {
+    if (!uid) return;
+    let cancel = false;
+    const load = async () => {
+      const { data } = await supabase
+        .from("support_threads")
+        .select("user_unread_count")
+        .eq("user_id", uid)
+        .maybeSingle();
+      if (!cancel) setUnread((data?.user_unread_count as number) ?? 0);
+    };
+    load();
+    const ch = supabase
+      .channel(`support-pinned-${uid}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads", filter: `user_id=eq.${uid}` }, load);
+    safeSubscribe(ch);
+    return () => { cancel = true; safeRemoveChannel(ch); };
+  }, [uid]);
+
+  // admin: count threads with unread
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancel = false;
+    const load = async () => {
+      const { count } = await supabase
+        .from("support_threads")
+        .select("id", { count: "exact", head: true })
+        .gt("admin_unread_count", 0);
+      if (!cancel) setAdminWaiting(count ?? 0);
+    };
+    load();
+    const ch = supabase
+      .channel("support-pinned-admin")
+      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
+    safeSubscribe(ch);
+    return () => { cancel = true; safeRemoveChannel(ch); };
+  }, [isAdmin]);
+
+  return (
+    <div className="border-b border-white/5">
+      <Link
+        to="/settings/support/contact"
+        className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+      >
+        <div className="relative grid h-12 w-12 place-items-center rounded-full border border-[#EFB23E]/40 bg-gradient-to-br from-[#EFB23E]/20 to-[#EFB23E]/5">
+          <ShieldCheck className="h-5 w-5 text-[#EFB23E]" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h3 className="truncate text-[15px] font-semibold text-pearl">ILWIR Support</h3>
+            <VerifiedTick variant="gold" size="sm" />
+            <span className="rounded-full bg-[#EFB23E]/15 px-2 py-0.5 text-[10px] font-semibold text-[#EFB23E]">
+              Official
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-[13px] text-mist">
+            We're here to help — usually reply within a few hours
+          </p>
+        </div>
+        {unread > 0 && (
+          <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[#EFB23E] px-1.5 text-[10px] font-bold text-onyx">
+            {unread}
+          </span>
+        )}
+      </Link>
+
+      {isAdmin && (
+        <Link
+          to="/admin/support"
+          className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+        >
+          <div className="grid h-12 w-12 place-items-center rounded-full border border-emerald-glow/40 bg-emerald-glow/10">
+            <ShieldCheck className="h-5 w-5 text-emerald-glow" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <h3 className="truncate text-[15px] font-semibold text-pearl">Support inbox</h3>
+              <span className="rounded-full bg-emerald-glow/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-glow">
+                Admin
+              </span>
+            </div>
+            <p className={cn("mt-0.5 truncate text-[13px]", adminWaiting > 0 ? "text-emerald-glow" : "text-mist")}>
+              {adminWaiting > 0 ? `Support · ${adminWaiting} waiting` : "No threads waiting"}
+            </p>
+          </div>
+          {adminWaiting > 0 && (
+            <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-emerald-glow px-1.5 text-[10px] font-bold text-onyx">
+              {adminWaiting}
+            </span>
+          )}
+        </Link>
+      )}
+    </div>
+  );
+}
