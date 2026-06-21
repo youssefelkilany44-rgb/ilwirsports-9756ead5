@@ -27,12 +27,27 @@ const TABS: { key: TabKey; label: string; icon: typeof Clock }[] = [
 function MyOrganizing() {
   const [tab, setTab] = useState<TabKey>("pending_review");
   const listFn = useServerFn(listMyOrganizing);
+  const earningsFn = useServerFn(getOrganizerEarnings);
   const { data, isLoading } = useQuery({
     queryKey: ["me-organizing", tab],
     queryFn: () => listFn({ data: { status: tab } }),
   });
+  const { data: earnings } = useQuery({
+    queryKey: ["me-organizing-earnings"],
+    queryFn: () => earningsFn({ data: {} }),
+  });
 
   const items = (data?.items ?? []) as any[];
+
+  // Next payout date: next Sunday for Pro+, 1st of next month for Free
+  const nextPayoutDate = (() => {
+    const d = new Date();
+    const day = d.getUTCDay();
+    const daysToSun = (7 - day) % 7 || 7;
+    const next = new Date(d);
+    next.setUTCDate(d.getUTCDate() + daysToSun);
+    return next.toISOString().slice(0, 10);
+  })();
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
@@ -40,6 +55,26 @@ function MyOrganizing() {
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">My Organizing</p>
         <h1 className="font-display text-2xl font-bold text-pearl mt-1">Your competitions</h1>
       </header>
+
+      {earnings && (earnings.lifetime_net > 0 || earnings.pending_payout_cents > 0) && (
+        <div className="mb-4 rounded-2xl border border-border bg-card/40 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Lifetime net</div>
+              <div className="text-2xl font-bold text-pearl">RM {(earnings.lifetime_net / 100).toFixed(2)}</div>
+            </div>
+            <div className="text-right">
+              <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Pending payout</div>
+              <div className="text-lg font-semibold text-pearl">RM {(earnings.pending_payout_cents / 100).toFixed(2)}</div>
+              <div className="text-[10px] text-muted-foreground">Next: {nextPayoutDate}</div>
+            </div>
+          </div>
+          <Link to="/me/organizing/payouts" className="mt-2 inline-block text-xs text-emerald-glow underline">
+            View all payouts →
+          </Link>
+        </div>
+      )}
+
 
       <div className="flex gap-1.5 mb-4 rounded-full border border-border bg-card/40 p-1 w-fit">
         {TABS.map((t) => {
