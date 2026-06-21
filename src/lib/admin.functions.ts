@@ -2013,6 +2013,44 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           } catch (auditErr) {
             console.warn("[adminUpdatePayment] alert audit failed", auditErr);
           }
+          // Email alert — best effort, respects per-admin opt-out.
+          try {
+            const { sendTransactionalEmailServer } =
+              await import("@/lib/email/send.server");
+            const { data: optRows } = await supabaseAdmin
+              .from("profiles_private")
+              .select("user_id, notif_reversal_failure_email")
+              .in("user_id", recipients);
+            const optedOut = new Set(
+              (optRows ?? [])
+                .filter((r: any) => r.notif_reversal_failure_email === false)
+                .map((r: any) => r.user_id as string),
+            );
+            const targets = recipients.filter((uid) => !optedOut.has(uid));
+            for (const uid of targets) {
+              try {
+                const { data: u } = await (supabaseAdmin as any).auth.admin
+                  .getUserById(uid);
+                const email = u?.user?.email;
+                if (!email) continue;
+                await sendTransactionalEmailServer({
+                  templateName: "reversal-failure-alert",
+                  recipientEmail: email,
+                  idempotencyKey: `reversal-fail-${payment.order_id}`,
+                  templateData: {
+                    orderId: payment.order_id,
+                    paymentId: data.id,
+                    reason: msg,
+                    adminUrl: "https://ilwirsports.app/admin",
+                  },
+                });
+              } catch (perUserErr) {
+                console.warn("[adminUpdatePayment] alert email failed", perUserErr);
+              }
+            }
+          } catch (emailErr) {
+            console.warn("[adminUpdatePayment] alert email pipeline failed", emailErr);
+          }
         }
       }
     }
