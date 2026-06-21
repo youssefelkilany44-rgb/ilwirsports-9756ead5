@@ -162,6 +162,7 @@ function TabsLayout() {
   // gives a subtle polish without ever delaying the new content paint.
   return (
     <AppShell>
+      <VerificationJourneyStrip />
       <PageTransition key={pathname}>
         <Outlet />
       </PageTransition>
