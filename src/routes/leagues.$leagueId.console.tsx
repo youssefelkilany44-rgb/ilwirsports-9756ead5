@@ -17,6 +17,7 @@ import {
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
+import { EarningsTab } from "@/components/organizer/EarningsTab";
 
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
