@@ -88,7 +88,7 @@ export function SupportPinnedRows() {
 
       {isAdmin && (
         <Link
-          to="/admin/support"
+          to="/chats/admin-support"
           className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
         >
           <div className="grid h-12 w-12 place-items-center rounded-full border border-emerald-glow/40 bg-emerald-glow/10">
