@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
+import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
 import {
   LayoutDashboard,
   Trophy,
@@ -103,6 +104,7 @@ function AdminMissionControl() {
       )}
 
       <StaffLensKillSwitchCard />
+      <div className="mt-3"><ThirdPartyVisibilityCard /></div>
 
       <E2ESeedPanel />
     </div>
