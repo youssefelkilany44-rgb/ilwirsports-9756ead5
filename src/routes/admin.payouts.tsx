@@ -190,11 +190,11 @@ function AdminPayouts() {
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex items-start gap-3">
                     <AvatarTier
-                      src={o.avatar_url}
+                      userId={p.organizer_user_id}
+                      avatarUrl={o.avatar_url}
+                      displayName={o.display_name ?? o.username ?? "Organizer"}
                       tier={o.display_tier ?? "free"}
-                      verified={o.is_verified}
-                      alt={o.display_name ?? "Organizer"}
-                      size="md"
+                      size={40}
                     />
                     <div>
                       <TierName
