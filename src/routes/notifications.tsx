@@ -226,7 +226,7 @@ function NotificationsPage() {
                           unread ? "bg-emerald-glow/20 text-emerald-glow" : "bg-card text-mist"
                         }`}
                       >
-                        {unread ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+                        {iconFor(row) ?? (unread ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />)}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
