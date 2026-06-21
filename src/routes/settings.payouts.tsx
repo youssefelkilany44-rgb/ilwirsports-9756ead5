@@ -50,9 +50,9 @@ function PayoutsSettings() {
       await saveFn({ data: { bankName: bankName.trim(), holderName: holderName.trim(), account: account.trim() } });
       setAccount("");
       await qc.invalidateQueries({ queryKey: ["my-payout-readiness"] });
-      toast({ title: "Saved", description: "Awaiting admin verification." });
+      toast.success("Saved — awaiting admin verification.");
     } catch (e: any) {
-      toast({ title: "Could not save", description: e?.message ?? "Try again.", variant: "destructive" });
+      toast.error(e?.message ?? "Could not save. Try again.");
     } finally {
       setSaving(false);
     }
