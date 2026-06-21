@@ -225,3 +225,54 @@ export const scheduleMatchAsSession = createServerFn({ method: "POST" })
     await supabase.from("tournament_matches").update({ session_id: s.id }).eq("id", data.match_id);
     return { session_id: s.id };
   });
+
+/**
+ * User-facing cancel + refund for a tournament registration.
+ * Enforces a 48-hour-before-start window via the SECURITY DEFINER RPC,
+ * which also flips status to "cancelled" and best-effort-triggers the
+ * refund-reversal engine so organizer_earnings net out automatically.
+ */
+export const cancelTournamentRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        registration_id: z.string().uuid().optional(),
+        team_id: z.string().uuid().optional(),
+        reason: z.string().max(280).optional(),
+      })
+      .refine((v) => !!(v.registration_id || v.team_id), {
+        message: "registration_id or team_id required",
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    let registrationId = data.registration_id ?? null;
+    if (!registrationId && data.team_id) {
+      const { data: row } = await supabase
+        .from("tournament_registrations")
+        .select("id")
+        .eq("team_id", data.team_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      registrationId = row?.id ?? null;
+    }
+    if (!registrationId) throw new Error("registration_not_found");
+
+    const { data: res, error } = await supabase.rpc(
+      "cancel_tournament_registration" as any,
+      { _registration_id: registrationId, _reason: data.reason ?? null } as any,
+    );
+    if (error) {
+      const m = error.message || "cancel_failed";
+      if (m.includes("cancellation_window_closed")) {
+        throw new Error("Cancellation closed (within 48h of start).");
+      }
+      if (m.includes("already_cancelled")) throw new Error("Already cancelled.");
+      if (m.includes("not_authorized")) throw new Error("Not authorized.");
+      throw new Error(m);
+    }
+    return res as { ok: boolean; registration_id: string; cancelled_at: string };
+  });
+

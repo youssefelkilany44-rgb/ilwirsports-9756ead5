@@ -13,6 +13,7 @@ import {
   generateBracket,
   getLeaderboard,
 } from "@/lib/tournaments.functions";
+import { cancelTournamentRegistration } from "@/lib/tournament-registrations.functions";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
@@ -42,6 +43,7 @@ function TournamentDetail() {
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
   const fetchLeaderboard = useServerFn(getLeaderboard);
+  const cancelReg = useServerFn(cancelTournamentRegistration);
 
   const { data: tournament } = useQuery({
     queryKey: ["t", tournamentId],
@@ -258,15 +260,27 @@ function TournamentDetail() {
                     </div>
                   </div>
                   {(t.captain_id === uid || isHost) && tournament.status === "open" && (
-                    <button
-                      onClick={async () => {
-                        await withdraw({ data: { team_id: t.id } });
-                        qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
-                      }}
-                      className="text-xs text-muted-foreground hover:text-destructive"
-                    >
-                      Remove
-                    </button>
+                    <div className="flex items-center gap-3">
+                      {t.captain_id === uid && (tournament.fee_cents ?? 0) > 0 && (
+                        <CancelRegistrationButton
+                          teamId={t.id}
+                          startsAt={(tournament as any).starts_at ?? null}
+                          onDone={() => {
+                            qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+                          }}
+                          run={cancelReg}
+                        />
+                      )}
+                      <button
+                        onClick={async () => {
+                          await withdraw({ data: { team_id: t.id } });
+                          qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
+                        }}
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -347,3 +361,46 @@ function Stat({
     </div>
   );
 }
+
+function CancelRegistrationButton({
+  teamId,
+  startsAt,
+  onDone,
+  run,
+}: {
+  teamId: string;
+  startsAt: string | null;
+  onDone: () => void;
+  run: (args: { data: { team_id: string; reason?: string } }) => Promise<any>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const hoursUntil =
+    startsAt ? (new Date(startsAt).getTime() - Date.now()) / 3_600_000 : Infinity;
+  const withinWindow = hoursUntil >= 48;
+  const tooltip = withinWindow
+    ? "Cancel & request refund"
+    : "Cancellation closed (within 48h of start)";
+  return (
+    <button
+      disabled={busy || !withinWindow}
+      title={tooltip}
+      onClick={async () => {
+        if (!confirm("Cancel your registration and request a refund?")) return;
+        setBusy(true);
+        try {
+          await run({ data: { team_id: teamId, reason: "user_cancel" } });
+          toast.success("Registration cancelled. Refund queued.");
+          onDone();
+        } catch (e) {
+          toast.error((e as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="text-xs text-amber-600 hover:text-amber-700 disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      Cancel & refund
+    </button>
+  );
+}
+

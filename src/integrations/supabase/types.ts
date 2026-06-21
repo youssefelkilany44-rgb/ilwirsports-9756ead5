@@ -4613,6 +4613,7 @@ export type Database = {
           notif_nearby: boolean
           notif_quiet_end: string | null
           notif_quiet_start: string | null
+          notif_reversal_failure_email: boolean
           notif_session_emails: boolean
           notif_sessions: boolean
           notif_silent_prayer: boolean
@@ -4676,6 +4677,7 @@ export type Database = {
           notif_nearby?: boolean
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_reversal_failure_email?: boolean
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
@@ -4739,6 +4741,7 @@ export type Database = {
           notif_nearby?: boolean
           notif_quiet_end?: string | null
           notif_quiet_start?: string | null
+          notif_reversal_failure_email?: boolean
           notif_session_emails?: boolean
           notif_sessions?: boolean
           notif_silent_prayer?: boolean
@@ -6977,6 +6980,8 @@ export type Database = {
           amount_cents: number
           approved_at: string | null
           approved_by: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
           created_at: string
@@ -6998,6 +7003,8 @@ export type Database = {
           amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -7019,6 +7026,8 @@ export type Database = {
           amount_cents?: number
           approved_at?: string | null
           approved_by?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -8310,6 +8319,10 @@ export type Database = {
       cancel_membership_autorenew: {
         Args: { _tier: Database["public"]["Enums"]["membership_tier"] }
         Returns: undefined
+      }
+      cancel_tournament_registration: {
+        Args: { _reason?: string; _registration_id: string }
+        Returns: Json
       }
       check_email_send_failures: { Args: never; Returns: undefined }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
