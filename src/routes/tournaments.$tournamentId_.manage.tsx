@@ -18,6 +18,7 @@ import {
 } from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
+import { EarningsTab } from "@/components/organizer/EarningsTab";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
