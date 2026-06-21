@@ -751,6 +751,25 @@ export const createOrganizerTournament = createServerFn({ method: "POST" })
     }
 
     const reviewStatus = gate.isAdmin ? "approved" : "pending_review";
+
+    // Bank-fields gate: paid competitions require verified payout bank.
+    if (!gate.isAdmin && (data.feeCents ?? 0) > 0) {
+      const { data: ready } = await supabaseAdmin.rpc("is_organizer_payout_ready", {
+        _user_id: userId,
+      });
+      if (ready !== true) {
+        throw new Error(
+          "Add your payout bank details in Profile → Settings → Payouts before creating a paid competition.",
+        );
+      }
+    }
+
+    // Lock commission at creation
+    const { resolveCommissionBpsForOrganizer } = await import("@/lib/commission");
+    const commissionBps = gate.isAdmin
+      ? null
+      : await resolveCommissionBpsForOrganizer(supabase, userId);
+
     const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select("display_name")
@@ -776,6 +795,7 @@ export const createOrganizerTournament = createServerFn({ method: "POST" })
         is_public: data.isPublic,
         city: data.city ?? null,
         review_status: reviewStatus,
+        commission_rate_bps: commissionBps,
       } as any)
       .select("id,name,review_status")
       .single();
