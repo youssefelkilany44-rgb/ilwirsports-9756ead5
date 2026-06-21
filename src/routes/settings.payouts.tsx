@@ -8,7 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Banknote, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getMyPayoutReadiness, saveMyPayoutBank } from "@/lib/payouts.functions";
-import { toast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/settings/payouts")({
   beforeLoad: () => requireAuthClient(),
