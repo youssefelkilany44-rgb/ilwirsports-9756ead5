@@ -654,6 +654,12 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
       .eq("id", userId)
       .maybeSingle();
 
+    // Lock commission rate at creation time (tier-discounted)
+    const { resolveCommissionBpsForOrganizer } = await import("@/lib/commission");
+    const commissionBps = gate.isAdmin
+      ? null // platform-owned leagues have no commission
+      : await resolveCommissionBpsForOrganizer(supabase, userId);
+
     const { data: created, error } = await supabaseAdmin
       .from("leagues")
       .insert({
@@ -671,6 +677,7 @@ export const createOrganizerLeague = createServerFn({ method: "POST" })
         sport_config: data.sportConfig ?? {},
         status: "draft",
         review_status: reviewStatus,
+        commission_rate_bps: commissionBps,
       } as any)
       .select("id,name,slug,review_status")
       .single();
