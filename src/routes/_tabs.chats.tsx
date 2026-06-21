@@ -20,6 +20,7 @@ import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
+import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 
 
 
@@ -203,6 +204,7 @@ function ChatsPage() {
           <RequestsEmpty />
         ) : (
           <>
+            {!searchActive && <SupportPinnedRows />}
             {!searchActive && <PeopleYouMightKnowRail />}
             {searchActive ? (
               <UniversalSearchResults
