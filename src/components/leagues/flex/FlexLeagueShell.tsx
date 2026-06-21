@@ -249,6 +249,7 @@ export function FlexLeagueShell({
           divisions={divisions as any}
           leagueName={league.name}
           isPlatformLeague={!league.club_id}
+          commissionRateBps={(league as any).commission_rate_bps ?? null}
           onClose={() => setJoinOpen(false)}
         />
       )}
