@@ -140,6 +140,18 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     urlPattern: "/clubs/:clubId",
     status: "wired",
   },
+  {
+    event: "club_competition_published",
+    label: "Club organized a new competition",
+    category: "clubs",
+    source: "src/lib/tournaments.functions.ts → createTournament / src/lib/leagues.functions.ts → createLeague (when club_id present)",
+    recipient: "Members",
+    push: true,
+    emailTemplate: FALLBACK,
+    dedupePrefix: "club_competition_published",
+    urlPattern: "/clubs/:clubId",
+    status: "pending",
+  },
 
   // -------- Store --------
   {

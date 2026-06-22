@@ -10,12 +10,16 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => requireAuthClient(),
+  validateSearch: (s: Record<string, unknown>) => ({
+    clubId: typeof s.clubId === "string" ? s.clubId : undefined,
+  }),
   head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
   component: () => (<FeatureGate feature="tournaments"><NewTournament /></FeatureGate>),
 });
 
 function NewTournament() {
   const nav = useNavigate();
+  const { clubId } = Route.useSearch();
   const create = useServerFn(createTournament);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -39,6 +43,7 @@ function NewTournament() {
           max_teams: maxTeams,
           fee_cents: Math.round(feeMyr * 100),
           starts_at: startsAt || undefined,
+          club_id: clubId ?? null,
         },
       });
       toast.success("Tournament created");
@@ -67,6 +72,11 @@ function NewTournament() {
           <ArrowLeft className="size-5" />
         </button>
         <h1 className="text-xl font-semibold">Create Tournament</h1>
+        {clubId ? (
+          <span className="ml-auto rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+            Club-organized
+          </span>
+        ) : null}
       </div>
 
       <div className="px-4 mt-6 space-y-4">
