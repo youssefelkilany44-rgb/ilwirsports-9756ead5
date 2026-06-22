@@ -260,7 +260,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
     const clubUuid = (club as { id: string }).id;
 
 
-    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }, { data: tournaments }, { data: whatsappRows }, { data: plansRows }] =
+    const [{ data: members }, { data: announcements }, { data: sessions }, { data: rankings }, { data: sponsorRows }, { data: tournaments }, { data: leagues }, { data: whatsappRows }, { data: plansRows }] =
       await Promise.all([
         supabase
           .from("club_members")
@@ -297,6 +297,12 @@ export const getClubDetail = createServerFn({ method: "GET" })
           .order("starts_at", { ascending: false })
           .limit(20),
         supabase
+          .from("leagues")
+          .select("id, name, slug, status, format, sport")
+          .eq("club_id", clubUuid)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
           .from("whatsapp_groups")
           .select("id, name, invite_url, verified")
           .eq("sport_id", (club as any).sport_id ?? "00000000-0000-0000-0000-000000000000")
@@ -321,6 +327,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       rankings: rankings ?? [],
       sponsors: (sponsorRows ?? []).map((r) => r.sponsor),
       tournaments: tournaments ?? [],
+      leagues: leagues ?? [],
       whatsapp: whatsappRows ?? [],
       plans: plansRows ?? [],
       meRole: myMember?.role ?? null,
