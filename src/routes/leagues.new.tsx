@@ -19,6 +19,7 @@ const SPORTS = ["futsal", "football", "basketball", "volleyball"] as const;
 function NewLeague() {
   const uid = useUserId();
   const navigate = useNavigate();
+  const { clubId } = Route.useSearch();
   const create = useServerFn(createLeague);
 
   const [name, setName] = useState("");
