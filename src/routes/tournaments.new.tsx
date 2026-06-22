@@ -19,6 +19,7 @@ export const Route = createFileRoute("/tournaments/new")({
 
 function NewTournament() {
   const nav = useNavigate();
+  const { clubId } = Route.useSearch();
   const create = useServerFn(createTournament);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -42,6 +43,7 @@ function NewTournament() {
           max_teams: maxTeams,
           fee_cents: Math.round(feeMyr * 100),
           starts_at: startsAt || undefined,
+          club_id: clubId ?? null,
         },
       });
       toast.success("Tournament created");
