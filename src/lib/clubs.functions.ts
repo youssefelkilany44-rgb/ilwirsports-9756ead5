@@ -327,6 +327,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       rankings: rankings ?? [],
       sponsors: (sponsorRows ?? []).map((r) => r.sponsor),
       tournaments: tournaments ?? [],
+      leagues: leagues ?? [],
       whatsapp: whatsappRows ?? [],
       plans: plansRows ?? [],
       meRole: myMember?.role ?? null,
