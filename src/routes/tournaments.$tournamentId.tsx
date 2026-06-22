@@ -21,6 +21,7 @@ import type { MatchRow } from "@/components/tournaments/MatchCard";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
+import { TournamentOnboardingSheet } from "@/components/tournaments/TournamentOnboardingSheet";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -160,6 +161,7 @@ function TournamentDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <TournamentOnboardingSheet />
       <CompletionScene
         open={!!registeredName}
         tone="mixed"
