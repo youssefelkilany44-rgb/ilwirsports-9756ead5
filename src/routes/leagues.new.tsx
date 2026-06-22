@@ -63,6 +63,11 @@ function NewLeague() {
           <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer</p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2"><Trophy className="size-5" /> New league</h1>
         </div>
+        {clubId ? (
+          <span className="ml-auto rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">
+            Club-organized
+          </span>
+        ) : null}
       </div>
       <div className="px-4 mt-6 space-y-4">
         <label className="block">
