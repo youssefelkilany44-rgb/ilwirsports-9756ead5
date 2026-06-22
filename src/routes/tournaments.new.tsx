@@ -10,6 +10,9 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => requireAuthClient(),
+  validateSearch: (s: Record<string, unknown>) => ({
+    clubId: typeof s.clubId === "string" ? s.clubId : undefined,
+  }),
   head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
   component: () => (<FeatureGate feature="tournaments"><NewTournament /></FeatureGate>),
 });
