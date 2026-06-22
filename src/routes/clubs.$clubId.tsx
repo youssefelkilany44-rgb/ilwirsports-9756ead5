@@ -353,57 +353,81 @@ function ClubDetailPage() {
         {tab === "Competitions" && (() => {
           const tournaments = ((data as any).tournaments as any[] ?? []);
           const leagues = ((data as any).leagues as any[] ?? []);
-          if (tournaments.length === 0 && leagues.length === 0) {
-            return (
-              <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-                <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
-                <p>No competitions yet.</p>
-                <p className="mt-1 text-[11px] text-mist/70">Run a tournament or launch a league from the club console.</p>
-              </div>
-            );
-          }
+          const empty = tournaments.length === 0 && leagues.length === 0;
           return (
             <div className="space-y-4">
-              {leagues.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Leagues</p>
-                  <ul className="space-y-2">
-                    {leagues.map((l) => (
-                      <Link
-                        key={l.id}
-                        to="/leagues/$leagueId"
-                        params={{ leagueId: l.id }}
-                        className="block rounded-2xl border border-border bg-card p-4"
-                      >
-                        <p className="font-display text-sm font-bold text-pearl">{l.name}</p>
-                        <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
-                          {l.format ?? "league"} · {l.status}
-                        </p>
-                      </Link>
-                    ))}
-                  </ul>
+              {isAdmin && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/tournaments/new"
+                    search={{ clubId: c.id }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold"
+                  >
+                    <Trophy className="h-3.5 w-3.5" /> Run tournament
+                  </Link>
+                  <Link
+                    to="/leagues/new"
+                    search={{ clubId: c.id }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
+                  >
+                    <Trophy className="h-3.5 w-3.5" /> Launch league
+                  </Link>
                 </div>
               )}
-              {tournaments.length > 0 && (
-                <div>
-                  <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Tournaments</p>
-                  <ul className="space-y-2">
-                    {tournaments.map((t) => (
-                      <Link
-                        key={t.id}
-                        to="/tournaments/$tournamentId"
-                        params={{ tournamentId: t.id }}
-                        className="block rounded-2xl border border-border bg-card p-4"
-                      >
-                        <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
-                        <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
-                          {t.status}
-                          {t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
-                        </p>
-                      </Link>
-                    ))}
-                  </ul>
+              {empty ? (
+                <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                  <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
+                  <p>No competitions yet.</p>
+                  <p className="mt-1 text-[11px] text-mist/70">
+                    {isAdmin
+                      ? "Run a tournament or launch a league above — your members get notified."
+                      : "The club hasn't organized any competitions yet. Check back soon."}
+                  </p>
                 </div>
+              ) : (
+                <>
+                  {leagues.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Leagues</p>
+                      <ul className="space-y-2">
+                        {leagues.map((l) => (
+                          <Link
+                            key={l.id}
+                            to="/leagues/$leagueId"
+                            params={{ leagueId: l.id }}
+                            className="block rounded-2xl border border-border bg-card p-4"
+                          >
+                            <p className="font-display text-sm font-bold text-pearl">{l.name}</p>
+                            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                              {l.format ?? "league"} · {l.status}
+                            </p>
+                          </Link>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {tournaments.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-[11px] uppercase tracking-[0.2em] text-mist">Tournaments</p>
+                      <ul className="space-y-2">
+                        {tournaments.map((t) => (
+                          <Link
+                            key={t.id}
+                            to="/tournaments/$tournamentId"
+                            params={{ tournamentId: t.id }}
+                            className="block rounded-2xl border border-border bg-card p-4"
+                          >
+                            <p className="font-display text-sm font-bold text-pearl">{t.name}</p>
+                            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
+                              {t.status}
+                              {t.starts_at ? ` · ${new Date(t.starts_at).toLocaleDateString()}` : ""}
+                            </p>
+                          </Link>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           );
