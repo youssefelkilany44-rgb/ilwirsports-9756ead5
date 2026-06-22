@@ -44,7 +44,7 @@ function NewLeague() {
     setBusy(true);
     try {
       const row = await create({
-        data: { name: name.trim(), sport, city: city.trim() || null, description: description.trim() || null },
+        data: { name: name.trim(), sport, city: city.trim() || null, description: description.trim() || null, club_id: clubId ?? null },
       });
       toast.success("League created");
       navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id } });
