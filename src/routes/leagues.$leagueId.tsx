@@ -20,6 +20,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
+import { HonoursPodium } from "@/components/leagues/HonoursPodium";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -75,14 +76,24 @@ function LeagueDetail() {
   return (
     <div className="min-h-screen pb-24">
       <StaffLeagueChip leagueId={leagueId} />
-      <div className="px-4 pt-6">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">League</p>
-        <h1 className="text-2xl font-bold">{league.name}</h1>
-        <div className="text-xs text-muted-foreground mt-1">
-          {league.sport}{league.city ? ` · ${league.city}` : ""}
+
+      {/* Premium hero */}
+      <header className="relative overflow-hidden border-b border-border">
+        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.78 0.12 82 / 0.18)" }} />
+        <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.68 0.16 158 / 0.15)" }} />
+        <div className="relative px-4 pt-6 pb-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">League</p>
+          <h1 className="mt-1 font-display text-2xl font-bold text-pearl">{league.name}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2 py-0.5 uppercase tracking-wider text-emerald-glow">{league.sport}</span>
+            {league.city && (
+              <span className="rounded-full border border-border bg-card/60 px-2 py-0.5 text-mist">{league.city}</span>
+            )}
+            <span className="rounded-full border border-border bg-card/60 px-2 py-0.5 uppercase tracking-wider text-mist">{league.status}</span>
+          </div>
+          {league.description && <p className="mt-3 text-sm text-mist">{league.description}</p>}
         </div>
-        {league.description && <p className="mt-3 text-sm text-muted-foreground">{league.description}</p>}
-      </div>
+      </header>
 
       {/* Tabs */}
       <div className="px-4 mt-5 flex gap-2 overflow-x-auto">
@@ -109,7 +120,7 @@ function LeagueDetail() {
         </div>
       )}
 
-      {tab === "overview" && <OverviewTab seasons={seasons} leagueId={leagueId} />}
+      {tab === "overview" && <OverviewTab seasons={seasons} leagueId={leagueId} activeSeasonId={activeSeasonId} />}
       {tab === "standings" && activeSeasonId && (
         <StandingsTab
           seasonId={activeSeasonId}
@@ -126,9 +137,10 @@ function LeagueDetail() {
   );
 }
 
-function OverviewTab({ seasons, leagueId }: { seasons: any[]; leagueId: string }) {
+function OverviewTab({ seasons, leagueId, activeSeasonId }: { seasons: any[]; leagueId: string; activeSeasonId: string | null }) {
   return (
-    <div className="px-4 mt-6 space-y-3">
+    <div className="px-4 mt-6 space-y-4">
+      {activeSeasonId && <HonoursPodium seasonId={activeSeasonId} />}
       <div className="text-xs uppercase tracking-wider text-muted-foreground">Seasons</div>
       {seasons.length === 0 && (
         <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">No seasons yet.</div>
