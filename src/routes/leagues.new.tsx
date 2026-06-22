@@ -7,6 +7,9 @@ import { createLeague } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/leagues/new")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    clubId: typeof s.clubId === "string" ? s.clubId : undefined,
+  }),
   head: () => ({ meta: [{ title: "Create League — ILWIR" }] }),
   component: NewLeague,
 });
