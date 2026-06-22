@@ -384,8 +384,12 @@ export const retryOrganizerPayout = createServerFn({ method: "POST" })
 export const getMyPayoutReadiness = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const { data: profile } = await supabase
+    const { userId } = context as any;
+    // Payout columns are no longer readable via the authenticated Data API
+    // (locked down by column grants — see migration). Use the admin client,
+    // scoped to the caller's own row.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile } = await supabaseAdmin
       .from("profiles")
       .select(
         "payout_bank_name,payout_holder_name,payout_bank_account_last4,payout_bank_verified_at",
