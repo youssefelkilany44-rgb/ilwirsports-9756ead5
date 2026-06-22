@@ -55,18 +55,15 @@ export function ClubXpStandings({ clubId }: { clubId: string }) {
             >
               {r.rank}
             </span>
-            <AvatarTier
-              userId={r.user_id}
-              avatarUrl={r.avatar_url}
-              displayName={r.display_name ?? "Player"}
-              tier={asDisplayTier(r.display_tier)}
-              size={28}
-            />
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-1 text-xs text-pearl">
-                {r.display_name ?? "Player"}
-                {r.is_self && <span className="ml-2 text-[9px] uppercase tracking-wider text-gold">You</span>}
-              </p>
+              <PlayerChip
+                userId={r.user_id}
+                avatarUrl={r.avatar_url}
+                displayName={r.display_name ?? "Player"}
+                tier={r.display_tier}
+                size="xs"
+                subline={r.is_self ? <span className="text-[9px] uppercase tracking-wider text-gold">You</span> : null}
+              />
             </div>
             <span className="font-display text-sm font-bold tabular-nums text-emerald-glow">
               {Math.round(r.total_xp).toLocaleString()}
