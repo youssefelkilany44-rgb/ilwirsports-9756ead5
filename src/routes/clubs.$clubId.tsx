@@ -214,11 +214,18 @@ function ClubDetailPage() {
               <Trophy className="h-7 w-7 text-gold" />
             )}
           </div>
-          <div className="flex-1 pb-1">
-            <h1 className="font-display text-2xl font-bold text-pearl">{c.name}</h1>
-            <p className="text-[11px] text-mist">
-              {c.member_count} members{c.region ? ` · ${c.region}` : ""}
-            </p>
+          <div className="flex-1 pb-1 min-w-0">
+            <h1 className="font-display text-2xl font-bold text-pearl truncate">{c.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-mist">
+              {(c as any)?.sport?.name ? (
+                <span className="rounded-full bg-card/70 px-2 py-0.5 text-pearl/90 capitalize">
+                  {(c as any).sport.name}
+                </span>
+              ) : null}
+              <span>{c.member_count} members</span>
+              {c.region ? <span>· {c.region}</span> : null}
+              {data.sessions.length > 0 ? <span>· {data.sessions.length} upcoming</span> : null}
+            </div>
           </div>
           <button
             onClick={() => setShareOpen(true)}
