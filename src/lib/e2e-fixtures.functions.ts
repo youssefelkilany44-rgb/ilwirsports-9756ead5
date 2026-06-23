@@ -179,3 +179,45 @@ export const e2eResetClub = createServerFn({ method: "POST" })
     await supabaseAdmin.from("clubs").delete().eq("id", data.clubId);
     return { ok: true };
   });
+
+export const e2eVerifyClubReset = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        memberUserId: z.string().uuid().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const head = { count: "exact" as const, head: true };
+    const [club, leagues, tournaments, members, notifications] = await Promise.all([
+      supabaseAdmin.from("clubs").select("id", head).eq("id", data.clubId),
+      supabaseAdmin.from("leagues").select("id", head).eq("club_id", data.clubId),
+      supabaseAdmin.from("tournaments").select("id", head).eq("club_id", data.clubId),
+      supabaseAdmin.from("club_members").select("club_id", head).eq("club_id", data.clubId),
+      data.memberUserId
+        ? supabaseAdmin
+            .from("notifications")
+            .select("id", head)
+            .eq("user_id", data.memberUserId)
+            .eq("type", "club_competition_published")
+            .contains("data", { club_id: data.clubId })
+        : supabaseAdmin
+            .from("notifications")
+            .select("id", head)
+            .eq("type", "club_competition_published")
+            .contains("data", { club_id: data.clubId }),
+    ]);
+    return {
+      club: club.count ?? 0,
+      leagues: leagues.count ?? 0,
+      tournaments: tournaments.count ?? 0,
+      members: members.count ?? 0,
+      notifications: notifications.count ?? 0,
+    };
+  });
+  });
