@@ -19,6 +19,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { useMembership } from "@/hooks/use-membership";
 import { track } from "@/lib/analytics";
+import {
+  clubConsoleReturnTo,
+  upgradeCtaAnalyticsPayload,
+} from "@/lib/club-console-helpers";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -221,13 +225,12 @@ function ManageClubPage() {
           {isFreeTier && (
             <Link
               to="/membership"
-              search={{ returnTo: `/clubs/${clubId}/manage` } as any}
+              search={{ returnTo: clubConsoleReturnTo(clubId) } as any}
               onClick={() =>
-                track("club_console_upgrade_cta_click", {
-                  clubId,
-                  current_tier: tier,
-                  source: "club_console_hero",
-                })
+                track(
+                  "club_console_upgrade_cta_click",
+                  upgradeCtaAnalyticsPayload({ clubId, tier }),
+                )
               }
               className="mt-5 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-600/15 p-3 transition hover:border-gold/70"
               data-testid="club-console-upgrade-cta"
