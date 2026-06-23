@@ -55,4 +55,25 @@ describe("StaffOnly — ErrorState integration", () => {
     expect(screen.getByTestId("secret")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("hides children when kill switch flips enabled→false mid-session", () => {
+    mockHook.mockReturnValue({ enabled: true, isError: false });
+    const { rerender } = render(
+      <StaffOnly fallbackOnError>
+        <span data-testid="secret">secret</span>
+      </StaffOnly>,
+    );
+    expect(screen.getByTestId("secret")).toBeInTheDocument();
+
+    // Simulate kill switch tripping during the session.
+    mockHook.mockReturnValue({ enabled: false, isError: false });
+    rerender(
+      <StaffOnly fallbackOnError>
+        <span data-testid="secret">secret</span>
+      </StaffOnly>,
+    );
+    expect(screen.queryByTestId("secret")).not.toBeInTheDocument();
+    // Not an error — kill switch is an intentional disable, no alert.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
