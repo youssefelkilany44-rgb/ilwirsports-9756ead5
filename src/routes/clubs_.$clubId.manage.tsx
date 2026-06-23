@@ -216,6 +216,24 @@ function ManageClubPage() {
               </div>
             </div>
           </div>
+
+          {isFreeTier && (
+            <Link
+              to="/membership"
+              search={{ returnTo: `/clubs/${clubId}/manage` } as any}
+              className="mt-5 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-600/15 p-3 transition hover:border-gold/70"
+              data-testid="club-console-upgrade-cta"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yellow-400 to-amber-600 text-onyx shadow-lg">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <p className="text-[13px] font-bold text-pearl">Upgrade to Pro — keep more of every entry</p>
+                <p className="text-[11px] text-mist">Lower platform fee · priority placement · advanced earnings</p>
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">Upgrade →</span>
+            </Link>
+          )}
         </div>
       </header>
 
