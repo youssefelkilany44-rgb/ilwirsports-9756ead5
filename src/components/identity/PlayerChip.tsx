@@ -16,6 +16,18 @@
  *  - `tier` is presentation-only; never gate features on it.
  *  - Click opens PlayerQuickSheet via AvatarTier's existing wiring unless
  *    `noOpen` or an explicit `as="link"` href is provided.
+ *
+ * Documented exceptions (bespoke layouts that intentionally keep raw
+ * AvatarTier + TierName primitives — do NOT migrate without first extending
+ * PlayerChip with a stacked/split-slot API):
+ *  1. src/components/chat/ChatBubble.tsx
+ *     - Reason: fixed w-9 avatar gutter beside a bubble column, with a
+ *       per-user `userColor()` name line rendered above the bubble. The
+ *       chip's single-row layout would collapse the bubble column.
+ *  2. src/components/home/HomeTopMoversRail.tsx (MoverCard)
+ *     - Reason: vertical 160px card with avatar on top and centered
+ *       name/rank/XP stack below. The chip is a horizontal flex row on
+ *       the wrong axis.
  */
 import { Link } from "@tanstack/react-router";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "./AvatarTier";
