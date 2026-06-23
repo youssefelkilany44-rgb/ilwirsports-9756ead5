@@ -134,7 +134,7 @@ export const e2eReadLatestNotification = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("notifications")
-      .select("id, type, data, created_at")
+      .select("id, type, title, body, link, created_at")
       .eq("user_id", data.userId)
       .order("created_at", { ascending: false })
       .limit(1);
