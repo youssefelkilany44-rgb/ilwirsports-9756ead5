@@ -214,6 +214,38 @@ function NotificationsPage() {
 
       <main className="px-5 mt-6 space-y-4">
         <PushSubscribeCard />
+        {rows && rows.length > 0 && (
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto pb-1">
+            {([
+              { id: "all", label: "All" },
+              { id: "clubs", label: "Clubs" },
+              { id: "sessions", label: "Sessions" },
+              { id: "other", label: "Other" },
+            ] as { id: FilterTab; label: string }[]).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setFilter(t.id)}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] transition ${
+                  filter === t.id
+                    ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"
+                    : "border-border bg-card/40 text-mist hover:text-pearl"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {(() => {
+          const visible = rows?.filter((r) => {
+            if (filter === "all") return true;
+            if (filter === "clubs") return isClub(r);
+            if (filter === "sessions") return !!r.type?.startsWith("session_");
+            return !isClub(r) && !r.type?.startsWith("session_");
+          }) ?? null;
+          return null;
+        })()}
         {rows === null ? (
           <div className="py-20 text-center text-mist text-sm">Loading…</div>
         ) : rows.length === 0 ? (
@@ -230,7 +262,14 @@ function NotificationsPage() {
           </div>
         ) : (
           <ul className="space-y-2">
-            {rows.map((row) => {
+            {rows
+              .filter((r) => {
+                if (filter === "all") return true;
+                if (filter === "clubs") return isClub(r);
+                if (filter === "sessions") return !!r.type?.startsWith("session_");
+                return !isClub(r) && !r.type?.startsWith("session_");
+              })
+              .map((row) => {
               const unread = !row.opened_at && !row.clicked_at;
               return (
                 <li key={row.id}>
