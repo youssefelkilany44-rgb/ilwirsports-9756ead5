@@ -12,6 +12,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
+import { BackButton } from "@/components/navigation/BackButton";
 
 import { cn } from "@/lib/utils";
 import {
@@ -528,9 +529,7 @@ function DmPage() {
     <div className="fixed inset-0 flex flex-col bg-onyx text-pearl">
       {/* Header */}
       <header className="flex items-center gap-2 border-b border-gold/15 bg-onyx/95 px-3 py-2.5 pt-[max(env(safe-area-inset-top),0.5rem)]">
-        <Link to="/sessions" className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Back">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackButton fallbackTo="/chats" />
         {other && (
           <Link
             to="/u/$handle"

@@ -242,6 +242,7 @@ function ChatsPage() {
                   <Link
                     to="/dm/$userId"
                     params={{ userId: row.otherUserId }}
+                    state={{ from: "/chats" } as never}
                     className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                   >
                     <ChatRowBody row={row} />

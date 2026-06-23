@@ -54,6 +54,7 @@ import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
 import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
 import { AlbumGridInfinite } from "@/components/gallery/AlbumGridInfinite";
+import { BackButton } from "@/components/navigation/BackButton";
 
 
 export const Route = createFileRoute("/gallery")({
@@ -158,13 +159,7 @@ function GalleryIndex() {
           className="absolute -bottom-24 left-[-10%] h-60 w-60 rounded-full bg-amber-400/15 blur-3xl"
         />
         <div className="relative flex items-center justify-between px-4 py-3">
-          <Link
-            to="/profile"
-            className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-card/70 text-pearl backdrop-blur"
-            aria-label="Back to profile"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Link>
+          <BackButton fallbackTo="/profile" label="Back to profile" />
           <h1 className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-mist">
             Memories & Moments
           </h1>
