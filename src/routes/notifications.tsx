@@ -62,7 +62,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-type FilterTab = "all" | "clubs" | "sessions" | "other";
+
 
 function NotificationsPage() {
   const navigate = useNavigate();
