@@ -54,6 +54,7 @@ import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
 import { AlbumLifecycleTabs } from "@/components/gallery/AlbumLifecycleTabs";
 import { DeletedAlbumCard } from "@/components/gallery/DeletedAlbumCard";
 import { AlbumGridInfinite } from "@/components/gallery/AlbumGridInfinite";
+import { BackButton } from "@/components/navigation/BackButton";
 
 
 export const Route = createFileRoute("/gallery")({

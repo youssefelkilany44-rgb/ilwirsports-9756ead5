@@ -21,6 +21,7 @@ import {
   type MediaReportReason,
 } from "@/lib/gallery";
 import { AlbumManageMenu } from "@/components/gallery/AlbumManageMenu";
+import { BackButton } from "@/components/navigation/BackButton";
 import { GalleryLightbox } from "@/components/gallery/GalleryLightbox";
 import { DynamicCover } from "@/components/gallery/DynamicCover";
 import { SmartImage } from "@/components/SmartImage";
