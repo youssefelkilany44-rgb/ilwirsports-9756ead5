@@ -96,9 +96,7 @@ function Console() {
   return (
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => navigate({ to: "/leagues/$leagueId", params: { leagueId } })} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <div className="flex-1">
           <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer console</p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2">
