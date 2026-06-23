@@ -84,4 +84,52 @@ test.describe("admin guard + back-to-app", () => {
     );
     expect(fallback).toBe("/");
   });
+
+  test("?notice=admin-only is stripped immediately after redirect", async ({ page }) => {
+    // Hitting the home page with the notice param should clear it within the
+    // first effect tick (root layout strips it after firing the toast).
+    await page.goto("/?notice=admin-only", { waitUntil: "domcontentloaded" });
+
+    // Give the root useEffect one frame to run replaceState
+    await page.waitForFunction(
+      () => !new URL(window.location.href).searchParams.has("notice"),
+      { timeout: 5_000 },
+    );
+
+    const u = new URL(page.url());
+    expect(u.searchParams.get("notice")).toBeNull();
+    expect(u.pathname).toBe("/");
+  });
+
+  test("back-to-app from a nested admin route returns to exact prior URL", async ({ page }) => {
+    // 1. Visit a deep app route with query params
+    await page.goto("/sessions?focus=42&view=list", { waitUntil: "domcontentloaded" });
+    const recorded = await page.evaluate(() =>
+      window.sessionStorage.getItem("ilwir.lastAppPath"),
+    );
+    expect(recorded).toBe("/sessions?focus=42&view=list");
+
+    // 2. Navigate to a nested admin route. Guard will bounce non-staff away;
+    //    regardless of which path the guard chose, the tracker must NOT have
+    //    been overwritten with /admin/users.
+    await page.goto("/admin/users?tab=2", { waitUntil: "domcontentloaded" });
+    const afterAdmin = await page.evaluate(() =>
+      window.sessionStorage.getItem("ilwir.lastAppPath"),
+    );
+    expect(afterAdmin).toBe("/sessions?focus=42&view=list");
+
+    // 3. Simulate Back-to-app: read the recorded value and navigate to it.
+    const dest = await page.evaluate(() =>
+      import("/src/lib/last-app-path.ts")
+        .then((m) => m.getLastAppPath())
+        .catch(() => "/"),
+    );
+    expect(dest).toBe("/sessions?focus=42&view=list");
+
+    await page.goto(dest, { waitUntil: "domcontentloaded" });
+    const final = new URL(page.url());
+    expect(final.pathname).toBe("/sessions");
+    expect(final.searchParams.get("focus")).toBe("42");
+    expect(final.searchParams.get("view")).toBe("list");
+  });
 });
