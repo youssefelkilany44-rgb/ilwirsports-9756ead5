@@ -1,0 +1,25 @@
+name: PlayerChip exception regression tests
+
+on:
+  pull_request:
+    paths:
+      - "src/components/identity/PlayerChip.tsx"
+      - "src/components/chat/ChatBubble.tsx"
+      - "src/components/home/HomeTopMoversRail.tsx"
+      - "src/test/chatbubble-playerchip-exception.test.ts"
+      - "src/test/home-top-movers-playerchip-exception.test.ts"
+      - ".github/workflows/playerchip-exception-tests.yml"
+  push:
+    branches: [main]
+
+jobs:
+  structural-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run PlayerChip exception structural tests
+        run: bunx vitest run src/test/chatbubble-playerchip-exception.test.ts src/test/home-top-movers-playerchip-exception.test.ts
