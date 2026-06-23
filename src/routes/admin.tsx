@@ -577,8 +577,10 @@ function AdminShell() {
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 hover:bg-emerald-500/10 md:hidden"
-                  aria-label="Open menu"
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 md:hidden"
+                  aria-label="Open admin navigation menu"
+                  aria-haspopup="dialog"
+                  aria-expanded={mobileOpen}
                 >
                   <Menu className="h-4 w-4" />
                 </button>
