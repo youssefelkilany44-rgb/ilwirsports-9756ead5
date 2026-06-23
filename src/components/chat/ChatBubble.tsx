@@ -14,6 +14,12 @@
  *     the next message
  *   - sender name/avatar only render in "group" variant when showHeader/
  *     showAvatar are true (consecutive same-sender messages tighten up)
+ *
+ * PlayerChip exception: this surface intentionally keeps raw AvatarTier +
+ * userColor() name primitives. The fixed w-9 avatar gutter sits beside a
+ * separate bubble column, and the sender name is rendered above the bubble
+ * with per-user color tinting — neither shape fits PlayerChip's single
+ * horizontal row. See PlayerChip.tsx "Documented exceptions" block.
  */
 import { Trash2 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
