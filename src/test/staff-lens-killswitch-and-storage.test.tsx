@@ -156,7 +156,7 @@ describe("Staff Lens — kill-switch toggled mid-session mounts/unmounts overlay
     // Simulate admin flipping the global kill-switch.
     status.killSwitchEnabled = false;
     await act(async () => {
-      await qc.invalidateQueries({ queryKey: ["staff-lens", "status"] });
+      await qc.refetchQueries({ queryKey: ["staff-lens", "status"] });
     });
     await flush();
 
