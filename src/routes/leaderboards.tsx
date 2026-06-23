@@ -138,7 +138,7 @@ function LeaderboardsPage() {
     return { scopeType, scopeValue };
   }, [board, scopeType, scopeValue, opts]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["leaderboard", board, period, effectiveScope.scopeType, effectiveScope.scopeValue, friendsView, user?.id],
     queryFn: () =>
       friendsView
