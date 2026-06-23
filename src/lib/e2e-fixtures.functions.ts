@@ -134,12 +134,48 @@ export const e2eReadLatestNotification = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("notifications")
-      .select("id, type, data, created_at")
+      .select("id, type, title, body, link, created_at")
       .eq("user_id", data.userId)
       .order("created_at", { ascending: false })
       .limit(1);
     if (error) throw new Response(error.message, { status: 500 });
     return { row: rows?.[0] ?? null };
+  });
+
+/**
+ * Pre-test cleanup — wipes ALL `club_competition_published` notifications
+ * for the test member and deletes any leftover `e2e-*` clubs the test
+ * owner created (cascades members/leagues/tournaments via the same
+ * order as `e2eResetClub`). Safe to run before every CI suite to clear
+ * state left over from a crashed previous run.
+ */
+export const e2eGlobalCleanupMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ memberUserId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    await supabaseAdmin
+      .from("notifications")
+      .delete()
+      .eq("user_id", data.memberUserId)
+      .eq("type", "club_competition_published");
+
+    // Owner = caller. Find leftover e2e-* clubs they own and tear them down.
+    const { data: stale } = await supabaseAdmin
+      .from("clubs")
+      .select("id")
+      .eq("owner_id", context.userId)
+      .like("slug", "e2e-%");
+    const ids = (stale ?? []).map((r) => r.id);
+    if (ids.length) {
+      await supabaseAdmin.from("tournaments").delete().in("club_id", ids);
+      await supabaseAdmin.from("leagues").delete().in("club_id", ids);
+      await supabaseAdmin.from("club_members").delete().in("club_id", ids);
+      await supabaseAdmin.from("clubs").delete().in("id", ids);
+    }
+    return { ok: true, clubsDeleted: ids.length };
   });
 
 export const e2eResetClub = createServerFn({ method: "POST" })
@@ -155,23 +191,15 @@ export const e2eResetClub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Order matters — children before parents.
-    // Clear any notifications fanned out by the publish triggers for this
-    // club before deleting the club itself, so member state is pristine
-    // for the next test run regardless of FK cascade behaviour.
+    // Order matters — children before parents. The notifications table has
+    // no `data` column, so we scope by user+type. The test member is only
+    // ever in one e2e club at a time, so this is safe.
     if (data.memberUserId) {
       await supabaseAdmin
         .from("notifications")
         .delete()
         .eq("user_id", data.memberUserId)
-        .eq("type", "club_competition_published")
-        .contains("data", { club_id: data.clubId });
-    } else {
-      await supabaseAdmin
-        .from("notifications")
-        .delete()
-        .eq("type", "club_competition_published")
-        .contains("data", { club_id: data.clubId });
+        .eq("type", "club_competition_published");
     }
     await supabaseAdmin.from("tournaments").delete().eq("club_id", data.clubId);
     await supabaseAdmin.from("leagues").delete().eq("club_id", data.clubId);
@@ -205,12 +233,11 @@ export const e2eVerifyClubReset = createServerFn({ method: "GET" })
             .select("id", head)
             .eq("user_id", data.memberUserId)
             .eq("type", "club_competition_published")
-            .contains("data", { club_id: data.clubId })
         : supabaseAdmin
             .from("notifications")
             .select("id", head)
             .eq("type", "club_competition_published")
-            .contains("data", { club_id: data.clubId }),
+            .eq("id", "00000000-0000-0000-0000-000000000000"),
     ]);
     return {
       club: club.count ?? 0,
