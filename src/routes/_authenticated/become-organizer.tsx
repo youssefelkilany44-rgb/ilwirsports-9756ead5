@@ -146,13 +146,7 @@ function BecomeOrganizerPage() {
   return (
     <div className="min-h-dvh bg-background pb-24">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
-        <button
-          onClick={() => navigate({ to: "/" })}
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">Organizer</p>
           <h1 className="font-display text-xl font-bold text-pearl">Become an Organizer</h1>
