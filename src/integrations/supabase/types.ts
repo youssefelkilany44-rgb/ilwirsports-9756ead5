@@ -6905,6 +6905,32 @@ export type Database = {
         }
         Relationships: []
       }
+      tournament_celebrations: {
+        Row: {
+          fired_at: string
+          tournament_id: string
+          winner_user_id: string
+        }
+        Insert: {
+          fired_at?: string
+          tournament_id: string
+          winner_user_id: string
+        }
+        Update: {
+          fired_at?: string
+          tournament_id?: string
+          winner_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tournament_celebrations_tournament_id_fkey"
+            columns: ["tournament_id"]
+            isOneToOne: true
+            referencedRelation: "tournaments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tournament_matches: {
         Row: {
           away_club: string | null
