@@ -83,6 +83,7 @@ type Marker = {
 
 function SessionsMapPage() {
   const navigate = useNavigate();
+  const goBack = useBackNavigation("/sessions");
   const geo = useGeoStore();
   const { user } = useAuth();
   const search = useSearch({ from: "/sessions/map" });
