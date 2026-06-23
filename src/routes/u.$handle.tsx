@@ -21,9 +21,9 @@ import {
   UserCheck,
   Check,
   Send,
-  ArrowLeft,
   Award,
 } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { resolveUserHandle } from "@/lib/slug.functions";
@@ -338,13 +338,7 @@ function ProfileView({
     <div className="relative min-h-dvh bg-background pb-24">
       {/* Top bar */}
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
-        <Link
-          to="/"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-pearl"
-          aria-label="Back"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate font-display text-sm font-bold text-pearl">
             <span className="truncate">{name}</span>

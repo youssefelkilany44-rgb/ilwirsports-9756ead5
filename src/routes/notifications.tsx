@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
+import { Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
@@ -190,13 +191,7 @@ function NotificationsPage() {
   return (
     <div className="min-h-dvh bg-background pb-24">
       <header className="flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Inbox

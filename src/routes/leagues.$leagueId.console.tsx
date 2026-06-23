@@ -7,7 +7,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink, AlertTriangle, Gavel } from "lucide-react";
+import { Loader2, Trophy, Crown, Check, Plus, Calendar, CalendarPlus, ExternalLink, AlertTriangle, Gavel } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -96,9 +97,7 @@ function Console() {
   return (
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => navigate({ to: "/leagues/$leagueId", params: { leagueId } })} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <div className="flex-1">
           <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer console</p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2">

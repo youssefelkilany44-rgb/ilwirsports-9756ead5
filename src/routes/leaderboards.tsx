@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { ArrowLeft, Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import {
   getLeaderboard,
@@ -191,9 +192,7 @@ function LeaderboardsPage() {
     <div className="min-h-screen bg-background pb-32">
       <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md border-b border-border/50">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link to="/" className="p-1 -ml-1" aria-label="Back">
-            <ArrowLeft className="size-5" />
-          </Link>
+          <BackButton fallbackTo="/" />
           <h1 className="text-base font-semibold">Leaderboards</h1>
           <div className="ml-auto">
             <LiveBadge />

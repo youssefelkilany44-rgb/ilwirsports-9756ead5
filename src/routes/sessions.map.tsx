@@ -41,6 +41,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
+import { useBackNavigation } from "@/components/navigation/BackButton";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
@@ -83,6 +84,7 @@ type Marker = {
 
 function SessionsMapPage() {
   const navigate = useNavigate();
+  const goBack = useBackNavigation("/sessions");
   const geo = useGeoStore();
   const { user } = useAuth();
   const search = useSearch({ from: "/sessions/map" });
@@ -279,7 +281,7 @@ function SessionsMapPage() {
         <div className="pointer-events-auto flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => navigate({ to: "/sessions" })}
+            onClick={goBack}
             aria-label="Back to sessions"
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl backdrop-blur-xl hairline-soft transition active:scale-[0.94]"
           >

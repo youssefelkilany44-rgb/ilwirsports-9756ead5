@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { notifyClubCompetitionPublished } from "./tournaments.functions";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function slugify(s: string) {
@@ -69,6 +70,15 @@ export const createLeague = createServerFn({ method: "POST" })
       })
       .select("id, slug").single();
     if (error) throw new Error(error.message);
+    if (data.club_id && row?.id) {
+      await notifyClubCompetitionPublished(supabase, {
+        clubId: data.club_id,
+        organizerId: userId,
+        compName: data.name,
+        compKind: "league",
+        link: `/leagues/${row.id}`,
+      });
+    }
     return row;
   });
 

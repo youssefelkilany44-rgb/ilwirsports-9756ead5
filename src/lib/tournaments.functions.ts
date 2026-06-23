@@ -41,8 +41,47 @@ export const createTournament = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    if (data.club_id && t?.id) {
+      await notifyClubCompetitionPublished(supabase, {
+        clubId: data.club_id,
+        organizerId: userId,
+        compName: data.name,
+        compKind: "tournament",
+        link: `/tournaments/${t.id}`,
+      });
+    }
     return t;
   });
+
+async function notifyClubCompetitionPublished(
+  supabase: any,
+  args: { clubId: string; organizerId: string; compName: string; compKind: "league" | "tournament"; link: string },
+) {
+  try {
+    const [{ data: club }, { data: organizer }, { data: members }] = await Promise.all([
+      supabase.from("clubs").select("name").eq("id", args.clubId).maybeSingle(),
+      supabase.from("profiles").select("display_name").eq("id", args.organizerId).maybeSingle(),
+      supabase.from("club_members").select("user_id").eq("club_id", args.clubId),
+    ]);
+    const clubName = club?.name ?? "your club";
+    const who = organizer?.display_name ?? "An organizer";
+    const rows = (members ?? [])
+      .map((m: { user_id: string }) => m.user_id)
+      .filter((uid: string) => uid && uid !== args.organizerId)
+      .map((uid: string) => ({
+        user_id: uid,
+        type: "club_competition_published",
+        title: `New ${args.compKind} in ${clubName}`,
+        body: `${who} launched ${args.compName} in ${clubName}`,
+        link: args.link,
+      }));
+    if (rows.length) await supabase.from("notifications").insert(rows);
+  } catch {
+    /* notifications are best-effort; never block create */
+  }
+}
+
+export { notifyClubCompetitionPublished };
 
 export const registerTeam = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
