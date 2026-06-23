@@ -60,7 +60,7 @@ function reset() {
 }
 
 describe("Staff Lens surfaces — visibility gates", () => {
-  beforeEach(reset);
+  beforeEach(() => { cleanup(); reset(); });
 
   it("StaffOnly hides children when lens is disabled", () => {
     const { container } = render(<StaffOnly><span>secret</span></StaffOnly>);
