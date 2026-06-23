@@ -108,6 +108,26 @@ test.describe("club_competition_published bell badge", () => {
       type: "reset-state",
       description: JSON.stringify(state),
     });
+    const fullyReset =
+      state.club === 0 &&
+      state.leagues === 0 &&
+      state.tournaments === 0 &&
+      state.members === 0 &&
+      state.notifications === 0;
+    if (!fullyReset) {
+      // Dump latest notifications + remaining rows so the CI log shows
+      // exactly what leaked.
+      const dump = await request.get(
+        `/_serverFn/e2eDebugDumpClub?data=${encodeURIComponent(
+          JSON.stringify({ clubId: id, memberUserId: ENV.memberUserId, limit: 10 }),
+        )}`,
+      );
+      const dumpBody = dump.ok() ? await dump.json() : { error: dump.status() };
+      const pretty = JSON.stringify(dumpBody, null, 2);
+      testInfo.annotations.push({ type: "debug-dump", description: pretty });
+      // eslint-disable-next-line no-console
+      console.error("[bell-badge teardown] club not reset:\n" + pretty);
+    }
     expect(state, "club state not fully reset after teardown").toMatchObject({
       club: 0,
       leagues: 0,

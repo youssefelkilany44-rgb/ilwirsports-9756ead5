@@ -220,3 +220,58 @@ export const e2eVerifyClubReset = createServerFn({ method: "GET" })
       notifications: notifications.count ?? 0,
     };
   });
+
+/**
+ * Rich failure dump — returns latest notifications for the member plus
+ * raw counts/rows for leagues, tournaments, club_members tied to the
+ * club. Used by the Playwright teardown when verification fails so the
+ * CI log shows exactly what leaked.
+ */
+export const e2eDebugDumpClub = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        memberUserId: z.string().uuid().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const limit = data.limit ?? 10;
+    const notifications = data.memberUserId
+      ? (
+          await supabaseAdmin
+            .from("notifications")
+            .select("id, type, title, body, link, created_at, read_at")
+            .eq("user_id", data.memberUserId)
+            .order("created_at", { ascending: false })
+            .limit(limit)
+        ).data ?? []
+      : [];
+    const [leagues, tournaments, members] = await Promise.all([
+      supabaseAdmin
+        .from("leagues")
+        .select("id, name, status, club_id, created_at")
+        .eq("club_id", data.clubId),
+      supabaseAdmin
+        .from("tournaments")
+        .select("id, name, status, club_id, created_at")
+        .eq("club_id", data.clubId),
+      supabaseAdmin
+        .from("club_members")
+        .select("club_id, user_id, role")
+        .eq("club_id", data.clubId),
+    ]);
+    return {
+      clubId: data.clubId,
+      memberUserId: data.memberUserId ?? null,
+      notifications,
+      leagues: leagues.data ?? [],
+      tournaments: tournaments.data ?? [],
+      members: members.data ?? [],
+    };
+  });
