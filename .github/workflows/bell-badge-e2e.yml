@@ -25,6 +25,8 @@ jobs:
       E2E_MEMBER_PASS: ${{ secrets.E2E_MEMBER_PASS }}
       E2E_MEMBER_USER_ID: ${{ secrets.E2E_MEMBER_USER_ID }}
       PLAYWRIGHT_BASE_URL: ${{ secrets.PLAYWRIGHT_BASE_URL }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -34,8 +36,10 @@ jobs:
       - name: TypeScript typecheck (fail fast on TS1128 etc.)
         run: bunx tsgo --noEmit
       - run: bunx playwright install --with-deps chromium
+      - name: Pre-test cleanup (purge stale member notifications + e2e-* clubs)
+        run: bunx playwright test e2e/club-competition-published-bell-badge.spec.ts --project=chromium --grep "@pretest-cleanup" --reporter=list
       - name: Run bell-badge E2E
-        run: bunx playwright test e2e/club-competition-published-bell-badge.spec.ts --project=chromium --retries=2 --reporter=html,list
+        run: bunx playwright test e2e/club-competition-published-bell-badge.spec.ts --project=chromium --grep-invert "@pretest-cleanup" --retries=2 --reporter=html,list
       - name: Upload Playwright artifacts (traces, screenshots, videos)
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v4
