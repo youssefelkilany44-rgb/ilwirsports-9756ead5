@@ -31,6 +31,7 @@ function TournamentsIndex() {
         </div>
         <Link
           to="/tournaments/new"
+          search={{ clubId: undefined, clubIdInvalid: false }}
           className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
         >
           <Plus className="size-4" /> Create
