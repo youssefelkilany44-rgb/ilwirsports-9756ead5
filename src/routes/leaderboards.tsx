@@ -191,9 +191,7 @@ function LeaderboardsPage() {
     <div className="min-h-screen bg-background pb-32">
       <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md border-b border-border/50">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Link to="/" className="p-1 -ml-1" aria-label="Back">
-            <ArrowLeft className="size-5" />
-          </Link>
+          <BackButton fallbackTo="/" />
           <h1 className="text-base font-semibold">Leaderboards</h1>
           <div className="ml-auto">
             <LiveBadge />
