@@ -12,6 +12,8 @@ import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { listClubPlans } from "@/lib/club-fees.functions";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 import { PlayerChip } from "@/components/identity/PlayerChip";
 
@@ -122,7 +124,7 @@ function ClubDetailPage() {
   const postAnn = useServerFn(postAnnouncement);
   const delAnn = useServerFn(deleteAnnouncement);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
@@ -134,10 +136,46 @@ function ClubDetailPage() {
   });
   const hasPaidPlans = (plansData?.plans ?? []).length > 0;
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-mist">
-        <Loader2 className="h-5 w-5 animate-spin" />
+      <div className="min-h-screen px-5 pt-6 space-y-4">
+        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="min-h-screen pt-6">
+        <ErrorState
+          title="Couldn't load this club"
+          description="Check your connection and try again."
+          action={
+            <button
+              onClick={() => refetch()}
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="min-h-screen pt-6">
+        <EmptyState
+          icon={Users}
+          title="Club not found"
+          description="It may have been removed or set to private."
+          action={
+            <Link to="/clubs" className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+              Back to clubs
+            </Link>
+          }
+        />
       </div>
     );
   }
