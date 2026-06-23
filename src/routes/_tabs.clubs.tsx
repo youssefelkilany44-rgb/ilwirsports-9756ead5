@@ -14,6 +14,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
+import { ErrorState } from "@/components/ui/empty-state";
 
 export const Route = createFileRoute("/_tabs/clubs")({
   head: () => ({
@@ -53,7 +54,7 @@ function ClubsPage() {
     queryKey: ["my-clubs"],
     queryFn: withAuthFallbackArray<any>(() => fetchMy() as any),
   });
-  const { data: all, isLoading } = useQuery({
+  const { data: all, isLoading, isError, refetch } = useQuery({
     queryKey: ["clubs", debouncedSearch, sportId, city],
     queryFn: withAuthFallbackArray<any>(() =>
       fetchAll({
@@ -247,6 +248,19 @@ function ClubsPage() {
               <ClubCardSkeleton key={i} delay={i * 0.1} />
             ))}
           </div>
+        ) : isError ? (
+          <ErrorState
+            title="Couldn't load clubs"
+            description="Check your connection and try again."
+            action={
+              <button
+                onClick={() => refetch()}
+                className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+              >
+                Try again
+              </button>
+            }
+          />
         ) : lapsed && (all?.length ?? 0) === 0 ? (
           <AuthLapseEmpty />
         ) : (all?.length ?? 0) === 0 ? (

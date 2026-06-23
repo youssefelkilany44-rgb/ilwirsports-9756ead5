@@ -21,6 +21,8 @@ import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
 import { HonoursPodium } from "@/components/leagues/HonoursPodium";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -38,7 +40,7 @@ function LeagueDetail() {
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [scoringOpen, setScoringOpen] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["league", leagueId],
     queryFn: async () => {
       const [{ data: league }, { data: seasons }] = await Promise.all([
@@ -56,8 +58,49 @@ function LeagueDetail() {
   const seasons = data?.seasons ?? [];
   const activeSeasonId = seasonId ?? seasons[0]?.id ?? null;
 
-  if (isLoading) return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
-  if (!data?.league) return <div className="p-8 text-center text-muted-foreground">League not found.</div>;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen px-5 pt-6 space-y-4">
+        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <div className="min-h-screen pt-6">
+        <ErrorState
+          title="Couldn't load this league"
+          description="Check your connection and try again."
+          action={
+            <button
+              onClick={() => refetch()}
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  if (!data?.league) {
+    return (
+      <div className="min-h-screen pt-6">
+        <EmptyState
+          icon={Trophy}
+          title="League not found"
+          description="It may have ended or been removed."
+          action={
+            <Link to="/compete" className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+              Back to compete
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
   const { league } = data;
 
   if (league.format === "flex_singles" || league.format === "flex_doubles") {
