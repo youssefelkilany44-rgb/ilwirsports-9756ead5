@@ -346,8 +346,10 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
 
     const myMember = (members ?? []).find((m) => m.user_id === userId);
+    const currentDivision =
+      (rankings ?? []).find((r: any) => r?.current_division)?.current_division ?? null;
     return {
-      club,
+      club: { ...(club as object), current_division: currentDivision },
       members: members ?? [],
       announcements: announcements ?? [],
       sessions: sessions ?? [],
@@ -360,6 +362,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       meRole: myMember?.role ?? null,
     };
   });
+
 
 export const postAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
