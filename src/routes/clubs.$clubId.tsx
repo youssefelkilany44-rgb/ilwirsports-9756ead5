@@ -366,14 +366,14 @@ function ClubDetailPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <Link
                     to="/tournaments/new"
-                    search={{ clubId: c.id }}
+                    search={{ clubId: c.id, clubIdInvalid: false }}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold"
                   >
                     <Trophy className="h-3.5 w-3.5" /> Run tournament
                   </Link>
                   <Link
                     to="/leagues/new"
-                    search={{ clubId: c.id }}
+                    search={{ clubId: c.id, clubIdInvalid: false }}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow"
                   >
                     <Trophy className="h-3.5 w-3.5" /> Launch league
