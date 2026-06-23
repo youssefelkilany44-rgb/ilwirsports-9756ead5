@@ -31,17 +31,8 @@ type Row = {
   campaign_id: string | null;
 };
 
-const CLUB_KINDS = new Set([
-  "club_join_pending",
-  "club_join_approved",
-  "club_join_rejected",
-  "club_renewal_due",
-  "club_renewal_paid",
-  "club_owner_transferred",
-]);
-
 function isClub(row: Row): boolean {
-  return !!row.type && (CLUB_KINDS.has(row.type) || row.type.startsWith("club_"));
+  return isClubNotification(row.type);
 }
 
 function iconFor(row: Row) {
