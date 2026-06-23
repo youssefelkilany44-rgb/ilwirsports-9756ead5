@@ -80,11 +80,13 @@ export function FriendRequestsCard() {
             key={r.request_id}
             className="flex items-center gap-3 rounded-2xl bg-black/30 px-2 py-2"
           >
-            <PlayerAvatar
+            <PlayerChip
+              slot="avatar"
+              size="md"
               userId={r.user_id}
               avatarUrl={r.avatar_url}
               displayName={r.display_name}
-              size={40}
+              tier={r.display_tier}
             />
             <button
               type="button"
