@@ -4,8 +4,10 @@
 // (browser using user-local tz). Kuala Lumpur is the canonical ILWIR tz.
 process.env.TZ = "Asia/Kuala_Lumpur";
 
+import "@testing-library/jest-dom/vitest";
 import { beforeEach, vi } from "vitest";
 import { __resetAuthLapseForTests } from "@/lib/auth-lapse";
+
 
 // Global Supabase client mock.
 //
