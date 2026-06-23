@@ -26,7 +26,7 @@ const status: any = {
 };
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<any>();
-  return { ...actual, useServerFn: () => async () => status };
+  return { ...actual, useServerFn: () => async () => ({ ...status }) };
 });
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: any) => <a href={to} {...rest}>{children}</a>,
