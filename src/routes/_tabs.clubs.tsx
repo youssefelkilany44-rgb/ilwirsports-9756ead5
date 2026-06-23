@@ -290,10 +290,12 @@ function ClubsPage() {
                         </span>
                       )}
                       <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
-                        League Div —
+                        {(c as any).current_division ?? "No league yet"}
                       </span>
                       <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
-                        Reliability —%
+                        {typeof (c as any).reliability_pct === "number"
+                          ? `${(c as any).reliability_pct}% reliable`
+                          : "New club"}
                       </span>
                     </div>
                     <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
