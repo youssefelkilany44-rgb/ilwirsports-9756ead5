@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
@@ -30,7 +30,27 @@ type Row = {
   campaign_id: string | null;
 };
 
+const CLUB_KINDS = new Set([
+  "club_join_pending",
+  "club_join_approved",
+  "club_join_rejected",
+  "club_renewal_due",
+  "club_renewal_paid",
+  "club_owner_transferred",
+]);
+
+function isClub(row: Row): boolean {
+  return !!row.type && (CLUB_KINDS.has(row.type) || row.type.startsWith("club_"));
+}
+
 function iconFor(row: Row) {
+  if (row.type === "club_join_pending") return <UserPlus className="h-4 w-4 text-gold" />;
+  if (row.type === "club_join_approved") return <Users className="h-4 w-4 text-emerald-glow" />;
+  if (row.type === "club_join_rejected") return <UserMinus className="h-4 w-4 text-red-400" />;
+  if (row.type === "club_renewal_due") return <CreditCard className="h-4 w-4 text-gold" />;
+  if (row.type === "club_renewal_paid") return <CreditCard className="h-4 w-4 text-emerald-glow" />;
+  if (row.type === "club_owner_transferred") return <Crown className="h-4 w-4 text-gold" />;
+  if (isClub(row)) return <Users className="h-4 w-4 text-emerald-glow" />;
   if (row.type === "verification_earned") return <ShieldCheck className="h-4 w-4" />;
   if (row.type?.startsWith("support_")) return <MessageCircle className="h-4 w-4" />;
   if (row.type === "achievement" || row.type === "mvp_awarded") return <Trophy className="h-4 w-4" />;
