@@ -28,6 +28,11 @@
  *     - Reason: vertical 160px card with avatar on top and centered
  *       name/rank/XP stack below. The chip is a horizontal flex row on
  *       the wrong axis.
+ *  3. src/components/social/PeopleYouMightKnowRail.tsx
+ *     - Reason: vertical 148px suggestion card with avatar + name + reason
+ *       + Connect CTA stack, and the avatar surfaces a presence dot via
+ *       PlayerAvatar's `lastSeenAt` prop which AvatarTier/PlayerChip do
+ *       not propagate. Migrating would drop the presence affordance.
  */
 import { Link } from "@tanstack/react-router";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "./AvatarTier";
