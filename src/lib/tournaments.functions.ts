@@ -310,6 +310,47 @@ export const updateMatchScore = createServerFn({ method: "POST" })
           .from("tournaments")
           .update({ status: "completed" })
           .eq("id", updated.tournament_id);
+
+        // Champion celebration (idempotent via tournament_id PK)
+        const { data: finalMatch } = await supabase
+          .from("tournament_matches")
+          .select("home_team_id, away_team_id, home_score, away_score")
+          .eq("tournament_id", updated.tournament_id)
+          .not("completed_at", "is", null)
+          .order("round", { ascending: false })
+          .order("completed_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const fm: any = finalMatch;
+        const winnerTeamId =
+          fm && fm.home_score != null && fm.away_score != null && fm.home_score !== fm.away_score
+            ? (fm.home_score > fm.away_score ? fm.home_team_id : fm.away_team_id)
+            : null;
+        if (winnerTeamId) {
+          const { data: team } = await supabase
+            .from("tournament_teams")
+            .select("captain_id")
+            .eq("id", winnerTeamId)
+            .maybeSingle();
+          const winnerUserId = (team as any)?.captain_id ?? null;
+          if (winnerUserId) {
+            try {
+              await supabase
+                .from("tournament_celebrations")
+                .insert({ tournament_id: updated.tournament_id, winner_user_id: winnerUserId } as any);
+            } catch { /* idempotent: ON CONFLICT noop */ }
+            try {
+              await supabase
+                .from("admin_audit_log")
+                .insert({
+                  action: "tournament.champion_celebrated",
+                  target_type: "tournament",
+                  target_id: updated.tournament_id,
+                  metadata: { winner_user_id: winnerUserId } as any,
+                } as any);
+            } catch { /* audit best-effort */ }
+          }
+        }
       }
     }
     return { ok: true };

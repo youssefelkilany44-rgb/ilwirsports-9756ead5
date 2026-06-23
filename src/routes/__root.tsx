@@ -54,6 +54,7 @@ import { toast } from "sonner";
 import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
 import { FlexCelebrationsHost } from "@/components/leagues/flex/FlexCelebrationsHost";
 import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonCelebrationsHost";
+import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentCelebrationsHost";
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 
@@ -576,6 +577,7 @@ function RootComponent() {
         <XpRealtimeWatcher />
         <FlexCelebrationsHost />
         <LeagueSeasonCelebrationsHost />
+        <TournamentCelebrationsHost />
         <VerificationCelebrationHost />
 
         <AuthIdentityBridge />
