@@ -142,7 +142,43 @@ export const e2eReadLatestNotification = createServerFn({ method: "GET" })
     return { row: rows?.[0] ?? null };
   });
 
-export const e2eResetClub = createServerFn({ method: "POST" })
+/**
+ * Pre-test cleanup — wipes ALL `club_competition_published` notifications
+ * for the test member and deletes any leftover `e2e-*` clubs the test
+ * owner created (cascades members/leagues/tournaments via the same
+ * order as `e2eResetClub`). Safe to run before every CI suite to clear
+ * state left over from a crashed previous run.
+ */
+export const e2eGlobalCleanupMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ memberUserId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    await supabaseAdmin
+      .from("notifications")
+      .delete()
+      .eq("user_id", data.memberUserId)
+      .eq("type", "club_competition_published");
+
+    // Owner = caller. Find leftover e2e-* clubs they own and tear them down.
+    const { data: stale } = await supabaseAdmin
+      .from("clubs")
+      .select("id")
+      .eq("owner_id", context.userId)
+      .like("slug", "e2e-%");
+    const ids = (stale ?? []).map((r) => r.id);
+    if (ids.length) {
+      await supabaseAdmin.from("tournaments").delete().in("club_id", ids);
+      await supabaseAdmin.from("leagues").delete().in("club_id", ids);
+      await supabaseAdmin.from("club_members").delete().in("club_id", ids);
+      await supabaseAdmin.from("clubs").delete().in("id", ids);
+    }
+    return { ok: true, clubsDeleted: ids.length };
+  });
+
+
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z
