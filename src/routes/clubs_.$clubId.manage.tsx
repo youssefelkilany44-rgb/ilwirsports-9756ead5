@@ -1,8 +1,8 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Plus, Loader2, Check, X, Trash2 } from "lucide-react";
+import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
@@ -14,6 +14,9 @@ import {
   approveClubMembership,
   rejectClubMembership,
 } from "@/lib/club-fees.functions";
+import { BackButton } from "@/components/navigation/BackButton";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { EarningsTab } from "@/components/organizer/EarningsTab";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -98,6 +101,10 @@ function ManageClubPage() {
     );
   }
 
+  const club: any = detail.data?.club ?? {};
+  const memberCount = (detail.data?.members ?? []).length;
+  const pendingCount = (memsQ.data?.memberships ?? []).filter((m: any) => m.status === "pending_payment").length;
+
   async function savePlan() {
     if (!draft) return;
     if (!draft.name.trim()) {
@@ -157,163 +164,293 @@ function ManageClubPage() {
 
   return (
     <div className="min-h-screen bg-background pb-28">
-      <header className="flex items-center gap-3 border-b border-border px-5 py-4">
-        <Link
-          to="/clubs/$clubId"
-          params={{ clubId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <div>
-          <h1 className="font-display text-lg font-bold text-pearl">Manage console</h1>
-          <p className="text-[11px] text-mist">Fee plans · paid memberships</p>
+      {/* PREMIUM HERO */}
+      <header className="relative overflow-hidden border-b border-border">
+        {club.banner_url ? (
+          <div
+            className="absolute inset-0 bg-cover bg-center opacity-30"
+            style={{ backgroundImage: `url(${club.banner_url})` }}
+            aria-hidden
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-emerald-core/20 via-background to-background" aria-hidden />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" aria-hidden />
+        <div className="relative px-5 pb-6 pt-4">
+          <div className="mb-4 flex items-center justify-between">
+            <BackButton fallbackTo="/clubs/$clubId" fallbackParams={{ clubId }} label="Back to club" />
+            <span className="rounded-full bg-gradient-to-r from-yellow-500 to-amber-600 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx shadow-lg">
+              <Crown className="mr-1 inline h-3 w-3" /> Owner console
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            {club.logo_url ? (
+              <img
+                src={club.logo_url}
+                alt={club.name ?? "Club logo"}
+                className="h-16 w-16 rounded-2xl border border-border object-cover shadow-xl"
+              />
+            ) : (
+              <div className="grid h-16 w-16 place-items-center rounded-2xl border border-border bg-emerald-core/20 font-display text-2xl font-bold text-emerald-glow shadow-xl">
+                {(club.name ?? "C")[0]}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate font-display text-2xl font-bold text-pearl">{club.name ?? "Club"}</h1>
+              <p className="truncate text-[12px] text-mist">
+                {club.sport?.name ? `${club.sport.name} · ` : ""}
+                {club.city ?? club.region ?? "—"}
+              </p>
+              <div className="mt-2 flex items-center gap-3 text-[11px] text-mist">
+                <span className="inline-flex items-center gap-1">
+                  <Users className="h-3 w-3" /> {memberCount} members
+                </span>
+                {pendingCount > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 font-bold text-amber-400">
+                    {pendingCount} pending
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </header>
 
-      {/* FEE PLANS */}
-      <section className="px-5 pt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-pearl">Fee plans</h2>
-          <button
-            onClick={() => setDraft({ ...EMPTY })}
-            className="flex items-center gap-1 rounded-full bg-gradient-emerald px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-          >
-            <Plus className="h-3 w-3" /> New plan
-          </button>
-        </div>
+      <Tabs defaultValue="members" className="px-5 pt-5">
+        <TabsList className="grid h-auto w-full grid-cols-4 gap-1 bg-card p-1">
+          <TabsTrigger value="members" className="text-[11px] uppercase tracking-[0.18em]">
+            Members
+          </TabsTrigger>
+          <TabsTrigger value="earnings" className="text-[11px] uppercase tracking-[0.18em]">
+            Earnings
+          </TabsTrigger>
+          <TabsTrigger value="compete" className="text-[11px] uppercase tracking-[0.18em]">
+            Create
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="text-[11px] uppercase tracking-[0.18em]">
+            Settings
+          </TabsTrigger>
+        </TabsList>
 
-        {plansQ.isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-mist" />
-        ) : (plansQ.data?.plans ?? []).length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-            No plans yet. Free join is the default.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {plansQ.data!.plans.map((p: any) => (
-              <li
-                key={p.id}
-                className="flex items-center justify-between rounded-2xl border border-border bg-card p-3"
+        {/* MEMBERS TAB (fee plans + paid memberships) */}
+        <TabsContent value="members" className="mt-5 space-y-8">
+          <section>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="font-display text-base font-bold text-pearl">Fee plans</h2>
+              <button
+                onClick={() => setDraft({ ...EMPTY })}
+                className="flex items-center gap-1 rounded-full bg-gradient-emerald px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
               >
-                <div>
-                  <p className="text-sm font-bold text-pearl">
-                    {p.name}{" "}
-                    {!p.active && (
-                      <span className="ml-1 rounded-full bg-mist/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.22em] text-mist">
-                        inactive
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[11px] text-mist">
-                    {fmt(p.fee_cents, p.currency)} · {p.period}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      setDraft({
-                        id: p.id,
-                        name: p.name,
-                        description: p.description ?? "",
-                        feeCents: p.fee_cents,
-                        currency: p.currency,
-                        period: p.period,
-                        active: p.active,
-                      })
-                    }
-                    className="rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] text-mist"
+                <Plus className="h-3 w-3" /> New plan
+              </button>
+            </div>
+            {plansQ.isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-mist" />
+            ) : (plansQ.data?.plans ?? []).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                No plans yet. Free join is the default.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {plansQ.data!.plans.map((p: any) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center justify-between rounded-2xl border border-border bg-card p-3"
                   >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => removePlan(p.id)}
-                    className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist"
-                    aria-label="Delete plan"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* MEMBERSHIPS */}
-      <section className="px-5 pt-8">
-        <h2 className="mb-3 font-display text-base font-bold text-pearl">Paid memberships</h2>
-        <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(["pending_payment", "active", "expired", "all"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setMemTab(t)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
-                memTab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
-              }`}
-            >
-              {t === "pending_payment" ? "pending" : t}
-            </button>
-          ))}
-        </div>
-
-        {memsQ.isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-mist" />
-        ) : (memsQ.data?.memberships ?? []).length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-            Nothing here.
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {memsQ.data!.memberships.map((m: any) => (
-              <li key={m.id} className="rounded-2xl border border-border bg-card p-3">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/20 text-[12px] font-bold text-emerald-glow">
-                    {m.profile?.display_name?.[0]?.toUpperCase() ?? "?"}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm text-pearl">{m.profile?.display_name ?? "Player"}</p>
-                    <p className="text-[11px] text-mist">
-                      {m.plan?.name ?? "—"} · {m.plan ? fmt(m.plan.fee_cents, m.plan.currency) : ""}
-                    </p>
-                    <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                      {m.payment_method === "duitnow_receipt" ? "DuitNow" : "HitPay"} · ref{" "}
-                      <span className="text-pearl">{m.payment_ref}</span>
-                    </p>
-                  </div>
-                  {m.status === "pending_payment" ? (
-                    <div className="flex gap-1">
+                    <div>
+                      <p className="text-sm font-bold text-pearl">
+                        {p.name}{" "}
+                        {!p.active && (
+                          <span className="ml-1 rounded-full bg-mist/15 px-2 py-0.5 text-[9px] uppercase tracking-[0.22em] text-mist">
+                            inactive
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-mist">
+                        {fmt(p.fee_cents, p.currency)} · {p.period}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => doApprove(m.id)}
-                        aria-label="Approve"
-                        className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core text-onyx"
+                        onClick={() =>
+                          setDraft({
+                            id: p.id,
+                            name: p.name,
+                            description: p.description ?? "",
+                            feeCents: p.fee_cents,
+                            currency: p.currency,
+                            period: p.period,
+                            active: p.active,
+                          })
+                        }
+                        className="rounded-full border border-border px-3 py-1.5 text-[10px] uppercase tracking-[0.22em] text-mist"
                       >
-                        <Check className="h-4 w-4" />
+                        Edit
                       </button>
                       <button
-                        onClick={() => doReject(m.id)}
-                        aria-label="Reject"
-                        className="grid h-9 w-9 place-items-center rounded-full border border-border text-mist"
+                        onClick={() => removePlan(p.id)}
+                        className="grid h-8 w-8 place-items-center rounded-full border border-border text-mist"
+                        aria-label="Delete plan"
                       >
-                        <X className="h-4 w-4" />
+                        <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
-                  ) : (
-                    <span className="rounded-full bg-mist/15 px-2 py-1 text-[9px] uppercase tracking-[0.22em] text-mist">
-                      {m.status}
-                    </span>
-                  )}
-                </div>
-                {m.expires_at && (
-                  <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">
-                    expires {new Date(m.expires_at).toLocaleDateString()}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-3 font-display text-base font-bold text-pearl">Paid memberships</h2>
+            <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {(["pending_payment", "active", "expired", "all"] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setMemTab(t)}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] ${
+                    memTab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
+                  }`}
+                >
+                  {t === "pending_payment" ? "pending" : t}
+                </button>
+              ))}
+            </div>
+            {memsQ.isLoading ? (
+              <Loader2 className="h-4 w-4 animate-spin text-mist" />
+            ) : (memsQ.data?.memberships ?? []).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                Nothing here.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {memsQ.data!.memberships.map((m: any) => (
+                  <li key={m.id} className="rounded-2xl border border-border bg-card p-3">
+                    <div className="flex items-center gap-3">
+                      <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/20 text-[12px] font-bold text-emerald-glow">
+                        {m.profile?.display_name?.[0]?.toUpperCase() ?? "?"}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm text-pearl">{m.profile?.display_name ?? "Player"}</p>
+                        <p className="text-[11px] text-mist">
+                          {m.plan?.name ?? "—"} · {m.plan ? fmt(m.plan.fee_cents, m.plan.currency) : ""}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                          {m.payment_method === "duitnow_receipt" ? "DuitNow" : "HitPay"} · ref{" "}
+                          <span className="text-pearl">{m.payment_ref}</span>
+                        </p>
+                      </div>
+                      {m.status === "pending_payment" ? (
+                        <div className="flex gap-1">
+                          <button
+                            onClick={() => doApprove(m.id)}
+                            aria-label="Approve"
+                            className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core text-onyx"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => doReject(m.id)}
+                            aria-label="Reject"
+                            className="grid h-9 w-9 place-items-center rounded-full border border-border text-mist"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="rounded-full bg-mist/15 px-2 py-1 text-[9px] uppercase tracking-[0.22em] text-mist">
+                          {m.status}
+                        </span>
+                      )}
+                    </div>
+                    {m.expires_at && (
+                      <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">
+                        expires {new Date(m.expires_at).toLocaleDateString()}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </TabsContent>
+
+        {/* EARNINGS TAB */}
+        <TabsContent value="earnings" className="mt-5">
+          <EarningsTab />
+        </TabsContent>
+
+        {/* CREATE COMPETITION TAB */}
+        <TabsContent value="compete" className="mt-5 space-y-3">
+          <p className="text-[12px] text-mist">
+            Spin up a tournament or league for <span className="text-pearl">{club.name}</span>. Members
+            will see it on the club page.
+          </p>
+          <Link
+            to="/tournaments/new"
+            search={{ clubId } as any}
+            className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition hover:border-emerald-core"
+          >
+            <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-emerald-core/30 to-emerald-core/10 text-emerald-glow">
+              <Trophy className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <p className="font-display text-base font-bold text-pearl">New tournament</p>
+              <p className="text-[12px] text-mist">Knockout, group-stage or round-robin — one-off events.</p>
+            </div>
+            <span className="text-mist group-hover:text-pearl">→</span>
+          </Link>
+          <Link
+            to="/leagues/new"
+            search={{ clubId } as any}
+            className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-4 transition hover:border-emerald-core"
+          >
+            <div className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-amber-500/30 to-amber-500/10 text-amber-400">
+              <ListOrdered className="h-5 w-5" />
+            </div>
+            <div className="flex-1">
+              <p className="font-display text-base font-bold text-pearl">New league</p>
+              <p className="text-[12px] text-mist">Ongoing season with divisions, standings & honours board.</p>
+            </div>
+            <span className="text-mist group-hover:text-pearl">→</span>
+          </Link>
+        </TabsContent>
+
+        {/* SETTINGS TAB */}
+        <TabsContent value="settings" className="mt-5 space-y-3">
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-mist">
+              <Shield className="h-3 w-3" /> Club profile
+            </div>
+            <dl className="space-y-2 text-[13px]">
+              <SettingRow label="Name" value={club.name} />
+              <SettingRow label="Slug" value={club.slug} />
+              <SettingRow label="Sport" value={club.sport?.name} />
+              <SettingRow label="City" value={club.city ?? club.region} />
+              <SettingRow label="Visibility" value={club.is_public ? "Public" : "Private"} />
+            </dl>
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId }}
+              className="mt-4 inline-block text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
+            >
+              Edit on club page →
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">Notifications</div>
+            <p className="text-[12px] text-mist">
+              Join requests, payment due reminders, and approval decisions are sent automatically. Manage your
+              personal preferences in{" "}
+              <Link to="/settings" className="text-emerald-glow underline">
+                account settings
+              </Link>
+              .
+            </p>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* PLAN EDITOR */}
       {draft && (
@@ -390,6 +527,15 @@ function ManageClubPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function SettingRow({ label, value }: { label: string; value: any }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-[11px] uppercase tracking-[0.18em] text-mist">{label}</dt>
+      <dd className="truncate text-pearl">{value ?? "—"}</dd>
     </div>
   );
 }
