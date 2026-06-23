@@ -178,7 +178,7 @@ function ManageClubPage() {
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" aria-hidden />
         <div className="relative px-5 pb-6 pt-4">
           <div className="mb-4 flex items-center justify-between">
-            <BackButton fallbackTo="/clubs/$clubId" fallbackParams={{ clubId }} label="Back to club" />
+            <BackButton fallbackTo={`/clubs/${clubId}`} label="Back to club" />
             <span className="rounded-full bg-gradient-to-r from-yellow-500 to-amber-600 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx shadow-lg">
               <Crown className="mr-1 inline h-3 w-3" /> Owner console
             </span>
