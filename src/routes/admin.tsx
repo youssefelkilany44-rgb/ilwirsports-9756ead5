@@ -591,6 +591,18 @@ function AdminShell() {
               </SheetContent>
             </Sheet>
 
+            {/* Mobile-only back-to-app — large tap target, always visible */}
+            <button
+              type="button"
+              onClick={() => navigate({ to: getLastAppPath() as any })}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/10 md:hidden"
+              aria-label="Back to app"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>App</span>
+            </button>
+
+
             {/* Command palette trigger */}
             <button
               onClick={() => setPaletteOpen(true)}
