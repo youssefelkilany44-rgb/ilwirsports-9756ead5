@@ -15,6 +15,8 @@ import {
   rejectClubMembership,
 } from "@/lib/club-fees.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { MembershipRow } from "@/components/clubs/MembershipRow";
+
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { useMembership } from "@/hooks/use-membership";
@@ -357,52 +359,15 @@ function ManageClubPage() {
             ) : (
               <ul className="space-y-2">
                 {memsQ.data!.memberships.map((m: any) => (
-                  <li key={m.id} className="rounded-2xl border border-border bg-card p-3">
-                    <div className="flex items-center gap-3">
-                      <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/20 text-[12px] font-bold text-emerald-glow">
-                        {m.profile?.display_name?.[0]?.toUpperCase() ?? "?"}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm text-pearl">{m.profile?.display_name ?? "Player"}</p>
-                        <p className="text-[11px] text-mist">
-                          {m.plan?.name ?? "—"} · {m.plan ? fmt(m.plan.fee_cents, m.plan.currency) : ""}
-                        </p>
-                        <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
-                          {m.payment_method === "duitnow_receipt" ? "DuitNow" : "HitPay"} · ref{" "}
-                          <span className="text-pearl">{m.payment_ref}</span>
-                        </p>
-                      </div>
-                      {m.status === "pending_payment" ? (
-                        <div className="flex gap-1">
-                          <button
-                            onClick={() => doApprove(m.id)}
-                            aria-label="Approve"
-                            className="grid h-9 w-9 place-items-center rounded-full bg-emerald-core text-onyx"
-                          >
-                            <Check className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => doReject(m.id)}
-                            aria-label="Reject"
-                            className="grid h-9 w-9 place-items-center rounded-full border border-border text-mist"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="rounded-full bg-mist/15 px-2 py-1 text-[9px] uppercase tracking-[0.22em] text-mist">
-                          {m.status}
-                        </span>
-                      )}
-                    </div>
-                    {m.expires_at && (
-                      <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-mist">
-                        expires {new Date(m.expires_at).toLocaleDateString()}
-                      </p>
-                    )}
-                  </li>
+                  <MembershipRow
+                    key={m.id}
+                    m={m}
+                    onApprove={doApprove}
+                    onReject={doReject}
+                  />
                 ))}
               </ul>
+
             )}
           </section>
         </TabsContent>
