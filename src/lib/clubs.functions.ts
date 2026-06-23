@@ -32,7 +32,7 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 const CLUB_LIST_COLUMNS =
-  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, description, sport:sports(id, slug, name)";
+  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, description, reliability_pct, sport:sports(id, slug, name)";
 
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
