@@ -1,0 +1,141 @@
+/**
+ * E2E fixtures — bell-badge Part 4 verification slice.
+ *
+ * Privileged server functions that exist ONLY to let the Playwright suite
+ * reliably create a club → league → tournament and read a user's bell
+ * counts. Guarded by:
+ *  1. `requireSupabaseAuth` (caller must be signed in).
+ *  2. `process.env.E2E_FIXTURES_ENABLED === '1'` (CI-only).
+ *  3. Caller must have the 'admin' role.
+ *
+ * Disable by leaving E2E_FIXTURES_ENABLED unset in production.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+async function assertGate(context: { supabase: any; userId: string }) {
+  if (process.env.E2E_FIXTURES_ENABLED !== "1") {
+    throw new Response("Disabled", { status: 403 });
+  }
+  const { data: isAdmin, error } = await context.supabase.rpc("has_role", {
+    _user_id: context.userId,
+    _role: "admin",
+  });
+  if (error || !isAdmin) throw new Response("Forbidden", { status: 403 });
+}
+
+export const e2eCreateClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ name: z.string().min(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const slug = `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const { data: club, error } = await supabaseAdmin
+      .from("clubs")
+      .insert({ name: data.name, slug, owner_id: context.userId, is_public: true })
+      .select("id")
+      .single();
+    if (error) throw new Response(error.message, { status: 500 });
+    return { clubId: club.id };
+  });
+
+export const e2eAddClubMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), userId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("club_members")
+      .upsert({ club_id: data.clubId, user_id: data.userId, role: "member" });
+    if (error) throw new Response(error.message, { status: 500 });
+    return { ok: true };
+  });
+
+export const e2ePublishLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const slug = `e2e-lg-${Date.now()}`;
+    // Insert directly with status=open so the publish trigger fans out
+    // notifications to every club_members row.
+    const { data: league, error } = await supabaseAdmin
+      .from("leagues")
+      .insert({
+        name: data.name,
+        slug,
+        sport: "football",
+        organizer_id: context.userId,
+        organizer_user_id: context.userId,
+        club_id: data.clubId,
+        status: "open",
+        format: "round_robin",
+        sport_config: {},
+      })
+      .select("id")
+      .single();
+    if (error) throw new Response(error.message, { status: 500 });
+    return { leagueId: league.id };
+  });
+
+export const e2ePublishTournament = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), name: z.string().min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: t, error } = await supabaseAdmin
+      .from("tournaments")
+      .insert({
+        name: data.name,
+        club_id: data.clubId,
+        created_by: context.userId,
+        status: "open",
+        format: "single_elim",
+        max_teams: 8,
+      })
+      .select("id")
+      .single();
+    if (error) throw new Response(error.message, { status: 500 });
+    return { tournamentId: t.id };
+  });
+
+export const e2eReadBellCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { count, error } = await supabaseAdmin
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", data.userId)
+      .eq("type", "club_competition_published")
+      .is("read_at", null);
+    if (error) throw new Response(error.message, { status: 500 });
+    return { club_competition_published: count ?? 0 };
+  });
+
+export const e2eResetClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Order matters — children before parents.
+    await supabaseAdmin.from("tournaments").delete().eq("club_id", data.clubId);
+    await supabaseAdmin.from("leagues").delete().eq("club_id", data.clubId);
+    await supabaseAdmin.from("club_members").delete().eq("club_id", data.clubId);
+    await supabaseAdmin.from("clubs").delete().eq("id", data.clubId);
+    return { ok: true };
+  });
