@@ -70,10 +70,13 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
+type FilterTab = "all" | "clubs" | "sessions" | "other";
+
 function NotificationsPage() {
   const navigate = useNavigate();
   const meId = useUserId();
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [filter, setFilter] = useState<FilterTab>("all");
 
   useEffect(() => {
     let cancel = false;
