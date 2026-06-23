@@ -67,7 +67,7 @@ describe("Staff Lens surfaces — visibility gates", () => {
   it("StaffOnly renders children when lens is enabled", () => {
     lensState.enabled = true;
     render(<StaffOnly><span>secret</span></StaffOnly>);
-    expect(screen.getByText("secret")).toBeInTheDocument();
+    expect(screen.queryByText("secret")).not.toBeNull();
   });
 
   it("StaffLensBanner is hidden when not enabled", () => {
@@ -79,8 +79,8 @@ describe("Staff Lens surfaces — visibility gates", () => {
     lensState.enabled = true;
     lensState.actionsToday = 3;
     render(<StaffLensBanner />);
-    expect(screen.getByText(/STAFF LENS/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 actions today/i)).toBeInTheDocument();
+    expect(screen.queryByText(/STAFF LENS/i)).not.toBeNull();
+    expect(screen.queryByText(/3 actions today/i)).not.toBeNull();
   });
 
   it("StaffLensToggle hides for non-staff", () => {
@@ -93,15 +93,15 @@ describe("Staff Lens surfaces — visibility gates", () => {
     lensState.killSwitchEnabled = false;
     render(<StaffLensToggle />);
     const btn = screen.getByRole("button");
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute("aria-disabled", "true");
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("StaffLensToggle shows ON state when staff + opted in", () => {
     lensState.isStaff = true;
     lensState.enabled = true;
     render(<StaffLensToggle />);
-    expect(screen.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("StaffLensKillSwitchCard hides for non-admin", () => {
@@ -114,8 +114,8 @@ describe("Staff Lens surfaces — visibility gates", () => {
     lensState.isAdmin = true;
     lensState.killSwitchEnabled = true;
     render(<StaffLensKillSwitchCard />);
-    expect(screen.getByText(/Staff Lens master switch/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /disable globally/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Staff Lens master switch/i)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /disable globally/i })).not.toBeNull();
   });
 });
 
