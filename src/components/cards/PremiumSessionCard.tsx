@@ -59,8 +59,7 @@ import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
-import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { TierName } from "@/components/identity/TierName";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 
 export type PremiumSession = {
   id: string;
