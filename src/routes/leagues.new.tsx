@@ -8,9 +8,13 @@ import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/leagues/new")({
   validateSearch: (s: Record<string, unknown>) => {
-    const raw = typeof s.clubId === "string" ? s.clubId : undefined;
+    const raw = typeof s.clubId === "string" ? s.clubId.trim() : "";
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    return { clubId: raw && UUID_RE.test(raw) ? raw : undefined };
+    const valid = raw && UUID_RE.test(raw);
+    return {
+      clubId: valid ? raw : undefined,
+      clubIdInvalid: !!raw && !valid,
+    };
   },
   head: () => ({ meta: [{ title: "Create League — ILWIR" }] }),
   component: NewLeague,
