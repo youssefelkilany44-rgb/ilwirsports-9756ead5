@@ -2074,7 +2074,7 @@ function CommunityBuilderSection({
                 Community Builder · Lv {builder?.level ?? 1}
               </p>
               <p className="mt-0.5 truncate text-[11px] text-mist">
-                {builderQ.isLoading
+                {!mounted || builderQ.isLoading
                   ? "Loading your impact…"
                   : hasError
                   ? "Couldn't load stats"
@@ -2082,6 +2082,7 @@ function CommunityBuilderSection({
                   ? "Share a session to bring brothers in"
                   : `${builder!.referrals} brothers joined through your shares`}
               </p>
+
             </div>
             <div className="text-right">
               <p className="font-display text-base font-bold text-pearl leading-none">
