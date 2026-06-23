@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Bell,
   Users,
@@ -33,6 +32,7 @@ import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 import { usePushState } from "@/hooks/use-push-state";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: () => requireAuthClient(),

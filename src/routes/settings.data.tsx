@@ -4,7 +4,6 @@ import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   ArrowRight,
   ChevronRight,
@@ -26,6 +25,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 import { exportMyData, getDeletionStatus } from "@/lib/account.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/data")({
   beforeLoad: () => requireAuthClient(),

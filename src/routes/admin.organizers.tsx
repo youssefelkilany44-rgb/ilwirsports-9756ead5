@@ -12,12 +12,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Inbox, Loader2, MessageCircle, ShieldAlert } from "lucide-react";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   listOrganizerApplications,
   decideOrganizerApplication,
 } from "@/lib/organizer.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/admin/organizers")({
   beforeLoad: async ({ location }) => {

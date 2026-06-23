@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Moon,
   BellRing,
@@ -25,6 +24,7 @@ import { MotionPreferenceSettings } from "@/components/settings/MotionPreference
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/barakah")({
   beforeLoad: () => requireAuthClient(),

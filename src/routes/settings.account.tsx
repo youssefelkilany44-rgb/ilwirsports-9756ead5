@@ -4,7 +4,6 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   ChevronRight,
   KeyRound,
@@ -18,6 +17,7 @@ import { getClientUserId } from "@/lib/require-auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/account")({
   beforeLoad: () => requireAuthClient(),

@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useServerFn } from "@tanstack/react-start";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   ShieldAlert,
   HeartCrack,
@@ -19,6 +18,7 @@ import {
   requestAccountDeletion,
   cancelAccountDeletion,
   getDeletionStatus } from "@/lib/account.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/data/delete")({
   beforeLoad: () => requireAuthClient(),

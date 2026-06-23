@@ -15,7 +15,6 @@ import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   getDefaultSportSettings,
   isSportSettingsValid,
   sanitizeSportSettings,
@@ -23,6 +22,7 @@ import { BackButton } from "@/components/navigation/BackButton";
   type SportSettingsValue,
 } from "@/lib/sport-settings";
 import { updateSessionSportSettings } from "@/lib/sessions.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/settings")({
   beforeLoad: async ({ params }) => {

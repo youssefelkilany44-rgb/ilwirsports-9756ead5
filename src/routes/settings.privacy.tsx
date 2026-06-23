@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Ban,
   Eye,
@@ -20,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/privacy")({
   beforeLoad: () => requireAuthClient(),

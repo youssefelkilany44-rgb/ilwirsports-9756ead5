@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { openWhatsAppShare } from "@/lib/external-open";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Users,
   CheckCircle2,
@@ -46,6 +45,7 @@ import {
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
 import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsSheet";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {

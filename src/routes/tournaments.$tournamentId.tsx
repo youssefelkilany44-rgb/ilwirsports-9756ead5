@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   registerTeam,
   withdrawTeam,
   generateBracket,
@@ -23,6 +22,7 @@ import { CompletionScene } from "@/components/ui/ilwir";
 import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { TournamentOnboardingSheet } from "@/components/tournaments/TournamentOnboardingSheet";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),

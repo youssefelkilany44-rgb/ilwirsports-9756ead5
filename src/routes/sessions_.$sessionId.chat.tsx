@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { SmartImage } from "@/components/SmartImage";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Send,
   Loader2,
@@ -39,6 +38,7 @@ import { SystemRow } from "@/components/chat/SystemRow";
 import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuote";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {

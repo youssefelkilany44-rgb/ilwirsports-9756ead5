@@ -1,7 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft, LogOut, ShieldCheck, FileText, Sparkles,
   User, Trophy, Moon, Bell, Lock, LifeBuoy, ShieldAlert, Crown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +17,7 @@ import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsPrimit
 import { SettingsSearch } from "@/components/settings/SettingsSearch";
 import { ResetAllSettings } from "@/components/settings/ResetAllSettings";
 import { useI18n } from "@/lib/i18n";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings")({
   beforeLoad: () => requireAuthClient(),

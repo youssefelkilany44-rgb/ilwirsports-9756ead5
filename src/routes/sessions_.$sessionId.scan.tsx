@@ -2,7 +2,6 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Camera,
   CheckCircle2,
@@ -23,6 +22,7 @@ import {
   lookupParticipantForScan,
 } from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/scan")({
   beforeLoad: async () => {

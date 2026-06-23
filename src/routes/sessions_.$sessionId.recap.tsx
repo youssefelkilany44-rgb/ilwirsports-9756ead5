@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Crown,
   Shield,
@@ -22,6 +21,7 @@ import { getSessionDetail } from "@/lib/sessions.functions";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { BackButton } from "@/components/navigation/BackButton";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

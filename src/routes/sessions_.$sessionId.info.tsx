@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useUserId } from "@/hooks/use-user-id";
 import { motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Calendar,
   Clock,
@@ -45,6 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {

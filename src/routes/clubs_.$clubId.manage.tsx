@@ -14,7 +14,6 @@ import {
   approveClubMembership,
   rejectClubMembership,
 } from "@/lib/club-fees.functions";
-import { BackButton } from "@/components/navigation/BackButton";
 import { MembershipRow } from "@/components/clubs/MembershipRow";
 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -25,6 +24,7 @@ import {
   clubConsoleReturnTo,
   upgradeCtaAnalyticsPayload,
 } from "@/lib/club-console-helpers";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),

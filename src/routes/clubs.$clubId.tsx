@@ -14,7 +14,6 @@ import { listClubPlans } from "@/lib/club-fees.functions";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { PlayerChip } from "@/components/identity/PlayerChip";
-import { BackButton } from "@/components/navigation/BackButton";
 
 
 import {
@@ -27,6 +26,7 @@ import {
 } from "@/lib/clubs.functions";
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/clubs/$clubId")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),

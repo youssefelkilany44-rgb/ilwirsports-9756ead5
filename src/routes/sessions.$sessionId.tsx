@@ -5,7 +5,6 @@ import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
-import { BackButton } from "@/components/navigation/BackButton";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -125,6 +124,7 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
 }
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>

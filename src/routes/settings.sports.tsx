@@ -4,7 +4,6 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   ArrowRight,
   CalendarCheck,
@@ -26,6 +25,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/sports")({
   beforeLoad: () => requireAuthClient(),

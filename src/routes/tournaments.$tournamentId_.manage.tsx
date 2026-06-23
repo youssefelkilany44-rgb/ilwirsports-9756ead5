@@ -12,7 +12,6 @@ import { ArrowLeft, CheckCircle2, Loader2, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   listRegistrations,
   approveRegistration,
   scheduleMatchAsSession,
@@ -21,6 +20,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
   head: () => ({ meta: [{ title: "Manage Tournament — ILWIR" }] }),

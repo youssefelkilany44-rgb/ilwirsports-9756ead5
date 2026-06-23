@@ -8,7 +8,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { HostLimitNudge } from "@/components/membership/HostLimitNudge";
 import {
-import { BackButton } from "@/components/navigation/BackButton";
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -66,6 +65,7 @@ import {
   validateSportSettings,
 } from "@/lib/sport-settings";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/new")({
   beforeLoad: async () => requireAuthClient(),
