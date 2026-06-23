@@ -8,6 +8,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/admin/dm-security")({
   beforeLoad: async () => requireAuthClient(),
@@ -307,9 +308,7 @@ function DmSecurityPage() {
   return (
     <div className="min-h-screen bg-onyx text-pearl">
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-gold/15 bg-onyx/95 px-3 py-3 backdrop-blur-md">
-        <Link to="/admin" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/admin" />
         <div className="flex-1">
           <h1 className="flex items-center gap-2 text-sm font-semibold tracking-wide">
             <ShieldAlert className="h-4 w-4 text-emerald-glow" /> DM & Realtime Security

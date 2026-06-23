@@ -4,6 +4,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   ArrowRight,
   CalendarCheck,
@@ -79,13 +80,7 @@ function SportsIdentityPage() {
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Identity

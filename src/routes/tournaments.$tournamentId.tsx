@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   registerTeam,
   withdrawTeam,
   generateBracket,
@@ -173,9 +174,7 @@ function TournamentDetail() {
         onDone={() => setRegisteredName(null)}
       />
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-semibold truncate">{tournament.name}</h1>
           <div className="text-xs text-muted-foreground">

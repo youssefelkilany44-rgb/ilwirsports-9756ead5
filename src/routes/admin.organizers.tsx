@@ -12,6 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Inbox, Loader2, MessageCircle, ShieldAlert } from "lucide-react";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   listOrganizerApplications,
   decideOrganizerApplication,
 } from "@/lib/organizer.functions";
@@ -70,13 +71,7 @@ function AdminOrganizersPage() {
   return (
     <div className="min-h-dvh bg-background pb-20">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
-        <Link
-          to="/admin"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/admin" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Admin</p>
           <h1 className="font-display text-2xl font-bold text-pearl">Organizer applications</h1>

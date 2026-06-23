@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { openWhatsAppShare } from "@/lib/external-open";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Users,
   CheckCircle2,
@@ -177,13 +178,7 @@ function HostDashboard() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
             Host Ops

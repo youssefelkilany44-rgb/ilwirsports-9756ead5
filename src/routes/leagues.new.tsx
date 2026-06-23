@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { createLeague } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/leagues/new")({
   validateSearch: (s: Record<string, unknown>) => {
@@ -64,7 +65,7 @@ function NewLeague() {
   return (
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2"><ArrowLeft className="size-5" /></button>
+        <BackButton fallbackTo="/compete" />
         <div>
           <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Organizer</p>
           <h1 className="text-xl font-semibold inline-flex items-center gap-2"><Trophy className="size-5" /> New league</h1>

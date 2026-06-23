@@ -8,6 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
 import { HostLimitNudge } from "@/components/membership/HostLimitNudge";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -600,12 +601,7 @@ function NewSessionPage() {
       />
 
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-        <Link
-          to="/sessions"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist transition hover:border-emerald-core/40 hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Step {step + 1} of {STEPS.length}

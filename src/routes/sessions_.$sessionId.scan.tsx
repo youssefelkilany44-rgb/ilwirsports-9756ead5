@@ -2,6 +2,7 @@ import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Camera,
   CheckCircle2,
@@ -457,13 +458,7 @@ function ScannerPage() {
         onDone={() => setCelebrate(null)}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Attendance scanner

@@ -11,6 +11,7 @@ import { TypingDots } from "@/components/chat/TypingDots";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useMutualContext } from "@/hooks/use-mutual-context";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/dm/$participantUserId")({
   beforeLoad: async () => requireAuthClient(),
@@ -321,14 +322,7 @@ function DmThreadPage() {
     <div className="flex min-h-dvh flex-col bg-background">
       {/* Header */}
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-          aria-label="Back to session"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex min-w-0 items-center gap-3">
           <PlayerAvatar
             userId={peer?.id}

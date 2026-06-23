@@ -5,6 +5,7 @@ import { ArrowLeft, Ban, Loader2, UserMinus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/privacy/blocked")({
   beforeLoad: () => requireAuthClient(),
@@ -68,13 +69,7 @@ function BlockedPage() {
             "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings/privacy"
-          aria-label={t("settings.back")}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Privacy

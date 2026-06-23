@@ -7,6 +7,7 @@ import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { TabGuide } from "@/components/admin/TabGuide";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/admin/support")({
   beforeLoad: async ({ location }) => {
@@ -82,9 +83,7 @@ function AdminSupportPage() {
       <div className="px-5 pt-5"><TabGuide tab="support" /></div>
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
 
-        <Link to="/settings" aria-label="Back" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl">
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/chats" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Admin</p>
           <h1 className="font-display text-2xl font-bold text-pearl">Support inbox</h1>

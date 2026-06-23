@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Crown,
   Megaphone,
@@ -80,12 +81,7 @@ function ClubRoomPage() {
         }
       >
         <div className="absolute inset-0 bg-gradient-to-b from-onyx/30 via-transparent to-background" />
-        <Link
-          to="/chats"
-          className="absolute left-4 top-4 grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] text-pearl backdrop-blur-xl"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/clubs" />
         <Link
           to="/clubs/$clubId"
           params={{ clubId }}

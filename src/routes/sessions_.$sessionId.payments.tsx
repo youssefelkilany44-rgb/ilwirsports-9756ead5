@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Check,
   X,
@@ -470,13 +471,7 @@ function PaymentsConsole() {
   return (
     <div className="min-h-screen bg-background pb-16">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
             Payments console

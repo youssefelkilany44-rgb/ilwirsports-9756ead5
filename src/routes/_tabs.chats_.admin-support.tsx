@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/_tabs/chats_/admin-support")({
   head: () => ({ meta: [{ title: "Support inbox — ILWIR" }] }),
@@ -88,13 +89,7 @@ function AdminSupportInChats() {
   return (
     <div className="relative min-h-dvh bg-background pb-28">
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/chats"
-          aria-label="Back to chats"
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/chats" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">Chats · Admin</p>
           <h1 className="font-display text-xl font-bold text-pearl">Support inbox</h1>

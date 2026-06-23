@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   ArrowLeft,
   Ban,
   Eye,
@@ -156,13 +157,7 @@ function PrivacySettingsPage() {
             "radial-gradient(60% 60% at 50% 0%, oklch(0.42 0.12 160 / 0.28), transparent 70%), radial-gradient(40% 30% at 80% 10%, oklch(0.78 0.14 85 / 0.14), transparent 70%)" }}
       />
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings"
-          aria-label={t("settings.back")}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-xl transition hover:text-pearl hover:border-emerald-glow/40"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div className="min-w-0 flex-1">
           <p className={`text-[10px] font-semibold uppercase ${tracking} text-emerald-glow`}>
             {t("settings.eyebrow.safety")}

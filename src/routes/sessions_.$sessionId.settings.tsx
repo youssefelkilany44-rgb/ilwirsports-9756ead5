@@ -15,6 +15,7 @@ import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import {
+import { BackButton } from "@/components/navigation/BackButton";
   getDefaultSportSettings,
   isSportSettingsValid,
   sanitizeSportSettings,
@@ -93,13 +94,7 @@ function SessionSettingsEdit() {
   return (
     <div className="relative min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+6rem)]">
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Edit settings

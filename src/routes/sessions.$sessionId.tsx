@@ -5,6 +5,7 @@ import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
+import { BackButton } from "@/components/navigation/BackButton";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -93,9 +94,7 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">Session</h1>
       </header>
       <main className="flex min-h-[60vh] items-center justify-center px-5 text-center">
@@ -720,9 +719,7 @@ function SessionDetailPageInner() {
         onClose={() => setShowApprovalCelebration(false)}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link to="/sessions" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl flex items-center gap-2 min-w-0">
           <span className="truncate">{s.title}</span>
           {(s as any).is_golden && <GoldenBadge showTooltip />}
