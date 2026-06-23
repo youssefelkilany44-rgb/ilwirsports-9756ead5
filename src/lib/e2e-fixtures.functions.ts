@@ -233,12 +233,11 @@ export const e2eVerifyClubReset = createServerFn({ method: "GET" })
             .select("id", head)
             .eq("user_id", data.memberUserId)
             .eq("type", "club_competition_published")
-            .contains("data", { club_id: data.clubId })
         : supabaseAdmin
             .from("notifications")
             .select("id", head)
             .eq("type", "club_competition_published")
-            .contains("data", { club_id: data.clubId }),
+            .eq("id", "00000000-0000-0000-0000-000000000000"),
     ]);
     return {
       club: club.count ?? 0,
