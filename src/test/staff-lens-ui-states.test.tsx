@@ -42,9 +42,11 @@ afterEach(() => {
 function SurfaceHarness({
   initial = "loading",
   refetch,
+  retryFails = false,
 }: {
   initial?: "loading" | "error" | "empty" | "data";
   refetch?: () => void;
+  retryFails?: boolean;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -61,7 +63,8 @@ function SurfaceHarness({
             <button
               onClick={() => {
                 refetch?.();
-                setState("data");
+                // Simulate a failed retry: stay in error state.
+                setState(retryFails ? "error" : "data");
               }}
             >
               Retry
