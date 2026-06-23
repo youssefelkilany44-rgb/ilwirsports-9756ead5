@@ -45,6 +45,9 @@ const KNOWN_DEBT: string[] = [
   "src/test/cold-start-flash.test.ts",
   "src/test/hydration-telemetry.test.ts",
   "src/test/no-raw-auth-getsession.test.ts",
+  // Global Supabase mock — references getSession/getUser by name inside a
+  // JSDoc comment and a `vi.fn()` mock surface; no runtime call site.
+  "src/test/setup.ts",
 ];
 
 describe("raw supabase.auth.get* call sites", () => {

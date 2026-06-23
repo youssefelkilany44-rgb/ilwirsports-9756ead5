@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lock, Sparkles, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 type FlexPlayerRow = {
   id: string;
@@ -23,12 +24,12 @@ export function FlexProfileSection({ userId }: { userId: string }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { if (!cancelled) setViewerTier("free"); return; }
+      const uid = await currentUserId();
+      if (!uid) { if (!cancelled) setViewerTier("free"); return; }
       const { data } = await supabase
         .from("profiles")
         .select("display_tier")
-        .eq("id", user.id)
+        .eq("id", uid)
         .maybeSingle();
       if (!cancelled) setViewerTier(((data as any)?.display_tier as string) ?? "free");
     })();
