@@ -334,21 +334,21 @@ export const updateMatchScore = createServerFn({ method: "POST" })
             .maybeSingle();
           const winnerUserId = (team as any)?.captain_id ?? null;
           if (winnerUserId) {
-            await supabase
-              .from("tournament_celebrations")
-              .insert({ tournament_id: updated.tournament_id, winner_user_id: winnerUserId } as any)
-              .then(() => {})
-              .catch(() => {});
-            await supabase
-              .from("admin_audit_log")
-              .insert({
-                action: "tournament.champion_celebrated",
-                target_type: "tournament",
-                target_id: updated.tournament_id,
-                metadata: { winner_user_id: winnerUserId } as any,
-              } as any)
-              .then(() => {})
-              .catch(() => {});
+            try {
+              await supabase
+                .from("tournament_celebrations")
+                .insert({ tournament_id: updated.tournament_id, winner_user_id: winnerUserId } as any);
+            } catch { /* idempotent: ON CONFLICT noop */ }
+            try {
+              await supabase
+                .from("admin_audit_log")
+                .insert({
+                  action: "tournament.champion_celebrated",
+                  target_type: "tournament",
+                  target_id: updated.tournament_id,
+                  metadata: { winner_user_id: winnerUserId } as any,
+                } as any);
+            } catch { /* audit best-effort */ }
           }
         }
       }
