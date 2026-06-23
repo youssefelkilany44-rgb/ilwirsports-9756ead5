@@ -10,6 +10,7 @@ import {
   setDiagnosticsCollapsed,
 } from "@/lib/admin-nav-prefs.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { getLastAppPath } from "@/lib/last-app-path";
 import { traceRedirect } from "@/lib/redirect-trace";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
