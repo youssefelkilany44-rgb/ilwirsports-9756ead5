@@ -24,16 +24,9 @@ const status: any = {
   actionsToday: 0,
   permissions: {},
 };
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => async () => status,
-}));
-vi.mock("@/lib/staff-lens.functions", async () => {
-  const actual = await vi.importActual<any>("@/lib/staff-lens.functions");
-  return {
-    ...actual,
-    getMyStaffStatus: vi.fn(),
-    setStaffLensKillSwitch: vi.fn(),
-  };
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return { ...actual, useServerFn: () => async () => status };
 });
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: any) => <a href={to} {...rest}>{children}</a>,
