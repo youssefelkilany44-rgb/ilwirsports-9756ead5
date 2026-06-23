@@ -23,6 +23,8 @@ import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { TournamentOnboardingSheet } from "@/components/tournaments/TournamentOnboardingSheet";
 import { BackButton } from "@/components/navigation/BackButton";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -47,14 +49,15 @@ function TournamentDetail() {
   const fetchLeaderboard = useServerFn(getLeaderboard);
   const cancelReg = useServerFn(cancelTournamentRegistration);
 
-  const { data: tournament } = useQuery({
+  const { data: tournament, isLoading: loadingTournament, isError: tournamentError, refetch: refetchTournament } = useQuery({
     queryKey: ["t", tournamentId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("tournaments")
         .select("*")
         .eq("id", tournamentId)
         .single();
+      if (error) throw error;
       return data;
     },
   });
@@ -147,13 +150,50 @@ function TournamentDetail() {
     }
   }
 
-  if (!tournament) {
+  if (loadingTournament) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="size-5 animate-spin" />
+      <div className="min-h-screen px-5 pt-6 space-y-4">
+        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-20 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
+        <div className="relative h-56 w-full overflow-hidden rounded-2xl border border-border bg-card/60"><Shimmer /></div>
       </div>
     );
   }
+  if (tournamentError) {
+    return (
+      <div className="min-h-screen pt-6">
+        <ErrorState
+          title="Couldn't load this tournament"
+          description="Check your connection and try again."
+          action={
+            <button
+              onClick={() => refetchTournament()}
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  if (!tournament) {
+    return (
+      <div className="min-h-screen pt-6">
+        <EmptyState
+          icon={Trophy}
+          title="Tournament not found"
+          description="It may have ended or been removed."
+          action={
+            <Link to="/compete" className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold">
+              Back to compete
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
 
   const tabs: Tab[] =
     tournament.format === "round_robin"
