@@ -220,4 +220,3 @@ export const e2eVerifyClubReset = createServerFn({ method: "GET" })
       notifications: notifications.count ?? 0,
     };
   });
-  });
