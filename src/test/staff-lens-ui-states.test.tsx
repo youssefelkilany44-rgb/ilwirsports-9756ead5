@@ -179,24 +179,28 @@ describe("Surface parity — leaderboard / chats / discover", () => {
 
   it.each(variants)(
     "%s surface: skeleton has aria-busy, empty has no alert, error has role=alert",
-    (_label) => {
+    (label) => {
       asAuthorizedStaff(useStaffLens);
-      const { rerender } = render(
-        <StaffOnly>
+
+      const { unmount: u1 } = render(
+        <StaffOnly key={`${label}-load`}>
           <SurfaceHarness initial="loading" />
         </StaffOnly>,
       );
       expect(screen.getByTestId("skel")).toHaveAttribute("aria-busy", "true");
+      u1();
 
-      rerender(
-        <StaffOnly>
+      const { unmount: u2 } = render(
+        <StaffOnly key={`${label}-empty`}>
           <SurfaceHarness initial="empty" />
         </StaffOnly>,
       );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByText(/Nothing here yet/i)).toBeInTheDocument();
+      u2();
 
-      rerender(
-        <StaffOnly>
+      render(
+        <StaffOnly key={`${label}-err`}>
           <SurfaceHarness initial="error" />
         </StaffOnly>,
       );
