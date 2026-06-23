@@ -305,19 +305,52 @@ function LeaderboardsPage() {
         {/* List */}
         <div className="space-y-2">
           {isLoading && (
-            <div className="text-sm text-muted-foreground py-8 text-center">Loading…</div>
-          )}
-          {!isLoading && board === "club" && !opts?.myClubs?.length && (
-            <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-              Join a club to see club rankings.
+            <div className="space-y-2" aria-busy="true" aria-label="Loading leaderboard">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 rounded-xl border border-border/50 bg-card/40 p-3"
+                >
+                  <div className="h-4 w-5 rounded bg-white/[0.06]" />
+                  <div className="h-9 w-9 rounded-full bg-white/[0.06]" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 w-2/3 rounded bg-white/[0.06]" />
+                    <div className="h-2 w-1/3 rounded bg-white/[0.04]" />
+                  </div>
+                  <div className="h-3 w-12 rounded bg-white/[0.06]" />
+                </div>
+              ))}
             </div>
           )}
-          {!isLoading && rows.length === 0 && (
-            <div className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-              No entries yet for this board.
-            </div>
+          {!isLoading && isError && (
+            <ErrorState
+              title="Couldn't load leaderboard"
+              description="Check your connection and try again."
+              action={
+                <button
+                  onClick={() => refetch()}
+                  className="rounded-full border border-border bg-card px-4 py-1.5 text-xs text-pearl"
+                >
+                  Retry
+                </button>
+              }
+            />
           )}
-          {visible.map((r) => <Row key={r.user_id} r={r} board={board} />)}
+          {!isLoading && !isError && board === "club" && !opts?.myClubs?.length && (
+            <EmptyState
+              icon={Medal}
+              title="Join a club to compete"
+              description="Club boards rank your crews against each other."
+            />
+          )}
+          {!isLoading && !isError && rows.length === 0 && board !== "club" && (
+            <EmptyState
+              icon={Trophy}
+              title="No entries yet"
+              description="Be the first on this board — play a session to get on the ladder."
+            />
+          )}
+          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} />)}
 
           {rows.length > visibleCount && (
             <button
