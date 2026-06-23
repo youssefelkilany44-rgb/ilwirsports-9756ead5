@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
+import { Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Trophy, Users, UserPlus, UserMinus, CreditCard, Crown } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
