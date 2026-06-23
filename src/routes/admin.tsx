@@ -10,6 +10,7 @@ import {
   setDiagnosticsCollapsed,
 } from "@/lib/admin-nav-prefs.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { getLastAppPath } from "@/lib/last-app-path";
 import { traceRedirect } from "@/lib/redirect-trace";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import {
@@ -81,11 +82,11 @@ export const Route = createFileRoute("/admin")({
     try {
       const res = await getStaffRole();
       if (!res?.isStaff) {
-        traceRedirect("admin.beforeLoad", "/admin/login", {
+        traceRedirect("admin.beforeLoad", "/", {
           pathname: location.pathname,
           reason: "not-staff",
         });
-        throw redirect({ to: "/admin/login" as any });
+        throw redirect({ to: "/" as any, search: { notice: "admin-only" } as any });
       }
     } catch (e: any) {
       if (isRedirect(e)) throw e;
@@ -502,15 +503,20 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 
 
       <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
-        <Link
-          to="/"
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100"
+        <button
+          type="button"
+          onClick={() => {
+            const dest = getLastAppPath();
+            onNavigate?.();
+            window.location.assign(dest);
+          }}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100 min-h-[44px]"
         >
           <LayoutDashboard className="h-4 w-4" /> Back to app
-        </Link>
+        </button>
         <button
           onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200 min-h-[44px]"
         >
           <LogOut className="h-4 w-4" /> Sign out
         </button>
@@ -584,6 +590,18 @@ function AdminShell() {
                 <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
+
+            {/* Mobile-only back-to-app — large tap target, always visible */}
+            <button
+              type="button"
+              onClick={() => navigate({ to: getLastAppPath() as any })}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/10 md:hidden"
+              aria-label="Back to app"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>App</span>
+            </button>
+
 
             {/* Command palette trigger */}
             <button

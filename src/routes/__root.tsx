@@ -49,6 +49,8 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { SessionExpiredSheet } from "@/components/auth/SessionExpiredSheet";
 import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
 import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
+import { recordAppPath } from "@/lib/last-app-path";
+import { toast } from "sonner";
 import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
 import { FlexCelebrationsHost } from "@/components/leagues/flex/FlexCelebrationsHost";
 import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonCelebrationsHost";
@@ -274,7 +276,21 @@ function RootComponent() {
 
   useEffect(() => installDynamicImportRecovery(), []);
   useEffect(() => installServerFnBreadcrumbs(), []);
-  useEffect(() => recordVisitedRoute(`${pathname}${typeof window !== "undefined" ? window.location.search : ""}`), [pathname]);
+  useEffect(() => {
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const full = `${pathname}${search}`;
+    recordVisitedRoute(full);
+    recordAppPath(full);
+    // Friendly toast when redirected here by the admin guard.
+    if (typeof window !== "undefined" && search.includes("notice=admin-only")) {
+      toast.error("That area is staff-only. You've been returned to the app.");
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("notice");
+        window.history.replaceState({}, "", url.pathname + (url.search ? url.search : "") + url.hash);
+      } catch { /* ignore */ }
+    }
+  }, [pathname]);
 
   // Apply persisted theme preference (day/night) to <html> on mount and
   // whenever it changes. SSR renders night by default; the .light class is
