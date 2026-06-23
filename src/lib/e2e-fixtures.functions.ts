@@ -126,13 +126,53 @@ export const e2eReadBellCounts = createServerFn({ method: "GET" })
     return { club_competition_published: count ?? 0 };
   });
 
+export const e2eReadLatestNotification = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertGate(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("notifications")
+      .select("id, type, data, created_at")
+      .eq("user_id", data.userId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw new Response(error.message, { status: 500 });
+    return { row: rows?.[0] ?? null };
+  });
+
 export const e2eResetClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        memberUserId: z.string().uuid().optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Order matters — children before parents.
+    // Clear any notifications fanned out by the publish triggers for this
+    // club before deleting the club itself, so member state is pristine
+    // for the next test run regardless of FK cascade behaviour.
+    if (data.memberUserId) {
+      await supabaseAdmin
+        .from("notifications")
+        .delete()
+        .eq("user_id", data.memberUserId)
+        .eq("type", "club_competition_published")
+        .contains("data", { club_id: data.clubId });
+    } else {
+      await supabaseAdmin
+        .from("notifications")
+        .delete()
+        .eq("type", "club_competition_published")
+        .contains("data", { club_id: data.clubId });
+    }
     await supabaseAdmin.from("tournaments").delete().eq("club_id", data.clubId);
     await supabaseAdmin.from("leagues").delete().eq("club_id", data.clubId);
     await supabaseAdmin.from("club_members").delete().eq("club_id", data.clubId);
