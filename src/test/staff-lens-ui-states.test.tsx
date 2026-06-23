@@ -42,9 +42,11 @@ afterEach(() => {
 function SurfaceHarness({
   initial = "loading",
   refetch,
+  retryFails = false,
 }: {
   initial?: "loading" | "error" | "empty" | "data";
   refetch?: () => void;
+  retryFails?: boolean;
 }) {
   const [state, setState] = useState(initial);
   return (
@@ -61,7 +63,8 @@ function SurfaceHarness({
             <button
               onClick={() => {
                 refetch?.();
-                setState("data");
+                // Simulate a failed retry: stay in error state.
+                setState(retryFails ? "error" : "data");
               }}
             >
               Retry
@@ -168,6 +171,59 @@ describe("Staff Lens UI states — shared transitions", () => {
     // Whole surface is gated away; unauthorized users see nothing.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByTestId("to-error")).not.toBeInTheDocument();
+  });
+
+  it("retry that fails keeps UI in ErrorState with alert still visible", () => {
+    asAuthorizedStaff(useStaffLens);
+    const refetch = vi.fn();
+
+    render(
+      <StaffOnly>
+        <SurfaceHarness initial="error" refetch={refetch} retryFails />
+      </StaffOnly>,
+    );
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+    // Failed retry → still in error state, alert remains, data never appears.
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByTestId("data")).not.toBeInTheDocument();
+
+    // A second retry that still fails keeps the alert visible.
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(refetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it("rapid kill-switch toggling during loading: skeleton → hidden → skeleton", () => {
+    // Simulates an admin flipping the global kill switch on/off while a
+    // discover-style surface is mid-load. The surface must follow the
+    // current enabled state on every render without surfacing an error.
+    asAuthorizedStaff(useStaffLens);
+    const { rerender } = render(
+      <StaffOnly>
+        <SurfaceHarness initial="loading" />
+      </StaffOnly>,
+    );
+    expect(screen.getByTestId("skel")).toBeInTheDocument();
+
+    tripKillSwitch(useStaffLens);
+    rerender(
+      <StaffOnly>
+        <SurfaceHarness initial="loading" />
+      </StaffOnly>,
+    );
+    expect(screen.queryByTestId("skel")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    asAuthorizedStaff(useStaffLens);
+    rerender(
+      <StaffOnly>
+        <SurfaceHarness initial="loading" />
+      </StaffOnly>,
+    );
+    expect(screen.getByTestId("skel")).toBeInTheDocument();
   });
 });
 

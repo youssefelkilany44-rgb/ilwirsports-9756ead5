@@ -1,8 +1,8 @@
 /**
  * Slice 11 — verify <StaffOnly fallbackOnError /> renders a safe
  * <ErrorState/> when the underlying status query 401/403s, instead of
- * silently hiding the surface. Exercises the jest-dom matchers wired
- * up in src/test/setup.ts.
+ * silently hiding the surface. Now uses the shared `setStaffLens` helper
+ * to keep mock shape consistent across Staff Lens UI tests.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
@@ -13,17 +13,20 @@ vi.mock("@/hooks/use-staff-lens", () => ({
 
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { StaffOnly } from "@/components/staff/StaffOnly";
-
-const mockHook = useStaffLens as unknown as ReturnType<typeof vi.fn>;
+import {
+  setStaffLens,
+  asAuthorizedStaff,
+  tripKillSwitch,
+} from "@/test/helpers/staff-lens";
 
 afterEach(() => {
   cleanup();
-  mockHook.mockReset();
+  (useStaffLens as unknown as ReturnType<typeof vi.fn>).mockReset();
 });
 
 describe("StaffOnly — ErrorState integration", () => {
   it("renders ErrorState when authorization fails and fallbackOnError is set", () => {
-    mockHook.mockReturnValue({ enabled: false, isError: true });
+    setStaffLens(useStaffLens, { enabled: false, isError: true });
     render(
       <StaffOnly fallbackOnError>
         <span data-testid="secret">secret</span>
@@ -35,7 +38,7 @@ describe("StaffOnly — ErrorState integration", () => {
   });
 
   it("hides silently when fallbackOnError is not set (legacy behaviour)", () => {
-    mockHook.mockReturnValue({ enabled: false, isError: true });
+    setStaffLens(useStaffLens, { enabled: false, isError: true });
     render(
       <StaffOnly>
         <span data-testid="secret">secret</span>
@@ -46,7 +49,7 @@ describe("StaffOnly — ErrorState integration", () => {
   });
 
   it("renders children when enabled, even if isError is set", () => {
-    mockHook.mockReturnValue({ enabled: true, isError: false });
+    asAuthorizedStaff(useStaffLens);
     render(
       <StaffOnly fallbackOnError>
         <span data-testid="secret">secret</span>
@@ -57,7 +60,7 @@ describe("StaffOnly — ErrorState integration", () => {
   });
 
   it("hides children when kill switch flips enabled→false mid-session", () => {
-    mockHook.mockReturnValue({ enabled: true, isError: false });
+    asAuthorizedStaff(useStaffLens);
     const { rerender } = render(
       <StaffOnly fallbackOnError>
         <span data-testid="secret">secret</span>
@@ -65,15 +68,14 @@ describe("StaffOnly — ErrorState integration", () => {
     );
     expect(screen.getByTestId("secret")).toBeInTheDocument();
 
-    // Simulate kill switch tripping during the session.
-    mockHook.mockReturnValue({ enabled: false, isError: false });
+    tripKillSwitch(useStaffLens);
     rerender(
       <StaffOnly fallbackOnError>
         <span data-testid="secret">secret</span>
       </StaffOnly>,
     );
     expect(screen.queryByTestId("secret")).not.toBeInTheDocument();
-    // Not an error — kill switch is an intentional disable, no alert.
+    // Kill switch is intentional — not an error, so no alert.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
