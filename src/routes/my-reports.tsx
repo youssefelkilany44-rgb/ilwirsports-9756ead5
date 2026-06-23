@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, Flag, Loader2, CheckCircle2, Clock, XCircle, Eye } from "lucide-react";
+import { Flag, Loader2, CheckCircle2, Clock, XCircle, Eye } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { listMyReports, type MyReport } from "@/lib/gallery";
 import { toast } from "sonner";
 
