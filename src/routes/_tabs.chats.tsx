@@ -21,6 +21,7 @@ import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
+import { ErrorState } from "@/components/ui/empty-state";
 
 
 
