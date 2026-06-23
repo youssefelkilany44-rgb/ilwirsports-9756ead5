@@ -3,13 +3,10 @@
  * notification kind fans out to every club member when a league or
  * tournament tied to a club is published.
  *
- * Requires CI env (see docs/bell-badge-e2e.md):
- *   E2E_FIXTURES_ENABLED=1          (server-side; gates the fixture fns)
+ * Required env (see e2e.env.example + docs/bell-badge-e2e.md):
+ *   E2E_FIXTURES_ENABLED=1 (server-side)
  *   E2E_OWNER_EMAIL, E2E_OWNER_PASS (admin-role user)
  *   E2E_MEMBER_EMAIL, E2E_MEMBER_PASS, E2E_MEMBER_USER_ID
- *
- * Skipped automatically when those secrets are absent so the suite stays
- * green for contributors without admin credentials.
  */
 import { test, expect, type APIRequestContext } from "@playwright/test";
 
@@ -22,6 +19,15 @@ const ENV = {
 };
 
 const ready = Object.values(ENV).every(Boolean);
+
+// Force full trace + screenshot + video on EVERY attempt (incl. retries)
+// for this spec so notification-fanout flakes are diagnosable straight
+// from the Playwright HTML report.
+test.use({
+  trace: "on",
+  screenshot: "on",
+  video: "on",
+});
 
 async function readCount(request: APIRequestContext): Promise<number> {
   const res = await request.get(
@@ -45,33 +51,82 @@ async function readLatestRow(
   return (await res.json()).row ?? null;
 }
 
+/**
+ * Notification fan-out is async (DB trigger → fan-out fn → row insert →
+ * realtime). Poll up to `timeoutMs` for the count to reach `target` and
+ * the latest row to match the expected club. Reduces flake without
+ * masking real failures.
+ */
+async function waitForCountAndRow(
+  request: APIRequestContext,
+  target: number,
+  clubId: string,
+  timeoutMs = 10_000,
+): Promise<{ count: number; row: { type: string; data: { club_id?: string } } | null }> {
+  const deadline = Date.now() + timeoutMs;
+  let lastCount = -1;
+  let lastRow: Awaited<ReturnType<typeof readLatestRow>> = null;
+  while (Date.now() < deadline) {
+    lastCount = await readCount(request);
+    lastRow = await readLatestRow(request);
+    if (
+      lastCount === target &&
+      lastRow?.type === "club_competition_published" &&
+      lastRow?.data?.club_id === clubId
+    ) {
+      return { count: lastCount, row: lastRow };
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return { count: lastCount, row: lastRow };
+}
+
 test.describe("club_competition_published bell badge", () => {
   test.skip(!ready, "Set E2E_OWNER_* and E2E_MEMBER_* secrets to enable");
 
   let clubId: string | null = null;
 
-  test.afterEach(async ({ request }) => {
+  test.afterEach(async ({ request }, testInfo) => {
     if (!clubId) return;
-    // Hard reset: deletes leagues, tournaments, memberships, club, AND any
-    // notifications the publish triggers fanned out to the test member.
-    await request.post("/_serverFn/e2eResetClub", {
-      data: { data: { clubId, memberUserId: ENV.memberUserId } },
-    });
+    const id = clubId;
     clubId = null;
+
+    await request.post("/_serverFn/e2eResetClub", {
+      data: { data: { clubId: id, memberUserId: ENV.memberUserId } },
+    });
+
+    // Verify the reset actually landed before the next test starts —
+    // any leftover row would corrupt the next baseline snapshot.
+    const verify = await request.get(
+      `/_serverFn/e2eVerifyClubReset?data=${encodeURIComponent(
+        JSON.stringify({ clubId: id, memberUserId: ENV.memberUserId }),
+      )}`,
+    );
+    expect(verify.ok(), "reset verification call failed").toBeTruthy();
+    const state = await verify.json();
+    testInfo.annotations.push({
+      type: "reset-state",
+      description: JSON.stringify(state),
+    });
+    expect(state, "club state not fully reset after teardown").toMatchObject({
+      club: 0,
+      leagues: 0,
+      tournaments: 0,
+      members: 0,
+      notifications: 0,
+    });
   });
 
   test("league + tournament publish increment bell and write matching rows", async ({
     page,
     request,
   }) => {
-    // 1. Sign in as owner via the app's auth page.
     await page.goto("/auth");
     await page.getByLabel(/email/i).fill(ENV.ownerEmail!);
     await page.getByLabel(/password/i).fill(ENV.ownerPass!);
     await page.getByRole("button", { name: /sign in/i }).click();
     await page.waitForURL((u) => !u.pathname.startsWith("/auth"), { timeout: 15_000 });
 
-    // 2. Owner creates club + adds the test member.
     const club = await request.post("/_serverFn/e2eCreateClub", {
       data: { data: { name: `E2E Club ${Date.now()}` } },
     });
@@ -83,30 +138,28 @@ test.describe("club_competition_published bell badge", () => {
     });
     expect(add.ok()).toBeTruthy();
 
-    // 3. Snapshot baseline bell count for the member.
     const baseline = await readCount(request);
 
-    // 4. Publish a league.
+    // League publish → wait for +1.
     const lg = await request.post("/_serverFn/e2ePublishLeague", {
       data: { data: { clubId, name: "E2E League" } },
     });
     expect(lg.ok()).toBeTruthy();
 
-    // 5. Assert +1 AND that the latest row is the right kind + club.
-    expect(await readCount(request)).toBe(baseline + 1);
-    const afterLeague = await readLatestRow(request);
-    expect(afterLeague?.type).toBe("club_competition_published");
-    expect(afterLeague?.data?.club_id).toBe(clubId);
+    const afterLeague = await waitForCountAndRow(request, baseline + 1, clubId!);
+    expect(afterLeague.count).toBe(baseline + 1);
+    expect(afterLeague.row?.type).toBe("club_competition_published");
+    expect(afterLeague.row?.data?.club_id).toBe(clubId);
 
-    // 6. Publish a tournament — assert +2 and row shape again.
+    // Tournament publish → wait for +2.
     const tn = await request.post("/_serverFn/e2ePublishTournament", {
       data: { data: { clubId, name: "E2E Tournament" } },
     });
     expect(tn.ok()).toBeTruthy();
 
-    expect(await readCount(request)).toBe(baseline + 2);
-    const afterTourney = await readLatestRow(request);
-    expect(afterTourney?.type).toBe("club_competition_published");
-    expect(afterTourney?.data?.club_id).toBe(clubId);
+    const afterTourney = await waitForCountAndRow(request, baseline + 2, clubId!);
+    expect(afterTourney.count).toBe(baseline + 2);
+    expect(afterTourney.row?.type).toBe("club_competition_published");
+    expect(afterTourney.row?.data?.club_id).toBe(clubId);
   });
 });
