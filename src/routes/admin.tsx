@@ -591,14 +591,16 @@ function AdminShell() {
               </SheetContent>
             </Sheet>
 
-            {/* Mobile-only back-to-app — large tap target, always visible */}
+            {/* Global Back-to-app toggle — always visible in admin shell */}
             <button
               type="button"
+              data-testid="admin-back-to-app"
               onClick={() => navigate({ to: getLastAppPath() as any })}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/10 md:hidden"
-              aria-label="Back to app"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#02080a]"
+              aria-label="Back to app — return to your last visited page"
+              title="Back to app"
             >
-              <LayoutDashboard className="h-4 w-4" />
+              <LayoutDashboard className="h-4 w-4" aria-hidden />
               <span>App</span>
             </button>
 
