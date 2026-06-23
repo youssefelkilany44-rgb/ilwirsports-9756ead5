@@ -11,6 +11,8 @@ import { Map as MapIcon } from "lucide-react";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Compass } from "lucide-react";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({
