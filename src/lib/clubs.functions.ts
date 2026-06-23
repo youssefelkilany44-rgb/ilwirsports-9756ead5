@@ -309,10 +309,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
           .limit(10),
         supabase
           .from("club_rankings")
-          .select("user_id, points, wins, losses, mvp_count, profiles:profiles(display_name, avatar_url)")
+          .select("user_id, points, wins, losses, mvp_count, current_division, profiles:profiles(display_name, avatar_url)")
           .eq("club_id", clubUuid)
           .order("points", { ascending: false })
           .limit(20),
+
         supabase
           .from("club_sponsors")
           .select("sponsor:sponsors(id, name, logo_url, website, tier)")
