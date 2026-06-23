@@ -49,6 +49,20 @@ export interface PlayerChipProps {
   href?: string;
   /** Disable PlayerQuickSheet open on avatar tap. */
   noOpen?: boolean;
+  /**
+   * Axis of composition. `row` (default) = avatar | name | meta horizontally.
+   * `stacked` = avatar on top, name centered below, meta below name. Use
+   * `stacked` for vertical cards (e.g. rail cards). Bespoke layouts with
+   * extra elements between avatar and name (ChatBubble bubble column,
+   * MoverCard rank chip) remain documented exceptions.
+   */
+  layout?: "row" | "stacked";
+  /**
+   * Render only part of the chip. `full` (default) renders avatar + name.
+   * `avatar` renders only the AvatarTier (still tier-ringed + tap-to-open).
+   * `name` renders only the TierName line (with verified seam).
+   */
+  slot?: "full" | "avatar" | "name";
   className?: string;
 }
 
@@ -81,36 +95,67 @@ export function PlayerChip({
   subline,
   href,
   noOpen,
+  layout = "row",
+  slot = "full",
   className = "",
 }: PlayerChipProps) {
   const t = asDisplayTier(tier);
   const sub = subline ?? (handle ? `@${handle}` : null);
 
-  const body = (
-    <div className={`flex min-w-0 items-center gap-3 ${className}`}>
-      <AvatarTier
-        userId={userId}
-        avatarUrl={avatarUrl}
-        displayName={displayName}
-        tier={t}
-        size={AVATAR_PX[size]}
-        noOpen={noOpen || Boolean(href)}
-      />
-      <div className="min-w-0 flex-1">
-        <TierName
-          name={displayName}
-          tier={t}
-          verified={verified}
-          fallbackColor="text-pearl"
-          className={`${NAME_CLS[size]} truncate`}
-        />
-        {sub ? (
-          <div className="truncate text-[11px] text-mist">{sub}</div>
-        ) : null}
-      </div>
-      {meta ? <div className="shrink-0 text-right">{meta}</div> : null}
-    </div>
+  const avatarEl = (
+    <AvatarTier
+      userId={userId}
+      avatarUrl={avatarUrl}
+      displayName={displayName}
+      tier={t}
+      size={AVATAR_PX[size]}
+      noOpen={noOpen || Boolean(href)}
+    />
   );
+
+  const nameEl = (
+    <TierName
+      name={displayName}
+      tier={t}
+      verified={verified}
+      fallbackColor="text-pearl"
+      className={`${NAME_CLS[size]} truncate`}
+    />
+  );
+
+  let body: React.ReactNode;
+
+  if (slot === "avatar") {
+    body = <div className={className}>{avatarEl}</div>;
+  } else if (slot === "name") {
+    body = <div className={`min-w-0 ${className}`}>{nameEl}</div>;
+  } else if (layout === "stacked") {
+    body = (
+      <div className={`flex min-w-0 flex-col items-center gap-2 text-center ${className}`}>
+        {avatarEl}
+        <div className="min-w-0">
+          {nameEl}
+          {sub ? (
+            <div className="truncate text-[11px] text-mist">{sub}</div>
+          ) : null}
+        </div>
+        {meta ? <div className="shrink-0">{meta}</div> : null}
+      </div>
+    );
+  } else {
+    body = (
+      <div className={`flex min-w-0 items-center gap-3 ${className}`}>
+        {avatarEl}
+        <div className="min-w-0 flex-1">
+          {nameEl}
+          {sub ? (
+            <div className="truncate text-[11px] text-mist">{sub}</div>
+          ) : null}
+        </div>
+        {meta ? <div className="shrink-0 text-right">{meta}</div> : null}
+      </div>
+    );
+  }
 
   if (href) {
     return (
@@ -121,3 +166,4 @@ export function PlayerChip({
   }
   return body;
 }
+
