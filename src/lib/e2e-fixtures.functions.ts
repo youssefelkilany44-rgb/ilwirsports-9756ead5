@@ -178,7 +178,7 @@ export const e2eGlobalCleanupMember = createServerFn({ method: "POST" })
     return { ok: true, clubsDeleted: ids.length };
   });
 
-
+export const e2eResetClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z
