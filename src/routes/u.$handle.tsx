@@ -24,9 +24,6 @@ import {
   Award,
 } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
-const _ArrowLeftRemoved = null;
-  Award,
-} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { resolveUserHandle } from "@/lib/slug.functions";
