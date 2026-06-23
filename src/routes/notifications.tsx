@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -217,7 +218,11 @@ function NotificationsPage() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setFilter(t.id)}
+                onClick={() => {
+                  setFilter(t.id);
+                  track("notifications_filter_change", { filter: t.id });
+                }}
+                data-testid={`notif-filter-${t.id}`}
                 className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] transition ${
                   filter === t.id
                     ? "border-emerald-glow/60 bg-emerald-glow/10 text-emerald-glow"

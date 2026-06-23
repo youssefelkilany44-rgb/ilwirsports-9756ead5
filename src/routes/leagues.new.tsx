@@ -7,9 +7,15 @@ import { createLeague } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/leagues/new")({
-  validateSearch: (s: Record<string, unknown>) => ({
-    clubId: typeof s.clubId === "string" ? s.clubId : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>) => {
+    const raw = typeof s.clubId === "string" ? s.clubId.trim() : "";
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const valid = raw && UUID_RE.test(raw);
+    return {
+      clubId: valid ? raw : undefined,
+      clubIdInvalid: !!raw && !valid,
+    };
+  },
   head: () => ({ meta: [{ title: "Create League — ILWIR" }] }),
   component: NewLeague,
 });
@@ -19,7 +25,7 @@ const SPORTS = ["futsal", "football", "basketball", "volleyball"] as const;
 function NewLeague() {
   const uid = useUserId();
   const navigate = useNavigate();
-  const { clubId } = Route.useSearch();
+  const { clubId, clubIdInvalid } = Route.useSearch();
   const create = useServerFn(createLeague);
 
   const [name, setName] = useState("");
@@ -69,6 +75,16 @@ function NewLeague() {
           </span>
         ) : null}
       </div>
+      {clubIdInvalid && (
+        <div
+          data-testid="invalid-clubid-banner"
+          className="mx-4 mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-200"
+        >
+          The club link you used isn't valid. Creating this league as a personal
+          event instead. Open the Club console and tap{" "}
+          <span className="font-bold">New league</span> to attach it to a club.
+        </div>
+      )}
       <div className="px-4 mt-6 space-y-4">
         <label className="block">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">League name</span>

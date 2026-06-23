@@ -10,16 +10,22 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => requireAuthClient(),
-  validateSearch: (s: Record<string, unknown>) => ({
-    clubId: typeof s.clubId === "string" ? s.clubId : undefined,
-  }),
+  validateSearch: (s: Record<string, unknown>) => {
+    const raw = typeof s.clubId === "string" ? s.clubId.trim() : "";
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const valid = raw && UUID_RE.test(raw);
+    return {
+      clubId: valid ? raw : undefined,
+      clubIdInvalid: !!raw && !valid,
+    };
+  },
   head: () => ({ meta: [{ title: "Create Tournament — ILWIR" }] }),
   component: () => (<FeatureGate feature="tournaments"><NewTournament /></FeatureGate>),
 });
 
 function NewTournament() {
   const nav = useNavigate();
-  const { clubId } = Route.useSearch();
+  const { clubId, clubIdInvalid } = Route.useSearch();
   const create = useServerFn(createTournament);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -78,6 +84,17 @@ function NewTournament() {
           </span>
         ) : null}
       </div>
+
+      {clubIdInvalid && (
+        <div
+          data-testid="invalid-clubid-banner"
+          className="mx-4 mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-200"
+        >
+          The club link you used isn't valid. Creating this tournament as a
+          personal event instead. Open the Club console and tap{" "}
+          <span className="font-bold">New tournament</span> to attach it to a club.
+        </div>
+      )}
 
       <div className="px-4 mt-6 space-y-4">
         <Field label="Name">
