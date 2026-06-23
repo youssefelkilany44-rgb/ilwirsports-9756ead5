@@ -457,19 +457,22 @@ function SessionInfoPage() {
             {session.title}
           </h2>
           {hostName && (
-            <div className="mt-3 flex items-center gap-2">
-              <Avatar className="h-7 w-7 border border-white/10">
-                {hostAvatar ? <AvatarImage src={hostAvatar} alt={hostName} /> : null}
-                <AvatarFallback className="bg-onyx text-[10px] text-pearl">
-                  {hostName.slice(0, 1).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-xs text-mist">
-                Hosted by <span className="text-pearl font-semibold">{hostName}</span>
-              </span>
-              <Crown className="h-3 w-3 text-[var(--gold)]" />
+            <div className="mt-3">
+              <PlayerChip
+                userId={(session as any).host_id ?? null}
+                displayName={hostName}
+                avatarUrl={hostAvatar}
+                size="sm"
+                subline={
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                    Host
+                  </span>
+                }
+                meta={<Crown className="h-3 w-3 text-[var(--gold)]" />}
+              />
             </div>
           )}
+
 
           {/* Status timeline */}
           <StatusTimeline stage={stage} />
