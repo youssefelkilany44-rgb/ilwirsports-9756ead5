@@ -799,6 +799,7 @@ export type Database = {
       club_rankings: {
         Row: {
           club_id: string
+          current_division: string | null
           losses: number
           mvp_count: number
           points: number
@@ -808,6 +809,7 @@ export type Database = {
         }
         Insert: {
           club_id: string
+          current_division?: string | null
           losses?: number
           mvp_count?: number
           points?: number
@@ -817,6 +819,7 @@ export type Database = {
         }
         Update: {
           club_id?: string
+          current_division?: string | null
           losses?: number
           mvp_count?: number
           points?: number
@@ -875,6 +878,7 @@ export type Database = {
           name: string
           owner_id: string
           region: string | null
+          reliability_pct: number | null
           slug: string
           sport_id: string | null
           suspended: boolean
@@ -899,6 +903,7 @@ export type Database = {
           name: string
           owner_id: string
           region?: string | null
+          reliability_pct?: number | null
           slug: string
           sport_id?: string | null
           suspended?: boolean
@@ -923,6 +928,7 @@ export type Database = {
           name?: string
           owner_id?: string
           region?: string | null
+          reliability_pct?: number | null
           slug?: string
           sport_id?: string | null
           suspended?: boolean
