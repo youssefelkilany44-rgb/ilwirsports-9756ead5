@@ -31,6 +31,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { transitions, tapStrong } from "@/lib/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -456,19 +457,22 @@ function SessionInfoPage() {
             {session.title}
           </h2>
           {hostName && (
-            <div className="mt-3 flex items-center gap-2">
-              <Avatar className="h-7 w-7 border border-white/10">
-                {hostAvatar ? <AvatarImage src={hostAvatar} alt={hostName} /> : null}
-                <AvatarFallback className="bg-onyx text-[10px] text-pearl">
-                  {hostName.slice(0, 1).toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-              <span className="text-xs text-mist">
-                Hosted by <span className="text-pearl font-semibold">{hostName}</span>
-              </span>
-              <Crown className="h-3 w-3 text-[var(--gold)]" />
+            <div className="mt-3">
+              <PlayerChip
+                userId={(session as any).host_id ?? null}
+                displayName={hostName}
+                avatarUrl={hostAvatar}
+                size="sm"
+                subline={
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                    Host
+                  </span>
+                }
+                meta={<Crown className="h-3 w-3 text-[var(--gold)]" />}
+              />
             </div>
           )}
+
 
           {/* Status timeline */}
           <StatusTimeline stage={stage} />
@@ -597,32 +601,32 @@ function SessionInfoPage() {
                       transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
                     >
-                      <Avatar className="h-10 w-10 border border-white/10">
-                        {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                        <AvatarFallback className="bg-onyx text-pearl text-xs">
-                          {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-semibold text-pearl">
-                            {p.display_name ?? "Player"}
-                          </p>
-                          {p.is_host && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                              <Crown className="h-2.5 w-2.5" /> Host
-                            </span>
-                          )}
-                          {p.user_id === me && (
-                            <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
-                              You
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                          {p.status === "attended" ? "Attended" : "Joined"}
-                        </p>
-                      </div>
+                      <PlayerChip
+                        userId={p.user_id}
+                        displayName={p.display_name ?? "Player"}
+                        avatarUrl={p.avatar_url}
+                        size="md"
+                        subline={
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                            {p.status === "attended" ? "Attended" : "Joined"}
+                          </span>
+                        }
+                        meta={
+                          <div className="flex items-center gap-1">
+                            {p.is_host && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                                <Crown className="h-2.5 w-2.5" /> Host
+                              </span>
+                            )}
+                            {p.user_id === me && (
+                              <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                                You
+                              </span>
+                            )}
+                          </div>
+                        }
+                      />
+
                     </motion.li>
                   ),
                 )}
@@ -657,20 +661,22 @@ function SessionInfoPage() {
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
                       #{i + 1}
                     </span>
-                    <Avatar className="h-8 w-8 border border-white/10">
-                      {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                      <AvatarFallback className="bg-onyx text-pearl text-[10px]">
-                        {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <p className="truncate text-xs text-pearl flex-1">
-                      {p.display_name ?? "Player"}
-                      {p.user_id === me && (
-                        <span className="ml-1.5 text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
-                          You
-                        </span>
-                      )}
-                    </p>
+                    <div className="flex-1">
+                      <PlayerChip
+                        userId={p.user_id}
+                        displayName={p.display_name ?? "Player"}
+                        avatarUrl={p.avatar_url}
+                        size="sm"
+                        meta={
+                          p.user_id === me ? (
+                            <span className="text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
+                              You
+                            </span>
+                          ) : undefined
+                        }
+                      />
+                    </div>
+
                   </li>
                 ))}
               </ul>

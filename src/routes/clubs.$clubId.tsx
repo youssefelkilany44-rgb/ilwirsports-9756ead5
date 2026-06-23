@@ -13,6 +13,7 @@ import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { listClubPlans } from "@/lib/club-fees.functions";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 
 
 import {
@@ -316,22 +317,24 @@ function ClubDetailPage() {
         {tab === "Crew" && (
           <ul className="space-y-2">
             {(data.members as any[]).map((m) => (
-              <li key={m.user_id} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                <AvatarTier
+              <li key={m.user_id} className="rounded-2xl border border-border bg-card p-3">
+                <PlayerChip
                   userId={m.user_id}
+                  displayName={m.profiles?.display_name ?? "Player"}
                   avatarUrl={m.profiles?.avatar_url}
-                  displayName={m.profiles?.display_name}
-                  tier={asDisplayTier(m.profiles?.display_tier)}
-                  size={36}
+                  tier={m.profiles?.display_tier}
+                  size="md"
+                  subline={
+                    <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                      {m.role}
+                    </span>
+                  }
                 />
-                <div className="flex-1">
-                  <p className="text-sm text-pearl">{m.profiles?.display_name ?? "Player"}</p>
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-mist">{m.role}</p>
-                </div>
               </li>
             ))}
           </ul>
         )}
+
 
         {tab === "Sessions" && (
           <ul className="space-y-2">
