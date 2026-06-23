@@ -16,7 +16,7 @@ export function StaffLensBanner() {
     <Link
       to="/admin"
       aria-label="Open Mission Control"
-      className="sticky top-0 z-50 flex h-7 w-full items-center justify-center gap-2 bg-gradient-to-r from-black via-[oklch(0.20_0.04_82)] to-black text-[10px] font-semibold uppercase tracking-[0.28em] text-gold ring-1 ring-gold/40"
+      className="relative z-[60] flex h-7 w-full items-center justify-center gap-2 bg-gradient-to-r from-black via-[oklch(0.20_0.04_82)] to-black text-[10px] font-semibold uppercase tracking-[0.28em] text-gold ring-1 ring-gold/40"
     >
       <Shield className="h-3 w-3" aria-hidden />
       <span>STAFF LENS</span>
