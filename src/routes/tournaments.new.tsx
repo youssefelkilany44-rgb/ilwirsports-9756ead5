@@ -85,6 +85,17 @@ function NewTournament() {
         ) : null}
       </div>
 
+      {clubIdInvalid && (
+        <div
+          data-testid="invalid-clubid-banner"
+          className="mx-4 mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[12px] text-amber-200"
+        >
+          The club link you used isn't valid. Creating this tournament as a
+          personal event instead. Open the Club console and tap{" "}
+          <span className="font-bold">New tournament</span> to attach it to a club.
+        </div>
+      )}
+
       <div className="px-4 mt-6 space-y-4">
         <Field label="Name">
           <input
