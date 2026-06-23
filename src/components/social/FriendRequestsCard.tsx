@@ -13,8 +13,7 @@ import {
   type FriendRequestRow,
 } from "@/lib/social-extras.functions";
 import { respondFriend } from "@/lib/social.functions";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
-import { TierName } from "@/components/identity/TierName";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 
 export function FriendRequestsCard() {
