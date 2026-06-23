@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, MapPin, Calendar, Users, Sparkles } from "lucide-react";
+import { MapPin, Calendar, Users, Sparkles } from "lucide-react";
 import { getVenueProfileBySlugFn } from "@/lib/venues.functions";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/venues/$slug")({
   head: ({ params }) => ({
@@ -66,9 +67,7 @@ function VenueProfilePage() {
         data-testid="venue-profile-empty"
       >
         <p className="text-sm">Venue not found.</p>
-        <Link to="/sessions" className="mt-3 inline-flex items-center gap-1 text-xs text-emerald-core">
-          <ArrowLeft className="h-3 w-3" /> Browse sessions
-        </Link>
+        <div className="mt-3"><BackButton fallbackTo="/sessions" label="Browse sessions" /></div>
       </div>
     );
   }
@@ -90,12 +89,7 @@ function VenueProfilePage() {
       className="mx-auto max-w-2xl space-y-6 p-4 pb-24 text-pearl"
       data-testid="venue-profile-page"
     >
-      <Link
-        to="/sessions"
-        className="inline-flex items-center gap-1 text-[12px] text-mist hover:text-pearl"
-      >
-        <ArrowLeft className="h-3 w-3" /> All sessions
-      </Link>
+      <BackButton fallbackTo="/sessions" label="All sessions" />
 
       <header className="space-y-3 rounded-3xl border border-white/10 bg-card p-5 shadow-elegant">
         <h1 className="font-display text-2xl font-bold leading-tight">
