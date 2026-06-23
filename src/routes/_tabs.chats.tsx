@@ -61,7 +61,7 @@ function ChatsPage() {
   const [q, setQ] = useState("");
 
   const qc = useQueryClient();
-  const { data: rows = [], isLoading } = useQuery<ChatRow[]>({
+  const { data: rows = [], isLoading, isError, refetch } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
