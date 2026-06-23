@@ -191,23 +191,15 @@ export const e2eResetClub = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Order matters — children before parents.
-    // Clear any notifications fanned out by the publish triggers for this
-    // club before deleting the club itself, so member state is pristine
-    // for the next test run regardless of FK cascade behaviour.
+    // Order matters — children before parents. The notifications table has
+    // no `data` column, so we scope by user+type. The test member is only
+    // ever in one e2e club at a time, so this is safe.
     if (data.memberUserId) {
       await supabaseAdmin
         .from("notifications")
         .delete()
         .eq("user_id", data.memberUserId)
-        .eq("type", "club_competition_published")
-        .contains("data", { club_id: data.clubId });
-    } else {
-      await supabaseAdmin
-        .from("notifications")
-        .delete()
-        .eq("type", "club_competition_published")
-        .contains("data", { club_id: data.clubId });
+        .eq("type", "club_competition_published");
     }
     await supabaseAdmin.from("tournaments").delete().eq("club_id", data.clubId);
     await supabaseAdmin.from("leagues").delete().eq("club_id", data.clubId);
