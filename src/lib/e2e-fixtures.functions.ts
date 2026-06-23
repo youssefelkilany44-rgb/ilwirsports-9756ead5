@@ -242,15 +242,17 @@ export const e2eDebugDumpClub = createServerFn({ method: "GET" })
     await assertGate(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const limit = data.limit ?? 10;
-    const [notifications, leagues, tournaments, members] = await Promise.all([
-      data.memberUserId
-        ? supabaseAdmin
+    const notifications = data.memberUserId
+      ? (
+          await supabaseAdmin
             .from("notifications")
-            .select("id, type, data, created_at, read_at")
+            .select("id, type, title, body, link, created_at, read_at")
             .eq("user_id", data.memberUserId)
             .order("created_at", { ascending: false })
             .limit(limit)
-        : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
+        ).data ?? []
+      : [];
+    const [leagues, tournaments, members] = await Promise.all([
       supabaseAdmin
         .from("leagues")
         .select("id, name, status, club_id, created_at")
@@ -267,7 +269,7 @@ export const e2eDebugDumpClub = createServerFn({ method: "GET" })
     return {
       clubId: data.clubId,
       memberUserId: data.memberUserId ?? null,
-      notifications: notifications.data ?? [],
+      notifications,
       leagues: leagues.data ?? [],
       tournaments: tournaments.data ?? [],
       members: members.data ?? [],
