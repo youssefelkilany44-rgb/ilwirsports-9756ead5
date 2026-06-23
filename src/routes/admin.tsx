@@ -501,7 +501,13 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
       </nav>
 
 
-      <div className="border-t border-emerald-900/30 px-3 py-3">
+      <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
+        <Link
+          to="/"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100"
+        >
+          <LayoutDashboard className="h-4 w-4" /> Back to app
+        </Link>
         <button
           onClick={onLogout}
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200"
