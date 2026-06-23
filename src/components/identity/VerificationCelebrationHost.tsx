@@ -13,7 +13,7 @@ import {
   type VerificationTrigger,
 } from "@/lib/verification.functions";
 import { VerificationCelebration } from "./VerificationCelebration";
-import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 
 export function VerificationCelebrationHost() {
   const fetchState = useServerFn(getMyVerificationCelebration);
@@ -25,10 +25,8 @@ export function VerificationCelebrationHost() {
     let cancelled = false;
     (async () => {
       try {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user || cancelled) return;
+        const uid = await currentUserId();
+        if (!uid || cancelled) return;
         const res = await fetchState();
         if (cancelled || !res?.shouldCelebrate) return;
         setTrigger(res.trigger ?? "manual");
