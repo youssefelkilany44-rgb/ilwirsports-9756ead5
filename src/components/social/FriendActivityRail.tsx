@@ -60,12 +60,13 @@ export function FriendActivityRail() {
             key={it.id}
             className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-elegant"
           >
-            <AvatarTier
+            <PlayerChip
+              slot="avatar"
+              size="md"
               userId={it.actor.user_id}
               avatarUrl={it.actor.avatar_url}
               displayName={it.actor.display_name}
-              tier={asDisplayTier(it.actor.display_tier)}
-              size={40}
+              tier={it.actor.display_tier}
             />
             <div className="min-w-0 flex-1">
               {it.kind === "session_join" && it.session ? (
