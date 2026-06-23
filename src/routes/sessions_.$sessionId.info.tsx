@@ -31,6 +31,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { transitions, tapStrong } from "@/lib/motion";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import {
   AlertDialog,
   AlertDialogAction,
