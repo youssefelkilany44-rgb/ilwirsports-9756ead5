@@ -505,20 +505,24 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
       <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
         <button
           type="button"
+          data-testid="admin-sidebar-back-to-app"
+          aria-label="Back to app — return to your last visited page"
           onClick={() => {
             const dest = getLastAppPath();
             onNavigate?.();
             window.location.assign(dest);
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100 min-h-[44px]"
+          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
         >
-          <LayoutDashboard className="h-4 w-4" /> Back to app
+          <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to app
         </button>
         <button
+          type="button"
+          aria-label="Sign out of admin"
           onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200 min-h-[44px]"
+          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
         >
-          <LogOut className="h-4 w-4" /> Sign out
+          <LogOut className="h-4 w-4" aria-hidden /> Sign out
         </button>
       </div>
     </div>
