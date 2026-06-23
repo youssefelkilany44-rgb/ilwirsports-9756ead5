@@ -120,7 +120,7 @@ export function FriendActivityRail() {
                       onClick={() => it.other && openPlayer(it.other.user_id)}
                       className="hover:underline"
                     >
-                      <TierName name={it.other.display_name ?? "another player"} tier={it.other.display_tier} fallbackColor="text-gold" />
+                      <PlayerChip slot="name" size="sm" userId={it.other.user_id} displayName={it.other.display_name ?? "another player"} tier={it.other.display_tier} noOpen className="[&_*]:text-gold" />
                     </button>
                   </p>
                   <p className="mt-0.5 flex items-center gap-1 text-[11px] text-mist">
