@@ -5,7 +5,7 @@
  * after the mutation + invalidate cycle, without booting the full route.
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render, screen, act, cleanup, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { MembershipRow } from "@/components/clubs/MembershipRow";
 
@@ -97,12 +97,11 @@ describe("Members tab render-level pill transition", () => {
   }
 
   async function flush() {
-    // let useQuery resolve + re-render
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
+    await waitFor(() => {
+      if (screen.queryByText("loading")) throw new Error("still loading");
     });
   }
+
 
   it("pending_payment renders inline Approve/Reject; approving flips to 'active' pill", async () => {
     harness("pending_payment");
