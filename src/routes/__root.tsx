@@ -51,6 +51,7 @@ import { AuthIdentityBridge } from "@/lib/debug/auth-identity-bridge";
 import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-client-breadcrumb";
 import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
 import { FlexCelebrationsHost } from "@/components/leagues/flex/FlexCelebrationsHost";
+import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonCelebrationsHost";
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
 
@@ -558,6 +559,7 @@ function RootComponent() {
         <RealtimeNotifications />
         <XpRealtimeWatcher />
         <FlexCelebrationsHost />
+        <LeagueSeasonCelebrationsHost />
         <VerificationCelebrationHost />
 
         <AuthIdentityBridge />
