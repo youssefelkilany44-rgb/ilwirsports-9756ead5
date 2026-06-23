@@ -661,20 +661,22 @@ function SessionInfoPage() {
                     <span className="grid h-7 w-7 place-items-center rounded-lg bg-[var(--gold)]/15 text-[var(--gold)] text-[10px] font-bold tabular-nums">
                       #{i + 1}
                     </span>
-                    <Avatar className="h-8 w-8 border border-white/10">
-                      {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                      <AvatarFallback className="bg-onyx text-pearl text-[10px]">
-                        {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <p className="truncate text-xs text-pearl flex-1">
-                      {p.display_name ?? "Player"}
-                      {p.user_id === me && (
-                        <span className="ml-1.5 text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
-                          You
-                        </span>
-                      )}
-                    </p>
+                    <div className="flex-1">
+                      <PlayerChip
+                        userId={p.user_id}
+                        displayName={p.display_name ?? "Player"}
+                        avatarUrl={p.avatar_url}
+                        size="sm"
+                        meta={
+                          p.user_id === me ? (
+                            <span className="text-[9px] uppercase tracking-[0.16em] text-[var(--gold)]">
+                              You
+                            </span>
+                          ) : undefined
+                        }
+                      />
+                    </div>
+
                   </li>
                 ))}
               </ul>
