@@ -49,6 +49,20 @@ export interface PlayerChipProps {
   href?: string;
   /** Disable PlayerQuickSheet open on avatar tap. */
   noOpen?: boolean;
+  /**
+   * Axis of composition. `row` (default) = avatar | name | meta horizontally.
+   * `stacked` = avatar on top, name centered below, meta below name. Use
+   * `stacked` for vertical cards (e.g. rail cards). Bespoke layouts with
+   * extra elements between avatar and name (ChatBubble bubble column,
+   * MoverCard rank chip) remain documented exceptions.
+   */
+  layout?: "row" | "stacked";
+  /**
+   * Render only part of the chip. `full` (default) renders avatar + name.
+   * `avatar` renders only the AvatarTier (still tier-ringed + tap-to-open).
+   * `name` renders only the TierName line (with verified seam).
+   */
+  slot?: "full" | "avatar" | "name";
   className?: string;
 }
 
