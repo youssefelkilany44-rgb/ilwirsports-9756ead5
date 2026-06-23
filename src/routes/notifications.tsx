@@ -246,12 +246,7 @@ function NotificationsPage() {
         ) : (
           <ul className="space-y-2">
             {rows
-              .filter((r) => {
-                if (filter === "all") return true;
-                if (filter === "clubs") return isClub(r);
-                if (filter === "sessions") return !!r.type?.startsWith("session_");
-                return !isClub(r) && !r.type?.startsWith("session_");
-              })
+              .filter((r) => matchesFilter(r.type, filter))
               .map((row) => {
               const unread = !row.opened_at && !row.clicked_at;
               return (
