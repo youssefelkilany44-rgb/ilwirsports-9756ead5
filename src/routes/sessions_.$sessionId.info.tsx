@@ -601,32 +601,32 @@ function SessionInfoPage() {
                       transition={{ ...transitions.spring, delay: Math.min(i * 0.02, 0.2) }}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 backdrop-blur-xl"
                     >
-                      <Avatar className="h-10 w-10 border border-white/10">
-                        {p.avatar_url ? <AvatarImage src={p.avatar_url} alt={p.display_name ?? ""} /> : null}
-                        <AvatarFallback className="bg-onyx text-pearl text-xs">
-                          {(p.display_name ?? "·").slice(0, 1).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="truncate text-sm font-semibold text-pearl">
-                            {p.display_name ?? "Player"}
-                          </p>
-                          {p.is_host && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
-                              <Crown className="h-2.5 w-2.5" /> Host
-                            </span>
-                          )}
-                          {p.user_id === me && (
-                            <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
-                              You
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[10px] uppercase tracking-[0.2em] text-mist">
-                          {p.status === "attended" ? "Attended" : "Joined"}
-                        </p>
-                      </div>
+                      <PlayerChip
+                        userId={p.user_id}
+                        displayName={p.display_name ?? "Player"}
+                        avatarUrl={p.avatar_url}
+                        size="md"
+                        subline={
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                            {p.status === "attended" ? "Attended" : "Joined"}
+                          </span>
+                        }
+                        meta={
+                          <div className="flex items-center gap-1">
+                            {p.is_host && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--gold)]/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--gold)]">
+                                <Crown className="h-2.5 w-2.5" /> Host
+                              </span>
+                            )}
+                            {p.user_id === me && (
+                              <span className="inline-flex items-center rounded-full bg-[var(--emerald-core)]/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--emerald-glow)]">
+                                You
+                              </span>
+                            )}
+                          </div>
+                        }
+                      />
+
                     </motion.li>
                   ),
                 )}
