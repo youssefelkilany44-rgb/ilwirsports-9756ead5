@@ -15,6 +15,8 @@ import {
   rejectClubMembership,
 } from "@/lib/club-fees.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { MembershipRow } from "@/components/clubs/MembershipRow";
+
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { useMembership } from "@/hooks/use-membership";
