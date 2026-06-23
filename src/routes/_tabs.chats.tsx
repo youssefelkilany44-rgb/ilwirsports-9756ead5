@@ -215,6 +215,19 @@ function ChatsPage() {
             ) : null}
             {isLoading ? (
               <Skeletons />
+            ) : isError ? (
+              <ErrorState
+                title="Couldn't load your chats"
+                description="Check your connection and pull to refresh."
+                action={
+                  <button
+                    onClick={() => refetch()}
+                    className="rounded-full border border-border bg-card px-4 py-1.5 text-xs text-pearl"
+                  >
+                    Retry
+                  </button>
+                }
+              />
             ) : filtered.length === 0 && !searchActive ? (
               <ChatsEmpty />
             ) : filtered.length === 0 ? null : (
