@@ -1,0 +1,110 @@
+/**
+ * TournamentCelebrationsHost (Part 2B frontend)
+ *
+ * Mounted once at the app shell. Polls `tournament_celebrations` for the
+ * signed-in user and fires a gold `CompletionScene` takeover when they are
+ * the declared champion of a tournament. Each row is consumed once per
+ * browser via localStorage so the celebration never re-fires across
+ * refreshes. Reduced-motion users get the same scene; CompletionScene
+ * gates its animation internally.
+ */
+import { useEffect, useState } from "react";
+import { Trophy } from "lucide-react";
+import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
+import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+
+type Row = {
+  tournament_id: string;
+  winner_user_id: string;
+  fired_at: string;
+};
+
+const SEEN_KEY = "ilwir:tournament-celebrations:seen";
+
+function loadSeen(): Set<string> {
+  try {
+    const raw = localStorage.getItem(SEEN_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw) as string[];
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSeen(seen: Set<string>) {
+  try {
+    const arr = Array.from(seen).slice(-200);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
+  } catch {
+    /* noop */
+  }
+}
+
+export function TournamentCelebrationsHost() {
+  const { user } = useAuth();
+  const [current, setCurrent] = useState<Row | null>(null);
+  const [name, setName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    async function tick() {
+      if (!alive || current) {
+        timer = setTimeout(tick, 15_000);
+        return;
+      }
+      const { data } = await supabase
+        .from("tournament_celebrations")
+        .select("tournament_id, winner_user_id, fired_at")
+        .eq("winner_user_id", user!.id)
+        .order("fired_at", { ascending: true })
+        .limit(20);
+      if (!alive) return;
+      const seen = loadSeen();
+      const next = (data ?? []).find((r) => !seen.has(r.tournament_id)) as Row | undefined;
+      if (next) {
+        const { data: t } = await supabase
+          .from("tournaments")
+          .select("name")
+          .eq("id", next.tournament_id)
+          .maybeSingle();
+        if (!alive) return;
+        setName((t as any)?.name ?? null);
+        setCurrent(next);
+      }
+      timer = setTimeout(tick, 15_000);
+    }
+
+    tick();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [user?.id, current]);
+
+  if (!current) return null;
+
+  const dismiss = () => {
+    const seen = loadSeen();
+    seen.add(current.tournament_id);
+    saveSeen(seen);
+    setCurrent(null);
+  };
+
+  return (
+    <CompletionScene
+      open
+      tone="gold"
+      eyebrow="Tournament champion"
+      title={name ? `Champion · ${name}` : "Tournament champion"}
+      subtitle="Trophy lifted. Honours unlocked on your profile."
+      icon={Trophy}
+      autoCloseMs={4800}
+      onDone={dismiss}
+    />
+  );
+}
