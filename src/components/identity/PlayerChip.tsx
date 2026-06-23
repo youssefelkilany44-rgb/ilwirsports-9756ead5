@@ -28,7 +28,7 @@ export interface PlayerChipProps {
   tier?: DisplayTier | string | null;
   handle?: string | null;
   verified?: boolean | null;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg" | "hero";
   /** Right-aligned meta (rank, score, points). */
   meta?: React.ReactNode;
   /** Subline below the name. Falls back to handle if not provided. */
@@ -45,6 +45,7 @@ const AVATAR_PX: Record<NonNullable<PlayerChipProps["size"]>, number> = {
   sm: 32,
   md: 40,
   lg: 56,
+  hero: 88,
 };
 
 const NAME_CLS: Record<NonNullable<PlayerChipProps["size"]>, string> = {
@@ -52,7 +53,9 @@ const NAME_CLS: Record<NonNullable<PlayerChipProps["size"]>, string> = {
   sm: "text-sm",
   md: "text-sm",
   lg: "text-base",
+  hero: "font-display text-2xl font-bold tracking-tight",
 };
+
 
 export function PlayerChip({
   userId,
