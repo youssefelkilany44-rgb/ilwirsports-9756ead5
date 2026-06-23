@@ -2031,8 +2031,11 @@ function CommunityBuilderSection({
   builderQ: any; breakdownQ: any; timelineQ: any; latestLinkQ: any;
 }) {
   const [copied, setCopied] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
   const builder = builderQ.data;
   const hasError = builderQ.isError || breakdownQ.isError || timelineQ.isError;
+
 
   const copyLink = async () => {
     const d = latestLinkQ.data;
