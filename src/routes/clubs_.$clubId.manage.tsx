@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
+import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
@@ -17,6 +17,7 @@ import {
 import { BackButton } from "@/components/navigation/BackButton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
+import { useMembership } from "@/hooks/use-membership";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -104,6 +105,8 @@ function ManageClubPage() {
   const club: any = detail.data?.club ?? {};
   const memberCount = (detail.data?.members ?? []).length;
   const pendingCount = (memsQ.data?.memberships ?? []).filter((m: any) => m.status === "pending_payment").length;
+  const { tier } = useMembership();
+  const isFreeTier = tier === "free";
 
   async function savePlan() {
     if (!draft) return;
@@ -213,6 +216,24 @@ function ManageClubPage() {
               </div>
             </div>
           </div>
+
+          {isFreeTier && (
+            <Link
+              to="/membership"
+              search={{ returnTo: `/clubs/${clubId}/manage` } as any}
+              className="mt-5 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-600/15 p-3 transition hover:border-gold/70"
+              data-testid="club-console-upgrade-cta"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-yellow-400 to-amber-600 text-onyx shadow-lg">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <p className="text-[13px] font-bold text-pearl">Upgrade to Pro — keep more of every entry</p>
+                <p className="text-[11px] text-mist">Lower platform fee · priority placement · advanced earnings</p>
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold">Upgrade →</span>
+            </Link>
+          )}
         </div>
       </header>
 

@@ -10,6 +10,7 @@ import { ArrowLeft, Bell, BellOff, Check, Inbox, ShieldCheck, MessageCircle, Tro
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
+import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -30,17 +31,8 @@ type Row = {
   campaign_id: string | null;
 };
 
-const CLUB_KINDS = new Set([
-  "club_join_pending",
-  "club_join_approved",
-  "club_join_rejected",
-  "club_renewal_due",
-  "club_renewal_paid",
-  "club_owner_transferred",
-]);
-
 function isClub(row: Row): boolean {
-  return !!row.type && (CLUB_KINDS.has(row.type) || row.type.startsWith("club_"));
+  return isClubNotification(row.type);
 }
 
 function iconFor(row: Row) {
@@ -70,7 +62,7 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-type FilterTab = "all" | "clubs" | "sessions" | "other";
+
 
 function NotificationsPage() {
   const navigate = useNavigate();
@@ -254,12 +246,7 @@ function NotificationsPage() {
         ) : (
           <ul className="space-y-2">
             {rows
-              .filter((r) => {
-                if (filter === "all") return true;
-                if (filter === "clubs") return isClub(r);
-                if (filter === "sessions") return !!r.type?.startsWith("session_");
-                return !isClub(r) && !r.type?.startsWith("session_");
-              })
+              .filter((r) => matchesFilter(r.type, filter))
               .map((row) => {
               const unread = !row.opened_at && !row.clicked_at;
               return (
