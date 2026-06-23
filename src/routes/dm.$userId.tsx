@@ -12,6 +12,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
+import { BackButton } from "@/components/navigation/BackButton";
 
 import { cn } from "@/lib/utils";
 import {
