@@ -41,6 +41,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
+import { useBackNavigation } from "@/components/navigation/BackButton";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
 type RadiusKm = (typeof RADIUS_OPTIONS)[number];
