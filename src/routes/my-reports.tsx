@@ -92,13 +92,7 @@ function MyReportsPage() {
           className="absolute -top-20 right-[-15%] h-60 w-60 rounded-full bg-emerald-core/20 blur-3xl"
         />
         <div className="relative flex items-center justify-between px-4 py-3">
-          <Link
-            to="/profile"
-            className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-card/70 text-pearl backdrop-blur"
-            aria-label="Back"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Link>
+          <BackButton fallbackTo="/profile" />
           <h1 className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-mist">
             Your Reports
           </h1>
