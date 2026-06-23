@@ -10,8 +10,8 @@ import { CheckCircle2, Clock, XCircle, Loader2, Eye, Play, RotateCcw, Download }
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { AvatarTier } from "@/components/identity/AvatarTier";
-import { TierName } from "@/components/identity/TierName";
+import { PlayerChip } from "@/components/identity/PlayerChip";
+
 import {
   listOrganizerPayouts,
   computeOrganizerPayouts,
@@ -189,19 +189,16 @@ function AdminPayouts() {
               <li key={p.id} className="rounded-2xl border border-border bg-card/70 p-3.5">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex items-start gap-3">
-                    <AvatarTier
+                    <PlayerChip
                       userId={p.organizer_user_id}
                       avatarUrl={o.avatar_url}
                       displayName={o.display_name ?? o.username ?? "Organizer"}
                       tier={o.display_tier ?? "free"}
-                      size={40}
+                      verified={o.is_verified}
+                      size="md"
+                      subline={null}
                     />
                     <div>
-                      <TierName
-                        name={o.display_name ?? o.username ?? "Organizer"}
-                        tier={o.display_tier ?? "free"}
-                        verified={o.is_verified}
-                      />
                       <div className="text-[11px] text-muted-foreground">
                         {new Date(p.period_start).toLocaleDateString()} → {new Date(p.period_end).toLocaleDateString()} · {p.order_count} order{p.order_count === 1 ? "" : "s"}
                       </div>

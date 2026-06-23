@@ -14,6 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDebounce } from "@/hooks/use-debounce";
 import { searchChatsUniverse, type ChatSearchResults } from "@/lib/chats-search.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import { TierName } from "@/components/identity/TierName";
 
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
@@ -454,32 +455,28 @@ function UniversalSearchResults({
               onClick={() => openPlayer(p.id)}
               className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
             >
-              <AvatarTier
+              <PlayerChip
                 userId={p.id}
                 avatarUrl={p.avatar_url}
-                displayName={p.display_name}
+                displayName={p.display_name ?? p.username ?? "Player"}
                 tier={asDisplayTier(p.display_tier)}
-                size={40}
+                size="md"
                 noOpen
+                subline={
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate">{p.username ? `@${p.username}` : "—"}</span>
+                    <MutualContextChip
+                      ctx={{
+                        sessions_together: p.mutual_sessions,
+                        shared_clubs: p.shared_clubs,
+                        is_friend: p.is_friend,
+                      }}
+                      variant="row"
+                    />
+                  </span>
+                }
+                className="flex-1 min-w-0"
               />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <p className="truncate text-[14px] font-semibold text-pearl">
-                    {p.display_name ?? p.username ?? "Player"}
-                  </p>
-                  <MutualContextChip
-                    ctx={{
-                      sessions_together: p.mutual_sessions,
-                      shared_clubs: p.shared_clubs,
-                      is_friend: p.is_friend,
-                    }}
-                    variant="row"
-                  />
-                </div>
-                <p className="mt-0.5 truncate text-[12px] text-mist">
-                  {p.username ? `@${p.username}` : "—"}
-                </p>
-              </div>
             </button>
           ))}
         </ResultGroup>

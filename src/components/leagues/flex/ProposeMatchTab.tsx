@@ -10,7 +10,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Loader2, Swords, MessageCircle, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { asDisplayTier } from "@/components/identity/AvatarTier";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import { proposeFlexMatch } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { toast } from "sonner";
@@ -133,18 +134,16 @@ export function ProposeMatchTab({
                       : "border-border bg-card/40 hover:border-primary/40"
                   }`}
                 >
-                  <AvatarTier
+                  <PlayerChip
                     userId={p.user_id}
                     avatarUrl={p.profile?.avatar_url ?? null}
                     displayName={p.profile?.display_name ?? "Player"}
                     tier={tier}
-                    size={28}
+                    size="sm"
                     noOpen
+                    subline={`Rating ${Math.round(p.rating)}`}
+                    className="flex-1 min-w-0"
                   />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">{p.profile?.display_name ?? "Player"}</div>
-                    <div className="text-[10px] text-muted-foreground">Rating {Math.round(p.rating)}</div>
-                  </div>
                   {selected && <span className="text-[10px] uppercase tracking-wider text-primary font-semibold">Picked</span>}
                 </button>
               );
