@@ -280,9 +280,7 @@ function AlbumPage() {
     <div className="min-h-screen pb-24">
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/85 backdrop-blur-xl">
         <div className="flex items-center justify-between px-4 py-3">
-          <Link to="/gallery" className="grid h-9 w-9 place-items-center rounded-full bg-card/60 text-pearl">
-            <ChevronLeft className="h-4 w-4" />
-          </Link>
+          <BackButton fallbackTo="/gallery" />
           <h1 className="line-clamp-1 max-w-[55%] font-display text-base font-bold text-pearl">{album?.title ?? "Album"}</h1>
           <div className="flex items-center gap-1.5">
             <button
