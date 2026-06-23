@@ -12,8 +12,8 @@ import { Trophy, Swords, CheckCircle2, XCircle, MessageCircle, Loader2 } from "l
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { TierName } from "@/components/identity/TierName";
-import { AvatarTier } from "@/components/identity/AvatarTier";
+
+import { PlayerChip } from "@/components/identity/PlayerChip";
 import {
   listCompetitionsPendingReview,
   decideCompetitionReview,
@@ -107,20 +107,14 @@ function Page() {
                     <h3 className="font-display text-base font-bold text-pearl mt-0.5 truncate">{r.name}</h3>
                     {r.organizer && (
                       <div className="mt-1.5 flex items-center gap-2">
-                        <AvatarTier
+                        <PlayerChip
                           userId={r.organizer.id}
                           avatarUrl={r.organizer.avatar_url}
-                          displayName={r.organizer.display_name}
-                          tier={r.organizer.display_tier}
-                          size={24}
-                          noOpen
-                        />
-                        <TierName
-                          name={r.organizer.display_name ?? r.organizer.username}
+                          displayName={r.organizer.display_name ?? r.organizer.username}
                           tier={r.organizer.display_tier}
                           verified={r.organizer.is_verified}
-                          className="text-[13px]"
-                          fallbackColor="text-pearl"
+                          size="xs"
+                          noOpen
                         />
                         {r.organizer.can_organize && (
                           <span className="text-[9px] uppercase tracking-wider rounded-full bg-gold/15 text-gold px-1.5 py-0.5 font-semibold">

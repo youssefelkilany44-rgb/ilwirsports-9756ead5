@@ -15,8 +15,9 @@ import {
   type LeaderboardRow,
 } from "@/lib/leaderboards.functions";
 import { cn } from "@/lib/utils";
-import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { TierName } from "@/components/identity/TierName";
+import { asDisplayTier } from "@/components/identity/AvatarTier";
+import { PlayerChip } from "@/components/identity/PlayerChip";
+
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
@@ -89,21 +90,22 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
       <div className={cn("w-7 text-center text-sm font-bold tabular-nums", rankBadge(r.rank))}>
         {r.rank}
       </div>
-      <AvatarTier userId={r.user_id} avatarUrl={r.avatar_url} displayName={r.display_name ?? "Player"} tier={asDisplayTier(r.display_tier)} size={36} />
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium truncate flex items-center gap-2 flex-wrap">
-          <TierName name={r.display_name ?? "Player"} tier={r.display_tier} fallbackColor="text-pearl" verified={r.is_verified} />
-          {r.can_organize && (
-            <span className="text-[10px] uppercase tracking-wider text-[#1DA1F2]/90 border border-[#1DA1F2]/40 rounded px-1.5 py-0.5">
-              ILWIR Organizer
-            </span>
-          )}
-          {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary">You</span>}
-        </div>
-        <div className="text-[11px] text-muted-foreground">
-          <Movement rank={r.rank} prev={r.prev_rank} />
-        </div>
-      </div>
+      <PlayerChip
+        userId={r.user_id}
+        avatarUrl={r.avatar_url}
+        displayName={r.display_name ?? "Player"}
+        tier={asDisplayTier(r.display_tier)}
+        verified={r.is_verified}
+        size="md"
+        subline={<Movement rank={r.rank} prev={r.prev_rank} />}
+        className="flex-1 min-w-0"
+      />
+      {r.can_organize && (
+        <span className="text-[10px] uppercase tracking-wider text-[#1DA1F2]/90 border border-[#1DA1F2]/40 rounded px-1.5 py-0.5 shrink-0">
+          ILWIR Organizer
+        </span>
+      )}
+      {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary shrink-0">You</span>}
       <div className="text-sm tabular-nums font-semibold">
         {Math.round(r.score).toLocaleString()} <span className="text-muted-foreground font-normal">{unit}</span>
       </div>
