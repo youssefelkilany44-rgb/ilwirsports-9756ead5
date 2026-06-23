@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { updateMatchScore, castMvpVote } from "@/lib/tournaments.functions";
 import { useUserId } from "@/hooks/use-user-id";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/$tournamentId/matches/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
@@ -148,9 +149,7 @@ function MatchPage() {
   return (
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <h1 className="text-xl font-semibold">Round {match.round}</h1>
         {done && (
           <span className="ml-auto text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-primary/10 text-primary">

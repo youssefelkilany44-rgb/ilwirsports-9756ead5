@@ -14,6 +14,7 @@ import { AvatarCropModal } from "@/components/onboarding/AvatarCropModal";
 import { requestCameraAccess } from "@/lib/camera-permission";
 import { notifyProfileUpdated } from "@/lib/profile-cache.functions";
 import { cn } from "@/lib/utils";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/account/edit")({
   beforeLoad: () => requireAuthClient(),
@@ -229,13 +230,7 @@ function EditProfilePage() {
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings/account"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:text-pearl hover:border-emerald-glow/50"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Account

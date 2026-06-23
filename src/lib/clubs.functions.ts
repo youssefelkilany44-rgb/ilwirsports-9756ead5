@@ -188,6 +188,30 @@ export const deleteClub = createServerFn({ method: "POST" })
     return { ok: true, deletedClubId: data.clubId };
   });
 
+async function attachDivisions(
+  supabase: any,
+  rows: any[],
+): Promise<any[]> {
+  const ids = Array.from(new Set(rows.map((r) => r?.id).filter(Boolean)));
+  if (ids.length === 0) return rows;
+  const { data: rankings } = await supabase
+    .from("club_rankings")
+    .select("club_id, current_division")
+    .in("club_id", ids);
+  const byClub = new Map<string, string | null>();
+  for (const r of rankings ?? []) {
+    if (!r?.club_id) continue;
+    const existing = byClub.get(r.club_id as string);
+    if (!existing && r.current_division) {
+      byClub.set(r.club_id as string, r.current_division as string);
+    }
+  }
+  return rows.map((r) => ({
+    ...r,
+    current_division: byClub.get(r?.id) ?? null,
+  }));
+}
+
 export const listMyClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -197,9 +221,10 @@ export const listMyClubs = createServerFn({ method: "GET" })
       .select("role, club:clubs(id, name, slug, logo_url, banner_url, region, member_count)")
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
-    return (mems ?? [])
+    const rows = (mems ?? [])
       .filter((m) => m.club)
-      .map((m) => ({ ...(m.club as object), role: m.role }));
+      .map((m) => ({ ...(m.club as object), role: m.role })) as any[];
+    return attachDivisions(supabase, rows);
   });
 
 export const listClubs = createServerFn({ method: "GET" })
@@ -231,10 +256,12 @@ export const listClubs = createServerFn({ method: "GET" })
     if (data.sport_id) rows = rows.filter((club) => club.sport_id === data.sport_id);
     if (data.region) rows = rows.filter((club) => club.region === data.region);
     if (data.city) rows = rows.filter((club) => club.city === data.city);
-    return rows
+    const sorted = rows
       .sort((a, b) => Number(b.member_count ?? 0) - Number(a.member_count ?? 0))
       .slice(0, 60);
+    return attachDivisions(supabase, sorted);
   });
+
 
 const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -282,10 +309,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
           .limit(10),
         supabase
           .from("club_rankings")
-          .select("user_id, points, wins, losses, mvp_count, profiles:profiles(display_name, avatar_url)")
+          .select("user_id, points, wins, losses, mvp_count, current_division, profiles:profiles(display_name, avatar_url)")
           .eq("club_id", clubUuid)
           .order("points", { ascending: false })
           .limit(20),
+
         supabase
           .from("club_sponsors")
           .select("sponsor:sponsors(id, name, logo_url, website, tier)")
@@ -319,8 +347,10 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
 
     const myMember = (members ?? []).find((m) => m.user_id === userId);
+    const currentDivision =
+      (rankings ?? []).find((r: any) => r?.current_division)?.current_division ?? null;
     return {
-      club,
+      club: { ...(club as object), current_division: currentDivision },
       members: members ?? [],
       announcements: announcements ?? [],
       sessions: sessions ?? [],
@@ -333,6 +363,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       meRole: myMember?.role ?? null,
     };
   });
+
 
 export const postAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

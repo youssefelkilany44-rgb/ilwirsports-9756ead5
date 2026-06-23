@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { createTournament } from "@/lib/tournaments.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/new")({
   beforeLoad: async () => requireAuthClient(),
@@ -74,9 +75,7 @@ function NewTournament() {
         onDone={() => done && nav({ to: "/tournaments/$tournamentId", params: { tournamentId: done.id } })}
       />
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <h1 className="text-xl font-semibold">Create Tournament</h1>
         {clubId ? (
           <span className="ml-auto rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold">

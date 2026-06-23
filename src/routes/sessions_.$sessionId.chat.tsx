@@ -38,6 +38,7 @@ import { SystemRow } from "@/components/chat/SystemRow";
 import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuote";
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
@@ -1031,13 +1032,7 @@ function ChatPage() {
 
         <div className="relative px-3 pt-3 pb-2.5">
           <div className="flex items-start gap-3">
-            <Link
-              to="/chats"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl transition active:scale-95"
-              aria-label="Back to chats"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+            <BackButton fallbackTo="/sessions" />
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">

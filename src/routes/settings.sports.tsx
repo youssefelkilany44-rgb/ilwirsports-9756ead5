@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/sports")({
   beforeLoad: () => requireAuthClient(),
@@ -79,13 +80,7 @@ function SportsIdentityPage() {
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Identity

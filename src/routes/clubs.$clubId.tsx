@@ -26,6 +26,7 @@ import {
 } from "@/lib/clubs.functions";
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/clubs/$clubId")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -198,12 +199,7 @@ function ClubDetailPage() {
         }
       >
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/80" />
-        <Link
-          to="/clubs"
-          className="absolute left-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-border bg-card/80 text-mist backdrop-blur"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/clubs" />
       </div>
 
       <div className="-mt-12 px-5">

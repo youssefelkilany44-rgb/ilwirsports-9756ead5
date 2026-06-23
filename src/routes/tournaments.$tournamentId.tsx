@@ -22,6 +22,7 @@ import { CompletionScene } from "@/components/ui/ilwir";
 import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { TournamentOnboardingSheet } from "@/components/tournaments/TournamentOnboardingSheet";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/$tournamentId")({
   head: () => ({ meta: [{ title: "Tournament — ILWIR" }] }),
@@ -173,9 +174,7 @@ function TournamentDetail() {
         onDone={() => setRegisteredName(null)}
       />
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-semibold truncate">{tournament.name}</h1>
           <div className="text-xs text-muted-foreground">

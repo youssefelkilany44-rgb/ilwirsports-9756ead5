@@ -5,6 +5,7 @@ import { Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions/$sessionId/checkin")({
   beforeLoad: async () => requireAuthClient(),
@@ -42,13 +43,7 @@ function CheckinPage() {
   return (
     <div className="min-h-screen bg-background">
       <header className="flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <h1 className="font-display text-base font-bold text-pearl">Check in</h1>
       </header>
 

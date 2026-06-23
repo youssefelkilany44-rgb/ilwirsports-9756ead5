@@ -10,6 +10,7 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { createClub } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: () => requireAuthClient(),
@@ -85,12 +86,7 @@ function NewClubPage() {
         onDone={() => completion && navigate({ to: "/clubs/$clubId", params: { clubId: completion.id } })}
       />
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
-        <Link
-          to="/clubs"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/clubs" />
         <p className="font-display text-base font-bold text-pearl">New Club</p>
       </header>
 

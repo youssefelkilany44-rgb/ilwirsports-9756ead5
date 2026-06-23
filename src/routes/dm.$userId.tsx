@@ -12,7 +12,6 @@ import { requireAuthClient } from "@/lib/require-auth-client";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
-import { BackButton } from "@/components/navigation/BackButton";
 
 import { cn } from "@/lib/utils";
 import {
@@ -31,6 +30,7 @@ import { reportDmMediaFailure } from "@/lib/dm-media-logging";
 import { createSignedReadUrl } from "@/lib/storage.functions";
 import { useMediaUpload } from "@/hooks/use-media-upload";
 import { notifyDmRecipient } from "@/lib/dm-notify.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 const SEARCH_PAGE_SIZE = 50;
 

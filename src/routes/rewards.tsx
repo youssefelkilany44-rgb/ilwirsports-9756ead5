@@ -19,6 +19,7 @@ import { track, trackOnce } from "@/lib/analytics";
 import { ScratchReveal } from "@/components/rewards/ScratchReveal";
 import { LockTile } from "@/components/rewards/LockTile";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
+import { BackButton } from "@/components/navigation/BackButton";
 
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
@@ -166,9 +167,7 @@ function RewardsPage() {
 
 
       <div className="mb-4 flex items-center gap-3">
-        <Link to="/profile" className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className="text-[10px] uppercase tracking-[0.3em] text-mist">ILWIR</p>
           <h1 className="font-display text-2xl font-bold text-pearl">Rewards</h1>

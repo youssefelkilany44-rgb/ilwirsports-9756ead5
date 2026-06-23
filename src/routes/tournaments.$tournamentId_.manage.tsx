@@ -20,6 +20,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/tournaments/$tournamentId_/manage")({
   head: () => ({ meta: [{ title: "Manage Tournament — ILWIR" }] }),
@@ -148,9 +149,7 @@ function ManagePage() {
   return (
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => history.back()} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
+        <BackButton fallbackTo="/compete" />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
             Organizer console

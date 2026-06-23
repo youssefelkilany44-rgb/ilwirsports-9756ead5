@@ -17,6 +17,7 @@ import { getClientUserId } from "@/lib/require-auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useI18n } from "@/lib/i18n";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/account")({
   beforeLoad: () => requireAuthClient(),
@@ -77,13 +78,7 @@ function AccountSettingsPage() {
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings"
-          aria-label={t("settings.back")}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:text-pearl hover:border-emerald-glow/50"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className={`text-[10px] font-semibold uppercase ${eyebrowTracking} text-emerald-glow`}>
             {t("settings.eyebrow.account")}

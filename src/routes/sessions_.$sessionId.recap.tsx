@@ -21,6 +21,7 @@ import { getSessionDetail } from "@/lib/sessions.functions";
 import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { BackButton } from "@/components/navigation/BackButton";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -122,14 +123,7 @@ function RecapPage() {
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+3rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur-xl">
-        <Link
-          to="/sessions/$sessionId"
-          params={{ sessionId }}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist"
-          aria-label="Back to session"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
+        <BackButton fallbackTo="/sessions" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Recap

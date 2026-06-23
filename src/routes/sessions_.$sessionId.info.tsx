@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {
@@ -390,14 +391,7 @@ function SessionInfoPage() {
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 px-3 py-3 backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <Link
-            to="/sessions/$sessionId/chat"
-            params={{ sessionId }}
-            className="grid h-10 w-10 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-pearl backdrop-blur-xl"
-            aria-label="Back to chat"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+          <BackButton fallbackTo="/sessions" />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
               Session info

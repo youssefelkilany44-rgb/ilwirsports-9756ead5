@@ -24,6 +24,7 @@ import { MotionPreferenceSettings } from "@/components/settings/MotionPreference
 import { useI18n } from "@/lib/i18n";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/settings/barakah")({
   beforeLoad: () => requireAuthClient(),
@@ -190,13 +191,7 @@ function BarakahSettingsPage() {
       />
 
       <header className="relative z-10 flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/settings"
-          aria-label={t("settings.back")}
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-xl transition hover:text-pearl hover:border-emerald-glow/40"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/profile" />
         <div>
           <p className={`text-[10px] font-semibold uppercase ${tracking} text-emerald-glow`}>
             {t("settings.eyebrow.experience")}
