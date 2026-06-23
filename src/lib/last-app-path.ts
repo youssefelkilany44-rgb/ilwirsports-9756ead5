@@ -24,6 +24,9 @@ function isMeaningfulAppPath(pathWithSearch: string): boolean {
   // Strip search/hash for prefix matching
   const path = pathWithSearch.split("?")[0].split("#")[0];
   if (!path.startsWith("/")) return false;
+  // Reject protocol-relative URLs like "//evil.com/..." that would
+  // navigate away from the origin.
+  if (path.startsWith("//")) return false;
   if (BLOCKED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
     return false;
   }
