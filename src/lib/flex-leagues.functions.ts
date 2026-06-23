@@ -946,6 +946,22 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       .eq("season_id", data.season_id)
       .order("league_points", { ascending: false });
 
+    // Champion celebration — idempotent via unique (season_id, user_id, kind='champion')
+    const championRow = (standings ?? [])[0] as any;
+    if (championRow?.user_id) {
+      await supabase
+        .from("league_season_celebrations")
+        .insert({
+          season_id: data.season_id,
+          league_id: leagueRow.id ?? (season as any).league_id,
+          user_id: championRow.user_id,
+          kind: "champion",
+          payload: { league_name: leagueRow.name, season_name: (season as any).name } as any,
+        } as any)
+        .then(() => {})
+        .catch(() => {});
+    }
+
     const byDiv = new Map<string, any[]>();
     for (const row of standings ?? []) {
       const k = (row as any).division_id ?? "_none";
