@@ -25,7 +25,7 @@ export const Route = createFileRoute("/tournaments/new")({
 
 function NewTournament() {
   const nav = useNavigate();
-  const { clubId } = Route.useSearch();
+  const { clubId, clubIdInvalid } = Route.useSearch();
   const create = useServerFn(createTournament);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
