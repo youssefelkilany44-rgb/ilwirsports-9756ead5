@@ -2,12 +2,13 @@
  * /settings/payouts — organizer bank details for receiving entry-fee payouts.
  */
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Banknote, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getMyPayoutReadiness, saveMyPayoutBank } from "@/lib/payouts.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/settings/payouts")({
@@ -60,9 +61,7 @@ function PayoutsSettings() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-6">
-      <Link to="/settings/account" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-pearl mb-4">
-        <ArrowLeft className="size-4" /> Account
-      </Link>
+      <div className="mb-4"><BackButton fallbackTo="/profile" label="Back" /></div>
       <header className="mb-5">
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">Payouts</p>
         <h1 className="font-display text-2xl font-bold text-pearl mt-1">Receive entry-fee payouts</h1>
