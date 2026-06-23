@@ -1,0 +1,56 @@
+name: Staff Lens UI Tests
+
+# Focused CI: typecheck + unit tests for Staff Lens UI state changes
+# (skeleton / empty / ErrorState transitions, kill-switch toggling,
+# retry hardening, surface-state markup snapshots, and the shared helper).
+# Runs on PRs that touch any of the relevant files; manual dispatch always works.
+
+on:
+  pull_request:
+    paths:
+      - "src/components/staff/**"
+      - "src/components/ui/empty-state.tsx"
+      - "src/hooks/use-staff-lens.ts"
+      - "src/lib/staff-lens.functions.ts"
+      - "src/test/staff-lens-*.test.*"
+      - "src/test/helpers/staff-lens.ts"
+      - ".github/workflows/staff-lens-ui.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/components/staff/**"
+      - "src/components/ui/empty-state.tsx"
+      - "src/hooks/use-staff-lens.ts"
+      - "src/test/staff-lens-*.test.*"
+      - "src/test/helpers/staff-lens.ts"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  staff-lens-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Staff Lens unit tests (states / helper / snapshots)
+        run: |
+          npx vitest run \
+            src/test/staff-lens-ui-states.test.tsx \
+            src/test/staff-lens-error-state.test.tsx \
+            src/test/staff-lens-surface-snapshots.test.tsx \
+            src/test/staff-lens-killswitch-and-storage.test.tsx \
+            src/test/staff-lens-surfaces.test.tsx \
+            src/test/staff-lens-foundation.test.ts
