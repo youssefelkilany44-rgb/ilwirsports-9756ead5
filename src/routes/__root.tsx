@@ -559,6 +559,7 @@ function RootComponent() {
         <RealtimeNotifications />
         <XpRealtimeWatcher />
         <FlexCelebrationsHost />
+        <LeagueSeasonCelebrationsHost />
         <VerificationCelebrationHost />
 
         <AuthIdentityBridge />
