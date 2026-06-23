@@ -77,7 +77,7 @@ export function FriendActivityRail() {
                       onClick={() => openPlayer(it.actor.user_id)}
                       className="hover:underline"
                     >
-                      <TierName name={it.actor.display_name ?? "A friend"} tier={it.actor.display_tier} fallbackColor="text-pearl" />
+                      <PlayerChip slot="name" size="sm" userId={it.actor.user_id} displayName={it.actor.display_name ?? "A friend"} tier={it.actor.display_tier} noOpen />
                     </button>
                     <span className="text-mist"> joined </span>
                     <Link
