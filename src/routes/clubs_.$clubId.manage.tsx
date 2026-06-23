@@ -18,6 +18,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { useMembership } from "@/hooks/use-membership";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/clubs_/$clubId/manage")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
