@@ -250,7 +250,7 @@ export const e2eDebugDumpClub = createServerFn({ method: "GET" })
             .eq("user_id", data.memberUserId)
             .order("created_at", { ascending: false })
             .limit(limit)
-        : Promise.resolve({ data: [] as unknown[], error: null }),
+        : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
       supabaseAdmin
         .from("leagues")
         .select("id, name, status, club_id, created_at")
