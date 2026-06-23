@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
+import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { getClubDetail } from "@/lib/clubs.functions";
