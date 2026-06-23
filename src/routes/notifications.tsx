@@ -237,15 +237,6 @@ function NotificationsPage() {
             ))}
           </div>
         )}
-        {(() => {
-          const visible = rows?.filter((r) => {
-            if (filter === "all") return true;
-            if (filter === "clubs") return isClub(r);
-            if (filter === "sessions") return !!r.type?.startsWith("session_");
-            return !isClub(r) && !r.type?.startsWith("session_");
-          }) ?? null;
-          return null;
-        })()}
         {rows === null ? (
           <div className="py-20 text-center text-mist text-sm">Loading…</div>
         ) : rows.length === 0 ? (
