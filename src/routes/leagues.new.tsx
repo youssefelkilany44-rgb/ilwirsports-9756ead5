@@ -54,7 +54,7 @@ function NewLeague() {
         data: { name: name.trim(), sport, city: city.trim() || null, description: description.trim() || null, club_id: clubId ?? null },
       });
       toast.success("League created");
-      navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id } });
+      navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id }, search: { tab: undefined } });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
