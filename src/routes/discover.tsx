@@ -11,6 +11,8 @@ import { Map as MapIcon } from "lucide-react";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { Compass } from "lucide-react";
 
 export const Route = createFileRoute("/discover")({
   head: () => ({
@@ -32,13 +34,22 @@ export const Route = createFileRoute("/discover")({
     links: [{ rel: "canonical", href: shareUrl.discover() }],
   }),
   loader: () => getDiscoveryRails({ data: {} }),
-  errorComponent: ({ error }) => (
-    <div className="mx-auto max-w-3xl p-6 text-pearl">
-      Discover is temporarily unavailable. {String((error as any)?.message ?? "")}
-    </div>
+  errorComponent: () => (
+    <main className="mx-auto max-w-3xl px-5 pt-10">
+      <ErrorState
+        title="Discover is temporarily unavailable"
+        description="We couldn't load the latest sports, cities, and clubs. Please try again in a moment."
+      />
+    </main>
   ),
   notFoundComponent: () => (
-    <div className="mx-auto max-w-3xl p-6 text-pearl">Not found.</div>
+    <main className="mx-auto max-w-3xl px-5 pt-10">
+      <EmptyState
+        icon={Compass}
+        title="Nothing to discover yet"
+        description="New sessions, clubs, and articles will show up here as the community grows."
+      />
+    </main>
   ),
   component: DiscoverPage,
 });

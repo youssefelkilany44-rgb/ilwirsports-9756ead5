@@ -21,6 +21,7 @@ import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
+import { ErrorState } from "@/components/ui/empty-state";
 
 
 
@@ -61,7 +62,7 @@ function ChatsPage() {
   const [q, setQ] = useState("");
 
   const qc = useQueryClient();
-  const { data: rows = [], isLoading } = useQuery<ChatRow[]>({
+  const { data: rows = [], isLoading, isError, refetch } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
     staleTime: 15_000,
@@ -215,6 +216,19 @@ function ChatsPage() {
             ) : null}
             {isLoading ? (
               <Skeletons />
+            ) : isError ? (
+              <ErrorState
+                title="Couldn't load your chats"
+                description="Check your connection and pull to refresh."
+                action={
+                  <button
+                    onClick={() => refetch()}
+                    className="rounded-full border border-border bg-card px-4 py-1.5 text-xs text-pearl"
+                  >
+                    Retry
+                  </button>
+                }
+              />
             ) : filtered.length === 0 && !searchActive ? (
               <ChatsEmpty />
             ) : filtered.length === 0 ? null : (
