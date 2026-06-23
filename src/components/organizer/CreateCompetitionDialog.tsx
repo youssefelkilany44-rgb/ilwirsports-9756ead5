@@ -73,7 +73,7 @@ export function CreateCompetitionDialog({
       onOpenChange(false);
       setName(""); setCity(""); setDescription("");
       if (kind === "league" && res.leagueId) {
-        navigate({ to: "/leagues/$leagueId/console", params: { leagueId: res.leagueId } });
+        navigate({ to: "/leagues/$leagueId/console", params: { leagueId: res.leagueId }, search: { tab: undefined } });
       } else if (kind === "tournament" && res.tournamentId) {
         navigate({ to: "/tournaments/$tournamentId/manage", params: { tournamentId: res.tournamentId } });
       }

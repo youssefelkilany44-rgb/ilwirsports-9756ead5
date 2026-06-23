@@ -40,7 +40,7 @@ function NewLeague() {
       <div className="min-h-screen grid place-items-center p-6 text-center">
         <div>
           <p className="text-sm text-muted-foreground mb-3">Sign in to create a league.</p>
-          <Link to="/auth" className="text-primary text-sm font-medium">Sign in</Link>
+          <Link to="/login" className="text-primary text-sm font-medium">Sign in</Link>
         </div>
       </div>
     );
@@ -54,7 +54,7 @@ function NewLeague() {
         data: { name: name.trim(), sport, city: city.trim() || null, description: description.trim() || null, club_id: clubId ?? null },
       });
       toast.success("League created");
-      navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id } });
+      navigate({ to: "/leagues/$leagueId/console", params: { leagueId: row.id }, search: { tab: undefined } });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

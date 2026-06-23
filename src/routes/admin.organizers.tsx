@@ -138,7 +138,7 @@ function AdminOrganizersPage() {
                 </span>
                 {row.support_thread_id && (
                   <Link
-                    to="/_tabs/chats"
+                    to="/chats"
                     className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-[11px] text-mist hover:text-pearl"
                   >
                     <MessageCircle className="h-3 w-3" /> Thread

@@ -62,7 +62,7 @@ function Console() {
   if (!uid) {
     return (
       <div className="min-h-screen grid place-items-center p-6 text-center">
-        <Link to="/auth" className="text-primary text-sm font-medium">Sign in</Link>
+        <Link to="/login" className="text-primary text-sm font-medium">Sign in</Link>
       </div>
     );
   }
