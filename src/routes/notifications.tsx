@@ -190,13 +190,7 @@ function NotificationsPage() {
   return (
     <div className="min-h-dvh bg-background pb-24">
       <header className="flex items-center gap-3 px-5 pt-5">
-        <Link
-          to="/"
-          aria-label="Back"
-          className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl"
-        >
-          <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
-        </Link>
+        <BackButton fallbackTo="/" />
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
             Inbox
