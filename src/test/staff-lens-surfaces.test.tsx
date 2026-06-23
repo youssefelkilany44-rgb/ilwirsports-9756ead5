@@ -6,7 +6,7 @@
  * e2e/admin-non-staff-access.spec.ts; this file covers items 2–4.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, cleanup } from "@testing-library/react";
 
 // ---- mock the hook so we can drive each surface deterministically ----
 const lensState: any = {
