@@ -94,7 +94,7 @@ export function FriendRequestsCard() {
               className="min-w-0 flex-1 text-left"
             >
               <p className="truncate text-[14px]">
-                <TierName name={r.display_name ?? r.username ?? "Player"} tier={r.display_tier} fallbackColor="text-emerald-50" />
+                <PlayerChip slot="name" size="sm" userId={r.user_id} displayName={r.display_name ?? r.username ?? "Player"} tier={r.display_tier} noOpen />
               </p>
               <p className="truncate text-[11px] text-emerald-300/60">
                 {r.username ? `@${r.username}` : "wants to connect"}
