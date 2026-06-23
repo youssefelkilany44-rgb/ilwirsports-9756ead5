@@ -27,3 +27,29 @@ export function EmptyState({
     </div>
   );
 }
+
+/**
+ * ErrorState — companion to EmptyState for soft-error surfaces.
+ * Use when a query fails but the rest of the page is still meaningful.
+ * Keep copy plain and actionable; no jargon, no stack traces.
+ */
+export function ErrorState({
+  title = "Couldn't load this",
+  description = "Pull to refresh or try again in a moment.",
+  action,
+}: {
+  title?: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="mx-5 my-6 rounded-3xl border border-border bg-card/60 p-5 text-center"
+    >
+      <p className="font-display text-sm font-semibold text-pearl">{title}</p>
+      <p className="mt-1 text-[12px] text-mist">{description}</p>
+      {action && <div className="mt-3">{action}</div>}
+    </div>
+  );
+}
