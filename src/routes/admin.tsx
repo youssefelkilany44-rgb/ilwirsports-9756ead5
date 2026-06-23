@@ -81,11 +81,11 @@ export const Route = createFileRoute("/admin")({
     try {
       const res = await getStaffRole();
       if (!res?.isStaff) {
-        traceRedirect("admin.beforeLoad", "/admin/login", {
+        traceRedirect("admin.beforeLoad", "/", {
           pathname: location.pathname,
           reason: "not-staff",
         });
-        throw redirect({ to: "/admin/login" as any });
+        throw redirect({ to: "/" as any, search: { notice: "admin-only" } as any });
       }
     } catch (e: any) {
       if (isRedirect(e)) throw e;
