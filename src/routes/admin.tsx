@@ -502,15 +502,20 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 
 
       <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
-        <Link
-          to="/"
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100"
+        <button
+          type="button"
+          onClick={() => {
+            const dest = getLastAppPath();
+            onNavigate?.();
+            window.location.assign(dest);
+          }}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100 min-h-[44px]"
         >
           <LayoutDashboard className="h-4 w-4" /> Back to app
-        </Link>
+        </button>
         <button
           onClick={onLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200 min-h-[44px]"
         >
           <LogOut className="h-4 w-4" /> Sign out
         </button>
