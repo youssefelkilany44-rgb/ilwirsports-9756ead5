@@ -21,7 +21,10 @@ import {
   UserCheck,
   Check,
   Send,
-  ArrowLeft,
+  Award,
+} from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
+const _ArrowLeftRemoved = null;
   Award,
 } from "lucide-react";
 import { useEffect, useState } from "react";
