@@ -105,6 +105,8 @@ function ManageClubPage() {
   const club: any = detail.data?.club ?? {};
   const memberCount = (detail.data?.members ?? []).length;
   const pendingCount = (memsQ.data?.memberships ?? []).filter((m: any) => m.status === "pending_payment").length;
+  const { tier } = useMembership();
+  const isFreeTier = tier === "free";
 
   async function savePlan() {
     if (!draft) return;
