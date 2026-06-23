@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
+import { track } from "@/lib/analytics";
 
 export const Route = createFileRoute("/notifications")({
   beforeLoad: () => requireAuthClient(),
