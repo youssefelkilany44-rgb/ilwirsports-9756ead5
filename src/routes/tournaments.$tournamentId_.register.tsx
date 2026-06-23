@@ -99,7 +99,7 @@ function RegisterPage() {
       <div className="min-h-screen grid place-items-center p-6 text-center">
         <div>
           <p className="text-sm text-muted-foreground mb-3">Sign in to register a team.</p>
-          <Link to="/auth" className="text-primary text-sm font-medium">
+          <Link to="/login" className="text-primary text-sm font-medium">
             Sign in
           </Link>
         </div>
