@@ -15,6 +15,9 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
 
+// PlayerChip exception: vertical 160px card (avatar-on-top, centered name/rank/XP
+// stack). PlayerChip is a horizontal row primitive; migrating here would break
+// the rail axis. See PlayerChip.tsx "Documented exceptions" block.
 function MoverCard({ m }: { m: TopMover }) {
   return (
     <Link
