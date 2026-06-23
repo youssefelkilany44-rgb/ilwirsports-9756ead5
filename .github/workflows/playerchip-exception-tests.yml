@@ -3,9 +3,8 @@ name: PlayerChip exception regression tests
 on:
   pull_request:
     paths:
-      - "src/components/identity/PlayerChip.tsx"
-      - "src/components/chat/ChatBubble.tsx"
-      - "src/components/home/HomeTopMoversRail.tsx"
+      - "src/components/**"
+      - "src/routes/**"
       - "src/test/chatbubble-playerchip-exception.test.ts"
       - "src/test/home-top-movers-playerchip-exception.test.ts"
       - ".github/workflows/playerchip-exception-tests.yml"
