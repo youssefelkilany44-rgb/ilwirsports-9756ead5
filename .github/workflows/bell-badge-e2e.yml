@@ -41,7 +41,7 @@ jobs:
       - name: Run bell-badge E2E
         run: bunx playwright test e2e/club-competition-published-bell-badge.spec.ts --project=chromium --grep-invert "@pretest-cleanup" --retries=2 --reporter=html,list
       - name: Upload Playwright artifacts (traces, screenshots, videos)
-        if: ${{ failure() || cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: bell-badge-playwright-report-${{ github.run_attempt }}

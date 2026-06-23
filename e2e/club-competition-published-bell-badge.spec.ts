@@ -247,10 +247,35 @@ test.describe("club_competition_published bell badge", () => {
           }
         },
       );
-    const subStatus: string = await new Promise((resolve) => {
-      channel.subscribe((status) => resolve(status));
+    // Wait for the realtime channel to be fully SUBSCRIBED (websocket joined +
+    // postgres_changes binding active) before triggering any inserts.
+    // Without this, the publish can race ahead of the binding and the INSERT
+    // is silently dropped from the channel — the #1 source of flake here.
+    const subStatus: string = await new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("realtime SUBSCRIBE timed out after 15s")),
+        15_000,
+      );
+      channel.subscribe((status, err) => {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timer);
+          resolve(status);
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          clearTimeout(timer);
+          reject(
+            new Error(`realtime subscribe failed: ${status} ${err?.message ?? ""}`),
+          );
+        }
+      });
     });
     expect(subStatus).toBe("SUBSCRIBED");
+    // Small settle window so the postgres_changes binding is registered
+    // server-side before we generate the INSERT we want to observe.
+    await new Promise((r) => setTimeout(r, 500));
 
     try {
       const club = await request.post("/_serverFn/e2eCreateClub", {
