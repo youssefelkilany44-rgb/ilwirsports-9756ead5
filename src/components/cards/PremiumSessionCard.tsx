@@ -59,8 +59,7 @@ import { AccessChip } from "@/components/sessions/AccessChip";
 import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionChips";
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
-import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { TierName } from "@/components/identity/TierName";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 
 export type PremiumSession = {
   id: string;
@@ -635,17 +634,16 @@ function PremiumSessionCardImpl({
           <VenueSocialProof social={s.venue_social} />
           {s.host_name && (
             <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
-              <AvatarTier
-                userId={s.host_id ?? null}
-                avatarUrl={s.host_avatar_url}
-                displayName={s.host_name}
-                tier={asDisplayTier(s.host_tier)}
-                size={18}
-                noOpen
-              />
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               <span>Hosted by </span>
-              <TierName name={s.host_name} tier={s.host_tier} fallbackColor="text-pearl/80" />
+              <PlayerChip
+                userId={s.host_id ?? null}
+                displayName={s.host_name}
+                avatarUrl={s.host_avatar_url}
+                tier={s.host_tier}
+                size="xs"
+                className="gap-1.5"
+              />
             </p>
           )}
           {s.ai_pick && s.ai_reason && (
