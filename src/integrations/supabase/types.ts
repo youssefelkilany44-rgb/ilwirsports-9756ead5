@@ -8449,6 +8449,16 @@ export type Database = {
       }
       expire_club_memberships: { Args: never; Returns: number }
       expire_stale_billing_intents: { Args: never; Returns: number }
+      fanout_club_competition_published: {
+        Args: {
+          _actor_id: string
+          _club_id: string
+          _competition_id: string
+          _competition_kind: string
+          _competition_name: string
+        }
+        Returns: undefined
+      }
       fcm_registration_alert: {
         Args: { _threshold?: number }
         Returns: {
