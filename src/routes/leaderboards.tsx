@@ -19,6 +19,7 @@ import { TierName } from "@/components/identity/TierName";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
+import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
