@@ -170,7 +170,10 @@ function AdminFeaturesPage() {
       });
     setSavingKey(null);
     if (error) toast.error(error.message);
-    else toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"}`);
+    else {
+      toast.success(`${META[k].label} ${enabled ? "enabled" : "disabled"} · live now`);
+      markSaved(k);
+    }
   }
 
   async function bulkSet(enabled: boolean) {
