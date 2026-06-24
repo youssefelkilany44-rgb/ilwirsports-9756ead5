@@ -9,7 +9,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react";
+import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords, RefreshCw, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
