@@ -33,3 +33,6 @@ dist-ssr
 
 # Build-time generated repo identity (overwritten by CI on every build)
 src/generated/
+
+*storybook.log
+storybook-static
