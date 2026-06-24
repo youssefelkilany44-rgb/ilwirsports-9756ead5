@@ -477,7 +477,7 @@ function HomePage() {
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
-  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats, featuredTournament } = feed;
+  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats } = feed;
   const isDegraded = degraded !== null;
 
   return (
@@ -631,9 +631,9 @@ function HomePage() {
       {/* Quick stats — global, app-wide totals. Each tile is tappable. */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
-          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs" },
-          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards" },
+          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions", hint: "Active near you" },
+          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs", hint: "Malaysia-wide" },
+          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards", hint: "This season" },
         ].map((s) => {
           const isGold = s.tone === "gold";
           return (
@@ -666,6 +666,7 @@ function HomePage() {
                 {s.value}
               </p>
               <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
+              <p className={"mt-0.5 text-[9px] leading-tight " + (isGold ? "text-gold/60" : "text-mist/70")}>{s.hint}</p>
             </Link>
           );
         })}
@@ -694,34 +695,6 @@ function HomePage() {
       {/* Membership spotlight (free users only, flag-gated) */}
       <MembershipHomeSpotlight />
 
-      {/* Tournament highlight */}
-      <Link
-        to={featuredTournament ? "/tournaments/$tournamentId" : "/tournaments"}
-        params={featuredTournament ? { tournamentId: featuredTournament.id } : undefined as any}
-        className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft"
-      >
-        <div className="flex items-center gap-3 p-5">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
-            <Trophy className="h-6 w-6 text-onyx" />
-          </div>
-          <div className="flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              {featuredTournament ? "Featured tournament" : "Tournaments"}
-            </p>
-            <p className="font-display text-base font-bold text-pearl line-clamp-1">
-              {featuredTournament?.name ?? "Brackets · Live scoring · MVP voting"}
-            </p>
-            <p className="text-[11px] text-mist">
-              {featuredTournament
-                ? new Date(featuredTournament.starts_at).toLocaleDateString()
-                : "Host or join a tournament"}
-            </p>
-          </div>
-          <span className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-            Enter
-          </span>
-        </div>
-      </Link>
 
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
