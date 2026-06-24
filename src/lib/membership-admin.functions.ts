@@ -143,14 +143,16 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
 export const adminGrantMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; cycle?: "monthly" | "yearly"; note?: string }) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminGrantMembership",
+      z.object({
         user_id: z.string().uuid(),
         tier: TIER,
         cycle: z.enum(["monthly", "yearly"]).optional(),
         note: z.string().max(500).optional(),
-      })
-      .parse(d),
+      }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
