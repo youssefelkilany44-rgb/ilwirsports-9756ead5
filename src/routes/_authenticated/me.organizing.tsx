@@ -144,6 +144,7 @@ function MyOrganizing() {
           })}
         </ul>
       )}
+      </div>
     </main>
   );
 }
