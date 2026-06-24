@@ -317,6 +317,10 @@ function MembershipLanding() {
       className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/profile" />
+        <h1 className="font-display text-sm font-bold text-pearl">Membership</h1>
+      </div>
       {handoff && (
         <SecureCheckoutHandoff
           tierLabel={TIER_LABEL[handoff.tier]}
