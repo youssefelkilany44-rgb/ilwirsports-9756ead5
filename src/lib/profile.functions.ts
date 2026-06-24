@@ -506,21 +506,23 @@ export const getPlanCompletions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const ws = weekStartIso();
-    const [{ data: items }, { data: milestone }] = await Promise.all([
-      supabase
-        .from("plan_item_completions")
-        .select("category,title,completed_at")
-        .eq("user_id", userId)
-        .eq("week_start", ws),
-      supabase
-        .from("weekly_milestone_unlocks")
-        .select("unlocked_at,xp_awarded")
-        .eq("user_id", userId)
-        .eq("week_start", ws)
-        .maybeSingle(),
-    ]);
-    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+    return withServerFnLogging("getPlanCompletions", { userId }, async () => {
+      const ws = weekStartIso();
+      const [{ data: items }, { data: milestone }] = await Promise.all([
+        supabase
+          .from("plan_item_completions")
+          .select("category,title,completed_at")
+          .eq("user_id", userId)
+          .eq("week_start", ws),
+        supabase
+          .from("weekly_milestone_unlocks")
+          .select("unlocked_at,xp_awarded")
+          .eq("user_id", userId)
+          .eq("week_start", ws)
+          .maybeSingle(),
+      ]);
+      return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+    });
   });
 
 // ----- Deprecated: kept for backward compatibility with the old UI -----
