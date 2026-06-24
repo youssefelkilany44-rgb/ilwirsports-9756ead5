@@ -60,13 +60,31 @@ import {
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
-      { title: "ILWIR Sports — Your home for Muslim brotherhood in sport" },
-      { name: "description", content: "Find prayer-aware football, futsal and pickup sessions near you. Join clubs, climb rankings, and play with the ummah — your home feed for sport, deen and crew." },
-      { property: "og:title", content: "ILWIR Sports — Home" },
-      { property: "og:description", content: "Find prayer-aware sessions, join clubs, and play with the ummah. Your personalised home feed for sport, deen and crew." },
+      { title: "ILWIR Sports — Malaysia's #1 Muslim Sports Community App" },
+      { name: "description", content: "Find futsal, badminton, padel & pickleball sessions across KL, PJ, Subang, Penang & JB. Prayer-aware. No Ego. Join free today." },
+      { property: "og:title", content: "ILWIR Sports — Play with the Ummah" },
+      { property: "og:description", content: "Malaysia's premium Muslim sports community. Find brotherhood sessions, join clubs, and compete in leagues. Prayer-first. Respect always." },
+      { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { property: "og:url", content: "https://ilwirsports.app/" },
+      { name: "keywords", content: "futsal malaysia, badminton malaysia, padel malaysia, muslim sports app, sports community malaysia, ILWIR sports, football malaysia, pickleball malaysia" },
+      { name: "geo.region", content: "MY" },
+      { name: "geo.placename", content: "Kuala Lumpur, Malaysia" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
+    scripts: [{
+      type: "application/ld+json",
+      children: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "SportsOrganization",
+        name: "ILWIR Sports",
+        description: "Malaysia's premier Muslim sports community app for prayer-aware sessions, brotherhood clubs, and competitive leagues.",
+        url: "https://ilwirsports.app",
+        areaServed: { "@type": "Country", name: "Malaysia" },
+        sport: ["Football", "Futsal", "Badminton", "Padel", "Pickleball", "Basketball", "Volleyball"],
+        foundingDate: "2024",
+        slogan: "No Ego. Just ILWIR.",
+      }),
+    }],
   }),
 
   component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
@@ -486,53 +504,119 @@ function HomePage() {
           </button>
         </div>
       ) : null}
-      {/* Hero greeting */}
-      <section className="relative px-5 pt-6">
-        {/* Aurora wash */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-6 h-56 -z-10"
-          style={{
-            background:
-              "radial-gradient(60% 70% at 30% 0%, oklch(0.68 0.16 158 / 0.22), transparent 70%), radial-gradient(40% 60% at 90% 10%, oklch(0.78 0.12 82 / 0.14), transparent 70%)",
-          }}
-        />
-        <div className="flex items-start justify-between gap-3">
+      {/* Hero greeting — cinematic aurora */}
+      <section className="relative px-5 pt-6 overflow-hidden">
+        {/* AURORA BACKDROP */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10">
+          {/* Base deep radial */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(70% 80% at 30% 0%, oklch(0.45 0.16 160 / 0.32), transparent 65%), radial-gradient(60% 70% at 90% 10%, oklch(0.55 0.14 180 / 0.18), transparent 70%)",
+            }}
+          />
+          {/* Gold accent streak */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(40% 50% at 75% 30%, oklch(0.78 0.15 92 / 0.18), transparent 75%)",
+            }}
+          />
+          {/* Islamic 8-point star lattice */}
+          <svg
+            aria-hidden
+            className="absolute inset-0 h-full w-full opacity-[0.07]"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <pattern id="ilwir-star-lattice" x="0" y="0" width="44" height="44" patternUnits="userSpaceOnUse">
+                <path
+                  d="M22 4 L26 14 L36 14 L28 21 L31 31 L22 25 L13 31 L16 21 L8 14 L18 14 Z"
+                  fill="none"
+                  stroke="oklch(0.85 0.12 92)"
+                  strokeWidth="0.6"
+                />
+                <circle cx="22" cy="22" r="1" fill="oklch(0.85 0.12 92)" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#ilwir-star-lattice)" />
+          </svg>
+          {/* Floating orbs */}
+          <div
+            className="absolute h-32 w-32 rounded-full blur-3xl"
+            style={{
+              top: "10%",
+              left: "8%",
+              background: "radial-gradient(circle, oklch(0.55 0.18 160 / 0.45), transparent 70%)",
+              animation: "float-orb-1 9s ease-in-out infinite",
+            }}
+          />
+          <div
+            className="absolute h-24 w-24 rounded-full blur-3xl"
+            style={{
+              top: "30%",
+              right: "12%",
+              background: "radial-gradient(circle, oklch(0.78 0.15 92 / 0.35), transparent 70%)",
+              animation: "float-orb-2 11s ease-in-out infinite",
+            }}
+          />
+          <style>{`
+            @keyframes float-orb-1 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-18px) scale(1.08)} }
+            @keyframes float-orb-2 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-12px) scale(0.94)} }
+          `}</style>
+        </div>
+
+        <div className="relative flex items-start justify-between gap-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
             As-salāmu ʿalaykum, {greetingName}
           </p>
           <RegionPicker />
         </div>
-        <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
-          Your <span className="text-gradient-emerald">sports ecosystem</span> for prayer-aware sessions, brotherhood, and venues.
+        <h1 className="relative mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
+          Your{" "}
+          <span
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, oklch(0.68 0.18 160), oklch(0.88 0.12 160) 40%, oklch(0.78 0.15 92) 70%, oklch(0.68 0.18 160))",
+              WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            sports ecosystem
+          </span>{" "}
+          for prayer-aware sessions, brotherhood, and venues.
         </h1>
-        <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span aria-hidden className="relative mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
+        <div className="relative mt-4 flex flex-wrap items-center gap-2">
           <Link
             to="/sessions/map"
             aria-label="Open Discovery Map"
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
+            style={{
+              boxShadow:
+                "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
+            }}
           >
-            <Radar className="h-3.5 w-3.5 text-emerald-glow" />
+            <Radar className="h-3.5 w-3.5 text-onyx" />
             Open Discovery Map
           </Link>
           <Link
             to="/discover"
             aria-label="Discover trending sports, cities, sessions and clubs"
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow backdrop-blur-md transition hover:bg-emerald-core/20 active:scale-[0.97]"
+            className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
           >
             <Radar className="h-3.5 w-3.5" />
             Discover ILWIR
           </Link>
         </div>
-
       </section>
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
       <LocationBenefitCard className="mx-5 mt-4" />
-
-      
 
       <LiveNearYou
         sessions={sessions as any}
@@ -542,28 +626,47 @@ function HomePage() {
         liveSessionId={liveSessionId ?? undefined}
       />
 
-      {/* Quick stats — global, app-wide totals (Part 1). Each tile is tappable. */}
+      {/* Quick stats — global, app-wide totals. Each tile is tappable. */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
           { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
           { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs" },
           { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards" },
-        ].map((s) => (
-          <Link
-            key={s.label}
-            to={s.to}
-            aria-label={`${s.value} ${s.label}`}
-            className={
-              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-md shadow-depth-1 transition-[box-shadow,border-color,transform] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:-translate-y-0.5 " +
-              (s.tone === "gold"
-                ? "border-[var(--border-active-gold)] glow-gold-sm"
-                : "border-[var(--border-active-emerald)] glow-emerald-sm")
-            }
-          >
-            <p className={"font-display text-xl font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.value}</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
-          </Link>
-        ))}
+        ].map((s) => {
+          const isGold = s.tone === "gold";
+          return (
+            <Link
+              key={s.label}
+              to={s.to}
+              aria-label={`${s.value} ${s.label}`}
+              className={
+                isGold
+                  ? "group relative overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.78_0.15_92_/_0.2)] transition-all hover:border-gold/50 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.35)]"
+                  : "group relative overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-b from-emerald-core/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.45_0.16_160_/_0.25)] transition-all hover:border-emerald-core/50 hover:shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.4)]"
+              }
+            >
+              {/* Glow dot — top right */}
+              <span
+                aria-hidden
+                className={
+                  "absolute right-2 top-2 h-1.5 w-1.5 rounded-full animate-pulse " +
+                  (isGold ? "bg-gold shadow-[0_0_8px_oklch(0.78_0.15_92_/_0.9)]" : "bg-emerald-glow shadow-[0_0_8px_oklch(0.68_0.18_160_/_0.9)]")
+                }
+              />
+              <p
+                className={"font-display text-3xl font-black " + (isGold ? "text-gold" : "text-pearl")}
+                style={{
+                  filter: isGold
+                    ? "drop-shadow(0 0 12px oklch(0.78 0.15 92 / 0.55))"
+                    : "drop-shadow(0 0 12px oklch(0.45 0.16 160 / 0.6))",
+                }}
+              >
+                {s.value}
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Home → Leaderboards entry card (Part 2) */}
@@ -654,7 +757,18 @@ function HomePage() {
       {/* Jersey drops */}
       {products.length > 0 && (
         <>
-          <SectionHeader eyebrow="Drops" title="Jersey drops" />
+          <SectionHeader
+            eyebrow="Drops"
+            title="Jersey drops"
+            action={
+              <Link
+                to="/store"
+                className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
+              >
+                See all →
+              </Link>
+            }
+          />
           <div className="grid grid-cols-2 gap-3 px-5">
             {products.slice(0, 4).map((p: any) => {
               const img = (p.product_images ?? []).sort(
@@ -664,7 +778,7 @@ function HomePage() {
                 <Link
                   key={p.id}
                   to="/store"
-                  className="group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
+                  className="group relative block overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md shadow-depth-2 transition-all hover:border-gold/30 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.25)] hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
                     {img ? (
@@ -682,7 +796,7 @@ function HomePage() {
                         {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
                       </p>
                     </div>
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
                       +
                     </span>
                   </div>
@@ -697,8 +811,22 @@ function HomePage() {
       {clubs.length > 0 && (
         <Link
           to="/clubs"
-          className="group mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-emerald-soft transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-core/60 hover:shadow-emerald-glow"
+          className="group mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/15 via-card/80 to-card/40 shadow-[0_8px_40px_-12px_oklch(0.45_0.16_160_/_0.4)] backdrop-blur-md transition-transform duration-300 hover:-translate-y-0.5"
         >
+          {/* Islamic arch decorative element */}
+          <svg
+            aria-hidden
+            viewBox="0 0 120 12"
+            preserveAspectRatio="none"
+            className="block h-3 w-full opacity-50"
+          >
+            <path
+              d="M0 12 C20 0, 40 0, 60 6 C80 12, 100 12, 120 0"
+              fill="none"
+              stroke="oklch(0.78 0.15 92)"
+              strokeWidth="0.6"
+            />
+          </svg>
           <div className="flex items-center gap-3 p-4">
             <LuxuryClubIcon size={48} />
             <div className="min-w-0 flex-1">
@@ -759,7 +887,7 @@ function HomePage() {
                 }
               `}</style>
             </div>
-            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors group-hover:bg-emerald-core/20">
+            <span className="rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-[0_4px_16px_-4px_oklch(0.45_0.16_160_/_0.5)] transition-all hover:shadow-[0_8px_24px_-4px_oklch(0.45_0.16_160_/_0.7)] hover:scale-[1.03] active:scale-[0.98]">
               Explore
             </span>
           </div>
@@ -769,9 +897,45 @@ function HomePage() {
       {/* Sponsor dock — premium "Powered by" surface */}
       <SponsorDock variant="full" />
 
-      <p className="mt-6 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-        Iman · Leadership · Workrate · Ikhlas · Respect
-      </p>
+      {/* 5 Pillars — Islamic premium strip */}
+      <div className="relative mx-5 mt-8 mb-2 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.04] to-transparent px-4 py-5">
+        {/* Decorative top border */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-8 top-0 h-px"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 75%, transparent) 50%, transparent)",
+          }}
+        />
+        <p className="text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-gold/70">
+          The five pillars of ILWIR
+        </p>
+        <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap">
+          {["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"].map((p, i, arr) => (
+            <span key={p} className="flex items-center gap-2">
+              <span className="font-display text-[12px] font-bold uppercase tracking-[0.2em] text-pearl/90">
+                {p}
+              </span>
+              {i < arr.length - 1 && (
+                <span aria-hidden className="h-1 w-1 rounded-full bg-gold/60" />
+              )}
+            </span>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
+          No Ego. Just ILWIR.
+        </p>
+        {/* Decorative bottom border */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-12 bottom-0 h-px opacity-60"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 50%, transparent), transparent)",
+          }}
+        />
+      </div>
     </div>
   );
 }

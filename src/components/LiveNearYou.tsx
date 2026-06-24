@@ -881,7 +881,7 @@ function Stat({
       }
       transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
       className={
-        "relative overflow-hidden rounded-2xl border bg-onyx/40 px-2.5 py-2 backdrop-blur-md " +
+        "relative overflow-hidden rounded-2xl border bg-gradient-to-br from-emerald-core/10 to-card/60 px-2.5 py-2 backdrop-blur-md " +
         toneCls
       }
     >
