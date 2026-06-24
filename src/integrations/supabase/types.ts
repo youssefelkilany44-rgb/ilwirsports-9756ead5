@@ -1737,6 +1737,47 @@ export type Database = {
           },
         ]
       }
+      flex_match_scan_audit: {
+        Row: {
+          created_at: string
+          id: string
+          ip_address: string | null
+          match_id: string
+          outcome: string
+          side: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          match_id: string
+          outcome: string
+          side: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          ip_address?: string | null
+          match_id?: string
+          outcome?: string
+          side?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flex_match_scan_audit_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       flex_matches: {
         Row: {
           created_at: string
@@ -1747,6 +1788,7 @@ export type Database = {
           partner_a_id: string | null
           partner_b_id: string | null
           qr_token: string | null
+          qr_token_expires_at: string | null
           scheduled_at: string | null
           season_id: string
           session_id: string | null
@@ -1765,6 +1807,7 @@ export type Database = {
           partner_a_id?: string | null
           partner_b_id?: string | null
           qr_token?: string | null
+          qr_token_expires_at?: string | null
           scheduled_at?: string | null
           season_id: string
           session_id?: string | null
@@ -1783,6 +1826,7 @@ export type Database = {
           partner_a_id?: string | null
           partner_b_id?: string | null
           qr_token?: string | null
+          qr_token_expires_at?: string | null
           scheduled_at?: string | null
           season_id?: string
           session_id?: string | null
