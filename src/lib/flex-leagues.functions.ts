@@ -1165,6 +1165,24 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       } catch { /* audit failure must never break the flow */ }
     };
 
+    // ── Rate limit: ≥5 invalid_qr_token attempts by this user in last 10 min ──
+    const RL_WINDOW_MS = 10 * 60 * 1000;
+    const RL_THRESHOLD = 5;
+    const windowStart = new Date(Date.now() - RL_WINDOW_MS).toISOString();
+    const { data: recentInvalids } = await supabase
+      .from("flex_match_scan_audit")
+      .select("created_at")
+      .eq("user_id", userId)
+      .eq("outcome", "invalid_qr_token")
+      .gte("created_at", windowStart)
+      .order("created_at", { ascending: true });
+    if ((recentInvalids?.length ?? 0) >= RL_THRESHOLD) {
+      const oldest = new Date(recentInvalids![0].created_at).getTime();
+      const retryAfter = Math.max(1, Math.ceil((oldest + RL_WINDOW_MS - Date.now()) / 1000));
+      await writeAudit("unknown", "rate_limited");
+      throw new Error(JSON.stringify({ code: "rate_limited", retry_after_seconds: retryAfter }));
+    }
+
     const { data: m, error } = await supabase
       .from("flex_matches")
       .select(
@@ -1236,4 +1254,91 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     }
 
     return { ok: true, alreadyScanned: false, attended: bothScanned };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// listMyFlexMatchScanAudit — participant-visible scan history for a match.
+// RLS already restricts to user_id = auth.uid().
+// ═══════════════════════════════════════════════════════════════════════════
+export const listMyFlexMatchScanAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ match_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: rows, error } = await supabase
+      .from("flex_match_scan_audit")
+      .select("id, side, outcome, created_at")
+      .eq("match_id", data.match_id)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return { rows: rows ?? [] };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// getFlexMatchDisputeTimeline — admin-only timeline across BOTH sides
+// including IP / user_agent. Uses supabaseAdmin to bypass per-user RLS.
+// ═══════════════════════════════════════════════════════════════════════════
+export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ match_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
+      _user_id: userId, _role: "admin",
+    });
+    if (rErr) throw new Error(`role_check_failed: ${rErr.message}`);
+    if (!isAdmin) throw new Error("Forbidden: admin role required");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: match, error: mErr } = await supabaseAdmin
+      .from("flex_matches")
+      .select(
+        "id, status, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
+        "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
+        "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
+      )
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (mErr || !match) throw new Error("match_not_found");
+
+    const { data: events, error: eErr } = await supabaseAdmin
+      .from("flex_match_scan_audit")
+      .select("id, user_id, side, outcome, ip_address, user_agent, created_at")
+      .eq("match_id", data.match_id)
+      .order("created_at", { ascending: true });
+    if (eErr) throw new Error(eErr.message);
+
+    const userIds = Array.from(new Set((events ?? []).map((e: any) => e.user_id).filter(Boolean)));
+    let profiles: Record<string, { display_name: string | null; username: string | null }> = {};
+    if (userIds.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_name, username")
+        .in("id", userIds);
+      profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, { display_name: p.display_name, username: p.username }]));
+    }
+
+    const mAny = match as any;
+    return {
+      match: {
+        id: mAny.id,
+        status: mAny.status,
+        qr_token_expires_at: mAny.qr_token_expires_at,
+        side_a_scanned_at: mAny.side_a_scanned_at,
+        side_b_scanned_at: mAny.side_b_scanned_at,
+        season_id: mAny.season_id,
+        side_a_user_id: mAny.side_a?.user_id ?? null,
+        side_b_user_id: mAny.side_b?.user_id ?? null,
+      },
+      events: (events ?? []).map((e: any) => ({
+        ...e,
+        profile: profiles[e.user_id] ?? null,
+      })),
+    };
   });

@@ -1,13 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+
+function parseScanError(e: any): { code: string; retry_after_seconds?: number } {
+  const msg = e?.message ?? "unknown_error";
+  if (typeof msg === "string" && msg.startsWith("{")) {
+    try { return JSON.parse(msg); } catch { /* fall through */ }
+  }
+  return { code: msg };
+}
 
 export const Route = createFileRoute("/match/$matchId/verify")({
   validateSearch: z.object({ token: z.string().optional() }).parse,
@@ -64,6 +72,18 @@ function MatchVerifyPage() {
     return () => { supabase.removeChannel(ch); };
   }, [matchId, refetchMatch]);
 
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const id = setInterval(() => {
+      forceTick((x) => x + 1);
+      if (Date.now() >= cooldownUntil) setCooldownUntil(null);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [cooldownUntil]);
+
+
   const scan = useMutation({
     mutationFn: () => {
       if (!token) throw new Error("Missing QR token");
@@ -76,7 +96,14 @@ function MatchVerifyPage() {
       refetchMatch();
     },
     onError: (e: any) => {
-      const msg = e?.message ?? "Verification failed";
+      const parsed = parseScanError(e);
+      if (parsed.code === "rate_limited") {
+        const secs = parsed.retry_after_seconds ?? 60;
+        setCooldownUntil(Date.now() + secs * 1000);
+        toast.error(`Too many invalid attempts. Try again in ${secs}s.`);
+        return;
+      }
+      const msg = parsed.code;
       if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
       else if (msg === "qr_token_expired") toast.error("This QR code has expired. Ask your opponent to re-accept the match to issue a new one.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
@@ -90,6 +117,7 @@ function MatchVerifyPage() {
   const autoScanned = useRef(false);
   useEffect(() => {
     if (autoScanned.current) return;
+    if (cooldownUntil) return;
     if (!isReady || !user || !token || !matchInfo) return;
     if (matchInfo.status !== "accepted") return;
     if (matchInfo.qr_token_expires_at && new Date(matchInfo.qr_token_expires_at).getTime() < Date.now()) return;
@@ -189,6 +217,15 @@ function MatchVerifyPage() {
             >
               Open match to refresh
             </Link>
+          </div>
+        ) : cooldownUntil && cooldownUntil > Date.now() ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left" role="alert" aria-live="polite">
+            <Clock className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
+            <p className="font-display text-base font-bold text-pearl">Too many invalid attempts</p>
+            <p className="mt-1 text-sm text-mist">
+              For your security, scanning is paused. Try again in <span className="font-mono font-bold text-pearl">{Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000))}s</span>.
+            </p>
+            <p className="mt-2 text-[11px] text-mist/70">If this keeps happening, ask your opponent to re-accept the match to issue a fresh QR code.</p>
           </div>
         ) : !token ? (
           <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left" role="alert">
