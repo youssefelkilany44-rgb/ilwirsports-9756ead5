@@ -694,34 +694,6 @@ function HomePage() {
       {/* Membership spotlight (free users only, flag-gated) */}
       <MembershipHomeSpotlight />
 
-      {/* Tournament highlight */}
-      <Link
-        to={featuredTournament ? "/tournaments/$tournamentId" : "/tournaments"}
-        params={featuredTournament ? { tournamentId: featuredTournament.id } : undefined as any}
-        className="mx-5 mt-6 block overflow-hidden rounded-3xl border border-gold/30 bg-card shadow-gold-soft"
-      >
-        <div className="flex items-center gap-3 p-5">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
-            <Trophy className="h-6 w-6 text-onyx" />
-          </div>
-          <div className="flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-gold">
-              {featuredTournament ? "Featured tournament" : "Tournaments"}
-            </p>
-            <p className="font-display text-base font-bold text-pearl line-clamp-1">
-              {featuredTournament?.name ?? "Brackets · Live scoring · MVP voting"}
-            </p>
-            <p className="text-[11px] text-mist">
-              {featuredTournament
-                ? new Date(featuredTournament.starts_at).toLocaleDateString()
-                : "Host or join a tournament"}
-            </p>
-          </div>
-          <span className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx">
-            Enter
-          </span>
-        </div>
-      </Link>
 
       {/* WhatsApp Communities */}
       {whatsapp.length > 0 && (
