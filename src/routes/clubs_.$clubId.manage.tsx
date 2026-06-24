@@ -77,16 +77,17 @@ function ManageClubPage() {
     queryFn: () => getDetail({ data: { id: clubId } }),
   });
   const isAdmin = detail.data?.meRole === "owner" || detail.data?.meRole === "admin";
+  const clubUuid = (detail.data?.club as { id?: string } | undefined)?.id;
 
   const plansQ = useQuery({
-    queryKey: ["club-plans", clubId, "manage"],
-    queryFn: () => listPlans({ data: { clubId, includeInactive: true } }),
-    enabled: !!isAdmin,
+    queryKey: ["club-plans", clubUuid, "manage"],
+    queryFn: () => listPlans({ data: { clubId: clubUuid!, includeInactive: true } }),
+    enabled: !!isAdmin && !!clubUuid,
   });
   const memsQ = useQuery({
-    queryKey: ["club-memberships", clubId, memTab],
-    queryFn: () => listMems({ data: { clubId, status: memTab } }),
-    enabled: !!isAdmin,
+    queryKey: ["club-memberships", clubUuid, memTab],
+    queryFn: () => listMems({ data: { clubId: clubUuid!, status: memTab } }),
+    enabled: !!isAdmin && !!clubUuid,
   });
 
   if (detail.isLoading) {
@@ -117,6 +118,7 @@ function ManageClubPage() {
 
   async function savePlan() {
     if (!draft) return;
+    if (!clubUuid) return;
     if (!draft.name.trim()) {
       toast.error("Name is required");
       return;
@@ -125,7 +127,7 @@ function ManageClubPage() {
       await upsert({
         data: {
           id: draft.id,
-          clubId,
+          clubId: clubUuid,
           name: draft.name.trim(),
           description: draft.description.trim() || undefined,
           feeCents: Math.max(0, Math.round(draft.feeCents)),
@@ -136,7 +138,7 @@ function ManageClubPage() {
       });
       toast.success(draft.id ? "Plan updated" : "Plan created");
       setDraft(null);
-      qc.invalidateQueries({ queryKey: ["club-plans", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-plans", clubUuid] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed");
     }
@@ -156,7 +158,7 @@ function ManageClubPage() {
     try {
       await approve({ data: { membershipId: mid } });
       toast.success("Approved — member is now active");
-      qc.invalidateQueries({ queryKey: ["club-memberships", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-memberships", clubUuid] });
       qc.invalidateQueries({ queryKey: ["club", clubId] });
     } catch (e: any) {
       toast.error(e?.message ?? "Approval failed");
@@ -166,7 +168,7 @@ function ManageClubPage() {
   async function doReject(mid: string) {
     try {
       await reject({ data: { membershipId: mid } });
-      qc.invalidateQueries({ queryKey: ["club-memberships", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-memberships", clubUuid] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed");
     }
