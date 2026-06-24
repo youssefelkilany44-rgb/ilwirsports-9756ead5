@@ -239,7 +239,11 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
 export const adminResetTestMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; note?: string }) =>
-    z.object({ user_id: z.string().uuid(), note: z.string().max(500).optional() }).parse(d),
+    parseOrFriendly(
+      "adminResetTestMembership",
+      z.object({ user_id: z.string().uuid(), note: z.string().max(500).optional() }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
