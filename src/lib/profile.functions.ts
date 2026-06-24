@@ -288,13 +288,44 @@ Strict JSON schema:
 
 // Returns the persisted weekly plan for the current week, generating + saving
 // it on first call. Enforces max 4 plans / calendar month. Idempotent.
-export const getAiIdentityPlan = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+//
+// Soft-auth: a missing/expired bearer must NOT throw a 401 Response — that
+// surfaces as "Error: [object Response]" + blank screen. Instead return a
+// structured signed-out payload so the UI renders an empty plan preview.
+export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(async () => {
     const ws = weekStartIso();
     const correlationId =
       (globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    const signedOut = {
+      plan: null,
+      why: null,
+      source: "signed-out" as const,
+      weekStart: ws,
+      nextRefreshAt: nextWeekStartIso(),
+      error: "Sign in to see your weekly plan.",
+      errorCode: "AUTH_REQUIRED" as const,
+      fallback: true as const,
+      correlationId,
+    };
+
+    // Soft inline auth — never throw a 401 Response.
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { createClient } = await import("@supabase/supabase-js");
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return signedOut;
+    const req = getRequest();
+    const authHeader = req?.headers?.get("authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!token) return signedOut;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userRes } = await supabase.auth.getUser();
+    const userId = userRes?.user?.id;
+    if (!userId) return signedOut;
+
     let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" = "cache-read";
     return withServerFnLogging("getAiIdentityPlan", { userId }, async () => {
     try {

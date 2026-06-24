@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
@@ -638,7 +639,37 @@ function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; 
   );
 }
 
-export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
+function AiPlanCardFallback({ reset }: { error: Error; reset: () => void }) {
+  return (
+    <section className="mx-5 mt-6">
+      <div className="rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center backdrop-blur-md">
+        <p className="font-display text-base font-bold text-pearl">Weekly plan unavailable</p>
+        <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist/70">
+          Something went wrong rendering this card. The rest of your profile still works.
+        </p>
+        <button
+          onClick={reset}
+          className="mt-3 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
+        >
+          Try again
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function AiPlanCard(props: { whyDeen: string | null; profile: any }) {
+  return (
+    <ReportingErrorBoundary
+      source="AiPlanCard"
+      fallback={({ error, reset }) => <AiPlanCardFallback error={error} reset={reset} />}
+    >
+      <AiPlanCardInner {...props} />
+    </ReportingErrorBoundary>
+  );
+}
+
+function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile: any }) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
   const qc = useQueryClient();
@@ -846,6 +877,49 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     triggerBurst(rect.right - 24, rect.top + 18, xp, category === "deen" ? "gold" : "emerald");
     mutate.mutate({ category, title, xp });
   };
+
+  // Signed-out / soft-auth fallback — render an empty plan preview instead
+  // of a blank card. Triggered when getAiIdentityPlan returns the
+  // AUTH_REQUIRED fallback payload (no bearer / expired session).
+  const planSource = (data as any)?.source;
+  const planErrorCode = (data as any)?.errorCode;
+  const isSignedOutFallback =
+    planSource === "signed-out" || planErrorCode === "AUTH_REQUIRED" || (!user && !data);
+  if (isSignedOutFallback) {
+    return (
+      <section className="mx-5 mt-6">
+        <div className="mb-2 flex items-center gap-2 px-1">
+          <h2 className="font-display text-lg font-bold text-pearl">Weekly Momentum</h2>
+          <span className="rounded-full border border-emerald-glow/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+            by AI
+          </span>
+        </div>
+        <div className="rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center backdrop-blur-md">
+          <p className="font-display text-base font-bold text-pearl">
+            Sign in to unlock your weekly plan
+          </p>
+          <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist/70">
+            {(data as any)?.error ?? "Six guided missions across sport and deen, refreshed every week."}
+          </p>
+          <div className="mt-3 grid grid-cols-3 gap-1.5 opacity-60">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="h-10 rounded-lg border border-emerald-core/20 bg-emerald-core/5"
+              />
+            ))}
+          </div>
+          <Link
+            to="/login"
+            className="mt-4 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
+          >
+            Sign in
+          </Link>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-5 mt-6">
