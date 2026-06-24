@@ -53,9 +53,12 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
     recent.set(dedupeKey, now);
 
     const sess = await currentSession();
-    const sessionId = sess?.access_token
-      ? sess.access_token.slice(-12)
-      : null;
+    if (!sess?.access_token) {
+      // No live session → the RPC will 401 and recurse. Drop silently.
+      return;
+    }
+    const sessionId = sess.access_token.slice(-12);
+
 
     const breadcrumb = getLastServerFnBreadcrumb();
     if (breadcrumb) {
