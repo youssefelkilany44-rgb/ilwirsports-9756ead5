@@ -521,36 +521,119 @@ function HomePage() {
           </p>
           <RegionPicker />
         </div>
-        <h1 className="mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
-          Your <span className="text-gradient-emerald">sports ecosystem</span> for prayer-aware sessions, brotherhood, and venues.
+      {/* Hero greeting — cinematic aurora */}
+      <section className="relative px-5 pt-6 overflow-hidden">
+        {/* AURORA BACKDROP */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 h-[360px] -z-10">
+          {/* Base deep radial */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(70% 80% at 30% 0%, oklch(0.45 0.16 160 / 0.32), transparent 65%), radial-gradient(60% 70% at 90% 10%, oklch(0.55 0.14 180 / 0.18), transparent 70%)",
+            }}
+          />
+          {/* Gold accent streak */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(40% 50% at 75% 30%, oklch(0.78 0.15 92 / 0.18), transparent 75%)",
+            }}
+          />
+          {/* Islamic 8-point star lattice */}
+          <svg
+            aria-hidden
+            className="absolute inset-0 h-full w-full opacity-[0.07]"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <pattern id="ilwir-star-lattice" x="0" y="0" width="44" height="44" patternUnits="userSpaceOnUse">
+                <path
+                  d="M22 4 L26 14 L36 14 L28 21 L31 31 L22 25 L13 31 L16 21 L8 14 L18 14 Z"
+                  fill="none"
+                  stroke="oklch(0.85 0.12 92)"
+                  strokeWidth="0.6"
+                />
+                <circle cx="22" cy="22" r="1" fill="oklch(0.85 0.12 92)" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#ilwir-star-lattice)" />
+          </svg>
+          {/* Floating orbs */}
+          <div
+            className="absolute h-32 w-32 rounded-full blur-3xl"
+            style={{
+              top: "10%",
+              left: "8%",
+              background: "radial-gradient(circle, oklch(0.55 0.18 160 / 0.45), transparent 70%)",
+              animation: "float-orb-1 9s ease-in-out infinite",
+            }}
+          />
+          <div
+            className="absolute h-24 w-24 rounded-full blur-3xl"
+            style={{
+              top: "30%",
+              right: "12%",
+              background: "radial-gradient(circle, oklch(0.78 0.15 92 / 0.35), transparent 70%)",
+              animation: "float-orb-2 11s ease-in-out infinite",
+            }}
+          />
+          <style>{`
+            @keyframes float-orb-1 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-18px) scale(1.08)} }
+            @keyframes float-orb-2 { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-12px) scale(0.94)} }
+          `}</style>
+        </div>
+
+        <div className="relative flex items-start justify-between gap-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+            As-salāmu ʿalaykum, {greetingName}
+          </p>
+          <RegionPicker />
+        </div>
+        <h1 className="relative mt-1 font-display text-[28px] font-bold leading-[1.05] text-pearl">
+          Your{" "}
+          <span
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, oklch(0.68 0.18 160), oklch(0.88 0.12 160) 40%, oklch(0.78 0.15 92) 70%, oklch(0.68 0.18 160))",
+              WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            sports ecosystem
+          </span>{" "}
+          for prayer-aware sessions, brotherhood, and venues.
         </h1>
-        <span aria-hidden className="mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span aria-hidden className="relative mt-3 block h-px w-16 rounded-full bg-gradient-emerald" />
+        <div className="relative mt-4 flex flex-wrap items-center gap-2">
           <Link
             to="/sessions/map"
             aria-label="Open Discovery Map"
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--surface-glass)] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl backdrop-blur-md hairline-soft transition hover:text-emerald-glow hover:shadow-[0_0_24px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)] active:scale-[0.97]"
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-emerald-core to-emerald-glow px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx transition hover:scale-[1.03] active:scale-[0.97]"
+            style={{
+              boxShadow:
+                "0 8px 32px -8px oklch(0.45 0.16 160 / 0.55), inset 0 0 0 1px oklch(0.55 0.18 160 / 0.3)",
+            }}
           >
-            <Radar className="h-3.5 w-3.5 text-emerald-glow" />
+            <Radar className="h-3.5 w-3.5 text-onyx" />
             Open Discovery Map
           </Link>
           <Link
             to="/discover"
             aria-label="Discover trending sports, cities, sessions and clubs"
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow backdrop-blur-md transition hover:bg-emerald-core/20 active:scale-[0.97]"
+            className="inline-flex items-center gap-2 rounded-full border border-gold/30 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-gold backdrop-blur-md transition hover:bg-gold/10 hover:border-gold/50 active:scale-[0.97]"
           >
             <Radar className="h-3.5 w-3.5" />
             Discover ILWIR
           </Link>
         </div>
-
       </section>
 
       <LocationConfirmPrompt className="mx-5 mt-4" />
       <SmartRegionSuggestion className="mx-5 mt-4" />
       <LocationBenefitCard className="mx-5 mt-4" />
-
-      
 
       <LiveNearYou
         sessions={sessions as any}
@@ -560,7 +643,7 @@ function HomePage() {
         liveSessionId={liveSessionId ?? undefined}
       />
 
-      {/* Quick stats — global, app-wide totals (Part 1). Each tile is tappable. */}
+      {/* Quick stats — global, app-wide totals. Each tile is tappable. */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
           { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
