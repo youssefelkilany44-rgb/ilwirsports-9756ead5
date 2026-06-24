@@ -35,15 +35,27 @@ function nextExpiry(period: z.infer<typeof Period>, from: Date): Date | null {
 // ============================================================
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CLUB_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
+
+const ListClubPlansInput = z.object({
+  clubId: z.preprocess((value) => (typeof value === "string" ? value.trim() : value), z.string().min(1).max(64)),
+  includeInactive: z.boolean().optional(),
+});
+
+export function normalizeListClubPlansInput(input: unknown) {
+  const parsed = ListClubPlansInput.safeParse(input);
+  if (!parsed.success) return { clubId: "", includeInactive: false };
+  return parsed.data;
+}
 
 export const listClubPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ clubId: z.string().min(1), includeInactive: z.boolean().optional() }).parse(d),
-  )
+  .inputValidator(normalizeListClubPlansInput)
   .handler(async ({ data, context }) => {
+    if (!data.clubId) return { plans: [] };
     let clubUuid = data.clubId;
     if (!UUID_RE.test(clubUuid)) {
+      if (!CLUB_SLUG_RE.test(clubUuid)) return { plans: [] };
       const { data: row } = await context.supabase
         .from("clubs")
         .select("id")
