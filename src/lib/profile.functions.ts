@@ -544,44 +544,53 @@ export const getPlanCompletions = createServerFn({ method: "GET" }).handler(asyn
   const ws = weekStartIso();
   const empty = { weekStart: ws, items: [] as any[], milestone: null as any };
 
-  const { getRequest } = await import("@tanstack/react-start/server");
-  const { createClient } = await import("@supabase/supabase-js");
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { createClient } = await import("@supabase/supabase-js");
 
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return empty;
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return empty;
 
-  const req = getRequest();
-  const authHeader = req?.headers?.get("authorization") ?? "";
-  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!token) return empty;
+    const req = getRequest();
+    const authHeader = req?.headers?.get("authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (!token) return empty;
 
-  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
 
-  const { data: userRes } = await supabase.auth.getUser();
-  const userId = userRes?.user?.id;
-  if (!userId) return empty;
+    const { data: userRes } = await supabase.auth.getUser();
+    const userId = userRes?.user?.id;
+    if (!userId) return empty;
 
-  return withServerFnLogging("getPlanCompletions", { userId }, async () => {
-    const [{ data: items }, { data: milestone }] = await Promise.all([
-      supabase
-        .from("plan_item_completions")
-        .select("category,title,completed_at")
-        .eq("user_id", userId)
-        .eq("week_start", ws),
-      supabase
-        .from("weekly_milestone_unlocks")
-        .select("unlocked_at,xp_awarded")
-        .eq("user_id", userId)
-        .eq("week_start", ws)
-        .maybeSingle(),
-    ]);
-    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
-  });
+    return await withServerFnLogging("getPlanCompletions", { userId }, async () => {
+      const [{ data: items }, { data: milestone }] = await Promise.all([
+        supabase
+          .from("plan_item_completions")
+          .select("category,title,completed_at")
+          .eq("user_id", userId)
+          .eq("week_start", ws),
+        supabase
+          .from("weekly_milestone_unlocks")
+          .select("unlocked_at,xp_awarded")
+          .eq("user_id", userId)
+          .eq("week_start", ws)
+          .maybeSingle(),
+      ]);
+      return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+    });
+  } catch (err) {
+    // Never throw a Response/Error from this read — it blanks the profile page.
+    // Soft-fail to an empty week so cards render unlocked.
+    // eslint-disable-next-line no-console
+    console.error("[getPlanCompletions] soft-fail:", err);
+    return empty;
+  }
 });
+
 
 // ----- Deprecated: kept for backward compatibility with the old UI -----
 // Unticking is no longer allowed. `done: false` is a no-op.
