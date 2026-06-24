@@ -138,12 +138,10 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       userId ? supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle() : noopMaybe,
       // Part 1 — Home global stats: counts are app-wide, not personal.
       // Cached for 60s to avoid full scans on every home load.
-      cachedGlobalStat("sessions_upcoming", () =>
+      cachedGlobalStat("sessions_total", () =>
         supabase
           .from("sessions")
-          .select("id", { count: "exact", head: true })
-          .gte("start_at", nowIso)
-          .neq("status", "cancelled"),
+          .select("id", { count: "exact", head: true }),
       ),
       cachedGlobalStat("mvps_total", () =>
         supabase
