@@ -315,8 +315,13 @@ function ManualGrant({
       className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!userId) return;
-        onGrant({ user_id: userId, tier, note: note || undefined });
+        const trimmed = userId.trim();
+        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!uuidRe.test(trimmed)) {
+          alert("Please enter a valid User UUID (e.g. 123e4567-e89b-12d3-a456-426614174000).");
+          return;
+        }
+        onGrant({ user_id: trimmed, tier, note: note || undefined });
       }}
     >
       <input
