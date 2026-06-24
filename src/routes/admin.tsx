@@ -594,6 +594,10 @@ function AdminShell() {
                 side="left"
                 className="w-72 overflow-y-auto border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
               >
+                <VisuallyHidden>
+                  <SheetTitle>Admin navigation</SheetTitle>
+                  <SheetDescription>Browse admin sections and quick actions</SheetDescription>
+                </VisuallyHidden>
                 <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
