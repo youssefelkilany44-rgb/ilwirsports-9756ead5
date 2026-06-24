@@ -1746,11 +1746,14 @@ export type Database = {
           id: string
           partner_a_id: string | null
           partner_b_id: string | null
+          qr_token: string | null
           scheduled_at: string | null
           season_id: string
           session_id: string | null
           side_a_player_id: string
+          side_a_scanned_at: string | null
           side_b_player_id: string
+          side_b_scanned_at: string | null
           status: string
         }
         Insert: {
@@ -1761,11 +1764,14 @@ export type Database = {
           id?: string
           partner_a_id?: string | null
           partner_b_id?: string | null
+          qr_token?: string | null
           scheduled_at?: string | null
           season_id: string
           session_id?: string | null
           side_a_player_id: string
+          side_a_scanned_at?: string | null
           side_b_player_id: string
+          side_b_scanned_at?: string | null
           status?: string
         }
         Update: {
@@ -1776,11 +1782,14 @@ export type Database = {
           id?: string
           partner_a_id?: string | null
           partner_b_id?: string | null
+          qr_token?: string | null
           scheduled_at?: string | null
           season_id?: string
           session_id?: string | null
           side_a_player_id?: string
+          side_a_scanned_at?: string | null
           side_b_player_id?: string
+          side_b_scanned_at?: string | null
           status?: string
         }
         Relationships: [

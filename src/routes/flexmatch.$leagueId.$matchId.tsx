@@ -4,10 +4,11 @@
  * result, and attendance live.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, MessageCircle, CheckCircle2, AlertTriangle, Trophy, MapPin, Clock, ChevronLeft, Plus, Minus } from "lucide-react";
+import { Loader2, MessageCircle, CheckCircle2, AlertTriangle, Trophy, MapPin, Clock, ChevronLeft, Plus, Minus, ShieldCheck } from "lucide-react";
+import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { useUserId } from "@/hooks/use-user-id";
@@ -47,7 +48,7 @@ function FlexMatchDetail() {
         supabase
           .from("flex_matches")
           .select(
-            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, " +
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, side_a_scanned_at, side_b_scanned_at, " +
               "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating), " +
               "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating), " +
               "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating), " +
@@ -211,6 +212,19 @@ function FlexMatchDetail() {
           </p>
         )}
       </SectionCard>
+
+      {match.status === "accepted" && match.qr_token && (
+        <QrTrustGate
+          matchId={match.id}
+          qrToken={match.qr_token}
+          aScannedAt={match.side_a_scanned_at}
+          bScannedAt={match.side_b_scanned_at}
+          aName={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
+          bName={participants.find((p) => p.side === "b" && !p.isPartner)?.profile?.display_name ?? "Side B"}
+        />
+      )}
+
+
 
       {/* Score / Result */}
       {result ? (
@@ -458,5 +472,47 @@ function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
       <span className="text-[11px] text-muted-foreground self-center">{label}</span>
       <span className="tabular-nums font-semibold">{a} <span className="text-muted-foreground mx-1">—</span> {b}</span>
     </>
+  );
+}
+
+function QrTrustGate({ matchId, qrToken, aScannedAt, bScannedAt, aName, bName }: {
+  matchId: string; qrToken: string;
+  aScannedAt: string | null; bScannedAt: string | null;
+  aName: string; bName: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const url = `${typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app"}/match/${matchId}/verify?token=${qrToken}`;
+  useEffect(() => {
+    if (canvasRef.current) {
+      QRCode.toCanvas(canvasRef.current, url, { width: 160, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
+    }
+  }, [url]);
+  return (
+    <div className="mx-5 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-b from-emerald-core/10 to-card/60 p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <ShieldCheck className="h-5 w-5 text-emerald-glow" />
+        <div>
+          <p className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
+          <p className="text-[11px] text-mist/70">Both players must scan to unlock score reporting</p>
+        </div>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+          {aScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {aName}
+        </div>
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+          {bScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {bName}
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <div className="rounded-2xl bg-white p-3 shadow-depth-2">
+          <canvas ref={canvasRef} />
+        </div>
+        <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,136 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useAuthReady } from "@/hooks/use-user-id";
+import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import { z } from "zod";
+
+export const Route = createFileRoute("/match/$matchId/verify")({
+  validateSearch: z.object({ token: z.string().optional() }).parse,
+  head: () => ({ meta: [{ title: "Verify Attendance · ILWIR" }] }),
+  component: MatchVerifyPage,
+});
+
+function MatchVerifyPage() {
+  const { matchId } = Route.useParams();
+  const { token } = Route.useSearch();
+  const { user, isReady } = useAuthReady();
+  const scanFn = useServerFn(scanFlexMatchQR);
+
+  const { data: matchInfo } = useQuery({
+    queryKey: ["match-verify", matchId],
+    queryFn: async () => {
+      const { data: raw } = await supabase
+        .from("flex_matches")
+        .select(
+          "id, status, side_a_scanned_at, side_b_scanned_at, season_id, " +
+          "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
+          "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id)"
+        )
+        .eq("id", matchId)
+        .maybeSingle();
+      const data = raw as any;
+      if (!data) return null;
+      const ids = [data.side_a?.user_id, data.side_b?.user_id].filter(Boolean);
+      const { data: profs } = ids.length
+        ? await supabase.from("profiles").select("id, display_name").in("id", ids)
+        : { data: [] as any[] };
+      const pm: Record<string, string> = {};
+      (profs ?? []).forEach((p: any) => { pm[p.id] = p.display_name; });
+      return { ...data, aName: pm[data.side_a?.user_id] ?? "Side A", bName: pm[data.side_b?.user_id] ?? "Side B" };
+    },
+    enabled: !!matchId,
+    refetchInterval: 4_000,
+  });
+
+  const scan = useMutation({
+    mutationFn: () => {
+      if (!token) throw new Error("Missing QR token");
+      return scanFn({ data: { match_id: matchId, qr_token: token } });
+    },
+    onSuccess: (res: any) => {
+      if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
+      else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
+      else toast.success("You're verified! Waiting for opponent to scan.");
+    },
+    onError: (e: any) => {
+      const msg = e?.message ?? "Verification failed";
+      if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
+      else if (msg === "not_participant") toast.error("You are not a participant in this match.");
+      else if (msg === "match_not_ready") toast.error("This match is not ready for attendance scanning.");
+      else toast.error(msg);
+    },
+  });
+
+  if (!isReady) return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>;
+
+  if (!user) return (
+    <div className="grid min-h-screen place-items-center bg-background px-6 text-center">
+      <div>
+        <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-emerald-glow" />
+        <h1 className="font-display text-xl font-bold text-pearl">Sign in to verify attendance</h1>
+        <p className="mt-2 text-sm text-mist">You need to be signed in to confirm your presence at this match.</p>
+        <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-2.5 text-sm font-bold text-onyx">Sign in</Link>
+      </div>
+    </div>
+  );
+
+  const aName = matchInfo?.aName ?? "Side A";
+  const bName = matchInfo?.bName ?? "Side B";
+  const aScanned = !!(matchInfo?.side_a_scanned_at);
+  const bScanned = !!(matchInfo?.side_b_scanned_at);
+  const bothVerified = aScanned && bScanned;
+
+  return (
+    <div className="mx-auto max-w-md px-5 py-10 text-center">
+      <Link to="/compete" className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-mist hover:text-pearl">
+        <ArrowLeft className="h-3.5 w-3.5" /> Back to Compete
+      </Link>
+
+      <div className="mx-auto mb-5 grid h-20 w-20 place-items-center rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-card shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.5)]">
+        <ShieldCheck className="h-10 w-10 text-emerald-glow" />
+      </div>
+
+      <h1 className="font-display text-2xl font-black text-pearl">QR Trust Verification</h1>
+      <p className="mt-2 text-sm text-mist/80 leading-relaxed">Both players must scan this QR at the venue. No scan — no score. No exceptions.</p>
+
+      <div className="mt-6 flex items-center justify-center gap-3">
+        <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${aScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}>
+          {aScanned ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {aName}
+        </div>
+        <span className="text-mist/40">·</span>
+        <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${bScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}>
+          {bScanned ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {bName}
+        </div>
+      </div>
+
+      <div className="mt-8">
+        {bothVerified ? (
+          <div className="rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-5">
+            <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-glow" />
+            <p className="font-display text-base font-bold text-pearl">Both players verified</p>
+            <p className="mt-1 text-sm text-mist">Score reporting is now unlocked.</p>
+          </div>
+        ) : !token ? (
+          <p className="text-sm text-rose-400">Invalid QR link. Ask your opponent to open the match and show you the QR code.</p>
+        ) : (
+          <button
+            onClick={() => scan.mutate()}
+            disabled={scan.isPending}
+            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60"
+          >
+            {scan.isPending ? <span className="flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Verifying…</span>
+            : scan.isSuccess ? <span className="flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" />Verified ✓</span>
+            : "I'm at the venue — confirm attendance"}
+          </button>
+        )}
+      </div>
+      <p className="mt-6 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
+    </div>
+  );
+}
