@@ -569,6 +569,6 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
         <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
       </div>
-    </div>
+    </section>
   );
 }
