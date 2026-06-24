@@ -504,23 +504,6 @@ function HomePage() {
           </button>
         </div>
       ) : null}
-      {/* Hero greeting */}
-      <section className="relative px-5 pt-6">
-        {/* Aurora wash */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 -top-6 h-56 -z-10"
-          style={{
-            background:
-              "radial-gradient(60% 70% at 30% 0%, oklch(0.68 0.16 158 / 0.22), transparent 70%), radial-gradient(40% 60% at 90% 10%, oklch(0.78 0.12 82 / 0.14), transparent 70%)",
-          }}
-        />
-        <div className="flex items-start justify-between gap-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
-            As-salāmu ʿalaykum, {greetingName}
-          </p>
-          <RegionPicker />
-        </div>
       {/* Hero greeting — cinematic aurora */}
       <section className="relative px-5 pt-6 overflow-hidden">
         {/* AURORA BACKDROP */}
