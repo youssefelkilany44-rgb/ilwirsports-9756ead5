@@ -757,7 +757,7 @@ function HomePage() {
       )}
 
       {/* Jersey drops */}
-      {homeStoreFlagEnabled && products.length > 0 && (
+      {homeStoreFlagEnabled && (
         <>
           <SectionHeader
             eyebrow="Drops"
@@ -771,43 +771,57 @@ function HomePage() {
               </Link>
             }
           />
-          <div className="grid grid-cols-2 gap-3 px-5">
-            {products.slice(0, 4).map((p: any) => {
-              const img = (p.product_images ?? []).sort(
-                (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)
-              )[0]?.url;
-              return (
-                <Link
-                  key={p.id}
-                  to="/store"
-                  className="group relative block overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md shadow-depth-2 transition-all hover:border-gold/30 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.25)] hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
-                    {img ? (
-                      <img {...imgProps(img, { width: 240, quality: 70 })} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                    ) : (
-                      <div className="grid h-full w-full place-items-center text-mist">
-                        <ShoppingBag className="h-8 w-8" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-end justify-between gap-2 p-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
-                      <p className="text-[11px] text-mist">
-                        {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
-                      </p>
+          {products.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 px-5">
+              {products.slice(0, 4).map((p: any) => {
+                const img = (p.product_images ?? []).sort(
+                  (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)
+                )[0]?.url;
+                return (
+                  <Link
+                    key={p.id}
+                    to="/store"
+                    className="group relative block overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md shadow-depth-2 transition-all hover:border-gold/30 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.25)] hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
+                      {img ? (
+                        <img {...imgProps(img, { width: 240, quality: 70 })} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center text-mist">
+                          <ShoppingBag className="h-8 w-8" />
+                        </div>
+                      )}
                     </div>
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
-                      +
-                    </span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+                    <div className="flex items-end justify-between gap-2 p-3">
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
+                        <p className="text-[11px] text-mist">
+                          {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
+                        </p>
+                      </div>
+                      <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
+                        +
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mx-5 rounded-3xl border border-dashed border-gold/30 bg-gradient-to-br from-card/60 to-card/30 px-5 py-8 text-center backdrop-blur-md">
+              <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 ring-1 ring-gold/30">
+                <ShoppingBag className="h-6 w-6 text-gold" />
+              </div>
+              <p className="font-display text-[14px] font-semibold text-pearl">No drops yet</p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">
+                Jerseys and limited gear are being prepared. Check back soon.
+              </p>
+            </div>
+          )}
         </>
       )}
+
+
 
       {/* Explore clubs — compact module */}
       {clubs.length > 0 && (
