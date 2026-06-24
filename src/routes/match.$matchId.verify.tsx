@@ -92,6 +92,7 @@ function MatchVerifyPage() {
     if (autoScanned.current) return;
     if (!isReady || !user || !token || !matchInfo) return;
     if (matchInfo.status !== "accepted") return;
+    if (matchInfo.qr_token_expires_at && new Date(matchInfo.qr_token_expires_at).getTime() < Date.now()) return;
     const mineA = matchInfo.side_a?.user_id === user.id;
     const mineB = matchInfo.side_b?.user_id === user.id;
     if (!mineA && !mineB) return;
