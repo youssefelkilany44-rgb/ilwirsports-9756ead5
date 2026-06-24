@@ -57,13 +57,26 @@ export function TournamentCelebrationsHost() {
         timer = setTimeout(tick, 15_000);
         return;
       }
-      const { data } = await supabase
+      // Guard against stale `user` after refresh_token_not_found: skip the
+      // query entirely when there is no live session, otherwise the Data API
+      // 401s and cascades into a reportClientError 401.
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        timer = setTimeout(tick, 15_000);
+        return;
+      }
+      const { data, error } = await supabase
         .from("tournament_celebrations")
         .select("tournament_id, winner_user_id, fired_at")
         .eq("winner_user_id", user!.id)
         .order("fired_at", { ascending: true })
         .limit(20);
       if (!alive) return;
+      if (error) {
+        // Silent — auth-lapse 401s are expected on sign-out / token refresh.
+        timer = setTimeout(tick, 30_000);
+        return;
+      }
       const seen = loadSeen();
       const next = (data ?? []).find((r) => !seen.has(r.tournament_id)) as Row | undefined;
       if (next) {
