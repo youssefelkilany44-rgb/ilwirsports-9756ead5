@@ -21,7 +21,7 @@ function MatchVerifyPage() {
   const { user, isReady } = useAuthReady();
   const scanFn = useServerFn(scanFlexMatchQR);
 
-  const { data: matchInfo } = useQuery({
+  const { data: matchInfo, isLoading: matchLoading, refetch: refetchMatch } = useQuery({
     queryKey: ["match-verify", matchId],
     queryFn: async () => {
       const { data: raw } = await supabase
@@ -44,8 +44,25 @@ function MatchVerifyPage() {
       return { ...data, aName: pm[data.side_a?.user_id] ?? "Side A", bName: pm[data.side_b?.user_id] ?? "Side B" };
     },
     enabled: !!matchId,
-    refetchInterval: 4_000,
+    refetchInterval: (q) => {
+      const d: any = q.state.data;
+      if (!d) return 4_000;
+      if (d.side_a_scanned_at && d.side_b_scanned_at) return false;
+      return 3_000;
+    },
   });
+
+  // Realtime: opponent scan flips the gate instantly
+  useEffect(() => {
+    if (!matchId) return;
+    const ch = supabase
+      .channel(`match-verify:${matchId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` }, () => {
+        refetchMatch();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [matchId, refetchMatch]);
 
   const scan = useMutation({
     mutationFn: () => {
@@ -56,15 +73,31 @@ function MatchVerifyPage() {
       if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
       else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
       else toast.success("You're verified! Waiting for opponent to scan.");
+      refetchMatch();
     },
     onError: (e: any) => {
       const msg = e?.message ?? "Verification failed";
       if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
       else if (msg === "match_not_ready") toast.error("This match is not ready for attendance scanning.");
+      else if (msg === "match_not_found") toast.error("Match not found — it may have been cancelled.");
       else toast.error(msg);
     },
   });
+
+  // Auto-trigger scan on mount once auth + token are ready (deep-link flow)
+  const autoScanned = useRef(false);
+  useEffect(() => {
+    if (autoScanned.current) return;
+    if (!isReady || !user || !token || !matchInfo) return;
+    if (matchInfo.status !== "accepted") return;
+    const mineA = matchInfo.side_a?.user_id === user.id;
+    const mineB = matchInfo.side_b?.user_id === user.id;
+    if (!mineA && !mineB) return;
+    if ((mineA && matchInfo.side_a_scanned_at) || (mineB && matchInfo.side_b_scanned_at)) return;
+    autoScanned.current = true;
+    scan.mutate();
+  }, [isReady, user, token, matchInfo, scan]);
 
   if (!isReady) return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>;
 
