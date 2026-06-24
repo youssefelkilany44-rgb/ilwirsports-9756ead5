@@ -1,13 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+
+function parseScanError(e: any): { code: string; retry_after_seconds?: number } {
+  const msg = e?.message ?? "unknown_error";
+  if (typeof msg === "string" && msg.startsWith("{")) {
+    try { return JSON.parse(msg); } catch { /* fall through */ }
+  }
+  return { code: msg };
+}
 
 export const Route = createFileRoute("/match/$matchId/verify")({
   validateSearch: z.object({ token: z.string().optional() }).parse,
