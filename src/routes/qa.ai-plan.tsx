@@ -24,17 +24,16 @@ export const Route = createFileRoute("/qa/ai-plan")({
 
 type PlanResult = Awaited<ReturnType<typeof getAiIdentityPlan>>;
 
-const FORCED_FAILURE: PlanResult = {
+const FORCED_FAILURE = {
   plan: null,
   why: null,
-  source: "error" as any,
+  source: "error",
   weekStart: new Date().toISOString().slice(0, 10),
   nextRefreshAt: new Date().toISOString(),
   error: "Simulated failure: AI gateway returned 500.",
-  // @ts-expect-error — extra QA fields surfaced by the server when source = "error"
   correlationId: "qa-forced-failure",
   failedStep: "ai-generate",
-};
+} as unknown as PlanResult;
 
 function QaAiPlanPage() {
   const fn = useServerFn(getAiIdentityPlan);
