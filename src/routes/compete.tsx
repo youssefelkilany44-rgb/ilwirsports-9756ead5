@@ -6,7 +6,8 @@
  * browser supabase client (RLS lets signed-in users read leagues).
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords, RefreshCw, Lock } from "lucide-react";
@@ -147,8 +148,14 @@ function CompetePage() {
     staleTime: 60_000,
   });
   const [snapStatus, setSnapStatus] = useState<string | null>(null);
-  const handleRefreshSnapshot = async () => {
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (statusTimerRef.current) clearTimeout(statusTimerRef.current); }, []);
+  const handleRefreshSnapshot = useOnceAction(async () => {
     if (isSnapFetching) return;
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
     setSnapStatus("Updating…");
     const result = await refetchSnapshot();
     if (result.error) {
@@ -159,8 +166,8 @@ function CompetePage() {
     } else {
       setSnapStatus("Updated just now");
     }
-    setTimeout(() => setSnapStatus(null), 2500);
-  };
+    statusTimerRef.current = setTimeout(() => setSnapStatus(null), 2500);
+  }, 600);
   void snapUpdatedAt;
 
   return (
@@ -206,7 +213,7 @@ function CompetePage() {
       </div>
 
       {/* ── PERSONAL CARDS ── */}
-      {user && isSnapLoading && (
+      {user && (isSnapLoading || (isSnapFetching && !snapshot)) && (
         <div className="mb-6 grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading your compete snapshot">
           <div className="h-[108px] animate-pulse rounded-2xl border border-border bg-card/60" />
           <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
