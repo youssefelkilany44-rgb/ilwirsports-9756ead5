@@ -22,7 +22,7 @@ function normalizeProduct(p: any): StorefrontProduct {
     title: p.title,
     description: p.description ?? null,
     price_cents: p.price_cents,
-    currency: p.currency ?? "USD",
+    currency: p.currency ?? "MYR",
     status: p.status ?? null,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,

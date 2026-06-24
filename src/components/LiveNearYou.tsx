@@ -661,23 +661,11 @@ export function LiveNearYou({
       <div className="relative flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="relative grid h-11 w-11 place-items-center rounded-2xl bg-emerald-core/10">
-            <Radar className="h-5 w-5 text-emerald-glow" />
-            {!reduced && (
-              <>
-                <motion.span
-                  aria-hidden
-                  className="absolute inset-0 rounded-2xl border border-emerald-glow/40"
-                  animate={{ scale: [1, 1.35, 1.6], opacity: [0.6, 0.15, 0] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut" }}
-                />
-                <motion.span
-                  aria-hidden
-                  className="absolute inset-0 rounded-2xl border border-emerald-glow/30"
-                  animate={{ scale: [1, 1.35, 1.6], opacity: [0.5, 0.1, 0] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut", delay: 1.1 }}
-                />
-              </>
-            )}
+            {/* Static radar decoration — concentric rings + crosshair, no animation */}
+            <span aria-hidden className="absolute inset-0 rounded-2xl border border-emerald-glow/40" />
+            <span aria-hidden className="absolute inset-1 rounded-xl border border-emerald-glow/25" />
+            <span aria-hidden className="absolute inset-2 rounded-lg border border-emerald-glow/15" />
+            <Radar className="relative h-5 w-5 text-emerald-glow" />
           </div>
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
