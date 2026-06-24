@@ -38,6 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/membership")({
