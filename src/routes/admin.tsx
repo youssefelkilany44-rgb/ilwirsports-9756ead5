@@ -12,7 +12,8 @@ import {
 import { requireAdminSession } from "@/lib/admin-guard";
 import { getLastAppPath } from "@/lib/last-app-path";
 import { traceRedirect } from "@/lib/redirect-trace";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
   CommandDialog,
   CommandEmpty,
