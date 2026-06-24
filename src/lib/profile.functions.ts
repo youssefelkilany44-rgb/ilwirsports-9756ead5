@@ -396,6 +396,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
         failedStep: step,
       };
     }
+    });
   });
 
 // Locked-once mission completion. Awards XP exactly once via the existing
