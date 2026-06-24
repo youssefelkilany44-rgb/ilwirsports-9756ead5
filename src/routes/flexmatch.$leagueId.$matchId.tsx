@@ -257,13 +257,17 @@ function FlexMatchDetail() {
           matchId={matchId}
           onDone={refresh}
         />
-      ) : isParticipant && attended ? (
+      ) : isParticipant && attended && match.side_a_scanned_at && match.side_b_scanned_at ? (
         <ReportScoreCard matchId={matchId} onDone={refresh} />
       ) : isParticipant ? (
         <SectionCard title="Submit result">
           <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90 flex gap-2">
             <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-            <span>You'll be able to submit the score once both sides are marked attended. Mark yourself attended above.</span>
+            <span>
+              {match.status === "accepted"
+                ? "Score reporting unlocks the moment both players scan the QR Trust Gate above. No scan — no score."
+                : "Both sides must accept and verify attendance via the QR Trust Gate before scores can be reported."}
+            </span>
           </div>
         </SectionCard>
       ) : null}
