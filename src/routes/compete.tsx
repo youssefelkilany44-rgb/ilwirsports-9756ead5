@@ -213,13 +213,13 @@ function CompetePage() {
       </div>
 
       {/* ── PERSONAL CARDS ── */}
-      {user && isSnapLoading && (
+      {user && (isSnapLoading || (isSnapFetching && !snapshot)) && (
         <div className="mb-6 grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading your compete snapshot">
           <div className="h-[108px] animate-pulse rounded-2xl border border-border bg-card/60" />
           <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
         </div>
       )}
-      {user && !isSnapLoading && !snapshot?.myPlayer && (
+      {user && !isSnapLoading && !isSnapFetching && !snapshot?.myPlayer && (
         <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
           <p className="font-display text-sm font-bold text-pearl">You're not in a division yet</p>
           <p className="mt-1 text-[12px] text-mist/70">Join a Flex Ladder season to get matched, rated, and ranked.</p>
