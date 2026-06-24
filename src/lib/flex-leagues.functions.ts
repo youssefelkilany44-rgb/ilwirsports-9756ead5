@@ -1132,3 +1132,80 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
       nextMatch,
     };
   });
+
+export const scanFlexMatchQR = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      match_id: z.string().uuid(),
+      qr_token: z.string().uuid(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+
+    const { data: m, error } = await supabase
+      .from("flex_matches")
+      .select(
+        "id, status, qr_token, side_a_scanned_at, side_b_scanned_at, season_id, " +
+        "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
+        "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
+      )
+      .eq("id", data.match_id)
+      .maybeSingle();
+
+    if (error || !m) throw new Error("match_not_found");
+    if (m.status !== "accepted") throw new Error("match_not_ready");
+    if (!m.qr_token || m.qr_token !== data.qr_token) throw new Error("invalid_qr_token");
+
+    const aUser = (m.side_a as any)?.user_id as string | undefined;
+    const bUser = (m.side_b as any)?.user_id as string | undefined;
+    const isA = userId === aUser;
+    const isB = userId === bUser;
+    if (!isA && !isB) throw new Error("not_participant");
+
+    if (isA && m.side_a_scanned_at) return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) };
+    if (isB && m.side_b_scanned_at) return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) };
+
+    const now = new Date().toISOString();
+    const patch = isA ? { side_a_scanned_at: now } : { side_b_scanned_at: now };
+    const { error: pErr } = await supabase.from("flex_matches").update(patch).eq("id", data.match_id);
+    if (pErr) throw new Error(pErr.message);
+
+    const newA = isA ? now : (m.side_a_scanned_at ?? null);
+    const newB = isB ? now : (m.side_b_scanned_at ?? null);
+    const bothScanned = !!(newA && newB);
+
+    if (bothScanned) {
+      await supabase.from("flex_matches").update({ status: "attended" }).eq("id", data.match_id);
+      const rows = [
+        aUser ? { match_id: data.match_id, user_id: aUser } : null,
+        bUser ? { match_id: data.match_id, user_id: bUser } : null,
+      ].filter(Boolean);
+      await supabase.from("flex_match_attendance").upsert(rows, { onConflict: "match_id,user_id" });
+      await notifySafe({
+        userIds: [aUser, bUser].filter(Boolean) as string[],
+        category: "sessions",
+        title: "Both players verified ✓",
+        body: "Attendance confirmed. You can now report the match score.",
+        url: `/leagues/season/${m.season_id}/match/${data.match_id}`,
+        event: "flex_match_attended",
+        dedupeKey: `flex_match_attended:${data.match_id}`,
+      });
+    } else {
+      const waiting = isA ? (bUser ? [bUser] : []) : (aUser ? [aUser] : []);
+      if (waiting.length) {
+        await notifySafe({
+          userIds: waiting,
+          category: "sessions",
+          title: "Opponent verified — your turn",
+          body: "Open the match and scan the QR code to confirm your attendance.",
+          url: `/leagues/season/${m.season_id}/match/${data.match_id}`,
+          event: "flex_match_qr_partial",
+          dedupeKey: `flex_match_qr_partial:${data.match_id}:${userId}`,
+        });
+      }
+    }
+
+    return { ok: true, alreadyScanned: false, attended: bothScanned };
+  });
