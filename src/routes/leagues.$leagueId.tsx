@@ -23,6 +23,7 @@ import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
 import { HonoursPodium } from "@/components/leagues/HonoursPodium";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
