@@ -27,8 +27,10 @@ const REACT_WARNING_PATTERNS = [
 ];
 
 const BREAKPOINTS = [
-  { name: "mobile-375", width: 375, height: 812 },
-  { name: "tablet-768", width: 768, height: 1024 },
+  { name: "xs-320", width: 320, height: 568 }, // iPhone SE 1st gen
+  { name: "mobile-375", width: 375, height: 812 }, // iPhone 12/13/14
+  { name: "tablet-768", width: 768, height: 1024 }, // iPad portrait
+  { name: "laptop-1024", width: 1024, height: 768 }, // small laptop / iPad landscape
 ];
 
 const ROUTES = [
@@ -42,15 +44,18 @@ for (const bp of BREAKPOINTS) {
     test.use({ viewport: { width: bp.width, height: bp.height } });
 
     for (const route of ROUTES) {
-      test(`${route.path} mounts without rail errors or react warnings`, async ({
+      test(`${route.path} mounts cleanly (errors, warnings, rejections)`, async ({
         page,
       }) => {
         const railErrors: string[] = [];
         const reactWarnings: string[] = [];
+        const consoleErrors: string[] = [];
         const pageErrors: Error[] = [];
+        const unhandledRejections: string[] = [];
 
         page.on("console", (msg: ConsoleMessage) => {
-          if (msg.type() !== "error" && msg.type() !== "warning") return;
+          const type = msg.type();
+          if (type !== "error" && type !== "warning") return;
           const text = msg.text();
           if (RAIL_NAMES.some((n) => text.includes(n))) {
             railErrors.push(text);
@@ -58,19 +63,29 @@ for (const bp of BREAKPOINTS) {
           if (REACT_WARNING_PATTERNS.some((p) => p.test(text))) {
             reactWarnings.push(text);
           }
+          if (type === "error") consoleErrors.push(text);
         });
         page.on("pageerror", (e) => pageErrors.push(e));
+        // Playwright surfaces unhandled promise rejections as window.onerror;
+        // also listen on the underlying Page for explicit rejection events.
+        page.on("weberror", (e) => unhandledRejections.push(String(e.error())));
 
         await page.goto(route.path, { waitUntil: "domcontentloaded" });
         await page.waitForLoadState("networkidle").catch(() => {});
 
         expect(railErrors, `${route.rail} logged a console error`).toEqual([]);
         expect(reactWarnings, `React warning at ${route.path}`).toEqual([]);
+        expect(consoleErrors, `console.error at ${route.path}`).toEqual([]);
         expect(
           pageErrors.map((e) => e.message),
           `uncaught error at ${route.path}`,
+        ).toEqual([]);
+        expect(
+          unhandledRejections,
+          `unhandled promise rejection at ${route.path}`,
         ).toEqual([]);
       });
     }
   });
 }
+

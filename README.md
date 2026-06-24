@@ -335,3 +335,28 @@ SEVEN_TABS_SKIP_PREPUSH=1 git push
 # or
 git push --no-verify
 ```
+
+## Identity surface validation (PlayerChip, social rails)
+
+Before merging changes to `PlayerChip`, `VerifiedTick`, `EliteIdentityCard`,
+or any of the three social rails (`FriendActivityRail`,
+`FriendRequestsCard`, `PeopleYouMightKnowRail`), validate locally:
+
+```sh
+bash scripts/check-playerchip-sweep.sh    # tsgo + slot/exception tests + grep
+bun run build-storybook                   # every story mounts cleanly
+bunx playwright test e2e/social-rails-smoke.spec.ts \
+                    e2e/social-rails-mobile-snapshot.spec.ts
+```
+
+The mobile spec runs at 320 / 375 / 768 / 1024 px and fails on console
+errors, React warnings (key prop, hydration, `Warning:` prefix), and
+unhandled promise rejections.
+
+- **Story matrix & null-contract reference:**
+  [`docs/identity-story-matrix.md`](docs/identity-story-matrix.md)
+- **Sweep runbook & allowlist edits:**
+  [`docs/playerchip-sweep.md`](docs/playerchip-sweep.md)
+- **Visual diffs:** Storybook PR runs publish to Chromatic when
+  `CHROMATIC_PROJECT_TOKEN` is set as a repo secret (see
+  `.github/workflows/storybook.yml`).
