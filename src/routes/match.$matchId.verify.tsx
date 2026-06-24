@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
