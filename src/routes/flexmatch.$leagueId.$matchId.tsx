@@ -247,6 +247,18 @@ function FlexMatchDetail() {
         />
       )}
 
+      {isParticipant && (
+        <div className="px-1 -mt-2 text-right">
+          <Link
+            to="/match/$matchId/scan-audit"
+            params={{ matchId: match.id }}
+            className="text-[11px] text-mist hover:text-pearl underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded"
+          >
+            View my scan history →
+          </Link>
+        </div>
+      )}
+
 
 
       {/* Score / Result */}
