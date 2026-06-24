@@ -119,6 +119,10 @@ function LeagueDetail() {
 
   return (
     <div className="min-h-screen pb-24">
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/compete" />
+        <h1 className="font-display text-sm font-bold text-pearl truncate">{league.name}</h1>
+      </div>
       <StaffLeagueChip leagueId={leagueId} />
 
       {/* Premium hero */}
