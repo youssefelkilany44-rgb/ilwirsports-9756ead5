@@ -181,14 +181,16 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
 export const adminRevokeMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; hard?: boolean; note?: string }) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminRevokeMembership",
+      z.object({
         user_id: z.string().uuid(),
         tier: TIER,
         hard: z.boolean().optional(),
         note: z.string().max(500).optional(),
-      })
-      .parse(d),
+      }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
