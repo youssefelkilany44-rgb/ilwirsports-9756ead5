@@ -7,6 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
+import { withServerFnLogging } from "@/lib/serverfn-logger";
 
 const REWARDS = [
   { level: 3,  code: "ILWIR5",  percent: 5,  label: "Rising Discount" },
@@ -295,6 +296,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
     const correlationId =
       (globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" = "cache-read";
+    return withServerFnLogging("getAiIdentityPlan", { userId }, async () => {
     try {
       // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
       const { data: existing } = await supabase
@@ -394,6 +396,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
         failedStep: step,
       };
     }
+    });
   });
 
 // Locked-once mission completion. Awards XP exactly once via the existing
@@ -505,21 +508,23 @@ export const getPlanCompletions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const ws = weekStartIso();
-    const [{ data: items }, { data: milestone }] = await Promise.all([
-      supabase
-        .from("plan_item_completions")
-        .select("category,title,completed_at")
-        .eq("user_id", userId)
-        .eq("week_start", ws),
-      supabase
-        .from("weekly_milestone_unlocks")
-        .select("unlocked_at,xp_awarded")
-        .eq("user_id", userId)
-        .eq("week_start", ws)
-        .maybeSingle(),
-    ]);
-    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+    return withServerFnLogging("getPlanCompletions", { userId }, async () => {
+      const ws = weekStartIso();
+      const [{ data: items }, { data: milestone }] = await Promise.all([
+        supabase
+          .from("plan_item_completions")
+          .select("category,title,completed_at")
+          .eq("user_id", userId)
+          .eq("week_start", ws),
+        supabase
+          .from("weekly_milestone_unlocks")
+          .select("unlocked_at,xp_awarded")
+          .eq("user_id", userId)
+          .eq("week_start", ws)
+          .maybeSingle(),
+      ]);
+      return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+    });
   });
 
 // ----- Deprecated: kept for backward compatibility with the old UI -----
