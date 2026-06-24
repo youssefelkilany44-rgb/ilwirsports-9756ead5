@@ -130,6 +130,8 @@ function GlobalProofTilesImpl({
       className="mx-5 mt-5 grid grid-cols-3 gap-2.5"
       data-testid="global-proof-tiles"
       data-motion-mode={motionMode}
+      data-reduced-motion={reduced ? "true" : "false"}
+      data-in-view={inView ? "true" : "false"}
       variants={container}
       initial="hidden"
       animate={inView ? "show" : "hidden"}
