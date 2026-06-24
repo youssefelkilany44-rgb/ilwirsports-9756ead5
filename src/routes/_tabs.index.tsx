@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useIsMutating } from "@tanstack/react-query";
