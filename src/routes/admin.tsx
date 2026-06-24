@@ -648,7 +648,7 @@ function AdminShell() {
       </div>
 
       {/* Command palette */}
-      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title="Command palette" description="Search admin navigation and quick actions">
         <CommandInput placeholder="Type a command or search…" />
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
