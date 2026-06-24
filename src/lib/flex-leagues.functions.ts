@@ -544,7 +544,8 @@ export const acceptFlexMatch = createServerFn({ method: "POST" })
     const { error } = await supabase.from("flex_matches").update({ status: "accepted" }).eq("id", data.match_id);
     if (error) throw new Error(error.message);
     const qrToken = crypto.randomUUID();
-    await supabase.from("flex_matches").update({ qr_token: qrToken }).eq("id", data.match_id);
+    const qrExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await supabase.from("flex_matches").update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt }).eq("id", data.match_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
