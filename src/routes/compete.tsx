@@ -9,7 +9,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react";
+import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords, RefreshCw, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -133,12 +133,30 @@ function CompetePage() {
 
   const { user } = useAuth();
   const snapshotFn = useServerFn(getMyCompeteSnapshot);
-  const { data: snapshot } = useQuery({
+  const {
+    data: snapshot,
+    isLoading: isSnapLoading,
+    isFetching: isSnapFetching,
+    refetch: refetchSnapshot,
+    dataUpdatedAt: snapUpdatedAt,
+  } = useQuery({
     queryKey: ["compete-snapshot", user?.id],
     queryFn: () => snapshotFn(),
     enabled: !!user,
     staleTime: 60_000,
   });
+  const [snapStatus, setSnapStatus] = useState<string | null>(null);
+  const handleRefreshSnapshot = async () => {
+    setSnapStatus("Refreshing…");
+    try {
+      await refetchSnapshot();
+      setSnapStatus("Updated just now");
+    } catch {
+      setSnapStatus("Couldn't refresh");
+    }
+    setTimeout(() => setSnapStatus(null), 2500);
+  };
+  void snapUpdatedAt;
 
   return (
     <main className="mx-auto max-w-3xl pb-6">
@@ -183,10 +201,47 @@ function CompetePage() {
       </div>
 
       {/* ── PERSONAL CARDS ── */}
+      {user && isSnapLoading && (
+        <div className="mb-6 grid grid-cols-2 gap-3" aria-busy="true" aria-label="Loading your compete snapshot">
+          <div className="h-[108px] animate-pulse rounded-2xl border border-border bg-card/60" />
+          <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
+        </div>
+      )}
+      {user && !isSnapLoading && !snapshot?.myPlayer && (
+        <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
+          <p className="font-display text-sm font-bold text-pearl">You're not in a division yet</p>
+          <p className="mt-1 text-[12px] text-mist/70">Join a Flex Ladder season to get matched, rated, and ranked.</p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <Link to="/leagues" className="inline-flex items-center gap-1.5 rounded-full bg-emerald-core/20 hover:bg-emerald-core/30 text-emerald-glow px-3 py-1.5 text-[12px] font-semibold transition-colors">
+              <Trophy className="size-3.5" /> Join a division
+            </Link>
+            {canOrganize && (
+              <button
+                type="button"
+                onClick={() => setCreateKind("league")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 hover:bg-primary/25 text-primary px-3 py-1.5 text-[12px] font-semibold transition-colors"
+              >
+                <Plus className="size-3.5" /> Start a league
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {snapshot?.myPlayer && (
         <div className="mb-6 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-border bg-card/70 p-4">
-            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">Your next match</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">Your next match</p>
+              <button
+                type="button"
+                onClick={handleRefreshSnapshot}
+                disabled={isSnapFetching}
+                aria-label="Refresh next match"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-mist/70 hover:text-pearl hover:bg-pearl/5 disabled:opacity-50 transition-colors"
+              >
+                <RefreshCw className={`size-3 ${isSnapFetching ? "animate-spin" : ""}`} />
+              </button>
+            </div>
             {snapshot.nextMatch ? (
               <>
                 <p className="mt-1.5 font-display text-sm font-bold text-pearl line-clamp-1">
@@ -206,6 +261,9 @@ function CompetePage() {
                 <p className="mt-1.5 font-display text-sm font-bold text-pearl">No upcoming matches</p>
                 <p className="mt-0.5 text-[10px] text-mist/60">Propose one to a division rival</p>
               </>
+            )}
+            {snapStatus && (
+              <p className="mt-1.5 text-[10px] text-emerald-glow/80" role="status">{snapStatus}</p>
             )}
           </div>
           <div className="rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/10 to-card/60 p-4">
@@ -241,13 +299,20 @@ function CompetePage() {
               <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
             </div>
           </a>
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center opacity-60">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Team Leagues launches next season — solo Flex Ladder is live now."
+            className="relative flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center opacity-70 cursor-not-allowed"
+          >
+            <Lock className="absolute top-2 right-2 size-3 text-mist/50" aria-hidden />
             <span className="text-2xl" aria-hidden>⚽</span>
             <div>
               <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
-              <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">Soon</p>
+              <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">Next season</p>
             </div>
-          </div>
+          </button>
           <Link
             to="/tournaments"
             className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
