@@ -830,7 +830,17 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
   const mutate = useMutation({
     mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
-      completeFn({ data: vars }),
+      callServerFnWithRetry<any>("completeMission", () => completeFn({ data: vars }), {
+        fallback: (_error, lastPayload) => ({
+          ok: false,
+          alreadyDone: false,
+          xpAwarded: 0,
+          milestoneUnlocked: false,
+          error: (lastPayload as any)?.message ?? "Mission save temporarily unavailable.",
+          fallback: true as const,
+        }),
+        maxRetries: 2,
+      }),
     onMutate: async (vars) => {
       await qc.cancelQueries({ queryKey: ["plan-completions", user?.id] });
       const prev = qc.getQueryData<any>(["plan-completions", user?.id]);

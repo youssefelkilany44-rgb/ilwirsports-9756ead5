@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { updateReminderSettings, fetchReminderEvents } from "@/lib/profile.functions";
+import { callServerFnWithRetry } from "@/lib/serverfn-client";
 
 type Personality = "gentle" | "focused" | "competitive" | "spiritual";
 
@@ -160,7 +161,10 @@ export function ReminderCompanionCard({
   const reminderEventsFn = useServerFn(fetchReminderEvents);
   const auditQuery = useQuery({
     queryKey: ["reminder-events", user?.id],
-    queryFn: () => reminderEventsFn(),
+    queryFn: () => callServerFnWithRetry<any>("fetchReminderEvents", () => reminderEventsFn(), {
+      fallback: { events: [], error: "Reminder history temporarily unavailable.", fallback: true as const },
+      maxRetries: 2,
+    }),
     enabled: !!user?.id && auditOpen,
     staleTime: 30_000,
   });
@@ -178,16 +182,19 @@ export function ReminderCompanionCard({
   const previewCopy = isInactive ? INACTIVE_COPY : NOTIF_COPY[personality];
 
   const save = useMutation({
-    mutationFn: () => fn({ data: {
-      reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
-      reminder_frequency: frequency, expiry_alert_days: expiryDays,
-      reward_expiry_alerts_enabled: expiryAlertsEnabled,
-      expiry_alert_channel: expiryChannel,
-      prayer_reminders_enabled: prayerOn,
-      checkin_reminders_enabled: checkinOn,
-      reminder_personality: personality,
-      inactivity_pause_days: inactivityDays,
-    } }),
+    mutationFn: () => callServerFnWithRetry<any>("updateReminderSettings", () => fn({ data: {
+        reminder_time: time, reminder_timezone: tz, reminders_enabled: enabled,
+        reminder_frequency: frequency, expiry_alert_days: expiryDays,
+        reward_expiry_alerts_enabled: expiryAlertsEnabled,
+        expiry_alert_channel: expiryChannel,
+        prayer_reminders_enabled: prayerOn,
+        checkin_reminders_enabled: checkinOn,
+        reminder_personality: personality,
+        inactivity_pause_days: inactivityDays,
+      } }), {
+        fallback: { ok: false, error: "Companion settings temporarily unavailable.", fallback: true as const },
+        maxRetries: 2,
+      }),
     onSuccess: (r: any) => {
       if (r?.ok === false) toast.error(r.error ?? "Could not save");
       else {
