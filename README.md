@@ -343,8 +343,9 @@ or any of the three social rails (`FriendActivityRail`,
 `FriendRequestsCard`, `PeopleYouMightKnowRail`), validate locally:
 
 ```sh
-bash scripts/check-playerchip-sweep.sh    # tsgo + slot/exception tests + grep
-bun run build-storybook                   # every story mounts cleanly
+bash scripts/check-playerchip-sweep.sh        # tsgo + slot/exception tests + grep
+node scripts/check-playerchip-story-matrix.mjs # all required stories present
+bun run build-storybook                       # every story mounts cleanly
 bunx playwright test e2e/social-rails-smoke.spec.ts \
                     e2e/social-rails-mobile-snapshot.spec.ts
 ```
@@ -357,6 +358,35 @@ unhandled promise rejections.
   [`docs/identity-story-matrix.md`](docs/identity-story-matrix.md)
 - **Sweep runbook & allowlist edits:**
   [`docs/playerchip-sweep.md`](docs/playerchip-sweep.md)
-- **Visual diffs:** Storybook PR runs publish to Chromatic when
-  `CHROMATIC_PROJECT_TOKEN` is set as a repo secret (see
-  `.github/workflows/storybook.yml`).
+
+### Visual-diff provider (Chromatic ↔ Percy switch)
+
+CI picks a provider via the `VISUAL_DIFF_PROVIDER` repo variable
+(`chromatic` default, or `percy`). Set the matching secret and the other
+step becomes a no-op:
+
+| Provider    | Repo var                          | Required secret             |
+| ----------- | --------------------------------- | --------------------------- |
+| Chromatic   | `VISUAL_DIFF_PROVIDER=chromatic`  | `CHROMATIC_PROJECT_TOKEN`   |
+| Percy       | `VISUAL_DIFF_PROVIDER=percy`      | `PERCY_TOKEN`               |
+
+### Updating Chromatic baselines for PlayerChip
+
+After a PR introduces an **intended** PlayerChip visual change, every
+subsequent PR will diff against the now-stale baseline. To re-baseline:
+
+```sh
+# 1. Make sure main is checked out at the commit with the intended visuals.
+git checkout main && git pull
+
+# 2. Build a fresh Storybook and publish, marking changes as accepted.
+rm -rf storybook-static && bun run build-storybook
+CHROMATIC_PROJECT_TOKEN=<token> bunx chromatic@latest \
+  --storybook-build-dir=storybook-static \
+  --auto-accept-changes
+```
+
+**When to run this:** only after a deliberate visual change has merged to
+`main` (new tier color, spacing tweak, new story added to the matrix).
+Never run `--auto-accept-changes` on a feature branch or before review —
+it silently approves every pending diff and erases the audit trail.
