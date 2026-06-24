@@ -64,13 +64,18 @@ function OrdersPage() {
   const orders = (data ?? []) as any[];
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
-      <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
-      {orders.length === 0 ? (
-        <p className="mt-6 text-mist">You don't have any orders yet.</p>
-      ) : (
-        <OrdersVirtualList orders={orders} />
-      )}
+    <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/profile" />
+        <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+      </div>
+      <div className="p-5">
+        {orders.length === 0 ? (
+          <p className="mt-2 text-mist">You don't have any orders yet.</p>
+        ) : (
+          <OrdersVirtualList orders={orders} />
+        )}
+      </div>
     </div>
   );
 }
