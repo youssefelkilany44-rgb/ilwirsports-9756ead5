@@ -42,7 +42,7 @@ function ProductCardImpl({ p }: { p: Product }) {
         <div className="flex items-end justify-between gap-2 p-3">
           <div className="min-w-0">
             <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.name}</p>
-            <p className="text-[11px] text-mist">USD {p.price}</p>
+            <p className="text-[11px] text-mist">MYR {p.price}</p>
           </div>
           <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-emerald text-primary-foreground glow-emerald-sm transition-transform duration-[var(--dur-base)] group-hover:scale-110">
             +
