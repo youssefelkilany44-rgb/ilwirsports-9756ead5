@@ -477,7 +477,7 @@ function HomePage() {
 
   const feed: HomeFeed = normalizeHomeFeed(data);
   const greetingName = feed.profile?.display_name?.split(" ")[0] ?? "akhi";
-  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats, featuredTournament } = feed;
+  const { sessions, joinedCounts, preferredDistanceKm, liveCount, liveSessionId, clubs, products, whatsapp, stats } = feed;
   const isDegraded = degraded !== null;
 
   return (
