@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { memo, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { motion, useInView, type Variants } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { trackOnce } from "@/lib/analytics";
 import {
   PROOF_MOTION_TOKENS,
   type ProofMotionMode,
