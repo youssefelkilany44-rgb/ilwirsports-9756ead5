@@ -169,7 +169,7 @@ function CompetePage() {
 
       <section className="mb-7">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
-          <Trophy className="size-4 text-emerald-glow" /> Community competitions
+          <Trophy className="size-4 text-emerald-glow" /> Club competitions
         </h2>
         {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
           <div className="grid gap-2.5 mb-3">
