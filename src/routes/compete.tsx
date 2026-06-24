@@ -6,7 +6,8 @@
  * browser supabase client (RLS lets signed-in users read leagues).
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords, RefreshCw, Lock } from "lucide-react";
