@@ -1063,7 +1063,7 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
         .from("flex_standings")
         .select("user_id, league_points, sets_for, sets_against")
         .eq("season_id", (best as any).season.id)
-        .eq("division_id", (best as any).division ? undefined : undefined);
+        ;
       // Sort + find my index
       if (standings && standings.length) {
         const sorted = [...standings].sort((a: any, b: any) => {
