@@ -1022,3 +1022,111 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
     }
     return { tournamentId: tournament.id as string, seeded: seeded.length };
   });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// getMyCompeteSnapshot — personal Compete hub cards (division + next match)
+// ═══════════════════════════════════════════════════════════════════════════
+export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+
+    const { data: playerRows } = await supabase
+      .from("flex_players")
+      .select(
+        "id, rating, status, " +
+          "division:league_divisions!flex_players_division_id_fkey(code, name), " +
+          "season:league_seasons!flex_players_season_id_fkey(id, name, status, league:leagues!inner(name, sport))"
+      )
+      .eq("user_id", userId)
+      .eq("status", "active");
+
+    const active = (playerRows ?? []).filter((p: any) =>
+      ["open", "active"].includes(p.season?.status)
+    );
+    const best = active[0] ?? null;
+
+    let nextMatch:
+      | {
+          id: string;
+          scheduled_at: string | null;
+          venue_name: string | null;
+          opponent_display_name: string | null;
+        }
+      | null = null;
+
+    let rank: number | null = null;
+
+    if (best) {
+      // Compute rank from flex_standings (by league_points desc, then sets diff)
+      const { data: standings } = await supabase
+        .from("flex_standings")
+        .select("user_id, league_points, sets_for, sets_against")
+        .eq("season_id", (best as any).season.id)
+        .eq("division_id", (best as any).division ? undefined : undefined);
+      // Sort + find my index
+      if (standings && standings.length) {
+        const sorted = [...standings].sort((a: any, b: any) => {
+          const lp = (b.league_points ?? 0) - (a.league_points ?? 0);
+          if (lp !== 0) return lp;
+          return (
+            (b.sets_for ?? 0) - (b.sets_against ?? 0) -
+            ((a.sets_for ?? 0) - (a.sets_against ?? 0))
+          );
+        });
+        const idx = sorted.findIndex((s: any) => s.user_id === userId);
+        if (idx >= 0) rank = idx + 1;
+      }
+
+      const { data: matchRows } = await supabase
+        .from("flex_matches")
+        .select(
+          "id, scheduled_at, " +
+            "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
+            "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)"
+        )
+        .or(`side_a_player_id.eq.${(best as any).id},side_b_player_id.eq.${(best as any).id}`)
+        .eq("status", "accepted")
+        .gte("scheduled_at", new Date().toISOString())
+        .order("scheduled_at", { ascending: true })
+        .limit(1);
+
+      const m = (matchRows ?? [])[0] as any;
+      if (m) {
+        const opponentUserId =
+          m.side_a?.user_id === userId ? m.side_b?.user_id : m.side_a?.user_id;
+
+        let opponentName: string | null = null;
+        if (opponentUserId) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("display_name")
+            .eq("id", opponentUserId)
+            .maybeSingle();
+          opponentName = (prof as any)?.display_name ?? null;
+        }
+
+        nextMatch = {
+          id: m.id,
+          scheduled_at: m.scheduled_at,
+          venue_name: null,
+          opponent_display_name: opponentName,
+        };
+      }
+    }
+
+    return {
+      myPlayer: best
+        ? {
+            rating: (best as any).rating ?? 1500,
+            rank,
+            divisionCode: (best as any).division?.code ?? "C",
+            divisionName: (best as any).division?.name ?? "Division C",
+            seasonName: (best as any).season?.name ?? "",
+            leagueName: (best as any).season?.league?.name ?? "",
+            sport: (best as any).season?.league?.sport ?? "",
+          }
+        : null,
+      nextMatch,
+    };
+  });
