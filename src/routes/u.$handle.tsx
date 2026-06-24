@@ -371,7 +371,7 @@ function ProfileView({
         <div className="relative px-4 pt-4">
           <EliteIdentityCard
             variant="full"
-            tier={getMembershipTier(profile.id)}
+            tier={(profile.display_tier as MembershipTier) ?? "free"}
             name={name}
             handle={handle}
             avatarUrl={profile.avatar_url}
