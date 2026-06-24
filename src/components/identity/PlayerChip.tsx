@@ -33,6 +33,16 @@
  *       + Connect CTA stack, and the avatar surfaces a presence dot via
  *       PlayerAvatar's `lastSeenAt` prop which AvatarTier/PlayerChip do
  *       not propagate. Migrating would drop the presence affordance.
+ *  4. src/components/sessions/SessionInvitesSection.tsx (invite tile)
+ *     - Reason: invite tiles render a 36px avatar with a `rounded-xl`
+ *       (square-ish) silhouette to match adjacent Link2/User tiles in the
+ *       same row. PlayerChip's AvatarTier is a fixed circular ring and
+ *       does not accept a className override for shape.
+ *  5. src/routes/membership.tsx (tier-preview card)
+ *     - Reason: bespoke "You as this tier" preview forces a card-specific
+ *       tier (not the viewer's real tier) and renders a centered tier-
+ *       gradient name in a fixed 104px column with custom typography.
+ *       Stacked PlayerChip would not honor the per-card tier preview.
  */
 import { Link } from "@tanstack/react-router";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "./AvatarTier";

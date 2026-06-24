@@ -12,7 +12,7 @@ import {
   getSessionAccessStats,
 } from "@/lib/sessions.functions";
 import { Sparkline } from "@/components/sessions/Sparkline";
-import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
+import { PlayerChip } from "@/components/identity/PlayerChip";
 
 type Req = {
   id: string;
@@ -333,11 +333,12 @@ export function SessionAccessRequestsSection({
                 className="rounded-2xl border border-border bg-card px-3 py-2.5"
               >
                 <div className="flex items-start gap-3">
-                  <PlayerAvatar
+                  <PlayerChip
+                    slot="avatar"
+                    size="md"
                     userId={r.user_id}
                     avatarUrl={r.profiles?.avatar_url}
                     displayName={name}
-                    size={40}
                   />
                   <div className="min-w-0 flex-1">
 
