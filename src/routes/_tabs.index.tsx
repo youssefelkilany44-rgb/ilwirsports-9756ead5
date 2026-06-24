@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useQuery, useIsMutating } from "@tanstack/react-query";
@@ -389,6 +390,7 @@ function HomeSkeleton() {
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
+  const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
   const geoStatus = useGeoStore((s) => s.status);
   const degradedRef = useRef<null | "timeout" | "error">(null);
@@ -755,7 +757,7 @@ function HomePage() {
       )}
 
       {/* Jersey drops */}
-      {products.length > 0 && (
+      {homeStoreFlagEnabled && products.length > 0 && (
         <>
           <SectionHeader
             eyebrow="Drops"
