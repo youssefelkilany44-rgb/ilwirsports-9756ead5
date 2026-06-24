@@ -7,6 +7,7 @@
 import { describe, it, expect } from "vitest";
 import { Route as TournamentsNewRoute } from "@/routes/tournaments.new";
 import { Route as LeaguesNewRoute } from "@/routes/leagues.new";
+import { normalizeListClubPlansInput } from "@/lib/club-fees.functions";
 
 const VALID = "11111111-2222-3333-4444-555555555555";
 
@@ -55,5 +56,26 @@ describe.each([
       clubId: undefined,
       clubIdInvalid: true,
     });
+  });
+});
+
+describe("listClubPlans clubId safeguard", () => {
+  it("accepts UUID club ids", () => {
+    expect(normalizeListClubPlansInput({ clubId: VALID })).toEqual({
+      clubId: VALID,
+      includeInactive: undefined,
+    });
+  });
+
+  it("accepts slug club ids without throwing", () => {
+    expect(normalizeListClubPlansInput({ clubId: "swimming-uala-umpur-club" })).toEqual({
+      clubId: "swimming-uala-umpur-club",
+      includeInactive: undefined,
+    });
+  });
+
+  it("soft-falls back for invalid or missing club ids", () => {
+    expect(normalizeListClubPlansInput({ clubId: "" })).toEqual({ clubId: "", includeInactive: false });
+    expect(normalizeListClubPlansInput({ clubId: 42 })).toEqual({ clubId: "", includeInactive: false });
   });
 });
