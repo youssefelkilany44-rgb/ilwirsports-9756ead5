@@ -60,13 +60,31 @@ import {
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
-      { title: "ILWIR Sports — Your home for Muslim brotherhood in sport" },
-      { name: "description", content: "Find prayer-aware football, futsal and pickup sessions near you. Join clubs, climb rankings, and play with the ummah — your home feed for sport, deen and crew." },
-      { property: "og:title", content: "ILWIR Sports — Home" },
-      { property: "og:description", content: "Find prayer-aware sessions, join clubs, and play with the ummah. Your personalised home feed for sport, deen and crew." },
+      { title: "ILWIR Sports — Malaysia's #1 Muslim Sports Community App" },
+      { name: "description", content: "Find futsal, badminton, padel & pickleball sessions across KL, PJ, Subang, Penang & JB. Prayer-aware. No Ego. Join free today." },
+      { property: "og:title", content: "ILWIR Sports — Play with the Ummah" },
+      { property: "og:description", content: "Malaysia's premium Muslim sports community. Find brotherhood sessions, join clubs, and compete in leagues. Prayer-first. Respect always." },
+      { property: "og:image", content: "https://ilwirsports.app/og-default.jpg?v=3" },
       { property: "og:url", content: "https://ilwirsports.app/" },
+      { name: "keywords", content: "futsal malaysia, badminton malaysia, padel malaysia, muslim sports app, sports community malaysia, ILWIR sports, football malaysia, pickleball malaysia" },
+      { name: "geo.region", content: "MY" },
+      { name: "geo.placename", content: "Kuala Lumpur, Malaysia" },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/" }],
+    scripts: [{
+      type: "application/ld+json",
+      children: JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "SportsOrganization",
+        name: "ILWIR Sports",
+        description: "Malaysia's premier Muslim sports community app for prayer-aware sessions, brotherhood clubs, and competitive leagues.",
+        url: "https://ilwirsports.app",
+        areaServed: { "@type": "Country", name: "Malaysia" },
+        sport: ["Football", "Futsal", "Badminton", "Padel", "Pickleball", "Basketball", "Volleyball"],
+        foundingDate: "2024",
+        slogan: "No Ego. Just ILWIR.",
+      }),
+    }],
   }),
 
   component: () => (<FeatureGate feature="home"><HomeRoute /></FeatureGate>),
