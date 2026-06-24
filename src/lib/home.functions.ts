@@ -19,23 +19,51 @@ const EMPTY_FEED = {
 };
 
 // Part 1 — module-level cache so global stats don't run on every request.
+// Adds retry-with-backoff and stale fallback so a single transient blip
+// never collapses the tile into a hard "—".
 const STAT_TTL_MS = 60_000;
-const statCache = new Map<string, { v: number; exp: number }>();
-function cachedGlobalStat(
+const STAT_STALE_MS = 10 * 60_000; // serve stale up to 10m on failure
+const statCache = new Map<string, { v: number; exp: number; staleUntil: number }>();
+
+function delay(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms));
+}
+
+async function cachedGlobalStat(
   key: string,
   run: () => PromiseLike<{ count: number | null; error: unknown }>,
 ) {
   const hit = statCache.get(key);
   const now = Date.now();
   if (hit && hit.exp > now) {
-    return Promise.resolve({ count: hit.v, error: null, data: null });
+    return { count: hit.v, error: null, data: null, stale: false };
   }
-  return Promise.resolve(run()).then((res: any) => {
-    const c = Number(res?.count ?? 0);
-    if (!res?.error) statCache.set(key, { v: c, exp: now + STAT_TTL_MS });
-    return res;
-  });
+
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res: any = await run();
+      if (!res?.error) {
+        const c = Number(res?.count ?? 0);
+        statCache.set(key, { v: c, exp: now + STAT_TTL_MS, staleUntil: now + STAT_STALE_MS });
+        return { ...res, count: c, stale: false };
+      }
+      lastErr = res.error;
+    } catch (e) {
+      lastErr = e;
+    }
+    if (attempt === 0) await delay(120); // small backoff between attempts
+  }
+
+  // Final failure: serve stale value if we still have one, else surface error.
+  if (hit && hit.staleUntil > now) {
+    console.warn(`[home-stats] ${key} failed, serving stale`, lastErr);
+    return { count: hit.v, error: null, data: null, stale: true };
+  }
+  console.error(`[home-stats] ${key} failed with no cache`, lastErr);
+  return { count: null, error: lastErr, data: null, stale: false };
 }
+
 
 
 /**
