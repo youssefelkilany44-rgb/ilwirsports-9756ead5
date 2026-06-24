@@ -632,22 +632,41 @@ function HomePage() {
           { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
           { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs" },
           { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards" },
-        ].map((s) => (
-          <Link
-            key={s.label}
-            to={s.to}
-            aria-label={`${s.value} ${s.label}`}
-            className={
-              "rounded-2xl border bg-[var(--surface-glass)] p-3 text-center backdrop-blur-md shadow-depth-1 transition-[box-shadow,border-color,transform] duration-[var(--dur-base)] ease-[var(--ease-spring)] hover:-translate-y-0.5 " +
-              (s.tone === "gold"
-                ? "border-[var(--border-active-gold)] glow-gold-sm"
-                : "border-[var(--border-active-emerald)] glow-emerald-sm")
-            }
-          >
-            <p className={"font-display text-xl font-bold " + (s.tone === "gold" ? "text-gold" : "text-pearl")}>{s.value}</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
-          </Link>
-        ))}
+        ].map((s) => {
+          const isGold = s.tone === "gold";
+          return (
+            <Link
+              key={s.label}
+              to={s.to}
+              aria-label={`${s.value} ${s.label}`}
+              className={
+                isGold
+                  ? "group relative overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.78_0.15_92_/_0.2)] transition-all hover:border-gold/50 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.35)]"
+                  : "group relative overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-b from-emerald-core/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.45_0.16_160_/_0.25)] transition-all hover:border-emerald-core/50 hover:shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.4)]"
+              }
+            >
+              {/* Glow dot — top right */}
+              <span
+                aria-hidden
+                className={
+                  "absolute right-2 top-2 h-1.5 w-1.5 rounded-full animate-pulse " +
+                  (isGold ? "bg-gold shadow-[0_0_8px_oklch(0.78_0.15_92_/_0.9)]" : "bg-emerald-glow shadow-[0_0_8px_oklch(0.68_0.18_160_/_0.9)]")
+                }
+              />
+              <p
+                className={"font-display text-3xl font-black " + (isGold ? "text-gold" : "text-pearl")}
+                style={{
+                  filter: isGold
+                    ? "drop-shadow(0 0 12px oklch(0.78 0.15 92 / 0.55))"
+                    : "drop-shadow(0 0 12px oklch(0.45 0.16 160 / 0.6))",
+                }}
+              >
+                {s.value}
+              </p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
+            </Link>
+          );
+        })}
       </section>
 
       {/* Home → Leaderboards entry card (Part 2) */}
