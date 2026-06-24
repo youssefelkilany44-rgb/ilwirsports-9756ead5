@@ -72,12 +72,6 @@ function MatchVerifyPage() {
     return () => { supabase.removeChannel(ch); };
   }, [matchId, refetchMatch]);
 
-  const scan = useMutation({
-    mutationFn: () => {
-      if (!token) throw new Error("Missing QR token");
-      return scanFn({ data: { match_id: matchId, qr_token: token } });
-    },
-    onSuccess: (res: any) => {
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
   const [, forceTick] = useState(0);
   useEffect(() => {
@@ -88,6 +82,7 @@ function MatchVerifyPage() {
     }, 1000);
     return () => clearInterval(id);
   }, [cooldownUntil]);
+
 
   const scan = useMutation({
     mutationFn: () => {
