@@ -6,6 +6,7 @@
  * transitions and notifications.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -544,7 +545,8 @@ export const acceptFlexMatch = createServerFn({ method: "POST" })
     const { error } = await supabase.from("flex_matches").update({ status: "accepted" }).eq("id", data.match_id);
     if (error) throw new Error(error.message);
     const qrToken = crypto.randomUUID();
-    await supabase.from("flex_matches").update({ qr_token: qrToken }).eq("id", data.match_id);
+    const qrExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await supabase.from("flex_matches").update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt }).eq("id", data.match_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
@@ -1144,33 +1146,59 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
 
+    // Best-effort capture of caller metadata for audit
+    let ipAddress: string | null = null;
+    let userAgent: string | null = null;
+    try { ipAddress = getRequestIP({ xForwardedFor: true }) ?? null; } catch { /* not in request context */ }
+    try { userAgent = getRequestHeader("user-agent") ?? null; } catch { /* noop */ }
+
+    const writeAudit = async (side: "a" | "b" | "unknown", outcome: string) => {
+      try {
+        await supabase.from("flex_match_scan_audit").insert({
+          match_id: data.match_id,
+          user_id: userId,
+          side: side === "unknown" ? "a" : side,
+          outcome,
+          ip_address: ipAddress,
+          user_agent: userAgent,
+        });
+      } catch { /* audit failure must never break the flow */ }
+    };
+
     const { data: m, error } = await supabase
       .from("flex_matches")
       .select(
-        "id, status, qr_token, side_a_scanned_at, side_b_scanned_at, season_id, " +
+        "id, status, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
         "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
         "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
       )
       .eq("id", data.match_id)
       .maybeSingle();
 
-    if (error || !m) throw new Error("match_not_found");
-    if (m.status !== "accepted") throw new Error("match_not_ready");
-    if (!m.qr_token || m.qr_token !== data.qr_token) throw new Error("invalid_qr_token");
+    if (error || !m) { await writeAudit("unknown", "match_not_found"); throw new Error("match_not_found"); }
+    if (m.status !== "accepted") { await writeAudit("unknown", "match_not_ready"); throw new Error("match_not_ready"); }
+    if (!m.qr_token || m.qr_token !== data.qr_token) { await writeAudit("unknown", "invalid_qr_token"); throw new Error("invalid_qr_token"); }
+    if (m.qr_token_expires_at && new Date(m.qr_token_expires_at).getTime() < Date.now()) {
+      await writeAudit("unknown", "qr_token_expired");
+      throw new Error("qr_token_expired");
+    }
 
     const aUser = (m.side_a as any)?.user_id as string | undefined;
     const bUser = (m.side_b as any)?.user_id as string | undefined;
     const isA = userId === aUser;
     const isB = userId === bUser;
-    if (!isA && !isB) throw new Error("not_participant");
+    if (!isA && !isB) { await writeAudit("unknown", "not_participant"); throw new Error("not_participant"); }
 
-    if (isA && m.side_a_scanned_at) return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) };
-    if (isB && m.side_b_scanned_at) return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) };
+    const mySide: "a" | "b" = isA ? "a" : "b";
+
+    if (isA && m.side_a_scanned_at) { await writeAudit(mySide, "already_scanned"); return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) }; }
+    if (isB && m.side_b_scanned_at) { await writeAudit(mySide, "already_scanned"); return { ok: true, alreadyScanned: true, attended: !!(m.side_a_scanned_at && m.side_b_scanned_at) }; }
 
     const now = new Date().toISOString();
     const patch = isA ? { side_a_scanned_at: now } : { side_b_scanned_at: now };
     const { error: pErr } = await supabase.from("flex_matches").update(patch).eq("id", data.match_id);
-    if (pErr) throw new Error(pErr.message);
+    if (pErr) { await writeAudit(mySide, `update_error:${pErr.message}`); throw new Error(pErr.message); }
+    await writeAudit(mySide, "scan_recorded");
 
     const newA = isA ? now : (m.side_a_scanned_at ?? null);
     const newB = isB ? now : (m.side_b_scanned_at ?? null);

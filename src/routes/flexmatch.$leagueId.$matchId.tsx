@@ -48,7 +48,7 @@ function FlexMatchDetail() {
         supabase
           .from("flex_matches")
           .select(
-            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, side_a_scanned_at, side_b_scanned_at, " +
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, " +
               "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating), " +
               "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating), " +
               "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating), " +
@@ -239,6 +239,7 @@ function FlexMatchDetail() {
         <QrTrustGate
           matchId={match.id}
           qrToken={match.qr_token}
+          expiresAt={match.qr_token_expires_at ?? null}
           aScannedAt={match.side_a_scanned_at}
           bScannedAt={match.side_b_scanned_at}
           aName={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
@@ -501,29 +502,41 @@ function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
   );
 }
 
-function QrTrustGate({ matchId, qrToken, aScannedAt, bScannedAt, aName, bName }: {
+function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aName, bName }: {
   matchId: string; qrToken: string;
+  expiresAt: string | null;
   aScannedAt: string | null; bScannedAt: string | null;
   aName: string; bName: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const url = `${typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app"}/match/${matchId}/verify?token=${qrToken}`;
   const bothScanned = !!(aScannedAt && bScannedAt);
+  const expMs = expiresAt ? new Date(expiresAt).getTime() : null;
+  const expired = !!(expMs && expMs < Date.now());
+  const hoursLeft = expMs ? Math.max(0, Math.round((expMs - Date.now()) / 3_600_000)) : null;
   useEffect(() => {
-    if (canvasRef.current) {
+    if (canvasRef.current && !expired) {
       QRCode.toCanvas(canvasRef.current, url, { width: 176, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
     }
-  }, [url]);
+  }, [url, expired]);
   return (
-    <div className="mx-4 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-card/60 to-card/40 p-5 shadow-[0_12px_40px_-12px_oklch(0.45_0.16_160_/_0.45)]">
-      <div className="pointer-events-none absolute" aria-hidden="true" />
+    <section
+      aria-labelledby="qr-trust-gate-title"
+      className="mx-4 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-card/60 to-card/40 p-5 shadow-[0_12px_40px_-12px_oklch(0.45_0.16_160_/_0.45)]"
+    >
       <div className="mb-4 flex items-center gap-2">
         <div className="grid h-9 w-9 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 motion-safe:animate-pulse motion-reduce:animate-none">
-          <ShieldCheck className="h-5 w-5 text-emerald-glow" />
+          <ShieldCheck className="h-5 w-5 text-emerald-glow" aria-hidden="true" />
         </div>
         <div className="flex-1">
-          <p className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
-          <p className="text-[11px] text-mist/70">Both players must scan to unlock score reporting</p>
+          <p id="qr-trust-gate-title" className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
+          <p className="text-[11px] text-mist/70">
+            {expired
+              ? "QR expired — re-accept the match to issue a new one"
+              : hoursLeft !== null
+                ? `Both players must scan to unlock score reporting · expires in ~${hoursLeft}h`
+                : "Both players must scan to unlock score reporting"}
+          </p>
         </div>
         {bothScanned && (
           <span className="rounded-full border border-emerald-core/50 bg-emerald-core/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-glow">
@@ -556,6 +569,6 @@ function QrTrustGate({ matchId, qrToken, aScannedAt, bScannedAt, aName, bName }:
         <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
       </div>
-    </div>
+    </section>
   );
 }
