@@ -504,28 +504,53 @@ export const completeMission = createServerFn({ method: "POST" })
 
 
 // Read all mission completions for the current week (used by the UI to lock cards).
-export const getPlanCompletions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    return withServerFnLogging("getPlanCompletions", { userId }, async () => {
-      const ws = weekStartIso();
-      const [{ data: items }, { data: milestone }] = await Promise.all([
-        supabase
-          .from("plan_item_completions")
-          .select("category,title,completed_at")
-          .eq("user_id", userId)
-          .eq("week_start", ws),
-        supabase
-          .from("weekly_milestone_unlocks")
-          .select("unlocked_at,xp_awarded")
-          .eq("user_id", userId)
-          .eq("week_start", ws)
-          .maybeSingle(),
-      ]);
-      return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
-    });
+//
+// Soft-auth: a transient/expired session must NOT throw a 401 Response — that
+// surfaces in the UI as "Error: [object Response]" + blank screen. Instead,
+// when no bearer token is present we return an empty week so the cards stay
+// unlocked and the page renders.
+export const getPlanCompletions = createServerFn({ method: "GET" }).handler(async () => {
+  const ws = weekStartIso();
+  const empty = { weekStart: ws, items: [] as any[], milestone: null as any };
+
+  const { getRequest } = await import("@tanstack/react-start/server");
+  const { createClient } = await import("@supabase/supabase-js");
+
+  const SUPABASE_URL = process.env.SUPABASE_URL;
+  const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return empty;
+
+  const req = getRequest();
+  const authHeader = req?.headers?.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!token) return empty;
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
+
+  const { data: userRes } = await supabase.auth.getUser();
+  const userId = userRes?.user?.id;
+  if (!userId) return empty;
+
+  return withServerFnLogging("getPlanCompletions", { userId }, async () => {
+    const [{ data: items }, { data: milestone }] = await Promise.all([
+      supabase
+        .from("plan_item_completions")
+        .select("category,title,completed_at")
+        .eq("user_id", userId)
+        .eq("week_start", ws),
+      supabase
+        .from("weekly_milestone_unlocks")
+        .select("unlocked_at,xp_awarded")
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .maybeSingle(),
+    ]);
+    return { weekStart: ws, items: items ?? [], milestone: milestone ?? null };
+  });
+});
 
 // ----- Deprecated: kept for backward compatibility with the old UI -----
 // Unticking is no longer allowed. `done: false` is a no-op.
