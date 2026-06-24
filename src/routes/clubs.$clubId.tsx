@@ -10,7 +10,6 @@ import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
 import { StaffClubChip } from "@/components/staff/StaffClubChip";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
-import { listClubPlans } from "@/lib/club-fees.functions";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
@@ -118,7 +117,6 @@ function ClubDetailPage() {
 
 
   const fetchDetail = useServerFn(getClubDetail);
-  const fetchPlans = useServerFn(listClubPlans);
   const join = useServerFn(joinClub);
   const leave = useServerFn(leaveClub);
   const postAnn = useServerFn(postAnnouncement);
@@ -128,15 +126,6 @@ function ClubDetailPage() {
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
-
-  const clubUuid = (data?.club as { id?: string } | undefined)?.id;
-  const { data: plansData } = useQuery({
-    queryKey: ["club-plans", clubUuid],
-    queryFn: () => fetchPlans({ data: { clubId: clubUuid! } }),
-    enabled: !!clubUuid,
-    staleTime: 30_000,
-  });
-  const hasPaidPlans = (plansData?.plans ?? []).length > 0;
 
   if (isLoading) {
     return (
@@ -185,6 +174,7 @@ function ClubDetailPage() {
   const c: any = data.club;
   const isAdmin = data.meRole === "owner" || data.meRole === "admin";
   const isMember = !!data.meRole;
+  const hasPaidPlans = (data.plans ?? []).length > 0;
 
   async function toggleMembership() {
     if (busy) return;
