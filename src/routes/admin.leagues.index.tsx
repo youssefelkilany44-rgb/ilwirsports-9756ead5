@@ -148,10 +148,13 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
   const [region, setRegion] = useState("");
   const [description, setDescription] = useState("");
   const [format, setFormat] = useState<"flex_singles" | "flex_doubles">("flex_singles");
+  const [entryFeeRm, setEntryFeeRm] = useState<string>("0");
 
   const m = useMutation({
     mutationFn: async () => {
       if (name.trim().length < 2) throw new Error("Name is required");
+      const rm = Number(entryFeeRm);
+      const entry_fee_cents = Number.isFinite(rm) && rm > 0 ? Math.round(rm * 100) : 0;
       return create({
         data: {
           name: name.trim(),
@@ -161,7 +164,8 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
           region: region.trim() || null,
           description: description.trim() || null,
           format,
-        },
+          entry_fee_cents,
+        } as any,
       });
     },
     onSuccess: () => { toast.success("League created"); onCreated(); },
@@ -182,7 +186,18 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             <input value={name} onChange={(e) => setName(e.target.value)} className={inp} placeholder="Penang Tennis Singles" />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Sport"><input value={sport} onChange={(e) => setSport(e.target.value)} className={inp} /></Field>
+            <Field label="Sport">
+              <select value={sport} onChange={(e) => setSport(e.target.value)} className={inp}>
+                <option value="tennis">Tennis</option>
+                <option value="padel">Padel</option>
+                <option value="pickleball">Pickleball</option>
+                <option value="badminton">Badminton</option>
+                <option value="futsal">Futsal</option>
+                <option value="football">Football</option>
+                <option value="basketball">Basketball</option>
+                <option value="volleyball">Volleyball</option>
+              </select>
+            </Field>
             <Field label="Format">
               <div className="flex gap-2">
                 <FormatChoice active={format === "flex_singles"} onClick={() => setFormat("flex_singles")} label="Singles" />
@@ -194,10 +209,22 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
             <Field label="City"><input value={city} onChange={(e) => setCity(e.target.value)} className={inp} /></Field>
             <Field label="Region"><input value={region} onChange={(e) => setRegion(e.target.value)} className={inp} /></Field>
           </div>
+          <Field label="Entry fee (RM)">
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={entryFeeRm}
+              onChange={(e) => setEntryFeeRm(e.target.value)}
+              className={inp}
+              placeholder="0"
+            />
+          </Field>
           <Field label="Description (optional)">
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} className={`${inp} h-20`} />
           </Field>
         </div>
+
 
         <div className="mt-6 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40">Cancel</button>
