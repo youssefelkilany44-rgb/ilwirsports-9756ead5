@@ -103,6 +103,14 @@ const THEMES: Record<FeatureKey, Theme> = {
     accent: "gold",
     scene: "default",
   },
+  home_store_drops: {
+    Icon: ShoppingBag,
+    eyebrow: "Drops · Coming Soon",
+    defaultTitle: "Store Drops Coming Soon",
+    defaultMessage: "Jersey drops and merchandise will appear here when the store launches.",
+    accent: "gold",
+    scene: "store",
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
