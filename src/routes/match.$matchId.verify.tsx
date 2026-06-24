@@ -78,6 +78,7 @@ function MatchVerifyPage() {
     onError: (e: any) => {
       const msg = e?.message ?? "Verification failed";
       if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
+      else if (msg === "qr_token_expired") toast.error("This QR code has expired. Ask your opponent to re-accept the match to issue a new one.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
       else if (msg === "match_not_ready") toast.error("This match is not ready for attendance scanning.");
       else if (msg === "match_not_found") toast.error("Match not found — it may have been cancelled.");
