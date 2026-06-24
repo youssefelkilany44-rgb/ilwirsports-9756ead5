@@ -757,7 +757,7 @@ function HomePage() {
       )}
 
       {/* Jersey drops */}
-      {products.length > 0 && (
+      {homeStoreFlagEnabled && products.length > 0 && (
         <>
           <SectionHeader
             eyebrow="Drops"
