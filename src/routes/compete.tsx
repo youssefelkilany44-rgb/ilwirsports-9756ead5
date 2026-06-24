@@ -299,13 +299,20 @@ function CompetePage() {
               <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
             </div>
           </a>
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center opacity-60">
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Team Leagues launches next season — solo Flex Ladder is live now."
+            className="relative flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center opacity-70 cursor-not-allowed"
+          >
+            <Lock className="absolute top-2 right-2 size-3 text-mist/50" aria-hidden />
             <span className="text-2xl" aria-hidden>⚽</span>
             <div>
               <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
-              <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">Soon</p>
+              <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">Next season</p>
             </div>
-          </div>
+          </button>
           <Link
             to="/tournaments"
             className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
