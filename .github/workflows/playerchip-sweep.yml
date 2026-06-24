@@ -1,0 +1,22 @@
+name: PlayerChip sweep
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/check-playerchip-sweep.sh"
+      - ".github/workflows/playerchip-sweep.yml"
+  push:
+    branches: [main]
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Run PlayerChip sweep (typecheck + tests + grep)
+        run: bash scripts/check-playerchip-sweep.sh
