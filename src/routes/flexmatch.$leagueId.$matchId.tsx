@@ -4,11 +4,10 @@
  * result, and attendance live.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, MessageCircle, CheckCircle2, AlertTriangle, Trophy, MapPin, Clock, ChevronLeft, Plus, Minus, ShieldCheck } from "lucide-react";
-import { useEffect, useRef } from "react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
