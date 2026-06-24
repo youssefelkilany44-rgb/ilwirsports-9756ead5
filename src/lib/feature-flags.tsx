@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
-export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships";
+export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships" | "home_store_drops";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -13,6 +13,7 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "store",
   "tournaments",
   "memberships",
+  "home_store_drops",
 ];
 
 export type FeatureFlag = {
@@ -36,6 +37,13 @@ DEFAULTS.clubs = {
   status: "coming_soon",
   title: "Clubs",
   message: "Clubs are being refined.",
+};
+DEFAULTS.home_store_drops = {
+  key: "home_store_drops",
+  enabled: false,
+  status: "coming_soon",
+  title: "Store Drops Coming Soon",
+  message: "Jersey drops and merchandise will appear here when the store launches.",
 };
 
 const Ctx = createContext<FlagMap>(DEFAULTS);
