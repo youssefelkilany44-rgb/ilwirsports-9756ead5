@@ -47,7 +47,7 @@ function FlexMatchDetail() {
         supabase
           .from("flex_matches")
           .select(
-            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, " +
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, side_a_scanned_at, side_b_scanned_at, " +
               "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating), " +
               "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating), " +
               "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating), " +
