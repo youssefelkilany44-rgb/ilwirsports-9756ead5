@@ -7,6 +7,33 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * Parse `input` against `schema`. On failure, log a structured line and throw
+ * a friendly Error so the client gets a toast instead of a blank screen from
+ * the raw ZodError bubbling through the TanStack server-fn boundary.
+ */
+function parseOrFriendly<T>(action: string, schema: z.ZodType<T>, input: unknown): T {
+  const res = schema.safeParse(input);
+  if (res.success) return res.data;
+  const issues = res.error.issues.map((i) => ({
+    path: i.path.join("."),
+    code: i.code,
+    message: i.message,
+  }));
+  // Structured log for diagnosis without reproducing manually.
+  // eslint-disable-next-line no-console
+  console.warn(
+    "[membership-admin.validation]",
+    JSON.stringify({ action, issues, at: new Date().toISOString() }),
+  );
+  const first = issues[0];
+  const friendly =
+    first?.path === "user_id"
+      ? "Invalid user_id: expected a UUID."
+      : `Invalid ${first?.path || "input"}: ${first?.message ?? "validation failed"}`;
+  throw new Error(friendly);
+}
+
 async function auditSafe(args: {
   actorUserId: string;
   action: string;
