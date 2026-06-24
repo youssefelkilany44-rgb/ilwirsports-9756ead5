@@ -722,17 +722,27 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
       qc.setQueryData(["plan-completions", user?.id], { ...(prev ?? { weekStart: "" }), items });
       return { prev };
     },
-    onError: (_e, vars, ctx) => {
+    onError: (e: any, vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["plan-completions", user?.id], ctx.prev);
       setPendingKeys((s) => {
         const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
       });
-      toast.error("Could not save");
+      showServerFnErrorToast({
+        title: "Could not save",
+        error: e?.message ?? e?.error,
+        correlationId: e?.correlationId,
+        failedStep: e?.failedStep,
+      });
     },
     onSuccess: (res: any, vars) => {
       if (res && res.ok === false) {
         // Server completed the insert but XP award failed (e.g. enum / RLS).
-        toast.error(res.error ?? "XP could not be awarded");
+        showServerFnErrorToast({
+          title: "XP could not be awarded",
+          error: res.error,
+          correlationId: res.correlationId,
+          failedStep: res.failedStep,
+        });
         setPendingKeys((s) => {
           const n = new Set(s); n.delete(keyOf(vars.category, vars.title)); return n;
         });
@@ -1608,14 +1618,26 @@ function ReminderSettingsCard({ profile }: { profile: any }) {
       checkin_reminders_enabled: checkinOn,
     } }),
     onSuccess: (r: any) => {
-      if (r?.ok === false) toast.error(r.error ?? "Could not save");
-      else {
+      if (r?.ok === false) {
+        showServerFnErrorToast({
+          title: "Could not save",
+          error: r.error,
+          correlationId: r.correlationId,
+          failedStep: r.failedStep,
+        });
+      } else {
         toast.success("Reminder settings saved");
         setNowTick(Date.now()); // refresh "next reminder" preview immediately
         qc.invalidateQueries({ queryKey: ["identity", user?.id] });
       }
     },
-    onError: () => toast.error("Could not save"),
+    onError: (e: any) =>
+      showServerFnErrorToast({
+        title: "Could not save",
+        error: e?.message ?? e?.error,
+        correlationId: e?.correlationId,
+        failedStep: e?.failedStep,
+      }),
   });
 
   // Common timezone shortlist; user can also paste any IANA tz.
