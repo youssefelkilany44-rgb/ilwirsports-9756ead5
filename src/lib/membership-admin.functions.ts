@@ -312,7 +312,9 @@ export const getMyBillingHistory = createServerFn({ method: "GET" })
 
 export const cancelMyAutoRenew = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tier: "plus" | "pro" | "elite" }) => z.object({ tier: TIER }).parse(d))
+  .inputValidator((d: { tier: "plus" | "pro" | "elite" }) =>
+    parseOrFriendly("cancelMyAutoRenew", z.object({ tier: TIER }), d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     // 1. Flip cancel_at_period_end on the DB (perks remain until period_end).
