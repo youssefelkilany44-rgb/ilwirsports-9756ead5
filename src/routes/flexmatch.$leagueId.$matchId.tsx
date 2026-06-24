@@ -97,7 +97,29 @@ function FlexMatchDetail() {
       const attendanceSet = new Set((attendance ?? []).map((a: any) => a.user_id));
       return { match, result, participants, attendanceSet };
     },
+    refetchInterval: (q) => {
+      const d: any = q.state.data;
+      if (!d) return false;
+      const s = d.match?.status;
+      if (s === "accepted") {
+        if (d.match?.side_a_scanned_at && d.match?.side_b_scanned_at) return false;
+        return 3_000;
+      }
+      return false;
+    },
   });
+
+  // Realtime: refresh as soon as the opponent scans
+  useEffect(() => {
+    if (!matchId) return;
+    const ch = supabase
+      .channel(`flex-match-detail:${matchId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` }, () => {
+        refetch();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [matchId, refetch]);
 
   if (isLoading) {
     return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
