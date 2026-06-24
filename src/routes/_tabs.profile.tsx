@@ -654,6 +654,22 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     retry: serverFnRetry,
     retryDelay: serverFnRetryDelay,
   });
+
+  // Surface a toast once per distinct failure so the profile page never sits
+  // on a silent empty state. The user can still click Retry below.
+  const lastErrorToastRef = useRef<string | null>(null);
+  useEffect(() => {
+    const src = (data as any)?.source;
+    const err = (data as any)?.error;
+    if (src === "error" && err && lastErrorToastRef.current !== err) {
+      lastErrorToastRef.current = err;
+      toast.error("Weekly plan unavailable", {
+        description: err,
+        action: { label: "Retry", onClick: () => refetch() },
+      });
+    }
+    if (src !== "error") lastErrorToastRef.current = null;
+  }, [data, refetch]);
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
     queryFn: () => completionsFn(),
@@ -896,8 +912,21 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
                 )}
               </>
             )}
-            {data?.error && !plan && (
-              <p className="text-[12px] text-mist">{data.error}</p>
+            {(data as any)?.error && !plan && (
+              <div className="space-y-2">
+                <p className="text-[12px] text-mist">{(data as any).error}</p>
+                {(data as any)?.source === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => refetch()}
+                    disabled={isFetching}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-glow/40 bg-emerald-core/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-glow hover:bg-emerald-core/20 disabled:opacity-60"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} />
+                    {isFetching ? "Retrying…" : "Retry"}
+                  </button>
+                )}
+              </div>
             )}
           </div>
           {plan && totalItems > 0 && (

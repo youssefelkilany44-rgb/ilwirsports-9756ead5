@@ -292,6 +292,9 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
+    const correlationId =
+      (globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+    let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" = "cache-read";
     try {
       // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
       const { data: existing } = await supabase
@@ -313,6 +316,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
       }
 
       // 2. Monthly cap check
+      step = "cap-check";
       const monthStart = monthStartIso();
       const { count: monthCount } = await supabase
         .from("weekly_plans")
@@ -329,8 +333,11 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
       }
 
       // 3. Generate + persist (best-effort — race-safe via unique constraint)
+      step = "fetch-core";
       const core = await fetchIdentityCore(supabase, userId);
+      step = "ai-generate";
       const { plan, source } = await generatePlanJson(core);
+      step = "persist";
       const { error: insErr } = await supabase
         .from("weekly_plans")
         .insert({
@@ -341,9 +348,13 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
           why_text: plan.why || null,
         });
       if (insErr && !/duplicate key/i.test(insErr.message)) {
-        console.error("weekly_plans insert failed", insErr);
+        console.error(
+          "[getAiIdentityPlan] persist soft-fail",
+          JSON.stringify({ correlationId, step, userId, weekStart: ws, error: insErr.message }),
+        );
       }
       // Re-read so we always return the row that "won" the race
+      step = "reread";
       const { data: row } = await supabase
         .from("weekly_plans")
         .select("plan,why_text,generation_source")
@@ -359,7 +370,19 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
       };
     } catch (e) {
       // Never let an unhandled throw bubble as a 500 → blank screen.
-      console.error("[getAiIdentityPlan] failed", (e as Error)?.message ?? e);
+      const err = e as Error;
+      console.error(
+        "[getAiIdentityPlan] failed",
+        JSON.stringify({
+          correlationId,
+          step,
+          userId,
+          weekStart: ws,
+          message: err?.message ?? String(e),
+          name: err?.name ?? null,
+          at: new Date().toISOString(),
+        }),
+      );
       return {
         plan: null,
         why: null,
@@ -367,6 +390,8 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
         weekStart: ws,
         nextRefreshAt: nextWeekStartIso(),
         error: "Weekly plan temporarily unavailable. Please try again shortly.",
+        correlationId,
+        failedStep: step,
       };
     }
   });

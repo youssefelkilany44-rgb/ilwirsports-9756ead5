@@ -94,6 +94,7 @@ import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
+import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
@@ -736,6 +737,11 @@ const RefHandleRoute = RefHandleRouteImport.update({
 const QaFixPassRoute = QaFixPassRouteImport.update({
   id: '/qa/fix-pass',
   path: '/qa/fix-pass',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QaAiPlanRoute = QaAiPlanRouteImport.update({
+  id: '/qa/ai-plan',
+  path: '/qa/ai-plan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
@@ -2059,6 +2065,7 @@ export interface FileRoutesByFullPath {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2359,6 +2366,7 @@ export interface FileRoutesByTo {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2663,6 +2671,7 @@ export interface FileRoutesById {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
@@ -2969,6 +2978,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -3269,6 +3279,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -3572,6 +3583,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
@@ -3788,6 +3800,7 @@ export interface RootRouteChildren {
   JoinSlugRoute: typeof JoinSlugRoute
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
+  QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
   SessionSlugRoute: typeof SessionSlugRoute
@@ -4459,6 +4472,13 @@ declare module '@tanstack/react-router' {
       path: '/qa/fix-pass'
       fullPath: '/qa/fix-pass'
       preLoaderRoute: typeof QaFixPassRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qa/ai-plan': {
+      id: '/qa/ai-plan'
+      path: '/qa/ai-plan'
+      fullPath: '/qa/ai-plan'
+      preLoaderRoute: typeof QaAiPlanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/membership/success': {
@@ -6628,6 +6648,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinSlugRoute: JoinSlugRoute,
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
+  QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,
   SessionSlugRoute: SessionSlugRoute,
