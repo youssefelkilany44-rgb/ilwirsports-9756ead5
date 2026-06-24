@@ -654,6 +654,22 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     retry: serverFnRetry,
     retryDelay: serverFnRetryDelay,
   });
+
+  // Surface a toast once per distinct failure so the profile page never sits
+  // on a silent empty state. The user can still click Retry below.
+  const lastErrorToastRef = useRef<string | null>(null);
+  useEffect(() => {
+    const src = (data as any)?.source;
+    const err = (data as any)?.error;
+    if (src === "error" && err && lastErrorToastRef.current !== err) {
+      lastErrorToastRef.current = err;
+      toast.error("Weekly plan unavailable", {
+        description: err,
+        action: { label: "Retry", onClick: () => refetch() },
+      });
+    }
+    if (src !== "error") lastErrorToastRef.current = null;
+  }, [data, refetch]);
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
     queryFn: () => completionsFn(),
