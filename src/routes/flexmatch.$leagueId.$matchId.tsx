@@ -19,6 +19,7 @@ import {
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
