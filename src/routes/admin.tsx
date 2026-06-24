@@ -12,7 +12,8 @@ import {
 import { requireAdminSession } from "@/lib/admin-guard";
 import { getLastAppPath } from "@/lib/last-app-path";
 import { traceRedirect } from "@/lib/redirect-trace";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import {
   CommandDialog,
   CommandEmpty,
@@ -593,6 +594,10 @@ function AdminShell() {
                 side="left"
                 className="w-72 overflow-y-auto border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
               >
+                <VisuallyHidden>
+                  <SheetTitle>Admin navigation</SheetTitle>
+                  <SheetDescription>Browse admin sections and quick actions</SheetDescription>
+                </VisuallyHidden>
                 <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
