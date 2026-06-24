@@ -20,14 +20,38 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Chromatic needs full git history to compute the baseline diff.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
-      - run: bun run build-storybook
+
+      - name: Build Storybook
+        run: bun run build-storybook
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: storybook-static
           path: storybook-static
           retention-days: 7
+
+      # Chromatic visual regression — uploads the built Storybook and
+      # produces a PR comment with visual diffs for every story
+      # (PlayerChip, VerifiedTick, EliteIdentityCard, ...).
+      #
+      # SETUP: add CHROMATIC_PROJECT_TOKEN as a repository secret. Get the
+      # token from https://www.chromatic.com → project settings →
+      # "Manage" → "Project token". Until the secret is set, this step is
+      # skipped (no-op) so the workflow stays green.
+      - name: Publish to Chromatic
+        if: ${{ env.CHROMATIC_PROJECT_TOKEN != '' }}
+        env:
+          CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+        run: |
+          bunx chromatic@latest \
+            --storybook-build-dir=storybook-static \
+            --exit-zero-on-changes \
+            --only-changed
