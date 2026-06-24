@@ -474,3 +474,45 @@ function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
     </>
   );
 }
+
+function QrTrustGate({ matchId, qrToken, aScannedAt, bScannedAt, aName, bName }: {
+  matchId: string; qrToken: string;
+  aScannedAt: string | null; bScannedAt: string | null;
+  aName: string; bName: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const url = `${typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app"}/match/${matchId}/verify?token=${qrToken}`;
+  useEffect(() => {
+    if (canvasRef.current) {
+      QRCode.toCanvas(canvasRef.current, url, { width: 160, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
+    }
+  }, [url]);
+  return (
+    <div className="mx-5 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-b from-emerald-core/10 to-card/60 p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <ShieldCheck className="h-5 w-5 text-emerald-glow" />
+        <div>
+          <p className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
+          <p className="text-[11px] text-mist/70">Both players must scan to unlock score reporting</p>
+        </div>
+      </div>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+          {aScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {aName}
+        </div>
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+          {bScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {bName}
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <div className="rounded-2xl bg-white p-3 shadow-depth-2">
+          <canvas ref={canvasRef} />
+        </div>
+        <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
+      </div>
+    </div>
+  );
+}
