@@ -13,7 +13,7 @@ export default defineConfig({
   },
   test: {
     workspace: [{
-      extends: true,
+      extends: "./vitest.config.ts",
       test: {
         environment: "happy-dom",
         include: ["src/test/**/*.test.ts", "src/test/**/*.test.tsx"],
@@ -24,7 +24,7 @@ export default defineConfig({
         }
       }
     }, {
-      extends: true,
+      extends: "./vitest.config.ts",
       plugins: [
       // The plugin will run tests for the stories defined in your Storybook config
       // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
