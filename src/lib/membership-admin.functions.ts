@@ -78,15 +78,17 @@ async function assertAdmin(context: any) {
 export const adminListMemberships = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { tier?: string; status?: string; q?: string; limit?: number; offset?: number } | undefined) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminListMemberships",
+      z.object({
         tier: ALL_TIER.optional(),
         status: STATUS.optional(),
         q: z.string().max(120).optional(),
         limit: z.number().int().min(1).max(500).optional(),
         offset: z.number().int().min(0).optional(),
-      })
-      .parse(d ?? {}),
+      }),
+      d ?? {},
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
