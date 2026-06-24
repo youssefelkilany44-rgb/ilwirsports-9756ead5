@@ -377,15 +377,27 @@ function AdminFeaturesPage() {
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em]",
-                      f.enabled ? "text-emerald-300" : "text-rose-300",
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em]",
+                        f.enabled ? "text-emerald-300" : "text-rose-300",
+                      )}
+                    >
+                      {f.enabled ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
+                      {f.enabled ? "Live" : "Hidden"}
+                    </span>
+                    {justSaved && (
+                      <span className="inline-flex animate-in fade-in items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200">
+                        <CheckCircle2 className="h-3 w-3" /> Saved · live
+                      </span>
                     )}
-                  >
-                    {f.enabled ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
-                    {f.enabled ? "Live" : "Hidden"}
-                  </span>
+                    {isSaving && !justSaved && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200/60">
+                        <Loader2 className="h-3 w-3 animate-spin" /> Saving…
+                      </span>
+                    )}
+                  </div>
                   <button
                     onClick={() => save(k)}
                     disabled={isSaving}
