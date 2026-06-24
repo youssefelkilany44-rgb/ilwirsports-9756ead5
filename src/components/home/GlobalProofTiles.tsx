@@ -51,6 +51,16 @@ function GlobalProofTilesImpl({
   const ref = useRef<HTMLElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.35 });
 
+  // Fire a one-shot analytics event the first time the cascade actually plays
+  // in this browser session. Skipped when reduced-motion is on (no cascade).
+  useEffect(() => {
+    if (!inView || reduced) return;
+    trackOnce("home_proof_tiles_cascade_play", "home_proof_tiles_cascade_play", {
+      motion_mode: motionMode,
+    });
+  }, [inView, reduced, motionMode]);
+
+
   const t = useMemo<ProofMotionTokens>(
     () => ({ ...PROOF_MOTION_TOKENS[motionMode], ...motionTokens }),
     [motionMode, motionTokens],
