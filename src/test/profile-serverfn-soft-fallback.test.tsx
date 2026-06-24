@@ -44,6 +44,7 @@ function FallbackHarness({ serverFn }: { serverFn: () => Promise<any> }) {
 
 describe("profile serverFn soft fallback", () => {
   it("renders the UI with an empty fallback when getPlanCompletions throws once", async () => {
+    vi.useRealTimers();
     const transient = Object.assign(new Error("server function returned 500"), { status: 500 });
     const serverFn = vi.fn().mockRejectedValueOnce(transient);
 
@@ -52,7 +53,6 @@ describe("profile serverFn soft fallback", () => {
     await waitFor(() => expect(screen.getByTestId("profile-shell")).toHaveTextContent("Weekly cards: 0"));
     expect(serverFn).toHaveBeenCalledTimes(1);
     expect(getLastServerFnDebugSnapshot()?.status).toBe("soft-fallback");
-    await vi.runOnlyPendingTimersAsync();
     expect(trackMock).toHaveBeenCalledWith(
       "serverfn_500_frequency",
       expect.objectContaining({ endpoint: "getPlanCompletions", count: 1, status: 500 }),
