@@ -189,7 +189,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         brand: { "@type": "Brand", name: "ILWIR" },
         offers: {
           "@type": "Offer",
-          priceCurrency: (p.currency || "USD").toUpperCase(),
+          priceCurrency: (p.currency || "MYR").toUpperCase(),
           price: ((p.price_cents ?? 0) / 100).toFixed(2),
           availability: "https://schema.org/InStock",
         },
