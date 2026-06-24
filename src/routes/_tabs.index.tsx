@@ -811,8 +811,22 @@ function HomePage() {
       {clubs.length > 0 && (
         <Link
           to="/clubs"
-          className="group mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-card shadow-emerald-soft transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:border-emerald-core/60 hover:shadow-emerald-glow"
+          className="group mx-5 mt-6 block overflow-hidden rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/15 via-card/80 to-card/40 shadow-[0_8px_40px_-12px_oklch(0.45_0.16_160_/_0.4)] backdrop-blur-md transition-transform duration-300 hover:-translate-y-0.5"
         >
+          {/* Islamic arch decorative element */}
+          <svg
+            aria-hidden
+            viewBox="0 0 120 12"
+            preserveAspectRatio="none"
+            className="block h-3 w-full opacity-50"
+          >
+            <path
+              d="M0 12 C20 0, 40 0, 60 6 C80 12, 100 12, 120 0"
+              fill="none"
+              stroke="oklch(0.78 0.15 92)"
+              strokeWidth="0.6"
+            />
+          </svg>
           <div className="flex items-center gap-3 p-4">
             <LuxuryClubIcon size={48} />
             <div className="min-w-0 flex-1">
