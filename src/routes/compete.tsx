@@ -20,6 +20,7 @@ import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
+import { reportClientError } from "@/lib/error-reporter";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
