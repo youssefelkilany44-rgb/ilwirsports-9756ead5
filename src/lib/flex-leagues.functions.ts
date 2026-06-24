@@ -1324,16 +1324,17 @@ export const getFlexMatchDisputeTimeline = createServerFn({ method: "POST" })
       profiles = Object.fromEntries((profs ?? []).map((p: any) => [p.id, { display_name: p.display_name, username: p.username }]));
     }
 
+    const mAny = match as any;
     return {
       match: {
-        id: match.id,
-        status: match.status,
-        qr_token_expires_at: match.qr_token_expires_at,
-        side_a_scanned_at: match.side_a_scanned_at,
-        side_b_scanned_at: match.side_b_scanned_at,
-        season_id: match.season_id,
-        side_a_user_id: (match.side_a as any)?.user_id ?? null,
-        side_b_user_id: (match.side_b as any)?.user_id ?? null,
+        id: mAny.id,
+        status: mAny.status,
+        qr_token_expires_at: mAny.qr_token_expires_at,
+        side_a_scanned_at: mAny.side_a_scanned_at,
+        side_b_scanned_at: mAny.side_b_scanned_at,
+        season_id: mAny.season_id,
+        side_a_user_id: mAny.side_a?.user_id ?? null,
+        side_b_user_id: mAny.side_b?.user_id ?? null,
       },
       events: (events ?? []).map((e: any) => ({
         ...e,
