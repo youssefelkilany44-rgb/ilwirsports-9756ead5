@@ -292,71 +292,83 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
+    try {
+      // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
+      const { data: existing } = await supabase
+        .from("weekly_plans")
+        .select("plan,why_text,generation_source,created_at")
+        .eq("user_id", userId)
+        .eq("week_start", ws)
+        .maybeSingle();
 
-    // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
-    const { data: existing } = await supabase
-      .from("weekly_plans")
-      .select("plan,why_text,generation_source,created_at")
-      .eq("user_id", userId)
-      .eq("week_start", ws)
-      .maybeSingle();
+      if (existing?.plan) {
+        return {
+          plan: existing.plan,
+          why: existing.why_text ?? null,
+          source: existing.generation_source ?? "auto",
+          weekStart: ws,
+          nextRefreshAt: nextWeekStartIso(),
+          error: null,
+        };
+      }
 
-    if (existing?.plan) {
+      // 2. Monthly cap check
+      const monthStart = monthStartIso();
+      const { count: monthCount } = await supabase
+        .from("weekly_plans")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .gte("created_at", monthStart);
+
+      if ((monthCount ?? 0) >= MAX_PLANS_PER_MONTH) {
+        return {
+          plan: null, why: null, source: "capped",
+          weekStart: ws, nextRefreshAt: nextWeekStartIso(),
+          error: "Monthly plan limit reached. Your next plan unlocks next month.",
+        };
+      }
+
+      // 3. Generate + persist (best-effort — race-safe via unique constraint)
+      const core = await fetchIdentityCore(supabase, userId);
+      const { plan, source } = await generatePlanJson(core);
+      const { error: insErr } = await supabase
+        .from("weekly_plans")
+        .insert({
+          user_id: userId,
+          week_start: ws,
+          plan,
+          generation_source: source,
+          why_text: plan.why || null,
+        });
+      if (insErr && !/duplicate key/i.test(insErr.message)) {
+        console.error("weekly_plans insert failed", insErr);
+      }
+      // Re-read so we always return the row that "won" the race
+      const { data: row } = await supabase
+        .from("weekly_plans")
+        .select("plan,why_text,generation_source")
+        .eq("user_id", userId).eq("week_start", ws).maybeSingle();
+
       return {
-        plan: existing.plan,
-        why: existing.why_text ?? null,
-        source: existing.generation_source ?? "auto",
+        plan: row?.plan ?? plan,
+        why: row?.why_text ?? plan.why ?? null,
+        source: row?.generation_source ?? source,
         weekStart: ws,
         nextRefreshAt: nextWeekStartIso(),
         error: null,
       };
-    }
-
-    // 2. Monthly cap check
-    const monthStart = monthStartIso();
-    const { count: monthCount } = await supabase
-      .from("weekly_plans")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .gte("created_at", monthStart);
-
-    if ((monthCount ?? 0) >= MAX_PLANS_PER_MONTH) {
+    } catch (e) {
+      // Never let an unhandled throw bubble as a 500 → blank screen.
+      console.error("[getAiIdentityPlan] failed", (e as Error)?.message ?? e);
       return {
-        plan: null, why: null, source: "capped",
-        weekStart: ws, nextRefreshAt: nextWeekStartIso(),
-        error: "Monthly plan limit reached. Your next plan unlocks next month.",
+        plan: null,
+        why: null,
+        source: "error" as const,
+        weekStart: ws,
+        nextRefreshAt: nextWeekStartIso(),
+        error: "Weekly plan temporarily unavailable. Please try again shortly.",
       };
     }
-
-    // 3. Generate + persist (best-effort — race-safe via unique constraint)
-    const core = await fetchIdentityCore(supabase, userId);
-    const { plan, source } = await generatePlanJson(core);
-    const { error: insErr } = await supabase
-      .from("weekly_plans")
-      .insert({
-        user_id: userId,
-        week_start: ws,
-        plan,
-        generation_source: source,
-        why_text: plan.why || null,
-      });
-    if (insErr && !/duplicate key/i.test(insErr.message)) {
-      console.error("weekly_plans insert failed", insErr);
-    }
-    // Re-read so we always return the row that "won" the race
-    const { data: row } = await supabase
-      .from("weekly_plans")
-      .select("plan,why_text,generation_source")
-      .eq("user_id", userId).eq("week_start", ws).maybeSingle();
-
-    return {
-      plan: row?.plan ?? plan,
-      why: row?.why_text ?? plan.why ?? null,
-      source: row?.generation_source ?? source,
-      weekStart: ws,
-      nextRefreshAt: nextWeekStartIso(),
-      error: null,
-    };
   });
 
 // Locked-once mission completion. Awards XP exactly once via the existing
