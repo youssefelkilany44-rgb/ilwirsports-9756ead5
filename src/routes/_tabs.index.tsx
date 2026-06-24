@@ -757,15 +757,18 @@ function HomePage() {
       {/* Jersey drops */}
       {products.length > 0 && (
         <>
-          <div className="mt-6 flex items-end justify-between px-5">
-            <SectionHeader eyebrow="Drops" title="Jersey drops" className="!mt-0 !px-0" />
-            <Link
-              to="/store"
-              className="pb-1 text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
-            >
-              See all →
-            </Link>
-          </div>
+          <SectionHeader
+            eyebrow="Drops"
+            title="Jersey drops"
+            action={
+              <Link
+                to="/store"
+                className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
+              >
+                See all →
+              </Link>
+            }
+          />
           <div className="grid grid-cols-2 gap-3 px-5">
             {products.slice(0, 4).map((p: any) => {
               const img = (p.product_images ?? []).sort(
