@@ -296,6 +296,7 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" })
     const correlationId =
       (globalThis.crypto?.randomUUID?.() ?? `cid-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     let step: "cache-read" | "cap-check" | "fetch-core" | "ai-generate" | "persist" | "reread" = "cache-read";
+    return withServerFnLogging("getAiIdentityPlan", { userId }, async () => {
     try {
       // 1. Try cached weekly plan first (idempotent — no AI call, no XP, no cap hit)
       const { data: existing } = await supabase
