@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -20,7 +21,7 @@ function MatchVerifyPage() {
   const { user, isReady } = useAuthReady();
   const scanFn = useServerFn(scanFlexMatchQR);
 
-  const { data: matchInfo } = useQuery({
+  const { data: matchInfo, isLoading: matchLoading, refetch: refetchMatch } = useQuery({
     queryKey: ["match-verify", matchId],
     queryFn: async () => {
       const { data: raw } = await supabase
@@ -43,8 +44,25 @@ function MatchVerifyPage() {
       return { ...data, aName: pm[data.side_a?.user_id] ?? "Side A", bName: pm[data.side_b?.user_id] ?? "Side B" };
     },
     enabled: !!matchId,
-    refetchInterval: 4_000,
+    refetchInterval: (q) => {
+      const d: any = q.state.data;
+      if (!d) return 4_000;
+      if (d.side_a_scanned_at && d.side_b_scanned_at) return false;
+      return 3_000;
+    },
   });
+
+  // Realtime: opponent scan flips the gate instantly
+  useEffect(() => {
+    if (!matchId) return;
+    const ch = supabase
+      .channel(`match-verify:${matchId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` }, () => {
+        refetchMatch();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [matchId, refetchMatch]);
 
   const scan = useMutation({
     mutationFn: () => {
@@ -55,15 +73,31 @@ function MatchVerifyPage() {
       if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
       else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
       else toast.success("You're verified! Waiting for opponent to scan.");
+      refetchMatch();
     },
     onError: (e: any) => {
       const msg = e?.message ?? "Verification failed";
       if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
       else if (msg === "match_not_ready") toast.error("This match is not ready for attendance scanning.");
+      else if (msg === "match_not_found") toast.error("Match not found — it may have been cancelled.");
       else toast.error(msg);
     },
   });
+
+  // Auto-trigger scan on mount once auth + token are ready (deep-link flow)
+  const autoScanned = useRef(false);
+  useEffect(() => {
+    if (autoScanned.current) return;
+    if (!isReady || !user || !token || !matchInfo) return;
+    if (matchInfo.status !== "accepted") return;
+    const mineA = matchInfo.side_a?.user_id === user.id;
+    const mineB = matchInfo.side_b?.user_id === user.id;
+    if (!mineA && !mineB) return;
+    if ((mineA && matchInfo.side_a_scanned_at) || (mineB && matchInfo.side_b_scanned_at)) return;
+    autoScanned.current = true;
+    scan.mutate();
+  }, [isReady, user, token, matchInfo, scan]);
 
   if (!isReady) return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>;
 
@@ -110,19 +144,50 @@ function MatchVerifyPage() {
       </div>
 
       <div className="mt-8">
-        {bothVerified ? (
+        {!matchLoading && matchInfo === null ? (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Match not found</p>
+            <p className="mt-1 text-sm text-mist">This match may have been cancelled or the link is incorrect.</p>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+          </div>
+        ) : matchInfo && matchInfo.status !== "accepted" && !bothVerified ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" />
+            <p className="font-display text-base font-bold text-pearl">Match not ready</p>
+            <p className="mt-1 text-sm text-mist">Both players need to accept the match before QR verification opens.</p>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+          </div>
+        ) : bothVerified ? (
           <div className="rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-5">
             <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-glow" />
             <p className="font-display text-base font-bold text-pearl">Both players verified</p>
             <p className="mt-1 text-sm text-mist">Score reporting is now unlocked.</p>
           </div>
         ) : !token ? (
-          <p className="text-sm text-rose-400">Invalid QR link. Ask your opponent to open the match and show you the QR code.</p>
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Invalid QR link</p>
+            <p className="mt-1 text-sm text-mist">Ask your opponent to open the match page and show you the QR code again.</p>
+          </div>
+        ) : scan.isError ? (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Verification failed</p>
+            <p className="mt-1 text-sm text-mist">
+              {(scan.error as any)?.message === "invalid_qr_token" ? "This QR code doesn't match the active match. Ask your opponent to refresh." :
+               (scan.error as any)?.message === "not_participant" ? "You are not a participant in this match." :
+               (scan.error as any)?.message === "match_not_found" ? "Match not found — it may have been cancelled." :
+               (scan.error as any)?.message === "match_not_ready" ? "Match isn't accepted yet — try again once both players have accepted." :
+               "Something went wrong. Please try again."}
+            </p>
+            <button onClick={() => scan.mutate()} className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx">Try again</button>
+          </div>
         ) : (
           <button
             onClick={() => scan.mutate()}
             disabled={scan.isPending}
-            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60"
+            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
           >
             {scan.isPending ? <span className="flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Verifying…</span>
             : scan.isSuccess ? <span className="flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" />Verified ✓</span>
@@ -130,6 +195,7 @@ function MatchVerifyPage() {
           </button>
         )}
       </div>
+
       <p className="mt-6 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
     </div>
   );

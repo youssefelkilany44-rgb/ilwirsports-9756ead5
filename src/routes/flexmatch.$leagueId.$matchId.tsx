@@ -97,7 +97,29 @@ function FlexMatchDetail() {
       const attendanceSet = new Set((attendance ?? []).map((a: any) => a.user_id));
       return { match, result, participants, attendanceSet };
     },
+    refetchInterval: (q) => {
+      const d: any = q.state.data;
+      if (!d) return false;
+      const s = d.match?.status;
+      if (s === "accepted") {
+        if (d.match?.side_a_scanned_at && d.match?.side_b_scanned_at) return false;
+        return 3_000;
+      }
+      return false;
+    },
   });
+
+  // Realtime: refresh as soon as the opponent scans
+  useEffect(() => {
+    if (!matchId) return;
+    const ch = supabase
+      .channel(`flex-match-detail:${matchId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "flex_matches", filter: `id=eq.${matchId}` }, () => {
+        refetch();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [matchId, refetch]);
 
   if (isLoading) {
     return <div className="min-h-screen grid place-items-center"><Loader2 className="size-5 animate-spin" /></div>;
@@ -235,13 +257,17 @@ function FlexMatchDetail() {
           matchId={matchId}
           onDone={refresh}
         />
-      ) : isParticipant && attended ? (
+      ) : isParticipant && attended && match.side_a_scanned_at && match.side_b_scanned_at ? (
         <ReportScoreCard matchId={matchId} onDone={refresh} />
       ) : isParticipant ? (
         <SectionCard title="Submit result">
           <div className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] p-3 text-[11px] text-amber-200/90 flex gap-2">
             <AlertTriangle className="size-4 shrink-0 mt-0.5" />
-            <span>You'll be able to submit the score once both sides are marked attended. Mark yourself attended above.</span>
+            <span>
+              {match.status === "accepted"
+                ? "Score reporting unlocks the moment both players scan the QR Trust Gate above. No scan — no score."
+                : "Both sides must accept and verify attendance via the QR Trust Gate before scores can be reported."}
+            </span>
           </div>
         </SectionCard>
       ) : null}
@@ -482,33 +508,50 @@ function QrTrustGate({ matchId, qrToken, aScannedAt, bScannedAt, aName, bName }:
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const url = `${typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app"}/match/${matchId}/verify?token=${qrToken}`;
+  const bothScanned = !!(aScannedAt && bScannedAt);
   useEffect(() => {
     if (canvasRef.current) {
-      QRCode.toCanvas(canvasRef.current, url, { width: 160, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
+      QRCode.toCanvas(canvasRef.current, url, { width: 176, margin: 1, color: { dark: "#0a0a0a", light: "#ffffff" } }).catch(() => {});
     }
   }, [url]);
   return (
-    <div className="mx-5 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-b from-emerald-core/10 to-card/60 p-5">
+    <div className="mx-4 mt-5 overflow-hidden rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/15 via-card/60 to-card/40 p-5 shadow-[0_12px_40px_-12px_oklch(0.45_0.16_160_/_0.45)]">
+      <div className="pointer-events-none absolute" aria-hidden="true" />
       <div className="mb-4 flex items-center gap-2">
-        <ShieldCheck className="h-5 w-5 text-emerald-glow" />
-        <div>
+        <div className="grid h-9 w-9 place-items-center rounded-2xl border border-emerald-core/40 bg-emerald-core/15 motion-safe:animate-pulse motion-reduce:animate-none">
+          <ShieldCheck className="h-5 w-5 text-emerald-glow" />
+        </div>
+        <div className="flex-1">
           <p className="font-display text-sm font-bold text-pearl">QR Trust Gate</p>
           <p className="text-[11px] text-mist/70">Both players must scan to unlock score reporting</p>
         </div>
+        {bothScanned && (
+          <span className="rounded-full border border-emerald-core/50 bg-emerald-core/20 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-glow">
+            Unlocked
+          </span>
+        )}
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
-        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}>
           {aScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
-          {aName}
+          <span className="truncate max-w-[8rem]">{aName}</span>
         </div>
-        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50"}`}>
+        <div className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}>
           {bScannedAt ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
-          {bName}
+          <span className="truncate max-w-[8rem]">{bName}</span>
         </div>
       </div>
       <div className="flex flex-col items-center gap-3">
-        <div className="rounded-2xl bg-white p-3 shadow-depth-2">
+        <div className="relative rounded-2xl bg-white p-3 shadow-depth-2">
           <canvas ref={canvasRef} />
+          {bothScanned && (
+            <div className="absolute inset-0 grid place-items-center rounded-2xl bg-emerald-core/85 text-onyx">
+              <div className="text-center">
+                <CheckCircle2 className="mx-auto h-10 w-10" />
+                <p className="mt-1 font-display text-xs font-black uppercase tracking-wider">Verified</p>
+              </div>
+            </div>
+          )}
         </div>
         <p className="text-center text-[11px] text-mist/70 leading-relaxed">Show this to your opponent. They scan. Then they show you theirs. Both verified = score unlocked.</p>
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">No scan · No score · No exceptions</p>
