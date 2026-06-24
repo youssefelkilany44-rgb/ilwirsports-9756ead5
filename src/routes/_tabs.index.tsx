@@ -628,49 +628,97 @@ function HomePage() {
         liveSessionId={liveSessionId ?? undefined}
       />
 
-      {/* Quick stats — global, app-wide totals. Each tile is tappable. */}
+      {/* ── GLOBAL PROOF TILES ── */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions", hint: "Active near you" },
-          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs", hint: "Malaysia-wide" },
-          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards", hint: "This season" },
-        ].map((s) => {
-          const isGold = s.tone === "gold";
-          return (
-            <Link
-              key={s.label}
-              to={s.to}
-              aria-label={`${s.value} ${s.label}`}
+          {
+            label: "Sessions",
+            value: String(stats.sessions ?? 0),
+            tone: "emerald" as const,
+            to: "/sessions" as const,
+            guide: "hosted worldwide",
+            icon: "⚡",
+          },
+          {
+            label: "Clubs",
+            value: String(stats.clubs ?? 0),
+            tone: "emerald" as const,
+            to: "/clubs" as const,
+            guide: "active brotherhoods",
+            icon: "🛡️",
+          },
+          {
+            label: "MVPs",
+            value: String(stats.mvps ?? 0),
+            tone: "gold" as const,
+            to: "/leaderboards" as const,
+            guide: "players honoured",
+            icon: "👑",
+          },
+        ].map((s) => (
+          <Link
+            key={s.label}
+            to={s.to}
+            aria-label={`${s.value} ${s.label} — ${s.guide}`}
+            className={
+              "group relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border p-3.5 text-center backdrop-blur-md " +
+              "transition-all duration-300 ease-out " +
+              "active:scale-[0.94] hover:-translate-y-1 " +
+              (s.tone === "gold"
+                ? "border-gold/35 bg-gradient-to-b from-[oklch(0.22_0.06_88_/_0.8)] to-card/70 shadow-[0_8px_28px_-8px_oklch(0.78_0.15_92_/_0.35),inset_0_1px_0_oklch(0.78_0.15_92_/_0.25)]"
+                : "border-emerald-core/35 bg-gradient-to-b from-[oklch(0.18_0.06_158_/_0.8)] to-card/70 shadow-[0_8px_28px_-8px_oklch(0.45_0.16_160_/_0.3),inset_0_1px_0_oklch(0.68_0.18_160_/_0.2)]")
+            }
+          >
+            {/* Top-right glow dot */}
+            <span
+              aria-hidden
+              className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full"
+              style={{
+                background: s.tone === "gold" ? "var(--gold)" : "var(--emerald-glow)",
+                boxShadow:
+                  s.tone === "gold"
+                    ? "0 0 8px var(--gold), 0 0 16px oklch(0.78 0.15 92 / 0.4)"
+                    : "0 0 8px var(--emerald-glow), 0 0 16px oklch(0.68 0.18 160 / 0.4)",
+              }}
+            />
+
+            {/* Icon */}
+            <span aria-hidden className="mb-1 text-[15px] leading-none">{s.icon}</span>
+
+            {/* Number */}
+            <p
               className={
-                isGold
-                  ? "group relative overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.78_0.15_92_/_0.2)] transition-all hover:border-gold/50 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.35)]"
-                  : "group relative overflow-hidden rounded-2xl border border-emerald-core/30 bg-gradient-to-b from-emerald-core/10 to-card/60 p-3 text-center backdrop-blur-md shadow-[0_4px_24px_-8px_oklch(0.45_0.16_160_/_0.25)] transition-all hover:border-emerald-core/50 hover:shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.4)]"
+                "font-display text-[22px] font-black leading-none tabular-nums " +
+                (s.tone === "gold" ? "text-gold" : "text-pearl")
+              }
+              style={{
+                textShadow:
+                  s.tone === "gold"
+                    ? "0 0 20px oklch(0.78 0.15 92 / 0.6)"
+                    : "0 0 20px oklch(0.68 0.18 160 / 0.5)",
+              }}
+            >
+              {s.value}
+            </p>
+
+            {/* Label */}
+            <p className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist/80">
+              {s.label}
+            </p>
+
+            {/* Guidance line */}
+            <p
+              className={
+                "mt-0.5 text-[9px] leading-tight " +
+                (s.tone === "gold" ? "text-gold/55" : "text-emerald-glow/55")
               }
             >
-              {/* Glow dot — top right */}
-              <span
-                aria-hidden
-                className={
-                  "absolute right-2 top-2 h-1.5 w-1.5 rounded-full animate-pulse " +
-                  (isGold ? "bg-gold shadow-[0_0_8px_oklch(0.78_0.15_92_/_0.9)]" : "bg-emerald-glow shadow-[0_0_8px_oklch(0.68_0.18_160_/_0.9)]")
-                }
-              />
-              <p
-                className={"font-display text-3xl font-black " + (isGold ? "text-gold" : "text-pearl")}
-                style={{
-                  filter: isGold
-                    ? "drop-shadow(0 0 12px oklch(0.78 0.15 92 / 0.55))"
-                    : "drop-shadow(0 0 12px oklch(0.45 0.16 160 / 0.6))",
-                }}
-              >
-                {s.value}
-              </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
-              <p className={"mt-0.5 text-[9px] leading-tight " + (isGold ? "text-gold/60" : "text-mist/70")}>{s.hint}</p>
-            </Link>
-          );
-        })}
+              {s.guide}
+            </p>
+          </Link>
+        ))}
       </section>
+
 
       {/* Home → Leaderboards entry card (Part 2) */}
       <HomeLeaderboardCard />
