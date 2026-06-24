@@ -19,7 +19,8 @@ echo "▶ playerchip + social-rail tests"
 bunx vitest run \
   src/test/playerchip-slots.test.ts \
   src/test/chatbubble-playerchip-exception.test.ts \
-  src/test/home-top-movers-playerchip-exception.test.ts
+  src/test/home-top-movers-playerchip-exception.test.ts \
+  src/test/social-rails-null-contract.test.ts
 
 # Files allowed to import AvatarTier/PlayerAvatar/TierName directly.
 # Keep in sync with the numbered exceptions in PlayerChip.tsx.
