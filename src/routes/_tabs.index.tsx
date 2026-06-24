@@ -390,6 +390,7 @@ function HomeSkeleton() {
 
 function HomePage() {
   const fetchFeed = useServerFn(getHomeFeed);
+  const homeStoreFlagEnabled = useFeatureFlag("home_store_drops").enabled;
   const { isAuthenticated, loading: authLoading } = useAuth();
   const geoStatus = useGeoStore((s) => s.status);
   const degradedRef = useRef<null | "timeout" | "error">(null);
