@@ -1165,6 +1165,24 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       } catch { /* audit failure must never break the flow */ }
     };
 
+    // ── Rate limit: ≥5 invalid_qr_token attempts by this user in last 10 min ──
+    const RL_WINDOW_MS = 10 * 60 * 1000;
+    const RL_THRESHOLD = 5;
+    const windowStart = new Date(Date.now() - RL_WINDOW_MS).toISOString();
+    const { data: recentInvalids } = await supabase
+      .from("flex_match_scan_audit")
+      .select("created_at")
+      .eq("user_id", userId)
+      .eq("outcome", "invalid_qr_token")
+      .gte("created_at", windowStart)
+      .order("created_at", { ascending: true });
+    if ((recentInvalids?.length ?? 0) >= RL_THRESHOLD) {
+      const oldest = new Date(recentInvalids![0].created_at).getTime();
+      const retryAfter = Math.max(1, Math.ceil((oldest + RL_WINDOW_MS - Date.now()) / 1000));
+      await writeAudit("unknown", "rate_limited");
+      throw new Error(JSON.stringify({ code: "rate_limited", retry_after_seconds: retryAfter }));
+    }
+
     const { data: m, error } = await supabase
       .from("flex_matches")
       .select(
