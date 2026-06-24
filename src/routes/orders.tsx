@@ -11,6 +11,7 @@ import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
