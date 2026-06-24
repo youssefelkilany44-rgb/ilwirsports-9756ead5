@@ -78,6 +78,7 @@ function MyPayouts() {
           ))}
         </ul>
       )}
+      </div>
     </main>
   );
 }
