@@ -62,7 +62,19 @@ type Draft = Record<FeatureKey, FeatureFlag>;
 function AdminFeaturesPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [savingKey, setSavingKey] = useState<FeatureKey | null>(null);
+  const [savedAt, setSavedAt] = useState<Partial<Record<FeatureKey, number>>>({});
   const [loading, setLoading] = useState(true);
+
+  function markSaved(k: FeatureKey) {
+    setSavedAt((s) => ({ ...s, [k]: Date.now() }));
+    window.setTimeout(() => {
+      setSavedAt((s) => {
+        const next = { ...s };
+        delete next[k];
+        return next;
+      });
+    }, 2500);
+  }
 
   useEffect(() => {
     let alive = true;
