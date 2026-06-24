@@ -218,6 +218,15 @@ function MatchVerifyPage() {
               Open match to refresh
             </Link>
           </div>
+        ) : cooldownUntil && cooldownUntil > Date.now() ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left" role="alert" aria-live="polite">
+            <Clock className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
+            <p className="font-display text-base font-bold text-pearl">Too many invalid attempts</p>
+            <p className="mt-1 text-sm text-mist">
+              For your security, scanning is paused. Try again in <span className="font-mono font-bold text-pearl">{Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000))}s</span>.
+            </p>
+            <p className="mt-2 text-[11px] text-mist/70">If this keeps happening, ask your opponent to re-accept the match to issue a fresh QR code.</p>
+          </div>
         ) : !token ? (
           <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left" role="alert">
             <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
