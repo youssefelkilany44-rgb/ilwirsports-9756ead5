@@ -41,17 +41,34 @@ export type StaffLensState = {
   loading: boolean;
 };
 
+const SAFE_FALLBACK = {
+  isStaff: false,
+  isAdmin: false,
+  isModerator: false,
+  actionsToday: 0,
+  killSwitchEnabled: true,
+  permissions: derivePermissions(false, false),
+} as const;
+
 export function useStaffLens(): StaffLensState {
   const fetchStatus = useServerFn(getMyStaffStatus);
   const { user } = useAuth();
   const { data, isLoading } = useQuery({
     queryKey: ["staff-lens", "status", user?.id ?? null],
-    queryFn: () => fetchStatus(),
+    queryFn: async () => {
+      try {
+        return await fetchStatus();
+      } catch (err) {
+        console.warn("[useStaffLens] getMyStaffStatus failed, using fallback", err);
+        return SAFE_FALLBACK;
+      }
+    },
     enabled: !!user?.id,
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
   });
+
 
 
   const isStaff = !!data?.isStaff;
