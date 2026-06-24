@@ -148,8 +148,14 @@ function CompetePage() {
     staleTime: 60_000,
   });
   const [snapStatus, setSnapStatus] = useState<string | null>(null);
-  const handleRefreshSnapshot = async () => {
+  const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (statusTimerRef.current) clearTimeout(statusTimerRef.current); }, []);
+  const handleRefreshSnapshot = useOnceAction(async () => {
     if (isSnapFetching) return;
+    if (statusTimerRef.current) {
+      clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
     setSnapStatus("Updating…");
     const result = await refetchSnapshot();
     if (result.error) {
@@ -160,8 +166,8 @@ function CompetePage() {
     } else {
       setSnapStatus("Updated just now");
     }
-    setTimeout(() => setSnapStatus(null), 2500);
-  };
+    statusTimerRef.current = setTimeout(() => setSnapStatus(null), 2500);
+  }, 600);
   void snapUpdatedAt;
 
   return (
