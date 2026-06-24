@@ -15,6 +15,7 @@ import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -129,7 +130,12 @@ function CompetePage() {
   const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
+    <main className="mx-auto max-w-3xl pb-6">
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/" />
+        <h1 className="font-display text-sm font-bold text-pearl">Compete</h1>
+      </div>
+      <div className="px-4 pt-4">
       <header className="mb-6">
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">ILWIR Compete</p>
         <h1 className="font-display text-2xl font-bold text-pearl mt-1">Flex Leagues</h1>
@@ -169,7 +175,7 @@ function CompetePage() {
 
       <section className="mb-7">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-pearl mb-2">
-          <Trophy className="size-4 text-emerald-glow" /> Community competitions
+          <Trophy className="size-4 text-emerald-glow" /> Club competitions
         </h2>
         {!isLoading && (communityLive.length > 0 || communityOpen.length > 0) && (
           <div className="grid gap-2.5 mb-3">
@@ -193,6 +199,7 @@ function CompetePage() {
         onOpenChange={(v) => { if (!v) setCreateKind(null); }}
         kind={createKind ?? "league"}
       />
+      </div>
     </main>
   );
 }

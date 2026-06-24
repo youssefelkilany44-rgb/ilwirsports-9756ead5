@@ -38,6 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
+import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/membership")({
@@ -81,8 +82,8 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "badge.gold",           label: "Gold Player Card" },
   { key: "store.earlyAccess48h", label: "Locker drops 48h early" },
   { key: "host.topOfSessions",   label: "Top of Sessions placement" },
-  { key: "clubs.three",          label: "Run up to 3 communities" },
-  { key: "clubs.featured",       label: "Featured communities in Discover" },
+  { key: "clubs.three",          label: "Run up to 3 clubs" },
+  { key: "clubs.featured",       label: "Featured clubs in Discover" },
   { key: "ai.advancedInsights",  label: "Advanced AI insights" },
   { key: "store.discount5",      label: "5% off the Locker" },
   { key: "fees.discount10",      label: "10% off platform fees" },
@@ -90,7 +91,7 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "themes.custom",        label: "Custom themes" },
   { key: "boost.24hMonthly",     label: "Free 24h XP Boost monthly (2× XP for 24h)" },
   { key: "host.topOfHome",       label: "Top of Home placement" },
-  { key: "clubs.unlimited",      label: "Unlimited communities" },
+  { key: "clubs.unlimited",      label: "Unlimited clubs" },
   { key: "badge.eliteRing",      label: "Animated Elite ring" },
   { key: "store.earlyAccess72h", label: "Locker drops 72h early" },
   { key: "store.discount10",     label: "10% off the Locker" },
@@ -316,6 +317,10 @@ function MembershipLanding() {
       className="min-h-screen bg-gradient-to-b from-background via-background to-black text-foreground"
       style={{ paddingTop: "max(env(safe-area-inset-top), 0px)" }}
     >
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/profile" />
+        <h1 className="font-display text-sm font-bold text-pearl">Membership</h1>
+      </div>
       {handoff && (
         <SecureCheckoutHandoff
           tierLabel={TIER_LABEL[handoff.tier]}
@@ -561,7 +566,7 @@ function MembershipLanding() {
         {/* Risk reversal */}
         <div className="mx-auto mt-6 max-w-6xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Cancel anytime · no lock-in. Your history, sessions and communities stay yours.</span>
+          <span>Cancel anytime · no lock-in. Your history, sessions and clubs stay yours.</span>
         </div>
       </section>
 
@@ -641,7 +646,7 @@ function MembershipLanding() {
                 <strong className="text-foreground">
                   What happens when I move down a tier?
                 </strong>{" "}
-                Higher-tier features hide. Your history, sessions, communities
+                Higher-tier features hide. Your history, sessions, clubs
                 and achievements are always kept.
               </div>
             </AccordionContent>

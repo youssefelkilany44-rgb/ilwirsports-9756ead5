@@ -15,6 +15,14 @@ export interface BlogPostProps {
 export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps) {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
+      <div className="sticky top-0 z-10 border-b border-border/30 bg-background/90 px-4 py-3 backdrop-blur-md">
+        <a
+          href="/blog"
+          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-gold hover:text-gold/80"
+        >
+          ← Blog
+        </a>
+      </div>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
@@ -62,11 +70,17 @@ export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps
           </section>
         )}
 
-        <nav className="mt-12 text-sm text-mist">
-          <a href="/blog" className="text-gold hover:underline">
-            ← All articles
+        <section className="mt-14 rounded-3xl border border-gold/30 bg-card/40 p-6 text-center backdrop-blur-md">
+          <p className="font-display text-xs font-bold uppercase tracking-[0.3em] text-gold">ILWIR SPORTS</p>
+          <h2 className="mt-2 font-display text-xl font-bold text-pearl">Find a game tonight.</h2>
+          <p className="mt-2 text-sm text-mist">Premium, prayer-aware, no ego. Real players near you — right now.</p>
+          <a
+            href="/sessions"
+            className="mt-5 inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-3 text-sm font-semibold text-background transition hover:opacity-90"
+          >
+            Find sessions →
           </a>
-        </nav>
+        </section>
       </main>
     </div>
   );

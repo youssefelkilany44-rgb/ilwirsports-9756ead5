@@ -49,7 +49,7 @@ import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { FlexProfileSection } from "@/components/flex/FlexProfileSection";
-import { getMembershipTier } from "@/lib/membership-perks";
+import type { MembershipTier } from "@/lib/membership-perks";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
@@ -371,7 +371,7 @@ function ProfileView({
         <div className="relative px-4 pt-4">
           <EliteIdentityCard
             variant="full"
-            tier={getMembershipTier(profile.id)}
+            tier={(profile.display_tier as MembershipTier) ?? "free"}
             name={name}
             handle={handle}
             avatarUrl={profile.avatar_url}

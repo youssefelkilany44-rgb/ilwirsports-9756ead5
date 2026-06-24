@@ -10,6 +10,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Swords, ExternalLink, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { listMyOrganizing } from "@/lib/organizer.functions";
 import { getOrganizerEarnings } from "@/lib/payouts.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/_authenticated/me/organizing")({
   head: () => ({ meta: [{ title: "My Organizing — ILWIR" }, { name: "robots", content: "noindex" }] }),
@@ -50,7 +51,12 @@ function MyOrganizing() {
   })();
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
+    <main className="mx-auto max-w-3xl pb-6">
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/profile" />
+        <h1 className="font-display text-sm font-bold text-pearl">My Organizing</h1>
+      </div>
+      <div className="px-4 pt-6">
       <header className="mb-5">
         <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-glow">My Organizing</p>
         <h1 className="font-display text-2xl font-bold text-pearl mt-1">Your competitions</h1>
@@ -138,6 +144,7 @@ function MyOrganizing() {
           })}
         </ul>
       )}
+      </div>
     </main>
   );
 }

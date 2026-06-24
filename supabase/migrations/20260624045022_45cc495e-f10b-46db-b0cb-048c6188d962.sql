@@ -1,0 +1,2 @@
+INSERT INTO public.feature_flags (key, enabled) VALUES ('clubs', true) ON CONFLICT (key) DO UPDATE SET enabled = true;
+INSERT INTO public.feature_flags (key, enabled) VALUES ('tournaments', true) ON CONFLICT (key) DO UPDATE SET enabled = true;

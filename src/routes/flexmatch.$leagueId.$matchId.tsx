@@ -19,6 +19,7 @@ import {
 } from "@/lib/flex-leagues.functions";
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
@@ -117,16 +118,11 @@ function FlexMatchDetail() {
 
   return (
     <div className="min-h-screen pb-24">
-      <StaffFlexMatchChip matchId={matchId} />
-      <div className="px-4 pt-5">
-        <Link
-          to="/leagues/$leagueId"
-          params={{ leagueId }}
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground"
-        >
-          <ChevronLeft className="size-3.5" /> Back to league
-        </Link>
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo={`/leagues/${leagueId}`} />
+        <h1 className="font-display text-sm font-bold text-pearl">Match</h1>
       </div>
+      <StaffFlexMatchChip matchId={matchId} />
 
       {/* Opponent header */}
       <div className="px-4 mt-4">

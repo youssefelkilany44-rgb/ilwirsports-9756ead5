@@ -11,6 +11,7 @@ import { OrderListSkeleton } from "@/components/orders/OrderListSkeleton";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -47,9 +48,14 @@ function OrdersPage() {
   // skeleton doesn't flash for a frame before the redirect/CTA appears.
   if (lapsed) {
     return (
-      <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
-        <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
-        <AuthLapseEmpty />
+      <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+          <BackButton fallbackTo="/profile" />
+          <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+        </div>
+        <div className="p-5">
+          <AuthLapseEmpty />
+        </div>
       </div>
     );
   }
@@ -58,13 +64,18 @@ function OrdersPage() {
   const orders = (data ?? []) as any[];
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
-      <h1 className="font-display text-3xl font-bold text-pearl">My orders</h1>
-      {orders.length === 0 ? (
-        <p className="mt-6 text-mist">You don't have any orders yet.</p>
-      ) : (
-        <OrdersVirtualList orders={orders} />
-      )}
+    <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/profile" />
+        <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+      </div>
+      <div className="p-5">
+        {orders.length === 0 ? (
+          <p className="mt-2 text-mist">You don't have any orders yet.</p>
+        ) : (
+          <OrdersVirtualList orders={orders} />
+        )}
+      </div>
     </div>
   );
 }
