@@ -90,7 +90,7 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "themes.custom",        label: "Custom themes" },
   { key: "boost.24hMonthly",     label: "Free 24h XP Boost monthly (2× XP for 24h)" },
   { key: "host.topOfHome",       label: "Top of Home placement" },
-  { key: "clubs.unlimited",      label: "Unlimited communities" },
+  { key: "clubs.unlimited",      label: "Unlimited clubs" },
   { key: "badge.eliteRing",      label: "Animated Elite ring" },
   { key: "store.earlyAccess72h", label: "Locker drops 72h early" },
   { key: "store.discount10",     label: "10% off the Locker" },
