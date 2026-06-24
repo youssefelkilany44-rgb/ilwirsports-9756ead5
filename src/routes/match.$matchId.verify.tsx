@@ -23,7 +23,7 @@ function MatchVerifyPage() {
   const { data: matchInfo } = useQuery({
     queryKey: ["match-verify", matchId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data: raw } = await supabase
         .from("flex_matches")
         .select(
           "id, status, side_a_scanned_at, side_b_scanned_at, season_id, " +
@@ -32,14 +32,15 @@ function MatchVerifyPage() {
         )
         .eq("id", matchId)
         .maybeSingle();
+      const data = raw as any;
       if (!data) return null;
-      const ids = [(data.side_a as any)?.user_id, (data.side_b as any)?.user_id].filter(Boolean);
+      const ids = [data.side_a?.user_id, data.side_b?.user_id].filter(Boolean);
       const { data: profs } = ids.length
         ? await supabase.from("profiles").select("id, display_name").in("id", ids)
         : { data: [] as any[] };
       const pm: Record<string, string> = {};
       (profs ?? []).forEach((p: any) => { pm[p.id] = p.display_name; });
-      return { ...data, aName: pm[(data.side_a as any)?.user_id] ?? "Side A", bName: pm[(data.side_b as any)?.user_id] ?? "Side B" };
+      return { ...data, aName: pm[data.side_a?.user_id] ?? "Side A", bName: pm[data.side_b?.user_id] ?? "Side B" };
     },
     enabled: !!matchId,
     refetchInterval: 4_000,
