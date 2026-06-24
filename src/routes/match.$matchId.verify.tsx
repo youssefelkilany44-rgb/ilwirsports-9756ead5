@@ -27,7 +27,7 @@ function MatchVerifyPage() {
       const { data: raw } = await supabase
         .from("flex_matches")
         .select(
-          "id, status, side_a_scanned_at, side_b_scanned_at, season_id, " +
+          "id, status, side_a_scanned_at, side_b_scanned_at, qr_token_expires_at, season_id, " +
           "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
           "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id)"
         )
