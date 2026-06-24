@@ -631,9 +631,9 @@ function HomePage() {
       {/* Quick stats — global, app-wide totals. Each tile is tappable. */}
       <section className="mx-5 mt-5 grid grid-cols-3 gap-2.5">
         {[
-          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions" },
-          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs" },
-          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards" },
+          { label: "Sessions", value: String(stats.sessions ?? 0), tone: "emerald" as const, to: "/sessions", hint: "Active near you" },
+          { label: "Clubs", value: String(stats.clubs ?? 0), tone: "emerald" as const, to: "/clubs", hint: "Malaysia-wide" },
+          { label: "MVPs", value: String(stats.mvps ?? 0), tone: "gold" as const, to: "/leaderboards", hint: "This season" },
         ].map((s) => {
           const isGold = s.tone === "gold";
           return (
@@ -666,6 +666,7 @@ function HomePage() {
                 {s.value}
               </p>
               <p className="mt-0.5 text-[10px] uppercase tracking-[0.2em] text-mist">{s.label}</p>
+              <p className={"mt-0.5 text-[9px] leading-tight " + (isGold ? "text-gold/60" : "text-mist/70")}>{s.hint}</p>
             </Link>
           );
         })}
