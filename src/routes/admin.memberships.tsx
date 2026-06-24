@@ -310,26 +310,40 @@ function ManualGrant({
   const [userId, setUserId] = useState("");
   const [tier, setTier] = useState<"plus" | "pro" | "elite">("plus");
   const [note, setNote] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const trimmed = userId.trim();
+  const invalid = trimmed.length > 0 && !uuidRe.test(trimmed);
   return (
     <form
-      className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
+      className="flex flex-wrap items-start gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-2"
       onSubmit={(e) => {
         e.preventDefault();
-        const trimmed = userId.trim();
-        const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         if (!uuidRe.test(trimmed)) {
-          alert("Please enter a valid User UUID (e.g. 123e4567-e89b-12d3-a456-426614174000).");
+          setError("Enter a valid User UUID (e.g. 123e4567-e89b-12d3-a456-426614174000).");
           return;
         }
+        setError(null);
         onGrant({ user_id: trimmed, tier, note: note || undefined });
       }}
     >
-      <input
-        value={userId}
-        onChange={(e) => setUserId(e.target.value)}
-        placeholder="User UUID"
-        className="w-[280px] rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-xs"
-      />
+      <div className="flex flex-col">
+        <input
+          value={userId}
+          onChange={(e) => { setUserId(e.target.value); if (error) setError(null); }}
+          placeholder="User UUID"
+          aria-invalid={invalid || !!error}
+          aria-describedby="manual-grant-user-id-error"
+          className={`w-[280px] rounded-md border bg-white/5 px-2 py-1.5 text-xs ${
+            invalid || error ? "border-red-400/60" : "border-white/15"
+          }`}
+        />
+        {(invalid || error) && (
+          <p id="manual-grant-user-id-error" className="mt-1 text-[11px] text-red-300">
+            {error ?? "Invalid UUID format."}
+          </p>
+        )}
+      </div>
       <select
         value={tier}
         onChange={(e) => setTier(e.target.value as any)}

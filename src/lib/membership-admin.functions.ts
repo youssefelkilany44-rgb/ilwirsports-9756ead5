@@ -7,6 +7,33 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+/**
+ * Parse `input` against `schema`. On failure, log a structured line and throw
+ * a friendly Error so the client gets a toast instead of a blank screen from
+ * the raw ZodError bubbling through the TanStack server-fn boundary.
+ */
+function parseOrFriendly<T>(action: string, schema: z.ZodType<T>, input: unknown): T {
+  const res = schema.safeParse(input);
+  if (res.success) return res.data;
+  const issues = res.error.issues.map((i) => ({
+    path: i.path.join("."),
+    code: i.code,
+    message: i.message,
+  }));
+  // Structured log for diagnosis without reproducing manually.
+  // eslint-disable-next-line no-console
+  console.warn(
+    "[membership-admin.validation]",
+    JSON.stringify({ action, issues, at: new Date().toISOString() }),
+  );
+  const first = issues[0];
+  const friendly =
+    first?.path === "user_id"
+      ? "Invalid user_id: expected a UUID."
+      : `Invalid ${first?.path || "input"}: ${first?.message ?? "validation failed"}`;
+  throw new Error(friendly);
+}
+
 async function auditSafe(args: {
   actorUserId: string;
   action: string;
@@ -51,15 +78,17 @@ async function assertAdmin(context: any) {
 export const adminListMemberships = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { tier?: string; status?: string; q?: string; limit?: number; offset?: number } | undefined) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminListMemberships",
+      z.object({
         tier: ALL_TIER.optional(),
         status: STATUS.optional(),
         q: z.string().max(120).optional(),
         limit: z.number().int().min(1).max(500).optional(),
         offset: z.number().int().min(0).optional(),
-      })
-      .parse(d ?? {}),
+      }),
+      d ?? {},
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -114,14 +143,16 @@ export const adminMembershipKpis = createServerFn({ method: "GET" })
 export const adminGrantMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; cycle?: "monthly" | "yearly"; note?: string }) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminGrantMembership",
+      z.object({
         user_id: z.string().uuid(),
         tier: TIER,
         cycle: z.enum(["monthly", "yearly"]).optional(),
         note: z.string().max(500).optional(),
-      })
-      .parse(d),
+      }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -150,14 +181,16 @@ export const adminGrantMembership = createServerFn({ method: "POST" })
 export const adminRevokeMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; tier: "plus" | "pro" | "elite"; hard?: boolean; note?: string }) =>
-    z
-      .object({
+    parseOrFriendly(
+      "adminRevokeMembership",
+      z.object({
         user_id: z.string().uuid(),
         tier: TIER,
         hard: z.boolean().optional(),
         note: z.string().max(500).optional(),
-      })
-      .parse(d),
+      }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -206,7 +239,11 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
 export const adminResetTestMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { user_id: string; note?: string }) =>
-    z.object({ user_id: z.string().uuid(), note: z.string().max(500).optional() }).parse(d),
+    parseOrFriendly(
+      "adminResetTestMembership",
+      z.object({ user_id: z.string().uuid(), note: z.string().max(500).optional() }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
@@ -275,7 +312,9 @@ export const getMyBillingHistory = createServerFn({ method: "GET" })
 
 export const cancelMyAutoRenew = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { tier: "plus" | "pro" | "elite" }) => z.object({ tier: TIER }).parse(d))
+  .inputValidator((d: { tier: "plus" | "pro" | "elite" }) =>
+    parseOrFriendly("cancelMyAutoRenew", z.object({ tier: TIER }), d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     // 1. Flip cancel_at_period_end on the DB (perks remain until period_end).
