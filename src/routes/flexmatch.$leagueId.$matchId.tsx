@@ -239,6 +239,7 @@ function FlexMatchDetail() {
         <QrTrustGate
           matchId={match.id}
           qrToken={match.qr_token}
+          expiresAt={match.qr_token_expires_at ?? null}
           aScannedAt={match.side_a_scanned_at}
           bScannedAt={match.side_b_scanned_at}
           aName={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
