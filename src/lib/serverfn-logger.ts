@@ -22,12 +22,30 @@ function emit(level: "info" | "warn" | "error", payload: Record<string, unknown>
   else console.log(line);
 }
 
-// Pluggable metrics sink. Replace with a real backend (e.g. Logflare, Datadog)
-// by re-assigning `metricsSink` at app boot if desired.
+// Pluggable metrics sink. Defaults to JSON log line; when
+// SERVERFN_METRICS_WEBHOOK is set (server env), also forwards to that URL
+// (fire-and-forget) so it can plug into Datadog/Logflare/Slack/etc.
+const METRICS_WEBHOOK =
+  typeof process !== "undefined" ? process.env?.SERVERFN_METRICS_WEBHOOK : undefined;
+
 export let metricsSink: (
   metric: "serverfn.error" | "serverfn.ok",
   tags: Tags,
-) => void = (metric, tags) => emit("info", { metric, tags });
+) => void = (metric, tags) => {
+  emit("info", { metric, tags });
+  if (METRICS_WEBHOOK) {
+    try {
+      void fetch(METRICS_WEBHOOK, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ metric, tags, at: new Date().toISOString() }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      /* never let metrics break the request */
+    }
+  }
+};
 
 export async function withServerFnLogging<T>(
   handlerName: string,

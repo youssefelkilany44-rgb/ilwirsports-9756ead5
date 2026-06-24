@@ -661,10 +661,12 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
   useEffect(() => {
     const src = (data as any)?.source;
     const err = (data as any)?.error;
+    const cid = (data as any)?.correlationId;
+    const step = (data as any)?.failedStep;
     if (src === "error" && err && lastErrorToastRef.current !== err) {
       lastErrorToastRef.current = err;
       toast.error("Weekly plan unavailable", {
-        description: err,
+        description: cid ? `${err} (ref: ${cid}${step ? ` @${step}` : ""})` : err,
         action: { label: "Retry", onClick: () => refetch() },
       });
     }
