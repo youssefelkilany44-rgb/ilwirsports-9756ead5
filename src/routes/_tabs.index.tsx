@@ -757,7 +757,15 @@ function HomePage() {
       {/* Jersey drops */}
       {products.length > 0 && (
         <>
-          <SectionHeader eyebrow="Drops" title="Jersey drops" />
+          <div className="mt-6 flex items-end justify-between px-5">
+            <SectionHeader eyebrow="Drops" title="Jersey drops" className="!mt-0 !px-0" />
+            <Link
+              to="/store"
+              className="pb-1 text-[10.5px] font-bold uppercase tracking-[0.22em] text-gold transition hover:text-gold/80"
+            >
+              See all →
+            </Link>
+          </div>
           <div className="grid grid-cols-2 gap-3 px-5">
             {products.slice(0, 4).map((p: any) => {
               const img = (p.product_images ?? []).sort(
@@ -767,7 +775,7 @@ function HomePage() {
                 <Link
                   key={p.id}
                   to="/store"
-                  className="group relative block overflow-hidden rounded-3xl border border-border bg-card shadow-elegant transition hover:border-gold/30"
+                  className="group relative block overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md shadow-depth-2 transition-all hover:border-gold/30 hover:shadow-[0_8px_32px_-8px_oklch(0.78_0.15_92_/_0.25)] hover:scale-[1.02] active:scale-[0.98]"
                 >
                   <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
                     {img ? (
@@ -785,7 +793,7 @@ function HomePage() {
                         {p.currency ?? "MYR"} {(p.price_cents / 100).toFixed(0)}
                       </p>
                     </div>
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-emerald text-primary-foreground shadow-emerald-soft">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-gold to-gold/70 text-onyx shadow-[0_4px_12px_-4px_oklch(0.78_0.15_92_/_0.5)] transition-transform group-hover:scale-110">
                       +
                     </span>
                   </div>
