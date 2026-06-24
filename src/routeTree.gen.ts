@@ -93,6 +93,7 @@ import { Route as SessionsSessionIdRouteImport } from './routes/sessions.$sessio
 import { Route as SessionSlugRouteImport } from './routes/session.$slug'
 import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achievements'
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
+import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
@@ -730,6 +731,11 @@ const RewardsAchievementsRoute = RewardsAchievementsRouteImport.update({
 const RefHandleRoute = RefHandleRouteImport.update({
   id: '/ref/$handle',
   path: '/ref/$handle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QaFixPassRoute = QaFixPassRouteImport.update({
+  id: '/qa/fix-pass',
+  path: '/qa/fix-pass',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
@@ -2053,6 +2059,7 @@ export interface FileRoutesByFullPath {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2352,6 +2359,7 @@ export interface FileRoutesByTo {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2655,6 +2663,7 @@ export interface FileRoutesById {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
   '/rewards/achievements': typeof RewardsAchievementsRoute
   '/session/$slug': typeof SessionSlugRoute
@@ -2960,6 +2969,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3259,6 +3269,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3561,6 +3572,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/qa/fix-pass'
     | '/ref/$handle'
     | '/rewards/achievements'
     | '/session/$slug'
@@ -3776,6 +3788,7 @@ export interface RootRouteChildren {
   JoinSlugRoute: typeof JoinSlugRoute
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
+  QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
   SessionSlugRoute: typeof SessionSlugRoute
   SessionsSessionIdRoute: typeof SessionsSessionIdRouteWithChildren
@@ -4439,6 +4452,13 @@ declare module '@tanstack/react-router' {
       path: '/ref/$handle'
       fullPath: '/ref/$handle'
       preLoaderRoute: typeof RefHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/qa/fix-pass': {
+      id: '/qa/fix-pass'
+      path: '/qa/fix-pass'
+      fullPath: '/qa/fix-pass'
+      preLoaderRoute: typeof QaFixPassRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/membership/success': {
@@ -6608,6 +6628,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinSlugRoute: JoinSlugRoute,
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
+  QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,
   SessionSlugRoute: SessionSlugRoute,
   SessionsSessionIdRoute: SessionsSessionIdRouteWithChildren,
