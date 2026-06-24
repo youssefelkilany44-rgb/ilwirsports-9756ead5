@@ -129,9 +129,11 @@ function ClubDetailPage() {
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
 
+  const clubUuid = (data?.club as { id?: string } | undefined)?.id;
   const { data: plansData } = useQuery({
-    queryKey: ["club-plans", clubId],
-    queryFn: () => fetchPlans({ data: { clubId } }),
+    queryKey: ["club-plans", clubUuid],
+    queryFn: () => fetchPlans({ data: { clubId: clubUuid! } }),
+    enabled: !!clubUuid,
     staleTime: 30_000,
   });
   const hasPaidPlans = (plansData?.plans ?? []).length > 0;
