@@ -34,22 +34,35 @@ function nextExpiry(period: z.infer<typeof Period>, from: Date): Date | null {
 // PLANS
 // ============================================================
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const listClubPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ clubId: z.string().uuid(), includeInactive: z.boolean().optional() }).parse(d),
+    z.object({ clubId: z.string().min(1), includeInactive: z.boolean().optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    let clubUuid = data.clubId;
+    if (!UUID_RE.test(clubUuid)) {
+      const { data: row } = await context.supabase
+        .from("clubs")
+        .select("id")
+        .eq("slug", clubUuid)
+        .maybeSingle();
+      if (!row) return { plans: [] };
+      clubUuid = (row as { id: string }).id;
+    }
     let q = context.supabase
       .from("club_membership_plans")
       .select("*")
-      .eq("club_id", data.clubId)
+      .eq("club_id", clubUuid)
       .order("fee_cents", { ascending: true });
     if (!data.includeInactive) q = q.eq("active", true);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     return { plans: rows ?? [] };
   });
+
 
 export const upsertClubPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
