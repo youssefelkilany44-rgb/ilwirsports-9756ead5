@@ -43,6 +43,28 @@
  *       tier (not the viewer's real tier) and renders a centered tier-
  *       gradient name in a fixed 104px column with custom typography.
  *       Stacked PlayerChip would not honor the per-card tier preview.
+ *  6. src/routes/_tabs.chats.tsx (thread row)
+ *     - Reason: DM/group split (group uses Avatar fallback initials, not
+ *       AvatarTier), archived `opacity-60 grayscale` wrapper, and an
+ *       inline name line with badge chips + LifecycleChip after the name.
+ *  7. src/routes/dm.$userId.tsx (DM header)
+ *     - Reason: header overlays a presence dot on the avatar and shows a
+ *       multi-state subline (typing… / Online now / Direct message); the
+ *       presence dot uses `lastSeenAt` which PlayerChip does not propagate.
+ *  8. src/routes/sessions_.$sessionId.dm.$participantUserId.tsx (header)
+ *     - Reason: header injects `<PeerMutualChip />` inline next to the
+ *       name and a host-context subline; PlayerChip has no slot for an
+ *       inline chip between name and verified seam.
+ *  9. src/routes/sessions_.$sessionId.chat.tsx (roster strip)
+ *     - Reason: 28px roster avatars rely on PlayerAvatar's `ringClassName`
+ *       (host gold ring vs member ring) and `badge` (Crown overlay) props
+ *       that AvatarTier/PlayerChip do not expose.
+ * 10. src/components/leagues/flex/* and src/routes/{flexmatch,leagues.$leagueId}
+ *     - Reason: bespoke league surfaces — standings table cells with rank
+ *       columns + captain rings, activity-feed dual-avatar rows, playoff
+ *       bracket nodes, and head-to-head match cards. Each composes
+ *       AvatarTier inside table/grid cells with adjacent rank, rating, and
+ *       score chips that PlayerChip's row/stacked layouts would break.
  */
 import { Link } from "@tanstack/react-router";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "./AvatarTier";
