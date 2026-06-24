@@ -771,7 +771,25 @@ function HomePage() {
               </Link>
             }
           />
-          {products.length > 0 ? (
+          {isFetching && products.length === 0 ? (
+            <div className="grid grid-cols-2 gap-3 px-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="overflow-hidden rounded-3xl border border-border/60 bg-gradient-to-b from-card/60 to-card/30 shadow-depth-2"
+                >
+                  <div className="aspect-[4/5] w-full animate-pulse bg-graphite/80" />
+                  <div className="flex items-end justify-between gap-2 p-3">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="h-3 w-3/4 animate-pulse rounded bg-graphite/80" />
+                      <div className="h-2.5 w-1/3 animate-pulse rounded bg-graphite/60" />
+                    </div>
+                    <div className="h-8 w-8 animate-pulse rounded-full bg-graphite/80" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : products.length > 0 ? (
             <div className="grid grid-cols-2 gap-3 px-5">
               {products.slice(0, 4).map((p: any) => {
                 const img = (p.product_images ?? []).sort(
@@ -812,14 +830,35 @@ function HomePage() {
               <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 ring-1 ring-gold/30">
                 <ShoppingBag className="h-6 w-6 text-gold" />
               </div>
-              <p className="font-display text-[14px] font-semibold text-pearl">No drops yet</p>
-              <p className="mt-1 text-[12px] leading-relaxed text-mist">
-                Jerseys and limited gear are being prepared. Check back soon.
+              <p className="font-display text-[14px] font-semibold text-pearl">No drops live yet</p>
+              <p className="mx-auto mt-1 max-w-xs text-[12px] leading-relaxed text-mist">
+                Our team is curating the next jersey drop. New gear lands here the moment it's published — pull to refresh or tap below.
               </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void refetch();
+                    toast("Checking for new drops…");
+                  }}
+                  disabled={isFetching}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-gold transition hover:bg-gold/20 disabled:opacity-50"
+                >
+                  {isFetching ? "Refreshing…" : "Refresh products"}
+                </button>
+                <Link
+                  to="/store"
+                  className="inline-flex items-center gap-1 rounded-full border border-border/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl/80 transition hover:text-pearl"
+                >
+                  Browse store
+                </Link>
+              </div>
             </div>
           )}
         </>
       )}
+
+
 
 
 
