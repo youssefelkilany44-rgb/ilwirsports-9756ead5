@@ -288,6 +288,7 @@ function AdminFeaturesPage() {
           const m = META[k];
           const Icon = m.Icon;
           const isSaving = savingKey === k;
+          const justSaved = !!savedAt[k];
           return (
             <article
               key={k}
