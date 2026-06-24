@@ -68,6 +68,7 @@ import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getMyStreak } from "@/lib/user-streaks.functions";
 import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
+import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
 
 const REASON_META: Record<string, { label: string; icon: any; tone: "emerald" | "gold" }> = {
@@ -88,6 +89,24 @@ const FEED_FILTERS: Array<{ key: string; label: string; reasons: string[] }> = [
   { key: "prayer",     label: "Prayer",     reasons: ["prayer", "streak_bonus"] },
   { key: "plan",       label: "Plan",       reasons: ["plan_complete"] },
 ];
+const planCompletionsFallback = () => ({
+  weekStart: new Date().toISOString().slice(0, 10),
+  items: [] as any[],
+  milestone: null as any,
+  fallback: true as const,
+  error: "Completion state temporarily unavailable.",
+});
+
+const aiPlanFallback = () => ({
+  plan: null,
+  why: null,
+  source: "error" as const,
+  weekStart: new Date().toISOString().slice(0, 10),
+  nextRefreshAt: null,
+  error: "Weekly plan temporarily unavailable. Please try again shortly.",
+  fallback: true as const,
+});
+
 function Check(props: any) { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...props}><polyline points="20 6 9 17 4 12"/></svg>; }
 function timeAgo(iso: string) {
   const d = (Date.now() - new Date(iso).getTime()) / 1000;
@@ -112,11 +131,10 @@ function ProfilePage() {
   const { tier: membershipTier } = useMembership();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
-    queryFn: () => fn(),
+    queryFn: () => callServerFnWithRetry("getIdentity", () => fn(), { maxRetries: 2 }),
     enabled: !!user,
     staleTime: 30_000,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
 
   const signOut = async () => {
@@ -226,20 +244,24 @@ function ProfilePage() {
   const fetchPlan = useServerFn(getAiIdentityPlan);
   const planQ = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => fetchPlan(),
+    queryFn: () => callServerFnWithRetry("getAiIdentityPlan", () => fetchPlan(), {
+      fallback: aiPlanFallback,
+      maxRetries: 2,
+    }),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
   const completionsQ = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => fetchPlanCompletions(),
+    queryFn: () => callServerFnWithRetry("getPlanCompletions", () => fetchPlanCompletions(), {
+      fallback: planCompletionsFallback,
+      maxRetries: 2,
+    }),
     enabled: !!user,
     staleTime: 30_000,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
   const weeklyProgress = useMemo(() => {
     const plan = (planQ.data as any)?.plan;
@@ -612,6 +634,7 @@ function ProfilePage() {
       </div>
 
       <SponsorDock variant="minimal" />
+        <ProfileServerFnDebugPanel />
     </div>
   );
 }
@@ -619,23 +642,82 @@ function ProfilePage() {
 function ProfileServerFnError({ error, isFetching, onRetry }: { error: unknown; isFetching: boolean; onRetry: () => void }) {
   const title = isServerHiccupError(error) ? "Server hiccup" : "Profile unavailable";
   return (
-    <div className="flex min-h-[70vh] items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
-      <section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 text-center shadow-elegant">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
-          <RefreshCw className="h-5 w-5" />
+    <>
+      <div className="flex min-h-[70vh] items-center justify-center px-5 pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+        <section className="w-full max-w-md rounded-3xl border border-border bg-card p-5 text-center shadow-elegant">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-emerald-core/30 bg-emerald-core/10 text-emerald-glow">
+            <RefreshCw className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
+          <p className="mt-2 text-sm text-mist">We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.</p>
+          <button
+            onClick={onRetry}
+            disabled={isFetching}
+            className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core px-4 py-3 font-display text-sm font-semibold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
+          >
+            <RefreshCw className="h-4 w-4" />
+            {isFetching ? "Retrying" : "Retry"}
+          </button>
+        </section>
+      </div>
+      <ProfileServerFnDebugPanel />
+    </>
+  );
+}
+
+function ProfileServerFnDebugPanel() {
+  const snapshot = useServerFnDebugSnapshot();
+  const [enabled, setEnabled] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      setEnabled(import.meta.env.DEV || params.has("debugServerFn") || localStorage.getItem("ilwir.serverFnDebug") === "1");
+    } catch {
+      setEnabled(false);
+    }
+  }, []);
+
+  if (!enabled || !snapshot) return null;
+  const tone = snapshot.status === "success"
+    ? "border-emerald-core/40 text-emerald-glow"
+    : snapshot.status === "error" || snapshot.status === "soft-fallback"
+      ? "border-gold/50 text-gold"
+      : "border-border text-mist";
+
+  return (
+    <aside className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-3 z-40 w-[min(24rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-card/95 p-3 shadow-depth-2 backdrop-blur-md">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between gap-3 text-left"
+      >
+        <span className="min-w-0">
+          <span className="block font-display text-[12px] font-bold uppercase tracking-[0.18em] text-pearl">Profile serverFn</span>
+          <span className="block truncate font-mono text-[10px] text-mist">{snapshot.endpoint} · {snapshot.status}</span>
+        </span>
+        <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px]", tone)}>
+          {snapshot.httpStatus ?? "OK"}
+        </span>
+      </button>
+      {open && (
+        <div className="mt-3 space-y-2 border-t border-border pt-3 text-[11px] text-mist">
+          <div className="grid grid-cols-2 gap-2 font-mono">
+            <p>Attempt {snapshot.attempt}/{snapshot.maxAttempts}</p>
+            <p>500s/session {snapshot.countThisSession}</p>
+            <p className="col-span-2">{snapshot.at}</p>
+            {snapshot.nextRetryInMs ? <p className="col-span-2">Retry in {snapshot.nextRetryInMs}ms</p> : null}
+          </div>
+          {snapshot.exception && (
+            <pre className="max-h-24 overflow-auto rounded-xl border border-gold/30 bg-background/70 p-2 text-gold">{snapshot.exception}</pre>
+          )}
+          <pre className="max-h-44 overflow-auto rounded-xl border border-border bg-background/70 p-2 text-mist">
+            {JSON.stringify(snapshot.responsePayload, null, 2) ?? "null"}
+          </pre>
         </div>
-        <h1 className="mt-4 font-display text-xl font-bold text-pearl">{title}</h1>
-        <p className="mt-2 text-sm text-mist">We tried reconnecting but your profile still didn’t load. Retry keeps you on this page.</p>
-        <button
-          onClick={onRetry}
-          disabled={isFetching}
-          className="mt-5 inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-core/40 bg-emerald-core px-4 py-3 font-display text-sm font-semibold uppercase tracking-[0.18em] text-onyx disabled:opacity-60"
-        >
-          <RefreshCw className="h-4 w-4" />
-          {isFetching ? "Retrying" : "Retry"}
-        </button>
-      </section>
-    </div>
+      )}
+    </aside>
   );
 }
 
@@ -679,12 +761,14 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => fn(),
+    queryFn: () => callServerFnWithRetry("getAiIdentityPlan", () => fn(), {
+      fallback: aiPlanFallback,
+      maxRetries: 2,
+    }),
     enabled: !!user,
     staleTime: 1000 * 60 * 60,
     refetchOnWindowFocus: false,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
 
   // Surface a toast once per distinct failure so the profile page never sits
@@ -709,11 +793,13 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
   }, [data, refetch]);
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => completionsFn(),
+    queryFn: () => callServerFnWithRetry("getPlanCompletions", () => completionsFn(), {
+      fallback: planCompletionsFallback,
+      maxRetries: 2,
+    }),
     enabled: !!user,
     staleTime: 30_000,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
   const doneSet = useMemo(() => {
     const s = new Set<string>();
@@ -1314,11 +1400,14 @@ function XpActivityFeed() {
     enabled: !!user,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
-      fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }),
+      callServerFnWithRetry("getXpFeedPage", () =>
+        fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }), {
+          fallback: { items: [], nextCursor: null, error: "XP feed temporarily unavailable.", fallback: true as const },
+          maxRetries: 2,
+        }),
     getNextPageParam: (last) => last.nextCursor,
     staleTime: 15_000,
-    retry: serverFnRetry,
-    retryDelay: serverFnRetryDelay,
+    retry: false,
   });
 
   const items: FeedItem[] = useMemo(
