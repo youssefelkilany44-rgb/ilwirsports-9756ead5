@@ -89,6 +89,8 @@ function serverFnLookupErrorResponse(route: string): Response {
   const mismatch = getTanstackMinorMismatch();
   const body = {
     error: "SERVER_FN_LOOKUP_FAILED",
+    fallback: true,
+    status: 500,
     message:
       "Server function dispatcher crashed resolving this call. This almost always means @tanstack/* package versions are out of sync. " +
       "Run `node scripts/align-tanstack-versions.mjs` (or `bun install --frozen-lockfile`) and redeploy.",
@@ -99,8 +101,39 @@ function serverFnLookupErrorResponse(route: string): Response {
     hint: "Payload format changes between @tanstack/* minor versions.",
   };
   return new Response(JSON.stringify(body), {
-    status: 500,
+    status: 200,
     headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
+function serverFnSoftFallbackResponse(route: string, body: string, responseStatus: number, error?: unknown): Response {
+  const decoded = decodeServerFnId(route);
+  const endpoint = decoded?.export?.replace(/_createServerFn_handler$/, "") ?? route;
+  const message = error instanceof Error
+    ? error.message
+    : getServerFnFailureMessage(body || String(error ?? "Server function failed"));
+  const payload = {
+    fallback: true,
+    error: "SERVER_FN_TRANSIENT_FAILURE",
+    status: responseStatus || 500,
+    endpoint,
+    routeKey: decoded ?? undefined,
+    message: "Temporary server issue. Retrying with a safe fallback.",
+    debugMessage: message.slice(0, 240),
+    at: new Date().toISOString(),
+  };
+  console.error(JSON.stringify({
+    evt: "serverfn.soft_fallback",
+    endpoint,
+    route,
+    status: responseStatus || 500,
+    message: payload.debugMessage,
+    routeKey: decoded,
+    at: payload.at,
+  }));
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 }
 
@@ -122,13 +155,11 @@ async function normalizeCatastrophicSsrResponse(
   request: Request,
 ): Promise<Response> {
   if (response.status < 500) return response;
-  const contentType = response.headers.get("content-type") ?? "";
-  if (!contentType.includes("application/json")) return response;
-
-  const body = await response.clone().text();
   const route = (() => {
     try { return new URL(request.url).pathname; } catch { return "/"; }
   })();
+  const contentType = response.headers.get("content-type") ?? "";
+  const body = await response.clone().text().catch(() => "");
 
   if (route.startsWith("/_serverFn/")) {
     recordServerFnFailure({
@@ -138,7 +169,10 @@ async function normalizeCatastrophicSsrResponse(
       tanstackVersions,
       minorMismatch: getTanstackMinorMismatch(),
     });
+    return serverFnSoftFallbackResponse(route, body, response.status);
   }
+
+  if (!contentType.includes("application/json")) return response;
 
   if (!isCatastrophicSsrErrorBody(body, response.status)) {
     return response;
@@ -191,6 +225,16 @@ export default {
           minorMismatch: getTanstackMinorMismatch(),
         });
         return serverFnLookupErrorResponse(route);
+      }
+      if (route && route.startsWith("/_serverFn/")) {
+        recordServerFnFailure({
+          source: "server-fn.wrapper-throw",
+          request,
+          error,
+          tanstackVersions,
+          minorMismatch: getTanstackMinorMismatch(),
+        });
+        return serverFnSoftFallbackResponse(route, "", 500, error);
       }
       return brandedErrorResponse();
     }

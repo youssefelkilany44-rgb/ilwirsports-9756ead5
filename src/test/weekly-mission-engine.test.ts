@@ -10,9 +10,9 @@
  *  4. Locked completions cannot be deleted — no DELETE RLS policy is granted,
  *     so `togglePlanItem({ done: false })` is a no-op and the alreadyDone
  *     branch in `completeMission` does NOT call award_xp.
- *  5. `getAiIdentityPlan` / `completeMission` / `getPlanCompletions` are all
- *     wrapped in `requireSupabaseAuth`, so an auth-lapsed client receives a
- *     401 instead of leaking data or double-awarding XP.
+ *  5. `completeMission` is auth-protected, while read-only plan functions use
+ *     soft inline auth so an auth-lapsed client gets a safe empty/fallback
+ *     payload instead of a blank-screen 401.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import fs from "node:fs";
@@ -125,14 +125,23 @@ describe("Weekly Mission Engine — locked completions (anti-exploit)", () => {
 });
 
 describe("Weekly Mission Engine — auth-lapse hardening", () => {
-  it("guards all engine server functions with requireSupabaseAuth", () => {
-    const fns = ["getAiIdentityPlan", "completeMission", "getPlanCompletions"];
-    for (const name of fns) {
-      const re = new RegExp(
-        `export const ${name}\\s*=\\s*createServerFn[\\s\\S]{0,400}\\.middleware\\(\\[requireSupabaseAuth\\]\\)`,
-      );
-      expect(serverSrc).toMatch(re);
+  it("keeps write-side mission completion protected with requireSupabaseAuth", () => {
+    expect(serverSrc).toMatch(
+      /export const completeMission\s*=\s*createServerFn[\s\S]{0,500}\.middleware\(\[requireSupabaseAuth\]\)/,
+    );
+  });
+
+  it("keeps read-side plan functions on soft inline auth to avoid blank-screen 401s", () => {
+    for (const name of ["getAiIdentityPlan", "getPlanCompletions"]) {
+      const idx = serverSrc.indexOf(`export const ${name}`);
+      expect(idx).toBeGreaterThan(0);
+      const block = serverSrc.slice(idx, idx + 1800);
+      expect(block).toMatch(/getRequest/);
+      expect(block).toMatch(/authorization/);
+      expect(block).not.toMatch(/\.middleware\(\[requireSupabaseAuth\]\)/);
     }
+    expect(serverSrc).toMatch(/source:\s*["']signed-out["']/);
+    expect(serverSrc).toMatch(/const empty\s*=\s*\{\s*weekStart:\s*ws,\s*items:\s*\[\]/);
   });
 
   it("weekly_plans / weekly_milestone_unlocks reads are scoped to auth.uid()", () => {
