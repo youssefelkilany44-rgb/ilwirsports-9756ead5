@@ -160,9 +160,29 @@ function CompetePage() {
     setSnapStatus("Updating…");
     const result = await refetchSnapshot();
     if (result.error) {
+      const err = result.error as Error;
+      const errMessage = err?.message ?? "Please try again in a moment.";
       setSnapStatus("Couldn't refresh");
       toast.error("Couldn't refresh your compete snapshot", {
-        description: (result.error as Error)?.message ?? "Please try again in a moment.",
+        description: errMessage,
+        id: "compete-snapshot-refresh-error",
+        duration: 5000,
+      });
+      void reportClientError({
+        source: "compete.refresh-snapshot",
+        message: errMessage,
+        stack: err?.stack ?? null,
+        route: "/compete",
+        context: {
+          userId: user?.id ?? null,
+          hasPriorSnapshot: !!snapshot,
+          divisionCode: snapshot?.myPlayer?.divisionCode ?? null,
+          online: typeof navigator !== "undefined" ? navigator.onLine : null,
+          // @ts-expect-error — connection is non-standard but present on most mobile UAs
+          netType: typeof navigator !== "undefined" ? navigator.connection?.effectiveType ?? null : null,
+          ua: typeof navigator !== "undefined" ? navigator.userAgent : null,
+          ts: new Date().toISOString(),
+        },
       });
     } else {
       setSnapStatus("Updated just now");
