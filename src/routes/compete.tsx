@@ -12,10 +12,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Users, ArrowRight, Sparkles, Plus, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
+import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
