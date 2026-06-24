@@ -17,19 +17,40 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      # Single switch for visual-diff provider: "chromatic" (default) or "percy".
+      # Override per-repo via Actions → Variables → VISUAL_DIFF_PROVIDER.
+      VISUAL_DIFF_PROVIDER: ${{ vars.VISUAL_DIFF_PROVIDER || 'chromatic' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # Chromatic needs full git history to compute the baseline diff.
+          # Chromatic / Percy need full git history to compute baselines.
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - run: bun install --frozen-lockfile
 
-      - name: Build Storybook
-        run: bun run build-storybook
+      # Coverage gate — fail fast if the PlayerChip story matrix shrinks.
+      - name: Verify PlayerChip story matrix
+        run: node scripts/check-playerchip-story-matrix.mjs
+
+      # Always nuke any cached/incremental Storybook output and rebuild
+      # from scratch so Chromatic / Playwright never see stale assets.
+      - name: Build Storybook (fresh, pinned)
+        run: |
+          rm -rf storybook-static
+          bun run build-storybook
+
+      - name: Verify Storybook output exists
+        run: |
+          if [ ! -d storybook-static ] || [ ! -f storybook-static/index.html ]; then
+            echo "::error::storybook-static/ missing or incomplete — aborting."
+            ls -la storybook-static || true
+            exit 1
+          fi
+          echo "Storybook built: $(du -sh storybook-static | cut -f1)"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -38,16 +59,13 @@ jobs:
           path: storybook-static
           retention-days: 7
 
-      # Chromatic visual regression — uploads the built Storybook and
-      # produces a PR comment with visual diffs for every story
-      # (PlayerChip, VerifiedTick, EliteIdentityCard, ...).
+      # ----- Visual regression: Chromatic OR Percy via VISUAL_DIFF_PROVIDER -----
       #
-      # SETUP: add CHROMATIC_PROJECT_TOKEN as a repository secret. Get the
-      # token from https://www.chromatic.com → project settings →
-      # "Manage" → "Project token". Until the secret is set, this step is
-      # skipped (no-op) so the workflow stays green.
+      # Chromatic (default): set CHROMATIC_PROJECT_TOKEN repo secret.
+      # Percy:               set VISUAL_DIFF_PROVIDER=percy and PERCY_TOKEN secret.
+      # Neither: both steps skip (workflow stays green).
       - name: Publish to Chromatic
-        if: ${{ env.CHROMATIC_PROJECT_TOKEN != '' }}
+        if: ${{ env.VISUAL_DIFF_PROVIDER == 'chromatic' && env.CHROMATIC_PROJECT_TOKEN != '' }}
         env:
           CHROMATIC_PROJECT_TOKEN: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
         run: |
@@ -55,3 +73,38 @@ jobs:
             --storybook-build-dir=storybook-static \
             --exit-zero-on-changes \
             --only-changed
+
+      - name: Publish to Percy
+        if: ${{ env.VISUAL_DIFF_PROVIDER == 'percy' && env.PERCY_TOKEN != '' }}
+        env:
+          PERCY_TOKEN: ${{ secrets.PERCY_TOKEN }}
+        run: |
+          bunx @percy/cli@latest snapshot storybook-static
+
+      # ----- Playwright e2e on built preview -----
+      - name: Install Playwright browsers
+        run: bunx playwright install --with-deps chromium
+
+      - name: Run Playwright (social rails + identity)
+        run: |
+          bunx playwright test \
+            e2e/social-rails-smoke.spec.ts \
+            e2e/social-rails-mobile-snapshot.spec.ts \
+            --reporter=list,html
+
+      # ----- Failure artifacts: traces, screenshots, console logs -----
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
+
+      - name: Upload Playwright traces & screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results
+          retention-days: 14
