@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyStaffStatus, derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
+import { useAuth } from "@/lib/auth";
+
 
 const LS_KEY = "ilwir.staff_lens";
 
@@ -41,13 +43,16 @@ export type StaffLensState = {
 
 export function useStaffLens(): StaffLensState {
   const fetchStatus = useServerFn(getMyStaffStatus);
+  const { user } = useAuth();
   const { data, isLoading } = useQuery({
-    queryKey: ["staff-lens", "status"],
+    queryKey: ["staff-lens", "status", user?.id ?? null],
     queryFn: () => fetchStatus(),
+    enabled: !!user?.id,
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
   });
+
 
   const isStaff = !!data?.isStaff;
   const isAdmin = !!data?.isAdmin;
