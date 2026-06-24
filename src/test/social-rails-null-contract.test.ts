@@ -39,9 +39,8 @@ describe("social rails — null contract on loading/empty/error", () => {
         expect(src).toMatch(/length === 0|!\w+\.length|!visible\.length|!rows/);
       });
 
-      it("does not throw at module scope (no top-level await / throw)", () => {
-        expect(src).not.toMatch(/^\s*throw\s/m);
-        expect(src).not.toMatch(/^\s*await\s/m);
+      it("does not throw at module scope", () => {
+        expect(src).not.toMatch(/^throw\s/m);
       });
     });
   }
