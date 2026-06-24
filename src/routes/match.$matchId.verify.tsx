@@ -78,13 +78,37 @@ function MatchVerifyPage() {
       return scanFn({ data: { match_id: matchId, qr_token: token } });
     },
     onSuccess: (res: any) => {
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [, forceTick] = useState(0);
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const id = setInterval(() => {
+      forceTick((x) => x + 1);
+      if (Date.now() >= cooldownUntil) setCooldownUntil(null);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [cooldownUntil]);
+
+  const scan = useMutation({
+    mutationFn: () => {
+      if (!token) throw new Error("Missing QR token");
+      return scanFn({ data: { match_id: matchId, qr_token: token } });
+    },
+    onSuccess: (res: any) => {
       if (res.attended) toast.success("Both players verified! Score reporting is now unlocked.");
       else if (res.alreadyScanned) toast.info("Already verified. Waiting for your opponent.");
       else toast.success("You're verified! Waiting for opponent to scan.");
       refetchMatch();
     },
     onError: (e: any) => {
-      const msg = e?.message ?? "Verification failed";
+      const parsed = parseScanError(e);
+      if (parsed.code === "rate_limited") {
+        const secs = parsed.retry_after_seconds ?? 60;
+        setCooldownUntil(Date.now() + secs * 1000);
+        toast.error(`Too many invalid attempts. Try again in ${secs}s.`);
+        return;
+      }
+      const msg = parsed.code;
       if (msg === "invalid_qr_token") toast.error("Invalid QR code. Ask your opponent to open the match page.");
       else if (msg === "qr_token_expired") toast.error("This QR code has expired. Ask your opponent to re-accept the match to issue a new one.");
       else if (msg === "not_participant") toast.error("You are not a participant in this match.");
@@ -98,6 +122,7 @@ function MatchVerifyPage() {
   const autoScanned = useRef(false);
   useEffect(() => {
     if (autoScanned.current) return;
+    if (cooldownUntil) return;
     if (!isReady || !user || !token || !matchInfo) return;
     if (matchInfo.status !== "accepted") return;
     if (matchInfo.qr_token_expires_at && new Date(matchInfo.qr_token_expires_at).getTime() < Date.now()) return;
