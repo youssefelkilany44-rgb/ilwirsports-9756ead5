@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { memo, useMemo, useRef } from "react";
+import { motion, useInView, type Variants } from "framer-motion";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import {
+  PROOF_MOTION_TOKENS,
+  type ProofMotionMode,
+  type ProofMotionTokens,
+} from "./proof-tiles-motion";
 
 export type StatTone = "emerald" | "gold";
 
@@ -8,6 +15,10 @@ export interface GlobalProofTilesProps {
   sessions: number | null | undefined;
   clubs: number | null | undefined;
   mvps: number | null | undefined;
+  /** Switch between subtle and premium cascades. Defaults to "premium". */
+  motionMode?: ProofMotionMode;
+  /** Override individual timing tokens. */
+  motionTokens?: Partial<ProofMotionTokens>;
 }
 
 interface TileConfig {
@@ -22,73 +33,95 @@ interface TileConfig {
 /**
  * Global proof tiles for the Home screen.
  *
- * Premium sequenced entrance — tiles cascade in together with a soft lift,
- * shimmer sweep, glow-dot pulse, and icon pop. Honors prefers-reduced-motion.
+ * - Scroll-triggered cascade (animates only when in viewport).
+ * - Configurable timing via `motionMode` + `motionTokens`.
+ * - Honors prefers-reduced-motion AND the manual motion preference store.
+ * - Memoized + rAF-friendly: framer-motion batches via rAF internally; we keep
+ *   variants stable via useMemo so low-end devices don't re-compute per render.
  */
-export function GlobalProofTiles({ sessions, clubs, mvps }: GlobalProofTilesProps) {
-  const reduce = useReducedMotion();
+function GlobalProofTilesImpl({
+  sessions,
+  clubs,
+  mvps,
+  motionMode = "premium",
+  motionTokens,
+}: GlobalProofTilesProps) {
+  const { reduced } = useMotionPreference();
+  const ref = useRef<HTMLElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 0.35 });
 
-  const tiles: TileConfig[] = [
-    { label: "Sessions", raw: sessions, tone: "emerald", to: "/sessions", guide: "hosted worldwide", icon: "⚡" },
-    { label: "Clubs", raw: clubs, tone: "emerald", to: "/clubs", guide: "active brotherhoods", icon: "🛡️" },
-    { label: "MVPs", raw: mvps, tone: "gold", to: "/leaderboards", guide: "players honoured", icon: "👑" },
-  ];
+  const t = useMemo<ProofMotionTokens>(
+    () => ({ ...PROOF_MOTION_TOKENS[motionMode], ...motionTokens }),
+    [motionMode, motionTokens],
+  );
 
-  const container: Variants = {
-    hidden: {},
-    show: {
-      transition: reduce
-        ? { staggerChildren: 0 }
-        : { staggerChildren: 0.12, delayChildren: 0.08 },
-    },
-  };
+  const tiles = useMemo<TileConfig[]>(
+    () => [
+      { label: "Sessions", raw: sessions, tone: "emerald", to: "/sessions", guide: "hosted worldwide", icon: "⚡" },
+      { label: "Clubs", raw: clubs, tone: "emerald", to: "/clubs", guide: "active brotherhoods", icon: "🛡️" },
+      { label: "MVPs", raw: mvps, tone: "gold", to: "/leaderboards", guide: "players honoured", icon: "👑" },
+    ],
+    [sessions, clubs, mvps],
+  );
 
-  const item: Variants = reduce
-    ? {
-        hidden: { opacity: 0 },
-        show: { opacity: 1, transition: { duration: 0.2 } },
-      }
-    : {
+  const { container, item, icon, dot } = useMemo<{
+    container: Variants;
+    item: Variants;
+    icon: Variants;
+    dot: Variants;
+  }>(() => {
+    if (reduced) {
+      return {
+        container: { hidden: {}, show: { transition: { staggerChildren: 0 } } },
+        item: { hidden: { opacity: 0 }, show: { opacity: 1, transition: { duration: 0.2 } } },
+        icon: { hidden: { opacity: 0 }, show: { opacity: 1 } },
+        dot: { hidden: { opacity: 1 }, show: { opacity: 1 } },
+      };
+    }
+    return {
+      container: {
+        hidden: {},
+        show: { transition: { staggerChildren: t.stagger, delayChildren: t.delayChildren } },
+      },
+      item: {
         hidden: { opacity: 0, y: 28, scale: 0.88, filter: "blur(6px)" },
         show: {
           opacity: 1,
           y: 0,
           scale: 1,
           filter: "blur(0px)",
-          transition: { type: "spring", stiffness: 320, damping: 22, mass: 0.9 },
+          transition: { type: "spring", ...t.spring },
         },
-      };
-
-  const icon: Variants = reduce
-    ? { hidden: { opacity: 0 }, show: { opacity: 1 } }
-    : {
+      },
+      icon: {
         hidden: { scale: 0.4, rotate: -25, opacity: 0 },
         show: {
           scale: 1,
           rotate: 0,
           opacity: 1,
-          transition: { type: "spring", stiffness: 480, damping: 14, delay: 0.18 },
+          transition: { type: "spring", stiffness: 480, damping: 14, delay: t.iconDelay },
         },
-      };
-
-  const dot: Variants = reduce
-    ? { hidden: { opacity: 1 }, show: { opacity: 1 } }
-    : {
+      },
+      dot: {
         hidden: { scale: 0, opacity: 0 },
         show: {
           scale: [0, 1.6, 1],
           opacity: [0, 1, 1],
-          transition: { duration: 0.7, delay: 0.32, times: [0, 0.55, 1] },
+          transition: { duration: t.dotDuration, delay: t.iconDelay + 0.14, times: [0, 0.55, 1] },
         },
-      };
+      },
+    };
+  }, [reduced, t]);
 
   return (
     <motion.section
+      ref={ref}
       className="mx-5 mt-5 grid grid-cols-3 gap-2.5"
       data-testid="global-proof-tiles"
+      data-motion-mode={motionMode}
       variants={container}
       initial="hidden"
-      animate="show"
+      animate={inView ? "show" : "hidden"}
     >
       {tiles.map((s) => {
         const hasValue = typeof s.raw === "number" && Number.isFinite(s.raw);
@@ -99,7 +132,7 @@ export function GlobalProofTiles({ sessions, clubs, mvps }: GlobalProofTilesProp
           : `${displayValue} ${s.label} — ${s.guide}`;
 
         return (
-          <motion.div key={s.label} variants={item} className="relative">
+          <motion.div key={s.label} variants={item} className="relative will-change-transform">
             <Link
               to={s.to}
               aria-label={ariaLabel}
@@ -116,8 +149,7 @@ export function GlobalProofTiles({ sessions, clubs, mvps }: GlobalProofTilesProp
                   : "border-emerald-core/35 bg-gradient-to-b from-[oklch(0.18_0.06_158_/_0.8)] to-card/70 shadow-[0_8px_28px_-8px_oklch(0.45_0.16_160_/_0.3),inset_0_1px_0_oklch(0.68_0.18_160_/_0.2)] hover:border-emerald-core/55 focus-visible:ring-emerald-core")
               }
             >
-              {/* shimmer sweep */}
-              {!reduce && (
+              {!reduced && t.shimmer && inView && (
                 <motion.span
                   aria-hidden
                   className="pointer-events-none absolute inset-0 -translate-x-full"
@@ -129,7 +161,7 @@ export function GlobalProofTiles({ sessions, clubs, mvps }: GlobalProofTilesProp
                   }}
                   initial={{ x: "-120%" }}
                   animate={{ x: "120%" }}
-                  transition={{ duration: 1.1, delay: 0.55, ease: "easeOut" }}
+                  transition={{ duration: t.shimmerDuration, delay: 0.55, ease: "easeOut" }}
                 />
               )}
 
@@ -202,3 +234,5 @@ export function GlobalProofTiles({ sessions, clubs, mvps }: GlobalProofTilesProp
     </motion.section>
   );
 }
+
+export const GlobalProofTiles = memo(GlobalProofTilesImpl);
