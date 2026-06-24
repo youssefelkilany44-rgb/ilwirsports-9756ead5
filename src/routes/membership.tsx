@@ -641,7 +641,7 @@ function MembershipLanding() {
                 <strong className="text-foreground">
                   What happens when I move down a tier?
                 </strong>{" "}
-                Higher-tier features hide. Your history, sessions, communities
+                Higher-tier features hide. Your history, sessions, clubs
                 and achievements are always kept.
               </div>
             </AccordionContent>
