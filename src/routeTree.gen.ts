@@ -261,6 +261,7 @@ import { Route as AdminNotificationsDeepLinkTesterRouteImport } from './routes/a
 import { Route as AdminNotificationsCampaignsRouteImport } from './routes/admin.notifications.campaigns'
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
+import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
@@ -1607,6 +1608,12 @@ const AdminInviteTokenRoute = AdminInviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminFlexDisputesMatchIdRoute =
+  AdminFlexDisputesMatchIdRouteImport.update({
+    id: '/flex-disputes/$matchId',
+    path: '/flex-disputes/$matchId',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -2125,6 +2132,7 @@ export interface FileRoutesByFullPath {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -2429,6 +2437,7 @@ export interface FileRoutesByTo {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -2738,6 +2747,7 @@ export interface FileRoutesById {
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
   '/admin/notifications/campaigns': typeof AdminNotificationsCampaignsRouteWithChildren
@@ -3047,6 +3057,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
@@ -3351,6 +3362,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
@@ -3659,6 +3671,7 @@ export interface FileRouteTypes {
     | '/_tabs/chats_/admin-support'
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
     | '/admin/notifications/campaigns'
@@ -5682,6 +5695,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminInviteTokenRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/flex-disputes/$matchId': {
+      id: '/admin/flex-disputes/$matchId'
+      path: '/flex-disputes/$matchId'
+      fullPath: '/admin/flex-disputes/$matchId'
+      preLoaderRoute: typeof AdminFlexDisputesMatchIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/articles/$id': {
       id: '/admin/articles/$id'
       path: '/$id'
@@ -6328,6 +6348,7 @@ interface AdminRouteChildren {
   AdminWebhookLogsRoute: typeof AdminWebhookLogsRoute
   AdminXpAuditRoute: typeof AdminXpAuditRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminFlexDisputesMatchIdRoute: typeof AdminFlexDisputesMatchIdRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
 }
 
@@ -6401,6 +6422,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminWebhookLogsRoute: AdminWebhookLogsRoute,
   AdminXpAuditRoute: AdminXpAuditRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminFlexDisputesMatchIdRoute: AdminFlexDisputesMatchIdRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
 }
 
