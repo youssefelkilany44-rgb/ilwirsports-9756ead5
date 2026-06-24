@@ -148,7 +148,7 @@ function ManageClubPage() {
     if (!confirm("Delete this plan?")) return;
     try {
       await del({ data: { id } });
-      qc.invalidateQueries({ queryKey: ["club-plans", clubId] });
+      qc.invalidateQueries({ queryKey: ["club-plans", clubUuid] });
     } catch (e: any) {
       toast.error(e?.message ?? "Failed");
     }
