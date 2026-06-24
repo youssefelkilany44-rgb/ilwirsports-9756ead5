@@ -133,12 +133,30 @@ function CompetePage() {
 
   const { user } = useAuth();
   const snapshotFn = useServerFn(getMyCompeteSnapshot);
-  const { data: snapshot } = useQuery({
+  const {
+    data: snapshot,
+    isLoading: isSnapLoading,
+    isFetching: isSnapFetching,
+    refetch: refetchSnapshot,
+    dataUpdatedAt: snapUpdatedAt,
+  } = useQuery({
     queryKey: ["compete-snapshot", user?.id],
     queryFn: () => snapshotFn(),
     enabled: !!user,
     staleTime: 60_000,
   });
+  const [snapStatus, setSnapStatus] = useState<string | null>(null);
+  const handleRefreshSnapshot = async () => {
+    setSnapStatus("Refreshing…");
+    try {
+      await refetchSnapshot();
+      setSnapStatus("Updated just now");
+    } catch {
+      setSnapStatus("Couldn't refresh");
+    }
+    setTimeout(() => setSnapStatus(null), 2500);
+  };
+  void snapUpdatedAt;
 
   return (
     <main className="mx-auto max-w-3xl pb-6">
