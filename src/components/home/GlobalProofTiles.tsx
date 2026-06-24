@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { memo, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { motion, useInView, type Variants } from "framer-motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { trackOnce } from "@/lib/analytics";
 import {
   PROOF_MOTION_TOKENS,
   type ProofMotionMode,
@@ -49,6 +50,16 @@ function GlobalProofTilesImpl({
   const { reduced } = useMotionPreference();
   const ref = useRef<HTMLElement | null>(null);
   const inView = useInView(ref, { once: true, amount: 0.35 });
+
+  // Fire a one-shot analytics event the first time the cascade actually plays
+  // in this browser session. Skipped when reduced-motion is on (no cascade).
+  useEffect(() => {
+    if (!inView || reduced) return;
+    trackOnce("home_proof_tiles_cascade_play", "home_proof_tiles_cascade_play", {
+      motion_mode: motionMode,
+    });
+  }, [inView, reduced, motionMode]);
+
 
   const t = useMemo<ProofMotionTokens>(
     () => ({ ...PROOF_MOTION_TOKENS[motionMode], ...motionTokens }),
@@ -119,6 +130,8 @@ function GlobalProofTilesImpl({
       className="mx-5 mt-5 grid grid-cols-3 gap-2.5"
       data-testid="global-proof-tiles"
       data-motion-mode={motionMode}
+      data-reduced-motion={reduced ? "true" : "false"}
+      data-in-view={inView ? "true" : "false"}
       variants={container}
       initial="hidden"
       animate={inView ? "show" : "hidden"}
