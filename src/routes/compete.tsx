@@ -18,6 +18,7 @@ import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingS
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -147,12 +148,16 @@ function CompetePage() {
   });
   const [snapStatus, setSnapStatus] = useState<string | null>(null);
   const handleRefreshSnapshot = async () => {
-    setSnapStatus("Refreshing…");
-    try {
-      await refetchSnapshot();
-      setSnapStatus("Updated just now");
-    } catch {
+    if (isSnapFetching) return;
+    setSnapStatus("Updating…");
+    const result = await refetchSnapshot();
+    if (result.error) {
       setSnapStatus("Couldn't refresh");
+      toast.error("Couldn't refresh your compete snapshot", {
+        description: (result.error as Error)?.message ?? "Please try again in a moment.",
+      });
+    } else {
+      setSnapStatus("Updated just now");
     }
     setTimeout(() => setSnapStatus(null), 2500);
   };
