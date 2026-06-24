@@ -665,22 +665,12 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
     const step = (data as any)?.failedStep;
     if (src === "error" && err && lastErrorToastRef.current !== err) {
       lastErrorToastRef.current = err;
-      toast.error("Weekly plan unavailable", {
-        description: cid ? `${err} (ref: ${cid}${step ? ` @${step}` : ""})` : err,
-        action: { label: "Retry", onClick: () => refetch() },
-        cancel: cid
-          ? {
-              label: "Copy ref",
-              onClick: async () => {
-                const { copyTextWithFallback } = await import("@/lib/clipboard");
-                const ok = await copyTextWithFallback(
-                  step ? `${cid}@${step}` : String(cid),
-                );
-                if (ok) toast.success("Reference copied");
-                else toast.error("Copy failed");
-              },
-            }
-          : undefined,
+      showServerFnErrorToast({
+        title: "Weekly plan unavailable",
+        error: err,
+        correlationId: cid,
+        failedStep: step,
+        onRetry: () => refetch(),
       });
     }
     if (src !== "error") lastErrorToastRef.current = null;
