@@ -561,7 +561,7 @@ function MembershipLanding() {
         {/* Risk reversal */}
         <div className="mx-auto mt-6 max-w-6xl flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-emerald-400" />
-          <span>Cancel anytime · no lock-in. Your history, sessions and communities stay yours.</span>
+          <span>Cancel anytime · no lock-in. Your history, sessions and clubs stay yours.</span>
         </div>
       </section>
 
