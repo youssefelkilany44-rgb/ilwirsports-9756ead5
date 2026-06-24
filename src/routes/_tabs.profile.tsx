@@ -668,6 +668,19 @@ export function AiPlanCard({ whyDeen, profile }: { whyDeen: string | null; profi
       toast.error("Weekly plan unavailable", {
         description: cid ? `${err} (ref: ${cid}${step ? ` @${step}` : ""})` : err,
         action: { label: "Retry", onClick: () => refetch() },
+        cancel: cid
+          ? {
+              label: "Copy ref",
+              onClick: async () => {
+                const { copyTextWithFallback } = await import("@/lib/clipboard");
+                const ok = await copyTextWithFallback(
+                  step ? `${cid}@${step}` : String(cid),
+                );
+                if (ok) toast.success("Reference copied");
+                else toast.error("Copy failed");
+              },
+            }
+          : undefined,
       });
     }
     if (src !== "error") lastErrorToastRef.current = null;
