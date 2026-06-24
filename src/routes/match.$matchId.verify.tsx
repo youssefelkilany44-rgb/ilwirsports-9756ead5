@@ -144,19 +144,50 @@ function MatchVerifyPage() {
       </div>
 
       <div className="mt-8">
-        {bothVerified ? (
+        {!matchLoading && matchInfo === null ? (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Match not found</p>
+            <p className="mt-1 text-sm text-mist">This match may have been cancelled or the link is incorrect.</p>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+          </div>
+        ) : matchInfo && matchInfo.status !== "accepted" && !bothVerified ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" />
+            <p className="font-display text-base font-bold text-pearl">Match not ready</p>
+            <p className="mt-1 text-sm text-mist">Both players need to accept the match before QR verification opens.</p>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+          </div>
+        ) : bothVerified ? (
           <div className="rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-5">
             <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-glow" />
             <p className="font-display text-base font-bold text-pearl">Both players verified</p>
             <p className="mt-1 text-sm text-mist">Score reporting is now unlocked.</p>
           </div>
         ) : !token ? (
-          <p className="text-sm text-rose-400">Invalid QR link. Ask your opponent to open the match and show you the QR code.</p>
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Invalid QR link</p>
+            <p className="mt-1 text-sm text-mist">Ask your opponent to open the match page and show you the QR code again.</p>
+          </div>
+        ) : scan.isError ? (
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+            <p className="font-display text-base font-bold text-pearl">Verification failed</p>
+            <p className="mt-1 text-sm text-mist">
+              {(scan.error as any)?.message === "invalid_qr_token" ? "This QR code doesn't match the active match. Ask your opponent to refresh." :
+               (scan.error as any)?.message === "not_participant" ? "You are not a participant in this match." :
+               (scan.error as any)?.message === "match_not_found" ? "Match not found — it may have been cancelled." :
+               (scan.error as any)?.message === "match_not_ready" ? "Match isn't accepted yet — try again once both players have accepted." :
+               "Something went wrong. Please try again."}
+            </p>
+            <button onClick={() => scan.mutate()} className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx">Try again</button>
+          </div>
         ) : (
           <button
             onClick={() => scan.mutate()}
             disabled={scan.isPending}
-            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60"
+            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
           >
             {scan.isPending ? <span className="flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Verifying…</span>
             : scan.isSuccess ? <span className="flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" />Verified ✓</span>
@@ -164,6 +195,7 @@ function MatchVerifyPage() {
           </button>
         )}
       </div>
+
       <p className="mt-6 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
     </div>
   );
