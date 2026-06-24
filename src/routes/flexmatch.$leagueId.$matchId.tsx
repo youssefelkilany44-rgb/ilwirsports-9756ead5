@@ -213,6 +213,19 @@ function FlexMatchDetail() {
         )}
       </SectionCard>
 
+      {match.status === "accepted" && match.qr_token && (
+        <QrTrustGate
+          matchId={match.id}
+          qrToken={match.qr_token}
+          aScannedAt={match.side_a_scanned_at}
+          bScannedAt={match.side_b_scanned_at}
+          aName={participants.find((p) => p.side === "a" && !p.isPartner)?.profile?.display_name ?? "Side A"}
+          bName={participants.find((p) => p.side === "b" && !p.isPartner)?.profile?.display_name ?? "Side B"}
+        />
+      )}
+
+
+
       {/* Score / Result */}
       {result ? (
         <ResultCard
