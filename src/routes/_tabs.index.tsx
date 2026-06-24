@@ -26,6 +26,7 @@ import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
+import { GlobalProofTiles } from "@/components/home/GlobalProofTiles";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 
