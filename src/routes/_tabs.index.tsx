@@ -887,7 +887,7 @@ function HomePage() {
                 }
               `}</style>
             </div>
-            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow transition-colors group-hover:bg-emerald-core/20">
+            <span className="rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-5 py-2.5 font-display text-[11px] font-bold uppercase tracking-[0.22em] text-onyx shadow-[0_4px_16px_-4px_oklch(0.45_0.16_160_/_0.5)] transition-all hover:shadow-[0_8px_24px_-4px_oklch(0.45_0.16_160_/_0.7)] hover:scale-[1.03] active:scale-[0.98]">
               Explore
             </span>
           </div>
@@ -897,9 +897,45 @@ function HomePage() {
       {/* Sponsor dock — premium "Powered by" surface */}
       <SponsorDock variant="full" />
 
-      <p className="mt-6 px-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
-        Iman · Leadership · Workrate · Ikhlas · Respect
-      </p>
+      {/* 5 Pillars — Islamic premium strip */}
+      <div className="relative mx-5 mt-8 mb-2 overflow-hidden rounded-2xl border border-gold/20 bg-gradient-to-b from-gold/[0.04] to-transparent px-4 py-5">
+        {/* Decorative top border */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-8 top-0 h-px"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 75%, transparent) 50%, transparent)",
+          }}
+        />
+        <p className="text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-gold/70">
+          The five pillars of ILWIR
+        </p>
+        <div className="mt-2.5 flex items-center justify-center gap-2 flex-wrap">
+          {["Iman", "Leadership", "Workrate", "Ikhlas", "Respect"].map((p, i, arr) => (
+            <span key={p} className="flex items-center gap-2">
+              <span className="font-display text-[12px] font-bold uppercase tracking-[0.2em] text-pearl/90">
+                {p}
+              </span>
+              {i < arr.length - 1 && (
+                <span aria-hidden className="h-1 w-1 rounded-full bg-gold/60" />
+              )}
+            </span>
+          ))}
+        </div>
+        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
+          No Ego. Just ILWIR.
+        </p>
+        {/* Decorative bottom border */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-12 bottom-0 h-px opacity-60"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 50%, transparent), transparent)",
+          }}
+        />
+      </div>
     </div>
   );
 }
