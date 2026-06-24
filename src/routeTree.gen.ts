@@ -231,6 +231,7 @@ import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
+import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
@@ -1452,6 +1453,11 @@ const MatchMatchIdVerifyRoute = MatchMatchIdVerifyRouteImport.update({
   path: '/match/$matchId/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MatchMatchIdScanAuditRoute = MatchMatchIdScanAuditRouteImport.update({
+  id: '/match/$matchId/scan-audit',
+  path: '/match/$matchId/scan-audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
   id: '/lovable/email/suppression',
   path: '/lovable/email/suppression',
@@ -2148,6 +2154,7 @@ export interface FileRoutesByFullPath {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -2450,6 +2457,7 @@ export interface FileRoutesByTo {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -2759,6 +2767,7 @@ export interface FileRoutesById {
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
@@ -3067,6 +3076,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
+    | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3369,6 +3379,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
+    | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3677,6 +3688,7 @@ export interface FileRouteTypes {
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
     | '/lovable/email/suppression'
+    | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
@@ -3857,6 +3869,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
@@ -5459,6 +5472,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchMatchIdVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/match/$matchId/scan-audit': {
+      id: '/match/$matchId/scan-audit'
+      path: '/match/$matchId/scan-audit'
+      fullPath: '/match/$matchId/scan-audit'
+      preLoaderRoute: typeof MatchMatchIdScanAuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/suppression': {
       id: '/lovable/email/suppression'
       path: '/lovable/email/suppression'
@@ -6721,6 +6741,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
