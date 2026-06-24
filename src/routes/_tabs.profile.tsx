@@ -102,8 +102,10 @@ const aiPlanFallback = () => ({
   why: null,
   source: "error" as const,
   weekStart: new Date().toISOString().slice(0, 10),
-  nextRefreshAt: null,
+  nextRefreshAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
   error: "Weekly plan temporarily unavailable. Please try again shortly.",
+  correlationId: "soft-fallback" as any,
+  failedStep: "cache-read" as const,
   fallback: true as const,
 });
 
@@ -244,7 +246,7 @@ function ProfilePage() {
   const fetchPlan = useServerFn(getAiIdentityPlan);
   const planQ = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => callServerFnWithRetry("getAiIdentityPlan", () => fetchPlan(), {
+    queryFn: () => callServerFnWithRetry<any>("getAiIdentityPlan", () => fetchPlan(), {
       fallback: aiPlanFallback,
       maxRetries: 2,
     }),
@@ -255,7 +257,7 @@ function ProfilePage() {
   });
   const completionsQ = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => callServerFnWithRetry("getPlanCompletions", () => fetchPlanCompletions(), {
+    queryFn: () => callServerFnWithRetry<any>("getPlanCompletions", () => fetchPlanCompletions(), {
       fallback: planCompletionsFallback,
       maxRetries: 2,
     }),
@@ -761,7 +763,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
 
   const { data, isFetching, refetch } = useQuery({
     queryKey: ["ai-plan", user?.id],
-    queryFn: () => callServerFnWithRetry("getAiIdentityPlan", () => fn(), {
+    queryFn: () => callServerFnWithRetry<any>("getAiIdentityPlan", () => fn(), {
       fallback: aiPlanFallback,
       maxRetries: 2,
     }),
@@ -793,7 +795,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
   }, [data, refetch]);
   const { data: completions } = useQuery({
     queryKey: ["plan-completions", user?.id],
-    queryFn: () => callServerFnWithRetry("getPlanCompletions", () => completionsFn(), {
+    queryFn: () => callServerFnWithRetry<any>("getPlanCompletions", () => completionsFn(), {
       fallback: planCompletionsFallback,
       maxRetries: 2,
     }),
@@ -1400,7 +1402,7 @@ function XpActivityFeed() {
     enabled: !!user,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
-      callServerFnWithRetry("getXpFeedPage", () =>
+      callServerFnWithRetry<any>("getXpFeedPage", () =>
         fn({ data: { cursor: pageParam, limit: 30, reasons: reasons.length ? reasons : null, sort } }), {
           fallback: { items: [], nextCursor: null, error: "XP feed temporarily unavailable.", fallback: true as const },
           maxRetries: 2,

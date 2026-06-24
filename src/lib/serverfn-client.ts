@@ -262,7 +262,7 @@ export async function callServerFnWithRetry<T>(
     attempt: maxAttempts,
     maxAttempts,
     status: "error",
-    httpStatus: extractStatus(lastError),
+    httpStatus: extractStatus(lastError) ?? null,
     responsePayload: lastPayload,
     exception: lastError ? exceptionMessage(lastError) : "Unknown server function failure",
     nextRetryInMs: null,
