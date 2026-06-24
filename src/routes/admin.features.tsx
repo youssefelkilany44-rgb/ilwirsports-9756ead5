@@ -149,7 +149,8 @@ function AdminFeaturesPage() {
     if (error) {
       toast.error(`Failed to save ${META[k].label}: ${error.message}`);
     } else {
-      toast.success(`${META[k].label} updated`);
+      toast.success(`${META[k].label} updated · live now`);
+      markSaved(k);
     }
   }
 
