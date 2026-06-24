@@ -198,6 +198,7 @@ function CompetePage() {
         onOpenChange={(v) => { if (!v) setCreateKind(null); }}
         kind={createKind ?? "league"}
       />
+      </div>
     </main>
   );
 }
