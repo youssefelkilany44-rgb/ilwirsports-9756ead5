@@ -15,6 +15,7 @@ import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
+import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
