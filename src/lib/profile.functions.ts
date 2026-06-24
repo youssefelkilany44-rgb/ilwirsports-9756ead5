@@ -288,6 +288,10 @@ Strict JSON schema:
 
 // Returns the persisted weekly plan for the current week, generating + saving
 // it on first call. Enforces max 4 plans / calendar month. Idempotent.
+//
+// Soft-auth: a missing/expired bearer must NOT throw a 401 Response — that
+// surfaces as "Error: [object Response]" + blank screen. Instead return a
+// structured signed-out payload so the UI renders an empty plan preview.
 export const getAiIdentityPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
