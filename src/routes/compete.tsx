@@ -18,6 +18,7 @@ import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingS
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
