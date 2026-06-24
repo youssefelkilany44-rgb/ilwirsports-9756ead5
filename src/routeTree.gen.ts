@@ -106,6 +106,7 @@ import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
+import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
@@ -797,6 +798,11 @@ const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
 const DmUserIdRoute = DmUserIdRouteImport.update({
   id: '/dm/$userId',
   path: '/dm/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevProofTilesRoute = DevProofTilesRouteImport.update({
+  id: '/dev/proof-tiles',
+  path: '/dev/proof-tiles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
@@ -2054,6 +2060,7 @@ export interface FileRoutesByFullPath {
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2355,6 +2362,7 @@ export interface FileRoutesByTo {
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
@@ -2660,6 +2668,7 @@ export interface FileRoutesById {
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
+  '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
   '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
@@ -2967,6 +2976,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/country/$code'
     | '/dev/permission-denied'
+    | '/dev/proof-tiles'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -3268,6 +3278,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/country/$code'
     | '/dev/permission-denied'
+    | '/dev/proof-tiles'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery/$albumId'
@@ -3572,6 +3583,7 @@ export interface FileRouteTypes {
     | '/clubs/new'
     | '/country/$code'
     | '/dev/permission-denied'
+    | '/dev/proof-tiles'
     | '/dm/$userId'
     | '/email/unsubscribe'
     | '/gallery_/$albumId'
@@ -3793,6 +3805,7 @@ export interface RootRouteChildren {
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
+  DevProofTilesRoute: typeof DevProofTilesRoute
   DmUserIdRoute: typeof DmUserIdRoute
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
@@ -4556,6 +4569,13 @@ declare module '@tanstack/react-router' {
       path: '/dm/$userId'
       fullPath: '/dm/$userId'
       preLoaderRoute: typeof DmUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/proof-tiles': {
+      id: '/dev/proof-tiles'
+      path: '/dev/proof-tiles'
+      fullPath: '/dev/proof-tiles'
+      preLoaderRoute: typeof DevProofTilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dev/permission-denied': {
@@ -6641,6 +6661,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
+  DevProofTilesRoute: DevProofTilesRoute,
   DmUserIdRoute: DmUserIdRoute,
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
