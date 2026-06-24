@@ -831,7 +831,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
   const mutate = useMutation({
     mutationFn: (vars: { category: "sport" | "deen"; title: string; xp: number }) =>
       callServerFnWithRetry<any>("completeMission", () => completeFn({ data: vars }), {
-        fallback: (_error, lastPayload) => ({
+        fallback: (_error: unknown, lastPayload: unknown) => ({
           ok: false,
           alreadyDone: false,
           xpAwarded: 0,
