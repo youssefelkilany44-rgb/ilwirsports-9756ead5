@@ -543,6 +543,8 @@ export const acceptFlexMatch = createServerFn({ method: "POST" })
     if (match.status !== "proposed") throw new Error("not_proposable");
     const { error } = await supabase.from("flex_matches").update({ status: "accepted" }).eq("id", data.match_id);
     if (error) throw new Error(error.message);
+    const qrToken = crypto.randomUUID();
+    await supabase.from("flex_matches").update({ qr_token: qrToken }).eq("id", data.match_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
