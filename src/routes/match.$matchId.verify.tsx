@@ -118,62 +118,86 @@ function MatchVerifyPage() {
   const aScanned = !!(matchInfo?.side_a_scanned_at);
   const bScanned = !!(matchInfo?.side_b_scanned_at);
   const bothVerified = aScanned && bScanned;
+  const tokenExpiresAt = matchInfo?.qr_token_expires_at ? new Date(matchInfo.qr_token_expires_at).getTime() : null;
+  const tokenExpired = !!(tokenExpiresAt && tokenExpiresAt < Date.now()) || (scan.error as any)?.message === "qr_token_expired";
 
   return (
-    <div className="mx-auto max-w-md px-5 py-10 text-center">
-      <Link to="/compete" className="mb-6 inline-flex items-center gap-1.5 text-[11px] text-mist hover:text-pearl">
-        <ArrowLeft className="h-3.5 w-3.5" /> Back to Compete
+    <main className="mx-auto max-w-md px-5 py-10 text-center" aria-labelledby="trust-gate-title">
+      <Link
+        to="/compete"
+        className="mb-6 inline-flex items-center gap-1.5 rounded-md text-[11px] text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Back to Compete
       </Link>
 
       <div className="mx-auto mb-5 grid h-20 w-20 place-items-center rounded-3xl border border-emerald-core/40 bg-gradient-to-br from-emerald-core/30 to-card shadow-[0_8px_32px_-8px_oklch(0.45_0.16_160_/_0.5)]">
-        <ShieldCheck className="h-10 w-10 text-emerald-glow" />
+        <ShieldCheck className="h-10 w-10 text-emerald-glow" aria-hidden="true" />
       </div>
 
-      <h1 className="font-display text-2xl font-black text-pearl">QR Trust Verification</h1>
+      <h1 id="trust-gate-title" className="font-display text-2xl font-black text-pearl">QR Trust Verification</h1>
       <p className="mt-2 text-sm text-mist/80 leading-relaxed">Both players must scan this QR at the venue. No scan — no score. No exceptions.</p>
 
-      <div className="mt-6 flex items-center justify-center gap-3">
+      <div
+        className="mt-6 flex items-center justify-center gap-3"
+        role="status"
+        aria-live="polite"
+        aria-label={`Verification progress: ${aName} ${aScanned ? "verified" : "waiting"}, ${bName} ${bScanned ? "verified" : "waiting"}`}
+      >
         <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${aScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}>
-          {aScanned ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {aScanned ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <div className="h-2 w-2 rounded-full border border-mist/40" aria-hidden="true" />}
           {aName}
         </div>
-        <span className="text-mist/40">·</span>
+        <span className="text-mist/40" aria-hidden="true">·</span>
         <div className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${bScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}>
-          {bScanned ? <CheckCircle2 className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full border border-mist/40" />}
+          {bScanned ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> : <div className="h-2 w-2 rounded-full border border-mist/40" aria-hidden="true" />}
           {bName}
         </div>
       </div>
 
       <div className="mt-8">
         {!matchLoading && matchInfo === null ? (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
-            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left" role="alert">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
             <p className="font-display text-base font-bold text-pearl">Match not found</p>
             <p className="mt-1 text-sm text-mist">This match may have been cancelled or the link is incorrect.</p>
-            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">Back to Compete</Link>
           </div>
         ) : matchInfo && matchInfo.status !== "accepted" && !bothVerified ? (
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left">
-            <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" />
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left" role="alert">
+            <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
             <p className="font-display text-base font-bold text-pearl">Match not ready</p>
             <p className="mt-1 text-sm text-mist">Both players need to accept the match before QR verification opens.</p>
-            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl">Back to Compete</Link>
+            <Link to="/compete" className="mt-3 inline-block rounded-full border border-border bg-card/60 px-4 py-1.5 text-[11px] font-semibold text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">Back to Compete</Link>
           </div>
         ) : bothVerified ? (
-          <div className="rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-5">
-            <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-glow" />
+          <div className="rounded-2xl border border-emerald-core/40 bg-emerald-core/10 p-5" role="status">
+            <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-glow" aria-hidden="true" />
             <p className="font-display text-base font-bold text-pearl">Both players verified</p>
             <p className="mt-1 text-sm text-mist">Score reporting is now unlocked.</p>
           </div>
+        ) : tokenExpired ? (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-5 text-left" role="alert">
+            <AlertTriangle className="mb-2 h-6 w-6 text-amber-300" aria-hidden="true" />
+            <p className="font-display text-base font-bold text-pearl">QR code expired</p>
+            <p className="mt-1 text-sm text-mist">
+              For your safety, QR tokens expire after 24 hours. Ask your opponent to re-accept the match — a fresh QR will be issued automatically.
+            </p>
+            <Link
+              to="/compete"
+              className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              Open match to refresh
+            </Link>
+          </div>
         ) : !token ? (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
-            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left" role="alert">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
             <p className="font-display text-base font-bold text-pearl">Invalid QR link</p>
             <p className="mt-1 text-sm text-mist">Ask your opponent to open the match page and show you the QR code again.</p>
           </div>
         ) : scan.isError ? (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left">
-            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" />
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-left" role="alert">
+            <AlertTriangle className="mb-2 h-6 w-6 text-rose-400" aria-hidden="true" />
             <p className="font-display text-base font-bold text-pearl">Verification failed</p>
             <p className="mt-1 text-sm text-mist">
               {(scan.error as any)?.message === "invalid_qr_token" ? "This QR code doesn't match the active match. Ask your opponent to refresh." :
@@ -182,22 +206,32 @@ function MatchVerifyPage() {
                (scan.error as any)?.message === "match_not_ready" ? "Match isn't accepted yet — try again once both players have accepted." :
                "Something went wrong. Please try again."}
             </p>
-            <button onClick={() => scan.mutate()} className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx">Try again</button>
+            <button
+              type="button"
+              onClick={() => scan.mutate()}
+              aria-label="Retry attendance verification"
+              className="mt-3 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-4 py-1.5 text-[11px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              Try again
+            </button>
           </div>
         ) : (
           <button
+            type="button"
             onClick={() => scan.mutate()}
             disabled={scan.isPending}
-            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
+            aria-label="Confirm I am at the venue and verify attendance"
+            aria-busy={scan.isPending}
+            className="w-full rounded-2xl bg-gradient-to-r from-emerald-core to-emerald-glow py-4 font-display text-base font-bold uppercase tracking-[0.18em] text-onyx shadow-[0_8px_24px_-8px_oklch(0.45_0.16_160_/_0.6)] transition-all hover:scale-[1.02] active:scale-[0.97] disabled:opacity-60 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            {scan.isPending ? <span className="flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />Verifying…</span>
-            : scan.isSuccess ? <span className="flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" />Verified ✓</span>
+            {scan.isPending ? <span className="flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Verifying…</span>
+            : scan.isSuccess ? <span className="flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Verified ✓</span>
             : "I'm at the venue — confirm attendance"}
           </button>
         )}
       </div>
 
       <p className="mt-6 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
-    </div>
+    </main>
   );
 }
