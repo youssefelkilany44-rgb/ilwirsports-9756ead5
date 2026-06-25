@@ -57,6 +57,8 @@ import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonC
 import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentCelebrationsHost";
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
+import { AdSenseLoader } from "@/components/ads/AdSenseLoader";
+
 
 
 function RealtimeNotifications() {
