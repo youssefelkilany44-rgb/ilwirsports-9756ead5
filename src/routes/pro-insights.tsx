@@ -40,7 +40,10 @@ function ProInsightsError({ reset }: { reset?: () => void }) {
           {reset && (
             <button
               type="button"
-              onClick={reset}
+              onClick={() => {
+                track("pro_insights.error_retry");
+                reset();
+              }}
               className="rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]"
             >
               Try again
