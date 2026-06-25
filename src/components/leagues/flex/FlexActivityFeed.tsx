@@ -6,9 +6,9 @@ import { SubTabSkeleton } from "./FlexLeagueShell";
  * `flex_rating_history` to render entries like:
  *   "Yusuf def. Imran 6-4 6-2 · +18 rating"
  *
- * Reactions are tracked client-side via localStorage (one tap per emoji per
- * entry per device). Counts are local-only — a true cross-device reactions
- * table is intentionally out of scope for this additive sub-batch.
+ * Reactions are persisted in the `flex_feed_reactions` table (RLS-protected,
+ * one row per user/match/emoji). A Supabase realtime subscription keeps
+ * counts in sync across devices so two users see each other's reactions live.
  *
  * Share-to-story renders the entry into an offscreen canvas → PNG and routes
  * through `shareImageWithCaption` (save-first, then native/Web Share Sheet
