@@ -297,6 +297,179 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 /* ── Standings ────────────────────────────────────────────────────────── */
 
+/* ── TabRail (a11y + scroll hint + edge fades) ────────────────────────── */
+
+function TabRail<T extends string>({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: ReadonlyArray<{ k: T; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  active: T;
+  onChange: (k: T) => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      setEdges({
+        left: el.scrollLeft > 4,
+        right: max > 4 && el.scrollLeft < max - 4,
+      });
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [tabs.length]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const idx = tabs.findIndex((t) => t.k === active);
+    if (idx < 0) return;
+    let next = idx;
+    if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    onChange(tabs[next].k);
+    requestAnimationFrame(() => {
+      tabRefs.current[next]?.focus();
+      tabRefs.current[next]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    });
+  };
+
+  return (
+    <div className="relative mt-5">
+      {/* Edge fades */}
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-8 bg-gradient-to-r from-[#06090a] to-transparent transition-opacity ${edges.left ? "opacity-100" : "opacity-0"}`}
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-10 bg-gradient-to-l from-[#06090a] to-transparent transition-opacity ${edges.right ? "opacity-100" : "opacity-0"}`}
+      />
+      {/* Scroll hint chevron on the right edge when more is available */}
+      {edges.right && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-1/2 z-20 -translate-y-1/2 motion-safe:animate-pulse motion-reduce:animate-none"
+        >
+          <ChevronRight className="size-4 text-pearl/60" />
+        </div>
+      )}
+
+      <div
+        ref={scrollerRef}
+        role="tablist"
+        aria-label="Flex league sections"
+        aria-orientation="horizontal"
+        onKeyDown={onKeyDown}
+        className="px-4 flex gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory scroll-px-4"
+      >
+        {tabs.map(({ k, label, icon: Icon }, i) => {
+          const selected = active === k;
+          return (
+            <button
+              key={k}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              role="tab"
+              id={`flex-tab-${k}`}
+              aria-selected={selected}
+              aria-label={label}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onChange(k)}
+              className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a] ${
+                selected
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Icon className="size-3.5" aria-hidden="true" />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── ProInsightsCard ──────────────────────────────────────────────────── */
+
+function ProInsightsCard({ locked }: { locked: boolean }) {
+  const sharedSurface =
+    "relative block w-full overflow-hidden rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]";
+
+  if (locked) {
+    return (
+      <button
+        type="button"
+        aria-label="Pro insights — locked. Upgrade to Pro to unlock."
+        onClick={() =>
+          toast("Pro insights is a Pro perk", {
+            description:
+              "Upgrade to Pro to unlock division win-rate trends, opponent strength curves, and Honours velocity.",
+          })
+        }
+        className={`${sharedSurface} border-white/10 bg-white/[0.03] hover:bg-white/[0.05]`}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.12)] blur-3xl" />
+        <div className="relative flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-pearl/50">
+              <Lock className="size-3" aria-hidden="true" /> Pro insights
+            </p>
+            <h3 className="mt-1 font-display text-base font-bold text-pearl/80">Locked — Pro only</h3>
+            <p className="mt-1 text-[12px] leading-relaxed text-mist">
+              Tap to learn how Pro unlocks division win-rate trends, opponent strength curves, and Honours velocity.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.04] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl/60">
+            Pro
+          </span>
+        </div>
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      to="/pro-insights"
+      aria-label="Open Pro insights"
+      className={`${sharedSurface} border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)] hover:brightness-110`}
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl" />
+      <div className="relative flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">⚡ Pro insights</p>
+          <h3 className="mt-1 font-display text-base font-bold text-pearl">Coming soon — Pro analytics</h3>
+          <p className="mt-1 text-[12px] leading-relaxed text-pearl/70">
+            Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked for Pro members.
+          </p>
+        </div>
+        <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
+          Pro <ChevronRight className="size-3" aria-hidden="true" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+
 type FlexStandingRow = {
   user_id: string;
   played: number; won: number; lost: number;
