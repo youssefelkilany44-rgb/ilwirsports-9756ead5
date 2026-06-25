@@ -527,18 +527,19 @@ function TeachingEmpty({
   return (
     <div className="px-4 mt-5 space-y-3">
       <p className="text-xs text-muted-foreground leading-relaxed">{intro}</p>
-      <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
-        <div className="text-sm font-semibold">{title}</div>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">{body}</p>
+      <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-center">
+        <div className="text-sm font-semibold text-pearl">{title}</div>
+        <p className="mt-1.5 text-xs text-mist leading-relaxed max-w-sm mx-auto">{body}</p>
         {cta && (
           <button
             onClick={cta.onClick}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-medium"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-2 text-xs font-semibold shadow-[0_2px_12px_rgba(52,211,153,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
             <Swords className="size-3.5" /> {cta.label}
           </button>
         )}
       </div>
+
     </div>
   );
 }
