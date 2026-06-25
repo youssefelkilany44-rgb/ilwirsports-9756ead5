@@ -14,9 +14,10 @@ import { SubTabSkeleton } from "./FlexLeagueShell";
  * through `shareImageWithCaption` (save-first, then native/Web Share Sheet
  * with the IG Stories deep-link path).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Share2, TrendingUp } from "lucide-react";
+import { RefreshCw, Share2, TrendingUp, Wifi } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { shareImageWithCaption } from "@/lib/native-share";
