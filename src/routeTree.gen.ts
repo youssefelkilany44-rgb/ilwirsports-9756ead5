@@ -86,6 +86,7 @@ import { Route as SettingsNotificationsRouteImport } from './routes/settings.not
 import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
 import { Route as SettingsDataRouteImport } from './routes/settings.data'
 import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
+import { Route as SettingsAdsDebugRouteImport } from './routes/settings.ads-debug'
 import { Route as SettingsAccountRouteImport } from './routes/settings.account'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as SessionsMineRouteImport } from './routes/sessions.mine'
@@ -702,6 +703,11 @@ const SettingsDataRoute = SettingsDataRouteImport.update({
 const SettingsBarakahRoute = SettingsBarakahRouteImport.update({
   id: '/barakah',
   path: '/barakah',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAdsDebugRoute = SettingsAdsDebugRouteImport.update({
+  id: '/ads-debug',
+  path: '/ads-debug',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsAccountRoute = SettingsAccountRouteImport.update({
@@ -2108,6 +2114,7 @@ export interface FileRoutesByFullPath {
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
+  '/settings/ads-debug': typeof SettingsAdsDebugRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -2414,6 +2421,7 @@ export interface FileRoutesByTo {
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
+  '/settings/ads-debug': typeof SettingsAdsDebugRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -2724,6 +2732,7 @@ export interface FileRoutesById {
   '/sessions/mine': typeof SessionsMineRoute
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
+  '/settings/ads-debug': typeof SettingsAdsDebugRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -3036,6 +3045,7 @@ export interface FileRouteTypes {
     | '/sessions/mine'
     | '/sessions/new'
     | '/settings/account'
+    | '/settings/ads-debug'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -3342,6 +3352,7 @@ export interface FileRouteTypes {
     | '/sessions/mine'
     | '/sessions/new'
     | '/settings/account'
+    | '/settings/ads-debug'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -3651,6 +3662,7 @@ export interface FileRouteTypes {
     | '/sessions/mine'
     | '/sessions/new'
     | '/settings/account'
+    | '/settings/ads-debug'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -4481,6 +4493,13 @@ declare module '@tanstack/react-router' {
       path: '/barakah'
       fullPath: '/settings/barakah'
       preLoaderRoute: typeof SettingsBarakahRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/ads-debug': {
+      id: '/settings/ads-debug'
+      path: '/ads-debug'
+      fullPath: '/settings/ads-debug'
+      preLoaderRoute: typeof SettingsAdsDebugRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/account': {
@@ -6584,6 +6603,7 @@ const SettingsSupportRouteWithChildren = SettingsSupportRoute._addFileChildren(
 
 interface SettingsRouteChildren {
   SettingsAccountRoute: typeof SettingsAccountRouteWithChildren
+  SettingsAdsDebugRoute: typeof SettingsAdsDebugRoute
   SettingsBarakahRoute: typeof SettingsBarakahRoute
   SettingsDataRoute: typeof SettingsDataRouteWithChildren
   SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
@@ -6596,6 +6616,7 @@ interface SettingsRouteChildren {
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAccountRoute: SettingsAccountRouteWithChildren,
+  SettingsAdsDebugRoute: SettingsAdsDebugRoute,
   SettingsBarakahRoute: SettingsBarakahRoute,
   SettingsDataRoute: SettingsDataRouteWithChildren,
   SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
