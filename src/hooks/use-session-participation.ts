@@ -116,7 +116,10 @@ export function useSessionParticipation(opts: {
           setError({ kind: "fetch_failed", message });
           if (notifyOnError && toastedFor.current !== `err:${sessionId}`) {
             toastedFor.current = `err:${sessionId}`;
-            toast.error("Couldn't refresh players. Retrying…");
+            toast.error("Couldn't load players for this session.", {
+              description: message,
+              action: { label: "Retry", onClick: () => retry() },
+            });
           }
         }
       } finally {
