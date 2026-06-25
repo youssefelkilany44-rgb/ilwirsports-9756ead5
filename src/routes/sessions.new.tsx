@@ -284,9 +284,12 @@ function NewSessionPage() {
     if (!sportMeta) return;
     setForm((f: any) => {
       const next: any = { ...f };
-      // Always sync title to the selected sport's seed so picking a sport
-      // visibly updates the title field.
-      next.title = sportMeta.titleSeeds[0];
+      // Sync title to the selected sport's seed UNLESS the user has locked the
+      // title manually. Stash the previous title so an Undo button can revert.
+      if (!f.title_locked) {
+        next.title_prev = f.title ?? "";
+        next.title = sportMeta.titleSeeds[0];
+      }
       // nudge capacity to recommended if the user hasn't strayed far
       if (
         f.capacity === 12 ||
