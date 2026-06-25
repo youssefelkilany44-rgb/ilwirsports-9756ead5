@@ -17,6 +17,8 @@ import { ProposeMatchTab } from "./ProposeMatchTab";
 import { FlexJoinSheet } from "./FlexJoinSheet";
 import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
+import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -187,8 +189,10 @@ export function FlexLeagueShell({
           divisions={divisions}
           isDoubles={isDoubles}
           sport={league.sport}
+          myTier={myTier}
         />
       )}
+
       {tab === "standings" && (
         <StandingsBody
           seasonId={activeSeasonId}
@@ -260,15 +264,15 @@ export function FlexLeagueShell({
 /* ── Overview ─────────────────────────────────────────────────────────── */
 
 function OverviewBody({
-  seasons, divisions, isDoubles, sport,
-}: { seasons: any[]; divisions: any[]; isDoubles: boolean; sport: string }) {
+  seasons, divisions, isDoubles, sport, myTier,
+}: { seasons: any[]; divisions: any[]; isDoubles: boolean; sport: string; myTier: DisplayTier }) {
   const openSeason = seasons.find((s) => s.status === "open") ?? seasons[0] ?? null;
   return (
-    <div className="px-4 mt-6 space-y-5">
-      <div className="rounded-2xl border border-emerald-glow/20 bg-emerald-glow/[0.04] p-4">
+    <div className="px-4 mt-6 space-y-4">
+      <PremiumCard className="p-4">
         <div className="text-[10px] uppercase tracking-[0.25em] text-emerald-glow">How this league works</div>
-        <p className="mt-2 text-sm leading-relaxed">
-          This is a <span className="font-semibold">flex {isDoubles ? "doubles" : "singles"} ladder</span> for {sport}.
+        <p className="mt-2 text-sm leading-relaxed text-pearl/90">
+          This is a <span className="font-semibold text-pearl">flex {isDoubles ? "doubles" : "singles"} ladder</span> for {sport}.
           You pick a division, propose matches with other players, agree a time + venue,
           play, and report the result. Standings update automatically using ILWIR Honours scoring,
           and your rating moves with every confirmed match.
@@ -278,18 +282,39 @@ function OverviewBody({
           <Stat label="Seasons" value={String(seasons.length || "—")} />
           <Stat label="Format" value={isDoubles ? "Doubles" : "Singles"} />
         </div>
-      </div>
+      </PremiumCard>
 
       {openSeason ? (
-        <div className="rounded-2xl border border-border bg-card/60 p-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground">Current season</div>
-          <div className="mt-1 font-semibold">{openSeason.name}</div>
-          <div className="text-xs text-muted-foreground mt-0.5 capitalize">{openSeason.status}</div>
-        </div>
+        <PremiumCard className="p-4">
+          <div className="text-xs uppercase tracking-wider text-mist">Current season</div>
+          <div className="mt-1 font-semibold text-pearl">{openSeason.name}</div>
+          <div className="text-xs text-mist mt-0.5 capitalize">{openSeason.status}</div>
+        </PremiumCard>
       ) : (
-        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+        <PremiumCard className="p-6 text-center text-sm text-mist">
           No seasons opened yet — check back soon.
-        </div>
+        </PremiumCard>
+      )}
+
+      {myTier === "pro" && (
+        <section
+          aria-label="Pro insights"
+          className="relative overflow-hidden rounded-2xl border border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] p-4 shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)]"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl" />
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">⚡ Pro insights</p>
+              <h3 className="mt-1 font-display text-base font-bold text-pearl">Coming soon — Pro analytics</h3>
+              <p className="mt-1 text-[12px] leading-relaxed text-pearl/70">
+                Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked for Pro members.
+              </p>
+            </div>
+            <span className="shrink-0 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
+              Pro
+            </span>
+          </div>
+        </section>
       )}
     </div>
   );
@@ -297,12 +322,13 @@ function OverviewBody({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-card/40 py-2">
-      <div className="text-base font-semibold tabular-nums">{value}</div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+    <div className="rounded-xl border border-white/8 bg-white/[0.03] py-2">
+      <div className="text-base font-semibold tabular-nums text-pearl">{value}</div>
+      <div className="text-[10px] uppercase tracking-wider text-mist">{label}</div>
     </div>
   );
 }
+
 
 /* ── Standings ────────────────────────────────────────────────────────── */
 
@@ -415,7 +441,7 @@ function StandingsBody({
   return (
     <div className="px-4 mt-5 space-y-2">
       <ScoringHeader onScoring={onScoring} />
-      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden">
+      <PremiumCard className="overflow-hidden">
         <div className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
           <div>#</div>
           <div>Player</div>
@@ -473,7 +499,8 @@ function StandingsBody({
             </div>
           );
         })}
-      </div>
+      </PremiumCard>
+
     </div>
   );
 }
@@ -500,18 +527,19 @@ function TeachingEmpty({
   return (
     <div className="px-4 mt-5 space-y-3">
       <p className="text-xs text-muted-foreground leading-relaxed">{intro}</p>
-      <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
-        <div className="text-sm font-semibold">{title}</div>
-        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">{body}</p>
+      <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-6 text-center">
+        <div className="text-sm font-semibold text-pearl">{title}</div>
+        <p className="mt-1.5 text-xs text-mist leading-relaxed max-w-sm mx-auto">{body}</p>
         {cta && (
           <button
             onClick={cta.onClick}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-4 py-2 text-xs font-medium"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-emerald-500 text-white px-4 py-2 text-xs font-semibold shadow-[0_2px_12px_rgba(52,211,153,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
             <Swords className="size-3.5" /> {cta.label}
           </button>
         )}
       </div>
+
     </div>
   );
 }

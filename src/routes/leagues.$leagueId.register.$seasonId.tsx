@@ -110,7 +110,7 @@ function RegisterSeason() {
   }
 
   return (
-    <div className="min-h-screen bg-[#06090a] pb-28">
+    <div className="min-h-screen bg-[#06090a] pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       <CompetitiveHero
         eyebrow="⚡ Join Season"
         title={season.name}
