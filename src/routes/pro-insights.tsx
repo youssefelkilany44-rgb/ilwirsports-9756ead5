@@ -65,7 +65,11 @@ function ProInsightsError({ reset }: { reset?: () => void }) {
 function ProInsightsPage() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), 180);
+    track("pro_insights.loading");
+    const t = setTimeout(() => {
+      setReady(true);
+      track("pro_insights.ready");
+    }, 180);
     return () => clearTimeout(t);
   }, []);
 
