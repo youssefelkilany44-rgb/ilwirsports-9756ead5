@@ -118,43 +118,54 @@ function LeagueDetail() {
   const cfg = (league.sport_config ?? {}) as Record<string, number | string>;
 
   return (
-    <div className="min-h-screen pb-24">
-      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+    <div className="min-h-screen bg-[#06090a] pb-28">
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-[#06090a]/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/compete" />
         <h1 className="font-display text-sm font-bold text-pearl truncate">{league.name}</h1>
       </div>
       <StaffLeagueChip leagueId={leagueId} />
 
       {/* Premium hero */}
-      <header className="relative overflow-hidden border-b border-border">
-        <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.78 0.12 82 / 0.18)" }} />
-        <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.68 0.16 158 / 0.15)" }} />
+      <header className="relative overflow-hidden border-b border-white/8">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.78 0.12 82 / 0.18)" }} />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-24 h-64 w-64 rounded-full blur-3xl" style={{ background: "oklch(0.68 0.16 158 / 0.15)" }} />
         <div className="relative px-4 pt-6 pb-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">League</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">{(league.sport ?? "League").toUpperCase()}</p>
           <h1 className="mt-1 font-display text-2xl font-bold text-pearl">{league.name}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2 py-0.5 uppercase tracking-wider text-emerald-glow">{league.sport}</span>
             {league.city && (
-              <span className="rounded-full border border-border bg-card/60 px-2 py-0.5 text-mist">{league.city}</span>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-mist">{league.city}</span>
             )}
-            <span className="rounded-full border border-border bg-card/60 px-2 py-0.5 uppercase tracking-wider text-mist">{league.status}</span>
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 uppercase tracking-wider text-mist">{league.status}</span>
           </div>
           {league.description && <p className="mt-3 text-sm text-mist">{league.description}</p>}
         </div>
       </header>
 
-      {/* Tabs */}
-      <div className="px-4 mt-5 flex gap-2 overflow-x-auto">
-        {([
-          ["overview", "Overview"], ["standings", "Standings"],
-          ["fixtures", "Fixtures"], ["teams", "Teams"],
-        ] as [Tab, string][]).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)}
-            className={`rounded-full px-3 py-1.5 text-xs border whitespace-nowrap ${tab === k ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground"}`}>
-            {l}
-          </button>
-        ))}
+      {/* Tabs — premium pill rail */}
+      <div className="px-4 mt-4">
+        <div className="flex gap-1.5 overflow-x-auto rounded-full border border-white/8 bg-white/[0.03] p-1">
+          {([
+            ["overview", "Overview"], ["standings", "Honours"],
+            ["fixtures", "Fixtures"], ["teams", "Teams"],
+          ] as [Tab, string][]).map(([k, l]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              aria-pressed={tab === k}
+              className={`flex-shrink-0 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a] ${
+                tab === k
+                  ? "bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-[0_2px_12px_rgba(52,211,153,0.3)]"
+                  : "text-mist hover:text-pearl"
+              }`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
       </div>
+
 
       {/* Season picker (when more than one) */}
       {seasons.length > 1 && tab !== "overview" && (
