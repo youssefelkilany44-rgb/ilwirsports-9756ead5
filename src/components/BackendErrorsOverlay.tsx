@@ -77,12 +77,27 @@ export function BackendErrorsOverlay() {
       try {
         res = await orig(input as any, init);
       } catch (err) {
-        push({
-          status: 0,
-          method,
-          url,
-          message: err instanceof Error ? err.message : "Network error",
-        });
+        // Silently ignore expected/benign failures:
+        // - AbortError from component unmounts / StrictMode double-effects
+        // - Third-party APIs (overpass, open-meteo, aladhan) — handled by callers
+        const name = err instanceof Error ? err.name : "";
+        const msg = err instanceof Error ? err.message : "";
+        const isAbort = name === "AbortError" || /aborted/i.test(msg);
+        let isThirdParty = false;
+        try {
+          const u = new URL(url, typeof location !== "undefined" ? location.href : undefined);
+          isThirdParty = typeof location !== "undefined" && u.origin !== location.origin;
+        } catch {
+          // ignore
+        }
+        if (!isAbort && !isThirdParty) {
+          push({
+            status: 0,
+            method,
+            url,
+            message: err instanceof Error ? err.message : "Network error",
+          });
+        }
         throw err;
       }
       if (!res.ok && res.status >= 400) {
