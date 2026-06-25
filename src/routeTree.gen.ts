@@ -24,6 +24,7 @@ import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-arti
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ProInsightsRouteImport } from './routes/pro-insights'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PosterQaRouteImport } from './routes/poster-qa'
 import { Route as PosterDiffRouteImport } from './routes/poster-diff'
@@ -391,6 +392,11 @@ const RewardsRoute = RewardsRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProInsightsRoute = ProInsightsRouteImport.update({
+  id: '/pro-insights',
+  path: '/pro-insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -1969,6 +1975,7 @@ export interface FileRoutesByFullPath {
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
+  '/pro-insights': typeof ProInsightsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
@@ -2275,6 +2282,7 @@ export interface FileRoutesByTo {
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
+  '/pro-insights': typeof ProInsightsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
@@ -2583,6 +2591,7 @@ export interface FileRoutesById {
   '/poster-diff': typeof PosterDiffRoute
   '/poster-qa': typeof PosterQaRoute
   '/privacy': typeof PrivacyRoute
+  '/pro-insights': typeof ProInsightsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
@@ -2894,6 +2903,7 @@ export interface FileRouteTypes {
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
+    | '/pro-insights'
     | '/reset-password'
     | '/rewards'
     | '/settings'
@@ -3200,6 +3210,7 @@ export interface FileRouteTypes {
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
+    | '/pro-insights'
     | '/reset-password'
     | '/rewards'
     | '/settings'
@@ -3507,6 +3518,7 @@ export interface FileRouteTypes {
     | '/poster-diff'
     | '/poster-qa'
     | '/privacy'
+    | '/pro-insights'
     | '/reset-password'
     | '/rewards'
     | '/settings'
@@ -3818,6 +3830,7 @@ export interface RootRouteChildren {
   PosterDiffRoute: typeof PosterDiffRoute
   PosterQaRoute: typeof PosterQaRoute
   PrivacyRoute: typeof PrivacyRoute
+  ProInsightsRoute: typeof ProInsightsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
@@ -4034,6 +4047,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pro-insights': {
+      id: '/pro-insights'
+      path: '/pro-insights'
+      fullPath: '/pro-insights'
+      preLoaderRoute: typeof ProInsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -6698,6 +6718,7 @@ const rootRouteChildren: RootRouteChildren = {
   PosterDiffRoute: PosterDiffRoute,
   PosterQaRoute: PosterQaRoute,
   PrivacyRoute: PrivacyRoute,
+  ProInsightsRoute: ProInsightsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,

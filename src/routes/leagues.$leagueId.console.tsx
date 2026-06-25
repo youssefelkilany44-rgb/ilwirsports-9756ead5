@@ -95,7 +95,7 @@ function Console() {
   }
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       <div className="px-4 pt-6 flex items-center gap-3">
         <BackButton fallbackTo="/compete" />
         <div className="flex-1">

@@ -1,0 +1,56 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Sparkles, ArrowLeft } from "lucide-react";
+
+export const Route = createFileRoute("/pro-insights")({
+  head: () => ({
+    meta: [
+      { title: "Pro insights — ILWIR Sports" },
+      { name: "description", content: "Pro-only analytics for ILWIR Sports leagues — coming soon." },
+      { property: "og:title", content: "Pro insights — ILWIR Sports" },
+      { property: "og:description", content: "Pro-only analytics for ILWIR Sports leagues — coming soon." },
+    ],
+  }),
+  component: ProInsightsPage,
+});
+
+function ProInsightsPage() {
+  return (
+    <main
+      className="min-h-dvh bg-[#06090a] text-pearl"
+      style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 1.25rem)" }}
+    >
+      <div className="mx-auto max-w-2xl px-4 pt-6">
+        <Link
+          to="/leagues"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        >
+          <ArrowLeft className="size-3.5" aria-hidden="true" /> Back to leagues
+        </Link>
+
+        <section
+          aria-labelledby="pro-insights-title"
+          className="relative mt-6 overflow-hidden rounded-3xl border border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] p-8 shadow-[0_4px_32px_oklch(0.6_0.22_310_/_0.22),inset_0_1px_0_oklch(0.85_0.15_310_/_0.2)]"
+        >
+          <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-12 h-48 w-48 rounded-full bg-[oklch(0.7_0.22_320_/_0.3)] blur-3xl" />
+          <div className="relative">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-[oklch(0.9_0.12_310)]">
+              <Sparkles className="size-3" aria-hidden="true" /> Pro
+            </span>
+            <h1 id="pro-insights-title" className="mt-4 font-display text-3xl font-bold text-pearl">
+              Pro insights — coming soon
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-pearl/75">
+              Division win-rate trends, opponent strength curves, Honours velocity charts, and head-to-head
+              matchup analytics — built exclusively for Pro members. We're polishing the experience now.
+            </p>
+            <ul className="mt-5 space-y-2 text-sm text-pearl/80">
+              <li className="flex items-start gap-2"><span aria-hidden="true" className="mt-1 size-1.5 rounded-full bg-[oklch(0.85_0.18_310)]" /> Live division ranking velocity</li>
+              <li className="flex items-start gap-2"><span aria-hidden="true" className="mt-1 size-1.5 rounded-full bg-[oklch(0.85_0.18_310)]" /> Opponent strength-of-schedule curves</li>
+              <li className="flex items-start gap-2"><span aria-hidden="true" className="mt-1 size-1.5 rounded-full bg-[oklch(0.85_0.18_310)]" /> Head-to-head matchup intelligence</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
