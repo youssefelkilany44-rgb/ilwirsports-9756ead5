@@ -46,9 +46,10 @@ export function FlexActivityFeed({
 }: { seasonId: string | null; divisionId: string | null; leagueName: string }) {
   const [tick, setTick] = useState(0);
 
-  const { data: entries = [], isLoading, refetch } = useQuery({
+  const { data: entries = [], isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["flex-feed", seasonId, divisionId, tick],
     enabled: !!seasonId,
+    retry: 1,
     queryFn: async (): Promise<FeedEntry[]> => {
       if (!seasonId) return [];
       let mq = supabase
@@ -56,11 +57,12 @@ export function FlexActivityFeed({
         .select("id, side_a_player_id, side_b_player_id, division_id")
         .eq("season_id", seasonId);
       if (divisionId) mq = mq.eq("division_id", divisionId);
-      const { data: matches } = await mq;
+      const { data: matches, error: matchErr } = await mq;
+      if (matchErr) throw matchErr;
       const matchIds = (matches ?? []).map((m: any) => m.id);
       if (!matchIds.length) return [];
 
-      const { data: results } = await supabase
+      const { data: results, error: resErr } = await supabase
         .from("flex_match_results")
         .select("id, match_id, winner_side, sets, confirmed_at, status")
         .in("match_id", matchIds)
@@ -68,17 +70,22 @@ export function FlexActivityFeed({
         .not("confirmed_at", "is", null)
         .order("confirmed_at", { ascending: false })
         .limit(50);
+      if (resErr) throw resErr;
       if (!results?.length) return [];
 
       const userIds = Array.from(new Set(
         (matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean),
       ));
-      const [{ data: profs }, { data: history }] = await Promise.all([
+      const [profRes, histRes] = await Promise.all([
         supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", userIds),
         supabase.from("flex_rating_history")
           .select("user_id, match_id, rating_before, rating_after")
           .in("match_id", matchIds),
       ]);
+      if (profRes.error) throw profRes.error;
+      if (histRes.error) throw histRes.error;
+      const profs = profRes.data;
+      const history = histRes.data;
       const profMap: Record<string, any> = {};
       (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
       const histMap: Record<string, { before: number; after: number }> = {};
@@ -186,10 +193,38 @@ export function FlexActivityFeed({
     );
   }
   if (isLoading) return <FeedLoadingSkeleton />;
+  if (isError) {
+    const msg = error instanceof Error ? error.message : "Couldn't load activity";
+    return (
+      <div className="px-4 mt-5" role="alert" aria-live="assertive">
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-6 text-center">
+          <div className="text-sm font-semibold text-destructive">Couldn't load activity</div>
+          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
+            {msg}
+          </p>
+          <div className="mt-4 flex items-center justify-center">
+            <button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow disabled:opacity-60"
+              aria-label="Retry loading activity feed"
+            >
+              <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden />
+              {isFetching ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!entries.length) {
     return (
       <div className="px-4 mt-5">
-        <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
+        <div
+          role="status"
+          aria-label="No confirmed match results yet"
+          className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center"
+        >
           <div className="text-sm font-semibold">No confirmed results yet</div>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
             Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
@@ -198,8 +233,9 @@ export function FlexActivityFeed({
             <button
               onClick={() => refetch()}
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow"
+              aria-label="Refresh activity feed"
             >
-              <RefreshCw className="size-3.5" /> Refresh
+              <RefreshCw className="size-3.5" aria-hidden /> Refresh
             </button>
             <button
               onClick={() => { if (typeof window !== "undefined") window.history.back(); }}
@@ -233,14 +269,19 @@ export function FlexActivityFeed({
     <div className="px-4 mt-5 space-y-3">
       <div
         aria-live="polite"
+        aria-atomic="true"
         className={`flex items-center justify-end transition-opacity ${syncedAt ? "opacity-100" : "opacity-0 pointer-events-none h-0"}`}
       >
         {syncedAt && (
           <span
             data-testid="flex-feed-synced"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow"
+            role="status"
+            title={`Reactions synced ${new Date(syncedAt).toLocaleTimeString()}`}
+            aria-label={`Reactions updated at ${new Date(syncedAt).toLocaleTimeString()}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow animate-pulse"
           >
-            <Wifi className="size-3" /> Reactions updated
+            <Wifi className="size-3" aria-hidden /> Reactions updated
+            <span className="sr-only"> at {new Date(syncedAt).toLocaleTimeString()}</span>
           </span>
         )}
       </div>
@@ -261,9 +302,16 @@ export function FlexActivityFeed({
 
 function FeedLoadingSkeleton() {
   return (
-    <div className="px-4 mt-5 space-y-3" aria-busy="true" aria-label="Loading activity feed">
+    <div
+      className="px-4 mt-5 space-y-3"
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading activity feed"
+    >
+      <span className="sr-only">Loading match results, profiles, and rating history…</span>
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="rounded-2xl border border-border bg-card/40 p-3">
+        <div key={i} aria-hidden="true" className="rounded-2xl border border-border bg-card/40 p-3">
           <div className="flex items-start gap-3">
             <div className="size-9 rounded-full bg-muted/40 animate-pulse" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -305,7 +353,7 @@ function FeedCard({
   const winnerName = entry.winner.display_name ?? "Player";
   const loserName  = entry.loser.display_name  ?? "Player";
 
-  const onShare = async () => {
+  const runShare = async () => {
     setSharing(true);
     try {
       const blob = await renderFeedCardPNG({
@@ -325,7 +373,12 @@ function FeedCard({
       const caption = `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`;
       toast.error("Couldn't share to story", {
         description: msg,
+        duration: 8000,
         action: {
+          label: "Try again",
+          onClick: () => { void runShare(); },
+        },
+        cancel: {
           label: "Copy caption",
           onClick: () => {
             navigator.clipboard?.writeText(caption).then(
@@ -339,6 +392,7 @@ function FeedCard({
       setSharing(false);
     }
   };
+  const onShare = runShare;
 
   return (
     <div
