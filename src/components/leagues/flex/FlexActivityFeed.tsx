@@ -320,6 +320,21 @@ function FeedCard({
         caption: `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`,
         target: "instagram_story",
       });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Share failed";
+      const caption = `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`;
+      toast.error("Couldn't share to story", {
+        description: msg,
+        action: {
+          label: "Copy caption",
+          onClick: () => {
+            navigator.clipboard?.writeText(caption).then(
+              () => toast.success("Caption copied"),
+              () => toast.error("Copy failed"),
+            );
+          },
+        },
+      });
     } finally {
       setSharing(false);
     }
