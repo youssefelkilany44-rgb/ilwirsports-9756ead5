@@ -33,12 +33,18 @@ export function ClubFeeJoinSheet({
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
+  const isValidClubId = typeof clubId === "string" && (UUID_RE.test(clubId) || SLUG_RE.test(clubId));
+
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["club-plans", clubId],
     queryFn: () => listPlans({ data: { clubId } }),
+    enabled: isValidClubId,
   });
 
   const plans = data?.plans ?? [];
+  const loadError = !isValidClubId ? "invalid_club_id" : (data as any)?.error;
   const selected = plans.find((p: any) => p.id === planId) ?? plans[0];
 
   async function handleSubmit() {
@@ -82,14 +88,30 @@ export function ClubFeeJoinSheet({
           Payment goes directly to the club organizer. ILWIR doesn't take a cut.
         </p>
 
-        {isLoading ? (
+        {isLoading || isFetching ? (
           <div className="grid place-items-center py-10 text-mist">
             <Loader2 className="h-4 w-4 animate-spin" />
           </div>
-        ) : plans.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-            No active fee plans.
-          </p>
+        ) : loadError || plans.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+            <p>
+              {loadError === "invalid_club_id"
+                ? "This club link looks invalid."
+                : loadError === "club_not_found"
+                  ? "Club not found."
+                  : loadError
+                    ? "Couldn't load fee plans."
+                    : "No active fee plans."}
+            </p>
+            {loadError && loadError !== "invalid_club_id" && (
+              <button
+                onClick={() => refetch()}
+                className="mt-3 rounded-full border border-border bg-background px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         ) : (
           <>
             <div className="mt-4 space-y-2">
