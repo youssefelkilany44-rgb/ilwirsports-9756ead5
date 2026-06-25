@@ -1,4 +1,6 @@
 import { createFileRoute, Link, redirect, useNavigate, useSearch } from "@tanstack/react-router";
+import { isUUID } from "@/lib/routes";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -1053,11 +1055,13 @@ function SelectedSessionSheet({
   // so the capacity row and the primary CTA always reflect the latest
   // state without a manual refresh.
   const part = useSessionParticipation({
-    sessionId: session?.id ?? null,
+    // Shared isUUID guard prevents non-UUID ids from triggering PostgREST 400s.
+    sessionId: isUUID(session?.id) ? session!.id : null,
     hostId: session?.host_id ?? null,
     joinedSeed: session ? Number(session.joined_count ?? 0) : null,
     capacitySeed: session ? Number(session.capacity ?? 0) : null,
   });
+
 
   if (!session) return null;
 
