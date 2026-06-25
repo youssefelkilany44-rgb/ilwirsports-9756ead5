@@ -60,7 +60,12 @@ export function useSessionParticipation(opts: {
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<ParticipationError>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const toastedFor = useRef<string | null>(null);
+  const retry = () => {
+    toastedFor.current = null;
+    setRetryTick((n) => n + 1);
+  };
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
