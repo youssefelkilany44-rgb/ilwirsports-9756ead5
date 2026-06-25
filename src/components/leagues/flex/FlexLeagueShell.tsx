@@ -418,6 +418,25 @@ function TabRail<T extends string>({
   );
 }
 
+/* ── Shared sub-tab skeleton ──────────────────────────────────────────── */
+
+export function SubTabSkeleton({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="px-4 mt-6 space-y-3">
+      <div className="h-5 w-1/3 rounded-full bg-white/[0.06] motion-safe:animate-pulse motion-reduce:animate-none" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="h-12 rounded-xl border border-white/8 bg-gradient-to-br from-white/[0.04] to-white/[0.02] motion-safe:animate-pulse motion-reduce:animate-none"
+        />
+      ))}
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
+
+
+
 /* ── ProInsightsCard ──────────────────────────────────────────────────── */
 
 function ProInsightsCard({ locked }: { locked: boolean }) {
