@@ -928,13 +928,21 @@ function SessionRow({
 }) {
   // "Dead cart" treatment for past / cancelled sessions in History.
   // Drains color (grayscale), softens contrast, and labels the state.
+  // `Date.now()` differs between SSR render and client hydration, which
+  // can flip `isPast` mid-hydration and cause a className mismatch. Gate
+  // the time-derived bits behind a `mounted` flag so SSR and the initial
+  // client render produce identical markup.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const startMs = s?.start_at ? new Date(s.start_at).getTime() : 0;
   const endMs = s?.end_at
     ? new Date(s.end_at).getTime()
     : startMs + 3 * 60 * 60 * 1000;
   const isCancelled = s?.status === "cancelled";
   const isPast =
-    isCancelled || s?.status === "completed" || (endMs > 0 && Date.now() > endMs);
+    isCancelled ||
+    s?.status === "completed" ||
+    (mounted && endMs > 0 && Date.now() > endMs);
 
   // Readable start/end strings shown on History rows (for both users + hosts).
   // Same calendar day: "Mon, 12 May · 18:00 – 19:30"
@@ -943,6 +951,7 @@ function SessionRow({
     () => (startMs ? formatSessionRange(s.start_at, s.end_at) : null),
     [startMs, s?.start_at, s?.end_at],
   );
+
 
   return (
     <div
