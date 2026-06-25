@@ -108,24 +108,33 @@ function RegisterSeason() {
   }
 
   return (
-    <div className="min-h-screen pb-24">
-      <div className="px-4 pt-6 flex items-center gap-3">
-        <button onClick={() => (step === 1 ? history.back() : setStep((step - 1) as 1 | 2))} className="p-2 -ml-2">
-          <ArrowLeft className="size-5" />
-        </button>
-        <div className="flex-1">
-          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">League season</p>
-          <h1 className="text-xl font-semibold">{season.name}</h1>
-        </div>
-        <div className="text-xs text-muted-foreground tabular-nums">{step}/3</div>
-      </div>
+    <div className="min-h-screen bg-[#06090a] pb-28">
+      <CompetitiveHero
+        eyebrow="⚡ Join Season"
+        title={season.name}
+        subtitle="Three steps. Code of conduct. Then you're in the ladder."
+        tone="gold"
+        rightSlot={
+          <button
+            onClick={() => (step === 1 ? history.back() : setStep((step - 1) as 1 | 2))}
+            aria-label="Back"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
+        }
+      />
 
       {/* Progress */}
-      <div className="px-4 mt-3 flex gap-1.5">
-        {[1, 2, 3].map((n) => (
-          <div key={n} className={`h-1 flex-1 rounded-full ${n <= step ? "bg-primary" : "bg-border"}`} />
-        ))}
+      <div className="px-4 mt-4 flex items-center gap-3">
+        <div className="flex flex-1 gap-1.5">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className={`h-1 flex-1 rounded-full ${n <= step ? "bg-gradient-to-r from-emerald-600 to-emerald-500" : "bg-white/10"}`} />
+          ))}
+        </div>
+        <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-mist tabular-nums">{step}/3</div>
       </div>
+
 
       {tier === "elite" && (
         <div className="mx-4 mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-amber-100 text-xs inline-flex items-center gap-2">
