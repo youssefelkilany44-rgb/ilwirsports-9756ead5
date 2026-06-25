@@ -103,6 +103,49 @@ async function probeHtmlForMeta(url: string, pubId: string): Promise<HtmlMetaPro
   }
 }
 
+type RouteScanResult = {
+  url: string;
+  status: number | null;
+  ok: boolean;
+  hasMeta: boolean;
+  hasScript: boolean;
+  matchedContent: string | null;
+  error?: string;
+};
+
+async function scanUrlForAdsense(url: string, pubId: string): Promise<RouteScanResult> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    const text = await res.text();
+    const metaRe = /<meta[^>]+name=["']google-adsense-account["'][^>]*content=["']([^"']+)["']/i;
+    const scriptRe = new RegExp(
+      `<script[^>]*src=["'][^"']*pagead2\\.googlesyndication\\.com[^"']*client=ca-${pubId.replace(/[^a-z0-9-]/gi, "")}[^"']*["']`,
+      "i",
+    );
+    const mm = text.match(metaRe);
+    const matchedContent = mm ? mm[1] : null;
+    return {
+      url,
+      status: res.status,
+      ok: res.ok,
+      hasMeta: Boolean(matchedContent && matchedContent.includes(pubId)),
+      hasScript: scriptRe.test(text),
+      matchedContent,
+    };
+  } catch (err) {
+    return {
+      url,
+      status: null,
+      ok: false,
+      hasMeta: false,
+      hasScript: false,
+      matchedContent: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+
 
 export const Route = createFileRoute("/settings/adsense-review")({
   head: () => ({
