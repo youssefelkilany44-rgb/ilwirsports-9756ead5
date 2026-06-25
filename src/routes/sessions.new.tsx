@@ -286,11 +286,9 @@ function NewSessionPage() {
     if (!sportMeta) return;
     setForm((f: any) => {
       const next: any = { ...f };
-      // Auto-update title when sport changes, unless the user has manually
-      // edited it. Empty title also re-seeds.
-      if (!titleTouchedRef.current || !f.title) {
-        next.title = sportMeta.titleSeeds[0];
-      }
+      // Always sync title to the selected sport's seed so picking a sport
+      // visibly updates the title field.
+      next.title = sportMeta.titleSeeds[0];
       // nudge capacity to recommended if the user hasn't strayed far
       if (
         f.capacity === 12 ||
