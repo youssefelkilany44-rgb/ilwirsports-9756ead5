@@ -1,4 +1,4 @@
-import { SubTabSkeleton } from "./FlexLeagueShell";
+
 /**
  * FlexActivityFeed — Step 19v2 4b: premium activity feed for a flex season.
  *
