@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Sparkles, ArrowLeft, AlertTriangle } from "lucide-react";
+import { track } from "@/lib/analytics";
 
 
 export const Route = createFileRoute("/pro-insights")({
@@ -18,6 +19,9 @@ export const Route = createFileRoute("/pro-insights")({
 
 
 function ProInsightsError({ reset }: { reset?: () => void }) {
+  useEffect(() => {
+    track("pro_insights.error", { stage: "render" });
+  }, []);
   return (
     <main
       role="alert"
@@ -36,7 +40,10 @@ function ProInsightsError({ reset }: { reset?: () => void }) {
           {reset && (
             <button
               type="button"
-              onClick={reset}
+              onClick={() => {
+                track("pro_insights.error_retry");
+                reset();
+              }}
               className="rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]"
             >
               Try again
@@ -58,7 +65,11 @@ function ProInsightsError({ reset }: { reset?: () => void }) {
 function ProInsightsPage() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), 180);
+    track("pro_insights.loading");
+    const t = setTimeout(() => {
+      setReady(true);
+      track("pro_insights.ready");
+    }, 180);
     return () => clearTimeout(t);
   }, []);
 
