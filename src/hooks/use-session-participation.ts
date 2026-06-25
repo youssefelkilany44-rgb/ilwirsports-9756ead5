@@ -153,5 +153,5 @@ export function useSessionParticipation(opts: {
   const isHost = !!user?.id && !!hostId && user.id === hostId;
   const isParticipating = myStatus === "joined" || myStatus === "waitlist";
 
-  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error };
+  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error, retry };
 }
