@@ -57,6 +57,8 @@ import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonC
 import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentCelebrationsHost";
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
+import { AdSenseLoader } from "@/components/ads/AdSenseLoader";
+
 
 
 function RealtimeNotifications() {
@@ -212,11 +214,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         src: "https://www.googletagmanager.com/gtag/js?id=G-275K6EML37",
         async: true,
       },
-      {
-        src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373",
-        async: true,
-        crossorigin: "anonymous",
-      },
+      // NOTE: AdSense (pagead2) is intentionally NOT injected here.
+      // It loads client-side, post-hydration, and only after consent —
+      // see <AdSenseLoader /> mounted in RootComponent.
+
 
       {
         children:
@@ -504,6 +505,8 @@ function RootComponent() {
         <PlayerIdentityProvider>
         <MembershipHydrator />
         <StaffLensBanner />
+        <AdSenseLoader />
+
         <MembershipBanner />
         <ReportingErrorBoundary
           source="root-react-boundary"
