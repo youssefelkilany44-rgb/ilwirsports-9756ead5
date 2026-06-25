@@ -557,6 +557,10 @@ body.modal-open .leaflet-container * {
 @keyframes ilwir-conic-spin {
   to { transform: rotate(360deg); }
 }
+@keyframes ilwir-premium-shimmer {
+  100% { transform: translateX(100%); }
+}
+
 @keyframes ilwir-particle-drift {
   0%   { transform: translate3d(0,0,0) scale(0.8); opacity: 0; }
   20%  { opacity: 1; }
