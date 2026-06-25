@@ -505,6 +505,8 @@ function RootComponent() {
         <PlayerIdentityProvider>
         <MembershipHydrator />
         <StaffLensBanner />
+        <AdSenseLoader />
+
         <MembershipBanner />
         <ReportingErrorBoundary
           source="root-react-boundary"
