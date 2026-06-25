@@ -209,12 +209,8 @@ function AdsenseReviewPage() {
     }
   }, []);
 
-  const [verifyResult, setVerifyResult] = useState<
-    null | { ok: boolean; message: string; foundLine?: string; checkedAt: number }
-  >(null);
-  const [editorCopied, setEditorCopied] = useState(false);
-
   // HTML meta tag debug state
+
   const [innerPath, setInnerPath] = useState<string>("/sessions");
   const [resubmitDays, setResubmitDays] = useState<number>(7);
   const [metaChangedAt, setMetaChangedAt] = useState<number | null>(null);
