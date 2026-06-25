@@ -43,6 +43,7 @@ export type ParticipationState = CapacityState & {
   isParticipating: boolean; // joined or waitlist
   loaded: boolean;
   error: ParticipationError;
+  retry: () => void;
 };
 
 export function useSessionParticipation(opts: {
