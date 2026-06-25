@@ -391,7 +391,16 @@ function TabRail<T extends string>({
               aria-selected={selected}
               aria-label={label}
               tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(k)}
+              onClick={() => {
+                onChange(k);
+                requestAnimationFrame(() => {
+                  tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+                });
+              }}
+              onFocus={() => {
+                tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center" });
+              }}
+              style={{ scrollMarginInline: "1rem" }}
               className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a] ${
                 selected
                   ? "border-primary bg-primary/10 text-primary"
@@ -402,6 +411,7 @@ function TabRail<T extends string>({
               {label}
             </button>
           );
+
         })}
       </div>
     </div>
