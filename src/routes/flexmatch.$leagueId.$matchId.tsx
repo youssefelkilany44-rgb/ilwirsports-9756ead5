@@ -21,6 +21,8 @@ import {
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+
 
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
