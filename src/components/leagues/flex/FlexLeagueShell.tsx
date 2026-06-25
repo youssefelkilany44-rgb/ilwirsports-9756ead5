@@ -591,7 +591,7 @@ function StandingsBody({
       />
     );
   }
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SubTabSkeleton />;
   if (!rows?.length) {
     return (
       <div className="px-4 mt-5 space-y-2">
