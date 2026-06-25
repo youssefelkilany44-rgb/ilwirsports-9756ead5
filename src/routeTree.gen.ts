@@ -86,6 +86,7 @@ import { Route as SettingsNotificationsRouteImport } from './routes/settings.not
 import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
 import { Route as SettingsDataRouteImport } from './routes/settings.data'
 import { Route as SettingsBarakahRouteImport } from './routes/settings.barakah'
+import { Route as SettingsAdsenseReviewRouteImport } from './routes/settings.adsense-review'
 import { Route as SettingsAdsDebugRouteImport } from './routes/settings.ads-debug'
 import { Route as SettingsAccountRouteImport } from './routes/settings.account'
 import { Route as SessionsNewRouteImport } from './routes/sessions.new'
@@ -703,6 +704,11 @@ const SettingsDataRoute = SettingsDataRouteImport.update({
 const SettingsBarakahRoute = SettingsBarakahRouteImport.update({
   id: '/barakah',
   path: '/barakah',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsAdsenseReviewRoute = SettingsAdsenseReviewRouteImport.update({
+  id: '/adsense-review',
+  path: '/adsense-review',
   getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsAdsDebugRoute = SettingsAdsDebugRouteImport.update({
@@ -2115,6 +2121,7 @@ export interface FileRoutesByFullPath {
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/ads-debug': typeof SettingsAdsDebugRoute
+  '/settings/adsense-review': typeof SettingsAdsenseReviewRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -2422,6 +2429,7 @@ export interface FileRoutesByTo {
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/ads-debug': typeof SettingsAdsDebugRoute
+  '/settings/adsense-review': typeof SettingsAdsenseReviewRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -2733,6 +2741,7 @@ export interface FileRoutesById {
   '/sessions/new': typeof SessionsNewRouteWithChildren
   '/settings/account': typeof SettingsAccountRouteWithChildren
   '/settings/ads-debug': typeof SettingsAdsDebugRoute
+  '/settings/adsense-review': typeof SettingsAdsenseReviewRoute
   '/settings/barakah': typeof SettingsBarakahRoute
   '/settings/data': typeof SettingsDataRouteWithChildren
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
@@ -3046,6 +3055,7 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/settings/account'
     | '/settings/ads-debug'
+    | '/settings/adsense-review'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -3353,6 +3363,7 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/settings/account'
     | '/settings/ads-debug'
+    | '/settings/adsense-review'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -3663,6 +3674,7 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/settings/account'
     | '/settings/ads-debug'
+    | '/settings/adsense-review'
     | '/settings/barakah'
     | '/settings/data'
     | '/settings/notification-preferences'
@@ -4493,6 +4505,13 @@ declare module '@tanstack/react-router' {
       path: '/barakah'
       fullPath: '/settings/barakah'
       preLoaderRoute: typeof SettingsBarakahRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/adsense-review': {
+      id: '/settings/adsense-review'
+      path: '/adsense-review'
+      fullPath: '/settings/adsense-review'
+      preLoaderRoute: typeof SettingsAdsenseReviewRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/ads-debug': {
@@ -6604,6 +6623,7 @@ const SettingsSupportRouteWithChildren = SettingsSupportRoute._addFileChildren(
 interface SettingsRouteChildren {
   SettingsAccountRoute: typeof SettingsAccountRouteWithChildren
   SettingsAdsDebugRoute: typeof SettingsAdsDebugRoute
+  SettingsAdsenseReviewRoute: typeof SettingsAdsenseReviewRoute
   SettingsBarakahRoute: typeof SettingsBarakahRoute
   SettingsDataRoute: typeof SettingsDataRouteWithChildren
   SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
@@ -6617,6 +6637,7 @@ interface SettingsRouteChildren {
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsAccountRoute: SettingsAccountRouteWithChildren,
   SettingsAdsDebugRoute: SettingsAdsDebugRoute,
+  SettingsAdsenseReviewRoute: SettingsAdsenseReviewRoute,
   SettingsBarakahRoute: SettingsBarakahRoute,
   SettingsDataRoute: SettingsDataRouteWithChildren,
   SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
@@ -6859,13 +6880,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
