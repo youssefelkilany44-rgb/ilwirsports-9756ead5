@@ -102,9 +102,6 @@ function AdsenseReviewPage() {
   const [probing, setProbing] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
 
-  const [probes, setProbes] = useState<ProbeResult[]>([]);
-  const [probing, setProbing] = useState(false);
-  const [nudge, setNudge] = useState<string | null>(null);
 
   // ads.txt verifier + editor state
   const [pubId, setPubId] = useState<string>(DEFAULT_PUB_ID);
