@@ -1,0 +1,285 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+
+type ReviewStatus = "getting_ready" | "ready" | "requires_review" | "needs_attention";
+
+const STATUS_META: Record<ReviewStatus, { label: string; tone: string; explainer: string }> = {
+  getting_ready: {
+    label: "Getting ready",
+    tone: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+    explainer:
+      "Google is running checks on your site. This usually takes a few days but can take 2–4 weeks. No action required yet — keep the ads.txt and script tag live.",
+  },
+  ready: {
+    label: "Ready",
+    tone: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+    explainer:
+      "Your site is approved and can show ads. Keep policies compliant — visit the Policy center if any new issue is reported.",
+  },
+  requires_review: {
+    label: "Requires review",
+    tone: "bg-sky-500/20 text-sky-300 border-sky-500/30",
+    explainer:
+      "Your site has not been checked yet, or has gone inactive. Click ‘Request review’ in AdSense to start (or restart) the review process.",
+  },
+  needs_attention: {
+    label: "Needs attention",
+    tone: "bg-rose-500/20 text-rose-300 border-rose-500/30",
+    explainer:
+      "There are policy or setup issues blocking ads. Open the Policy center in AdSense, fix the flagged items, then request a review.",
+  },
+};
+
+const LS_STATUS = "ilwir.adsense_review.status";
+const LS_SINCE = "ilwir.adsense_review.since";
+const LS_REMINDER_DAYS = "ilwir.adsense_review.reminder_days";
+const LS_LAST_NUDGE = "ilwir.adsense_review.last_nudge";
+
+const ADSENSE_SITES_URL = "https://www.google.com/adsense/new/u/0/sites";
+const ADSENSE_POLICY_URL = "https://www.google.com/adsense/new/u/0/policy-center";
+
+export const Route = createFileRoute("/settings/adsense-review")({
+  head: () => ({
+    meta: [
+      { title: "AdSense Review · ILWIR" },
+      { name: "description", content: "Track AdSense approval status, reminders, and crawler diagnostics." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: AdsenseReviewPage,
+});
+
+type ProbeResult = {
+  url: string;
+  ok: boolean;
+  status: number | null;
+  contentType: string | null;
+  preview: string;
+  error?: string;
+};
+
+async function probe(url: string): Promise<ProbeResult> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    const text = await res.text();
+    return {
+      url,
+      ok: res.ok,
+      status: res.status,
+      contentType: res.headers.get("content-type"),
+      preview: text.slice(0, 400),
+    };
+  } catch (err) {
+    return {
+      url,
+      ok: false,
+      status: null,
+      contentType: null,
+      preview: "",
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+function daysBetween(a: number, b: number) {
+  return Math.floor((b - a) / (1000 * 60 * 60 * 24));
+}
+
+function AdsenseReviewPage() {
+  const [status, setStatus] = useState<ReviewStatus>("getting_ready");
+  const [since, setSince] = useState<number>(() => Date.now());
+  const [reminderDays, setReminderDays] = useState<number>(5);
+  const [probes, setProbes] = useState<ProbeResult[]>([]);
+  const [probing, setProbing] = useState(false);
+  const [nudge, setNudge] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const s = (localStorage.getItem(LS_STATUS) as ReviewStatus | null) ?? "getting_ready";
+    const sinceRaw = Number(localStorage.getItem(LS_SINCE) ?? Date.now());
+    const days = Number(localStorage.getItem(LS_REMINDER_DAYS) ?? 5);
+    setStatus(s);
+    setSince(Number.isFinite(sinceRaw) ? sinceRaw : Date.now());
+    setReminderDays(Number.isFinite(days) && days > 0 ? days : 5);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const now = Date.now();
+    const elapsed = daysBetween(since, now);
+    const lastNudge = Number(localStorage.getItem(LS_LAST_NUDGE) ?? 0);
+    const dueAgain = now - lastNudge > 1000 * 60 * 60 * 24; // once/day max
+    if ((status === "getting_ready" || status === "requires_review") && elapsed >= reminderDays && dueAgain) {
+      setNudge(
+        `Your AdSense status has been “${STATUS_META[status].label}” for ${elapsed} day(s). Time to check AdSense.`,
+      );
+      localStorage.setItem(LS_LAST_NUDGE, String(now));
+    }
+  }, [status, since, reminderDays]);
+
+  const updateStatus = useCallback((next: ReviewStatus) => {
+    setStatus(next);
+    const now = Date.now();
+    setSince(now);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(LS_STATUS, next);
+      localStorage.setItem(LS_SINCE, String(now));
+    }
+  }, []);
+
+  const updateReminderDays = useCallback((n: number) => {
+    setReminderDays(n);
+    if (typeof window !== "undefined") localStorage.setItem(LS_REMINDER_DAYS, String(n));
+  }, []);
+
+  const runProbes = useCallback(async () => {
+    setProbing(true);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const urls = [`${origin}/ads.txt`, `${origin}/robots.txt`, `${origin}/sitemap.xml`];
+    const results = await Promise.all(urls.map(probe));
+    setProbes(results);
+    setProbing(false);
+  }, []);
+
+  const elapsed = daysBetween(since, Date.now());
+  const meta = STATUS_META[status];
+
+  return (
+    <main className="min-h-screen bg-zinc-950 text-zinc-100 px-4 pt-6 pb-[calc(var(--bottom-nav-h,0px)+1.5rem)]">
+      <div className="mx-auto max-w-2xl space-y-6">
+        <header>
+          <h1 className="text-2xl font-semibold">AdSense Review Tracker</h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            Track approval status, get reminders, and verify what AdSense crawlers can reach.
+          </p>
+        </header>
+
+        {nudge && (
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200 flex items-start justify-between gap-3"
+          >
+            <span>{nudge}</span>
+            <button
+              type="button"
+              onClick={() => setNudge(null)}
+              className="text-amber-200/80 hover:text-amber-100"
+              aria-label="Dismiss reminder"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium">Current status</h2>
+            <span className={`px-2 py-1 rounded-md text-xs border ${meta.tone}`}>{meta.label}</span>
+          </div>
+          <p className="text-sm text-zinc-300">{meta.explainer}</p>
+          <p className="text-xs text-zinc-500">
+            Marked {elapsed} day(s) ago · since {new Date(since).toLocaleDateString()}
+          </p>
+
+          <div>
+            <label htmlFor="status-select" className="block text-xs text-zinc-400 mb-1">
+              Update status
+            </label>
+            <select
+              id="status-select"
+              value={status}
+              onChange={(e) => updateStatus(e.target.value as ReviewStatus)}
+              className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
+            >
+              {(Object.keys(STATUS_META) as ReviewStatus[]).map((k) => (
+                <option key={k} value={k}>
+                  {STATUS_META[k].label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={ADSENSE_SITES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center rounded-md bg-emerald-500 px-3 py-2 text-sm font-medium text-zinc-950 hover:bg-emerald-400"
+            >
+              Open Request review →
+            </a>
+            <a
+              href={ADSENSE_POLICY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center rounded-md border border-zinc-700 px-3 py-2 text-sm font-medium hover:bg-zinc-800"
+            >
+              Policy center
+            </a>
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">Reminder cadence</h2>
+          <label htmlFor="days" className="block text-xs text-zinc-400">
+            Nudge me after this many days in “Getting ready” or “Requires review”
+          </label>
+          <input
+            id="days"
+            type="number"
+            min={1}
+            max={60}
+            value={reminderDays}
+            onChange={(e) => updateReminderDays(Math.max(1, Number(e.target.value) || 1))}
+            className="w-32 rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-zinc-500">Currently {reminderDays} day(s). Reminders fire at most once per day.</p>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium">Crawler accessibility check</h2>
+            <button
+              type="button"
+              onClick={runProbes}
+              disabled={probing}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-1.5 text-xs hover:bg-zinc-700 disabled:opacity-50"
+            >
+              {probing ? "Checking…" : "Re-check now"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Verifies HTTP status and a preview of <code>/ads.txt</code>, <code>/robots.txt</code>, and{" "}
+            <code>/sitemap.xml</code> from this origin.
+          </p>
+          <ul className="space-y-2">
+            {probes.length === 0 && <li className="text-xs text-zinc-500">No checks run yet.</li>}
+            {probes.map((p) => (
+              <li key={p.url} className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <a href={p.url} target="_blank" rel="noopener noreferrer" className="font-mono truncate hover:underline">
+                    {p.url}
+                  </a>
+                  <span
+                    className={`px-1.5 py-0.5 rounded ${
+                      p.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                    }`}
+                  >
+                    {p.status ?? "ERR"}
+                  </span>
+                </div>
+                {p.contentType && <div className="text-zinc-500">{p.contentType}</div>}
+                {p.error && <div className="text-rose-400">{p.error}</div>}
+                {p.preview && (
+                  <pre className="whitespace-pre-wrap break-words text-zinc-400 max-h-32 overflow-auto">
+                    {p.preview}
+                  </pre>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </main>
+  );
+}
