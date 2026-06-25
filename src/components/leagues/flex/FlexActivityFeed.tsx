@@ -1,3 +1,4 @@
+import { SubTabSkeleton } from "./FlexLeagueShell";
 /**
  * FlexActivityFeed — Step 19v2 4b: premium activity feed for a flex season.
  *
@@ -173,7 +174,7 @@ export function FlexActivityFeed({
       </div>
     );
   }
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SubTabSkeleton />;
   if (!entries.length) {
     return (
       <div className="px-4 mt-5">

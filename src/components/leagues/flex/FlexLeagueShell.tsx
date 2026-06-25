@@ -391,7 +391,16 @@ function TabRail<T extends string>({
               aria-selected={selected}
               aria-label={label}
               tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(k)}
+              onClick={() => {
+                onChange(k);
+                requestAnimationFrame(() => {
+                  tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+                });
+              }}
+              onFocus={() => {
+                tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center" });
+              }}
+              style={{ scrollMarginInline: "1rem" }}
               className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a] ${
                 selected
                   ? "border-primary bg-primary/10 text-primary"
@@ -402,11 +411,31 @@ function TabRail<T extends string>({
               {label}
             </button>
           );
+
         })}
       </div>
     </div>
   );
 }
+
+/* ── Shared sub-tab skeleton ──────────────────────────────────────────── */
+
+export function SubTabSkeleton({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="px-4 mt-6 space-y-3">
+      <div className="h-5 w-1/3 rounded-full bg-white/[0.06] motion-safe:animate-pulse motion-reduce:animate-none" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className="h-12 rounded-xl border border-white/8 bg-gradient-to-br from-white/[0.04] to-white/[0.02] motion-safe:animate-pulse motion-reduce:animate-none"
+        />
+      ))}
+      <span className="sr-only">{label}…</span>
+    </div>
+  );
+}
+
+
 
 /* ── ProInsightsCard ──────────────────────────────────────────────────── */
 
@@ -562,7 +591,7 @@ function StandingsBody({
       />
     );
   }
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SubTabSkeleton />;
   if (!rows?.length) {
     return (
       <div className="px-4 mt-5 space-y-2">

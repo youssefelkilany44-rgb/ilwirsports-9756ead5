@@ -1,3 +1,4 @@
+import { SubTabSkeleton } from "./FlexLeagueShell";
 /**
  * FlexPlayoffs — Step 19v2 4d: read-only playoffs bracket for a closed
  * flex season. Derives an 8-seed single-elimination bracket from the final
@@ -171,7 +172,7 @@ export function FlexPlayoffs({
   if (!seasonId) {
     return <div className="px-4 mt-6 text-sm text-muted-foreground">No active season.</div>;
   }
-  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  if (isLoading) return <SubTabSkeleton />;
   if (!data || !data.seeds.length) {
     return (
       <div className="px-4 mt-5">

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Sparkles, ArrowLeft } from "lucide-react";
+import { Sparkles, ArrowLeft, AlertTriangle } from "lucide-react";
 
 
 export const Route = createFileRoute("/pro-insights")({
@@ -13,7 +13,47 @@ export const Route = createFileRoute("/pro-insights")({
     ],
   }),
   component: ProInsightsPage,
+  errorComponent: ProInsightsError,
 });
+
+
+function ProInsightsError({ reset }: { reset?: () => void }) {
+  return (
+    <main
+      role="alert"
+      className="min-h-dvh bg-[#06090a] text-pearl"
+      style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 1.25rem)" }}
+    >
+      <div className="mx-auto max-w-md px-4 pt-16 text-center">
+        <div aria-hidden="true" className="mx-auto grid size-14 place-items-center rounded-full border border-white/10 bg-white/[0.04]">
+          <AlertTriangle className="size-6 text-[oklch(0.85_0.18_310)]" />
+        </div>
+        <h1 className="mt-4 font-display text-2xl font-bold">Pro insights couldn't load</h1>
+        <p className="mt-2 text-sm text-pearl/70">
+          Something went wrong rendering this page. Please try again — your Pro membership isn't affected.
+        </p>
+        <div className="mt-5 flex items-center justify-center gap-2">
+          {reset && (
+            <button
+              type="button"
+              onClick={reset}
+              className="rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]"
+            >
+              Try again
+            </button>
+          )}
+          <Link
+            to="/leagues"
+            className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs text-pearl hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            Back to leagues
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 
 function ProInsightsPage() {
   const [ready, setReady] = useState(false);
