@@ -209,10 +209,93 @@ function AdsenseReviewPage() {
     }
   }, []);
 
+  const [verifyResult, setVerifyResult] = useState<
+    null | { ok: boolean; message: string; foundLine?: string; checkedAt: number }
+  >(null);
+  const [editorCopied, setEditorCopied] = useState(false);
+
+  // HTML meta tag debug state
+  const [innerPath, setInnerPath] = useState<string>("/sessions");
+  const [resubmitDays, setResubmitDays] = useState<number>(7);
+  const [metaChangedAt, setMetaChangedAt] = useState<number | null>(null);
+  const [htmlProbes, setHtmlProbes] = useState<HtmlMetaProbe[]>([]);
+  const [htmlProbing, setHtmlProbing] = useState(false);
+  const [resubmitNudge, setResubmitNudge] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setInnerPath(localStorage.getItem(LS_INNER_PATH) ?? "/sessions");
+    const rd = Number(localStorage.getItem(LS_RESUBMIT_DAYS) ?? 7);
+    setResubmitDays(Number.isFinite(rd) && rd > 0 ? rd : 7);
+    const mc = Number(localStorage.getItem(LS_META_CHANGED_AT) ?? 0);
+    setMetaChangedAt(mc > 0 ? mc : null);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !metaChangedAt) return;
+    const elapsed = daysBetween(metaChangedAt, Date.now());
+    if (elapsed >= resubmitDays) {
+      setResubmitNudge(
+        `It's been ${elapsed} day(s) since you changed the AdSense meta tag. Re-submit your site for verification in AdSense.`,
+      );
+    }
+  }, [metaChangedAt, resubmitDays]);
+
+  // Dynamically keep the live <meta name="google-adsense-account"> in sync with the saved publisher ID
+  useEffect(() => {
+    if (typeof document === "undefined" || !pubId) return;
+    const sel = 'meta[name="google-adsense-account"]';
+    let el = document.querySelector<HTMLMetaElement>(sel);
+    const expected = pubId.startsWith("ca-") ? pubId : `ca-${pubId}`;
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute("name", "google-adsense-account");
+      document.head.appendChild(el);
+    }
+    if (el.getAttribute("content") !== expected) {
+      el.setAttribute("content", expected);
+    }
+  }, [pubId]);
+
+  const saveInnerPath = useCallback((next: string) => {
+    setInnerPath(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_INNER_PATH, next);
+  }, []);
+
+  const saveResubmitDays = useCallback((n: number) => {
+    setResubmitDays(n);
+    if (typeof window !== "undefined") localStorage.setItem(LS_RESUBMIT_DAYS, String(n));
+  }, []);
+
+  const markMetaChangedNow = useCallback(() => {
+    const now = Date.now();
+    setMetaChangedAt(now);
+    setResubmitNudge(null);
+    if (typeof window !== "undefined") localStorage.setItem(LS_META_CHANGED_AT, String(now));
+  }, []);
+
+  const runHtmlProbes = useCallback(async () => {
+    setHtmlProbing(true);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const urls = [`${origin}/`, `${origin}${innerPath.startsWith("/") ? innerPath : `/${innerPath}`}`];
+    const results = await Promise.all(urls.map((u) => probeHtmlForMeta(u, pubId)));
+    setHtmlProbes(results);
+    setHtmlProbing(false);
+  }, [innerPath, pubId]);
+
+  const openCandidates = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const origin = window.location.origin;
+    window.open(`${origin}/`, "_blank", "noopener,noreferrer");
+    const p = innerPath.startsWith("/") ? innerPath : `/${innerPath}`;
+    window.open(`${origin}${p}`, "_blank", "noopener,noreferrer");
+  }, [innerPath]);
+
   const updateReminderDays = useCallback((n: number) => {
     setReminderDays(n);
     if (typeof window !== "undefined") localStorage.setItem(LS_REMINDER_DAYS, String(n));
   }, []);
+
 
   const runProbes = useCallback(async () => {
     setProbing(true);
