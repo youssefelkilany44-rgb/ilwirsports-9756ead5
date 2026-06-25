@@ -441,7 +441,7 @@ function StandingsBody({
   return (
     <div className="px-4 mt-5 space-y-2">
       <ScoringHeader onScoring={onScoring} />
-      <div className="rounded-2xl border border-border bg-card/60 overflow-hidden">
+      <PremiumCard className="overflow-hidden">
         <div className="grid grid-cols-[28px_1fr_auto] gap-2 px-3 py-2 text-[10px] uppercase tracking-wider text-muted-foreground border-b border-border">
           <div>#</div>
           <div>Player</div>
