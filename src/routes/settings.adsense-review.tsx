@@ -34,9 +34,18 @@ const LS_STATUS = "ilwir.adsense_review.status";
 const LS_SINCE = "ilwir.adsense_review.since";
 const LS_REMINDER_DAYS = "ilwir.adsense_review.reminder_days";
 const LS_LAST_NUDGE = "ilwir.adsense_review.last_nudge";
+const LS_PUB_ID = "ilwir.adsense_review.pub_id";
+const LS_RELATION = "ilwir.adsense_review.relation";
+const LS_LAST_VERIFY = "ilwir.adsense_review.last_verify";
 
+const DEFAULT_PUB_ID = "pub-8601180242474373";
+const DEFAULT_CERT = "f08c47fec0942fa0";
 const ADSENSE_SITES_URL = "https://www.google.com/adsense/new/u/0/sites";
 const ADSENSE_POLICY_URL = "https://www.google.com/adsense/new/u/0/policy-center";
+
+function buildAdsTxtLine(pubId: string, relation: "DIRECT" | "RESELLER") {
+  return `google.com, ${pubId}, ${relation}, ${DEFAULT_CERT}`;
+}
 
 export const Route = createFileRoute("/settings/adsense-review")({
   head: () => ({
@@ -93,6 +102,16 @@ function AdsenseReviewPage() {
   const [probing, setProbing] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
 
+
+  // ads.txt verifier + editor state
+  const [pubId, setPubId] = useState<string>(DEFAULT_PUB_ID);
+  const [relation, setRelation] = useState<"DIRECT" | "RESELLER">("DIRECT");
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<
+    null | { ok: boolean; message: string; foundLine?: string; checkedAt: number }
+  >(null);
+  const [editorCopied, setEditorCopied] = useState(false);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const s = (localStorage.getItem(LS_STATUS) as ReviewStatus | null) ?? "getting_ready";
@@ -101,6 +120,17 @@ function AdsenseReviewPage() {
     setStatus(s);
     setSince(Number.isFinite(sinceRaw) ? sinceRaw : Date.now());
     setReminderDays(Number.isFinite(days) && days > 0 ? days : 5);
+    setPubId(localStorage.getItem(LS_PUB_ID) ?? DEFAULT_PUB_ID);
+    const rel = localStorage.getItem(LS_RELATION);
+    if (rel === "RESELLER" || rel === "DIRECT") setRelation(rel);
+    const lv = localStorage.getItem(LS_LAST_VERIFY);
+    if (lv) {
+      try {
+        setVerifyResult(JSON.parse(lv));
+      } catch {
+        /* ignore */
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -140,6 +170,69 @@ function AdsenseReviewPage() {
     setProbes(results);
     setProbing(false);
   }, []);
+
+  const verifyAdsTxt = useCallback(async () => {
+    setVerifying(true);
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const res = await fetch(`${origin}/ads.txt`, { cache: "no-store" });
+      const text = await res.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const needle = `${pubId}, ${relation}`.toLowerCase();
+      const found = lines.find(
+        (l) => l.toLowerCase().includes("google.com") && l.toLowerCase().includes(needle),
+      );
+      const result = {
+        ok: Boolean(found),
+        message: found
+          ? `Confirmed: ${pubId} ${relation} line is live.`
+          : `Not found: no line with ${pubId} ${relation} in /ads.txt (HTTP ${res.status}).`,
+        foundLine: found,
+        checkedAt: Date.now(),
+      };
+      setVerifyResult(result);
+      if (typeof window !== "undefined") localStorage.setItem(LS_LAST_VERIFY, JSON.stringify(result));
+    } catch (err) {
+      const result = {
+        ok: false,
+        message: `Fetch failed: ${err instanceof Error ? err.message : String(err)}`,
+        checkedAt: Date.now(),
+      };
+      setVerifyResult(result);
+    } finally {
+      setVerifying(false);
+    }
+  }, [pubId, relation]);
+
+  const savePubId = useCallback((next: string) => {
+    setPubId(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_PUB_ID, next);
+  }, []);
+
+  const saveRelation = useCallback((next: "DIRECT" | "RESELLER") => {
+    setRelation(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_RELATION, next);
+  }, []);
+
+  const adsTxtContent = buildAdsTxtLine(pubId, relation) + "\n";
+
+  const copyAdsTxt = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(adsTxtContent);
+    setEditorCopied(true);
+    window.setTimeout(() => setEditorCopied(false), 1800);
+  }, [adsTxtContent]);
+
+  const downloadAdsTxt = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const blob = new Blob([adsTxtContent], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ads.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [adsTxtContent]);
 
   const elapsed = daysBetween(since, Date.now());
   const meta = STATUS_META[status];
@@ -279,7 +372,125 @@ function AdsenseReviewPage() {
             ))}
           </ul>
         </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium">Verify ads.txt line</h2>
+            <button
+              type="button"
+              onClick={verifyAdsTxt}
+              disabled={verifying}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {verifying ? "Checking…" : "Verify now"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Fetches <code>/ads.txt</code> and confirms <code>{pubId} {relation}</code> is present.
+          </p>
+          {verifyResult && (
+            <div
+              className={`rounded-md border p-3 text-xs space-y-1 ${
+                verifyResult.ok
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                  : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              }`}
+            >
+              <div className="font-medium">{verifyResult.ok ? "✓ Present" : "✗ Missing"}</div>
+              <div>{verifyResult.message}</div>
+              {verifyResult.foundLine && (
+                <pre className="font-mono whitespace-pre-wrap break-words text-zinc-300">
+                  {verifyResult.foundLine}
+                </pre>
+              )}
+              <div className="text-zinc-500">
+                Last checked {new Date(verifyResult.checkedAt).toLocaleString()}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">ads.txt editor</h2>
+          <p className="text-xs text-zinc-500">
+            Edit the publisher ID and relationship. Copy or download the file, replace{" "}
+            <code>public/ads.txt</code> in your repo, then republish.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pub-id" className="block text-xs text-zinc-400 mb-1">
+                Publisher ID
+              </label>
+              <input
+                id="pub-id"
+                type="text"
+                value={pubId}
+                onChange={(e) => savePubId(e.target.value.trim())}
+                placeholder="pub-XXXXXXXXXXXXXXXX"
+                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="relation" className="block text-xs text-zinc-400 mb-1">
+                Relationship
+              </label>
+              <select
+                id="relation"
+                value={relation}
+                onChange={(e) => saveRelation(e.target.value as "DIRECT" | "RESELLER")}
+                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
+              >
+                <option value="DIRECT">DIRECT</option>
+                <option value="RESELLER">RESELLER</option>
+              </select>
+            </div>
+          </div>
+          <pre className="rounded-md border border-zinc-800 bg-zinc-950/70 p-3 text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words">
+            {adsTxtContent}
+          </pre>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={copyAdsTxt}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+            >
+              {editorCopied ? "Copied ✓" : "Copy line"}
+            </button>
+            <button
+              type="button"
+              onClick={downloadAdsTxt}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+            >
+              Download ads.txt
+            </button>
+          </div>
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+            Changes to <code>public/ads.txt</code> only go live after a republish — runtime can't write
+            to the repo. Update the file in your project, then publish.
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">Republish checklist</h2>
+          <p className="text-xs text-zinc-500">
+            “Republish” pushes the latest preview build to your live domain. Frontend assets like{" "}
+            <code>ads.txt</code> only update after this step.
+          </p>
+          <ol className="space-y-2 text-sm text-zinc-300 list-decimal pl-5">
+            <li>Confirm <code>public/ads.txt</code> matches the editor output above.</li>
+            <li>Open the Lovable editor and click <strong>Publish</strong> (top-right).</li>
+            <li>Wait ~30–60 seconds for the build to deploy to your live domain.</li>
+            <li>Run <strong>Verify now</strong> above to confirm the line is reachable.</li>
+            <li>In AdSense, click <strong>Request review</strong> once verification passes.</li>
+          </ol>
+          <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs text-zinc-400 space-y-1">
+            <div><strong className="text-zinc-200">Deploy:</strong> ~30–60s after Publish.</div>
+            <div><strong className="text-zinc-200">AdSense recrawl:</strong> typically 24–48 hours, sometimes up to 2 weeks.</div>
+            <div><strong className="text-zinc-200">Full review:</strong> 2–4 weeks for new sites.</div>
+          </div>
+        </section>
       </div>
+
     </main>
   );
 }
