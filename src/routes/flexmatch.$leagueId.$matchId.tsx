@@ -140,8 +140,8 @@ function FlexMatchDetail() {
   const refresh = () => { refetch(); qc.invalidateQueries({ queryKey: ["flex-match-detail", matchId] }); };
 
   return (
-    <div className="min-h-screen pb-24">
-      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+    <div className="min-h-screen bg-[#06090a] pb-28">
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-[#06090a]/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo={`/leagues/${leagueId}`} />
         <h1 className="font-display text-sm font-bold text-pearl">Match</h1>
       </div>
@@ -149,7 +149,8 @@ function FlexMatchDetail() {
 
       {/* Opponent header */}
       <div className="px-4 mt-4">
-        <div className="rounded-2xl border border-border bg-card/60 p-4 flex items-center gap-3">
+        <PremiumCard tone={opponentMain?.profile?.display_tier === "elite" ? "elite" : "default"} className="p-4 flex items-center gap-3">
+
           {opponentMain ? (
             <>
               <AvatarTier
