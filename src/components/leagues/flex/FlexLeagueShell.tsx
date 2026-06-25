@@ -499,7 +499,8 @@ function StandingsBody({
             </div>
           );
         })}
-      </div>
+      </PremiumCard>
+
     </div>
   );
 }
