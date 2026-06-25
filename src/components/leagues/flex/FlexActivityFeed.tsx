@@ -193,10 +193,38 @@ export function FlexActivityFeed({
     );
   }
   if (isLoading) return <FeedLoadingSkeleton />;
+  if (isError) {
+    const msg = error instanceof Error ? error.message : "Couldn't load activity";
+    return (
+      <div className="px-4 mt-5" role="alert" aria-live="assertive">
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-6 text-center">
+          <div className="text-sm font-semibold text-destructive">Couldn't load activity</div>
+          <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
+            {msg}
+          </p>
+          <div className="mt-4 flex items-center justify-center">
+            <button
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow disabled:opacity-60"
+              aria-label="Retry loading activity feed"
+            >
+              <RefreshCw className={`size-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden />
+              {isFetching ? "Retrying…" : "Retry"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!entries.length) {
     return (
       <div className="px-4 mt-5">
-        <div className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center">
+        <div
+          role="status"
+          aria-label="No confirmed match results yet"
+          className="rounded-2xl border border-dashed border-border bg-card/30 p-6 text-center"
+        >
           <div className="text-sm font-semibold">No confirmed results yet</div>
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
             Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
@@ -205,8 +233,9 @@ export function FlexActivityFeed({
             <button
               onClick={() => refetch()}
               className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow"
+              aria-label="Refresh activity feed"
             >
-              <RefreshCw className="size-3.5" /> Refresh
+              <RefreshCw className="size-3.5" aria-hidden /> Refresh
             </button>
             <button
               onClick={() => { if (typeof window !== "undefined") window.history.back(); }}
