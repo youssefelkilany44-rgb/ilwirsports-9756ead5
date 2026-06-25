@@ -353,7 +353,7 @@ function FeedCard({
   const winnerName = entry.winner.display_name ?? "Player";
   const loserName  = entry.loser.display_name  ?? "Player";
 
-  const onShare = async () => {
+  const runShare = async () => {
     setSharing(true);
     try {
       const blob = await renderFeedCardPNG({
@@ -373,7 +373,12 @@ function FeedCard({
       const caption = `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`;
       toast.error("Couldn't share to story", {
         description: msg,
+        duration: 8000,
         action: {
+          label: "Try again",
+          onClick: () => { void runShare(); },
+        },
+        cancel: {
           label: "Copy caption",
           onClick: () => {
             navigator.clipboard?.writeText(caption).then(
@@ -387,6 +392,7 @@ function FeedCard({
       setSharing(false);
     }
   };
+  const onShare = runShare;
 
   return (
     <div
