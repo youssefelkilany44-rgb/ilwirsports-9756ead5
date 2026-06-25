@@ -177,6 +177,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "format-detection", content: "telephone=no" },
       { name: "google-site-verification", content: "s5FabM1AClnfXAEwWeGx-_tdlC9Jkf5_S-yRhV1zUqM" },
+      { name: "google-adsense-account", content: "ca-pub-8601180242474373" },
       { title: "ILWIR Sports — No Ego. Just ILWIR." },
       { name: "description", content: "ILWIR Sports — Malaysia's premium sports community. Find futsal, badminton, padel, pickleball & more in KL, PJ, Penang & JB. Free to join, prayer-aware." },
       { property: "og:site_name", content: "ILWIR SPORTS" },
