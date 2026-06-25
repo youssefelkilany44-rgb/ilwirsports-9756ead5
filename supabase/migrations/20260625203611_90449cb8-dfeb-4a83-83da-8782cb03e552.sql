@@ -1,0 +1,1 @@
+ALTER FUNCTION public.tg_organizer_payouts_set_updated() SET search_path = public;
