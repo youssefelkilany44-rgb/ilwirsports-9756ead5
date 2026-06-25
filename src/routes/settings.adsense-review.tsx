@@ -37,6 +37,9 @@ const LS_LAST_NUDGE = "ilwir.adsense_review.last_nudge";
 const LS_PUB_ID = "ilwir.adsense_review.pub_id";
 const LS_RELATION = "ilwir.adsense_review.relation";
 const LS_LAST_VERIFY = "ilwir.adsense_review.last_verify";
+const LS_META_CHANGED_AT = "ilwir.adsense_review.meta_changed_at";
+const LS_RESUBMIT_DAYS = "ilwir.adsense_review.resubmit_days";
+const LS_INNER_PATH = "ilwir.adsense_review.inner_path";
 
 const DEFAULT_PUB_ID = "pub-8601180242474373";
 const DEFAULT_CERT = "f08c47fec0942fa0";
@@ -46,6 +49,55 @@ const ADSENSE_POLICY_URL = "https://www.google.com/adsense/new/u/0/policy-center
 function buildAdsTxtLine(pubId: string, relation: "DIRECT" | "RESELLER") {
   return `google.com, ${pubId}, ${relation}, ${DEFAULT_CERT}`;
 }
+
+type HtmlMetaProbe = {
+  url: string;
+  status: number | null;
+  ok: boolean;
+  found: boolean;
+  matchedContent: string | null;
+  snippet: string | null;
+  error?: string;
+  checkedAt: number;
+};
+
+async function probeHtmlForMeta(url: string, pubId: string): Promise<HtmlMetaProbe> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    const text = await res.text();
+    const re = /<meta[^>]+name=["']google-adsense-account["'][^>]*>/i;
+    const match = text.match(re);
+    const contentMatch = match ? match[0].match(/content=["']([^"']+)["']/i) : null;
+    const matchedContent = contentMatch ? contentMatch[1] : null;
+    let snippet: string | null = null;
+    if (match && typeof match.index === "number") {
+      const start = Math.max(0, match.index - 160);
+      const end = Math.min(text.length, match.index + match[0].length + 160);
+      snippet = text.slice(start, end);
+    }
+    return {
+      url,
+      status: res.status,
+      ok: res.ok,
+      found: Boolean(matchedContent && matchedContent.includes(pubId)),
+      matchedContent,
+      snippet,
+      checkedAt: Date.now(),
+    };
+  } catch (err) {
+    return {
+      url,
+      status: null,
+      ok: false,
+      found: false,
+      matchedContent: null,
+      snippet: null,
+      error: err instanceof Error ? err.message : String(err),
+      checkedAt: Date.now(),
+    };
+  }
+}
+
 
 export const Route = createFileRoute("/settings/adsense-review")({
   head: () => ({
