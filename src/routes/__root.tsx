@@ -214,9 +214,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         src: "https://www.googletagmanager.com/gtag/js?id=G-275K6EML37",
         async: true,
       },
-      // NOTE: AdSense (pagead2) is intentionally NOT injected here.
-      // It loads client-side, post-hydration, and only after consent —
-      // see <AdSenseLoader /> mounted in RootComponent.
+      // AdSense loader script — required in SSR head so the Google AdSense
+      // crawler can verify the site. Runtime ad rendering / consent gating
+      // is still handled by <AdSenseLoader /> in RootComponent.
+      {
+        src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373",
+        async: true,
+        crossOrigin: "anonymous",
+      },
+
 
 
       {
