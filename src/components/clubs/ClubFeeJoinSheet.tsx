@@ -33,12 +33,18 @@ export function ClubFeeJoinSheet({
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
+  const isValidClubId = typeof clubId === "string" && (UUID_RE.test(clubId) || SLUG_RE.test(clubId));
+
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["club-plans", clubId],
     queryFn: () => listPlans({ data: { clubId } }),
+    enabled: isValidClubId,
   });
 
   const plans = data?.plans ?? [];
+  const loadError = !isValidClubId ? "invalid_club_id" : (data as any)?.error;
   const selected = plans.find((p: any) => p.id === planId) ?? plans[0];
 
   async function handleSubmit() {
