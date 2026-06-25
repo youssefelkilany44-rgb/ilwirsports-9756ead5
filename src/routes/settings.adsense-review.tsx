@@ -40,6 +40,11 @@ const LS_LAST_VERIFY = "ilwir.adsense_review.last_verify";
 const LS_META_CHANGED_AT = "ilwir.adsense_review.meta_changed_at";
 const LS_RESUBMIT_DAYS = "ilwir.adsense_review.resubmit_days";
 const LS_INNER_PATH = "ilwir.adsense_review.inner_path";
+const LS_ROUTES = "ilwir.adsense_review.routes";
+const LS_REVIEW_REQUESTED_AT = "ilwir.adsense_review.requested_at";
+
+const DEFAULT_ROUTES = "/\n/sessions\n/discover\n/clubs\n/store\n/deen";
+const DEFAULT_HOSTS = ["https://ilwirsports.app", "https://www.ilwirsports.app"];
 
 const DEFAULT_PUB_ID = "pub-8601180242474373";
 const DEFAULT_CERT = "f08c47fec0942fa0";
