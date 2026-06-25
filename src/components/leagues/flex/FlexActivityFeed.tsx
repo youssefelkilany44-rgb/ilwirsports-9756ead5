@@ -57,11 +57,12 @@ export function FlexActivityFeed({
         .select("id, side_a_player_id, side_b_player_id, division_id")
         .eq("season_id", seasonId);
       if (divisionId) mq = mq.eq("division_id", divisionId);
-      const { data: matches } = await mq;
+      const { data: matches, error: matchErr } = await mq;
+      if (matchErr) throw matchErr;
       const matchIds = (matches ?? []).map((m: any) => m.id);
       if (!matchIds.length) return [];
 
-      const { data: results } = await supabase
+      const { data: results, error: resErr } = await supabase
         .from("flex_match_results")
         .select("id, match_id, winner_side, sets, confirmed_at, status")
         .in("match_id", matchIds)
@@ -69,17 +70,22 @@ export function FlexActivityFeed({
         .not("confirmed_at", "is", null)
         .order("confirmed_at", { ascending: false })
         .limit(50);
+      if (resErr) throw resErr;
       if (!results?.length) return [];
 
       const userIds = Array.from(new Set(
         (matches ?? []).flatMap((m: any) => [m.side_a_player_id, m.side_b_player_id]).filter(Boolean),
       ));
-      const [{ data: profs }, { data: history }] = await Promise.all([
+      const [profRes, histRes] = await Promise.all([
         supabase.from("profiles").select("id, display_name, avatar_url, display_tier").in("id", userIds),
         supabase.from("flex_rating_history")
           .select("user_id, match_id, rating_before, rating_after")
           .in("match_id", matchIds),
       ]);
+      if (profRes.error) throw profRes.error;
+      if (histRes.error) throw histRes.error;
+      const profs = profRes.data;
+      const history = histRes.data;
       const profMap: Record<string, any> = {};
       (profs ?? []).forEach((p: any) => { profMap[p.id] = p; });
       const histMap: Record<string, { before: number; after: number }> = {};
