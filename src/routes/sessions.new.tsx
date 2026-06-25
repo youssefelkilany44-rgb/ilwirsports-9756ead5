@@ -1579,7 +1579,9 @@ function ReviewStep({
   // Live joined count — host counts as 1 by default; subscribes to realtime once a session exists.
   const [joinedCount, setJoinedCount] = useState(1);
   useEffect(() => {
-    if (!liveSessionId) {
+    // Guard: PostgREST returns 400 if liveSessionId is not a valid UUID
+    // (e.g. transient draft placeholder before the row is committed).
+    if (!liveSessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(liveSessionId)) {
       setJoinedCount(1);
       return;
     }

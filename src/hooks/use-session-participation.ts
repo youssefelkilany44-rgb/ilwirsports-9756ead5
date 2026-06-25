@@ -43,6 +43,7 @@ export type ParticipationState = CapacityState & {
   isParticipating: boolean; // joined or waitlist
   loaded: boolean;
   error: ParticipationError;
+  retry: () => void;
 };
 
 export function useSessionParticipation(opts: {
@@ -59,7 +60,12 @@ export function useSessionParticipation(opts: {
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<ParticipationError>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const toastedFor = useRef<string | null>(null);
+  const retry = () => {
+    toastedFor.current = null;
+    setRetryTick((n) => n + 1);
+  };
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
@@ -110,7 +116,10 @@ export function useSessionParticipation(opts: {
           setError({ kind: "fetch_failed", message });
           if (notifyOnError && toastedFor.current !== `err:${sessionId}`) {
             toastedFor.current = `err:${sessionId}`;
-            toast.error("Couldn't refresh players. Retrying…");
+            toast.error("Couldn't load players for this session.", {
+              description: message,
+              action: { label: "Retry", onClick: () => retry() },
+            });
           }
         }
       } finally {
@@ -138,11 +147,11 @@ export function useSessionParticipation(opts: {
       cancelled = true;
       cleanup();
     };
-  }, [sessionId, user?.id, notifyOnError]);
+  }, [sessionId, user?.id, notifyOnError, retryTick]);
 
   const cap = computeCapacity({ capacity: capacitySeed ?? null, joinedCount: joined });
   const isHost = !!user?.id && !!hostId && user.id === hostId;
   const isParticipating = myStatus === "joined" || myStatus === "waitlist";
 
-  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error };
+  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error, retry };
 }
