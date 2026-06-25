@@ -266,6 +266,23 @@ function AdsenseReviewPage() {
   const [htmlProbing, setHtmlProbing] = useState(false);
   const [resubmitNudge, setResubmitNudge] = useState<string | null>(null);
 
+  // Route scan / host compare / snippet / review-requested state
+  const [routesText, setRoutesText] = useState<string>(DEFAULT_ROUTES);
+  const [routeResults, setRouteResults] = useState<RouteScanResult[]>([]);
+  const [routeScanning, setRouteScanning] = useState(false);
+  const [hostResults, setHostResults] = useState<RouteScanResult[]>([]);
+  const [hostScanning, setHostScanning] = useState(false);
+  const [snippetCopied, setSnippetCopied] = useState(false);
+  const [reviewRequestedAt, setReviewRequestedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setRoutesText(localStorage.getItem(LS_ROUTES) ?? DEFAULT_ROUTES);
+    const rq = Number(localStorage.getItem(LS_REVIEW_REQUESTED_AT) ?? 0);
+    setReviewRequestedAt(rq > 0 ? rq : null);
+  }, []);
+
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     setInnerPath(localStorage.getItem(LS_INNER_PATH) ?? "/sessions");
