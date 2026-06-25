@@ -170,6 +170,10 @@ function NewSessionPage() {
   const [draftRestored, setDraftRestored] = useState(false);
   const hydratedRef = useRef(false);
   const [form, setForm] = useState<any>(DEFAULT_FORM);
+  // Tracks whether the user has manually edited the title. When false, the
+  // title auto-syncs to the selected sport's seed so picking a sport visibly
+  // updates the title field.
+  const titleTouchedRef = useRef(false);
   // NOTE: `form` is the single source of truth for every step. Step
   // sub-components are stateless consumers of `form`/`update`, so going
   // back/forward between steps cannot drop title, venue, sport_settings,
