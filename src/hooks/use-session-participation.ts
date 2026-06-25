@@ -12,12 +12,17 @@
  *   cancelled) so CTAs can show "You're in", "On waitlist", "Manage", etc.
  * - Falls back gracefully to the seed values passed in (joinedSeed,
  *   capacitySeed) so the UI never flickers while the first fetch resolves.
+ * - Validates `sessionId` is a UUID before any PostgREST call (a non-UUID
+ *   triggers a 400 on `session_participants`); surfaces a one-time toast +
+ *   `error` flag so callers can render a clear empty state.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { computeCapacity, type CapacityState } from "@/lib/capacity";
+import { looksLikeUuid } from "@/lib/routes";
 
 export type MyParticipation =
   | "joined"
@@ -26,12 +31,18 @@ export type MyParticipation =
   | "attended"
   | null;
 
+export type ParticipationError =
+  | { kind: "invalid_id"; sessionId: string }
+  | { kind: "fetch_failed"; message: string }
+  | null;
+
 export type ParticipationState = CapacityState & {
   joined: number;
   myStatus: MyParticipation;
   isHost: boolean;
   isParticipating: boolean; // joined or waitlist
   loaded: boolean;
+  error: ParticipationError;
 };
 
 export function useSessionParticipation(opts: {
@@ -39,31 +50,47 @@ export function useSessionParticipation(opts: {
   hostId?: string | null;
   joinedSeed?: number | null;
   capacitySeed?: number | null;
+  /** When true (default), surface a sonner toast once per invalid id. */
+  notifyOnError?: boolean;
 }): ParticipationState {
-  const { sessionId, hostId, joinedSeed, capacitySeed } = opts;
+  const { sessionId, hostId, joinedSeed, capacitySeed, notifyOnError = true } = opts;
   const { user } = useAuth();
   const [joined, setJoined] = useState<number>(joinedSeed ?? 0);
   const [myStatus, setMyStatus] = useState<MyParticipation>(null);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<ParticipationError>(null);
+  const toastedFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof joinedSeed === "number") setJoined(joinedSeed);
   }, [joinedSeed]);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId) {
+      setError(null);
+      return;
+    }
     // Guard: PostgREST returns 400 if sessionId isn't a valid uuid.
-    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID_RE.test(sessionId)) return;
+    if (!looksLikeUuid(sessionId)) {
+      setError({ kind: "invalid_id", sessionId });
+      setLoaded(true);
+      if (notifyOnError && toastedFor.current !== sessionId) {
+        toastedFor.current = sessionId;
+        toast.error("Couldn't load players — invalid session reference.");
+      }
+      return;
+    }
+    setError(null);
     let cancelled = false;
 
     const refetch = async () => {
       try {
-        const { count } = await supabase
+        const { count, error: countErr } = await supabase
           .from("session_participants")
           .select("user_id", { count: "exact", head: true })
           .eq("session_id", sessionId)
           .in("status", ["joined", "attended"]);
+        if (countErr) throw countErr;
         if (!cancelled && typeof count === "number") setJoined(count);
         if (user?.id) {
           const { data: mine } = await supabase
@@ -76,8 +103,16 @@ export function useSessionParticipation(opts: {
         } else if (!cancelled) {
           setMyStatus(null);
         }
-      } catch {
-        /* swallow — UI keeps last good values */
+        if (!cancelled) setError(null);
+      } catch (e: any) {
+        if (!cancelled) {
+          const message = e?.message ?? "Failed to load participants";
+          setError({ kind: "fetch_failed", message });
+          if (notifyOnError && toastedFor.current !== `err:${sessionId}`) {
+            toastedFor.current = `err:${sessionId}`;
+            toast.error("Couldn't refresh players. Retrying…");
+          }
+        }
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -103,11 +138,11 @@ export function useSessionParticipation(opts: {
       cancelled = true;
       cleanup();
     };
-  }, [sessionId, user?.id]);
+  }, [sessionId, user?.id, notifyOnError]);
 
   const cap = computeCapacity({ capacity: capacitySeed ?? null, joinedCount: joined });
   const isHost = !!user?.id && !!hostId && user.id === hostId;
   const isParticipating = myStatus === "joined" || myStatus === "waitlist";
 
-  return { ...cap, joined, myStatus, isHost, isParticipating, loaded };
+  return { ...cap, joined, myStatus, isHost, isParticipating, loaded, error };
 }
