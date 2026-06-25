@@ -306,14 +306,15 @@ function Meta({ icon: Icon, label, value }: { icon: any; label: string; value: R
 function SectionCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
     <div className="px-4 mt-4">
-      <div className="rounded-2xl border border-border bg-card/60 p-4">
-        <div className="text-sm font-semibold">{title}</div>
-        {subtitle && <div className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</div>}
+      <PremiumCard className="p-4">
+        <div className="text-sm font-semibold text-pearl">{title}</div>
+        {subtitle && <div className="text-[11px] text-mist mt-0.5">{subtitle}</div>}
         <div className="mt-3">{children}</div>
-      </div>
+      </PremiumCard>
     </div>
   );
 }
+
 
 function MarkAttendedButton({ matchId, userId, onDone }: { matchId: string; userId: string; onDone: () => void }) {
   const fn = useServerFn(recordMatchAttendance);
