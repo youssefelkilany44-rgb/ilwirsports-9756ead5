@@ -102,6 +102,19 @@ function AdsenseReviewPage() {
   const [probing, setProbing] = useState(false);
   const [nudge, setNudge] = useState<string | null>(null);
 
+  const [probes, setProbes] = useState<ProbeResult[]>([]);
+  const [probing, setProbing] = useState(false);
+  const [nudge, setNudge] = useState<string | null>(null);
+
+  // ads.txt verifier + editor state
+  const [pubId, setPubId] = useState<string>(DEFAULT_PUB_ID);
+  const [relation, setRelation] = useState<"DIRECT" | "RESELLER">("DIRECT");
+  const [verifying, setVerifying] = useState(false);
+  const [verifyResult, setVerifyResult] = useState<
+    null | { ok: boolean; message: string; foundLine?: string; checkedAt: number }
+  >(null);
+  const [editorCopied, setEditorCopied] = useState(false);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const s = (localStorage.getItem(LS_STATUS) as ReviewStatus | null) ?? "getting_ready";
@@ -110,6 +123,17 @@ function AdsenseReviewPage() {
     setStatus(s);
     setSince(Number.isFinite(sinceRaw) ? sinceRaw : Date.now());
     setReminderDays(Number.isFinite(days) && days > 0 ? days : 5);
+    setPubId(localStorage.getItem(LS_PUB_ID) ?? DEFAULT_PUB_ID);
+    const rel = localStorage.getItem(LS_RELATION);
+    if (rel === "RESELLER" || rel === "DIRECT") setRelation(rel);
+    const lv = localStorage.getItem(LS_LAST_VERIFY);
+    if (lv) {
+      try {
+        setVerifyResult(JSON.parse(lv));
+      } catch {
+        /* ignore */
+      }
+    }
   }, []);
 
   useEffect(() => {
