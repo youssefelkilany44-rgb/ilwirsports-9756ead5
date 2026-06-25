@@ -876,7 +876,191 @@ function AdsenseReviewPage() {
             <div><strong className="text-zinc-200">Full review:</strong> 2–4 weeks for new sites.</div>
           </div>
         </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-lg font-medium">Route-by-route scanner</h2>
+            <button
+              type="button"
+              onClick={scanRoutes}
+              disabled={routeScanning}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {routeScanning ? "Scanning…" : "Scan all routes"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Fetches each path from this origin and confirms both the AdSense loader script and the
+            <code> google-adsense-account </code> meta tag are present.
+          </p>
+          <textarea
+            value={routesText}
+            onChange={(e) => saveRoutesText(e.target.value)}
+            rows={6}
+            spellCheck={false}
+            aria-label="Routes to scan, one per line"
+            className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs font-mono"
+          />
+          <ul className="space-y-2">
+            {routeResults.length === 0 && <li className="text-xs text-zinc-500">No scan run yet.</li>}
+            {routeResults.map((r) => {
+              const both = r.hasMeta && r.hasScript;
+              return (
+                <li
+                  key={r.url}
+                  className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-mono truncate hover:underline">
+                      {r.url}
+                    </a>
+                    <span
+                      className={`px-1.5 py-0.5 rounded ${
+                        both ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                      }`}
+                    >
+                      {r.status ?? "ERR"}
+                    </span>
+                  </div>
+                  <div className="flex gap-3">
+                    <span className={r.hasMeta ? "text-emerald-300" : "text-rose-300"}>
+                      {r.hasMeta ? "✓ meta" : "✗ meta"}
+                    </span>
+                    <span className={r.hasScript ? "text-emerald-300" : "text-rose-300"}>
+                      {r.hasScript ? "✓ script" : "✗ script"}
+                    </span>
+                  </div>
+                  {r.error && <div className="text-rose-400">{r.error}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-lg font-medium">Apex vs www host check</h2>
+            <button
+              type="button"
+              onClick={compareHosts}
+              disabled={hostScanning}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {hostScanning ? "Checking…" : "Compare hosts"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Tests <code>ilwirsports.app</code> and <code>www.ilwirsports.app</code> to find which
+            hostname returns the exact <code>{expectedClient}</code> meta tag and loader script.
+            Cross-origin fetches may be blocked by CORS — failures here usually mean the host is
+            reachable but blocks browser fetches, so retry with the route scanner from each host.
+          </p>
+          <ul className="space-y-2">
+            {hostResults.length === 0 && <li className="text-xs text-zinc-500">No host check run yet.</li>}
+            {hostResults.map((r) => {
+              const both = r.hasMeta && r.hasScript;
+              return (
+                <li
+                  key={r.url}
+                  className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono truncate">{r.url}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded ${
+                        both ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                      }`}
+                    >
+                      {r.status ?? "ERR"}
+                    </span>
+                  </div>
+                  <div className="flex gap-3">
+                    <span className={r.hasMeta ? "text-emerald-300" : "text-rose-300"}>
+                      {r.hasMeta ? `✓ meta (${r.matchedContent})` : "✗ meta"}
+                    </span>
+                    <span className={r.hasScript ? "text-emerald-300" : "text-rose-300"}>
+                      {r.hasScript ? "✓ script" : "✗ script"}
+                    </span>
+                  </div>
+                  {r.error && <div className="text-rose-400">{r.error}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-lg font-medium">Verification snippet (paste into AdSense)</h2>
+            <button
+              type="button"
+              onClick={copySnippet}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-1.5 text-xs hover:bg-zinc-700"
+            >
+              {snippetCopied ? "Copied ✓" : "Copy snippet"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            This is the exact pair your site currently serves in <code>&lt;head&gt;</code> for
+            client <code>{expectedClient}</code>. Both lines are already live — paste either into
+            AdSense if asked.
+          </p>
+          <pre className="rounded-md border border-zinc-800 bg-zinc-950/70 p-3 text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words">
+{adsenseSnippet}
+          </pre>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">Request review tracker</h2>
+          <p className="text-xs text-zinc-500">
+            Record the moment you clicked <strong>Request review</strong> in AdSense to see how long
+            verification has been pending.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={markReviewRequested}
+              className="rounded-md bg-emerald-500 px-3 py-2 text-xs font-medium text-zinc-950 hover:bg-emerald-400"
+            >
+              I just clicked Request review
+            </button>
+            {reviewRequestedAt && (
+              <button
+                type="button"
+                onClick={clearReviewRequested}
+                className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {reviewRequestedAt && reviewDaysElapsed !== null ? (
+            <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-2">
+              <div className="text-zinc-300">
+                Requested {new Date(reviewRequestedAt).toLocaleString()} ·{" "}
+                <strong>{reviewDaysElapsed} day(s) ago</strong>
+              </div>
+              <ul className="space-y-1 text-zinc-400">
+                <li className={reviewDaysElapsed >= 1 ? "text-emerald-300" : ""}>
+                  Crawler recheck window: 24–48 hours {reviewDaysElapsed >= 2 ? "✓ passed" : "(in progress)"}
+                </li>
+                <li className={reviewDaysElapsed >= 7 ? "text-emerald-300" : ""}>
+                  Typical decision window: 7 days {reviewDaysElapsed >= 7 ? "✓ passed" : "(in progress)"}
+                </li>
+                <li className={reviewDaysElapsed >= 14 ? "text-amber-300" : ""}>
+                  Slow review window: up to 14 days {reviewDaysElapsed >= 14 ? "⚠ exceeded — re-check Policy center" : ""}
+                </li>
+                <li className={reviewDaysElapsed >= 28 ? "text-rose-300" : ""}>
+                  Maximum stated window: 2–4 weeks {reviewDaysElapsed >= 28 ? "✗ exceeded — request review again" : ""}
+                </li>
+              </ul>
+            </div>
+          ) : (
+            <p className="text-xs text-zinc-500">No request recorded yet.</p>
+          )}
+        </section>
       </div>
+
 
     </main>
   );
