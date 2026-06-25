@@ -158,12 +158,22 @@ export function FlexActivityFeed({
     return { counts, mine };
   }, [reactions, myId]);
 
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstSyncRef = useRef(true);
+
   useEffect(() => {
     if (!matchIds.length) return;
     return createSafeChannel(`flex-feed-rx-${seasonId ?? "all"}`, (ch) =>
       ch.on("postgres_changes",
         { event: "*", schema: "public", table: "flex_feed_reactions" },
-        () => { queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] }); },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
+          if (firstSyncRef.current) { firstSyncRef.current = false; return; }
+          setSyncedAt(Date.now());
+          if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = setTimeout(() => setSyncedAt(null), 2000);
+        },
       ),
     );
   }, [matchIdsKey, seasonId, queryClient, matchIds.length]);
@@ -175,7 +185,7 @@ export function FlexActivityFeed({
       </div>
     );
   }
-  if (isLoading) return <SubTabSkeleton />;
+  if (isLoading) return <FeedLoadingSkeleton />;
   if (!entries.length) {
     return (
       <div className="px-4 mt-5">
@@ -184,6 +194,20 @@ export function FlexActivityFeed({
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
             Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
           </p>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <button
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow"
+            >
+              <RefreshCw className="size-3.5" /> Refresh
+            </button>
+            <button
+              onClick={() => { if (typeof window !== "undefined") window.history.back(); }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+            >
+              Go back
+            </button>
+          </div>
         </div>
       </div>
     );
