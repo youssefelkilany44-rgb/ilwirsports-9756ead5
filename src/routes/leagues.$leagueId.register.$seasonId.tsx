@@ -18,6 +18,8 @@ import { registerForLeagueSeason } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
+import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
+
 
 export const Route = createFileRoute("/leagues/$leagueId/register/$seasonId")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
