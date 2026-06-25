@@ -114,7 +114,12 @@ export function ProposeMatchTab({
 
       <Section title="1. Pick opponent">
         {isLoading ? (
-          <div className="text-xs text-muted-foreground"><Loader2 className="inline size-3 animate-spin mr-1" /> Loading players…</div>
+          <div role="status" aria-label="Loading players" className="space-y-2">
+            <div className="h-10 rounded-xl border border-white/8 bg-white/[0.04] motion-safe:animate-pulse motion-reduce:animate-none" />
+            <div className="h-10 rounded-xl border border-white/8 bg-white/[0.04] motion-safe:animate-pulse motion-reduce:animate-none" />
+            <span className="sr-only">Loading players…</span>
+          </div>
+
         ) : players.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground text-center">
             No other players in your division yet. Invite friends to join — proposals open up as soon as a second player registers.
