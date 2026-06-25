@@ -126,6 +126,8 @@ const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
 
 const DEFAULT_FORM = {
   title: "",
+  title_locked: false,
+  title_prev: null as string | null,
   description: "",
   sport_id: null as string | null,
   sport_name: null as string | null,
@@ -282,9 +284,12 @@ function NewSessionPage() {
     if (!sportMeta) return;
     setForm((f: any) => {
       const next: any = { ...f };
-      // Always sync title to the selected sport's seed so picking a sport
-      // visibly updates the title field.
-      next.title = sportMeta.titleSeeds[0];
+      // Sync title to the selected sport's seed UNLESS the user has locked the
+      // title manually. Stash the previous title so an Undo button can revert.
+      if (!f.title_locked) {
+        next.title_prev = f.title ?? "";
+        next.title = sportMeta.titleSeeds[0];
+      }
       // nudge capacity to recommended if the user hasn't strayed far
       if (
         f.capacity === 12 ||
@@ -834,7 +839,30 @@ function BasicsStep({
           onChange={(e) => update({ title: e.target.value })}
           placeholder={sportMeta ? `e.g. ${sportMeta.titleSeeds[0]}` : "Sunday Futsal — Brotherhood"}
           className="premium-input"
+          aria-label="Session title"
         />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold text-white/80">
+            <input
+              type="checkbox"
+              checked={!!form.title_locked}
+              onChange={(e) => update({ title_locked: e.target.checked })}
+              className="h-3 w-3 accent-emerald-400"
+              aria-label="Lock title to prevent auto-overwrite when sport changes"
+            />
+            Lock title
+          </label>
+          {form.title_prev != null && form.title_prev !== form.title && (
+            <button
+              type="button"
+              onClick={() => update({ title: form.title_prev, title_prev: null })}
+              className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold text-amber-200 transition hover:bg-amber-400/20"
+              aria-label="Undo title change"
+            >
+              ↺ Undo title
+            </button>
+          )}
+        </div>
         {titleSuggestions.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {titleSuggestions.map((t) => (
@@ -852,6 +880,7 @@ function BasicsStep({
       </Field>
 
       <Field label="Sport" hint="Pick the vibe — settings auto-tune">
+
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {sports.map((s) => {
             const meta = SPORT_META[s.name];
