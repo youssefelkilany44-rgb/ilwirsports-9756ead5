@@ -177,8 +177,9 @@ function FlexMatchDetail() {
           ) : (
             <div className="text-sm text-muted-foreground">Match participants loading…</div>
           )}
-        </div>
+        </PremiumCard>
       </div>
+
 
       {/* Meta */}
       <div className="px-4 mt-3 grid grid-cols-2 gap-2">
