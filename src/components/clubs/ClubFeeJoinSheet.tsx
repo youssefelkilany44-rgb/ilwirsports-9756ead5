@@ -88,14 +88,30 @@ export function ClubFeeJoinSheet({
           Payment goes directly to the club organizer. ILWIR doesn't take a cut.
         </p>
 
-        {isLoading ? (
+        {isLoading || isFetching ? (
           <div className="grid place-items-center py-10 text-mist">
             <Loader2 className="h-4 w-4 animate-spin" />
           </div>
-        ) : plans.length === 0 ? (
-          <p className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-            No active fee plans.
-          </p>
+        ) : loadError || plans.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+            <p>
+              {loadError === "invalid_club_id"
+                ? "This club link looks invalid."
+                : loadError === "club_not_found"
+                  ? "Club not found."
+                  : loadError
+                    ? "Couldn't load fee plans."
+                    : "No active fee plans."}
+            </p>
+            {loadError && loadError !== "invalid_club_id" && (
+              <button
+                onClick={() => refetch()}
+                className="mt-3 rounded-full border border-border bg-background px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         ) : (
           <>
             <div className="mt-4 space-y-2">
