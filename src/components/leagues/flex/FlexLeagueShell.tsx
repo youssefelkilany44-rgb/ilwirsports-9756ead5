@@ -279,26 +279,8 @@ function OverviewBody({
         </PremiumCard>
       )}
 
-      {myTier === "pro" && (
-        <section
-          aria-label="Pro insights"
-          className="relative overflow-hidden rounded-2xl border border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] p-4 shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)]"
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl" />
-          <div className="relative flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">⚡ Pro insights</p>
-              <h3 className="mt-1 font-display text-base font-bold text-pearl">Coming soon — Pro analytics</h3>
-              <p className="mt-1 text-[12px] leading-relaxed text-pearl/70">
-                Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked for Pro members.
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
-              Pro
-            </span>
-          </div>
-        </section>
-      )}
+      <ProInsightsCard locked={myTier !== "pro"} />
+
     </div>
   );
 }
