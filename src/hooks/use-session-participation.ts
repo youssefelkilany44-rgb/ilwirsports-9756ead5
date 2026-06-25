@@ -32,9 +32,11 @@ export type MyParticipation =
   | null;
 
 export type ParticipationError =
-  | { kind: "invalid_id"; sessionId: string }
+  | { kind: "invalid_id"; sessionId: string; message: string }
+  | { kind: "bad_request"; sessionId: string; message: string; code?: string }
   | { kind: "fetch_failed"; message: string }
   | null;
+
 
 export type ParticipationState = CapacityState & {
   joined: number;
