@@ -372,7 +372,125 @@ function AdsenseReviewPage() {
             ))}
           </ul>
         </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium">Verify ads.txt line</h2>
+            <button
+              type="button"
+              onClick={verifyAdsTxt}
+              disabled={verifying}
+              className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {verifying ? "Checking…" : "Verify now"}
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Fetches <code>/ads.txt</code> and confirms <code>{pubId} {relation}</code> is present.
+          </p>
+          {verifyResult && (
+            <div
+              className={`rounded-md border p-3 text-xs space-y-1 ${
+                verifyResult.ok
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                  : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+              }`}
+            >
+              <div className="font-medium">{verifyResult.ok ? "✓ Present" : "✗ Missing"}</div>
+              <div>{verifyResult.message}</div>
+              {verifyResult.foundLine && (
+                <pre className="font-mono whitespace-pre-wrap break-words text-zinc-300">
+                  {verifyResult.foundLine}
+                </pre>
+              )}
+              <div className="text-zinc-500">
+                Last checked {new Date(verifyResult.checkedAt).toLocaleString()}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">ads.txt editor</h2>
+          <p className="text-xs text-zinc-500">
+            Edit the publisher ID and relationship. Copy or download the file, replace{" "}
+            <code>public/ads.txt</code> in your repo, then republish.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="pub-id" className="block text-xs text-zinc-400 mb-1">
+                Publisher ID
+              </label>
+              <input
+                id="pub-id"
+                type="text"
+                value={pubId}
+                onChange={(e) => savePubId(e.target.value.trim())}
+                placeholder="pub-XXXXXXXXXXXXXXXX"
+                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label htmlFor="relation" className="block text-xs text-zinc-400 mb-1">
+                Relationship
+              </label>
+              <select
+                id="relation"
+                value={relation}
+                onChange={(e) => saveRelation(e.target.value as "DIRECT" | "RESELLER")}
+                className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
+              >
+                <option value="DIRECT">DIRECT</option>
+                <option value="RESELLER">RESELLER</option>
+              </select>
+            </div>
+          </div>
+          <pre className="rounded-md border border-zinc-800 bg-zinc-950/70 p-3 text-xs font-mono text-zinc-200 whitespace-pre-wrap break-words">
+            {adsTxtContent}
+          </pre>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={copyAdsTxt}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+            >
+              {editorCopied ? "Copied ✓" : "Copy line"}
+            </button>
+            <button
+              type="button"
+              onClick={downloadAdsTxt}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+            >
+              Download ads.txt
+            </button>
+          </div>
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+            Changes to <code>public/ads.txt</code> only go live after a republish — runtime can't write
+            to the repo. Update the file in your project, then publish.
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">Republish checklist</h2>
+          <p className="text-xs text-zinc-500">
+            “Republish” pushes the latest preview build to your live domain. Frontend assets like{" "}
+            <code>ads.txt</code> only update after this step.
+          </p>
+          <ol className="space-y-2 text-sm text-zinc-300 list-decimal pl-5">
+            <li>Confirm <code>public/ads.txt</code> matches the editor output above.</li>
+            <li>Open the Lovable editor and click <strong>Publish</strong> (top-right).</li>
+            <li>Wait ~30–60 seconds for the build to deploy to your live domain.</li>
+            <li>Run <strong>Verify now</strong> above to confirm the line is reachable.</li>
+            <li>In AdSense, click <strong>Request review</strong> once verification passes.</li>
+          </ol>
+          <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs text-zinc-400 space-y-1">
+            <div><strong className="text-zinc-200">Deploy:</strong> ~30–60s after Publish.</div>
+            <div><strong className="text-zinc-200">AdSense recrawl:</strong> typically 24–48 hours, sometimes up to 2 weeks.</div>
+            <div><strong className="text-zinc-200">Full review:</strong> 2–4 weeks for new sites.</div>
+          </div>
+        </section>
       </div>
+
     </main>
   );
 }
