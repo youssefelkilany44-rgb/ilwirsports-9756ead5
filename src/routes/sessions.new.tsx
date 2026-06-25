@@ -126,6 +126,8 @@ const DRAFT_KEY = "ilwir:session-wizard-draft:v1";
 
 const DEFAULT_FORM = {
   title: "",
+  title_locked: false,
+  title_prev: null as string | null,
   description: "",
   sport_id: null as string | null,
   sport_name: null as string | null,
