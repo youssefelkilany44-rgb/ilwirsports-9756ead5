@@ -337,7 +337,13 @@ function AdsenseReviewPage() {
 
   const savePubId = useCallback((next: string) => {
     setPubId(next);
-    if (typeof window !== "undefined") localStorage.setItem(LS_PUB_ID, next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(LS_PUB_ID, next);
+      const now = Date.now();
+      localStorage.setItem(LS_META_CHANGED_AT, String(now));
+      setMetaChangedAt(now);
+      setResubmitNudge(null);
+    }
   }, []);
 
   const saveRelation = useCallback((next: "DIRECT" | "RESELLER") => {
