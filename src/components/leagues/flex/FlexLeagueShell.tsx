@@ -94,7 +94,7 @@ export function FlexLeagueShell({
   const canJoin = !!uid && !!activeSeason && !meInSeason && (activeSeason as any).status !== "completed";
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       {/* Header */}
       <div className="px-4 pt-6">
         <div className="flex items-center gap-2">
