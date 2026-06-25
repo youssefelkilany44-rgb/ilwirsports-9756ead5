@@ -7,9 +7,11 @@
  * Propose Match / My Matches / Players bodies are intentionally minimal
  * teaching shells in this sub-batch — wired in 3a-ii/iii.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check, Activity, GitBranch } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
+import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Sparkles, Users, Swords, ListChecks, Check, Activity, GitBranch, ChevronRight, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -18,6 +20,7 @@ import { FlexJoinSheet } from "./FlexJoinSheet";
 import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+
 
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
@@ -122,29 +125,9 @@ export function FlexLeagueShell({
         )}
       </div>
 
-      {/* Tabs — horizontally snap-scroll on mobile */}
-      <div
-        className="px-4 mt-5 flex gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory"
-        role="tablist"
-        aria-label="Flex league sections"
-      >
-        {TABS.map(({ k, label, icon: Icon }) => (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors ${
-              tab === k
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Icon className="size-3.5" />
-            {label}
-          </button>
-        ))}
-      </div>
+      {/* Tabs — horizontally snap-scroll on mobile with edge fades + scroll hint */}
+      <TabRail tabs={TABS} active={tab} onChange={setTab} />
+
 
       {/* Season picker */}
       {seasons.length > 1 && tab !== "overview" && (
