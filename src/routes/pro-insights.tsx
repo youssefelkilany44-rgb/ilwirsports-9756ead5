@@ -14,9 +14,8 @@ export const Route = createFileRoute("/pro-insights")({
   }),
   component: ProInsightsPage,
   errorComponent: ProInsightsError,
-  notFoundComponent: () => <ProInsightsError />,
-
 });
+
 
 function ProInsightsError({ reset }: { reset?: () => void }) {
   return (
