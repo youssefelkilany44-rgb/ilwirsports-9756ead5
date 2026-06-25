@@ -189,8 +189,10 @@ export function FlexLeagueShell({
           divisions={divisions}
           isDoubles={isDoubles}
           sport={league.sport}
+          myTier={myTier}
         />
       )}
+
       {tab === "standings" && (
         <StandingsBody
           seasonId={activeSeasonId}
