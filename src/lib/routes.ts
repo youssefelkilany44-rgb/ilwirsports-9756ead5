@@ -167,6 +167,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export function looksLikeUuid(v: string): boolean {
   return UUID_RE.test(v);
 }
+/** Shared UUID guard — use before dispatching any PostgREST request keyed by an id. */
+export const isUUID = (v: unknown): v is string =>
+  typeof v === "string" && UUID_RE.test(v);
+
 
 /**
  * Generate a short signed-looking invite code (6 chars, alphanumeric).
