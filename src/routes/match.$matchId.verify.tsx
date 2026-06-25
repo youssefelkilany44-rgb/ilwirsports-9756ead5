@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { scanFlexMatchQR } from "@/lib/flex-leagues.functions";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle, Clock } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, ArrowLeft, AlertTriangle, Clock, HelpCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -73,6 +73,7 @@ function MatchVerifyPage() {
   }, [matchId, refetchMatch]);
 
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [, forceTick] = useState(0);
   useEffect(() => {
     if (!cooldownUntil) return;
@@ -269,7 +270,100 @@ function MatchVerifyPage() {
         )}
       </div>
 
-      <p className="mt-6 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
+      <div className="mt-6 flex items-center justify-center gap-3">
+        <button
+          type="button"
+          onClick={() => setHelpOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          aria-haspopup="dialog"
+        >
+          <HelpCircle className="h-3 w-3" aria-hidden="true" /> Why did my scan fail?
+        </button>
+      </div>
+      <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist/40">ILWIR · No Ego. Just ILWIR.</p>
+
+      {helpOpen && (
+        <ScanHelpModal
+          onClose={() => setHelpOpen(false)}
+          lastError={scan.error ? parseScanError(scan.error) : null}
+          cooldownSecondsLeft={cooldownUntil && cooldownUntil > Date.now() ? Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000)) : null}
+          tokenExpired={tokenExpired}
+          hasToken={!!token}
+        />
+      )}
     </main>
+  );
+}
+
+function ScanHelpModal({
+  onClose,
+  lastError,
+  cooldownSecondsLeft,
+  tokenExpired,
+  hasToken,
+}: {
+  onClose: () => void;
+  lastError: { code: string; retry_after_seconds?: number } | null;
+  cooldownSecondsLeft: number | null;
+  tokenExpired: boolean;
+  hasToken: boolean;
+}) {
+  const reason = !hasToken
+    ? { title: "No QR token in the link", body: "The link you opened is missing the QR token. Ask your opponent to open the match page and let you scan their fresh QR.", next: "Scan again from your opponent's screen." }
+    : tokenExpired
+    ? { title: "QR code expired", body: "For your security, QR tokens expire 24 hours after the match is accepted.", next: "Ask your opponent to re-open the match — accepting it again issues a brand-new QR." }
+    : cooldownSecondsLeft
+    ? { title: "Too many invalid attempts", body: `Scanning is paused to prevent abuse. You can try again in ${cooldownSecondsLeft}s${lastError?.retry_after_seconds ? ` (server reported retry_after_seconds=${lastError.retry_after_seconds})` : ""}.`, next: "Wait for the countdown, then ask your opponent to show a fresh QR." }
+    : lastError?.code === "invalid_qr_token"
+    ? { title: "Invalid QR code", body: "The QR you scanned doesn't match the active match. The token may have been refreshed.", next: "Ask your opponent to reopen the match — then scan the new QR." }
+    : lastError?.code === "not_participant"
+    ? { title: "You're not in this match", body: "Only the two accepted players can verify attendance.", next: "Double-check you opened the right match link." }
+    : lastError?.code === "match_not_ready"
+    ? { title: "Match not accepted yet", body: "Both players must accept before QR verification opens.", next: "Confirm both sides have tapped Accept, then try again." }
+    : lastError?.code === "match_not_found"
+    ? { title: "Match not found", body: "The match may have been cancelled or the link is wrong.", next: "Go back to Compete and reopen the match." }
+    : { title: "How QR Trust verification works", body: "Both players must scan the match QR at the venue. No scan, no score reporting.", next: "Tap the verify button when you're at the venue with your opponent." };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scan-help-title"
+      className="fixed inset-0 z-50 grid place-items-center bg-onyx/80 px-5 py-10"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6 text-left shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close help"
+          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full border border-border bg-card/60 text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+        >
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <div className="flex items-center gap-2">
+          <HelpCircle className="h-5 w-5 text-emerald-glow" aria-hidden="true" />
+          <h2 id="scan-help-title" className="font-display text-lg font-bold text-pearl">{reason.title}</h2>
+        </div>
+        <p className="mt-3 text-sm text-mist leading-relaxed">{reason.body}</p>
+        <div className="mt-4 rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-emerald-glow">Next step</p>
+          <p className="mt-1 text-sm text-pearl">{reason.next}</p>
+        </div>
+        {lastError && (
+          <p className="mt-3 font-mono text-[10px] text-mist/50 break-all">code: {lastError.code}{lastError.retry_after_seconds ? ` · retry_after_seconds=${lastError.retry_after_seconds}` : ""}</p>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-5 w-full rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow py-2.5 text-[12px] font-bold text-onyx focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          Got it
+        </button>
+      </div>
+    </div>
   );
 }
