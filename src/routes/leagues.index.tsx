@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Medal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
-import { Shimmer } from "@/components/ui/Shimmer";
+import {
+  CompetitiveHero,
+  PremiumSkeleton,
+  FivePillarsFooter,
+} from "@/components/competitive/PremiumSurfaceKit";
+
 
 export const Route = createFileRoute("/leagues/")({
   head: () => ({ meta: [{ title: "Leagues — ILWIR" }] }),
@@ -25,19 +30,18 @@ function LeaguesIndex() {
   });
 
   return (
-    <div className="min-h-screen pb-24">
-      <div className="px-4 pt-6">
-        <h1 className="text-2xl font-bold tracking-tight">Leagues</h1>
-        <p className="text-sm text-muted-foreground">Seasons. Standings. Glory.</p>
-      </div>
+    <div className="min-h-screen bg-[#06090a] pb-28">
+      <CompetitiveHero
+        eyebrow="🏆 League Hall"
+        title="All Leagues"
+        subtitle="Every active competition, ranked season, and open ladder in one place."
+      />
 
-      <div className="px-4 mt-6 space-y-3">
+      <div className="mt-5 space-y-3 px-4">
         {isLoading && (
           <>
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="relative overflow-hidden rounded-2xl border border-border bg-card/40 p-4 h-[78px]">
-                <Shimmer delay={i * 0.08} />
-              </div>
+              <PremiumSkeleton key={i} className="h-[88px]" />
             ))}
           </>
         )}
@@ -62,28 +66,46 @@ function LeaguesIndex() {
             description="Be the first to launch a season in your city."
           />
         )}
-        {data?.map((l) => (
-          <Link
-            key={l.id}
-            to="/leagues/$leagueId"
-            params={{ leagueId: l.id }}
-            className="block rounded-2xl border border-border bg-card/60 p-4 hover:border-primary/40 transition"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-semibold">{l.name}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">
-                  {l.sport}
-                  {l.city ? ` · ${l.city}` : ""}
+        {data?.map((l) => {
+          const status = (l.status ?? "").toLowerCase();
+          const pillCls =
+            status === "active"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              : status === "upcoming" || status === "registration"
+                ? "border-gold/30 bg-gold/10 text-gold"
+                : "border-white/10 bg-white/[0.04] text-mist";
+          return (
+            <Link
+              key={l.id}
+              to="/leagues/$leagueId"
+              params={{ leagueId: l.id }}
+              aria-label={`Open ${l.name} league page`}
+              className="block rounded-2xl border border-white/10 bg-gradient-to-br from-[#0c100e] to-[#080b09] p-4 shadow-[0_4px_22px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]"
+            >
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-display text-base font-bold text-pearl">
+                    {l.name}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-mist">
+                    {l.sport}
+                    {l.city ? ` · ${l.city}` : ""}
+                    <span className="ml-1 text-mist/60">· ILWIR Platform League</span>
+                  </div>
                 </div>
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] ${pillCls}`}
+                >
+                  {l.status}
+                </span>
               </div>
-              <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">
-                {l.status}
-              </span>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
+
+      <FivePillarsFooter />
     </div>
   );
 }

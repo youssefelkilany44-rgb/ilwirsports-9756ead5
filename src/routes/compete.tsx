@@ -21,6 +21,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
+import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
+
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -192,7 +194,8 @@ function CompetePage() {
   void snapUpdatedAt;
 
   return (
-    <main className="mx-auto max-w-3xl pb-6">
+    <main className="mx-auto min-h-screen max-w-3xl bg-[#06090a] pb-28">
+
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/" />
         <h1 className="font-display text-sm font-bold text-pearl">Compete</h1>
@@ -396,9 +399,11 @@ function CompetePage() {
         kind={createKind ?? "league"}
       />
       </div>
+      <FivePillarsFooter />
     </main>
   );
 }
+
 
 function Section({ title, icon, empty, children }: { title: string; icon: React.ReactNode; empty: string; children: React.ReactNode }) {
   const arr = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
