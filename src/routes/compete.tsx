@@ -397,9 +397,11 @@ function CompetePage() {
         kind={createKind ?? "league"}
       />
       </div>
+      <FivePillarsFooter />
     </main>
   );
 }
+
 
 function Section({ title, icon, empty, children }: { title: string; icon: React.ReactNode; empty: string; children: React.ReactNode }) {
   const arr = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
