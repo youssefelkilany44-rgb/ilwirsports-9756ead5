@@ -52,6 +52,9 @@ export function useSessionParticipation(opts: {
 
   useEffect(() => {
     if (!sessionId) return;
+    // Guard: PostgREST returns 400 if sessionId isn't a valid uuid.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(sessionId)) return;
     let cancelled = false;
 
     const refetch = async () => {
