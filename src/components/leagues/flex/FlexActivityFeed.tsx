@@ -302,9 +302,16 @@ export function FlexActivityFeed({
 
 function FeedLoadingSkeleton() {
   return (
-    <div className="px-4 mt-5 space-y-3" aria-busy="true" aria-label="Loading activity feed">
+    <div
+      className="px-4 mt-5 space-y-3"
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Loading activity feed"
+    >
+      <span className="sr-only">Loading match results, profiles, and rating history…</span>
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="rounded-2xl border border-border bg-card/40 p-3">
+        <div key={i} aria-hidden="true" className="rounded-2xl border border-border bg-card/40 p-3">
           <div className="flex items-start gap-3">
             <div className="size-9 rounded-full bg-muted/40 animate-pulse" />
             <div className="min-w-0 flex-1 space-y-2">
