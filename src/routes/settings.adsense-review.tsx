@@ -34,9 +34,18 @@ const LS_STATUS = "ilwir.adsense_review.status";
 const LS_SINCE = "ilwir.adsense_review.since";
 const LS_REMINDER_DAYS = "ilwir.adsense_review.reminder_days";
 const LS_LAST_NUDGE = "ilwir.adsense_review.last_nudge";
+const LS_PUB_ID = "ilwir.adsense_review.pub_id";
+const LS_RELATION = "ilwir.adsense_review.relation";
+const LS_LAST_VERIFY = "ilwir.adsense_review.last_verify";
 
+const DEFAULT_PUB_ID = "pub-8601180242474373";
+const DEFAULT_CERT = "f08c47fec0942fa0";
 const ADSENSE_SITES_URL = "https://www.google.com/adsense/new/u/0/sites";
 const ADSENSE_POLICY_URL = "https://www.google.com/adsense/new/u/0/policy-center";
+
+function buildAdsTxtLine(pubId: string, relation: "DIRECT" | "RESELLER") {
+  return `google.com, ${pubId}, ${relation}, ${DEFAULT_CERT}`;
+}
 
 export const Route = createFileRoute("/settings/adsense-review")({
   head: () => ({
