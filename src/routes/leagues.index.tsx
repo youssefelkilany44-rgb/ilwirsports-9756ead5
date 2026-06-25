@@ -100,7 +100,7 @@ function LeaguesIndex() {
                   {l.status}
                 </span>
               </div>
-            </PremiumCard>
+            </Link>
           );
         })}
       </div>
