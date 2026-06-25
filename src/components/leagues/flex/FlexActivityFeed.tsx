@@ -46,9 +46,10 @@ export function FlexActivityFeed({
 }: { seasonId: string | null; divisionId: string | null; leagueName: string }) {
   const [tick, setTick] = useState(0);
 
-  const { data: entries = [], isLoading, refetch } = useQuery({
+  const { data: entries = [], isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["flex-feed", seasonId, divisionId, tick],
     enabled: !!seasonId,
+    retry: 1,
     queryFn: async (): Promise<FeedEntry[]> => {
       if (!seasonId) return [];
       let mq = supabase
