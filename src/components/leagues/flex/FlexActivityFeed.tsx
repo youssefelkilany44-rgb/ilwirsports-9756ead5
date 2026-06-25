@@ -1,4 +1,4 @@
-import { SubTabSkeleton } from "./FlexLeagueShell";
+
 /**
  * FlexActivityFeed — Step 19v2 4b: premium activity feed for a flex season.
  *
@@ -14,9 +14,10 @@ import { SubTabSkeleton } from "./FlexLeagueShell";
  * through `shareImageWithCaption` (save-first, then native/Web Share Sheet
  * with the IG Stories deep-link path).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Share2, TrendingUp } from "lucide-react";
+import { RefreshCw, Share2, TrendingUp, Wifi } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { shareImageWithCaption } from "@/lib/native-share";
@@ -157,12 +158,22 @@ export function FlexActivityFeed({
     return { counts, mine };
   }, [reactions, myId]);
 
+  const [syncedAt, setSyncedAt] = useState<number | null>(null);
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstSyncRef = useRef(true);
+
   useEffect(() => {
     if (!matchIds.length) return;
     return createSafeChannel(`flex-feed-rx-${seasonId ?? "all"}`, (ch) =>
       ch.on("postgres_changes",
         { event: "*", schema: "public", table: "flex_feed_reactions" },
-        () => { queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] }); },
+        () => {
+          queryClient.invalidateQueries({ queryKey: ["flex-feed-reactions", matchIdsKey] });
+          if (firstSyncRef.current) { firstSyncRef.current = false; return; }
+          setSyncedAt(Date.now());
+          if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = setTimeout(() => setSyncedAt(null), 2000);
+        },
       ),
     );
   }, [matchIdsKey, seasonId, queryClient, matchIds.length]);
@@ -174,7 +185,7 @@ export function FlexActivityFeed({
       </div>
     );
   }
-  if (isLoading) return <SubTabSkeleton />;
+  if (isLoading) return <FeedLoadingSkeleton />;
   if (!entries.length) {
     return (
       <div className="px-4 mt-5">
@@ -183,6 +194,20 @@ export function FlexActivityFeed({
           <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed max-w-sm mx-auto">
             Every confirmed match shows up here with rating changes, reactions, and a one-tap share to your story.
           </p>
+          <div className="mt-4 flex items-center justify-center gap-2">
+            <button
+              onClick={() => refetch()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-xs font-semibold text-emerald-glow"
+            >
+              <RefreshCw className="size-3.5" /> Refresh
+            </button>
+            <button
+              onClick={() => { if (typeof window !== "undefined") window.history.back(); }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+            >
+              Go back
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -206,6 +231,19 @@ export function FlexActivityFeed({
 
   return (
     <div className="px-4 mt-5 space-y-3">
+      <div
+        aria-live="polite"
+        className={`flex items-center justify-end transition-opacity ${syncedAt ? "opacity-100" : "opacity-0 pointer-events-none h-0"}`}
+      >
+        {syncedAt && (
+          <span
+            data-testid="flex-feed-synced"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow"
+          >
+            <Wifi className="size-3" /> Reactions updated
+          </span>
+        )}
+      </div>
       {entries.map((e) => (
         <FeedCard
           key={e.resultId}
@@ -216,6 +254,33 @@ export function FlexActivityFeed({
           canReact={!!myId}
           onToggle={(em) => toggleReaction(e.matchId, em)}
         />
+      ))}
+    </div>
+  );
+}
+
+function FeedLoadingSkeleton() {
+  return (
+    <div className="px-4 mt-5 space-y-3" aria-busy="true" aria-label="Loading activity feed">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="rounded-2xl border border-border bg-card/40 p-3">
+          <div className="flex items-start gap-3">
+            <div className="size-9 rounded-full bg-muted/40 animate-pulse" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-3.5 w-3/4 rounded bg-muted/40 animate-pulse" />
+              <div className="h-3 w-1/2 rounded bg-muted/30 animate-pulse" />
+            </div>
+            <div className="size-7 rounded-full bg-muted/40 animate-pulse" />
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <div className="flex gap-1.5">
+              {Array.from({ length: 4 }).map((_, j) => (
+                <div key={j} className="h-6 w-10 rounded-full bg-muted/30 animate-pulse" />
+              ))}
+            </div>
+            <div className="h-6 w-16 rounded-full bg-muted/30 animate-pulse" />
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -254,6 +319,21 @@ function FeedCard({
         filename: `ilwir-flex-${entry.resultId}.png`,
         caption: `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`,
         target: "instagram_story",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Share failed";
+      const caption = `${winnerName} def. ${loserName} ${entry.setsLabel} — ${leagueName} on ILWIR`;
+      toast.error("Couldn't share to story", {
+        description: msg,
+        action: {
+          label: "Copy caption",
+          onClick: () => {
+            navigator.clipboard?.writeText(caption).then(
+              () => toast.success("Caption copied"),
+              () => toast.error("Copy failed"),
+            );
+          },
+        },
       });
     } finally {
       setSharing(false);
