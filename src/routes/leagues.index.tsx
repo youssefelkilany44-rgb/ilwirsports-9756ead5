@@ -5,10 +5,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import {
   CompetitiveHero,
-  PremiumCard,
   PremiumSkeleton,
   FivePillarsFooter,
 } from "@/components/competitive/PremiumSurfaceKit";
+
 
 export const Route = createFileRoute("/leagues/")({
   head: () => ({ meta: [{ title: "Leagues — ILWIR" }] }),
