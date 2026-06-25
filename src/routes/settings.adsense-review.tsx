@@ -436,6 +436,56 @@ function AdsenseReviewPage() {
     URL.revokeObjectURL(url);
   }, [adsTxtContent]);
 
+  const expectedClient = pubId.startsWith("ca-") ? pubId : `ca-${pubId}`;
+  const adsenseSnippet = `<meta name="google-adsense-account" content="${expectedClient}">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${expectedClient}"
+     crossorigin="anonymous"></script>`;
+
+  const saveRoutesText = useCallback((next: string) => {
+    setRoutesText(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_ROUTES, next);
+  }, []);
+
+  const scanRoutes = useCallback(async () => {
+    setRouteScanning(true);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const paths = routesText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((p) => (p.startsWith("/") ? p : `/${p}`));
+    const results = await Promise.all(paths.map((p) => scanUrlForAdsense(`${origin}${p}`, pubId)));
+    setRouteResults(results);
+    setRouteScanning(false);
+  }, [routesText, pubId]);
+
+  const compareHosts = useCallback(async () => {
+    setHostScanning(true);
+    const results = await Promise.all(DEFAULT_HOSTS.map((h) => scanUrlForAdsense(`${h}/`, pubId)));
+    setHostResults(results);
+    setHostScanning(false);
+  }, [pubId]);
+
+  const copySnippet = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(adsenseSnippet);
+    setSnippetCopied(true);
+    window.setTimeout(() => setSnippetCopied(false), 1800);
+  }, [adsenseSnippet]);
+
+  const markReviewRequested = useCallback(() => {
+    const now = Date.now();
+    setReviewRequestedAt(now);
+    if (typeof window !== "undefined") localStorage.setItem(LS_REVIEW_REQUESTED_AT, String(now));
+  }, []);
+
+  const clearReviewRequested = useCallback(() => {
+    setReviewRequestedAt(null);
+    if (typeof window !== "undefined") localStorage.removeItem(LS_REVIEW_REQUESTED_AT);
+  }, []);
+
+  const reviewDaysElapsed = reviewRequestedAt ? daysBetween(reviewRequestedAt, Date.now()) : null;
+
   const elapsed = daysBetween(since, Date.now());
   const meta = STATUS_META[status];
 
