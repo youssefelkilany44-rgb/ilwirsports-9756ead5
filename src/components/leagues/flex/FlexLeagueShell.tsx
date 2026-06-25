@@ -17,6 +17,8 @@ import { ProposeMatchTab } from "./ProposeMatchTab";
 import { FlexJoinSheet } from "./FlexJoinSheet";
 import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
+import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
