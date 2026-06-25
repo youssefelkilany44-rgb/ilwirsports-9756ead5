@@ -120,8 +120,14 @@ export function FlexJoinSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center">
-      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]">
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
+      style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))" }}
+    >
+      <div className="relative w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]"
+        style={{ maxHeight: "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 12px)" }}
+      >
+
         <button
           onClick={onClose}
           aria-label="Close"
