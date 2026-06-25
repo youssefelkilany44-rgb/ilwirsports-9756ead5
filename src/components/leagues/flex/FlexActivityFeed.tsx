@@ -269,14 +269,19 @@ export function FlexActivityFeed({
     <div className="px-4 mt-5 space-y-3">
       <div
         aria-live="polite"
+        aria-atomic="true"
         className={`flex items-center justify-end transition-opacity ${syncedAt ? "opacity-100" : "opacity-0 pointer-events-none h-0"}`}
       >
         {syncedAt && (
           <span
             data-testid="flex-feed-synced"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow"
+            role="status"
+            title={`Reactions synced ${new Date(syncedAt).toLocaleTimeString()}`}
+            aria-label={`Reactions updated at ${new Date(syncedAt).toLocaleTimeString()}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow animate-pulse"
           >
-            <Wifi className="size-3" /> Reactions updated
+            <Wifi className="size-3" aria-hidden /> Reactions updated
+            <span className="sr-only"> at {new Date(syncedAt).toLocaleTimeString()}</span>
           </span>
         )}
       </div>
