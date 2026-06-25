@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Sparkles, ArrowLeft } from "lucide-react";
+
 
 export const Route = createFileRoute("/pro-insights")({
   head: () => ({
@@ -14,12 +16,19 @@ export const Route = createFileRoute("/pro-insights")({
 });
 
 function ProInsightsPage() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), 180);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
     <main
       className="min-h-dvh bg-[#06090a] text-pearl"
       style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 1.25rem)" }}
     >
       <div className="mx-auto max-w-2xl px-4 pt-6">
+
         <Link
           to="/leagues"
           className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-mist hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
