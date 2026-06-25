@@ -171,6 +171,69 @@ function AdsenseReviewPage() {
     setProbing(false);
   }, []);
 
+  const verifyAdsTxt = useCallback(async () => {
+    setVerifying(true);
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const res = await fetch(`${origin}/ads.txt`, { cache: "no-store" });
+      const text = await res.text();
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const needle = `${pubId}, ${relation}`.toLowerCase();
+      const found = lines.find(
+        (l) => l.toLowerCase().includes("google.com") && l.toLowerCase().includes(needle),
+      );
+      const result = {
+        ok: Boolean(found),
+        message: found
+          ? `Confirmed: ${pubId} ${relation} line is live.`
+          : `Not found: no line with ${pubId} ${relation} in /ads.txt (HTTP ${res.status}).`,
+        foundLine: found,
+        checkedAt: Date.now(),
+      };
+      setVerifyResult(result);
+      if (typeof window !== "undefined") localStorage.setItem(LS_LAST_VERIFY, JSON.stringify(result));
+    } catch (err) {
+      const result = {
+        ok: false,
+        message: `Fetch failed: ${err instanceof Error ? err.message : String(err)}`,
+        checkedAt: Date.now(),
+      };
+      setVerifyResult(result);
+    } finally {
+      setVerifying(false);
+    }
+  }, [pubId, relation]);
+
+  const savePubId = useCallback((next: string) => {
+    setPubId(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_PUB_ID, next);
+  }, []);
+
+  const saveRelation = useCallback((next: "DIRECT" | "RESELLER") => {
+    setRelation(next);
+    if (typeof window !== "undefined") localStorage.setItem(LS_RELATION, next);
+  }, []);
+
+  const adsTxtContent = buildAdsTxtLine(pubId, relation) + "\n";
+
+  const copyAdsTxt = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(adsTxtContent);
+    setEditorCopied(true);
+    window.setTimeout(() => setEditorCopied(false), 1800);
+  }, [adsTxtContent]);
+
+  const downloadAdsTxt = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const blob = new Blob([adsTxtContent], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "ads.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [adsTxtContent]);
+
   const elapsed = daysBetween(since, Date.now());
   const meta = STATUS_META[status];
 
