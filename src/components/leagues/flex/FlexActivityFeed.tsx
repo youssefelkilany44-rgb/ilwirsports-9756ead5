@@ -231,6 +231,19 @@ export function FlexActivityFeed({
 
   return (
     <div className="px-4 mt-5 space-y-3">
+      <div
+        aria-live="polite"
+        className={`flex items-center justify-end transition-opacity ${syncedAt ? "opacity-100" : "opacity-0 pointer-events-none h-0"}`}
+      >
+        {syncedAt && (
+          <span
+            data-testid="flex-feed-synced"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-glow"
+          >
+            <Wifi className="size-3" /> Reactions updated
+          </span>
+        )}
+      </div>
       {entries.map((e) => (
         <FeedCard
           key={e.resultId}
@@ -241,6 +254,33 @@ export function FlexActivityFeed({
           canReact={!!myId}
           onToggle={(em) => toggleReaction(e.matchId, em)}
         />
+      ))}
+    </div>
+  );
+}
+
+function FeedLoadingSkeleton() {
+  return (
+    <div className="px-4 mt-5 space-y-3" aria-busy="true" aria-label="Loading activity feed">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="rounded-2xl border border-border bg-card/40 p-3">
+          <div className="flex items-start gap-3">
+            <div className="size-9 rounded-full bg-muted/40 animate-pulse" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-3.5 w-3/4 rounded bg-muted/40 animate-pulse" />
+              <div className="h-3 w-1/2 rounded bg-muted/30 animate-pulse" />
+            </div>
+            <div className="size-7 rounded-full bg-muted/40 animate-pulse" />
+          </div>
+          <div className="mt-3 flex items-center justify-between">
+            <div className="flex gap-1.5">
+              {Array.from({ length: 4 }).map((_, j) => (
+                <div key={j} className="h-6 w-10 rounded-full bg-muted/30 animate-pulse" />
+              ))}
+            </div>
+            <div className="h-6 w-16 rounded-full bg-muted/30 animate-pulse" />
+          </div>
+        </div>
       ))}
     </div>
   );
