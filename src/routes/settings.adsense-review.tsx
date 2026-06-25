@@ -607,6 +607,141 @@ function AdsenseReviewPage() {
           </div>
         </section>
 
+        {resubmitNudge && (
+          <div
+            role="alert"
+            className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm text-sky-200 flex items-start justify-between gap-3"
+          >
+            <span>{resubmitNudge}</span>
+            <button
+              type="button"
+              onClick={() => setResubmitNudge(null)}
+              className="text-sky-200/80 hover:text-sky-100"
+              aria-label="Dismiss resubmit reminder"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-lg font-medium">Rendered HTML meta check</h2>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={openCandidates}
+                className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-1.5 text-xs hover:bg-zinc-700"
+              >
+                Open URLs ↗
+              </button>
+              <button
+                type="button"
+                onClick={runHtmlProbes}
+                disabled={htmlProbing}
+                className="rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                {htmlProbing ? "Fetching…" : "Fetch HTML & verify meta"}
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-zinc-500">
+            Fetches the rendered HTML for your homepage and one inner page, then confirms{" "}
+            <code>&lt;meta name="google-adsense-account"&gt;</code> contains <code>{pubId}</code>.
+          </p>
+          <div>
+            <label htmlFor="inner-path" className="block text-xs text-zinc-400 mb-1">
+              Inner page path
+            </label>
+            <input
+              id="inner-path"
+              type="text"
+              value={innerPath}
+              onChange={(e) => saveInnerPath(e.target.value)}
+              placeholder="/sessions"
+              className="w-full rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <ul className="space-y-2">
+            {htmlProbes.length === 0 && (
+              <li className="text-xs text-zinc-500">No HTML probes run yet.</li>
+            )}
+            {htmlProbes.map((p) => (
+              <li
+                key={p.url}
+                className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <a
+                    href={p.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-mono truncate hover:underline"
+                  >
+                    {p.url}
+                  </a>
+                  <span
+                    className={`px-1.5 py-0.5 rounded ${
+                      p.ok ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"
+                    }`}
+                  >
+                    {p.status ?? "ERR"}
+                  </span>
+                </div>
+                {p.error && <div className="text-rose-400">{p.error}</div>}
+                <div
+                  className={`font-medium ${
+                    p.found ? "text-emerald-300" : "text-rose-300"
+                  }`}
+                >
+                  {p.found
+                    ? `✓ Meta tag present (${p.matchedContent})`
+                    : p.matchedContent
+                      ? `✗ Meta found but content is ${p.matchedContent}`
+                      : "✗ google-adsense-account meta tag not found"}
+                </div>
+                {p.snippet && (
+                  <pre className="whitespace-pre-wrap break-words text-zinc-400 max-h-40 overflow-auto rounded bg-black/40 p-2 border border-zinc-800">
+                    {p.snippet}
+                  </pre>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+          <h2 className="text-lg font-medium">Re-submit reminder</h2>
+          <p className="text-xs text-zinc-500">
+            Nudge me to re-submit AdSense verification after I change the publisher ID for this many days.
+          </p>
+          <div className="flex items-center gap-3 flex-wrap">
+            <input
+              type="number"
+              min={1}
+              max={60}
+              value={resubmitDays}
+              onChange={(e) => saveResubmitDays(Math.max(1, Number(e.target.value) || 1))}
+              className="w-24 rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
+              aria-label="Resubmit reminder days"
+            />
+            <span className="text-xs text-zinc-500">day(s)</span>
+            <button
+              type="button"
+              onClick={markMetaChangedNow}
+              className="rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-xs hover:bg-zinc-700"
+            >
+              Mark meta tag changed now
+            </button>
+          </div>
+          <p className="text-xs text-zinc-500">
+            {metaChangedAt
+              ? `Last meta change: ${new Date(metaChangedAt).toLocaleString()} (${daysBetween(metaChangedAt, Date.now())} day(s) ago)`
+              : "No meta change recorded yet."}
+          </p>
+        </section>
+
+
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Republish checklist</h2>
           <p className="text-xs text-zinc-500">
