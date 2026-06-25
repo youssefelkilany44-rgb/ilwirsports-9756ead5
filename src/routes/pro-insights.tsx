@@ -19,6 +19,7 @@ export const Route = createFileRoute("/pro-insights")({
 
 
 function ProInsightsError({ reset }: { reset?: () => void }) {
+  const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     track("pro_insights.error", { stage: "render" });
   }, []);
