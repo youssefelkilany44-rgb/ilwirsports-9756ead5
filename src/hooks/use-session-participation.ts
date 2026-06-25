@@ -80,11 +80,14 @@ export function useSessionParticipation(opts: {
     }
     // Guard: PostgREST returns 400 if sessionId isn't a valid uuid.
     if (!looksLikeUuid(sessionId)) {
-      setError({ kind: "invalid_id", sessionId });
+      const msg = `Couldn't load players — "${sessionId}" isn't a valid session id.`;
+      setError({ kind: "invalid_id", sessionId, message: msg });
       setLoaded(true);
       if (notifyOnError && toastedFor.current !== sessionId) {
         toastedFor.current = sessionId;
-        toast.error("Couldn't load players — invalid session reference.");
+        toast.error(msg, {
+          action: { label: "Retry", onClick: () => retry() },
+        });
       }
       return;
     }
@@ -115,14 +118,31 @@ export function useSessionParticipation(opts: {
       } catch (e: any) {
         if (!cancelled) {
           const message = e?.message ?? "Failed to load participants";
-          setError({ kind: "fetch_failed", message });
-          if (notifyOnError && toastedFor.current !== `err:${sessionId}`) {
-            toastedFor.current = `err:${sessionId}`;
-            toast.error("Couldn't load players for this session.", {
-              description: message,
-              action: { label: "Retry", onClick: () => retry() },
-            });
+          // PostgREST surfaces invalid-uuid / bad-filter as HTTP 400 with code 22P02.
+          const status = Number(e?.status ?? e?.code);
+          const pgCode = typeof e?.code === "string" ? e.code : undefined;
+          const isBadRequest = status === 400 || pgCode === "22P02" || pgCode === "PGRST100";
+          if (isBadRequest) {
+            const friendly = `Couldn't load players — session id "${sessionId}" was rejected by the server.`;
+            setError({ kind: "bad_request", sessionId, message: friendly, code: pgCode });
+            if (notifyOnError && toastedFor.current !== `bad:${sessionId}`) {
+              toastedFor.current = `bad:${sessionId}`;
+              toast.error(friendly, {
+                description: message,
+                action: { label: "Retry", onClick: () => retry() },
+              });
+            }
+          } else {
+            setError({ kind: "fetch_failed", message });
+            if (notifyOnError && toastedFor.current !== `err:${sessionId}`) {
+              toastedFor.current = `err:${sessionId}`;
+              toast.error("Couldn't load players for this session.", {
+                description: message,
+                action: { label: "Retry", onClick: () => retry() },
+              });
+            }
           }
+
         }
       } finally {
         if (!cancelled) setLoaded(true);
