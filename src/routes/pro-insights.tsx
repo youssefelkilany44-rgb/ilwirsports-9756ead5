@@ -19,6 +19,9 @@ export const Route = createFileRoute("/pro-insights")({
 
 
 function ProInsightsError({ reset }: { reset?: () => void }) {
+  useEffect(() => {
+    track("pro_insights.error", { stage: "render" });
+  }, []);
   return (
     <main
       role="alert"
