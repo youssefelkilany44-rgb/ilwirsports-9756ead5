@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Sparkles, ArrowLeft, AlertTriangle } from "lucide-react";
+import { track } from "@/lib/analytics";
 
 
 export const Route = createFileRoute("/pro-insights")({
