@@ -147,7 +147,7 @@ export function useSessionParticipation(opts: {
       cancelled = true;
       cleanup();
     };
-  }, [sessionId, user?.id, notifyOnError]);
+  }, [sessionId, user?.id, notifyOnError, retryTick]);
 
   const cap = computeCapacity({ capacity: capacitySeed ?? null, joinedCount: joined });
   const isHost = !!user?.id && !!hostId && user.id === hostId;
