@@ -52,27 +52,35 @@ export const listClubPlans = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(normalizeListClubPlansInput)
   .handler(async ({ data, context }) => {
-    if (!data.clubId) return { plans: [] };
-    let clubUuid = data.clubId;
-    if (!UUID_RE.test(clubUuid)) {
-      if (!CLUB_SLUG_RE.test(clubUuid)) return { plans: [] };
-      const { data: row } = await context.supabase
-        .from("clubs")
-        .select("id")
-        .eq("slug", clubUuid)
-        .maybeSingle();
-      if (!row) return { plans: [] };
-      clubUuid = (row as { id: string }).id;
+    try {
+      if (!data.clubId) return { plans: [], error: "invalid_club_id" as const };
+      let clubUuid = data.clubId;
+      if (!UUID_RE.test(clubUuid)) {
+        if (!CLUB_SLUG_RE.test(clubUuid)) return { plans: [], error: "invalid_club_id" as const };
+        const { data: row } = await context.supabase
+          .from("clubs")
+          .select("id")
+          .eq("slug", clubUuid)
+          .maybeSingle();
+        if (!row) return { plans: [], error: "club_not_found" as const };
+        clubUuid = (row as { id: string }).id;
+      }
+      let q = context.supabase
+        .from("club_membership_plans")
+        .select("*")
+        .eq("club_id", clubUuid)
+        .order("fee_cents", { ascending: true });
+      if (!data.includeInactive) q = q.eq("active", true);
+      const { data: rows, error } = await q;
+      if (error) {
+        console.error("[listClubPlans] db error:", error.message);
+        return { plans: [], error: "db_error" as const };
+      }
+      return { plans: rows ?? [] };
+    } catch (e) {
+      console.error("[listClubPlans] unexpected error:", e);
+      return { plans: [], error: "unexpected" as const };
     }
-    let q = context.supabase
-      .from("club_membership_plans")
-      .select("*")
-      .eq("club_id", clubUuid)
-      .order("fee_cents", { ascending: true });
-    if (!data.includeInactive) q = q.eq("active", true);
-    const { data: rows, error } = await q;
-    if (error) throw new Error(error.message);
-    return { plans: rows ?? [] };
   });
 
 
