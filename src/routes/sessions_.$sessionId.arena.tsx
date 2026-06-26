@@ -410,7 +410,7 @@ function ArenaInner({
   useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
 
   function bumpScore(side: "left" | "right", delta: number) {
-    haptic(15);
+    safeHaptic(15);
     const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
     const baseRight = optimisticScore?.right ?? Number(state?.right_score ?? 0);
     const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
@@ -420,13 +420,13 @@ function ArenaInner({
   }
 
   function bumpDuration(deltaSec: number) {
-    haptic(15);
+    safeHaptic(15);
     const current = Number(state?.duration_seconds ?? 420);
     const next = Math.max(10, current + deltaSec);
     durationM.mutate(next);
   }
   function setPresetDuration(sec: number) {
-    haptic(15);
+    safeHaptic(15);
     durationM.mutate(Math.max(10, sec));
   }
 
