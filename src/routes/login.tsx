@@ -540,9 +540,9 @@ function LoginPage() {
           className="mt-4 space-y-3"
         >
           {tab === "signin" ? (
-            <form onSubmit={handleSignIn} className="space-y-3">
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+            <form onSubmit={handleSignIn} className="space-y-3" noValidate>
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="current-password" error={fieldErrors.password} />
               <div className="flex justify-end">
                 <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
                   Forgot password?
@@ -554,12 +554,14 @@ function LoginPage() {
 
 
           ) : (
-            <form onSubmit={handleSignUp} className="space-y-3">
-              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
-              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={setUsername} autoComplete="username" />
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+            <form onSubmit={handleSignUp} className="space-y-3" noValidate>
+              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={(v) => { setDisplayName(v); clearFieldError("displayName"); }} autoComplete="name" error={fieldErrors.displayName} />
+              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={(v) => { setUsername(v); clearFieldError("username"); }} autoComplete="username" error={fieldErrors.username} />
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="new-password" error={fieldErrors.password} />
+              <PasswordStrength password={password} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={(v) => { setConfirmPassword(v); clearFieldError("confirmPassword"); }} autoComplete="new-password" error={fieldErrors.confirmPassword} />
+
               <ConsentBlock value={consents} onChange={setConsents} />
               <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
 
