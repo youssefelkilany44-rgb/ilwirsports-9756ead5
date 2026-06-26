@@ -296,6 +296,13 @@ function ArenaInner({
       .catch(() => {/* */});
     return () => { cancelled = true; };
   }, [qrOpen, mirrorUrl]);
+  // Escape to close QR modal
+  useEffect(() => {
+    if (!qrOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setQrOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qrOpen]);
 
   // Flash overlay
   const [flashUntil, setFlashUntil] = useState(0);
