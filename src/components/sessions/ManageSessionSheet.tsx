@@ -881,11 +881,13 @@ function Actions({
   onSave,
   saving,
   saveLabel = "Save changes",
+  saveDisabled = false,
 }: {
   onBack: () => void;
   onSave: () => void;
   saving: boolean;
   saveLabel?: string;
+  saveDisabled?: boolean;
 }) {
   return (
     <div className="flex gap-2 pt-1">
@@ -900,6 +902,7 @@ function Actions({
         variant="primary"
         size="md"
         loading={saving}
+        disabled={saveDisabled}
         onClick={onSave}
         className="flex-1"
       >
