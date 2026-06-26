@@ -217,19 +217,67 @@ function ArenaInner({
     return Math.max(0, duration - Math.floor(elapsedMs / 1000));
   }, [state, now]);
 
-  // Buzzer at 0:00 (fires once per zero-crossing).
-  const [soundOn, setSoundOn] = useState(true);
+  // Buzzer at 0:00 (fires once per zero-crossing). Per-device mute + volume.
+  const [soundOn, setSoundOn] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.localStorage.getItem("arena:soundOn") !== "0";
+  });
+  const [volume, setVolume] = useState(() => {
+    if (typeof window === "undefined") return 0.6;
+    const v = Number(window.localStorage.getItem("arena:volume"));
+    return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 0.6;
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("arena:soundOn", soundOn ? "1" : "0"); } catch {/* */}
+  }, [soundOn]);
+  useEffect(() => {
+    try { window.localStorage.setItem("arena:volume", String(volume)); } catch {/* */}
+  }, [volume]);
   const lastBuzzedGame = useRef<number | null>(null);
   useEffect(() => {
     if (!state || state.status !== "running") return;
     if (remaining === 0 && lastBuzzedGame.current !== state.game_number) {
       lastBuzzedGame.current = state.game_number;
       if (soundOn) {
-        try { fireBuzzer(state.buzzer ?? "horn"); } catch {/* */}
+        try { fireBuzzer(state.buzzer ?? "horn", volume); } catch {/* */}
       }
       setFlashUntil(Date.now() + 1500);
     }
-  }, [remaining, state, soundOn]);
+  }, [remaining, state, soundOn, volume]);
+
+  // Auto resync — recover from disconnects / backgrounding.
+  useEffect(() => {
+    const resync = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+    const onVis = () => { if (document.visibilityState === "visible") resync(); };
+    window.addEventListener("online", resync);
+    window.addEventListener("focus", resync);
+    document.addEventListener("visibilitychange", onVis);
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === "visible") resync();
+    }, 30000);
+    return () => {
+      window.removeEventListener("online", resync);
+      window.removeEventListener("focus", resync);
+      document.removeEventListener("visibilitychange", onVis);
+      window.clearInterval(poll);
+    };
+  }, [qc, sessionId]);
+
+  // QR modal for live mirror.
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const mirrorUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    return `${window.location.origin}/sessions_/${sessionId}/arena`;
+  }, [sessionId]);
+  useEffect(() => {
+    if (!qrOpen || !mirrorUrl) return;
+    let cancelled = false;
+    QRCode.toDataURL(mirrorUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
+      .then((url) => { if (!cancelled) setQrDataUrl(url); })
+      .catch(() => {/* */});
+    return () => { cancelled = true; };
+  }, [qrOpen, mirrorUrl]);
 
   // Flash overlay
   const [flashUntil, setFlashUntil] = useState(0);
