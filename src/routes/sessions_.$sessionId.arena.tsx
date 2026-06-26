@@ -950,26 +950,35 @@ function ArenaInner({
                       style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {score}
+                      {arenaCfg.engine === "target_set" && arenaCfg.scoreUnitLabel === "Point" && (arenaCfg as any).racquetTennisPoints
+                        ? renderTennisPoint(score, side === "left"
+                            ? Number(state?.right_score ?? 0)
+                            : Number(state?.left_score ?? 0))
+                        : score}
                     </div>
                     {canControl && (
-                      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
-                        <button
-                          type="button"
-                          onClick={handleControl(() => bumpScore(side, +1))}
-                          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
-                          style={{ color: "#000" }}
-                          aria-label={`Add goal for ${label ?? side}`}
-                        >
-                          <Plus className="h-6 w-6" aria-hidden />
-                          <span className="text-[11px] uppercase tracking-[0.18em]">Add goal</span>
-                        </button>
+                      <div className="mt-auto flex flex-wrap gap-2">
+                        {arenaCfg.incrementOptions.map((inc) => (
+                          <button
+                            key={inc}
+                            type="button"
+                            onClick={handleControl(() => bumpScore(side, inc))}
+                            className="flex min-h-[64px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
+                            style={{ color: "#000", minWidth: 72 }}
+                            aria-label={`Add ${inc} ${arenaCfg.scoreUnitLabel.toLowerCase()}${inc > 1 ? "s" : ""} for ${label ?? side}`}
+                          >
+                            <Plus className="h-5 w-5" aria-hidden />
+                            <span className="text-[11px] uppercase tracking-[0.18em]">
+                              {arenaCfg.incrementOptions.length > 1 ? `+${inc}` : `Add ${arenaCfg.scoreUnitLabel.toLowerCase()}`}
+                            </span>
+                          </button>
+                        ))}
                         <button
                           type="button"
                           onClick={handleControl(() => bumpScore(side, -1))}
                           className="grid min-h-[64px] min-w-[64px] place-items-center rounded-2xl border border-white/15 text-white/80 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                          aria-label={`Remove last goal for ${label ?? side}`}
-                          title="Remove"
+                          aria-label={`Undo last ${arenaCfg.scoreUnitLabel.toLowerCase()} for ${label ?? side}`}
+                          title="Undo"
                         >
                           <Minus className="h-6 w-6" aria-hidden />
                         </button>
