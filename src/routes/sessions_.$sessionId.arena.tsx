@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -21,6 +21,7 @@ import {
   safeRemoveChannel,
 } from "@/integrations/supabase/safe-channel";
 import { haptic } from "@/lib/haptics";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
   getArenaState,
   startClock,
@@ -189,6 +190,14 @@ function ArenaInner({
   const effectiveTheme: "obsidian" | "gold" | "emerald" =
     isGolden ? "gold" : (state?.theme ?? "obsidian");
 
+  // Reduced-motion: disables haptics + flash/pulse animations.
+  // Clock + controls + buzzer SOUND remain fully functional.
+  const { reduced: reducedMotion } = useMotionPreference();
+  const safeHaptic = useCallback((p?: number | number[]) => {
+    if (reducedMotion) return;
+    haptic(p ?? 15);
+  }, [reducedMotion]);
+
   // Local tick.
   const [now, setNow] = useState(() => Date.now());
   const tickRef = useRef<number | null>(null);
@@ -252,23 +261,22 @@ function ArenaInner({
   // Auto resync — recover from disconnects / backgrounding.
   const [isResyncing, setIsResyncing] = useState(false);
   const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
+  const resyncNow = useCallback(async (announce = false) => {
+    setIsResyncing(true);
+    try {
+      await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      setLastResyncAt(Date.now());
+      if (announce) toast.success("Resynced — live state recovered");
+    } catch (e: any) {
+      if (announce) toast.error(e?.message ?? "Resync failed — will retry");
+    } finally {
+      window.setTimeout(() => setIsResyncing(false), 350);
+    }
+  }, [qc, sessionId]);
   useEffect(() => {
-    const resync = async (reason?: string) => {
-      setIsResyncing(true);
-      try {
-        await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-        setLastResyncAt(Date.now());
-        if (reason) {
-          // Soft toast only for user-initiated triggers
-        }
-      } finally {
-        // Small delay so the indicator is perceivable
-        window.setTimeout(() => setIsResyncing(false), 350);
-      }
-    };
-    const onOnline = () => resync("online");
-    const onFocus = () => resync("focus");
-    const onVis = () => { if (document.visibilityState === "visible") resync("visible"); };
+    const onOnline = () => { void resyncNow(false); };
+    const onFocus = () => { void resyncNow(false); };
+    const onVis = () => { if (document.visibilityState === "visible") void resyncNow(false); };
     window.addEventListener("online", onOnline);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
@@ -283,7 +291,7 @@ function ArenaInner({
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(poll);
     };
-  }, [qc, sessionId]);
+  }, [qc, sessionId, resyncNow]);
 
   // QR modal for live mirror.
   const [qrOpen, setQrOpen] = useState(false);
@@ -402,7 +410,7 @@ function ArenaInner({
   useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
 
   function bumpScore(side: "left" | "right", delta: number) {
-    haptic(15);
+    safeHaptic(15);
     const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
     const baseRight = optimisticScore?.right ?? Number(state?.right_score ?? 0);
     const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
@@ -412,13 +420,13 @@ function ArenaInner({
   }
 
   function bumpDuration(deltaSec: number) {
-    haptic(15);
+    safeHaptic(15);
     const current = Number(state?.duration_seconds ?? 420);
     const next = Math.max(10, current + deltaSec);
     durationM.mutate(next);
   }
   function setPresetDuration(sec: number) {
-    haptic(15);
+    safeHaptic(15);
     durationM.mutate(Math.max(10, sec));
   }
 
@@ -498,19 +506,53 @@ function ArenaInner({
           {/* Online / offline indicator — aria-live polite so screen readers
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
-          <span
-            role="status"
-            aria-live="polite"
-            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
-              isOnline
-                ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
-                : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
-            }`}
-            title={isOnline ? "Live sync active" : "Offline — synced locally, will catch up"}
-          >
-            {isOnline ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-            {isOnline ? "Live sync" : "Offline — synced locally"}
-          </span>
+          {(() => {
+            const queued =
+              scoreM.isPending || durationM.isPending || startM.isPending ||
+              pauseM.isPending || resumeM.isPending || resetM.isPending ||
+              endM.isPending || !!optimisticScore;
+            const showResync = !isOnline || queued;
+            return (
+              <>
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
+                    isOnline
+                      ? queued
+                        ? "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+                        : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
+                      : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+                  }`}
+                  title={
+                    !isOnline
+                      ? "Offline — synced locally, will catch up"
+                      : queued
+                        ? "Queued changes — syncing"
+                        : "Live sync active"
+                  }
+                >
+                  {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+                  {!isOnline ? "Offline — queued" : queued ? "Queued — syncing" : "Live sync"}
+                </span>
+                {showResync && (
+                  <button
+                    type="button"
+                    onClick={() => { safeHaptic(15); void resyncNow(true); }}
+                    disabled={isResyncing}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                    aria-label="Resync now"
+                    title="Resync now"
+                  >
+                    {isResyncing
+                      ? <Loader2 className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`} aria-hidden />
+                      : <RefreshCw className="h-3 w-3" aria-hidden />}
+                    Resync now
+                  </button>
+                )}
+              </>
+            );
+          })()}
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
@@ -621,7 +663,7 @@ function ArenaInner({
             >
               {remaining === 0 && state?.status !== "idle" ? (
                 <span
-                  className="motion-safe:animate-pulse text-center"
+                  className={`${reducedMotion ? "" : "motion-safe:animate-pulse"} text-center`}
                   style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
                 >
                   FULL TIME
@@ -772,7 +814,7 @@ function ArenaInner({
       {flashing && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
+          className={`pointer-events-none absolute inset-0 ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
           style={{ background: `${themeTokens.accent}33` }}
         />
       )}
