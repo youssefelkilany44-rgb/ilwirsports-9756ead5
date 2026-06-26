@@ -182,7 +182,7 @@ function MenuView({
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
     onSuccess: () => {
       toast.success(locked ? "Joins reopened" : "Joins locked");
-      qc.invalidateQueries({ queryKey: ["session-detail", session.id] });
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onClose();
     },
@@ -341,7 +341,7 @@ function EditView({
             ? "Update sent to squad"
             : "Saved",
       );
-      qc.invalidateQueries({ queryKey: ["session-detail", session.id] });
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
@@ -430,7 +430,7 @@ function RescheduleView({
     },
     onSuccess: () => {
       toast.success("Squad notified of new time");
-      qc.invalidateQueries({ queryKey: ["session-detail", session.id] });
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
@@ -500,7 +500,7 @@ function VenueView({
     },
     onSuccess: () => {
       toast.success("Venue updated");
-      qc.invalidateQueries({ queryKey: ["session-detail", session.id] });
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
@@ -707,7 +707,7 @@ function CancelView({
       }),
     onSuccess: () => {
       toast.success("Session cancelled — squad notified");
-      qc.invalidateQueries({ queryKey: ["session-detail", session.id] });
+      qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
