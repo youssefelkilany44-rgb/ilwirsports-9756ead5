@@ -64,7 +64,7 @@ function Avatar({ url, name, size = 56 }: { url: string | null; name: string; si
 function SessionWrapupCardInner({ sessionId, status }: Props) {
   const qc = useQueryClient();
   const motion = useMotionPreference();
-  const reduced = motion === "reduced";
+  const reduced = motion.reduced;
 
   const getState = useServerFn(getMvpVoteState);
   const cast = useServerFn(castMvpVote);
