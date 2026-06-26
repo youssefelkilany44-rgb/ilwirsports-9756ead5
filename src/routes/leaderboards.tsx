@@ -14,6 +14,8 @@ import {
   type ScopeType,
   type LeaderboardRow,
 } from "@/lib/leaderboards.functions";
+import { getLeaderboardSoftFlags } from "@/lib/session-arena.functions";
+
 import { cn } from "@/lib/utils";
 import { asDisplayTier } from "@/components/identity/AvatarTier";
 import { PlayerChip } from "@/components/identity/PlayerChip";
@@ -78,7 +80,7 @@ function rankBadge(rank: number) {
   return "text-muted-foreground";
 }
 
-function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
+function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; softFlag?: { note?: string } | null }) {
   const unit =
     board === "xp" ? "XP"
     : board === "streak" ? "d"
@@ -88,6 +90,7 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
     : board === "top_run_scorers" ? "R"
     : board === "top_wicket_takers" ? "W"
     : "";
+
   return (
     <div
       className={cn(
@@ -114,9 +117,19 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
         </span>
       )}
       {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary shrink-0">You</span>}
+      {softFlag && (
+        <span
+          title={softFlag.note ?? "Soft-flag recorded"}
+          className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300 shrink-0"
+          aria-label={`Soft-flag: ${softFlag.note ?? "recorded"}`}
+        >
+          ⚠︎
+        </span>
+      )}
       <div className="text-sm tabular-nums font-semibold">
         {Math.round(r.score).toLocaleString()} <span className="text-muted-foreground font-normal">{unit}</span>
       </div>
+
     </div>
   );
 }
@@ -209,6 +222,17 @@ function LeaderboardsPage() {
   }, [data?.selfRow, board, liveSelfXp]);
   const visible = rows.slice(0, visibleCount);
   const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);
+
+  const flagsFn = useServerFn(getLeaderboardSoftFlags);
+  const isScorerBoard = board === "top_scorers" || board === "top_assists" || board === "top_run_scorers" || board === "top_wicket_takers";
+  const { data: flagsData } = useQuery({
+    queryKey: ["lb-soft-flags", scopeType === "sport" ? scopeValue : null],
+    queryFn: () => flagsFn({ data: { sport: scopeType === "sport" ? scopeValue : null } }),
+    enabled: isScorerBoard,
+    staleTime: 5 * 60_000,
+  });
+  const flagMap: Record<string, any> = flagsData?.detail ?? {};
+
 
   // Hide Club board entirely if user has no clubs
   const boardList = useMemo(
@@ -378,7 +402,7 @@ function LeaderboardsPage() {
               description="Be the first on this board — play a session to get on the ladder."
             />
           )}
-          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} />)}
+          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} softFlag={isScorerBoard ? flagMap[r.user_id] : null} />)}
 
           {rows.length > visibleCount && (
             <button
@@ -394,7 +418,7 @@ function LeaderboardsPage() {
         {showSelfPin && liveSelfRow && (
           <div className="sticky bottom-20 z-20 pt-2">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">Your rank</div>
-            <Row r={liveSelfRow} board={board} />
+            <Row r={liveSelfRow} board={board} softFlag={isScorerBoard ? flagMap[liveSelfRow.user_id] : null} />
           </div>
         )}
       </main>

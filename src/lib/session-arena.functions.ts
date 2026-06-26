@@ -885,11 +885,36 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
 
     // Soft-flag implausible inputs (per research; record-don't-block).
     const totalGamesPlayed = (games ?? []).length;
+    const softFlags: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }> = [];
     for (const [uid, n] of scorerTally) {
       if (n > 15 && totalGamesPlayed <= 1) {
-        console.warn(`[arena.finalize] soft-flag: user ${uid} scored ${n} in ${totalGamesPlayed} game(s) — ${meta.sport ?? "?"}`);
+        const flag = {
+          user_id: uid, kind: "implausible_scorer_count",
+          value: n, games: totalGamesPlayed, sport: meta.sport ?? null,
+          note: `${n} ${cfg.scoreUnitLabel.toLowerCase()}s in ${totalGamesPlayed} game(s)`,
+        };
+        softFlags.push(flag);
+        console.warn(`[arena.finalize] soft-flag:`, flag);
       }
     }
+    // Persist soft flags to analytics_events so leaderboard rows can surface them.
+    if (softFlags.length) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("analytics_events").insert(
+          softFlags.map((f) => ({
+            name: "arena_soft_flag",
+            user_id: f.user_id,
+            session_id: data.session_id,
+            props: f as any,
+          }))
+        );
+
+      } catch (e) {
+        console.warn("[arena.finalize] soft-flag persist failed", (e as Error).message);
+      }
+    }
+
 
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
     for (const [uid] of mvpTally) {
@@ -1060,6 +1085,23 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       }
     } catch {/* non-fatal */}
 
+    // Cricket-specific summary (runs/wickets per player). Wickets currently
+    // not stored as separate events; default to 0 so UI can render the block
+    // safely. When wicket events land, fill from a dedicated tally.
+    const cricketSummary = cfg.feedsBoards.includes("top_run_scorers")
+      ? {
+          rows: perPlayer.map((p) => ({
+            user_id: p.user_id,
+            display_name: p.display_name,
+            runs: p.goals,
+            wickets: 0,
+            flagged: softFlags.some((f) => f.user_id === p.user_id),
+          })),
+          totalRuns: totalGoals,
+          totalWickets: 0,
+        }
+      : null;
+
     return {
       ok: true,
       finalized: true,
@@ -1074,9 +1116,47 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         engine: cfg.engine,
         racquetResultOnly: false,
         qrVerified,
+        softFlags,
+        cricket: cricketSummary,
       },
     };
   });
+
+/* ─────────────────── getLeaderboardSoftFlags ───────────────────
+ * Returns the set of user_ids that have at least one recorded
+ * `arena_soft_flag` analytics event, optionally narrowed by sport.
+ * Used by cricket / scorer leaderboard rows to render a small badge. */
+export const getLeaderboardSoftFlags = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ sport: z.string().optional().nullable() }).parse(d ?? {}),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let q = supabaseAdmin
+        .from("analytics_events")
+        .select("user_id,props")
+        .eq("name", "arena_soft_flag")
+        .limit(500);
+      const { data: rows } = await q;
+      const ids = new Set<string>();
+      const detail = new Map<string, any>();
+      for (const r of (rows ?? []) as any[]) {
+        const sport = r?.props?.sport ?? null;
+        if (data.sport && sport && sport !== data.sport) continue;
+        if (r.user_id) {
+          ids.add(r.user_id);
+          if (!detail.has(r.user_id)) detail.set(r.user_id, r.props);
+        }
+      }
+      return { ids: Array.from(ids), detail: Object.fromEntries(detail) };
+    } catch {
+      return { ids: [] as string[], detail: {} as Record<string, any> };
+    }
+  });
+
+
+
 
 /* ───────────────────────── getArenaMatchRecords ───────────────────────── */
 export const getArenaMatchRecords = createServerFn({ method: "POST" })

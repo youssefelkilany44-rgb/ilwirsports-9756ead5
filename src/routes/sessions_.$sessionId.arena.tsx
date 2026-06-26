@@ -1844,11 +1844,18 @@ const FinalizeSummary = memo(function FinalizeSummary({
     totalGoals: number;
     gamesPlayed: number;
     perPlayer: Array<{ user_id: string; display_name: string | null; avatar_url: string | null; goals: number; assists: number; mvps: number }>;
+    softFlags?: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }>;
+    cricket?: {
+      rows: Array<{ user_id: string; display_name: string | null; runs: number; wickets: number; flagged: boolean }>;
+      totalRuns: number;
+      totalWickets: number;
+    } | null;
   };
   accent: string;
   isElite?: boolean;
   onClose: () => void;
 }) {
+
   const share = useCallback(() => {
     const text = summary.topScorer
       ? `🏆 Session results — Top Scorer: ${summary.topScorer.display_name} (${summary.topScorer.count}). ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`
@@ -1938,6 +1945,48 @@ const FinalizeSummary = memo(function FinalizeSummary({
             </table>
           </div>
         )}
+
+        {summary.cricket && (
+          <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">🏏 Cricket Summary</p>
+              <p className="text-xs text-white/60 tabular-nums">{summary.cricket.totalRuns} R · {summary.cricket.totalWickets} W</p>
+            </div>
+            <div className="mt-3 max-h-44 overflow-y-auto rounded-lg border border-white/10">
+              <table className="w-full text-left text-sm text-white/85">
+                <thead className="sticky top-0 bg-black/60 text-[10px] uppercase tracking-[0.22em] text-white/50">
+                  <tr><th className="px-3 py-2">Player</th><th className="px-2 py-2 text-right">R</th><th className="px-2 py-2 text-right">W</th><th className="px-2 py-2 text-right">Flag</th></tr>
+                </thead>
+                <tbody>
+                  {summary.cricket.rows.map((r) => (
+                    <tr key={r.user_id} className="border-t border-white/5">
+                      <td className="truncate px-3 py-1.5">{r.display_name ?? "Player"}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{r.runs}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{r.wickets}</td>
+                      <td className="px-2 py-1.5 text-right">
+                        {r.flagged ? <span className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300">soft-flag</span> : <span className="text-white/30">—</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {summary.softFlags && summary.softFlags.length > 0 && (
+          <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/5 p-3 text-xs text-amber-200">
+            <p className="font-bold uppercase tracking-[0.22em] text-amber-300">Soft-flag review</p>
+            <ul className="mt-2 space-y-1">
+              {summary.softFlags.map((f, i) => (
+                <li key={i} className="truncate">• {f.note} <span className="text-amber-200/60">({f.kind})</span></li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[10px] text-amber-200/70">Recorded for review — does not block leaderboard credit.</p>
+          </div>
+        )}
+
+
 
         <div className="mt-5 flex justify-end gap-2">
           <button

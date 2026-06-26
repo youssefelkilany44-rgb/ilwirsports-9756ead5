@@ -111,6 +111,7 @@ import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
 import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
 import { Route as DevPermissionDeniedRouteImport } from './routes/dev.permission-denied'
+import { Route as DevArenaTargetSetRouteImport } from './routes/dev.arena-target-set'
 import { Route as CountryCodeRouteImport } from './routes/country.$code'
 import { Route as ClubsNewRouteImport } from './routes/clubs.new'
 import { Route as ClubsClubIdRouteImport } from './routes/clubs.$clubId'
@@ -830,6 +831,11 @@ const DevProofTilesRoute = DevProofTilesRouteImport.update({
 const DevPermissionDeniedRoute = DevPermissionDeniedRouteImport.update({
   id: '/dev/permission-denied',
   path: '/dev/permission-denied',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevArenaTargetSetRoute = DevArenaTargetSetRouteImport.update({
+  id: '/dev/arena-target-set',
+  path: '/dev/arena-target-set',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CountryCodeRoute = CountryCodeRouteImport.update({
@@ -2103,6 +2109,7 @@ export interface FileRoutesByFullPath {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -2412,6 +2419,7 @@ export interface FileRoutesByTo {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -2725,6 +2733,7 @@ export interface FileRoutesById {
   '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
+  '/dev/arena-target-set': typeof DevArenaTargetSetRoute
   '/dev/permission-denied': typeof DevPermissionDeniedRoute
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dm/$userId': typeof DmUserIdRoute
@@ -3040,6 +3049,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
     | '/dm/$userId'
@@ -3349,6 +3359,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
     | '/dm/$userId'
@@ -3661,6 +3672,7 @@ export interface FileRouteTypes {
     | '/clubs/$clubId'
     | '/clubs/new'
     | '/country/$code'
+    | '/dev/arena-target-set'
     | '/dev/permission-denied'
     | '/dev/proof-tiles'
     | '/dm/$userId'
@@ -3890,6 +3902,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
+  DevArenaTargetSetRoute: typeof DevArenaTargetSetRoute
   DevPermissionDeniedRoute: typeof DevPermissionDeniedRoute
   DevProofTilesRoute: typeof DevProofTilesRoute
   DmUserIdRoute: typeof DmUserIdRoute
@@ -4693,6 +4706,13 @@ declare module '@tanstack/react-router' {
       path: '/dev/permission-denied'
       fullPath: '/dev/permission-denied'
       preLoaderRoute: typeof DevPermissionDeniedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/arena-target-set': {
+      id: '/dev/arena-target-set'
+      path: '/dev/arena-target-set'
+      fullPath: '/dev/arena-target-set'
+      preLoaderRoute: typeof DevArenaTargetSetRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/country/$code': {
@@ -6805,6 +6825,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
+  DevArenaTargetSetRoute: DevArenaTargetSetRoute,
   DevPermissionDeniedRoute: DevPermissionDeniedRoute,
   DevProofTilesRoute: DevProofTilesRoute,
   DmUserIdRoute: DmUserIdRoute,
