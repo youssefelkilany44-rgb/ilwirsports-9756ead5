@@ -814,7 +814,7 @@ function ArenaInner({
       {flashing && (
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
+          className={`pointer-events-none absolute inset-0 ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
           style={{ background: `${themeTokens.accent}33` }}
         />
       )}
