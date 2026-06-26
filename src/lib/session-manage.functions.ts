@@ -222,7 +222,10 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         summary: p.venue_name
           ? `📍 Venue updated to ${locationLabel}.`
           : "Venue name removed.",
-        priority: "medium",
+        // Silent on its own — the paired venue_id / venue_pin change drives
+        // the participant notification so we don't spam multiple pings for
+        // one venue swap.
+        priority: "low",
       });
     }
     if (
@@ -236,7 +239,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         summary: nextName
           ? `Address updated for ${locationLabel}.`
           : "Venue address updated.",
-        priority: "medium",
+        priority: "low",
       });
     }
     if (p.venue_type !== undefined && p.venue_type !== current.venue_type) {
