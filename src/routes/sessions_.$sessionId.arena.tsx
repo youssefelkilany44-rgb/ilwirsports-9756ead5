@@ -1844,11 +1844,18 @@ const FinalizeSummary = memo(function FinalizeSummary({
     totalGoals: number;
     gamesPlayed: number;
     perPlayer: Array<{ user_id: string; display_name: string | null; avatar_url: string | null; goals: number; assists: number; mvps: number }>;
+    softFlags?: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }>;
+    cricket?: {
+      rows: Array<{ user_id: string; display_name: string | null; runs: number; wickets: number; flagged: boolean }>;
+      totalRuns: number;
+      totalWickets: number;
+    } | null;
   };
   accent: string;
   isElite?: boolean;
   onClose: () => void;
 }) {
+
   const share = useCallback(() => {
     const text = summary.topScorer
       ? `🏆 Session results — Top Scorer: ${summary.topScorer.display_name} (${summary.topScorer.count}). ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`
