@@ -34,6 +34,7 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 
 
