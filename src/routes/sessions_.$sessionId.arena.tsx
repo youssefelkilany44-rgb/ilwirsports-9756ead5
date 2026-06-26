@@ -1591,6 +1591,37 @@ const RecapStrip = memo(function RecapStrip({
   );
 });
 
+/* ──────────────────────── useDialogFocus ────────────────────────
+ * Initial focus into the dialog, simple Tab focus trap, restore
+ * focus to the previously-focused element on unmount. */
+function useDialogFocus<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const prev = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
+    const node = ref.current;
+    const SEL = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    if (node) {
+      const first = node.querySelector<HTMLElement>(SEL);
+      (first ?? node).focus();
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !node) return;
+      const items = Array.from(node.querySelectorAll<HTMLElement>(SEL));
+      if (items.length === 0) { e.preventDefault(); return; }
+      const first = items[0]; const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && (active === first || !node.contains(active))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (active === last || !node.contains(active))) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      try { prev?.focus?.(); } catch { /* */ }
+    };
+  }, []);
+  return ref;
+}
+
 /* ──────────────────────── PlayerPickerSheet ────────────────────────
  * Mobile-first bottom sheet — big tap targets, keyboard navigable,
  * Skip / Close always present so it never blocks the flow. */
