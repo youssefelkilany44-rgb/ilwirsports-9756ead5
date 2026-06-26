@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { SessionVenueField } from "@/components/sessions/SessionVenueField";
 import { isVenueCompatibleWithSport } from "@/lib/venues-utils";
 import { CompletionScene, PremiumButton, PremiumCard } from "@/components/ui/ilwir";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
