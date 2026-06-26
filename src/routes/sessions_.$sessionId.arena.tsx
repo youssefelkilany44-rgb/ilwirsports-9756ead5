@@ -1464,3 +1464,57 @@ function ArenaLiveAnnouncer({
   );
 }
 
+
+/* ──────────────────────────── ArenaDigits ────────────────────────────
+ * Isolated, memoised timer face. Re-renders only when the visible
+ * SECOND changes (parent ticks at 250ms — this component skips identical
+ * frames via React.memo + identical seconds prop). Big GPU-only scale
+ * via font-size clamp; no layout-affecting animation on this hot path. */
+const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) {
+  const s = Math.max(0, seconds | 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return (
+    <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+      {m}:{r.toString().padStart(2, "0")}
+    </span>
+  );
+});
+
+/* ──────────────────────────── RecapStrip ──────────────────────────── */
+const RecapStrip = memo(function RecapStrip({
+  games,
+  onOpen,
+}: {
+  games: Array<{ game_number: number; left_label: string | null; right_label: string | null; left_score: number; right_score: number; winner_side: string | null; mvp_name: string | null }>;
+  onOpen: (n: number) => void;
+}) {
+  if (!games || games.length === 0) return null;
+  return (
+    <div
+      className="col-span-full -mt-1 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="list"
+      aria-label="Completed games"
+    >
+      {games.map((g) => {
+        const winLeft = g.winner_side === "left";
+        const winRight = g.winner_side === "right";
+        return (
+          <button
+            key={g.game_number}
+            type="button"
+            onClick={() => onOpen(g.game_number)}
+            className="shrink-0 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            aria-label={`Game ${g.game_number} details — ${g.left_label ?? "A"} ${g.left_score}, ${g.right_label ?? "B"} ${g.right_score}`}
+            role="listitem"
+          >
+            G{g.game_number} · <span className={winLeft ? "text-emerald-300" : ""}>{(g.left_label ?? "A").slice(0, 3)} {g.left_score}</span>
+            <span className="mx-1 text-white/40">–</span>
+            <span className={winRight ? "text-emerald-300" : ""}>{g.right_score} {(g.right_label ?? "B").slice(0, 3)}</span>
+            {g.mvp_name && <span className="ml-2 text-yellow-300">★</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
