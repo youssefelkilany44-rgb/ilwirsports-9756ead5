@@ -25,6 +25,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
+import { getArenaSportConfig } from "@/lib/arena-sport-config";
+
 type Sb = any;
 
 async function loadSessionMeta(
@@ -37,13 +39,27 @@ async function loadSessionMeta(
   is_golden: boolean;
   host_tier: MembershipTier;
   host_trial_session: string | null;
+  sport: string | null;
+  sport_id: string | null;
+  flex_match_id: string | null;
 }> {
   const { data: s } = await supabase
     .from("sessions")
-    .select("title,host_id,status,is_golden")
+    .select("title,host_id,status,is_golden,sport_id,flex_match_id")
     .eq("id", sessionId)
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
+  let sport: string | null = null;
+  if ((s as any).sport_id) {
+    try {
+      const { data: sp } = await supabase
+        .from("sports")
+        .select("name")
+        .eq("id", (s as any).sport_id)
+        .maybeSingle();
+      sport = (sp as any)?.name ?? null;
+    } catch {/* ignore */}
+  }
   let host_tier: MembershipTier = "free";
   let host_trial_session: string | null = null;
   try {
@@ -76,6 +92,9 @@ async function loadSessionMeta(
     is_golden: !!(s as any).is_golden,
     host_tier,
     host_trial_session,
+    sport,
+    sport_id: (s as any).sport_id ?? null,
+    flex_match_id: (s as any).flex_match_id ?? null,
   };
 }
 
