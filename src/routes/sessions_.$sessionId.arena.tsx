@@ -258,15 +258,25 @@ function ArenaInner({
     }
   }, [remaining, state, soundOn, volume]);
 
-  // Auto resync — recover from disconnects / backgrounding.
+  // Persisted resync/queue state — survives backgrounding & app reopen.
+  const RESYNC_KEY = `arena:resync:${sessionId}`;
   const [isResyncing, setIsResyncing] = useState(false);
-  const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
+  const [lastResyncAt, setLastResyncAt] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const v = Number(window.localStorage.getItem(`${RESYNC_KEY}:last`));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || !lastResyncAt) return;
+    try { window.localStorage.setItem(`${RESYNC_KEY}:last`, String(lastResyncAt)); } catch {/* */}
+  }, [lastResyncAt, RESYNC_KEY]);
   const resyncNow = useCallback(async (announce = false) => {
     setIsResyncing(true);
     try {
       await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      setLastResyncAt(Date.now());
-      if (announce) toast.success("Resynced — live state recovered");
+      const ts = Date.now();
+      setLastResyncAt(ts);
+      if (announce) toast.success("Resynced — timer & scores recovered");
     } catch (e: any) {
       if (announce) toast.error(e?.message ?? "Resync failed — will retry");
     } finally {
@@ -292,6 +302,7 @@ function ArenaInner({
       window.clearInterval(poll);
     };
   }, [qc, sessionId, resyncNow]);
+
 
   // QR modal for live mirror.
   const [qrOpen, setQrOpen] = useState(false);
