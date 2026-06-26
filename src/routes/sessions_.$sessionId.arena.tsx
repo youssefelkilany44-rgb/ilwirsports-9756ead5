@@ -512,20 +512,18 @@ function ArenaInner({
               })}
             </div>
 
-            {/* Next Up rail (Pro) */}
-            {hasProArena && (data.teams?.length ?? 0) >= 3 && (
-              <div className="mt-6 flex w-full max-w-6xl flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/30 p-3">
-                <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">Next Up</span>
-                {data.teams.map((t: any) => (
-                  <span
-                    key={t.id}
-                    className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white"
-                    style={{ color: t.team_color }}
-                  >
-                    {t.team_name ?? `Team ${t.team_index + 1}`}
-                  </span>
-                ))}
-              </div>
+            {/* Next Up panel — teams + winner-stays rotation preview */}
+            {hasProArena && (data.teams?.length ?? 0) >= 2 && (
+              <NextUpPanel
+                teams={data.teams as any[]}
+                leftLabel={state?.left_label ?? "Team A"}
+                rightLabel={state?.right_label ?? "Team B"}
+                leftScore={Number(state?.left_score ?? 0)}
+                rightScore={Number(state?.right_score ?? 0)}
+                gameNumber={Number(state?.game_number ?? 1)}
+                status={String(state?.status ?? "idle")}
+                rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
+              />
             )}
           </main>
 
