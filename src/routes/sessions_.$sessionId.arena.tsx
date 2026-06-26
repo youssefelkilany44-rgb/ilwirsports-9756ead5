@@ -798,6 +798,30 @@ function ControlBar({
           </button>
         </div>
       )}
+      {resetConfirmOpen && (
+        <div className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-2 px-3">
+          <div className="max-w-md rounded-2xl border border-white/15 bg-black/85 p-4 text-center">
+            <p className="font-display text-sm font-bold text-white">Reset current game?</p>
+            <p className="mt-1 text-xs text-white/60">
+              Scores return to 0–0 and the countdown restarts. The session keeps running and prior games stay logged.
+            </p>
+            <div className="mt-3 flex justify-center gap-2">
+              <button
+                onClick={() => setResetConfirmOpen(false)}
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { onReset(); setResetConfirmOpen(false); }}
+                className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white"
+              >
+                Reset game
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 }
