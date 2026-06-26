@@ -402,7 +402,7 @@ function LeaderboardsPage() {
               description="Be the first on this board — play a session to get on the ladder."
             />
           )}
-          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} />)}
+          {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} softFlag={isScorerBoard ? flagMap[r.user_id] : null} />)}
 
           {rows.length > visibleCount && (
             <button
