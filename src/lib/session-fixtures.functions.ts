@@ -117,6 +117,35 @@ async function safeNotify(args: any) {
   }
 }
 
+/**
+ * Fire-and-forget audit log entry into session_change_log.
+ * Uses service role so the writer is always allowed; reads remain host-gated.
+ */
+async function logAudit(args: {
+  session_id: string;
+  actor_id: string;
+  field: string; // e.g. fixtures.generate, fixtures.reassign, fixtures.captain, fixtures.switch.decide
+  prev_value?: string | null;
+  new_value?: string | null;
+  summary: string;
+}) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("session_change_log").insert({
+      session_id: args.session_id,
+      actor_id: args.actor_id,
+      field: args.field,
+      prev_value: args.prev_value ?? null,
+      new_value: args.new_value ?? null,
+      summary: args.summary,
+      priority: "info",
+    });
+  } catch (e) {
+    console.warn("[session-fixtures] audit failed", (e as Error).message);
+  }
+}
+
+
 /* ───────────────────── 1. Generate fixtures ───────────────────── */
 
 export const generateSessionFixtures = createServerFn({ method: "POST" })
