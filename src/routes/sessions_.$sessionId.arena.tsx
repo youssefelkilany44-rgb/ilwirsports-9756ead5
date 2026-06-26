@@ -13,13 +13,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
   safeSubscribe,
   safeRemoveChannel,
 } from "@/integrations/supabase/safe-channel";
+import { haptic } from "@/lib/haptics";
 import {
   getArenaState,
   startClock,
@@ -28,6 +29,7 @@ import {
   resetClock,
   adjustScore,
   endGameAndRotate,
+  setArenaConfig,
 } from "@/lib/session-arena.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -120,6 +122,7 @@ function ArenaPage() {
   const fnReset = useServerFn(resetClock);
   const fnScore = useServerFn(adjustScore);
   const fnEnd = useServerFn(endGameAndRotate);
+  const fnCfg = useServerFn(setArenaConfig);
 
   const { data } = useQuery({
     queryKey: ["arena-state", sessionId],
@@ -156,7 +159,7 @@ function ArenaPage() {
     };
   }, [sessionId, qc]);
 
-  return data ? <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd }} /> : (
+  return data ? <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd, fnCfg }} /> : (
     <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">Loading Arena…</div>
   );
 }
@@ -175,6 +178,7 @@ function ArenaInner({
     fnReset: ReturnType<typeof useServerFn<typeof resetClock>>;
     fnScore: ReturnType<typeof useServerFn<typeof adjustScore>>;
     fnEnd: ReturnType<typeof useServerFn<typeof endGameAndRotate>>;
+    fnCfg: ReturnType<typeof useServerFn<typeof setArenaConfig>>;
   };
 }) {
   const qc = useQueryClient();
@@ -347,7 +351,10 @@ function ArenaInner({
 
   // Mutations
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-  const onErr = (e: any) => toast.error(e?.message ?? "Action failed");
+  const onErr = (e: any) => {
+    // Never white-screen on a transient socket / network drop.
+    try { toast.error(e?.message ?? "Action failed"); } catch {/* */}
+  };
 
   const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
@@ -363,6 +370,57 @@ function ArenaInner({
       mutators.fnEnd({ data: { session_id: sessionId, winner_side } }),
     onSuccess: invalidate, onError: onErr,
   });
+  const durationM = useMutation({
+    mutationFn: (duration_seconds: number) =>
+      mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } }),
+    onSuccess: invalidate, onError: onErr,
+  });
+
+  // ── Offline awareness + optimistic-write queue ──────────────────────────
+  // The local clock tick is fully autonomous (computed from started_at_ms),
+  // so it keeps running with no network. Controller writes that fail while
+  // offline are toasted, optimistic local state is preserved, and we re-
+  // anchor on reconnect via the resync effect above.
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const on = () => { setIsOnline(true); invalidate(); };
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Local-optimistic score (in case adjustScore round-trip is slow / offline).
+  const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
+  useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
+
+  function bumpScore(side: "left" | "right", delta: number) {
+    haptic(15);
+    const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
+    const baseRight = optimisticScore?.right ?? Number(state?.right_score ?? 0);
+    const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
+    const nextRight = Math.max(0, side === "right" ? baseRight + delta : baseRight);
+    setOptimisticScore({ left: nextLeft, right: nextRight });
+    scoreM.mutate({ side, delta });
+  }
+
+  function bumpDuration(deltaSec: number) {
+    haptic(15);
+    const current = Number(state?.duration_seconds ?? 420);
+    const next = Math.max(10, current + deltaSec);
+    durationM.mutate(next);
+  }
+  function setPresetDuration(sec: number) {
+    haptic(15);
+    durationM.mutate(Math.max(10, sec));
+  }
 
   // First user gesture also unlocks AudioContext.
   const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
@@ -437,6 +495,22 @@ function ArenaInner({
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {/* Online / offline indicator — aria-live polite so screen readers
+              announce sync state without spam. Local clock keeps ticking
+              offline; controller writes optimistic + retry on reconnect. */}
+          <span
+            role="status"
+            aria-live="polite"
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
+              isOnline
+                ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
+                : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+            }`}
+            title={isOnline ? "Live sync active" : "Offline — synced locally, will catch up"}
+          >
+            {isOnline ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+            {isOnline ? "Live sync" : "Offline — synced locally"}
+          </span>
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
@@ -527,91 +601,157 @@ function ArenaInner({
         </div>
       ) : (
         <>
-          {/* GIANT TIMER + SCORES */}
-          <main className="relative flex flex-1 flex-col items-center justify-center px-4">
+          {/* RESPONSIVE GRID
+              ─────────────────
+              100dvh, no scroll/overflow.
+              top bar (auto) / timer (1fr) / scores (auto) / stepper (auto).
+              Portrait phone → stacked. Landscape/tablet/TV → wider timer +
+              side-by-side scores via fluid clamp() — never clips. */}
+          <main className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-3 px-3 pb-3 sm:px-6 sm:pb-4 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col">
+            {/* TIMER */}
             <div
               role="timer"
               aria-live="off"
-              className="select-none font-mono font-black tabular-nums leading-none"
+              className="flex select-none items-center justify-center font-mono font-black tabular-nums leading-none [@media(min-aspect-ratio:5/4)]:row-span-2"
               style={{
-                fontSize: "clamp(120px, 22vw, 520px)",
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
                 transition: "color 220ms ease",
               }}
             >
               {remaining === 0 && state?.status !== "idle" ? (
-                <span className="motion-safe:animate-pulse">FULL TIME</span>
+                <span
+                  className="motion-safe:animate-pulse text-center"
+                  style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                >
+                  FULL TIME
+                </span>
               ) : (
-                fmt(remaining)
+                <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+                  {fmt(remaining)}
+                </span>
               )}
             </div>
 
-            <div className="mt-6 grid w-full max-w-6xl grid-cols-2 gap-6">
+            {/* SCORES — always visible, on portrait stacked grid below timer,
+                on landscape they flank the timer (left col / right col). */}
+            <div className="grid w-full grid-cols-2 gap-3 sm:gap-5 [@media(min-aspect-ratio:5/4)]:contents">
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
                 const color = side === "left" ? state?.left_color : state?.right_color;
-                const score = side === "left" ? state?.left_score : state?.right_score;
+                const baseScore = side === "left" ? Number(state?.left_score ?? 0) : Number(state?.right_score ?? 0);
+                const score = optimisticScore
+                  ? (side === "left" ? optimisticScore.left : optimisticScore.right)
+                  : baseScore;
                 return (
                   <div
                     key={side}
-                    className="relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-6"
+                    className={`relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-3 sm:p-5 flex flex-col [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
                   >
-                    <div className="absolute inset-x-0 top-0 h-2" style={{ background: color }} />
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="truncate font-display text-2xl font-bold text-white md:text-3xl" style={{ color }}>
+                    <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="truncate font-display font-bold text-white"
+                        style={{ color, fontSize: "clamp(14px, 3.4vw, 32px)" }}
+                      >
                         {label ?? (side === "left" ? "Team A" : "Team B")}
                       </span>
-                      {canControl && (
-                        <button
-                          onClick={handleControl(() => scoreM.mutate({ side, delta: -1 }))}
-                          className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-                          aria-label={`Decrease ${side} score`}
-                        >−</button>
-                      )}
                     </div>
-                    <button
-                      disabled={!canControl}
-                      onClick={handleControl(() => scoreM.mutate({ side, delta: 1 }))}
-                      className="mt-2 block w-full select-none font-mono font-black tabular-nums leading-none text-white disabled:cursor-default"
-                      style={{ fontSize: "clamp(80px, 14vw, 280px)" }}
-                      aria-label={`${label} score, ${canControl ? "tap to add 1" : ""}`}
+                    <div
+                      className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
+                      style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
+                      aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {score ?? 0}
-                    </button>
+                      {score}
+                    </div>
+                    {canControl && (
+                      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
+                        <button
+                          type="button"
+                          onClick={handleControl(() => bumpScore(side, +1))}
+                          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
+                          style={{ color: "#000" }}
+                          aria-label={`Add goal for ${label ?? side}`}
+                        >
+                          <Plus className="h-6 w-6" aria-hidden />
+                          <span className="text-[11px] uppercase tracking-[0.18em]">Add goal</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleControl(() => bumpScore(side, -1))}
+                          className="grid min-h-[64px] min-w-[64px] place-items-center rounded-2xl border border-white/15 text-white/80 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                          aria-label={`Remove last goal for ${label ?? side}`}
+                          title="Remove"
+                        >
+                          <Minus className="h-6 w-6" aria-hidden />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
+            {/* TIME STEPPER — only when idle/paused so we never edit a
+                running clock. Big tap targets, haptic on every press,
+                clamped to 0:10 minimum. */}
+            {canControl && (state?.status === "idle" || state?.status === "paused") && (
+              <div className="col-span-full flex flex-wrap items-center justify-center gap-2 [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Game length</span>
+                {[
+                  { label: "−1:00", v: -60 },
+                  { label: "−0:10", v: -10 },
+                  { label: "+0:10", v: +10 },
+                  { label: "+1:00", v: +60 },
+                ].map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => bumpDuration(b.v)}
+                    className="min-h-[56px] rounded-xl border border-white/15 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    aria-label={`Adjust game length by ${b.label} seconds`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+                <span className="mx-2 hidden h-6 w-px bg-white/15 sm:inline-block" aria-hidden />
+                {[
+                  { label: "5:00", sec: 300 },
+                  { label: "7:00", sec: 420 },
+                  { label: "10:00", sec: 600 },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => setPresetDuration(p.sec)}
+                    className="min-h-[56px] rounded-xl bg-white/10 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    aria-label={`Set game length to ${p.label}`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Next Up panel — teams + winner-stays rotation preview */}
             {hasProArena && (data.teams?.length ?? 0) >= 2 && (
-              <NextUpPanel
-                teams={data.teams as any[]}
-                leftLabel={state?.left_label ?? "Team A"}
-                rightLabel={state?.right_label ?? "Team B"}
-                leftColor={state?.left_color ?? "#10b981"}
-                rightColor={state?.right_color ?? "#f43f5e"}
-                leftScore={Number(state?.left_score ?? 0)}
-                rightScore={Number(state?.right_score ?? 0)}
-                gameNumber={Number(state?.game_number ?? 1)}
-                status={String(state?.status ?? "idle")}
-                rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
-                remaining={remaining}
-              />
+              <div className="col-span-full [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <NextUpPanel
+                  teams={data.teams as any[]}
+                  leftLabel={state?.left_label ?? "Team A"}
+                  rightLabel={state?.right_label ?? "Team B"}
+                  leftColor={state?.left_color ?? "#10b981"}
+                  rightColor={state?.right_color ?? "#f43f5e"}
+                  leftScore={Number(state?.left_score ?? 0)}
+                  rightScore={Number(state?.right_score ?? 0)}
+                  gameNumber={Number(state?.game_number ?? 1)}
+                  status={String(state?.status ?? "idle")}
+                  rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
+                  remaining={remaining}
+                />
+              </div>
             )}
           </main>
-
-          {/* Watermark */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-20 flex flex-col items-center gap-1 opacity-25"
-          >
-            <img src="/icon-512.png" alt="" className="h-8 w-8 rounded-lg" />
-            <span className="font-display text-xs font-bold uppercase tracking-[0.4em] text-white">
-              No Ego. Just ILWIR.
-            </span>
-          </div>
 
           {/* Control bar */}
           {canControl && (

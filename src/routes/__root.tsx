@@ -502,7 +502,9 @@ function RootComponent() {
     /^\/sessions\/[^/]+\/chat$/.test(pathname) ||
     /^\/sessions\/[^/]+\/dm\/[^/]+$/.test(pathname) ||
     /^\/clubs\/[^/]+\/room$/.test(pathname) ||
-    /^\/dm\/[^/]+$/.test(pathname);
+    /^\/dm\/[^/]+$/.test(pathname) ||
+    // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav.
+    /^\/sessions_\/[^/]+\/arena$/.test(pathname);
 
 
   return (

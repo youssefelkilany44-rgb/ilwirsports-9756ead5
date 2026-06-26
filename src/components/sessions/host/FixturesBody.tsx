@@ -194,7 +194,36 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
 
   const fixture = (data as any)?.fixture ?? null;
 
+  // For the empty state, show host who has joined so they know exactly who
+  // will be split. We keep this query out of the main snapshot to avoid
+  // touching server contract.
+  const { data: joined } = useQuery({
+    queryKey: ["session-joined-roster", sessionId],
+    enabled: !fixture,
+    queryFn: async () => {
+      const { data: rows } = await supabase
+        .from("session_participants")
+        .select("user_id,status")
+        .eq("session_id", sessionId)
+        .in("status", ["joined", "attended"]);
+      const ids = ((rows as any[]) ?? []).map((r) => r.user_id);
+      if (ids.length === 0) return [] as { id: string; first: string }[];
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name")
+        .in("id", ids);
+      return ((profs as any[]) ?? []).map((p) => ({
+        id: p.id,
+        first: String(p.display_name ?? "Player").split(" ")[0],
+      }));
+    },
+  });
+
   if (!fixture) {
+    const list = (joined ?? []) as { id: string; first: string }[];
+    const count = list.length;
+    const sample = list.slice(0, 6).map((p) => p.first).join(", ");
+    const canGenerate = count >= 2;
     return (
       <PremiumCard className="space-y-4 p-5">
         <div>
@@ -203,6 +232,16 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           <p className="mt-2 text-sm text-mist">
             Let ILWIR pick balanced teams — or split them yourself. Captains step up. No ego.
           </p>
+          {/* Joined roster preview — host sees exactly who will be split. */}
+          <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-3 text-sm text-pearl">
+            <p className="font-semibold">
+              {count} joined{count > 0 ? `: ${sample}${count > 6 ? `, +${count - 6} more` : ""}` : ""}
+            </p>
+            <p className="mt-1 text-xs text-mist">
+              Need at least 2 players to split teams. For 5v5 we recommend 10+,
+              but you can generate with fewer to test.
+            </p>
+          </div>
         </div>
         <div
           className="grid gap-2 sm:grid-cols-3"
@@ -214,14 +253,14 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             sub="You decide"
             icon={<Users className="h-4 w-4" />}
             onClick={() => requestGenerate("manual")}
-            disabled={busy !== null}
+            disabled={busy !== null || !canGenerate}
           />
           <GenButton
             label="Balanced shuffle"
             sub={canShuffle ? "ILWIR+" : "ILWIR+ unlocks"}
             icon={<Shuffle className="h-4 w-4" />}
             onClick={() => requestGenerate("balanced_shuffle")}
-            disabled={busy !== null || !canShuffle}
+            disabled={busy !== null || !canShuffle || !canGenerate}
             locked={!canShuffle}
             ariaLabel={`Balanced shuffle${!canShuffle ? ", requires ILWIR+" : ""}`}
             glow="emerald"
@@ -231,12 +270,18 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             sub={canAI ? "Pro" : "Pro+ unlocks"}
             icon={<Sparkles className="h-4 w-4" />}
             onClick={() => requestGenerate("ai_smart_balance")}
-            disabled={busy !== null || !canAI}
+            disabled={busy !== null || !canAI || !canGenerate}
             locked={!canAI}
             ariaLabel={`AI smart balance${!canAI ? ", requires Pro+" : ""}`}
             glow="neon"
           />
         </div>
+        {!canGenerate && (
+          <p className="text-xs text-mist">
+            Waiting for players to join — once 2+ players are in, the generate
+            buttons will unlock.
+          </p>
+        )}
       </PremiumCard>
     );
   }

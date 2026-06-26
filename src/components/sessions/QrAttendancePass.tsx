@@ -19,6 +19,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
+import { toast } from "sonner";
 
 /**
  * Cinematic QR Attendance Pass with live security indicators:
@@ -132,6 +133,10 @@ export function QrAttendancePass({ sessionId }: { sessionId: string }) {
     if (prevAttended === false && data.attended && !firedXpRef.current) {
       firedXpRef.current = true;
       setCelebrate(true);
+      // Visible confirmation the SCAN→attended flip succeeded — the player
+      // gets the cinematic XP burst, plus a toast so the host (looking at
+      // the same screen during scan) sees the check-in confirmation too.
+      try { toast.success("✓ Checked in — marked attended"); } catch {/* */}
       trackOnce(`xp_granted:${sessionId}`, "xp_granted", {
         session_id: sessionId,
         source: "attendance",

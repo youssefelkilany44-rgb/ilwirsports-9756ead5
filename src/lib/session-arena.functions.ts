@@ -527,7 +527,6 @@ export const getArenaState = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
     const meta = await loadSessionMeta(supabase, data.session_id);
-    const hasProArena = hostHasProArena(meta, data.session_id);
     const isHost = meta.host_id === userId;
 
     const { data: stateRow } = await supabase
@@ -557,8 +556,11 @@ export const getArenaState = createServerFn({ method: "POST" })
     const skIds = new Set(((scorekeepers as any[]) ?? []).map((s) => s.user_id));
     const canControl = isHost || skIds.has(userId);
 
-    // My tier (for upsell copy)
+    // CALLER's real membership tier — server-side, RLS-safe.
+    // Reads caller's own memberships row (always permitted by RLS); never
+    // trusts the client cache, which can default to "free" while loading.
     let myTier: MembershipTier = "free";
+    let myTrialSession: string | null = null;
     try {
       const { data: m } = await supabase
         .from("memberships")
@@ -570,6 +572,31 @@ export const getArenaState = createServerFn({ method: "POST" })
         .maybeSingle();
       if (m && (m as any).tier) myTier = (m as any).tier as MembershipTier;
     } catch {/* default free */}
+    try {
+      const { data: p } = await supabase
+        .from("profiles")
+        .select("arena_pro_trial_session_id")
+        .eq("id", userId)
+        .maybeSingle();
+      myTrialSession = (p as any)?.arena_pro_trial_session_id ?? null;
+    } catch {/* ignore */}
+
+    // hasProArena is caller-scoped: caller's tier OR caller's per-session trial.
+    // For non-host viewers (scorekeepers, mirror), also honour host's trial /
+    // tier so the live mirror unlocks for everyone in the session.
+    const hostHasPro = hostHasProArena(meta, data.session_id);
+    const callerHasPro =
+      hasPerk(myTier, "arena.proMode") || myTrialSession === data.session_id;
+    const hasProArena = callerHasPro || hostHasPro;
+
+    // Trial CTA is ONLY for hosts who don't already have Pro (via any path)
+    // and haven't burned their free trial yet.
+    const trialAvailable =
+      isHost &&
+      !hasPerk(myTier, "arena.proMode") &&
+      !hasPerk(meta.host_tier, "arena.proMode") &&
+      myTrialSession === null &&
+      meta.host_trial_session === null;
 
     return {
       state: (stateRow as any) ?? null,
@@ -588,10 +615,7 @@ export const getArenaState = createServerFn({ method: "POST" })
       myTier,
       hostTier: meta.host_tier,
       hasProArena,
-      trialAvailable:
-        isHost &&
-        !hasPerk(meta.host_tier, "arena.proMode") &&
-        meta.host_trial_session === null,
+      trialAvailable,
     };
   });
 
