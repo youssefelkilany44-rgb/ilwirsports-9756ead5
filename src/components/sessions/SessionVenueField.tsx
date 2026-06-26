@@ -208,10 +208,10 @@ export function SessionVenueField({
       )}
 
       <div>
-        <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-          Venue environment
+        <span className={`mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] ${hasIssue("venue_type") ? "text-destructive" : "text-mist"}`}>
+          Venue environment {hasIssue("venue_type") && <span className="ml-1 normal-case">— pick one</span>}
         </span>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid grid-cols-2 gap-2 ${hasIssue("venue_type") ? "rounded-2xl ring-2 ring-destructive/60 p-1" : ""}`}>
           {(["indoor", "outdoor"] as const).map((opt) => {
             const active = value.venue_type === opt;
             return (
