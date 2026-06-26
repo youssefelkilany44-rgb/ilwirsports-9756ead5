@@ -34,6 +34,7 @@ import {
 } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { PasswordStrength, scorePassword } from "@/components/auth/PasswordStrength";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 
 
@@ -146,6 +147,43 @@ function LoginPage() {
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
+  type FieldErrors = Partial<Record<
+    "email" | "password" | "confirmPassword" | "displayName" | "username",
+    string
+  >>;
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const clearFieldError = (k: keyof FieldErrors) =>
+    setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
+
+  // Map Supabase auth errors to friendly, field-scoped messages.
+  function mapAuthError(err: { code?: string; message?: string } | null): {
+    field?: keyof FieldErrors;
+    toast?: string;
+  } {
+    if (!err) return {};
+    const code = (err.code ?? "").toLowerCase();
+    const msg = (err.message ?? "").toLowerCase();
+    if (code === "invalid_credentials" || msg.includes("invalid login credentials")) {
+      return { field: "password", toast: "Incorrect email or password." };
+    }
+    if (msg.includes("email") && msg.includes("invalid")) {
+      return { field: "email", toast: "Enter a valid email." };
+    }
+    if (msg.includes("user not found")) {
+      return { field: "email", toast: "No account found for this email." };
+    }
+    if (msg.includes("password") && (msg.includes("weak") || msg.includes("short"))) {
+      return { field: "password", toast: "Password is too weak." };
+    }
+    if (msg.includes("rate limit") || code === "over_request_rate_limit") {
+      return { toast: "Too many attempts. Please wait a moment and try again." };
+    }
+    if (msg.includes("network") || code === "network_error") {
+      return { toast: "Network error. Check your connection and try again." };
+    }
+    return { toast: err.message ?? "Something went wrong." };
+  }
+
   const bumpFailed = () => {
     const next = failedAttempts + 1;
     setFailedAttempts(next);
@@ -239,7 +277,10 @@ function LoginPage() {
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: callback.toString(),
     });
-    if (result.error) toast.error(result.error.message ?? "Google sign-in failed");
+    if (result.error) {
+      const mapped = mapAuthError(result.error as any);
+      toast.error(mapped.toast ?? "Google sign-in failed. Please try again.");
+    }
     setBusy(false);
   };
 
@@ -280,8 +321,17 @@ function LoginPage() {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFieldErrors({});
     const parsed = signInSchema.safeParse({ email, password });
-    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (!parsed.success) {
+      const fe: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const k = issue.path[0] as keyof FieldErrors;
+        if (k && !fe[k]) fe[k] = issue.message;
+      }
+      setFieldErrors(fe);
+      return;
+    }
     setBusy(true);
     if (!(await passCaptcha("auth_signin"))) {
       setBusy(false);
@@ -293,17 +343,18 @@ function LoginPage() {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
         setVerification({ state: "unverified", email: parsed.data.email });
-        toast.error("Please verify your email to sign in.");
+        setFieldErrors({ email: "Email not verified — check your inbox." });
         return;
       }
       bumpFailed();
-      // After a failed attempt, force user to complete captcha on next try
       setCaptchaToken(null);
-      if (msg.includes("invalid login credentials") || (error as any)?.code === "invalid_credentials") {
-        return toast.error("Incorrect email or password. Try again, or use Forgot password.");
+      const mapped = mapAuthError(error as any);
+      if (mapped.field) {
+        setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
+      } else if (mapped.toast) {
+        toast.error(mapped.toast);
       }
-      return toast.error(error.message);
-
+      return;
     }
     resetFailed();
     if (data.user && !data.user.email_confirmed_at) {
@@ -315,6 +366,7 @@ function LoginPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFieldErrors({});
     if (!allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
     }
@@ -325,7 +377,19 @@ function LoginPage() {
       displayName,
       username,
     });
-    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (!parsed.success) {
+      const fe: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const k = issue.path[0] as keyof FieldErrors;
+        if (k && !fe[k]) fe[k] = issue.message;
+      }
+      setFieldErrors(fe);
+      return;
+    }
+    if (scorePassword(parsed.data.password).score < 2) {
+      setFieldErrors({ password: "Choose a stronger password (mix letters, numbers, symbols)." });
+      return;
+    }
     setBusy(true);
     if (!(await passCaptcha("auth_signup"))) {
       setBusy(false);
@@ -360,11 +424,18 @@ function LoginPage() {
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("already registered") || msg.includes("already exists") || msg.includes("user already")) {
-        toast.error("An account with this email already exists. Try signing in instead.");
+        setFieldErrors({ email: "An account with this email already exists." });
+        toast.error("Try signing in instead.");
         setTab("signin");
         return;
       }
-      return toast.error(error.message);
+      const mapped = mapAuthError(error as any);
+      if (mapped.field) {
+        setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
+      } else {
+        toast.error(mapped.toast ?? error.message);
+      }
+      return;
     }
     // Supabase's email-enumeration protection: a duplicate-email signup
     // returns HTTP 200 with an empty identities array and no error. Detect
@@ -469,9 +540,9 @@ function LoginPage() {
           className="mt-4 space-y-3"
         >
           {tab === "signin" ? (
-            <form onSubmit={handleSignIn} className="space-y-3">
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={setPassword} autoComplete="current-password" />
+            <form onSubmit={handleSignIn} className="space-y-3" noValidate>
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="current-password" error={fieldErrors.password} />
               <div className="flex justify-end">
                 <Link to="/forgot-password" className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold">
                   Forgot password?
@@ -483,12 +554,14 @@ function LoginPage() {
 
 
           ) : (
-            <form onSubmit={handleSignUp} className="space-y-3">
-              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={setDisplayName} autoComplete="name" />
-              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={setUsername} autoComplete="username" />
-              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={setEmail} autoComplete="email" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={setPassword} autoComplete="new-password" />
-              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={setConfirmPassword} autoComplete="new-password" />
+            <form onSubmit={handleSignUp} className="space-y-3" noValidate>
+              <AuthField icon={<User className="h-4 w-4" />} placeholder="Full name" value={displayName} onChange={(v) => { setDisplayName(v); clearFieldError("displayName"); }} autoComplete="name" error={fieldErrors.displayName} />
+              <AuthField icon={<AtSign className="h-4 w-4" />} placeholder="Username" value={username} onChange={(v) => { setUsername(v); clearFieldError("username"); }} autoComplete="username" error={fieldErrors.username} />
+              <AuthField icon={<Mail className="h-4 w-4" />} type="email" placeholder="Email" value={email} onChange={(v) => { setEmail(v); clearFieldError("email"); }} autoComplete="email" error={fieldErrors.email} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Password (min 8 chars)" value={password} onChange={(v) => { setPassword(v); clearFieldError("password"); }} autoComplete="new-password" error={fieldErrors.password} />
+              <PasswordStrength password={password} />
+              <AuthField icon={<Lock className="h-4 w-4" />} type="password" placeholder="Confirm password" value={confirmPassword} onChange={(v) => { setConfirmPassword(v); clearFieldError("confirmPassword"); }} autoComplete="new-password" error={fieldErrors.confirmPassword} />
+
               <ConsentBlock value={consents} onChange={setConsents} />
               <AuthPrimaryButton busy={busy} label={busy ? "Creating account…" : "Create account"} />
 
