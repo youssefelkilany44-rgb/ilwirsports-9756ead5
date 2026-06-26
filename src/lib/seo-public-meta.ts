@@ -73,20 +73,27 @@ export function buildCitySeoHead(input: {
 }) {
   const title = `${input.sport} in ${input.city} — Sessions, Clubs & Hosts | ${APP_BRAND}`;
   const description = `Find ${input.sport.toLowerCase()} sessions, clubs, hosts and tournaments in ${input.city}. Join open games or host your own on ${APP_BRAND} — prayer-aware, no ego.`;
-  const { url, meta } = basicMeta({ path: input.path, title, description });
-  // hreflang alternates — legacy /$sportCity is the en-MY canonical
-  // surface; point alternates at the locale-prefixed equivalents.
   const sportSlugForUrl = sportSlug(input.sport);
   const citySlugForUrl = input.city.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  const localeAlts = [
-    { hreflang: "en-MY", prefix: "/en-my" },
-    { hreflang: "ms-MY", prefix: "/ms-my" },
-  ];
-  const altLinks = localeAlts.map((l) => ({
-    rel: "alternate" as const,
-    hreflang: l.hreflang,
-    href: `${APP_ORIGIN}${l.prefix}/${sportSlugForUrl}-${citySlugForUrl}`,
-  }));
+  // Per-page, unique OG image — dynamic SVG endpoint keyed by sport+city.
+  const image = `${APP_ORIGIN}/og/${sportSlugForUrl}-${citySlugForUrl}`;
+  const { url, meta } = basicMeta({ path: input.path, title, description, image });
+  // UK city slugs get en-GB hreflang; everything else stays en-MY / ms-MY.
+  const UK_CITIES = new Set([
+    "london","manchester","birmingham","liverpool","leeds","glasgow","edinburgh",
+    "bristol","nottingham","sheffield","cardiff","newcastle","southampton",
+    "coventry","leicester",
+  ]);
+  const isUk = UK_CITIES.has(citySlugForUrl);
+  const altLinks: { rel: "alternate"; hreflang: string; href: string }[] = isUk
+    ? [
+        { rel: "alternate", hreflang: "en-GB", href: url },
+        { rel: "alternate", hreflang: "en", href: url },
+      ]
+    : [
+        { rel: "alternate", hreflang: "en-MY", href: `${APP_ORIGIN}/en-my/${sportSlugForUrl}-${citySlugForUrl}` },
+        { rel: "alternate", hreflang: "ms-MY", href: `${APP_ORIGIN}/ms-my/${sportSlugForUrl}-${citySlugForUrl}` },
+      ];
   altLinks.push({ rel: "alternate", hreflang: "x-default", href: url });
   return {
     meta: [
