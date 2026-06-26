@@ -4587,6 +4587,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          arena_pro_trial_session_id: string | null
           avatar_url: string | null
           bio: string | null
           bio_public: string | null
@@ -4616,6 +4617,7 @@ export type Database = {
           verified_trigger: string | null
         }
         Insert: {
+          arena_pro_trial_session_id?: string | null
           avatar_url?: string | null
           bio?: string | null
           bio_public?: string | null
@@ -4645,6 +4647,7 @@ export type Database = {
           verified_trigger?: string | null
         }
         Update: {
+          arena_pro_trial_session_id?: string | null
           avatar_url?: string | null
           bio?: string | null
           bio_public?: string | null
@@ -5833,6 +5836,80 @@ export type Database = {
           },
         ]
       }
+      session_game_log: {
+        Row: {
+          ended_at: string
+          game_number: number
+          id: string
+          left_label: string
+          left_score: number
+          left_team_id: string | null
+          right_label: string
+          right_score: number
+          right_team_id: string | null
+          session_id: string
+          winner_side: string | null
+          winner_team_id: string | null
+        }
+        Insert: {
+          ended_at?: string
+          game_number: number
+          id?: string
+          left_label: string
+          left_score: number
+          left_team_id?: string | null
+          right_label: string
+          right_score: number
+          right_team_id?: string | null
+          session_id: string
+          winner_side?: string | null
+          winner_team_id?: string | null
+        }
+        Update: {
+          ended_at?: string
+          game_number?: number
+          id?: string
+          left_label?: string
+          left_score?: number
+          left_team_id?: string | null
+          right_label?: string
+          right_score?: number
+          right_team_id?: string | null
+          session_id?: string
+          winner_side?: string | null
+          winner_team_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_game_log_left_team_id_fkey"
+            columns: ["left_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_game_log_right_team_id_fkey"
+            columns: ["right_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_game_log_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_game_log_winner_team_id_fkey"
+            columns: ["winner_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_invite_joins: {
         Row: {
           id: string
@@ -5917,6 +5994,91 @@ export type Database = {
             foreignKeyName: "session_invites_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_match_state: {
+        Row: {
+          accumulated_paused_ms: number
+          buzzer: string
+          duration_seconds: number
+          game_number: number
+          left_color: string
+          left_label: string
+          left_score: number
+          left_team_id: string | null
+          right_color: string
+          right_label: string
+          right_score: number
+          right_team_id: string | null
+          session_id: string
+          started_at_ms: number | null
+          status: string
+          theme: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          accumulated_paused_ms?: number
+          buzzer?: string
+          duration_seconds?: number
+          game_number?: number
+          left_color?: string
+          left_label?: string
+          left_score?: number
+          left_team_id?: string | null
+          right_color?: string
+          right_label?: string
+          right_score?: number
+          right_team_id?: string | null
+          session_id: string
+          started_at_ms?: number | null
+          status?: string
+          theme?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accumulated_paused_ms?: number
+          buzzer?: string
+          duration_seconds?: number
+          game_number?: number
+          left_color?: string
+          left_label?: string
+          left_score?: number
+          left_team_id?: string | null
+          right_color?: string
+          right_label?: string
+          right_score?: number
+          right_team_id?: string | null
+          session_id?: string
+          started_at_ms?: number | null
+          status?: string
+          theme?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_match_state_left_team_id_fkey"
+            columns: ["left_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_match_state_right_team_id_fkey"
+            columns: ["right_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_match_state_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: true
             referencedRelation: "sessions"
             referencedColumns: ["id"]
           },
@@ -6206,6 +6368,38 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_qr_scan_attempts_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_scorekeepers: {
+        Row: {
+          created_at: string
+          granted_by: string
+          id: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by: string
+          id?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string
+          id?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_scorekeepers_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -8653,6 +8847,7 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
+      can_control_arena: { Args: { p_session: string }; Returns: boolean }
       can_view_gallery_album: {
         Args: { _album_id: string; _user_id: string }
         Returns: boolean

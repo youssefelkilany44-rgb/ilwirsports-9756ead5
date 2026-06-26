@@ -47,6 +47,7 @@ import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipant
 import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsSheet";
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
+import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
@@ -104,7 +105,7 @@ function HostDashboard() {
   });
 
   const [tab, setTab] = useState<
-    "overview" | "people" | "fixtures" | "mvp" | "xp" | "polls"
+    "overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls"
   >("overview");
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -218,6 +219,7 @@ function HostDashboard() {
             ["overview", "Overview"],
             ["people", "Participants"],
             ["fixtures", "Fixtures"],
+            ["arena", "Arena"],
             ["mvp", "MVP"],
             ["xp", "XP Feed"],
             ["polls", "Polls"],
@@ -250,6 +252,7 @@ function HostDashboard() {
           )}
           {tab === "people" && <People data={data} />}
           {tab === "fixtures" && <FixturesBody sessionId={sessionId} />}
+          {tab === "arena" && <ArenaLauncher sessionId={sessionId} />}
           {tab === "mvp" && (
             <HostMvpPicker
               sessionId={sessionId}

@@ -230,6 +230,7 @@ import { Route as SessionsSessionIdPaymentsRouteImport } from './routes/sessions
 import { Route as SessionsSessionIdInfoRouteImport } from './routes/sessions_.$sessionId.info'
 import { Route as SessionsSessionIdHostRouteImport } from './routes/sessions_.$sessionId.host'
 import { Route as SessionsSessionIdChatRouteImport } from './routes/sessions_.$sessionId.chat'
+import { Route as SessionsSessionIdArenaRouteImport } from './routes/sessions_.$sessionId.arena'
 import { Route as SessionsNewPinRouteImport } from './routes/sessions.new.pin'
 import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sessionId.qr'
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
@@ -1451,6 +1452,11 @@ const SessionsSessionIdChatRoute = SessionsSessionIdChatRouteImport.update({
   path: '/sessions/$sessionId/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SessionsSessionIdArenaRoute = SessionsSessionIdArenaRouteImport.update({
+  id: '/sessions_/$sessionId/arena',
+  path: '/sessions/$sessionId/arena',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SessionsNewPinRoute = SessionsNewPinRouteImport.update({
   id: '/pin',
   path: '/pin',
@@ -2188,6 +2194,7 @@ export interface FileRoutesByFullPath {
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
+  '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -2495,6 +2502,7 @@ export interface FileRoutesByTo {
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
+  '/sessions/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -2809,6 +2817,7 @@ export interface FileRoutesById {
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
   '/sessions/$sessionId/qr': typeof SessionsSessionIdQrRoute
   '/sessions/new/pin': typeof SessionsNewPinRoute
+  '/sessions_/$sessionId/arena': typeof SessionsSessionIdArenaRoute
   '/sessions_/$sessionId/chat': typeof SessionsSessionIdChatRoute
   '/sessions_/$sessionId/host': typeof SessionsSessionIdHostRoute
   '/sessions_/$sessionId/info': typeof SessionsSessionIdInfoRoute
@@ -3122,6 +3131,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
+    | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
@@ -3429,6 +3439,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
+    | '/sessions/$sessionId/arena'
     | '/sessions/$sessionId/chat'
     | '/sessions/$sessionId/host'
     | '/sessions/$sessionId/info'
@@ -3742,6 +3753,7 @@ export interface FileRouteTypes {
     | '/sessions/$sessionId/checkin'
     | '/sessions/$sessionId/qr'
     | '/sessions/new/pin'
+    | '/sessions_/$sessionId/arena'
     | '/sessions_/$sessionId/chat'
     | '/sessions_/$sessionId/host'
     | '/sessions_/$sessionId/info'
@@ -3921,6 +3933,7 @@ export interface RootRouteChildren {
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
+  SessionsSessionIdArenaRoute: typeof SessionsSessionIdArenaRoute
   SessionsSessionIdChatRoute: typeof SessionsSessionIdChatRoute
   SessionsSessionIdHostRoute: typeof SessionsSessionIdHostRoute
   SessionsSessionIdInfoRoute: typeof SessionsSessionIdInfoRoute
@@ -5515,6 +5528,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sessions_/$sessionId/arena': {
+      id: '/sessions_/$sessionId/arena'
+      path: '/sessions/$sessionId/arena'
+      fullPath: '/sessions/$sessionId/arena'
+      preLoaderRoute: typeof SessionsSessionIdArenaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sessions/new/pin': {
       id: '/sessions/new/pin'
       path: '/pin'
@@ -6828,6 +6848,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
+  SessionsSessionIdArenaRoute: SessionsSessionIdArenaRoute,
   SessionsSessionIdChatRoute: SessionsSessionIdChatRoute,
   SessionsSessionIdHostRoute: SessionsSessionIdHostRoute,
   SessionsSessionIdInfoRoute: SessionsSessionIdInfoRoute,

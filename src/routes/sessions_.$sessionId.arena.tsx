@@ -1,0 +1,591 @@
+/**
+ * ILWIR ARENA — full-screen iPad/TV timer + scoreboard.
+ *
+ * Route prefix `sessions_` (underscore) escapes the bottom-nav layout so this
+ * is truly edge-to-edge full-screen.
+ *
+ * Sync model: STATE TRANSITIONS only hit the DB. Local 250ms tick computes
+ * remaining time from `started_at_ms` + `accumulated_paused_ms`. Realtime
+ * row-change events re-anchor every mirror the instant a transition lands.
+ */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  safeSubscribe,
+  safeRemoveChannel,
+} from "@/integrations/supabase/safe-channel";
+import {
+  getArenaState,
+  startClock,
+  pauseClock,
+  resumeClock,
+  resetClock,
+  adjustScore,
+  endGameAndRotate,
+} from "@/lib/session-arena.functions";
+
+export const Route = createFileRoute("/sessions_/$sessionId/arena")({
+  component: ArenaPage,
+});
+
+type ArenaState = Awaited<ReturnType<typeof getArenaState>>;
+
+function fmt(sec: number) {
+  const s = Math.max(0, sec | 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, "0")}`;
+}
+
+/* ─────────────────────────── Web Audio buzzer ─────────────────────────── */
+let _ac: AudioContext | null = null;
+function ensureAC(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (_ac) return _ac;
+  const Ctor =
+    (window as any).AudioContext || (window as any).webkitAudioContext;
+  if (!Ctor) return null;
+  _ac = new Ctor();
+  return _ac;
+}
+function fireBuzzer(kind: "horn" | "whistle" | "chime") {
+  const ac = ensureAC();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const master = ac.createGain();
+  master.gain.value = 0.6;
+  master.connect(ac.destination);
+  if (kind === "horn") {
+    // Low square + saw blend ~2s — stadium horn feel.
+    [
+      { type: "square" as OscillatorType, freq: 110, gain: 0.6 },
+      { type: "sawtooth" as OscillatorType, freq: 146, gain: 0.4 },
+    ].forEach(({ type, freq, gain }) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(gain, now + 0.05);
+      g.gain.setValueAtTime(gain, now + 1.6);
+      g.gain.linearRampToValueAtTime(0, now + 2.0);
+      o.connect(g).connect(master);
+      o.start(now);
+      o.stop(now + 2.05);
+    });
+  } else if (kind === "whistle") {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(2200, now);
+    o.frequency.linearRampToValueAtTime(2600, now + 0.4);
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.5, now + 0.05);
+    g.gain.linearRampToValueAtTime(0, now + 0.9);
+    o.connect(g).connect(master);
+    o.start(now);
+    o.stop(now + 1.0);
+  } else {
+    // chime — bright triangle ding-ding.
+    [880, 1320].forEach((freq, i) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = "triangle";
+      o.frequency.value = freq;
+      const t = now + i * 0.25;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.4, t + 0.02);
+      g.gain.linearRampToValueAtTime(0, t + 0.6);
+      o.connect(g).connect(master);
+      o.start(t);
+      o.stop(t + 0.65);
+    });
+  }
+}
+
+/* ────────────────────────────── component ────────────────────────────── */
+function ArenaPage() {
+  const { sessionId } = Route.useParams();
+  const qc = useQueryClient();
+  const fnGet = useServerFn(getArenaState);
+  const fnStart = useServerFn(startClock);
+  const fnPause = useServerFn(pauseClock);
+  const fnResume = useServerFn(resumeClock);
+  const fnReset = useServerFn(resetClock);
+  const fnScore = useServerFn(adjustScore);
+  const fnEnd = useServerFn(endGameAndRotate);
+
+  const { data } = useQuery({
+    queryKey: ["arena-state", sessionId],
+    queryFn: () => fnGet({ data: { session_id: sessionId } }),
+  });
+
+  // Realtime — re-anchor on every transition.
+  useEffect(() => {
+    const ch = supabase
+      .channel(`arena-room:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_match_state",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_game_log",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
+      );
+    safeSubscribe(ch);
+    return () => {
+      safeRemoveChannel(ch);
+    };
+  }, [sessionId, qc]);
+
+  return data ? <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd }} /> : (
+    <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">Loading Arena…</div>
+  );
+}
+
+function ArenaInner({
+  sessionId,
+  data,
+  mutators,
+}: {
+  sessionId: string;
+  data: ArenaState;
+  mutators: {
+    fnStart: ReturnType<typeof useServerFn<typeof startClock>>;
+    fnPause: ReturnType<typeof useServerFn<typeof pauseClock>>;
+    fnResume: ReturnType<typeof useServerFn<typeof resumeClock>>;
+    fnReset: ReturnType<typeof useServerFn<typeof resetClock>>;
+    fnScore: ReturnType<typeof useServerFn<typeof adjustScore>>;
+    fnEnd: ReturnType<typeof useServerFn<typeof endGameAndRotate>>;
+  };
+}) {
+  const qc = useQueryClient();
+  const state = (data as any).state;
+  const canControl = !!data.canControl;
+  const hasProArena = !!data.hasProArena;
+  const isGolden = !!data.session?.is_golden;
+  const effectiveTheme: "obsidian" | "gold" | "emerald" =
+    isGolden ? "gold" : (state?.theme ?? "obsidian");
+
+  // Local tick.
+  const [now, setNow] = useState(() => Date.now());
+  const tickRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (state?.status !== "running") {
+      if (tickRef.current) window.clearInterval(tickRef.current);
+      tickRef.current = null;
+      return;
+    }
+    tickRef.current = window.setInterval(() => setNow(Date.now()), 250);
+    return () => {
+      if (tickRef.current) window.clearInterval(tickRef.current);
+      tickRef.current = null;
+    };
+  }, [state?.status]);
+
+  // CLIENT REMAINING-TIME TICK COMPUTATION (state-transition sync, no per-tick writes).
+  const remaining = useMemo(() => {
+    if (!state) return 0;
+    const duration = Number(state.duration_seconds ?? 0);
+    if (state.status === "idle") return duration;
+    if (state.status === "ended") return 0;
+    if (state.status === "paused") {
+      // accumulated_paused_ms holds the frozen elapsed.
+      return Math.max(0, duration - Math.floor(Number(state.accumulated_paused_ms ?? 0) / 1000));
+    }
+    // running:
+    const startedAt = Number(state.started_at_ms ?? now);
+    const elapsedMs = now - startedAt - Number(state.accumulated_paused_ms ?? 0);
+    return Math.max(0, duration - Math.floor(elapsedMs / 1000));
+  }, [state, now]);
+
+  // Buzzer at 0:00 (fires once per zero-crossing).
+  const [soundOn, setSoundOn] = useState(true);
+  const lastBuzzedGame = useRef<number | null>(null);
+  useEffect(() => {
+    if (!state || state.status !== "running") return;
+    if (remaining === 0 && lastBuzzedGame.current !== state.game_number) {
+      lastBuzzedGame.current = state.game_number;
+      if (soundOn) {
+        try { fireBuzzer(state.buzzer ?? "horn"); } catch {/* */}
+      }
+      setFlashUntil(Date.now() + 1500);
+    }
+  }, [remaining, state, soundOn]);
+
+  // Flash overlay
+  const [flashUntil, setFlashUntil] = useState(0);
+  const flashing = flashUntil > now;
+
+  // Wake Lock
+  useEffect(() => {
+    let lock: any = null;
+    let cancelled = false;
+    async function acquire() {
+      try {
+        // @ts-ignore experimental
+        if (state?.status === "running" && navigator.wakeLock?.request) {
+          // @ts-ignore
+          lock = await navigator.wakeLock.request("screen");
+        }
+      } catch {/* unsupported */}
+    }
+    acquire();
+    return () => {
+      cancelled = true;
+      try { lock?.release?.(); } catch {/* */}
+    };
+  }, [state?.status]);
+
+  // Fullscreen
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isFs, setIsFs] = useState(false);
+  useEffect(() => {
+    const on = () => setIsFs(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFs = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    try {
+      if (!document.fullscreenElement) el.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    } catch {/* unsupported */}
+  }, []);
+
+  // Mutations
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+  const onErr = (e: any) => toast.error(e?.message ?? "Action failed");
+
+  const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
+  const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
+  const resumeM = useMutation({ mutationFn: () => mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
+  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: invalidate, onError: onErr });
+  const scoreM = useMutation({
+    mutationFn: (v: { side: "left" | "right"; delta: number }) =>
+      mutators.fnScore({ data: { session_id: sessionId, ...v } }),
+    onSuccess: invalidate, onError: onErr,
+  });
+  const endM = useMutation({
+    mutationFn: (winner_side: "left" | "right" | "draw") =>
+      mutators.fnEnd({ data: { session_id: sessionId, winner_side } }),
+    onSuccess: invalidate, onError: onErr,
+  });
+
+  // First user gesture also unlocks AudioContext.
+  const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
+
+  // Theme color tokens.
+  const themeTokens = {
+    obsidian: { bg: "#06090a", accent: "#10b981" },
+    emerald: { bg: "#04140d", accent: "#34d399" },
+    gold: { bg: "#0d0a04", accent: "#facc15" },
+  }[effectiveTheme];
+
+  const timerColor =
+    remaining <= 10 ? "#fb7185" : remaining <= 60 ? "#facc15" : themeTokens.accent;
+
+  // SR-only state announcement on transitions only.
+  const srMessage =
+    state?.status === "ended" || remaining === 0 ? "Full time"
+    : state?.status === "running" ? "Clock running"
+    : state?.status === "paused" ? "Clock paused"
+    : "Clock ready";
+
+  // Free-tier non-controller mirror gate.
+  const showProMirrorGate = !canControl && !hasProArena;
+
+  return (
+    <div
+      ref={containerRef}
+      className="fixed inset-0 flex flex-col overflow-hidden"
+      style={{ background: themeTokens.bg }}
+    >
+      <span className="sr-only" role="status" aria-live="polite">{srMessage}</span>
+
+      {/* Top bar */}
+      <header className="relative z-10 flex items-center gap-3 px-4 py-3">
+        <img src="/icon-512.png" alt="" aria-hidden className="h-9 w-9 rounded-xl" />
+        <div className="flex items-center gap-2">
+          <span className="font-display text-lg font-bold tracking-tight" style={{ color: themeTokens.accent }}>
+            ILWIR ARENA
+          </span>
+          {data.hostTier === "elite" && (
+            <Crown className="h-4 w-4 text-yellow-400" aria-label="Elite host" />
+          )}
+          {isGolden && (
+            <span className="rounded-full border border-yellow-400/60 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-yellow-300">
+              Golden Session
+            </span>
+          )}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
+            GAME {state?.game_number ?? 1}
+          </span>
+          <button
+            onClick={() => setSoundOn((v) => !v)}
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:ring-2"
+            style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
+            aria-label={soundOn ? "Mute buzzer" : "Unmute buzzer"}
+          >
+            {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+          </button>
+          <button
+            onClick={toggleFs}
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+            aria-label="Toggle fullscreen"
+          >
+            {isFs ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+          </button>
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId }}
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+            aria-label="Exit Arena"
+          >
+            <X className="h-5 w-5" />
+          </Link>
+        </div>
+      </header>
+
+      {showProMirrorGate ? (
+        <div className="flex flex-1 items-center justify-center p-8">
+          <div className="max-w-md rounded-3xl border border-emerald-400/30 bg-black/40 p-8 text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-emerald-300">Pro feature</p>
+            <h2 className="mt-2 font-display text-2xl font-bold text-white">Live mirror is a Pro feature</h2>
+            <p className="mt-3 text-sm text-white/70">
+              Ask the host to upgrade to Pro to mirror the live timer and scoreboard to every phone.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* GIANT TIMER + SCORES */}
+          <main className="relative flex flex-1 flex-col items-center justify-center px-4">
+            <div
+              role="timer"
+              aria-live="off"
+              className="select-none font-mono font-black tabular-nums leading-none"
+              style={{
+                fontSize: "clamp(120px, 22vw, 520px)",
+                color: timerColor,
+                textShadow: `0 0 60px ${timerColor}55`,
+                transition: "color 220ms ease",
+              }}
+            >
+              {remaining === 0 && state?.status !== "idle" ? (
+                <span className="motion-safe:animate-pulse">FULL TIME</span>
+              ) : (
+                fmt(remaining)
+              )}
+            </div>
+
+            <div className="mt-6 grid w-full max-w-6xl grid-cols-2 gap-6">
+              {(["left", "right"] as const).map((side) => {
+                const label = side === "left" ? state?.left_label : state?.right_label;
+                const color = side === "left" ? state?.left_color : state?.right_color;
+                const score = side === "left" ? state?.left_score : state?.right_score;
+                return (
+                  <div
+                    key={side}
+                    className="relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-6"
+                  >
+                    <div className="absolute inset-x-0 top-0 h-2" style={{ background: color }} />
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="truncate font-display text-2xl font-bold text-white md:text-3xl" style={{ color }}>
+                        {label ?? (side === "left" ? "Team A" : "Team B")}
+                      </span>
+                      {canControl && (
+                        <button
+                          onClick={handleControl(() => scoreM.mutate({ side, delta: -1 }))}
+                          className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+                          aria-label={`Decrease ${side} score`}
+                        >−</button>
+                      )}
+                    </div>
+                    <button
+                      disabled={!canControl}
+                      onClick={handleControl(() => scoreM.mutate({ side, delta: 1 }))}
+                      className="mt-2 block w-full select-none font-mono font-black tabular-nums leading-none text-white disabled:cursor-default"
+                      style={{ fontSize: "clamp(80px, 14vw, 280px)" }}
+                      aria-label={`${label} score, ${canControl ? "tap to add 1" : ""}`}
+                    >
+                      {score ?? 0}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Next Up rail (Pro) */}
+            {hasProArena && (data.teams?.length ?? 0) >= 3 && (
+              <div className="mt-6 flex w-full max-w-6xl flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-black/30 p-3">
+                <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">Next Up</span>
+                {data.teams.map((t: any) => (
+                  <span
+                    key={t.id}
+                    className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white"
+                    style={{ color: t.team_color }}
+                  >
+                    {t.team_name ?? `Team ${t.team_index + 1}`}
+                  </span>
+                ))}
+              </div>
+            )}
+          </main>
+
+          {/* Watermark */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-20 flex flex-col items-center gap-1 opacity-25"
+          >
+            <img src="/icon-512.png" alt="" className="h-8 w-8 rounded-lg" />
+            <span className="font-display text-xs font-bold uppercase tracking-[0.4em] text-white">
+              No Ego. Just ILWIR.
+            </span>
+          </div>
+
+          {/* Control bar */}
+          {canControl && (
+            <ControlBar
+              status={state?.status ?? "idle"}
+              onStart={handleControl(() => startM.mutate())}
+              onPause={handleControl(() => pauseM.mutate())}
+              onResume={handleControl(() => resumeM.mutate())}
+              onReset={handleControl(() => resetM.mutate())}
+              onEnd={(w) => handleControl(() => endM.mutate(w))()}
+              accent={themeTokens.accent}
+            />
+          )}
+        </>
+      )}
+
+      {/* Buzzer flash */}
+      {flashing && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
+          style={{ background: `${themeTokens.accent}33` }}
+        />
+      )}
+
+      {/* Golden shimmer (bounded) */}
+      {isGolden && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-1"
+          style={{
+            background:
+              "linear-gradient(90deg, transparent, #facc15aa, transparent)",
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ControlBar({
+  status,
+  onStart,
+  onPause,
+  onResume,
+  onReset,
+  onEnd,
+  accent,
+}: {
+  status: string;
+  onStart: () => void;
+  onPause: () => void;
+  onResume: () => void;
+  onReset: () => void;
+  onEnd: (w: "left" | "right" | "draw") => void;
+  accent: string;
+}) {
+  const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  if (hidden) {
+    return (
+      <button
+        onClick={() => setHidden(false)}
+        className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white"
+      >
+        Show controls
+      </button>
+    );
+  }
+  return (
+    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3">
+      {status === "idle" || status === "ended" ? (
+        <button
+          onClick={onStart}
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          style={{ background: accent }}
+        >
+          Start
+        </button>
+      ) : status === "running" ? (
+        <button onClick={onPause} className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white">Pause</button>
+      ) : (
+        <button
+          onClick={onResume}
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          style={{ background: accent }}
+        >
+          Resume
+        </button>
+      )}
+      <button onClick={onReset} className="min-h-[56px] rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white">Reset</button>
+      <button
+        onClick={() => setWinnerPickerOpen(true)}
+        className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300"
+      >
+        End game
+      </button>
+      <button
+        onClick={() => setHidden(true)}
+        className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70"
+      >
+        Hide controls
+      </button>
+
+      {winnerPickerOpen && (
+        <div className="absolute inset-x-0 bottom-full mb-2 flex justify-center gap-2 px-3">
+          {(["left", "right", "draw"] as const).map((w) => (
+            <button
+              key={w}
+              onClick={() => { onEnd(w); setWinnerPickerOpen(false); }}
+              className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white"
+            >
+              {w === "draw" ? "Draw" : `${w} wins`}
+            </button>
+          ))}
+          <button
+            onClick={() => setWinnerPickerOpen(false)}
+            className="min-h-[56px] rounded-full border border-white/20 px-4 text-white"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+    </footer>
+  );
+}
