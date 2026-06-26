@@ -843,92 +843,155 @@ function ControlBar({
   const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const resetCancelRef = useRef<HTMLButtonElement>(null);
+  const winnerCancelRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes any open popovers
+  useEffect(() => {
+    if (!winnerPickerOpen && !resetConfirmOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setWinnerPickerOpen(false);
+        setResetConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [winnerPickerOpen, resetConfirmOpen]);
+
+  // Autofocus cancel button (safe default) on dialog open
+  useEffect(() => {
+    if (resetConfirmOpen) resetCancelRef.current?.focus();
+  }, [resetConfirmOpen]);
+  useEffect(() => {
+    if (winnerPickerOpen) winnerCancelRef.current?.focus();
+  }, [winnerPickerOpen]);
+
   if (hidden) {
     return (
       <button
         onClick={() => setHidden(false)}
-        className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white"
+        className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+        aria-label="Show arena controls"
       >
         Show controls
       </button>
     );
   }
   return (
-    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3">
+    <footer
+      className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3"
+      role="toolbar"
+      aria-label="Arena clock and score controls"
+    >
       {status === "idle" || status === "ended" ? (
         <button
           onClick={onStart}
-          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
+          aria-label="Start clock"
         >
           Start
         </button>
       ) : status === "running" ? (
-        <button onClick={onPause} className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white">Pause</button>
+        <button
+          onClick={onPause}
+          className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="Pause clock"
+        >
+          Pause
+        </button>
       ) : (
         <button
           onClick={onResume}
-          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
+          aria-label="Resume clock"
         >
           Resume
         </button>
       )}
       <button
         onClick={() => setResetConfirmOpen(true)}
-        className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white"
+        className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+        aria-haspopup="dialog"
+        aria-expanded={resetConfirmOpen}
+        aria-label="Reset current game"
       >
-        <RotateCcw className="h-4 w-4" /> Reset game
+        <RotateCcw className="h-4 w-4" aria-hidden /> Reset game
       </button>
       <button
         onClick={() => setWinnerPickerOpen(true)}
-        className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300"
+        className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-300"
+        aria-haspopup="dialog"
+        aria-expanded={winnerPickerOpen}
+        aria-label="End current game and pick winner"
       >
         End game
       </button>
       <button
         onClick={() => setHidden(true)}
-        className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70"
+        className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70 focus-visible:ring-2 focus-visible:ring-white"
+        aria-label="Hide arena controls"
       >
         Hide controls
       </button>
 
       {winnerPickerOpen && (
-        <div className="absolute inset-x-0 bottom-full mb-2 flex justify-center gap-2 px-3">
+        <div
+          className="absolute inset-x-0 bottom-full mb-2 flex flex-wrap justify-center gap-2 px-3"
+          role="dialog"
+          aria-modal="false"
+          aria-label="Pick the winning side"
+        >
           {(["left", "right", "draw"] as const).map((w) => (
             <button
               key={w}
               onClick={() => { onEnd(w); setWinnerPickerOpen(false); }}
-              className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white"
+              className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+              aria-label={w === "draw" ? "Record a draw" : `${w} side wins`}
             >
               {w === "draw" ? "Draw" : `${w} wins`}
             </button>
           ))}
           <button
+            ref={winnerCancelRef}
             onClick={() => setWinnerPickerOpen(false)}
-            className="min-h-[56px] rounded-full border border-white/20 px-4 text-white"
+            className="min-h-[56px] rounded-full border border-white/20 px-4 text-white focus-visible:ring-2 focus-visible:ring-white"
+            aria-label="Cancel end game"
           >
             Cancel
           </button>
         </div>
       )}
       {resetConfirmOpen && (
-        <div className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-2 px-3">
+        <div
+          className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-2 px-3"
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="reset-game-title"
+          aria-describedby="reset-game-desc"
+        >
           <div className="max-w-md rounded-2xl border border-white/15 bg-black/85 p-4 text-center">
-            <p className="font-display text-sm font-bold text-white">Reset current game?</p>
-            <p className="mt-1 text-xs text-white/60">
+            <p id="reset-game-title" className="font-display text-sm font-bold text-white">
+              Reset current game?
+            </p>
+            <p id="reset-game-desc" className="mt-1 text-xs text-white/60">
               Scores return to 0–0 and the countdown restarts. The session keeps running and prior games stay logged.
             </p>
             <div className="mt-3 flex justify-center gap-2">
               <button
+                ref={resetCancelRef}
                 onClick={() => setResetConfirmOpen(false)}
-                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white"
+                aria-label="Cancel reset"
               >
                 Cancel
               </button>
               <button
                 onClick={() => { onReset(); setResetConfirmOpen(false); }}
-                className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-rose-200"
+                aria-label="Confirm reset current game"
               >
                 Reset game
               </button>
