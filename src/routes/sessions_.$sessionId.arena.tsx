@@ -963,7 +963,7 @@ function ArenaInner({
                       style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {arenaCfg.engine === "target_set" && arenaCfg.scoreUnitLabel === "Point" && (arenaCfg as any).racquetTennisPoints
+                      {arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
                         ? renderTennisPoint(score, side === "left"
                             ? Number(state?.right_score ?? 0)
                             : Number(state?.left_score ?? 0))
