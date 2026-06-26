@@ -51,12 +51,16 @@ export function SessionVenueField({
   sportId,
   sportSlug,
   sportLabel,
+  onValidityChange,
+  showError = false,
 }: {
   value: SessionVenueValue;
   onChange: (v: SessionVenueValue) => void;
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
+  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null }) => void;
+  showError?: boolean;
 }) {
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
