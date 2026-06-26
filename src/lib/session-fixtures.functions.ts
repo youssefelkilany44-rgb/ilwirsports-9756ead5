@@ -778,3 +778,52 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
       allPending,
     };
   });
+
+/* ───────────────────── 8. Fixtures audit log ───────────────────── */
+
+/**
+ * Returns the fixtures-scoped audit trail for a session (host only by RLS).
+ * Reads from session_change_log filtered to `fixtures.*` fields and hydrates
+ * the actor profile. Participants get an empty list (RLS blocks the read).
+ */
+export const listFixturesAudit = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_change_log")
+      .select("id,actor_id,field,prev_value,new_value,summary,created_at")
+      .eq("session_id", data.session_id)
+      .like("field", "fixtures.%")
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 50);
+    if (error) {
+      // Non-host → RLS denies read; degrade to empty list rather than throw.
+      return { entries: [] as any[] };
+    }
+    const actorIds = Array.from(
+      new Set(((rows as any[]) ?? []).map((r) => r.actor_id).filter(Boolean)),
+    );
+    let profiles: Record<string, any> = {};
+    if (actorIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url")
+        .in("id", actorIds);
+      for (const p of (profs as any[]) ?? []) profiles[p.id] = p;
+    }
+    return {
+      entries: ((rows as any[]) ?? []).map((r) => ({
+        ...r,
+        actor: profiles[r.actor_id] ?? null,
+      })),
+    };
+  });
