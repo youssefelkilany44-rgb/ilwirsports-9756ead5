@@ -12,9 +12,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, Loader2, Lock, Pencil, Shuffle, Sparkles, Users } from "lucide-react";
+import { Crown, History, Loader2, Lock, Pencil, Shuffle, Sparkles, Users } from "lucide-react";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PremiumCard } from "@/components/ui/ilwir/PremiumCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk } from "@/lib/membership-perks";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +33,9 @@ import {
   appointTeamCaptain,
   decideTeamSwitch,
   getSessionFixturesSnapshot,
+  listFixturesAudit,
 } from "@/lib/session-fixtures.functions";
+
 
 const SOLO_SLUGS = new Set(["running", "cycling", "hiking", "gym", "fitness"]);
 
@@ -46,11 +56,19 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   const reassignFn = useServerFn(reassignPlayerToTeam);
   const captainFn = useServerFn(appointTeamCaptain);
   const decideFn = useServerFn(decideTeamSwitch);
+  const auditFn = useServerFn(listFixturesAudit);
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-fixtures", sessionId],
     queryFn: () => snapshotFn({ data: { session_id: sessionId } }) as any,
   });
+
+  const { data: auditData } = useQuery({
+    queryKey: ["session-fixtures-audit", sessionId],
+    queryFn: () => auditFn({ data: { session_id: sessionId } }) as any,
+    staleTime: 30_000,
+  });
+
 
   const [resolvedSportSlug, setResolvedSportSlug] = useState<string | null>(
     sportSlug ?? null,
@@ -102,9 +120,16 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   }, [sessionId, qc]);
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{
+    method: "manual" | "balanced_shuffle" | "ai_smart_balance";
+    regenerate: boolean;
+  } | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [optimisticPublishing, setOptimisticPublishing] = useState(false);
 
-  async function handleGenerate(
+  function requestGenerate(
     method: "manual" | "balanced_shuffle" | "ai_smart_balance",
+    regenerate = false,
   ) {
     if (method === "balanced_shuffle" && !canShuffle) {
       toast.error("Balanced shuffle is an ILWIR+ perk.");
@@ -114,28 +139,37 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
       toast.error("AI smart balance is a Pro+ perk.");
       return;
     }
-    const ok = window.confirm(
-      "This will publish teams and notify every joined player. Continue?",
-    );
-    if (!ok) return;
+    setPublishError(null);
+    setConfirm({ method, regenerate });
+  }
+
+  async function runGenerate() {
+    if (!confirm) return;
+    const { method } = confirm;
     setBusy("generate");
+    setPublishError(null);
+    setOptimisticPublishing(true);
     try {
       await generateFn({ data: { session_id: sessionId, method } });
       toast.success("Fixtures published — squad notified.");
       qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-fixtures-audit", sessionId] });
+      setConfirm(null);
     } catch (e: any) {
       const msg = String(e?.message ?? e);
-      if (msg.includes("FIXTURES_NOT_APPLICABLE")) {
-        toast.error("Fixtures don't apply to this sport.");
-      } else if (msg.includes("NO_PLAYERS")) {
-        toast.error("No joined players yet — can't pick teams.");
-      } else if (msg.includes("MEMBERSHIP_REQUIRED")) {
-        toast.error("Upgrade required for this method.");
-      } else toast.error("Couldn't generate fixtures.");
+      let friendly = "Couldn't generate fixtures. Try again.";
+      if (msg.includes("FIXTURES_NOT_APPLICABLE")) friendly = "Fixtures don't apply to this sport.";
+      else if (msg.includes("NO_PLAYERS")) friendly = "No joined players yet — can't pick teams.";
+      else if (msg.includes("MEMBERSHIP_REQUIRED")) friendly = "Upgrade required for this method.";
+      else if (msg.includes("HOST_ONLY")) friendly = "Only the host can publish.";
+      setPublishError(friendly);
+      toast.error(friendly);
     } finally {
       setBusy(null);
+      setOptimisticPublishing(false);
     }
   }
+
 
   const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
   if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
@@ -179,14 +213,14 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             label="Manual split"
             sub="You decide"
             icon={<Users className="h-4 w-4" />}
-            onClick={() => handleGenerate("manual")}
+            onClick={() => requestGenerate("manual")}
             disabled={busy !== null}
           />
           <GenButton
             label="Balanced shuffle"
             sub={canShuffle ? "ILWIR+" : "ILWIR+ unlocks"}
             icon={<Shuffle className="h-4 w-4" />}
-            onClick={() => handleGenerate("balanced_shuffle")}
+            onClick={() => requestGenerate("balanced_shuffle")}
             disabled={busy !== null || !canShuffle}
             locked={!canShuffle}
             ariaLabel={`Balanced shuffle${!canShuffle ? ", requires ILWIR+" : ""}`}
@@ -196,7 +230,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             label="AI smart balance"
             sub={canAI ? "Pro" : "Pro+ unlocks"}
             icon={<Sparkles className="h-4 w-4" />}
-            onClick={() => handleGenerate("ai_smart_balance")}
+            onClick={() => requestGenerate("ai_smart_balance")}
             disabled={busy !== null || !canAI}
             locked={!canAI}
             ariaLabel={`AI smart balance${!canAI ? ", requires Pro+" : ""}`}
@@ -253,12 +287,22 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     try {
       await decideFn({ data: { request_id: requestId, decision } });
       qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
-    } catch {
-      toast.error("Couldn't update request.");
+      qc.invalidateQueries({ queryKey: ["session-fixtures-audit", sessionId] });
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      if (msg.includes("ALREADY_DECIDED")) {
+        toast.message("This request was already decided.", {
+          description: "Refreshing latest state.",
+        });
+        qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+      } else {
+        toast.error("Couldn't update request.");
+      }
     } finally {
       setBusy(null);
     }
   }
+
 
   async function renameTeam(teamId: string, current: string) {
     const next = window.prompt("Rename team", current);
@@ -282,17 +326,24 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => {
-            const m = window.confirm(
-              "This replaces the current teams. Players will be re-notified. Continue?",
-            );
-            if (m) handleGenerate("balanced_shuffle");
-          }}
+          onClick={() => requestGenerate("balanced_shuffle", true)}
           className="rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl hover:border-emerald-glow/60"
         >
           Regenerate
         </button>
       </div>
+
+      {optimisticPublishing && (
+        <div
+          className="flex items-center gap-2 rounded-2xl border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-2 text-[12px] text-emerald-glow"
+          role="status"
+          aria-live="polite"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Publishing teams… notifying squad.
+        </div>
+      )}
+
 
       {pending.length > 0 && (
         <PremiumCard
@@ -496,9 +547,125 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           </ul>
         </PremiumCard>
       )}
+
+      <AuditPanel entries={(auditData as any)?.entries ?? []} />
+      <ConfirmPublishDialog
+        state={confirm}
+        busy={busy === "generate"}
+        error={publishError}
+        onCancel={() => {
+          if (busy === "generate") return;
+          setConfirm(null);
+          setPublishError(null);
+        }}
+        onConfirm={runGenerate}
+      />
     </div>
   );
 }
+
+function AuditPanel({ entries }: { entries: any[] }) {
+  if (!entries || entries.length === 0) return null;
+  return (
+    <PremiumCard className="space-y-2 p-4">
+      <div className="flex items-center gap-2">
+        <History className="h-3.5 w-3.5 text-mist" aria-hidden="true" />
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-mist">
+          Activity log
+        </h3>
+      </div>
+      <ol className="space-y-1.5" aria-label="Fixtures activity log">
+        {entries.slice(0, 20).map((r) => (
+          <li
+            key={r.id}
+            className="flex items-start gap-2 rounded-lg bg-onyx/40 px-2.5 py-1.5"
+          >
+            <span className="mt-0.5 inline-block rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+              {r.field.replace(/^fixtures\./, "")}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12px] text-pearl">
+                <span className="font-semibold">{r.actor?.display_name ?? "Someone"}</span>{" "}
+                <span className="text-mist">— {r.summary}</span>
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                {new Date(r.created_at).toLocaleString()}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </PremiumCard>
+  );
+}
+
+function ConfirmPublishDialog({
+  state,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  state: { method: "manual" | "balanced_shuffle" | "ai_smart_balance"; regenerate: boolean } | null;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const open = state !== null;
+  const methodLabel = useMemo(() => {
+    if (!state) return "";
+    return state.method === "manual"
+      ? "Manual split"
+      : state.method === "balanced_shuffle"
+        ? "Balanced shuffle"
+        : "AI smart balance";
+  }, [state]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => (!o ? onCancel() : undefined)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {state?.regenerate ? "Regenerate fixtures?" : "Publish fixtures?"}
+          </DialogTitle>
+          <DialogDescription>
+            {state?.regenerate
+              ? `This replaces the current teams using ${methodLabel}. Every joined player will be re-notified.`
+              : `This publishes teams using ${methodLabel} and notifies every joined player. You can still move players or rename teams afterwards.`}
+          </DialogDescription>
+        </DialogHeader>
+        {error && (
+          <p
+            className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-300"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="rounded-full border border-border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-glow px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-60"
+          >
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            {error ? "Retry" : state?.regenerate ? "Regenerate" : "Publish"}
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function GenButton({
   label,

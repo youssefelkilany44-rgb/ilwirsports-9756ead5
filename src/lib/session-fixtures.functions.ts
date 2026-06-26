@@ -117,6 +117,35 @@ async function safeNotify(args: any) {
   }
 }
 
+/**
+ * Fire-and-forget audit log entry into session_change_log.
+ * Uses service role so the writer is always allowed; reads remain host-gated.
+ */
+async function logAudit(args: {
+  session_id: string;
+  actor_id: string;
+  field: string; // e.g. fixtures.generate, fixtures.reassign, fixtures.captain, fixtures.switch.decide
+  prev_value?: string | null;
+  new_value?: string | null;
+  summary: string;
+}) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("session_change_log").insert({
+      session_id: args.session_id,
+      actor_id: args.actor_id,
+      field: args.field,
+      prev_value: args.prev_value ?? null,
+      new_value: args.new_value ?? null,
+      summary: args.summary,
+      priority: "info",
+    });
+  } catch (e) {
+    console.warn("[session-fixtures] audit failed", (e as Error).message);
+  }
+}
+
+
 /* ───────────────────── 1. Generate fixtures ───────────────────── */
 
 export const generateSessionFixtures = createServerFn({ method: "POST" })
@@ -253,6 +282,18 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       dedupeKey: `fixtures:${fixture_id}`,
     });
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: nextVersion === 1 ? "fixtures.generate" : "fixtures.regenerate",
+      new_value: `${data.method}|v${nextVersion}|players=${players.length}`,
+      summary:
+        nextVersion === 1
+          ? `Published fixtures v${nextVersion} via ${data.method} (${players.length} players)`
+          : `Regenerated fixtures v${nextVersion} via ${data.method} (${players.length} players)`,
+    });
+
+
     return {
       fixture_id,
       teams: (teamsInserted ?? []).map((t: any) => ({
@@ -316,7 +357,16 @@ export const reassignPlayerToTeam = createServerFn({ method: "POST" })
       dedupeKey: `reassign:${data.fixture_id}:${data.user_id}:${Date.now()}`,
     });
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "fixtures.reassign",
+      new_value: `${data.user_id}->${data.to_team_id ?? "bench"}`,
+      summary: `Moved player to ${teamName}`,
+    });
+
     return { ok: true };
+
   });
 
 /* ───────────────────── 3. Appoint captain ───────────────────── */
@@ -391,8 +441,17 @@ export const appointTeamCaptain = createServerFn({ method: "POST" })
       });
     }
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "fixtures.captain",
+      new_value: `${teamName}:${captainName}`,
+      summary: `Appointed ${captainName} as captain of ${teamName}`,
+    });
+
     return { ok: true };
   });
+
 
 /* ───────────────────── 4. Request switch ───────────────────── */
 
@@ -508,6 +567,25 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
     }
     if (!allowed) throw new Error("NOT_AUTHORIZED");
 
+    // Conflict-safe: compare-and-swap on status='pending'. If a concurrent
+    // approval/rejection already moved the row, our UPDATE matches 0 rows
+    // and we surface ALREADY_DECIDED to the loser without mutating members.
+    const { data: updated, error: uErr } = await supabase
+      .from("session_team_switch_requests")
+      .update({
+        status: data.decision,
+        decided_by: userId,
+        decided_at: new Date().toISOString(),
+        decision_note: data.decision_note ?? null,
+      })
+      .eq("id", data.request_id)
+      .eq("status", "pending")
+      .select("id");
+    if (uErr) throw uErr;
+    if (!updated || (updated as any[]).length === 0) {
+      throw new Error("ALREADY_DECIDED");
+    }
+
     if (data.decision === "approved") {
       const { error: mErr } = await supabase
         .from("session_team_members")
@@ -519,17 +597,6 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
         .eq("user_id", (req as any).requester_user_id);
       if (mErr) throw mErr;
     }
-
-    const { error: uErr } = await supabase
-      .from("session_team_switch_requests")
-      .update({
-        status: data.decision,
-        decided_by: userId,
-        decided_at: new Date().toISOString(),
-        decision_note: data.decision_note ?? null,
-      })
-      .eq("id", data.request_id);
-    if (uErr) throw uErr;
 
     const deciderName = await getDisplayName(supabase, userId);
     await safeNotify({
@@ -543,8 +610,18 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
       dedupeKey: `switch-decide:${data.request_id}:${data.decision}`,
     });
 
+    await logAudit({
+      session_id: (req as any).session_id,
+      actor_id: userId,
+      field: "fixtures.switch.decide",
+      prev_value: "pending",
+      new_value: data.decision,
+      summary: `${deciderName} ${data.decision} switch request`,
+    });
+
     return { ok: true };
   });
+
 
 /* ───────────────────── 6. Withdraw switch ───────────────────── */
 
@@ -699,5 +776,54 @@ export const getSessionFixturesSnapshot = createServerFn({ method: "GET" })
       isCaptainOf,
       captainPending: captainPendingForMe,
       allPending,
+    };
+  });
+
+/* ───────────────────── 8. Fixtures audit log ───────────────────── */
+
+/**
+ * Returns the fixtures-scoped audit trail for a session (host only by RLS).
+ * Reads from session_change_log filtered to `fixtures.*` fields and hydrates
+ * the actor profile. Participants get an empty list (RLS blocks the read).
+ */
+export const listFixturesAudit = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { data: rows, error } = await supabase
+      .from("session_change_log")
+      .select("id,actor_id,field,prev_value,new_value,summary,created_at")
+      .eq("session_id", data.session_id)
+      .like("field", "fixtures.%")
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 50);
+    if (error) {
+      // Non-host → RLS denies read; degrade to empty list rather than throw.
+      return { entries: [] as any[] };
+    }
+    const actorIds = Array.from(
+      new Set(((rows as any[]) ?? []).map((r) => r.actor_id).filter(Boolean)),
+    );
+    let profiles: Record<string, any> = {};
+    if (actorIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url")
+        .in("id", actorIds);
+      for (const p of (profs as any[]) ?? []) profiles[p.id] = p;
+    }
+    return {
+      entries: ((rows as any[]) ?? []).map((r) => ({
+        ...r,
+        actor: profiles[r.actor_id] ?? null,
+      })),
     };
   });
