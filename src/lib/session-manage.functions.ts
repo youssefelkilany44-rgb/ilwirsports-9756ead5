@@ -241,6 +241,44 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "medium",
       });
     }
+    if (
+      p.venue_id !== undefined &&
+      (p.venue_id ?? null) !== ((current as any).venue_id ?? null)
+    ) {
+      changes.push({
+        field: "venue_id",
+        prev: (current as any).venue_id ?? null,
+        next: p.venue_id,
+        summary: "📍 Venue updated — new location & map.",
+        priority: "medium",
+      });
+    }
+    if (
+      p.venue_city !== undefined &&
+      (p.venue_city ?? null) !== ((current as any).venue_city ?? null)
+    ) {
+      changes.push({
+        field: "venue_city",
+        prev: (current as any).venue_city ?? null,
+        next: p.venue_city,
+        summary: p.venue_city
+          ? `City updated to ${p.venue_city}.`
+          : "City cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      (p.lat !== undefined && (p.lat ?? null) !== ((current as any).lat ?? null)) ||
+      (p.lng !== undefined && (p.lng ?? null) !== ((current as any).lng ?? null))
+    ) {
+      changes.push({
+        field: "venue_pin",
+        prev: `${(current as any).lat ?? "—"},${(current as any).lng ?? "—"}`,
+        next: `${p.lat ?? "—"},${p.lng ?? "—"}`,
+        summary: "📍 Map pin moved — open the session for the new location.",
+        priority: "medium",
+      });
+    }
     // Capacity
     if (p.capacity !== undefined && p.capacity !== current.capacity) {
       const opened = p.capacity > current.capacity;
