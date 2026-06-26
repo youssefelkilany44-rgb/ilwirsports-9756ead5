@@ -122,6 +122,7 @@ function ArenaPage() {
   const fnReset = useServerFn(resetClock);
   const fnScore = useServerFn(adjustScore);
   const fnEnd = useServerFn(endGameAndRotate);
+  const fnCfg = useServerFn(setArenaConfig);
 
   const { data } = useQuery({
     queryKey: ["arena-state", sessionId],
