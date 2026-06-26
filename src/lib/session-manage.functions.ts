@@ -24,7 +24,7 @@ async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
     .select(
-      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_name, venue_address, venue_type, description, min_skill, joins_locked, status",
+      "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_city, venue_type, lat, lng, description, min_skill, joins_locked, status",
     )
     .eq("id", sessionId)
     .single();
@@ -119,9 +119,13 @@ const EditInput = z.object({
       description: z.string().trim().max(2000).nullable().optional(),
       start_at: z.string().optional(),
       end_at: z.string().nullable().optional(),
+      venue_id: z.string().uuid().nullable().optional(),
       venue_name: z.string().trim().max(200).nullable().optional(),
       venue_address: z.string().trim().max(500).nullable().optional(),
+      venue_city: z.string().trim().max(120).nullable().optional(),
       venue_type: z.enum(["indoor", "outdoor"]).optional(),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lng: z.number().min(-180).max(180).nullable().optional(),
       capacity: z.number().int().min(2).max(200).optional(),
       fee_cents: z.number().int().min(0).max(100000).optional(),
       min_skill: z
@@ -237,6 +241,44 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "medium",
       });
     }
+    if (
+      p.venue_id !== undefined &&
+      (p.venue_id ?? null) !== ((current as any).venue_id ?? null)
+    ) {
+      changes.push({
+        field: "venue_id",
+        prev: (current as any).venue_id ?? null,
+        next: p.venue_id,
+        summary: "📍 Venue updated — new location & map.",
+        priority: "medium",
+      });
+    }
+    if (
+      p.venue_city !== undefined &&
+      (p.venue_city ?? null) !== ((current as any).venue_city ?? null)
+    ) {
+      changes.push({
+        field: "venue_city",
+        prev: (current as any).venue_city ?? null,
+        next: p.venue_city,
+        summary: p.venue_city
+          ? `City updated to ${p.venue_city}.`
+          : "City cleared.",
+        priority: "low",
+      });
+    }
+    if (
+      (p.lat !== undefined && (p.lat ?? null) !== ((current as any).lat ?? null)) ||
+      (p.lng !== undefined && (p.lng ?? null) !== ((current as any).lng ?? null))
+    ) {
+      changes.push({
+        field: "venue_pin",
+        prev: `${(current as any).lat ?? "—"},${(current as any).lng ?? "—"}`,
+        next: `${p.lat ?? "—"},${p.lng ?? "—"}`,
+        summary: "📍 Map pin moved — open the session for the new location.",
+        priority: "medium",
+      });
+    }
     // Capacity
     if (p.capacity !== undefined && p.capacity !== current.capacity) {
       const opened = p.capacity > current.capacity;
@@ -301,9 +343,13 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       "description",
       "start_at",
       "end_at",
+      "venue_id",
       "venue_name",
       "venue_address",
+      "venue_city",
       "venue_type",
+      "lat",
+      "lng",
       "capacity",
       "fee_cents",
       "min_skill",
