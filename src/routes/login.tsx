@@ -147,6 +147,43 @@ function LoginPage() {
   const [username, setUsername] = useState("");
   const [consents, setConsents] = useState<Consents>(EMPTY_CONSENTS);
 
+  type FieldErrors = Partial<Record<
+    "email" | "password" | "confirmPassword" | "displayName" | "username",
+    string
+  >>;
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const clearFieldError = (k: keyof FieldErrors) =>
+    setFieldErrors((p) => (p[k] ? { ...p, [k]: undefined } : p));
+
+  // Map Supabase auth errors to friendly, field-scoped messages.
+  function mapAuthError(err: { code?: string; message?: string } | null): {
+    field?: keyof FieldErrors;
+    toast?: string;
+  } {
+    if (!err) return {};
+    const code = (err.code ?? "").toLowerCase();
+    const msg = (err.message ?? "").toLowerCase();
+    if (code === "invalid_credentials" || msg.includes("invalid login credentials")) {
+      return { field: "password", toast: "Incorrect email or password." };
+    }
+    if (msg.includes("email") && msg.includes("invalid")) {
+      return { field: "email", toast: "Enter a valid email." };
+    }
+    if (msg.includes("user not found")) {
+      return { field: "email", toast: "No account found for this email." };
+    }
+    if (msg.includes("password") && (msg.includes("weak") || msg.includes("short"))) {
+      return { field: "password", toast: "Password is too weak." };
+    }
+    if (msg.includes("rate limit") || code === "over_request_rate_limit") {
+      return { toast: "Too many attempts. Please wait a moment and try again." };
+    }
+    if (msg.includes("network") || code === "network_error") {
+      return { toast: "Network error. Check your connection and try again." };
+    }
+    return { toast: err.message ?? "Something went wrong." };
+  }
+
   const bumpFailed = () => {
     const next = failedAttempts + 1;
     setFailedAttempts(next);
