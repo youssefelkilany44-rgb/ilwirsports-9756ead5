@@ -213,14 +213,14 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             label="Manual split"
             sub="You decide"
             icon={<Users className="h-4 w-4" />}
-            onClick={() => handleGenerate("manual")}
+            onClick={() => requestGenerate("manual")}
             disabled={busy !== null}
           />
           <GenButton
             label="Balanced shuffle"
             sub={canShuffle ? "ILWIR+" : "ILWIR+ unlocks"}
             icon={<Shuffle className="h-4 w-4" />}
-            onClick={() => handleGenerate("balanced_shuffle")}
+            onClick={() => requestGenerate("balanced_shuffle", true)}
             disabled={busy !== null || !canShuffle}
             locked={!canShuffle}
             ariaLabel={`Balanced shuffle${!canShuffle ? ", requires ILWIR+" : ""}`}
@@ -230,7 +230,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             label="AI smart balance"
             sub={canAI ? "Pro" : "Pro+ unlocks"}
             icon={<Sparkles className="h-4 w-4" />}
-            onClick={() => handleGenerate("ai_smart_balance")}
+            onClick={() => requestGenerate("ai_smart_balance")}
             disabled={busy !== null || !canAI}
             locked={!canAI}
             ariaLabel={`AI smart balance${!canAI ? ", requires Pro+" : ""}`}
@@ -320,7 +320,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             const m = window.confirm(
               "This replaces the current teams. Players will be re-notified. Continue?",
             );
-            if (m) handleGenerate("balanced_shuffle");
+            if (m) requestGenerate("balanced_shuffle", true);
           }}
           className="rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl hover:border-emerald-glow/60"
         >
