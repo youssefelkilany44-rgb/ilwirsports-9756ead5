@@ -568,11 +568,14 @@ function ArenaInner({
                 teams={data.teams as any[]}
                 leftLabel={state?.left_label ?? "Team A"}
                 rightLabel={state?.right_label ?? "Team B"}
+                leftColor={state?.left_color ?? "#10b981"}
+                rightColor={state?.right_color ?? "#f43f5e"}
                 leftScore={Number(state?.left_score ?? 0)}
                 rightScore={Number(state?.right_score ?? 0)}
                 gameNumber={Number(state?.game_number ?? 1)}
                 status={String(state?.status ?? "idle")}
                 rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
+                remaining={remaining}
               />
             )}
           </main>
