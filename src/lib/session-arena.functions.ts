@@ -903,12 +903,13 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         await supabaseAdmin.from("analytics_events").insert(
           softFlags.map((f) => ({
-            event_name: "arena_soft_flag",
+            name: "arena_soft_flag",
             user_id: f.user_id,
             session_id: data.session_id,
-            properties: f as any,
+            props: f as any,
           }))
         );
+
       } catch (e) {
         console.warn("[arena.finalize] soft-flag persist failed", (e as Error).message);
       }
