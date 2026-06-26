@@ -14,6 +14,8 @@ import {
   type ScopeType,
   type LeaderboardRow,
 } from "@/lib/leaderboards.functions";
+import { getLeaderboardSoftFlags } from "@/lib/session-arena.functions";
+
 import { cn } from "@/lib/utils";
 import { asDisplayTier } from "@/components/identity/AvatarTier";
 import { PlayerChip } from "@/components/identity/PlayerChip";
