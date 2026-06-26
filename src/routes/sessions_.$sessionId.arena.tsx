@@ -727,6 +727,7 @@ function ControlBar({
   accent: string;
 }) {
   const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   if (hidden) {
     return (
