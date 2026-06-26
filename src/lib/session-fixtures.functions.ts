@@ -282,6 +282,18 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       dedupeKey: `fixtures:${fixture_id}`,
     });
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: nextVersion === 1 ? "fixtures.generate" : "fixtures.regenerate",
+      new_value: `${data.method}|v${nextVersion}|players=${players.length}`,
+      summary:
+        nextVersion === 1
+          ? `Published fixtures v${nextVersion} via ${data.method} (${players.length} players)`
+          : `Regenerated fixtures v${nextVersion} via ${data.method} (${players.length} players)`,
+    });
+
+
     return {
       fixture_id,
       teams: (teamsInserted ?? []).map((t: any) => ({
