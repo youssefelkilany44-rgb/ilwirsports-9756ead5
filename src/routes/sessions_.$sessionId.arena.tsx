@@ -553,9 +553,6 @@ function ArenaInner({
               </>
             );
           })()}
-            {isOnline ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-            {isOnline ? "Live sync" : "Offline — synced locally"}
-          </span>
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
