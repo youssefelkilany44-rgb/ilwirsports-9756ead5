@@ -573,6 +573,138 @@ function ArenaInner({
           }}
         />
       )}
+
+      {/* Live mirror QR modal */}
+      {qrOpen && (
+        <div
+          className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Live mirror QR code"
+          onClick={() => setQrOpen(false)}
+        >
+          <div
+            className="max-w-sm rounded-3xl border border-white/15 bg-[#0b0f10] p-6 text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">Live mirror</p>
+            <h3 className="mt-1 font-display text-xl font-bold text-white">Scan to open on phone</h3>
+            <div className="mt-4 grid place-items-center rounded-2xl bg-white p-3">
+              {qrDataUrl ? (
+                <img src={qrDataUrl} alt="QR code for live mirror" className="h-64 w-64" />
+              ) : (
+                <div className="h-64 w-64 animate-pulse rounded-xl bg-slate-200" />
+              )}
+            </div>
+            <p className="mt-3 break-all text-[11px] text-white/50">{mirrorUrl}</p>
+            <div className="mt-4 flex justify-center gap-2">
+              <button
+                onClick={() => {
+                  try { void navigator.clipboard?.writeText(mirrorUrl); toast.success("Link copied"); } catch {/* */}
+                }}
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+              >
+                Copy link
+              </button>
+              <button
+                onClick={() => setQrOpen(false)}
+                className="min-h-[44px] rounded-full px-4 text-sm font-bold text-black"
+                style={{ background: themeTokens.accent }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NextUpPanel({
+  teams,
+  leftLabel,
+  rightLabel,
+  leftScore,
+  rightScore,
+  gameNumber,
+  status,
+  rotation,
+}: {
+  teams: any[];
+  leftLabel: string;
+  rightLabel: string;
+  leftScore: number;
+  rightScore: number;
+  gameNumber: number;
+  status: string;
+  rotation: string;
+}) {
+  const sorted = [...teams].sort((a, b) => (a.team_index ?? 0) - (b.team_index ?? 0));
+  const queue = sorted.filter(
+    (t) => (t.team_name ?? "") !== leftLabel && (t.team_name ?? "") !== rightLabel,
+  );
+  const winnerSide =
+    status === "ended" || status === "running" || status === "paused"
+      ? leftScore > rightScore
+        ? "left"
+        : rightScore > leftScore
+          ? "right"
+          : "draw"
+      : null;
+  const stayLabel =
+    winnerSide === "left" ? leftLabel : winnerSide === "right" ? rightLabel : null;
+  const nextChallenger = queue[0];
+  const usesWinnerStays = rotation === "winner_stays";
+
+  return (
+    <div className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
+          Next Up · Game {gameNumber + 1}
+        </span>
+        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
+          {usesWinnerStays ? "Winner stays" : "Rotation"}
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {usesWinnerStays && stayLabel ? (
+          <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">
+            {stayLabel} stays
+          </span>
+        ) : (
+          <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70">
+            Awaiting result
+          </span>
+        )}
+        <span className="text-white/40">vs</span>
+        {nextChallenger ? (
+          <span
+            className="rounded-full border border-white/20 px-3 py-1 text-xs font-bold text-white"
+            style={{ color: nextChallenger.team_color }}
+          >
+            {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
+          </span>
+        ) : (
+          <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/50">
+            No challenger queued
+          </span>
+        )}
+      </div>
+      {queue.length > 1 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
+          <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">Queue</span>
+          {queue.slice(1).map((t) => (
+            <span
+              key={t.id}
+              className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/80"
+              style={{ color: t.team_color }}
+            >
+              {t.team_name ?? `Team ${t.team_index + 1}`}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
