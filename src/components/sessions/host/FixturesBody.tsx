@@ -220,7 +220,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
             label="Balanced shuffle"
             sub={canShuffle ? "ILWIR+" : "ILWIR+ unlocks"}
             icon={<Shuffle className="h-4 w-4" />}
-            onClick={() => requestGenerate("balanced_shuffle", true)}
+            onClick={() => requestGenerate("balanced_shuffle")}
             disabled={busy !== null || !canShuffle}
             locked={!canShuffle}
             ariaLabel={`Balanced shuffle${!canShuffle ? ", requires ILWIR+" : ""}`}
