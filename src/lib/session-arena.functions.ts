@@ -1085,6 +1085,22 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       }
     } catch {/* non-fatal */}
 
+    // Open the post-session MVP voting window (idempotent; no-op if a host
+    // already picked an MVP via setGameMvp).
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin
+        .from("sessions")
+        .update({
+          mvp_voting_closes_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+        })
+        .eq("id", data.session_id)
+        .is("mvp_resolved_at", null)
+        .is("mvp_voting_closes_at", null);
+    } catch (e) {
+      console.warn("[arena.finalize] open wrapup failed", (e as Error).message);
+    }
+
     // Cricket-specific summary (runs/wickets per player). Wickets currently
     // not stored as separate events; default to 0 so UI can render the block
     // safely. When wicket events land, fill from a dedicated tally.
