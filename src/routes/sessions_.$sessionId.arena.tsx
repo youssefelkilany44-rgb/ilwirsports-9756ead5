@@ -345,7 +345,7 @@ function ArenaInner({
   const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const resumeM = useMutation({ mutationFn: () => mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
-  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: invalidate, onError: onErr });
+  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: () => { invalidate(); toast.success("Game reset — scores cleared, clock restarted"); }, onError: onErr });
   const scoreM = useMutation({
     mutationFn: (v: { side: "left" | "right"; delta: number }) =>
       mutators.fnScore({ data: { session_id: sessionId, ...v } }),
