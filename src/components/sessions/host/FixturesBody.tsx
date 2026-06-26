@@ -547,9 +547,125 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           </ul>
         </PremiumCard>
       )}
+
+      <AuditPanel entries={(auditData as any)?.entries ?? []} />
+      <ConfirmPublishDialog
+        state={confirm}
+        busy={busy === "generate"}
+        error={publishError}
+        onCancel={() => {
+          if (busy === "generate") return;
+          setConfirm(null);
+          setPublishError(null);
+        }}
+        onConfirm={runGenerate}
+      />
     </div>
   );
 }
+
+function AuditPanel({ entries }: { entries: any[] }) {
+  if (!entries || entries.length === 0) return null;
+  return (
+    <PremiumCard className="space-y-2 p-4">
+      <div className="flex items-center gap-2">
+        <History className="h-3.5 w-3.5 text-mist" aria-hidden="true" />
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.22em] text-mist">
+          Activity log
+        </h3>
+      </div>
+      <ol className="space-y-1.5" aria-label="Fixtures activity log">
+        {entries.slice(0, 20).map((r) => (
+          <li
+            key={r.id}
+            className="flex items-start gap-2 rounded-lg bg-onyx/40 px-2.5 py-1.5"
+          >
+            <span className="mt-0.5 inline-block rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-glow">
+              {r.field.replace(/^fixtures\./, "")}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12px] text-pearl">
+                <span className="font-semibold">{r.actor?.display_name ?? "Someone"}</span>{" "}
+                <span className="text-mist">— {r.summary}</span>
+              </p>
+              <p className="text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                {new Date(r.created_at).toLocaleString()}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </PremiumCard>
+  );
+}
+
+function ConfirmPublishDialog({
+  state,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  state: { method: "manual" | "balanced_shuffle" | "ai_smart_balance"; regenerate: boolean } | null;
+  busy: boolean;
+  error: string | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const open = state !== null;
+  const methodLabel = useMemo(() => {
+    if (!state) return "";
+    return state.method === "manual"
+      ? "Manual split"
+      : state.method === "balanced_shuffle"
+        ? "Balanced shuffle"
+        : "AI smart balance";
+  }, [state]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => (!o ? onCancel() : undefined)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {state?.regenerate ? "Regenerate fixtures?" : "Publish fixtures?"}
+          </DialogTitle>
+          <DialogDescription>
+            {state?.regenerate
+              ? `This replaces the current teams using ${methodLabel}. Every joined player will be re-notified.`
+              : `This publishes teams using ${methodLabel} and notifies every joined player. You can still move players or rename teams afterwards.`}
+          </DialogDescription>
+        </DialogHeader>
+        {error && (
+          <p
+            className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-[12px] text-red-300"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onCancel}
+            className="rounded-full border border-border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onConfirm}
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-glow px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx disabled:opacity-60"
+          >
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            {error ? "Retry" : state?.regenerate ? "Regenerate" : "Publish"}
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 function GenButton({
   label,
