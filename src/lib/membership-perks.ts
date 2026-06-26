@@ -66,7 +66,8 @@ export type PerkKey =
   | "leagues.advancedStandings" | "leagues.coachTools"
   | "support.priority" | "themes.custom"
   | "boost.24hMonthly" | "boost.7dMonthly"
-  | "barakahFund" | "vip";
+  | "barakahFund" | "vip"
+  | "fixtures.balanced" | "fixtures.ai_balance" | "fixtures.elite_team_names";
 
 const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
 
@@ -87,6 +88,7 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "support.priority": "pro", "themes.custom": "pro",
   "boost.24hMonthly": "pro", "boost.7dMonthly": "elite",
   "barakahFund": "elite", "vip": "elite",
+  "fixtures.balanced": "plus", "fixtures.ai_balance": "pro", "fixtures.elite_team_names": "elite",
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */

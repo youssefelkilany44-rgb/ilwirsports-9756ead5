@@ -5795,6 +5795,44 @@ export type Database = {
           },
         ]
       }
+      session_fixtures: {
+        Row: {
+          generated_at: string
+          generated_by: string
+          generation_method: string
+          id: string
+          published_at: string | null
+          session_id: string
+          version: number
+        }
+        Insert: {
+          generated_at?: string
+          generated_by: string
+          generation_method: string
+          id?: string
+          published_at?: string | null
+          session_id: string
+          version?: number
+        }
+        Update: {
+          generated_at?: string
+          generated_by?: string
+          generation_method?: string
+          id?: string
+          published_at?: string | null
+          session_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_fixtures_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_invite_joins: {
         Row: {
           id: string
@@ -6168,6 +6206,177 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_qr_scan_attempts_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_team_members: {
+        Row: {
+          fixture_id: string
+          id: string
+          is_bench: boolean
+          joined_team_at: string
+          session_id: string
+          team_id: string | null
+          user_id: string
+        }
+        Insert: {
+          fixture_id: string
+          id?: string
+          is_bench?: boolean
+          joined_team_at?: string
+          session_id: string
+          team_id?: string | null
+          user_id: string
+        }
+        Update: {
+          fixture_id?: string
+          id?: string
+          is_bench?: boolean
+          joined_team_at?: string
+          session_id?: string
+          team_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_team_members_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "session_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_members_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_members_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_team_switch_requests: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          fixture_id: string
+          from_team_id: string | null
+          id: string
+          reason: string | null
+          requester_user_id: string
+          session_id: string
+          status: string
+          to_team_id: string
+        }
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          fixture_id: string
+          from_team_id?: string | null
+          id?: string
+          reason?: string | null
+          requester_user_id: string
+          session_id: string
+          status?: string
+          to_team_id: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          fixture_id?: string
+          from_team_id?: string | null
+          id?: string
+          reason?: string | null
+          requester_user_id?: string
+          session_id?: string
+          status?: string
+          to_team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_team_switch_requests_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "session_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_switch_requests_from_team_id_fkey"
+            columns: ["from_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_switch_requests_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_team_switch_requests_to_team_id_fkey"
+            columns: ["to_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_teams: {
+        Row: {
+          captain_user_id: string | null
+          fixture_id: string
+          id: string
+          session_id: string
+          team_color: string
+          team_index: number
+          team_name: string
+        }
+        Insert: {
+          captain_user_id?: string | null
+          fixture_id: string
+          id?: string
+          session_id: string
+          team_color?: string
+          team_index: number
+          team_name: string
+        }
+        Update: {
+          captain_user_id?: string | null
+          fixture_id?: string
+          id?: string
+          session_id?: string
+          team_color?: string
+          team_index?: number
+          team_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_teams_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "session_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_teams_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -8677,14 +8886,12 @@ export type Database = {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
       }
-      is_session_host: {
-        Args: { _session_id: string; _user_id: string }
-        Returns: boolean
-      }
-      is_session_participant: {
-        Args: { _session_id: string; _user_id: string }
-        Returns: boolean
-      }
+      is_session_host:
+        | { Args: { _session_id: string; _user_id: string }; Returns: boolean }
+        | { Args: { p_session: string }; Returns: boolean }
+      is_session_participant:
+        | { Args: { _session_id: string; _user_id: string }; Returns: boolean }
+        | { Args: { p_session: string }; Returns: boolean }
       is_session_unlocked: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
