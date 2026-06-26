@@ -287,12 +287,22 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     try {
       await decideFn({ data: { request_id: requestId, decision } });
       qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
-    } catch {
-      toast.error("Couldn't update request.");
+      qc.invalidateQueries({ queryKey: ["session-fixtures-audit", sessionId] });
+    } catch (e: any) {
+      const msg = String(e?.message ?? e);
+      if (msg.includes("ALREADY_DECIDED")) {
+        toast.message("This request was already decided.", {
+          description: "Refreshing latest state.",
+        });
+        qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+      } else {
+        toast.error("Couldn't update request.");
+      }
     } finally {
       setBusy(null);
     }
   }
+
 
   async function renameTeam(teamId: string, current: string) {
     const next = window.prompt("Rename team", current);
