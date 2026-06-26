@@ -59,7 +59,7 @@ function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
   if (!ac || volume <= 0) return;
   const now = ac.currentTime;
   const master = ac.createGain();
-  master.gain.value = 0.6;
+  master.gain.value = Math.max(0, Math.min(1, volume));
   master.connect(ac.destination);
   if (kind === "horn") {
     // Low square + saw blend ~2s — stadium horn feel.
