@@ -37,6 +37,7 @@ import {
   toggleSessionJoinLock,
   getSessionChangeHistory,
 } from "@/lib/session-manage.functions";
+import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 
 type SessionLite = {
   id: string;
