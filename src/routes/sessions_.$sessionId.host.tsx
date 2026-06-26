@@ -104,7 +104,7 @@ function HostDashboard() {
   });
 
   const [tab, setTab] = useState<
-    "overview" | "people" | "fixtures" | "mvp" | "xp" | "polls"
+    "overview" | "people" | "fixtures" | "arena" | "mvp" | "xp" | "polls"
   >("overview");
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
