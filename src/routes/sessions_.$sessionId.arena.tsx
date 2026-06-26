@@ -506,16 +506,53 @@ function ArenaInner({
           {/* Online / offline indicator — aria-live polite so screen readers
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
-          <span
-            role="status"
-            aria-live="polite"
-            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
-              isOnline
-                ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
-                : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
-            }`}
-            title={isOnline ? "Live sync active" : "Offline — synced locally, will catch up"}
-          >
+          {(() => {
+            const queued =
+              scoreM.isPending || durationM.isPending || startM.isPending ||
+              pauseM.isPending || resumeM.isPending || resetM.isPending ||
+              endM.isPending || !!optimisticScore;
+            const showResync = !isOnline || queued;
+            return (
+              <>
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
+                    isOnline
+                      ? queued
+                        ? "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+                        : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
+                      : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+                  }`}
+                  title={
+                    !isOnline
+                      ? "Offline — synced locally, will catch up"
+                      : queued
+                        ? "Queued changes — syncing"
+                        : "Live sync active"
+                  }
+                >
+                  {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+                  {!isOnline ? "Offline — queued" : queued ? "Queued — syncing" : "Live sync"}
+                </span>
+                {showResync && (
+                  <button
+                    type="button"
+                    onClick={() => { safeHaptic(15); void resyncNow(true); }}
+                    disabled={isResyncing}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                    aria-label="Resync now"
+                    title="Resync now"
+                  >
+                    {isResyncing
+                      ? <Loader2 className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`} aria-hidden />
+                      : <RefreshCw className="h-3 w-3" aria-hidden />}
+                    Resync now
+                  </button>
+                )}
+              </>
+            );
+          })()}
             {isOnline ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
             {isOnline ? "Live sync" : "Offline — synced locally"}
           </span>
