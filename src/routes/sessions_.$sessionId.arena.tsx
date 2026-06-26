@@ -54,9 +54,9 @@ function ensureAC(): AudioContext | null {
   _ac = new Ctor();
   return _ac;
 }
-function fireBuzzer(kind: "horn" | "whistle" | "chime") {
+function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
   const ac = ensureAC();
-  if (!ac) return;
+  if (!ac || volume <= 0) return;
   const now = ac.currentTime;
   const master = ac.createGain();
   master.gain.value = 0.6;
