@@ -1108,11 +1108,13 @@ function People({ data }: { data: any }) {
                         </p>
                       )}
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${chipClass}`}
-                    >
-                      {chip.label}
-                    </span>
+                    {!isFreeSession && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${chipClass}`}
+                      >
+                        {chip.label}
+                      </span>
+                    )}
                   </div>
                 );
               })}
