@@ -299,7 +299,11 @@ function LoginPage() {
       bumpFailed();
       // After a failed attempt, force user to complete captcha on next try
       setCaptchaToken(null);
+      if (msg.includes("invalid login credentials") || (error as any)?.code === "invalid_credentials") {
+        return toast.error("Incorrect email or password. Try again, or use Forgot password.");
+      }
       return toast.error(error.message);
+
     }
     resetFailed();
     if (data.user && !data.user.email_confirmed_at) {
