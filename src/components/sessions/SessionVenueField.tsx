@@ -103,10 +103,12 @@ export function SessionVenueField({
     return () => clearTimeout(t);
   }, [mapReady]);
 
-  const error = useMemo(() => validateSessionVenue(value), [value]);
+  const validation = useMemo(() => validateSessionVenueDetailed(value), [value]);
+  const { message: error, issues } = validation;
   useEffect(() => {
-    onValidityChange?.({ valid: error === null, ready: mapReady, error });
-  }, [error, mapReady, onValidityChange]);
+    onValidityChange?.({ valid: validation.valid, ready: mapReady, error, issues });
+  }, [validation.valid, error, issues, mapReady, onValidityChange]);
+  const hasIssue = (k: VenueFieldIssue) => showError && issues.includes(k);
 
   if (!sportId) {
     return (
