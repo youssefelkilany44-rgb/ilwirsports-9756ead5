@@ -760,7 +760,12 @@ function ControlBar({
           Resume
         </button>
       )}
-      <button onClick={onReset} className="min-h-[56px] rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white">Reset</button>
+      <button
+        onClick={() => setResetConfirmOpen(true)}
+        className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white"
+      >
+        <RotateCcw className="h-4 w-4" /> Reset game
+      </button>
       <button
         onClick={() => setWinnerPickerOpen(true)}
         className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300"
