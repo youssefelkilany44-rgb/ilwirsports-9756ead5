@@ -121,14 +121,32 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
   );
 }
 
+const LB_PREFS_KEY = "ilwir:leaderboards-prefs:v1";
+type LbPrefs = { board: BoardType; period: Period; scopeType: ScopeType; scopeValue: string; friendsView: boolean };
+function loadLbPrefs(): Partial<LbPrefs> {
+  if (typeof window === "undefined") return {};
+  try { return JSON.parse(window.localStorage.getItem(LB_PREFS_KEY) ?? "{}"); } catch { return {}; }
+}
+
 function LeaderboardsPage() {
   const { user } = useAuth();
-  const [board, setBoard] = useState<BoardType>("xp");
-  const [period, setPeriod] = useState<Period>("weekly");
-  const [scopeType, setScopeType] = useState<ScopeType>("global");
-  const [scopeValue, setScopeValue] = useState<string>("all");
-  const [friendsView, setFriendsView] = useState(false);
+  const initial = loadLbPrefs();
+  const [board, setBoard] = useState<BoardType>(initial.board ?? "xp");
+  const [period, setPeriod] = useState<Period>(initial.period ?? "weekly");
+  const [scopeType, setScopeType] = useState<ScopeType>(initial.scopeType ?? "global");
+  const [scopeValue, setScopeValue] = useState<string>(initial.scopeValue ?? "all");
+  const [friendsView, setFriendsView] = useState(initial.friendsView ?? false);
   const [visibleCount, setVisibleCount] = useState(10);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        LB_PREFS_KEY,
+        JSON.stringify({ board, period, scopeType, scopeValue, friendsView }),
+      );
+    } catch { /* quota — ignore */ }
+  }, [board, period, scopeType, scopeValue, friendsView]);
 
   const optsFn = useServerFn(getLeaderboardFilterOptions);
   const boardFn = useServerFn(getLeaderboard);
