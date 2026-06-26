@@ -90,6 +90,7 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "boost.24hMonthly": "pro", "boost.7dMonthly": "elite",
   "barakahFund": "elite", "vip": "elite",
   "fixtures.balanced": "plus", "fixtures.ai_balance": "pro", "fixtures.elite_team_names": "elite",
+  "arena.proMode": "pro",
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */
