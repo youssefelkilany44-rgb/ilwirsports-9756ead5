@@ -24,3 +24,4 @@ Disallow: /gallery
 Disallow: /gallery/
 
 Sitemap: https://ilwirsports.app/sitemap.xml
+Sitemap: https://ilwirsports.app/sitemap-uk.xml
