@@ -66,6 +66,7 @@ export function SessionVenueField({
   const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
 
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
     navigator.geolocation.getCurrentPosition(
@@ -74,6 +75,19 @@ export function SessionVenueField({
       { maximumAge: 5 * 60 * 1000, timeout: 4000 },
     );
   }, [geo]);
+
+  // Map initialisation grace window. Becomes ready after a paint tick so the
+  // skeleton overlay surfaces just long enough to feel intentional.
+  useEffect(() => {
+    if (mapReady) return;
+    const t = setTimeout(() => setMapReady(true), 450);
+    return () => clearTimeout(t);
+  }, [mapReady]);
+
+  const error = useMemo(() => validateSessionVenue(value), [value]);
+  useEffect(() => {
+    onValidityChange?.({ valid: error === null, ready: mapReady, error });
+  }, [error, mapReady, onValidityChange]);
 
   if (!sportId) {
     return (
