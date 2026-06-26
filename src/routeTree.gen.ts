@@ -14,6 +14,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SitemapUkDotxmlRouteImport } from './routes/sitemap-uk[.]xml'
 import { Route as SitemapSportsDotxmlRouteImport } from './routes/sitemap-sports[.]xml'
 import { Route as SitemapSessionsDotxmlRouteImport } from './routes/sitemap-sessions[.]xml'
 import { Route as SitemapProductsDotxmlRouteImport } from './routes/sitemap-products[.]xml'
@@ -98,6 +99,7 @@ import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achiev
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
+import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
@@ -347,6 +349,11 @@ const SportsAppMalaysiaRoute = SportsAppMalaysiaRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapUkDotxmlRoute = SitemapUkDotxmlRouteImport.update({
+  id: '/sitemap-uk.xml',
+  path: '/sitemap-uk.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapSportsDotxmlRoute = SitemapSportsDotxmlRouteImport.update({
@@ -767,6 +774,11 @@ const QaFixPassRoute = QaFixPassRouteImport.update({
 const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
   path: '/qa/ai-plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgSportCityRoute = OgSportCityRouteImport.update({
+  id: '/og/$sportCity',
+  path: '/og/$sportCity',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
@@ -2016,6 +2028,7 @@ export interface FileRoutesByFullPath {
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
+  '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -2129,6 +2142,7 @@ export interface FileRoutesByFullPath {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2328,6 +2342,7 @@ export interface FileRoutesByTo {
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
+  '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -2440,6 +2455,7 @@ export interface FileRoutesByTo {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2642,6 +2658,7 @@ export interface FileRoutesById {
   '/sitemap-products.xml': typeof SitemapProductsDotxmlRoute
   '/sitemap-sessions.xml': typeof SitemapSessionsDotxmlRoute
   '/sitemap-sports.xml': typeof SitemapSportsDotxmlRoute
+  '/sitemap-uk.xml': typeof SitemapUkDotxmlRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
@@ -2755,6 +2772,7 @@ export interface FileRoutesById {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2959,6 +2977,7 @@ export interface FileRouteTypes {
     | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
+    | '/sitemap-uk.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -3072,6 +3091,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3271,6 +3291,7 @@ export interface FileRouteTypes {
     | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
+    | '/sitemap-uk.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -3383,6 +3404,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3584,6 +3606,7 @@ export interface FileRouteTypes {
     | '/sitemap-products.xml'
     | '/sitemap-sessions.xml'
     | '/sitemap-sports.xml'
+    | '/sitemap-uk.xml'
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
@@ -3697,6 +3720,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3901,6 +3925,7 @@ export interface RootRouteChildren {
   SitemapProductsDotxmlRoute: typeof SitemapProductsDotxmlRoute
   SitemapSessionsDotxmlRoute: typeof SitemapSessionsDotxmlRoute
   SitemapSportsDotxmlRoute: typeof SitemapSportsDotxmlRoute
+  SitemapUkDotxmlRoute: typeof SitemapUkDotxmlRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
@@ -3924,6 +3949,7 @@ export interface RootRouteChildren {
   JoinSlugRoute: typeof JoinSlugRoute
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
+  OgSportCityRoute: typeof OgSportCityRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -4039,6 +4065,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap-uk.xml': {
+      id: '/sitemap-uk.xml'
+      path: '/sitemap-uk.xml'
+      fullPath: '/sitemap-uk.xml'
+      preLoaderRoute: typeof SitemapUkDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap-sports.xml': {
@@ -4627,6 +4660,13 @@ declare module '@tanstack/react-router' {
       path: '/qa/ai-plan'
       fullPath: '/qa/ai-plan'
       preLoaderRoute: typeof QaAiPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/$sportCity': {
+      id: '/og/$sportCity'
+      path: '/og/$sportCity'
+      fullPath: '/og/$sportCity'
+      preLoaderRoute: typeof OgSportCityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/membership/success': {
@@ -6832,6 +6872,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapProductsDotxmlRoute: SitemapProductsDotxmlRoute,
   SitemapSessionsDotxmlRoute: SitemapSessionsDotxmlRoute,
   SitemapSportsDotxmlRoute: SitemapSportsDotxmlRoute,
+  SitemapUkDotxmlRoute: SitemapUkDotxmlRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
@@ -6856,6 +6897,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinSlugRoute: JoinSlugRoute,
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
+  OgSportCityRoute: OgSportCityRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,
