@@ -147,7 +147,9 @@ export function SessionVenueField({
         }
       />
 
-      <div className="relative">
+      <div
+        className={`relative rounded-3xl ${hasIssue("coords") ? "ring-2 ring-destructive/60" : ""}`}
+      >
         <VenueLiveMapCard
           venueName={value.venue_name}
           venueCity={value.venue_city}
@@ -169,6 +171,11 @@ export function SessionVenueField({
           >
             <Skeleton className="h-full w-full rounded-3xl bg-card/70" />
           </div>
+        )}
+        {hasIssue("coords") && (
+          <p className="mt-1.5 text-[11px] text-destructive">
+            Drop a pin or pick a nearby venue to set coordinates.
+          </p>
         )}
       </div>
 
