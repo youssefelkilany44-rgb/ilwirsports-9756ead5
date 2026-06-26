@@ -393,7 +393,7 @@ export async function _resolveSessionMvpInternal(
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: winner,
         _amount: MVP_WIN_XP,
-        _reason: "session_mvp_resolved",
+        _reason: "mvp_award",
         _ref_type: "session",
         _ref_id: args.session_id,
         _meta: { session_id: args.session_id },
