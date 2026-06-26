@@ -61,6 +61,9 @@ function renderTennisPoint(mine: number, theirs: number): string {
   if (mine === theirs + 1) return "Ad";
   if (mine >= theirs + 2) return "Game";
   return "40";
+}
+
+
 
 /* ─────────────────────────── Web Audio buzzer ─────────────────────────── */
 let _ac: AudioContext | null = null;
