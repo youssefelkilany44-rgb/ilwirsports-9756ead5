@@ -1085,6 +1085,23 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       }
     } catch {/* non-fatal */}
 
+    // Cricket-specific summary (runs/wickets per player). Wickets currently
+    // not stored as separate events; default to 0 so UI can render the block
+    // safely. When wicket events land, fill from a dedicated tally.
+    const cricketSummary = cfg.feedsBoards.includes("top_run_scorers")
+      ? {
+          rows: perPlayer.map((p) => ({
+            user_id: p.user_id,
+            display_name: p.display_name,
+            runs: p.goals,
+            wickets: 0,
+            flagged: softFlags.some((f) => f.user_id === p.user_id),
+          })),
+          totalRuns: totalGoals,
+          totalWickets: 0,
+        }
+      : null;
+
     return {
       ok: true,
       finalized: true,
@@ -1099,9 +1116,12 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         engine: cfg.engine,
         racquetResultOnly: false,
         qrVerified,
+        softFlags,
+        cricket: cricketSummary,
       },
     };
   });
+
 
 /* ───────────────────────── getArenaMatchRecords ───────────────────────── */
 export const getArenaMatchRecords = createServerFn({ method: "POST" })
