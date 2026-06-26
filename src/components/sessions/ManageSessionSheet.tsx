@@ -526,6 +526,10 @@ function VenueView({
     lng: session.lng ?? null,
     venue_type: (session.venue_type as "indoor" | "outdoor") ?? "outdoor",
   });
+  const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null }>(
+    { valid: true, ready: false, error: null },
+  );
+  const [attemptedSave, setAttemptedSave] = useState(false);
 
   const mut = useMutation({
     mutationFn: () => {
@@ -553,6 +557,8 @@ function VenueView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
+  const saveDisabled = !validity.valid || !validity.ready || mut.isPending;
+
   return (
     <div
       className="space-y-4 pb-[env(safe-area-inset-bottom,0px)]"
@@ -568,12 +574,29 @@ function VenueView({
         sportId={session.sport_id ?? null}
         sportSlug={session.sport_slug ?? null}
         sportLabel={session.sport_name ?? null}
+        onValidityChange={setValidity}
+        showError={attemptedSave}
       />
+      {!validity.ready && (
+        <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
+      )}
       <Actions
         onBack={onBack}
-        onSave={() => mut.mutate()}
+        onSave={() => {
+          setAttemptedSave(true);
+          if (!validity.valid) {
+            toast.error(validity.error ?? "Venue is incomplete");
+            return;
+          }
+          if (!validity.ready) {
+            toast.message("Map still loading — try again in a sec");
+            return;
+          }
+          mut.mutate();
+        }}
         saving={mut.isPending}
         saveLabel="Save changes"
+        saveDisabled={saveDisabled}
       />
     </div>
   );
