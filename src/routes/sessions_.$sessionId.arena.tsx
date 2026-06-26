@@ -601,91 +601,157 @@ function ArenaInner({
         </div>
       ) : (
         <>
-          {/* GIANT TIMER + SCORES */}
-          <main className="relative flex flex-1 flex-col items-center justify-center px-4">
+          {/* RESPONSIVE GRID
+              ─────────────────
+              100dvh, no scroll/overflow.
+              top bar (auto) / timer (1fr) / scores (auto) / stepper (auto).
+              Portrait phone → stacked. Landscape/tablet/TV → wider timer +
+              side-by-side scores via fluid clamp() — never clips. */}
+          <main className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-3 px-3 pb-3 sm:px-6 sm:pb-4 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col">
+            {/* TIMER */}
             <div
               role="timer"
               aria-live="off"
-              className="select-none font-mono font-black tabular-nums leading-none"
+              className="flex select-none items-center justify-center font-mono font-black tabular-nums leading-none [@media(min-aspect-ratio:5/4)]:row-span-2"
               style={{
-                fontSize: "clamp(120px, 22vw, 520px)",
                 color: timerColor,
                 textShadow: `0 0 60px ${timerColor}55`,
                 transition: "color 220ms ease",
               }}
             >
               {remaining === 0 && state?.status !== "idle" ? (
-                <span className="motion-safe:animate-pulse">FULL TIME</span>
+                <span
+                  className="motion-safe:animate-pulse text-center"
+                  style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                >
+                  FULL TIME
+                </span>
               ) : (
-                fmt(remaining)
+                <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+                  {fmt(remaining)}
+                </span>
               )}
             </div>
 
-            <div className="mt-6 grid w-full max-w-6xl grid-cols-2 gap-6">
+            {/* SCORES — always visible, on portrait stacked grid below timer,
+                on landscape they flank the timer (left col / right col). */}
+            <div className="grid w-full grid-cols-2 gap-3 sm:gap-5 [@media(min-aspect-ratio:5/4)]:contents">
               {(["left", "right"] as const).map((side) => {
                 const label = side === "left" ? state?.left_label : state?.right_label;
                 const color = side === "left" ? state?.left_color : state?.right_color;
-                const score = side === "left" ? state?.left_score : state?.right_score;
+                const baseScore = side === "left" ? Number(state?.left_score ?? 0) : Number(state?.right_score ?? 0);
+                const score = optimisticScore
+                  ? (side === "left" ? optimisticScore.left : optimisticScore.right)
+                  : baseScore;
                 return (
                   <div
                     key={side}
-                    className="relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-6"
+                    className={`relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-3 sm:p-5 flex flex-col [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
                   >
-                    <div className="absolute inset-x-0 top-0 h-2" style={{ background: color }} />
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="truncate font-display text-2xl font-bold text-white md:text-3xl" style={{ color }}>
+                    <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="truncate font-display font-bold text-white"
+                        style={{ color, fontSize: "clamp(14px, 3.4vw, 32px)" }}
+                      >
                         {label ?? (side === "left" ? "Team A" : "Team B")}
                       </span>
-                      {canControl && (
-                        <button
-                          onClick={handleControl(() => scoreM.mutate({ side, delta: -1 }))}
-                          className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-                          aria-label={`Decrease ${side} score`}
-                        >−</button>
-                      )}
                     </div>
-                    <button
-                      disabled={!canControl}
-                      onClick={handleControl(() => scoreM.mutate({ side, delta: 1 }))}
-                      className="mt-2 block w-full select-none font-mono font-black tabular-nums leading-none text-white disabled:cursor-default"
-                      style={{ fontSize: "clamp(80px, 14vw, 280px)" }}
-                      aria-label={`${label} score, ${canControl ? "tap to add 1" : ""}`}
+                    <div
+                      className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
+                      style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
+                      aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {score ?? 0}
-                    </button>
+                      {score}
+                    </div>
+                    {canControl && (
+                      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
+                        <button
+                          type="button"
+                          onClick={handleControl(() => bumpScore(side, +1))}
+                          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
+                          style={{ color: "#000" }}
+                          aria-label={`Add goal for ${label ?? side}`}
+                        >
+                          <Plus className="h-6 w-6" aria-hidden />
+                          <span className="text-[11px] uppercase tracking-[0.18em]">Add goal</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleControl(() => bumpScore(side, -1))}
+                          className="grid min-h-[64px] min-w-[64px] place-items-center rounded-2xl border border-white/15 text-white/80 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                          aria-label={`Remove last goal for ${label ?? side}`}
+                          title="Remove"
+                        >
+                          <Minus className="h-6 w-6" aria-hidden />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
+            {/* TIME STEPPER — only when idle/paused so we never edit a
+                running clock. Big tap targets, haptic on every press,
+                clamped to 0:10 minimum. */}
+            {canControl && (state?.status === "idle" || state?.status === "paused") && (
+              <div className="col-span-full flex flex-wrap items-center justify-center gap-2 [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Game length</span>
+                {[
+                  { label: "−1:00", v: -60 },
+                  { label: "−0:10", v: -10 },
+                  { label: "+0:10", v: +10 },
+                  { label: "+1:00", v: +60 },
+                ].map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => bumpDuration(b.v)}
+                    className="min-h-[56px] rounded-xl border border-white/15 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    aria-label={`Adjust game length by ${b.label} seconds`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+                <span className="mx-2 hidden h-6 w-px bg-white/15 sm:inline-block" aria-hidden />
+                {[
+                  { label: "5:00", sec: 300 },
+                  { label: "7:00", sec: 420 },
+                  { label: "10:00", sec: 600 },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => setPresetDuration(p.sec)}
+                    className="min-h-[56px] rounded-xl bg-white/10 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    aria-label={`Set game length to ${p.label}`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Next Up panel — teams + winner-stays rotation preview */}
             {hasProArena && (data.teams?.length ?? 0) >= 2 && (
-              <NextUpPanel
-                teams={data.teams as any[]}
-                leftLabel={state?.left_label ?? "Team A"}
-                rightLabel={state?.right_label ?? "Team B"}
-                leftColor={state?.left_color ?? "#10b981"}
-                rightColor={state?.right_color ?? "#f43f5e"}
-                leftScore={Number(state?.left_score ?? 0)}
-                rightScore={Number(state?.right_score ?? 0)}
-                gameNumber={Number(state?.game_number ?? 1)}
-                status={String(state?.status ?? "idle")}
-                rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
-                remaining={remaining}
-              />
+              <div className="col-span-full [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <NextUpPanel
+                  teams={data.teams as any[]}
+                  leftLabel={state?.left_label ?? "Team A"}
+                  rightLabel={state?.right_label ?? "Team B"}
+                  leftColor={state?.left_color ?? "#10b981"}
+                  rightColor={state?.right_color ?? "#f43f5e"}
+                  leftScore={Number(state?.left_score ?? 0)}
+                  rightScore={Number(state?.right_score ?? 0)}
+                  gameNumber={Number(state?.game_number ?? 1)}
+                  status={String(state?.status ?? "idle")}
+                  rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
+                  remaining={remaining}
+                />
+              </div>
             )}
           </main>
-
-          {/* Watermark */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-20 flex flex-col items-center gap-1 opacity-25"
-          >
-            <img src="/icon-512.png" alt="" className="h-8 w-8 rounded-lg" />
-            <span className="font-display text-xs font-bold uppercase tracking-[0.4em] text-white">
-              No Ego. Just ILWIR.
-            </span>
-          </div>
 
           {/* Control bar */}
           {canControl && (
