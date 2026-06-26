@@ -127,6 +127,7 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
@@ -892,6 +893,10 @@ function SessionDetailPageInner() {
           <div className="mt-4">
             <CapacityBar taken={joinedCount} total={s.capacity} />
           </div>
+
+          {isPastSession && s.status === "completed" && (
+            <SessionWrapupCard sessionId={sessionId} status={s.status} />
+          )}
 
           {s.status !== "cancelled" && !isPastSession && (() => {
             const copy = getJoinStateCopy({
