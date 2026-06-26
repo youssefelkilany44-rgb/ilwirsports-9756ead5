@@ -495,6 +495,22 @@ function ArenaInner({
           )}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {/* Online / offline indicator — aria-live polite so screen readers
+              announce sync state without spam. Local clock keeps ticking
+              offline; controller writes optimistic + retry on reconnect. */}
+          <span
+            role="status"
+            aria-live="polite"
+            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ring-1 ${
+              isOnline
+                ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/40"
+                : "bg-amber-500/15 text-amber-200 ring-amber-400/40"
+            }`}
+            title={isOnline ? "Live sync active" : "Offline — synced locally, will catch up"}
+          >
+            {isOnline ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
+            {isOnline ? "Live sync" : "Offline — synced locally"}
+          </span>
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
