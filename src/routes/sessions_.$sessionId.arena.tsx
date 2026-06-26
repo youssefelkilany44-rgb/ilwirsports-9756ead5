@@ -159,7 +159,7 @@ function ArenaPage() {
     };
   }, [sessionId, qc]);
 
-  return data ? <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd }} /> : (
+  return data ? <ArenaInner sessionId={sessionId} data={data as ArenaState} mutators={{ fnStart, fnPause, fnResume, fnReset, fnScore, fnEnd, fnCfg }} /> : (
     <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">Loading Arena…</div>
   );
 }
