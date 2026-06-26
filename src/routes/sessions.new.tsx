@@ -1063,89 +1063,33 @@ function VenueStep({
   }
 
   return (
-    <div className="space-y-4">
-      <SportVenuePicker
-        sportId={form.sport_id}
-        sportSlug={sportSlug}
-        sportLabel={sportLabel}
-        value={{
-          venue_id: form.venue_id,
-          venue_name: form.venue_name,
-          venue_address: form.venue_address,
-          venue_city: form.venue_city,
-          venue_sport_slugs: form.venue_sport_slugs,
-          lat: form.lat,
-          lng: form.lng,
-        }}
-        onChange={(v) =>
-          update({
-            venue_id: v.venue_id,
-            venue_name: v.venue_name,
-            venue_address: v.venue_address,
-            venue_city: v.venue_city ?? null,
-            venue_sport_slugs: v.venue_sport_slugs ?? [],
-            lat: v.lat,
-            lng: v.lng,
-          })
-        }
-      />
-      <VenueLiveMapCard
-        venueName={form.venue_name}
-        venueCity={form.venue_city}
-        venueAddress={form.venue_address}
-        lat={form.lat}
-        lng={form.lng}
-        sportId={form.sport_id}
-        sportLabel={sportLabel}
-        sportEmoji={sportEmoji}
-        userLat={geo?.lat ?? null}
-        userLng={geo?.lng ?? null}
-        barakahMode={barakah}
-      />
-      {form.venue_address && (
-        <Field label="Address (edit if needed)">
-          <input
-            value={form.venue_address}
-            onChange={(e) => update({ venue_address: e.target.value })}
-            className="premium-input"
-          />
-        </Field>
-      )}
-
-      <Field label="Venue environment">
-        <div className="grid grid-cols-2 gap-2">
-          {(["indoor", "outdoor"] as const).map((opt) => {
-            const active = form.venue_type === opt;
-            return (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => update({ venue_type: opt })}
-                className={`rounded-2xl border px-3 py-2.5 text-left transition ${
-                  active
-                    ? "border-emerald-core/60 bg-emerald-core/10 text-pearl"
-                    : "border-border bg-card/40 text-mist hover:text-pearl"
-                }`}
-              >
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
-                  {opt === "indoor" ? "Indoor" : "Outdoor"}
-                </p>
-                <p className="mt-0.5 text-xs leading-snug">
-                  {opt === "indoor"
-                    ? "Covered court or hall"
-                    : "Open-air pitch or park"}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-[11px] leading-snug text-mist/70">
-          {form.venue_type === "indoor"
-            ? "Protected from rain and weather interruptions."
-            : "Players may receive weather safety updates near session time."}
-        </p>
-      </Field>
-    </div>
+    <SessionVenueField
+      sportId={form.sport_id}
+      sportSlug={sportSlug}
+      sportLabel={sportLabel}
+      value={{
+        venue_id: form.venue_id,
+        venue_name: form.venue_name,
+        venue_address: form.venue_address,
+        venue_city: form.venue_city,
+        venue_sport_slugs: form.venue_sport_slugs,
+        lat: form.lat,
+        lng: form.lng,
+        venue_type: form.venue_type,
+      }}
+      onChange={(v) =>
+        update({
+          venue_id: v.venue_id,
+          venue_name: v.venue_name,
+          venue_address: v.venue_address,
+          venue_city: v.venue_city,
+          venue_sport_slugs: v.venue_sport_slugs ?? [],
+          lat: v.lat,
+          lng: v.lng,
+          venue_type: v.venue_type,
+        })
+      }
+    />
   );
 }
 
