@@ -816,6 +816,12 @@ function ArenaInner({
               side-by-side scores via fluid clamp() — never clips. */}
           <main className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-3 px-3 pb-3 sm:px-6 sm:pb-4 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col">
             {/* TIMER */}
+            {/* Completed-games recap strip (banks history immediately) */}
+            <RecapStrip
+              games={records?.completedGames ?? []}
+              onOpen={(n) => { safeHaptic(8); setGameDetailNum(n); }}
+            />
+
             <div
               role="timer"
               aria-live="off"
@@ -827,16 +833,58 @@ function ArenaInner({
               }}
             >
               {remaining === 0 && state?.status !== "idle" ? (
-                <span
-                  className={`${reducedMotion ? "" : "motion-safe:animate-pulse"} text-center`}
-                  style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
-                >
-                  FULL TIME
-                </span>
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <span
+                    className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+                    style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                  >
+                    FULL TIME
+                  </span>
+                  {prestigeLine && (
+                    <span
+                      className="font-display text-white/85"
+                      style={{ fontSize: "clamp(14px, 2.4vw, 26px)", maxWidth: "min(86vw, 720px)" }}
+                    >
+                      {prestigeLine}
+                    </span>
+                  )}
+                  {canControl && !finalized && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleControl(() => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }).then(invalidate))}
+                        className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
+                        style={{ background: themeTokens.accent }}
+                        aria-label="Start next game (rotates teams per fixtures)"
+                        title="Next Game — winner stays; next challenger comes on"
+                      >
+                        Next Game →
+                      </button>
+                      {(records?.leftRoster?.length || records?.rightRoster?.length) ? (
+                        <button
+                          type="button"
+                          onClick={() => { safeHaptic(8); setMvpSheetGame(Number(state?.game_number ?? 1)); }}
+                          className="min-h-[52px] rounded-full border border-yellow-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-yellow-300"
+                          aria-label="Pick this game's MVP"
+                        >
+                          <Trophy className="mr-1 inline h-4 w-4" aria-hidden /> Pick MVP
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => { if (window.confirm("Finalize session and bank to leaderboards?")) finalizeM.mutate(); }}
+                        disabled={finalizeM.isPending}
+                        className="min-h-[52px] rounded-full border border-emerald-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-emerald-200 disabled:opacity-60"
+                        aria-label="Finalize this session and post to leaderboards"
+                        title="Banks goals/assists/MVPs onto the Top Scorers, Top Assists, and MVP leaderboards"
+                      >
+                        <Sparkles className="mr-1 inline h-4 w-4" aria-hidden /> Finalize session
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
-                <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
-                  {fmt(remaining)}
-                </span>
+                <ArenaDigits seconds={remaining} />
               )}
             </div>
 
