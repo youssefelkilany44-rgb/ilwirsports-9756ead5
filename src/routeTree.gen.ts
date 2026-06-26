@@ -271,6 +271,7 @@ import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
 import { Route as AuthenticatedMeOrganizingRouteImport } from './routes/_authenticated/me.organizing'
+import { Route as AuthenticatedAdminUkSeoRouteImport } from './routes/_authenticated/admin.uk-seo'
 import { Route as AuthenticatedAdminSwErrorsRouteImport } from './routes/_authenticated/admin.sw-errors'
 import { Route as AuthenticatedAdminRpcErrorsRouteImport } from './routes/_authenticated/admin.rpc-errors'
 import { Route as AuthenticatedAdminDebugServerfnRouteImport } from './routes/_authenticated/admin.debug-serverfn'
@@ -1665,6 +1666,11 @@ const AuthenticatedMeOrganizingRoute =
     path: '/me/organizing',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedAdminUkSeoRoute = AuthenticatedAdminUkSeoRouteImport.update({
+  id: '/admin/uk-seo',
+  path: '/admin/uk-seo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminSwErrorsRoute =
   AuthenticatedAdminSwErrorsRouteImport.update({
     id: '/admin/sw-errors',
@@ -2162,6 +2168,7 @@ export interface FileRoutesByFullPath {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
@@ -2472,6 +2479,7 @@ export interface FileRoutesByTo {
   '/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRoute
@@ -2787,6 +2795,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/debug-serverfn': typeof AuthenticatedAdminDebugServerfnRoute
   '/_authenticated/admin/rpc-errors': typeof AuthenticatedAdminRpcErrorsRoute
   '/_authenticated/admin/sw-errors': typeof AuthenticatedAdminSwErrorsRoute
+  '/_authenticated/admin/uk-seo': typeof AuthenticatedAdminUkSeoRoute
   '/_authenticated/me/organizing': typeof AuthenticatedMeOrganizingRouteWithChildren
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRoute
@@ -3102,6 +3111,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/admin/uk-seo'
     | '/me/organizing'
     | '/chats/admin-support'
     | '/product/$slug'
@@ -3412,6 +3422,7 @@ export interface FileRouteTypes {
     | '/admin/debug-serverfn'
     | '/admin/rpc-errors'
     | '/admin/sw-errors'
+    | '/admin/uk-seo'
     | '/me/organizing'
     | '/chats/admin-support'
     | '/product/$slug'
@@ -3726,6 +3737,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/debug-serverfn'
     | '/_authenticated/admin/rpc-errors'
     | '/_authenticated/admin/sw-errors'
+    | '/_authenticated/admin/uk-seo'
     | '/_authenticated/me/organizing'
     | '/_tabs/chats_/admin-support'
     | '/_tabs/product/$slug'
@@ -5828,6 +5840,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMeOrganizingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin/uk-seo': {
+      id: '/_authenticated/admin/uk-seo'
+      path: '/admin/uk-seo'
+      fullPath: '/admin/uk-seo'
+      preLoaderRoute: typeof AuthenticatedAdminUkSeoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/sw-errors': {
       id: '/_authenticated/admin/sw-errors'
       path: '/admin/sw-errors'
@@ -6209,6 +6228,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
   AuthenticatedAdminSwErrorsRoute: typeof AuthenticatedAdminSwErrorsRoute
+  AuthenticatedAdminUkSeoRoute: typeof AuthenticatedAdminUkSeoRoute
   AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
 }
@@ -6219,6 +6239,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
   AuthenticatedAdminSwErrorsRoute: AuthenticatedAdminSwErrorsRoute,
+  AuthenticatedAdminUkSeoRoute: AuthenticatedAdminUkSeoRoute,
   AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
