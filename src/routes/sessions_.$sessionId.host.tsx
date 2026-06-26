@@ -46,6 +46,7 @@ import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
 import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsSheet";
 import { BackButton } from "@/components/navigation/BackButton";
+import FixturesBody from "@/components/sessions/host/FixturesBody";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
