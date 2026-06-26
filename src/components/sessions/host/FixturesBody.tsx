@@ -144,7 +144,7 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">⚡ Fixtures</p>
         <h2 className="mt-1 font-display text-lg text-pearl">Not for solo sports</h2>
         <p className="mt-2 text-sm text-mist">
-          Fixtures don't apply to {sportSlug}. Track personal times instead.
+          Fixtures don't apply to {effectiveSportSlug}. Track personal times instead.
         </p>
       </PremiumCard>
     );
