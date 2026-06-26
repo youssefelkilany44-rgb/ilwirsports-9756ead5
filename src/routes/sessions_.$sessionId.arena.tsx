@@ -9,11 +9,11 @@
  * row-change events re-anchor every mirror the instant a transition lands.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2 } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -31,6 +31,11 @@ import {
   adjustScore,
   endGameAndRotate,
   setArenaConfig,
+  recordGoal,
+  undoLastGoal,
+  setGameMvp,
+  finalizeSessionArena,
+  getArenaMatchRecords,
 } from "@/lib/session-arena.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -57,15 +62,34 @@ function ensureAC(): AudioContext | null {
   _ac = new Ctor();
   return _ac;
 }
-function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
+function fireBuzzer(kind: "horn" | "whistle" | "chime" | "siren", volume = 0.6) {
   const ac = ensureAC();
   if (!ac || volume <= 0) return;
   const now = ac.currentTime;
   const master = ac.createGain();
   master.gain.value = Math.max(0, Math.min(1, volume));
   master.connect(ac.destination);
-  if (kind === "horn") {
-    // Low square + saw blend ~2s — stadium horn feel.
+  if (kind === "siren") {
+    // ISO 8201 Temporal-Three "ILWIR siren": warble 2.8kHz↔3.5kHz,
+    // pattern 0.5s on / 0.5s off ×3, brief pause, repeat for ~5s.
+    const burst = (t0: number) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(2800, t0);
+      o.frequency.linearRampToValueAtTime(3500, t0 + 0.25);
+      o.frequency.linearRampToValueAtTime(2800, t0 + 0.5);
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.85, t0 + 0.02);
+      g.gain.setValueAtTime(0.85, t0 + 0.48);
+      g.gain.linearRampToValueAtTime(0, t0 + 0.5);
+      o.connect(g).connect(master);
+      o.start(t0);
+      o.stop(t0 + 0.52);
+    };
+    // pattern: 3 bursts (0,1.0,2.0) → pause → repeat (3.5,4.5) ~= 5s total.
+    [0, 1.0, 2.0, 3.5, 4.5].forEach((off) => burst(now + off));
+  } else if (kind === "horn") {
     [
       { type: "square" as OscillatorType, freq: 110, gain: 0.6 },
       { type: "sawtooth" as OscillatorType, freq: 146, gain: 0.4 },
@@ -95,7 +119,6 @@ function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
     o.start(now);
     o.stop(now + 1.0);
   } else {
-    // chime — bright triangle ding-ding.
     [880, 1320].forEach((freq, i) => {
       const o = ac.createOscillator();
       const g = ac.createGain();
@@ -110,6 +133,24 @@ function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
       o.stop(t + 0.65);
     });
   }
+}
+
+const PRESTIGE_LINES = [
+  "Full time. Strong finish — that's Respect. ILWIR.",
+  "Time's up, champions. Ikhlās in every minute.",
+  "Full time. You showed up and moved — barakah in that.",
+  "Whistle blown. Finishing on time is its own victory.",
+  "Mashallah — a full match, well played.",
+];
+function speakPrestige(line: string, soundOn: boolean) {
+  if (!soundOn) return;
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(line);
+    u.rate = 0.96; u.pitch = 1; u.volume = 0.95;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {/* */}
 }
 
 /* ────────────────────────────── component ────────────────────────────── */
@@ -247,14 +288,21 @@ function ArenaInner({
     try { window.localStorage.setItem("arena:volume", String(volume)); } catch {/* */}
   }, [volume]);
   const lastBuzzedGame = useRef<number | null>(null);
+  const [prestigeLine, setPrestigeLine] = useState<string | null>(null);
   useEffect(() => {
     if (!state || state.status !== "running") return;
     if (remaining === 0 && lastBuzzedGame.current !== state.game_number) {
       lastBuzzedGame.current = state.game_number;
+      // Full-time = ILWIR Temporal-Three siren (default) for ~5s.
       if (soundOn) {
-        try { fireBuzzer(state.buzzer ?? "horn", volume); } catch {/* */}
+        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
       }
-      setFlashUntil(Date.now() + 1500);
+      setFlashUntil(Date.now() + 5500);
+      const line = PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)];
+      setPrestigeLine(line);
+      speakPrestige(line, soundOn);
+      // Auto-clear the prestige caption after ~7s.
+      window.setTimeout(() => setPrestigeLine(null), 7000);
     }
   }, [remaining, state, soundOn, volume]);
 
@@ -394,6 +442,73 @@ function ArenaInner({
       mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } }),
     onSuccess: invalidate, onError: onErr,
   });
+
+  // Records — completed games, goals, MVPs, finalize state. Independent
+  // realtime channel keeps it streaming without forcing arena re-renders.
+  const fnRecords = useServerFn(getArenaMatchRecords);
+  const { data: records } = useQuery({
+    queryKey: ["arena-records", sessionId],
+    queryFn: () => fnRecords({ data: { session_id: sessionId } }),
+  });
+  useEffect(() => {
+    const ch = supabase
+      .channel(`arena-records:${sessionId}`)
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_goals", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }))
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }));
+    safeSubscribe(ch);
+    return () => { safeRemoveChannel(ch); };
+  }, [sessionId, qc]);
+
+  const fnGoal = useServerFn(recordGoal);
+  const fnUndo = useServerFn(undoLastGoal);
+  const fnMvp = useServerFn(setGameMvp);
+  const fnFinalize = useServerFn(finalizeSessionArena);
+  const goalM = useMutation({
+    mutationFn: (v: { side: "left" | "right"; scorer_user_id?: string | null; assist_user_id?: string | null }) =>
+      fnGoal({ data: { session_id: sessionId, ...v } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    },
+    onError: onErr,
+  });
+  const undoM = useMutation({
+    mutationFn: (side: "left" | "right") => fnUndo({ data: { session_id: sessionId, side } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    },
+    onError: onErr,
+  });
+  const mvpM = useMutation({
+    mutationFn: (v: { game_number: number; mvp_user_id: string | null }) =>
+      fnMvp({ data: { session_id: sessionId, ...v } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      toast.success("MVP saved");
+    },
+    onError: onErr,
+  });
+  const [finalSummary, setFinalSummary] = useState<any | null>(null);
+  const finalizeM = useMutation({
+    mutationFn: () => fnFinalize({ data: { session_id: sessionId } }),
+    onSuccess: (r: any) => {
+      setFinalSummary(r?.summary ?? null);
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      toast.success("Session finalized — banked to leaderboards");
+    },
+    onError: onErr,
+  });
+
+  // Goal-attribution sheet state
+  const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
+  const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
+  const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
+  const finalized = !!records?.finalized;
 
   // ── Offline awareness + optimistic-write queue ──────────────────────────
   // The local clock tick is fully autonomous (computed from started_at_ms),

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type BoardType = "xp" | "sessions_hosted" | "attendance" | "mvp" | "streak" | "club";
+export type BoardType = "xp" | "sessions_hosted" | "attendance" | "mvp" | "goals" | "assists" | "streak" | "club";
 export type Period = "weekly" | "monthly" | "all_time";
 export type ScopeType = "global" | "city" | "sport" | "club";
 

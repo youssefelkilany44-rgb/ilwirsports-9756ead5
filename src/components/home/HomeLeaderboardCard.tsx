@@ -19,6 +19,8 @@ const BOARD_LABEL: Record<string, string> = {
   sessions_hosted: "Hosted",
   attendance: "Attended",
   mvp: "MVPs",
+  goals: "Top Scorers",
+  assists: "Top Assists",
   streak: "Streak",
 };
 
