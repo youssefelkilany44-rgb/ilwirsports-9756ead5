@@ -223,6 +223,17 @@ function LeaderboardsPage() {
   const visible = rows.slice(0, visibleCount);
   const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);
 
+  const flagsFn = useServerFn(getLeaderboardSoftFlags);
+  const isScorerBoard = board === "top_scorers" || board === "top_assists" || board === "top_run_scorers" || board === "top_wicket_takers";
+  const { data: flagsData } = useQuery({
+    queryKey: ["lb-soft-flags", scopeType === "sport" ? scopeValue : null],
+    queryFn: () => flagsFn({ data: { sport: scopeType === "sport" ? scopeValue : null } }),
+    enabled: isScorerBoard,
+    staleTime: 5 * 60_000,
+  });
+  const flagMap: Record<string, any> = flagsData?.detail ?? {};
+
+
   // Hide Club board entirely if user has no clubs
   const boardList = useMemo(
     () => (opts?.myClubs?.length ? BOARDS : BOARDS.filter((b) => b.id !== "club")),
