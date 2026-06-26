@@ -78,7 +78,7 @@ export function SessionVenueField({
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
-  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null }) => void;
+  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null; issues: VenueFieldIssue[] }) => void;
   showError?: boolean;
 }) {
   const barakah = useApp((s) => s.barakah);
