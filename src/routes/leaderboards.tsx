@@ -78,7 +78,7 @@ function rankBadge(rank: number) {
   return "text-muted-foreground";
 }
 
-function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
+function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; softFlag?: { note?: string } | null }) {
   const unit =
     board === "xp" ? "XP"
     : board === "streak" ? "d"
@@ -88,6 +88,7 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
     : board === "top_run_scorers" ? "R"
     : board === "top_wicket_takers" ? "W"
     : "";
+
   return (
     <div
       className={cn(
