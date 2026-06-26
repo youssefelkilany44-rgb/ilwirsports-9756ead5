@@ -82,9 +82,10 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
   // Realtime: refetch on any vote insert/delete.
   useEffect(() => {
     if (status !== "completed") return;
-    const ch = safeSubscribe(
-      supabase.channel(`mvp-votes-${sessionId}`),
-      [
+    const ch = supabase
+      .channel(`mvp-votes-${sessionId}`)
+      .on(
+        "postgres_changes" as any,
         {
           event: "*",
           schema: "public",
@@ -92,8 +93,9 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           filter: `session_id=eq.${sessionId}`,
         },
         () => qc.invalidateQueries({ queryKey: qKey }),
-      ],
-      [
+      )
+      .on(
+        "postgres_changes" as any,
         {
           event: "UPDATE",
           schema: "public",
@@ -101,10 +103,10 @@ function SessionWrapupCardInner({ sessionId, status }: Props) {
           filter: `id=eq.${sessionId}`,
         },
         () => qc.invalidateQueries({ queryKey: qKey }),
-      ],
-    );
+      );
+    try { ch.subscribe(); } catch { /* ignore */ }
     return () => {
-      void safeRemoveChannel(ch);
+      try { void supabase.removeChannel(ch); } catch { /* ignore */ }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, status]);
