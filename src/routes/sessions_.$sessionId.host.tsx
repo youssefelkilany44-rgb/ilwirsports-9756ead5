@@ -218,6 +218,7 @@ function HostDashboard() {
             ["overview", "Overview"],
             ["people", "Participants"],
             ["fixtures", "Fixtures"],
+            ["arena", "Arena"],
             ["mvp", "MVP"],
             ["xp", "XP Feed"],
             ["polls", "Polls"],
