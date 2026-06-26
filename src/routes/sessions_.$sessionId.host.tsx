@@ -102,9 +102,9 @@ function HostDashboard() {
     enabled: !hostAccessError,
   });
 
-  const [tab, setTab] = useState<"overview" | "people" | "mvp" | "xp" | "polls">(
-    "overview",
-  );
+  const [tab, setTab] = useState<
+    "overview" | "people" | "fixtures" | "mvp" | "xp" | "polls"
+  >("overview");
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
 
