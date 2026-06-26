@@ -663,7 +663,7 @@ function ArenaInner({
             >
               {remaining === 0 && state?.status !== "idle" ? (
                 <span
-                  className="motion-safe:animate-pulse text-center"
+                  className={`${reducedMotion ? "" : "motion-safe:animate-pulse"} text-center`}
                   style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
                 >
                   FULL TIME
