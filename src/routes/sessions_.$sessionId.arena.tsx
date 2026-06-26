@@ -518,10 +518,16 @@ function ArenaInner({
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
           {(() => {
-            const queued =
-              scoreM.isPending || durationM.isPending || startM.isPending ||
-              pauseM.isPending || resumeM.isPending || resetM.isPending ||
-              endM.isPending || !!optimisticScore;
+            const pendingCount =
+              (scoreM.isPending ? 1 : 0) +
+              (durationM.isPending ? 1 : 0) +
+              (startM.isPending ? 1 : 0) +
+              (pauseM.isPending ? 1 : 0) +
+              (resumeM.isPending ? 1 : 0) +
+              (resetM.isPending ? 1 : 0) +
+              (endM.isPending ? 1 : 0) +
+              (optimisticScore ? 1 : 0);
+            const queued = pendingCount > 0;
             const showResync = !isOnline || queued;
             return (
               <>
@@ -537,14 +543,22 @@ function ArenaInner({
                   }`}
                   title={
                     !isOnline
-                      ? "Offline — synced locally, will catch up"
+                      ? `Offline — ${pendingCount} queued, will catch up`
                       : queued
-                        ? "Queued changes — syncing"
+                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing`
                         : "Live sync active"
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline — queued" : queued ? "Queued — syncing" : "Live sync"}
+                  {!isOnline ? "Offline" : queued ? "Syncing" : "Live sync"}
+                  {queued && (
+                    <span
+                      className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
+                      aria-label={`${pendingCount} queued writes`}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
                 </span>
                 {showResync && (
                   <button
@@ -554,6 +568,7 @@ function ArenaInner({
                     className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                     aria-label="Resync now"
                     title="Resync now"
+
                   >
                     {isResyncing
                       ? <Loader2 className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`} aria-hidden />
