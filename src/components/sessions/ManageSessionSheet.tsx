@@ -180,13 +180,41 @@ function MenuView({
   const lockMut = useMutation({
     mutationFn: () =>
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
+    onMutate: () => {
+      const next = !locked;
+      // Optimistic flip across any cached shape of the session detail.
+      qc.setQueriesData({ queryKey: ["session", session.id] }, (old: any) => {
+        if (!old) return old;
+        if (typeof old === "object" && "joins_locked" in old) {
+          return { ...old, joins_locked: next };
+        }
+        if (old?.session && typeof old.session === "object") {
+          return { ...old, session: { ...old.session, joins_locked: next } };
+        }
+        return old;
+      });
+      return { prev: locked };
+    },
     onSuccess: () => {
       toast.success(locked ? "Joins reopened" : "Joins locked");
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onClose();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't update joins"),
+    onError: (e: any, _v, ctx: any) => {
+      // Roll back optimistic flip.
+      qc.setQueriesData({ queryKey: ["session", session.id] }, (old: any) => {
+        if (!old) return old;
+        if (typeof old === "object" && "joins_locked" in old) {
+          return { ...old, joins_locked: ctx?.prev ?? locked };
+        }
+        if (old?.session) {
+          return { ...old, session: { ...old.session, joins_locked: ctx?.prev ?? locked } };
+        }
+        return old;
+      });
+      toast.error(e?.message ?? "Couldn't update joins");
+    },
   });
 
   const items: Array<{
