@@ -171,6 +171,8 @@ export function AuthField({
   required = true,
   minLength,
   disabled = false,
+  error,
+  id,
 }: {
   type?: string;
   placeholder: string;
@@ -181,15 +183,20 @@ export function AuthField({
   required?: boolean;
   minLength?: number;
   disabled?: boolean;
+  error?: string | null;
+  id?: string;
 }) {
+  const inputId = id ?? React.useId();
+  const errId = `${inputId}-err`;
   return (
     <div className="group relative">
       {icon && (
-        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mist transition-colors duration-200 group-focus-within:text-gold">
+        <span className="pointer-events-none absolute left-3.5 top-[22px] -translate-y-1/2 text-mist transition-colors duration-200 group-focus-within:text-gold">
           {icon}
         </span>
       )}
       <input
+        id={inputId}
         type={type}
         required={required}
         minLength={minLength}
@@ -198,11 +205,21 @@ export function AuthField({
         value={value}
         autoComplete={autoComplete}
         onChange={(e) => onChange(e.target.value)}
-        className={`${AUTH_TOKENS.field} ${icon ? "pl-10" : "pl-4"} disabled:cursor-not-allowed disabled:opacity-50`}
+        aria-invalid={!!error}
+        aria-describedby={error ? errId : undefined}
+        className={`${AUTH_TOKENS.field} ${icon ? "pl-10" : "pl-4"} disabled:cursor-not-allowed disabled:opacity-50 ${
+          error ? "border-red-400/60 focus:border-red-400 focus:ring-[oklch(0.65_0.20_25/0.30)]" : ""
+        }`}
       />
+      {error && (
+        <p id={errId} role="alert" className="mt-1 pl-1 text-[11px] font-medium text-red-300">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
+
 
 /* -----------------------------------------------------------
  * AuthPrimaryButton — emerald CTA with busy state.
