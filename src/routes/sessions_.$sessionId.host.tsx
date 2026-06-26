@@ -845,7 +845,16 @@ function People({ data }: { data: any }) {
   const payByUser = new Map<string, any>();
   ((data.payments as any[]) ?? []).forEach((p) => payByUser.set(p.user_id, p));
 
+  // Free-session detector — a session with no fee has nothing to pay, so
+  // we MUST NOT render any "Unpaid" chip for it (was incorrectly defaulting
+  // every joined player to red "Unpaid").
+  const sessionFeeCents = Number((data.session as any)?.fee_cents ?? 0);
+  const isFreeSession = !sessionFeeCents || sessionFeeCents <= 0;
+
   function paymentState(userId: string) {
+    if (isFreeSession) {
+      return { label: "Free", tone: "neutral" as const, plain: "Free session", status: "free", method: null as string | null };
+    }
     const p = payByUser.get(userId);
     if (!p) return { label: "Unpaid", tone: "rose" as const, plain: "Unpaid", status: "none", method: null as string | null };
     if (p.status === "approved")
