@@ -246,18 +246,36 @@ function ArenaInner({
   }, [remaining, state, soundOn, volume]);
 
   // Auto resync — recover from disconnects / backgrounding.
+  const [isResyncing, setIsResyncing] = useState(false);
+  const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
   useEffect(() => {
-    const resync = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-    const onVis = () => { if (document.visibilityState === "visible") resync(); };
-    window.addEventListener("online", resync);
-    window.addEventListener("focus", resync);
+    const resync = async (reason?: string) => {
+      setIsResyncing(true);
+      try {
+        await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+        setLastResyncAt(Date.now());
+        if (reason) {
+          // Soft toast only for user-initiated triggers
+        }
+      } finally {
+        // Small delay so the indicator is perceivable
+        window.setTimeout(() => setIsResyncing(false), 350);
+      }
+    };
+    const onOnline = () => resync("online");
+    const onFocus = () => resync("focus");
+    const onVis = () => { if (document.visibilityState === "visible") resync("visible"); };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
     const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") resync();
+      if (document.visibilityState === "visible") {
+        void qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      }
     }, 30000);
     return () => {
-      window.removeEventListener("online", resync);
-      window.removeEventListener("focus", resync);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(poll);
     };
