@@ -18,20 +18,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 
+export type VenueFieldIssue = "venue_type" | "address" | "coords";
+
+export type VenueValidation = {
+  valid: boolean;
+  issues: VenueFieldIssue[];
+  message: string | null;
+};
+
+export function validateSessionVenueDetailed(v: SessionVenueValue): VenueValidation {
+  const issues: VenueFieldIssue[] = [];
+  if (!v.venue_type) issues.push("venue_type");
+  if (!v.venue_address.trim()) issues.push("address");
+  if (v.lat == null || v.lng == null) issues.push("coords");
+
+  // venue_type-less drafts are allowed (parent decides when to show)
+  if (!v.venue_type) {
+    return { valid: issues.length === 0, issues, message: null };
+  }
+
+  let message: string | null = null;
+  if (issues.includes("address") && issues.includes("coords")) {
+    message = "Pick a venue, search an address, or drop a pin so players can find it.";
+  } else if (issues.includes("coords")) {
+    message = "Drop a pin or pick a nearby venue so we can show the map.";
+  } else if (issues.includes("address")) {
+    message = "Add a short address so players know where to go.";
+  }
+  return { valid: issues.length === 0, issues, message };
+}
+
+/** @deprecated use validateSessionVenueDetailed */
 export function validateSessionVenue(v: SessionVenueValue): string | null {
-  if (!v.venue_type) return null;
-  const hasAddress = !!v.venue_address.trim();
-  const hasCoords = v.lat != null && v.lng != null;
-  if (!hasAddress && !hasCoords) {
-    return "Pick a venue, search an address, or drop a pin so players can find it.";
-  }
-  if (!hasCoords) {
-    return "Drop a pin or pick a nearby venue so we can show the map.";
-  }
-  if (!hasAddress) {
-    return "Add a short address so players know where to go.";
-  }
-  return null;
+  return validateSessionVenueDetailed(v).message;
 }
 
 export type SessionVenueValue = {
@@ -59,7 +78,7 @@ export function SessionVenueField({
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
-  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null }) => void;
+  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null; issues: VenueFieldIssue[] }) => void;
   showError?: boolean;
 }) {
   const barakah = useApp((s) => s.barakah);
@@ -84,10 +103,12 @@ export function SessionVenueField({
     return () => clearTimeout(t);
   }, [mapReady]);
 
-  const error = useMemo(() => validateSessionVenue(value), [value]);
+  const validation = useMemo(() => validateSessionVenueDetailed(value), [value]);
+  const { message: error, issues } = validation;
   useEffect(() => {
-    onValidityChange?.({ valid: error === null, ready: mapReady, error });
-  }, [error, mapReady, onValidityChange]);
+    onValidityChange?.({ valid: validation.valid, ready: mapReady, error, issues });
+  }, [validation.valid, error, issues, mapReady, onValidityChange]);
+  const hasIssue = (k: VenueFieldIssue) => showError && issues.includes(k);
 
   if (!sportId) {
     return (
@@ -126,7 +147,9 @@ export function SessionVenueField({
         }
       />
 
-      <div className="relative">
+      <div
+        className={`relative rounded-3xl ${hasIssue("coords") ? "ring-2 ring-destructive/60" : ""}`}
+      >
         <VenueLiveMapCard
           venueName={value.venue_name}
           venueCity={value.venue_city}
@@ -149,6 +172,11 @@ export function SessionVenueField({
             <Skeleton className="h-full w-full rounded-3xl bg-card/70" />
           </div>
         )}
+        {hasIssue("coords") && (
+          <p className="mt-1.5 text-[11px] text-destructive">
+            Drop a pin or pick a nearby venue to set coordinates.
+          </p>
+        )}
       </div>
 
       {showError && error && (
@@ -161,7 +189,7 @@ export function SessionVenueField({
         </div>
       )}
 
-      {value.venue_address && (
+      {(value.venue_address || hasIssue("address")) && (
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
             Address (edit if needed)
@@ -169,16 +197,21 @@ export function SessionVenueField({
           <input
             value={value.venue_address}
             onChange={(e) => onChange({ ...value, venue_address: e.target.value })}
-            className="premium-input"
+            className={`premium-input ${hasIssue("address") ? "ring-2 ring-destructive/60" : ""}`}
+            aria-invalid={hasIssue("address") || undefined}
+            placeholder={hasIssue("address") ? "Add a short address players can find" : undefined}
           />
+          {hasIssue("address") && (
+            <p className="mt-1 text-[11px] text-destructive">Address is required.</p>
+          )}
         </label>
       )}
 
       <div>
-        <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-          Venue environment
+        <span className={`mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] ${hasIssue("venue_type") ? "text-destructive" : "text-mist"}`}>
+          Venue environment {hasIssue("venue_type") && <span className="ml-1 normal-case">— pick one</span>}
         </span>
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid grid-cols-2 gap-2 ${hasIssue("venue_type") ? "rounded-2xl ring-2 ring-destructive/60 p-1" : ""}`}>
           {(["indoor", "outdoor"] as const).map((opt) => {
             const active = value.venue_type === opt;
             return (

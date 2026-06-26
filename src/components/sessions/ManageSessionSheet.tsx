@@ -526,8 +526,8 @@ function VenueView({
     lng: session.lng ?? null,
     venue_type: (session.venue_type as "indoor" | "outdoor") ?? "outdoor",
   });
-  const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null }>(
-    { valid: true, ready: false, error: null },
+  const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null; issues: string[] }>(
+    { valid: true, ready: false, error: null, issues: [] },
   );
   const [attemptedSave, setAttemptedSave] = useState(false);
 
