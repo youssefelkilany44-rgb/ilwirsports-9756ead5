@@ -68,7 +68,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
 
   const sessionsCount = sessionsAttendedRes.count ?? 0;
   const hostedCount = sessionsHostedRes.count ?? 0;
-  const mvpCount = mvpRes.count ?? 0;
+  const mvpCount = (mvpRes.count ?? 0) + (sessionGameMvpRes.count ?? 0) + (sessionMvpRes.count ?? 0);
   const totalPoints = (rankingRes.data ?? []).reduce((a: number, r: any) => a + (r.points ?? 0), 0);
   const wins = (rankingRes.data ?? []).reduce((a: number, r: any) => a + (r.wins ?? 0), 0);
 
