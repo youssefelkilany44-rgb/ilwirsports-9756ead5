@@ -1808,10 +1808,18 @@ const FinalizeSummary = memo(function FinalizeSummary({
       else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
     } catch {/* */}
   }, [summary]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Session summary">
       <div
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border p-6"
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border p-6 focus:outline-none"
         style={{
           borderColor: `${accent}66`,
           background: isElite
