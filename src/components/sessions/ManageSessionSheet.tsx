@@ -44,9 +44,16 @@ type SessionLite = {
   description: string | null;
   start_at: string;
   end_at: string | null;
+  venue_id?: string | null;
   venue_name: string | null;
   venue_address: string | null;
+  venue_city?: string | null;
   venue_type: string;
+  lat?: number | null;
+  lng?: number | null;
+  sport_id?: string | null;
+  sport_name?: string | null;
+  sport_slug?: string | null;
   capacity: number;
   fee_cents: number;
   currency: string;
