@@ -3,6 +3,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
+import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
