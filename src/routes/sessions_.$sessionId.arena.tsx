@@ -1642,6 +1642,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
       className="absolute inset-0 z-40 flex items-end justify-center bg-black/70 p-3 sm:items-center"
@@ -1651,7 +1652,9 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6 focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
