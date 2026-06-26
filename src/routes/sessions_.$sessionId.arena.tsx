@@ -542,7 +542,21 @@ function ArenaInner({
     const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
     const nextRight = Math.max(0, side === "right" ? baseRight + delta : baseRight);
     setOptimisticScore({ left: nextLeft, right: nextRight });
-    scoreM.mutate({ side, delta });
+    if (delta > 0) {
+      // Pro host with a roster → open attribution sheet (1-tap "Skip" available).
+      const roster = side === "left" ? (records?.leftRoster ?? []) : (records?.rightRoster ?? []);
+      if (hasProArena && roster.length > 0) {
+        setGoalSheet({ side });
+        // Optimistic score is already applied; the sheet will record the goal
+        // server-side (which also bumps the official score). Avoid double-bump:
+        return;
+      }
+      // Free → anonymous goal (records to session_goals + bumps score).
+      goalM.mutate({ side });
+    } else {
+      // −1 → undo last goal on this side and decrement.
+      undoM.mutate(side);
+    }
   }
 
   function bumpDuration(deltaSec: number) {
