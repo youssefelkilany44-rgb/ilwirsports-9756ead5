@@ -189,7 +189,7 @@ export function SessionVenueField({
         </div>
       )}
 
-      {value.venue_address && (
+      {(value.venue_address || hasIssue("address")) && (
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
             Address (edit if needed)
@@ -197,8 +197,13 @@ export function SessionVenueField({
           <input
             value={value.venue_address}
             onChange={(e) => onChange({ ...value, venue_address: e.target.value })}
-            className="premium-input"
+            className={`premium-input ${hasIssue("address") ? "ring-2 ring-destructive/60" : ""}`}
+            aria-invalid={hasIssue("address") || undefined}
+            placeholder={hasIssue("address") ? "Add a short address players can find" : undefined}
           />
+          {hasIssue("address") && (
+            <p className="mt-1 text-[11px] text-destructive">Address is required.</p>
+          )}
         </label>
       )}
 
