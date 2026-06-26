@@ -516,25 +516,35 @@ function VenueView({
 }) {
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
-  const [name, setName] = useState(session.venue_name ?? "");
-  const [address, setAddress] = useState(session.venue_address ?? "");
-  const [vtype, setVtype] = useState<"indoor" | "outdoor">(
-    (session.venue_type as any) ?? "outdoor",
-  );
+  const [venue, setVenue] = useState<SessionVenueValue>({
+    venue_id: session.venue_id ?? null,
+    venue_name: session.venue_name ?? "",
+    venue_address: session.venue_address ?? "",
+    venue_city: session.venue_city ?? null,
+    lat: session.lat ?? null,
+    lng: session.lng ?? null,
+    venue_type: (session.venue_type as "indoor" | "outdoor") ?? "outdoor",
+  });
 
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
-      if ((name.trim() || null) !== (session.venue_name ?? null))
-        patch.venue_name = name.trim() || null;
-      if ((address.trim() || null) !== (session.venue_address ?? null))
-        patch.venue_address = address.trim() || null;
-      if (vtype !== session.venue_type) patch.venue_type = vtype;
+      if ((venue.venue_id ?? null) !== (session.venue_id ?? null))
+        patch.venue_id = venue.venue_id;
+      if ((venue.venue_name.trim() || null) !== (session.venue_name ?? null))
+        patch.venue_name = venue.venue_name.trim() || null;
+      if ((venue.venue_address.trim() || null) !== (session.venue_address ?? null))
+        patch.venue_address = venue.venue_address.trim() || null;
+      if ((venue.venue_city ?? null) !== (session.venue_city ?? null))
+        patch.venue_city = venue.venue_city;
+      if ((venue.lat ?? null) !== (session.lat ?? null)) patch.lat = venue.lat;
+      if ((venue.lng ?? null) !== (session.lng ?? null)) patch.lng = venue.lng;
+      if (venue.venue_type !== session.venue_type) patch.venue_type = venue.venue_type;
       if (!Object.keys(patch).length) throw new Error("Nothing changed");
       return update({ data: { session_id: session.id, patch } });
     },
     onSuccess: () => {
-      toast.success("Venue updated");
+      toast.success("Venue updated — squad notified");
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
@@ -543,36 +553,27 @@ function VenueView({
   });
 
   return (
-    <div className="space-y-3">
-      <Field label="Venue name">
-        <Input value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      <Field label="Address">
-        <Textarea
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          rows={2}
-        />
-      </Field>
-      <Field label="Environment">
-        <div className="grid grid-cols-2 gap-2">
-          {(["indoor", "outdoor"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setVtype(v)}
-              className={`rounded-xl border px-3 py-2 text-sm font-semibold capitalize transition ${
-                vtype === v
-                  ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                  : "border-border bg-card/60 text-mist hover:text-pearl"
-              }`}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Actions onBack={onBack} onSave={() => mut.mutate()} saving={mut.isPending} />
+    <div
+      className="space-y-4 pb-[env(safe-area-inset-bottom,0px)]"
+      style={{ maxHeight: "calc(100dvh - 8rem)", overflowY: "auto" }}
+    >
+      <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
+        Search an address, pick a nearby venue, or drop a pin on the map.
+        Players see the new venue + map instantly — no refresh needed.
+      </p>
+      <SessionVenueField
+        value={venue}
+        onChange={setVenue}
+        sportId={session.sport_id ?? null}
+        sportSlug={session.sport_slug ?? null}
+        sportLabel={session.sport_name ?? null}
+      />
+      <Actions
+        onBack={onBack}
+        onSave={() => mut.mutate()}
+        saving={mut.isPending}
+        saveLabel="Save changes"
+      />
     </div>
   );
 }
