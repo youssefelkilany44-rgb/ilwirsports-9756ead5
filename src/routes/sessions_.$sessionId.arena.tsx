@@ -37,6 +37,7 @@ import {
   finalizeSessionArena,
   getArenaMatchRecords,
 } from "@/lib/session-arena.functions";
+import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
