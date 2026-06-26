@@ -49,6 +49,7 @@ import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingMod
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
+import YourTeamCallout from "@/components/sessions/YourTeamCallout";
 import { useMutualContext } from "@/hooks/use-mutual-context";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
