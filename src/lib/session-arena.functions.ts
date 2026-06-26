@@ -1122,6 +1122,41 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     };
   });
 
+/* ─────────────────── getLeaderboardSoftFlags ───────────────────
+ * Returns the set of user_ids that have at least one recorded
+ * `arena_soft_flag` analytics event, optionally narrowed by sport.
+ * Used by cricket / scorer leaderboard rows to render a small badge. */
+export const getLeaderboardSoftFlags = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ sport: z.string().optional().nullable() }).parse(d ?? {}),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let q = supabaseAdmin
+        .from("analytics_events")
+        .select("user_id,props")
+        .eq("name", "arena_soft_flag")
+        .limit(500);
+      const { data: rows } = await q;
+      const ids = new Set<string>();
+      const detail = new Map<string, any>();
+      for (const r of (rows ?? []) as any[]) {
+        const sport = r?.props?.sport ?? null;
+        if (data.sport && sport && sport !== data.sport) continue;
+        if (r.user_id) {
+          ids.add(r.user_id);
+          if (!detail.has(r.user_id)) detail.set(r.user_id, r.props);
+        }
+      }
+      return { ids: Array.from(ids), detail: Object.fromEntries(detail) };
+    } catch {
+      return { ids: [] as string[], detail: {} as Record<string, any> };
+    }
+  });
+
+
+
 
 /* ───────────────────────── getArenaMatchRecords ───────────────────────── */
 export const getArenaMatchRecords = createServerFn({ method: "POST" })
