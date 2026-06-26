@@ -688,65 +688,112 @@ function NextUpPanel({
   teams,
   leftLabel,
   rightLabel,
+  leftColor,
+  rightColor,
   leftScore,
   rightScore,
   gameNumber,
   status,
   rotation,
+  remaining,
 }: {
   teams: any[];
   leftLabel: string;
   rightLabel: string;
+  leftColor: string;
+  rightColor: string;
   leftScore: number;
   rightScore: number;
   gameNumber: number;
   status: string;
   rotation: string;
+  remaining: number;
 }) {
   const sorted = [...teams].sort((a, b) => (a.team_index ?? 0) - (b.team_index ?? 0));
   const queue = sorted.filter(
     (t) => (t.team_name ?? "") !== leftLabel && (t.team_name ?? "") !== rightLabel,
   );
-  const winnerSide =
-    status === "ended" || status === "running" || status === "paused"
-      ? leftScore > rightScore
-        ? "left"
-        : rightScore > leftScore
-          ? "right"
-          : "draw"
-      : null;
+  const hasScores = leftScore > 0 || rightScore > 0 || status === "ended";
+  const winnerSide = hasScores
+    ? leftScore > rightScore
+      ? "left"
+      : rightScore > leftScore
+        ? "right"
+        : "draw"
+    : null;
   const stayLabel =
     winnerSide === "left" ? leftLabel : winnerSide === "right" ? rightLabel : null;
+  const stayColor =
+    winnerSide === "left" ? leftColor : winnerSide === "right" ? rightColor : "#ffffff";
   const nextChallenger = queue[0];
   const usesWinnerStays = rotation === "winner_stays";
+  const restartImminent =
+    status === "running" && remaining > 0 && remaining <= 15;
+  const restartNow = status === "ended" || (status === "running" && remaining === 0);
 
   return (
-    <div className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4">
+    <section
+      className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4"
+      aria-label={`Next up — Game ${gameNumber + 1}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
           Next Up · Game {gameNumber + 1}
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
-          {usesWinnerStays ? "Winner stays" : "Rotation"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
+            {usesWinnerStays ? "Winner stays on" : "Team rotation"}
+          </span>
+          {restartNow ? (
+            <span
+              className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-rose-200 motion-safe:animate-pulse"
+              role="status"
+              aria-live="polite"
+            >
+              Restart now
+            </span>
+          ) : restartImminent ? (
+            <span
+              className="rounded-full bg-yellow-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-yellow-200"
+              role="status"
+              aria-live="polite"
+            >
+              Restart in {remaining}s
+            </span>
+          ) : null}
+        </div>
       </div>
+
+      {usesWinnerStays && (
+        <p className="mt-2 text-[11px] text-white/50">
+          The winning team keeps the court; the next team in the queue challenges them.
+        </p>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {usesWinnerStays && stayLabel ? (
-          <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">
-            {stayLabel} stays
+          <span
+            className="rounded-full border px-3 py-1 text-xs font-bold"
+            style={{ borderColor: `${stayColor}66`, background: `${stayColor}1A`, color: stayColor }}
+          >
+            🏆 {stayLabel} stays
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70">
             Awaiting result
           </span>
         )}
-        <span className="text-white/40">vs</span>
+        <span className="text-white/40" aria-hidden>vs</span>
         {nextChallenger ? (
           <span
-            className="rounded-full border border-white/20 px-3 py-1 text-xs font-bold text-white"
-            style={{ color: nextChallenger.team_color }}
+            className="rounded-full border px-3 py-1 text-xs font-bold"
+            style={{
+              borderColor: `${nextChallenger.team_color ?? "#ffffff"}66`,
+              background: `${nextChallenger.team_color ?? "#ffffff"}14`,
+              color: nextChallenger.team_color ?? "#ffffff",
+            }}
           >
-            {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
+            Challenger · {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/50">
@@ -754,21 +801,25 @@ function NextUpPanel({
           </span>
         )}
       </div>
+
       {queue.length > 1 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
-          <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">Queue</span>
-          {queue.slice(1).map((t) => (
+          <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">
+            In queue
+          </span>
+          {queue.slice(1).map((t, i) => (
             <span
               key={t.id}
               className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/80"
               style={{ color: t.team_color }}
+              aria-label={`Position ${i + 2}: ${t.team_name ?? `Team ${t.team_index + 1}`}`}
             >
-              {t.team_name ?? `Team ${t.team_index + 1}`}
+              #{i + 2} · {t.team_name ?? `Team ${t.team_index + 1}`}
             </span>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
