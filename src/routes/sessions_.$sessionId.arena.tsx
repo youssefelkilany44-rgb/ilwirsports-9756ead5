@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2 } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -246,18 +246,36 @@ function ArenaInner({
   }, [remaining, state, soundOn, volume]);
 
   // Auto resync — recover from disconnects / backgrounding.
+  const [isResyncing, setIsResyncing] = useState(false);
+  const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
   useEffect(() => {
-    const resync = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-    const onVis = () => { if (document.visibilityState === "visible") resync(); };
-    window.addEventListener("online", resync);
-    window.addEventListener("focus", resync);
+    const resync = async (reason?: string) => {
+      setIsResyncing(true);
+      try {
+        await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+        setLastResyncAt(Date.now());
+        if (reason) {
+          // Soft toast only for user-initiated triggers
+        }
+      } finally {
+        // Small delay so the indicator is perceivable
+        window.setTimeout(() => setIsResyncing(false), 350);
+      }
+    };
+    const onOnline = () => resync("online");
+    const onFocus = () => resync("focus");
+    const onVis = () => { if (document.visibilityState === "visible") resync("visible"); };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
     const poll = window.setInterval(() => {
-      if (document.visibilityState === "visible") resync();
+      if (document.visibilityState === "visible") {
+        void qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      }
     }, 30000);
     return () => {
-      window.removeEventListener("online", resync);
-      window.removeEventListener("focus", resync);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(poll);
     };
@@ -278,6 +296,13 @@ function ArenaInner({
       .catch(() => {/* */});
     return () => { cancelled = true; };
   }, [qrOpen, mirrorUrl]);
+  // Escape to close QR modal
+  useEffect(() => {
+    if (!qrOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setQrOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [qrOpen]);
 
   // Flash overlay
   const [flashUntil, setFlashUntil] = useState(0);
@@ -327,7 +352,7 @@ function ArenaInner({
   const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const resumeM = useMutation({ mutationFn: () => mutators.fnResume({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
-  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: invalidate, onError: onErr });
+  const resetM = useMutation({ mutationFn: () => mutators.fnReset({ data: { session_id: sessionId } }), onSuccess: () => { invalidate(); toast.success("Game reset — scores cleared, clock restarted"); }, onError: onErr });
   const scoreM = useMutation({
     mutationFn: (v: { side: "left" | "right"; delta: number }) =>
       mutators.fnScore({ data: { session_id: sessionId, ...v } }),
@@ -368,7 +393,32 @@ function ArenaInner({
       className="fixed inset-0 flex flex-col overflow-hidden"
       style={{ background: themeTokens.bg }}
     >
-      <span className="sr-only" role="status" aria-live="polite">{srMessage}</span>
+      <span className="sr-only" role="status" aria-live="polite">
+        {isResyncing ? "Resyncing live state" : srMessage}
+      </span>
+
+      {/* Resync indicator */}
+      {isResyncing && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-white/20 bg-black/70 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-white/90 shadow-lg"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+            Resyncing…
+          </span>
+        </div>
+      )}
+      {!isResyncing && lastResyncAt && Date.now() - lastResyncAt < 2500 && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-200 shadow-lg"
+          role="status"
+          aria-live="polite"
+        >
+          Live state recovered
+        </div>
+      )}
 
       {/* Top bar */}
       <header className="relative z-10 flex items-center gap-3 px-4 py-3">
@@ -390,15 +440,33 @@ function ArenaInner({
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
-          <div className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1">
+          <div
+            className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
+            role="group"
+            aria-label="Buzzer audio controls"
+          >
             <button
-              onClick={() => setSoundOn((v) => !v)}
-              className="grid h-9 w-9 place-items-center rounded-full text-white focus-visible:ring-2"
+              type="button"
+              onClick={() => {
+                const next = !soundOn;
+                setSoundOn(next);
+                toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  const next = !soundOn;
+                  setSoundOn(next);
+                  toast.success(next ? "Buzzer unmuted" : "Buzzer muted on this device");
+                }
+              }}
+              className="grid h-11 w-11 place-items-center rounded-full text-white focus-visible:outline-none focus-visible:ring-2"
               style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
-              aria-label={soundOn ? "Mute buzzer" : "Unmute buzzer"}
+              aria-label={soundOn ? "Mute buzzer on this device" : "Unmute buzzer on this device"}
               aria-pressed={!soundOn}
+              title={soundOn ? "Mute buzzer" : "Unmute buzzer"}
             >
-              {soundOn && volume > 0 ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+              {soundOn && volume > 0 ? <Volume2 className="h-5 w-5" aria-hidden /> : <VolumeX className="h-5 w-5" aria-hidden />}
             </button>
             <input
               type="range"
@@ -412,7 +480,11 @@ function ArenaInner({
                 if (v > 0 && !soundOn) setSoundOn(true);
               }}
               aria-label="Buzzer volume"
-              className="h-1 w-24 cursor-pointer accent-white"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((soundOn ? volume : 0) * 100)}
+              aria-valuetext={`${Math.round((soundOn ? volume : 0) * 100)} percent`}
+              className="h-2 w-24 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             />
           </div>
           {canControl && (
@@ -518,11 +590,14 @@ function ArenaInner({
                 teams={data.teams as any[]}
                 leftLabel={state?.left_label ?? "Team A"}
                 rightLabel={state?.right_label ?? "Team B"}
+                leftColor={state?.left_color ?? "#10b981"}
+                rightColor={state?.right_color ?? "#f43f5e"}
                 leftScore={Number(state?.left_score ?? 0)}
                 rightScore={Number(state?.right_score ?? 0)}
                 gameNumber={Number(state?.game_number ?? 1)}
                 status={String(state?.status ?? "idle")}
                 rotation={String((state as any)?.rotation_mode ?? "winner_stays")}
+                remaining={remaining}
               />
             )}
           </main>
@@ -599,10 +674,20 @@ function ArenaInner({
             <p className="mt-3 break-all text-[11px] text-white/50">{mirrorUrl}</p>
             <div className="mt-4 flex justify-center gap-2">
               <button
-                onClick={() => {
-                  try { void navigator.clipboard?.writeText(mirrorUrl); toast.success("Link copied"); } catch {/* */}
+                onClick={async () => {
+                  try {
+                    if (navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(mirrorUrl);
+                      toast.success("Mirror link copied to clipboard");
+                    } else {
+                      throw new Error("Clipboard unavailable");
+                    }
+                  } catch {
+                    toast.error("Couldn't copy link — long-press the URL to copy manually");
+                  }
                 }}
-                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="Copy live mirror link to clipboard"
               >
                 Copy link
               </button>
@@ -625,65 +710,112 @@ function NextUpPanel({
   teams,
   leftLabel,
   rightLabel,
+  leftColor,
+  rightColor,
   leftScore,
   rightScore,
   gameNumber,
   status,
   rotation,
+  remaining,
 }: {
   teams: any[];
   leftLabel: string;
   rightLabel: string;
+  leftColor: string;
+  rightColor: string;
   leftScore: number;
   rightScore: number;
   gameNumber: number;
   status: string;
   rotation: string;
+  remaining: number;
 }) {
   const sorted = [...teams].sort((a, b) => (a.team_index ?? 0) - (b.team_index ?? 0));
   const queue = sorted.filter(
     (t) => (t.team_name ?? "") !== leftLabel && (t.team_name ?? "") !== rightLabel,
   );
-  const winnerSide =
-    status === "ended" || status === "running" || status === "paused"
-      ? leftScore > rightScore
-        ? "left"
-        : rightScore > leftScore
-          ? "right"
-          : "draw"
-      : null;
+  const hasScores = leftScore > 0 || rightScore > 0 || status === "ended";
+  const winnerSide = hasScores
+    ? leftScore > rightScore
+      ? "left"
+      : rightScore > leftScore
+        ? "right"
+        : "draw"
+    : null;
   const stayLabel =
     winnerSide === "left" ? leftLabel : winnerSide === "right" ? rightLabel : null;
+  const stayColor =
+    winnerSide === "left" ? leftColor : winnerSide === "right" ? rightColor : "#ffffff";
   const nextChallenger = queue[0];
   const usesWinnerStays = rotation === "winner_stays";
+  const restartImminent =
+    status === "running" && remaining > 0 && remaining <= 15;
+  const restartNow = status === "ended" || (status === "running" && remaining === 0);
 
   return (
-    <div className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4">
+    <section
+      className="mt-6 w-full max-w-6xl rounded-2xl border border-white/10 bg-black/30 p-4"
+      aria-label={`Next up — Game ${gameNumber + 1}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
           Next Up · Game {gameNumber + 1}
         </span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
-          {usesWinnerStays ? "Winner stays" : "Rotation"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">
+            {usesWinnerStays ? "Winner stays on" : "Team rotation"}
+          </span>
+          {restartNow ? (
+            <span
+              className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-rose-200 motion-safe:animate-pulse"
+              role="status"
+              aria-live="polite"
+            >
+              Restart now
+            </span>
+          ) : restartImminent ? (
+            <span
+              className="rounded-full bg-yellow-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.22em] text-yellow-200"
+              role="status"
+              aria-live="polite"
+            >
+              Restart in {remaining}s
+            </span>
+          ) : null}
+        </div>
       </div>
+
+      {usesWinnerStays && (
+        <p className="mt-2 text-[11px] text-white/50">
+          The winning team keeps the court; the next team in the queue challenges them.
+        </p>
+      )}
+
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {usesWinnerStays && stayLabel ? (
-          <span className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-300">
-            {stayLabel} stays
+          <span
+            className="rounded-full border px-3 py-1 text-xs font-bold"
+            style={{ borderColor: `${stayColor}66`, background: `${stayColor}1A`, color: stayColor }}
+          >
+            🏆 {stayLabel} stays
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/70">
             Awaiting result
           </span>
         )}
-        <span className="text-white/40">vs</span>
+        <span className="text-white/40" aria-hidden>vs</span>
         {nextChallenger ? (
           <span
-            className="rounded-full border border-white/20 px-3 py-1 text-xs font-bold text-white"
-            style={{ color: nextChallenger.team_color }}
+            className="rounded-full border px-3 py-1 text-xs font-bold"
+            style={{
+              borderColor: `${nextChallenger.team_color ?? "#ffffff"}66`,
+              background: `${nextChallenger.team_color ?? "#ffffff"}14`,
+              color: nextChallenger.team_color ?? "#ffffff",
+            }}
           >
-            {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
+            Challenger · {nextChallenger.team_name ?? `Team ${nextChallenger.team_index + 1}`}
           </span>
         ) : (
           <span className="rounded-full border border-white/15 px-3 py-1 text-xs font-bold text-white/50">
@@ -691,21 +823,25 @@ function NextUpPanel({
           </span>
         )}
       </div>
+
       {queue.length > 1 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3">
-          <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">Queue</span>
-          {queue.slice(1).map((t) => (
+          <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-white/40">
+            In queue
+          </span>
+          {queue.slice(1).map((t, i) => (
             <span
               key={t.id}
               className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/80"
               style={{ color: t.team_color }}
+              aria-label={`Position ${i + 2}: ${t.team_name ?? `Team ${t.team_index + 1}`}`}
             >
-              {t.team_name ?? `Team ${t.team_index + 1}`}
+              #{i + 2} · {t.team_name ?? `Team ${t.team_index + 1}`}
             </span>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -729,92 +865,155 @@ function ControlBar({
   const [winnerPickerOpen, setWinnerPickerOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const resetCancelRef = useRef<HTMLButtonElement>(null);
+  const winnerCancelRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes any open popovers
+  useEffect(() => {
+    if (!winnerPickerOpen && !resetConfirmOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setWinnerPickerOpen(false);
+        setResetConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [winnerPickerOpen, resetConfirmOpen]);
+
+  // Autofocus cancel button (safe default) on dialog open
+  useEffect(() => {
+    if (resetConfirmOpen) resetCancelRef.current?.focus();
+  }, [resetConfirmOpen]);
+  useEffect(() => {
+    if (winnerPickerOpen) winnerCancelRef.current?.focus();
+  }, [winnerPickerOpen]);
+
   if (hidden) {
     return (
       <button
         onClick={() => setHidden(false)}
-        className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white"
+        className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+        aria-label="Show arena controls"
       >
         Show controls
       </button>
     );
   }
   return (
-    <footer className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3">
+    <footer
+      className="relative z-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/10 bg-black/40 px-3 py-3"
+      role="toolbar"
+      aria-label="Arena clock and score controls"
+    >
       {status === "idle" || status === "ended" ? (
         <button
           onClick={onStart}
-          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
+          aria-label="Start clock"
         >
           Start
         </button>
       ) : status === "running" ? (
-        <button onClick={onPause} className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white">Pause</button>
+        <button
+          onClick={onPause}
+          className="min-h-[56px] rounded-full border border-white/20 px-6 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="Pause clock"
+        >
+          Pause
+        </button>
       ) : (
         <button
           onClick={onResume}
-          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black"
+          className="min-h-[56px] rounded-full px-6 font-display text-base font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2 focus-visible:ring-white"
           style={{ background: accent }}
+          aria-label="Resume clock"
         >
           Resume
         </button>
       )}
       <button
         onClick={() => setResetConfirmOpen(true)}
-        className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white"
+        className="inline-flex min-h-[56px] items-center gap-2 rounded-full border border-white/20 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+        aria-haspopup="dialog"
+        aria-expanded={resetConfirmOpen}
+        aria-label="Reset current game"
       >
-        <RotateCcw className="h-4 w-4" /> Reset game
+        <RotateCcw className="h-4 w-4" aria-hidden /> Reset game
       </button>
       <button
         onClick={() => setWinnerPickerOpen(true)}
-        className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300"
+        className="min-h-[56px] rounded-full border border-yellow-400/60 px-5 font-bold uppercase tracking-[0.22em] text-yellow-300 focus-visible:ring-2 focus-visible:ring-yellow-300"
+        aria-haspopup="dialog"
+        aria-expanded={winnerPickerOpen}
+        aria-label="End current game and pick winner"
       >
         End game
       </button>
       <button
         onClick={() => setHidden(true)}
-        className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70"
+        className="min-h-[56px] rounded-full border border-white/15 px-4 text-xs font-bold uppercase tracking-[0.22em] text-white/70 focus-visible:ring-2 focus-visible:ring-white"
+        aria-label="Hide arena controls"
       >
         Hide controls
       </button>
 
       {winnerPickerOpen && (
-        <div className="absolute inset-x-0 bottom-full mb-2 flex justify-center gap-2 px-3">
+        <div
+          className="absolute inset-x-0 bottom-full mb-2 flex flex-wrap justify-center gap-2 px-3"
+          role="dialog"
+          aria-modal="false"
+          aria-label="Pick the winning side"
+        >
           {(["left", "right", "draw"] as const).map((w) => (
             <button
               key={w}
               onClick={() => { onEnd(w); setWinnerPickerOpen(false); }}
-              className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white"
+              className="min-h-[56px] rounded-full bg-black/70 px-5 font-bold uppercase tracking-[0.22em] text-white focus-visible:ring-2 focus-visible:ring-white"
+              aria-label={w === "draw" ? "Record a draw" : `${w} side wins`}
             >
               {w === "draw" ? "Draw" : `${w} wins`}
             </button>
           ))}
           <button
+            ref={winnerCancelRef}
             onClick={() => setWinnerPickerOpen(false)}
-            className="min-h-[56px] rounded-full border border-white/20 px-4 text-white"
+            className="min-h-[56px] rounded-full border border-white/20 px-4 text-white focus-visible:ring-2 focus-visible:ring-white"
+            aria-label="Cancel end game"
           >
             Cancel
           </button>
         </div>
       )}
       {resetConfirmOpen && (
-        <div className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-2 px-3">
+        <div
+          className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-2 px-3"
+          role="dialog"
+          aria-modal="false"
+          aria-labelledby="reset-game-title"
+          aria-describedby="reset-game-desc"
+        >
           <div className="max-w-md rounded-2xl border border-white/15 bg-black/85 p-4 text-center">
-            <p className="font-display text-sm font-bold text-white">Reset current game?</p>
-            <p className="mt-1 text-xs text-white/60">
+            <p id="reset-game-title" className="font-display text-sm font-bold text-white">
+              Reset current game?
+            </p>
+            <p id="reset-game-desc" className="mt-1 text-xs text-white/60">
               Scores return to 0–0 and the countdown restarts. The session keeps running and prior games stay logged.
             </p>
             <div className="mt-3 flex justify-center gap-2">
               <button
+                ref={resetCancelRef}
                 onClick={() => setResetConfirmOpen(false)}
-                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white"
+                aria-label="Cancel reset"
               >
                 Cancel
               </button>
               <button
                 onClick={() => { onReset(); setResetConfirmOpen(false); }}
-                className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full bg-rose-500 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-rose-200"
+                aria-label="Confirm reset current game"
               >
                 Reset game
               </button>
