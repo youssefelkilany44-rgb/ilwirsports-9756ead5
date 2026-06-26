@@ -885,11 +885,35 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
 
     // Soft-flag implausible inputs (per research; record-don't-block).
     const totalGamesPlayed = (games ?? []).length;
+    const softFlags: Array<{ user_id: string; kind: string; value: number; games: number; sport: string | null; note: string }> = [];
     for (const [uid, n] of scorerTally) {
       if (n > 15 && totalGamesPlayed <= 1) {
-        console.warn(`[arena.finalize] soft-flag: user ${uid} scored ${n} in ${totalGamesPlayed} game(s) — ${meta.sport ?? "?"}`);
+        const flag = {
+          user_id: uid, kind: "implausible_scorer_count",
+          value: n, games: totalGamesPlayed, sport: meta.sport ?? null,
+          note: `${n} ${cfg.scoreUnitLabel.toLowerCase()}s in ${totalGamesPlayed} game(s)`,
+        };
+        softFlags.push(flag);
+        console.warn(`[arena.finalize] soft-flag:`, flag);
       }
     }
+    // Persist soft flags to analytics_events so leaderboard rows can surface them.
+    if (softFlags.length) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("analytics_events").insert(
+          softFlags.map((f) => ({
+            event_name: "arena_soft_flag",
+            user_id: f.user_id,
+            session_id: data.session_id,
+            properties: f as any,
+          }))
+        );
+      } catch (e) {
+        console.warn("[arena.finalize] soft-flag persist failed", (e as Error).message);
+      }
+    }
+
 
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
     for (const [uid] of mvpTally) {
