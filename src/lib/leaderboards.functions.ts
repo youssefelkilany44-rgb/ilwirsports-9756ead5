@@ -1,7 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-export type BoardType = "xp" | "sessions_hosted" | "attendance" | "mvp" | "goals" | "assists" | "streak" | "club";
+export type BoardType =
+  | "xp"
+  | "sessions_hosted"
+  | "attendance"
+  | "mvp"
+  | "goals"
+  | "assists"
+  | "streak"
+  | "club"
+  // Phase C3.5 — sport-agnostic boards (sport-filterable via scope_type='sport').
+  | "top_scorers"
+  | "top_assists"
+  | "top_run_scorers"
+  | "top_wicket_takers";
 export type Period = "weekly" | "monthly" | "all_time";
 export type ScopeType = "global" | "city" | "sport" | "club";
 

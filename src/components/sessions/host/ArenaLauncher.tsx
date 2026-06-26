@@ -100,6 +100,36 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
   const duration = state?.duration_seconds ?? 420;
   const theme = state?.theme ?? "obsidian";
   const buzzer = state?.buzzer ?? "horn";
+  const cfg = (data as any).arenaConfig as
+    | { engine: "clock_goal" | "target_set" | "solo_none"; scoreUnitLabel: string; targetScore: number | null; setsToWin: number | null; hasClock: boolean }
+    | undefined;
+  const sportLabel = (data as any).session?.sport ?? "This sport";
+
+  // Solo sports: no scoreboard. Teaching card instead.
+  if (cfg?.engine === "solo_none") {
+    return (
+      <div className="space-y-4 pb-8">
+        <div className="rounded-3xl border border-emerald-glow/40 bg-gradient-onyx p-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">No scoreboard needed</p>
+          <p className="mt-2 font-display text-xl font-bold text-pearl">
+            {sportLabel} runs on check-in, not a scoreboard.
+          </p>
+          <p className="mt-2 text-sm text-mist">
+            Use the SCAN QR flow to verify attendance — that drives streaks, XP and
+            community leaderboards for {sportLabel}.
+          </p>
+          <Link
+            to="/sessions/$sessionId"
+            params={{ sessionId }}
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-glow/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.22em] text-emerald-glow"
+          >
+            <ShieldCheck className="h-4 w-4" /> Open roster &amp; scan
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 pb-8">
@@ -112,10 +142,15 @@ export function ArenaLauncher({ sessionId }: { sessionId: string }) {
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] opacity-80">ILWIR Arena</p>
           <p className="font-display text-2xl font-bold">Open Arena display</p>
-          <p className="mt-1 text-xs opacity-80">Full-screen timer + scoreboard. Cast to iPad / TV.</p>
+          <p className="mt-1 text-xs opacity-80">
+            {cfg?.engine === "target_set"
+              ? `Best-of-${(cfg.setsToWin ?? 2) * 2 - 1} · first to ${cfg.targetScore} ${cfg.scoreUnitLabel.toLowerCase()}s`
+              : "Full-screen timer + scoreboard. Cast to iPad / TV."}
+          </p>
         </div>
         <ArrowRight className="h-7 w-7 transition group-hover:translate-x-1" aria-hidden />
       </Link>
+
 
       {/* Duration */}
       <section className="rounded-2xl border border-border bg-card p-4">

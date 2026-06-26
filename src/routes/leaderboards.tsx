@@ -38,8 +38,10 @@ const BOARDS: { id: BoardType; label: string; icon: any; hint: string }[] = [
   { id: "sessions_hosted", label: "Hosted", icon: Crown, hint: "Sessions hosted" },
   { id: "attendance", label: "Attended", icon: Users, hint: "Sessions attended" },
   { id: "mvp", label: "MVPs", icon: Trophy, hint: "MVP awards won" },
-  { id: "goals", label: "Top Scorers", icon: Target, hint: "Most goals across sessions" },
-  { id: "assists", label: "Top Assists", icon: Sparkles, hint: "Most assists across sessions" },
+  { id: "top_scorers", label: "Top Scorers", icon: Target, hint: "Goals, points & tries across sports — filter by sport" },
+  { id: "top_assists", label: "Top Assists", icon: Sparkles, hint: "Most assists across sessions — filter by sport" },
+  { id: "top_run_scorers", label: "Top Run Scorers", icon: Target, hint: "Cricket — most runs scored" },
+  { id: "top_wicket_takers", label: "Top Wicket Takers", icon: Trophy, hint: "Cricket — most wickets taken" },
   { id: "streak", label: "Streak", icon: Flame, hint: "Current streak" },
   { id: "club", label: "Club", icon: Medal, hint: "Your club rankings" },
 ];
@@ -81,8 +83,10 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
     board === "xp" ? "XP"
     : board === "streak" ? "d"
     : board === "mvp" ? "MVP"
-    : board === "goals" ? "G"
-    : board === "assists" ? "A"
+    : board === "goals" || board === "top_scorers" ? "pts"
+    : board === "assists" || board === "top_assists" ? "A"
+    : board === "top_run_scorers" ? "R"
+    : board === "top_wicket_takers" ? "W"
     : "";
   return (
     <div

@@ -25,6 +25,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
+import { getArenaSportConfig } from "@/lib/arena-sport-config";
+
 type Sb = any;
 
 async function loadSessionMeta(
@@ -37,13 +39,27 @@ async function loadSessionMeta(
   is_golden: boolean;
   host_tier: MembershipTier;
   host_trial_session: string | null;
+  sport: string | null;
+  sport_id: string | null;
+  flex_match_id: string | null;
 }> {
   const { data: s } = await supabase
     .from("sessions")
-    .select("title,host_id,status,is_golden")
+    .select("title,host_id,status,is_golden,sport_id,flex_match_id")
     .eq("id", sessionId)
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
+  let sport: string | null = null;
+  if ((s as any).sport_id) {
+    try {
+      const { data: sp } = await supabase
+        .from("sports")
+        .select("name")
+        .eq("id", (s as any).sport_id)
+        .maybeSingle();
+      sport = (sp as any)?.name ?? null;
+    } catch {/* ignore */}
+  }
   let host_tier: MembershipTier = "free";
   let host_trial_session: string | null = null;
   try {
@@ -76,6 +92,9 @@ async function loadSessionMeta(
     is_golden: !!(s as any).is_golden,
     host_tier,
     host_trial_session,
+    sport,
+    sport_id: (s as any).sport_id ?? null,
+    flex_match_id: (s as any).flex_match_id ?? null,
   };
 }
 
@@ -621,7 +640,11 @@ export const getArenaState = createServerFn({ method: "POST" })
         host_id: meta.host_id,
         status: meta.status,
         is_golden: meta.is_golden,
+        sport: meta.sport,
+        sport_id: meta.sport_id,
+        flex_match_id: meta.flex_match_id,
       },
+      arenaConfig: getArenaSportConfig(meta.sport),
       canControl,
       isHost,
       myTier,
@@ -800,19 +823,42 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
 
+    const cfg = getArenaSportConfig(meta.sport);
+    const sportScope = meta.sport ?? null;
+
+    // Solo sports → nothing to finalize. Idempotent ack.
+    if (cfg.engine === "solo_none") {
+      return {
+        ok: true, finalized: true, skipped: "solo_none" as const,
+        summary: {
+          topScorer: null, topAssister: null, mostMvps: null,
+          totalGoals: 0, gamesPlayed: 0, perPlayer: [] as any[],
+          sport: sportScope, engine: cfg.engine, racquetResultOnly: false,
+        },
+      };
+    }
+
     const { data: state } = await supabase
       .from("session_match_state")
       .select("finalized_at")
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if ((state as any)?.finalized_at) {
-      // Idempotent
-    } else {
+    if (!(state as any)?.finalized_at) {
       await supabase
         .from("session_match_state")
         .update({ finalized_at: new Date().toISOString(), updated_by: userId })
         .eq("session_id", data.session_id);
     }
+
+    // ── Anti-gaming gate (light) ─────────────────────────────────────────
+    // Only sessions with at least one QR-verified attendee contribute to
+    // GLOBAL boards. Unverified sessions still bank session-local state.
+    const { count: attendedCount } = await supabase
+      .from("session_participants")
+      .select("user_id", { count: "exact", head: true })
+      .eq("session_id", data.session_id)
+      .eq("status", "attended");
+    const qrVerified = (attendedCount ?? 0) > 0;
 
     // Aggregate session stats
     const [{ data: goals }, { data: games }] = await Promise.all([
@@ -822,7 +868,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         .eq("session_id", data.session_id),
       supabase
         .from("session_game_log")
-        .select("mvp_user_id")
+        .select("mvp_user_id,left_score,right_score,winner_side,left_label,right_label")
         .eq("session_id", data.session_id),
     ]);
 
@@ -837,6 +883,14 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       if (r.mvp_user_id) mvpTally.set(r.mvp_user_id, (mvpTally.get(r.mvp_user_id) ?? 0) + 1);
     }
 
+    // Soft-flag implausible inputs (per research; record-don't-block).
+    const totalGamesPlayed = (games ?? []).length;
+    for (const [uid, n] of scorerTally) {
+      if (n > 15 && totalGamesPlayed <= 1) {
+        console.warn(`[arena.finalize] soft-flag: user ${uid} scored ${n} in ${totalGamesPlayed} game(s) — ${meta.sport ?? "?"}`);
+      }
+    }
+
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
     for (const [uid] of mvpTally) {
       try {
@@ -848,7 +902,94 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       } catch {/* unique conflict ok */}
     }
 
-    // Trigger the global leaderboard recompute (same path mvp uses).
+    // ── Racquet sports (arenaOwnsRanking=false) ──────────────────────────
+    // Tennis/Padel/Badminton/Pickleball/Table Tennis: NEVER write scorer
+    // boards. Record result; if linked to a Flex match, ping the result
+    // path so Glicko/Flex picks it up. Otherwise just keep session_game_log.
+    const racquetResultOnly = !cfg.arenaOwnsRanking;
+    if (racquetResultOnly) {
+      if (meta.flex_match_id) {
+        try {
+          const last = (games ?? []).slice(-1)[0] as any | undefined;
+          if (last && last.winner_side && last.winner_side !== "draw") {
+            await supabase
+              .from("flex_matches")
+              .update({
+                status: "completed",
+                completed_at: new Date().toISOString(),
+              })
+              .eq("id", meta.flex_match_id);
+          }
+        } catch (e) {
+          console.warn("[arena.finalize] flex result link failed", (e as Error).message);
+        }
+      }
+      return {
+        ok: true, finalized: true, skipped: "racquet_result_only" as const,
+        summary: {
+          topScorer: null, topAssister: null, mostMvps: null,
+          totalGoals: 0, gamesPlayed: totalGamesPlayed,
+          perPlayer: [] as any[],
+          sport: sportScope, engine: cfg.engine, racquetResultOnly: true,
+          qrVerified,
+        },
+      };
+    }
+
+    // ── Team/scoring sports → per-sport leaderboard writes ───────────────
+    // Map sport's primary scoring unit to the right board.
+    // Cricket maps to "top_run_scorers"; others use "top_scorers".
+    const primaryBoard: "top_scorers" | "top_run_scorers" =
+      cfg.feedsBoards.includes("top_run_scorers") ? "top_run_scorers" : "top_scorers";
+    const feedsAssists = cfg.feedsBoards.includes("top_assists");
+    const feedsWickets = cfg.feedsBoards.includes("top_wicket_takers");
+
+    const writeEntry = async (
+      board_type: string,
+      user_id: string,
+      score: number,
+    ) => {
+      if (!qrVerified) return; // session-local only on unverified sessions
+      const rows: any[] = [
+        { board_type, period: "all_time", scope_type: "global", scope_value: "all", user_id, score, computed_at: new Date().toISOString() },
+      ];
+      if (sportScope) {
+        rows.push({ board_type, period: "all_time", scope_type: "sport", scope_value: sportScope, user_id, score, computed_at: new Date().toISOString() });
+      }
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        for (const r of rows) {
+          // increment-style merge: read current then add.
+          const { data: prev } = await supabaseAdmin
+            .from("leaderboard_entries")
+            .select("score")
+            .eq("board_type", r.board_type)
+            .eq("period", r.period)
+            .eq("scope_type", r.scope_type)
+            .eq("scope_value", r.scope_value)
+            .eq("user_id", r.user_id)
+            .maybeSingle();
+          const next = Number((prev as any)?.score ?? 0) + Number(r.score);
+          await supabaseAdmin
+            .from("leaderboard_entries")
+            .upsert({ ...r, score: next }, { onConflict: "board_type,period,scope_type,scope_value,user_id" });
+        }
+      } catch (e) {
+        console.warn("[arena.finalize] writeEntry failed", board_type, (e as Error).message);
+      }
+    };
+
+    for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
+    if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+    // Cricket wickets — currently we don't have a separate wickets stat
+    // store; placeholder pass-through so the function is wired and ready
+    // when the cricket scorer adds a "wicket" action that writes to a
+    // dedicated table. (Soft no-op today; never errors.)
+    if (feedsWickets) {
+      // intentionally empty until cricket wicket events are stored
+    }
+
+    // Trigger the global leaderboard recompute for XP / hosted / attended.
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.rpc("refresh_leaderboards");
@@ -905,11 +1046,12 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         .eq("session_id", data.session_id);
       const ids = (parts ?? []).map((p: any) => p.user_id).filter(Boolean);
       if (ids.length && topScorer) {
+        const unit = cfg.scoreUnitLabel.toLowerCase() + "s";
         await notifyUsers({
           userIds: ids,
           category: "sessions",
           title: "🏆 Session results are in",
-          body: `${decorate(topScorer)?.display_name} top scorer with ${topScorer.n} goals.`,
+          body: `${decorate(topScorer)?.display_name} top scorer with ${topScorer.n} ${unit}.`,
           url: `/sessions/${data.session_id}`,
           source: "arena.finalize",
           event: "arena_session_finalized",
@@ -928,6 +1070,10 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         totalGoals,
         gamesPlayed,
         perPlayer,
+        sport: sportScope,
+        engine: cfg.engine,
+        racquetResultOnly: false,
+        qrVerified,
       },
     };
   });

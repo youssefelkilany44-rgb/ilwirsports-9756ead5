@@ -37,6 +37,7 @@ import {
   finalizeSessionArena,
   getArenaMatchRecords,
 } from "@/lib/session-arena.functions";
+import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
@@ -50,6 +51,19 @@ function fmt(sec: number) {
   const r = s % 60;
   return `${m}:${r.toString().padStart(2, "0")}`;
 }
+
+/** Tennis/Padel point display: 0/15/30/40/Ad/Game from raw point taps. */
+function renderTennisPoint(mine: number, theirs: number): string {
+  const ladder = ["0", "15", "30", "40"];
+  if (mine <= 3 && theirs <= 3) return ladder[mine] ?? "40";
+  // both at 3+ → deuce/advantage logic
+  if (mine === theirs) return "40"; // deuce
+  if (mine === theirs + 1) return "Ad";
+  if (mine >= theirs + 2) return "Game";
+  return "40";
+}
+
+
 
 /* ─────────────────────────── Web Audio buzzer ─────────────────────────── */
 let _ac: AudioContext | null = null;
@@ -228,6 +242,11 @@ function ArenaInner({
   const canControl = !!data.canControl;
   const hasProArena = !!data.hasProArena;
   const isGolden = !!data.session?.is_golden;
+  // Sport-aware Arena config (one component, three engines).
+  const arenaCfg: ArenaSportConfig = useMemo(
+    () => (data as any).arenaConfig ?? getArenaSportConfig((data as any).session?.sport ?? null),
+    [data],
+  );
   const effectiveTheme: "obsidian" | "gold" | "emerald" =
     isGolden ? "gold" : (state?.theme ?? "obsidian");
 
@@ -305,6 +324,28 @@ function ArenaInner({
       window.setTimeout(() => setPrestigeLine(null), 7000);
     }
   }, [remaining, state, soundOn, volume]);
+
+  // ── TARGET / SET engine: auto-buzz when a side hits the target (with win-by).
+  // Replaces the clock-hits-zero trigger for non-clock sports.
+  const lastTargetBuzzGame = useRef<number | null>(null);
+  useEffect(() => {
+    if (arenaCfg.engine !== "target_set") return;
+    if (!state || !arenaCfg.targetScore) return;
+    const L = Number(state.left_score ?? 0);
+    const R = Number(state.right_score ?? 0);
+    const winBy = arenaCfg.winBy ?? 1;
+    const target = arenaCfg.targetScore;
+    const reached =
+      (L >= target && L - R >= winBy) || (R >= target && R - L >= winBy);
+    if (reached && lastTargetBuzzGame.current !== state.game_number) {
+      lastTargetBuzzGame.current = state.game_number;
+      if (soundOn) {
+        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
+      }
+      setFlashUntil(Date.now() + 4500);
+    }
+  }, [arenaCfg, state, soundOn, volume]);
+
 
   // Persisted resync/queue state — survives backgrounding & app reopen.
   const RESYNC_KEY = `arena:resync:${sessionId}`;
@@ -922,26 +963,35 @@ function ArenaInner({
                       style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {score}
+                      {arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
+                        ? renderTennisPoint(score, side === "left"
+                            ? Number(state?.right_score ?? 0)
+                            : Number(state?.left_score ?? 0))
+                        : score}
                     </div>
                     {canControl && (
-                      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2">
-                        <button
-                          type="button"
-                          onClick={handleControl(() => bumpScore(side, +1))}
-                          className="flex min-h-[64px] flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
-                          style={{ color: "#000" }}
-                          aria-label={`Add goal for ${label ?? side}`}
-                        >
-                          <Plus className="h-6 w-6" aria-hidden />
-                          <span className="text-[11px] uppercase tracking-[0.18em]">Add goal</span>
-                        </button>
+                      <div className="mt-auto flex flex-wrap gap-2">
+                        {arenaCfg.incrementOptions.map((inc) => (
+                          <button
+                            key={inc}
+                            type="button"
+                            onClick={handleControl(() => bumpScore(side, inc))}
+                            className="flex min-h-[64px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl bg-white text-black font-display font-extrabold ring-2 ring-white/20 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4"
+                            style={{ color: "#000", minWidth: 72 }}
+                            aria-label={`Add ${inc} ${arenaCfg.scoreUnitLabel.toLowerCase()}${inc > 1 ? "s" : ""} for ${label ?? side}`}
+                          >
+                            <Plus className="h-5 w-5" aria-hidden />
+                            <span className="text-[11px] uppercase tracking-[0.18em]">
+                              {arenaCfg.incrementOptions.length > 1 ? `+${inc}` : `Add ${arenaCfg.scoreUnitLabel.toLowerCase()}`}
+                            </span>
+                          </button>
+                        ))}
                         <button
                           type="button"
                           onClick={handleControl(() => bumpScore(side, -1))}
                           className="grid min-h-[64px] min-w-[64px] place-items-center rounded-2xl border border-white/15 text-white/80 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                          aria-label={`Remove last goal for ${label ?? side}`}
-                          title="Remove"
+                          aria-label={`Undo last ${arenaCfg.scoreUnitLabel.toLowerCase()} for ${label ?? side}`}
+                          title="Undo"
                         >
                           <Minus className="h-6 w-6" aria-hidden />
                         </button>
