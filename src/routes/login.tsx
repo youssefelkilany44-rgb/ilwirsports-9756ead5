@@ -366,6 +366,7 @@ function LoginPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFieldErrors({});
     if (!allAgreed(consents)) {
       return toast.error("Please accept all three agreements to continue.");
     }
@@ -376,7 +377,19 @@ function LoginPage() {
       displayName,
       username,
     });
-    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (!parsed.success) {
+      const fe: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const k = issue.path[0] as keyof FieldErrors;
+        if (k && !fe[k]) fe[k] = issue.message;
+      }
+      setFieldErrors(fe);
+      return;
+    }
+    if (scorePassword(parsed.data.password).score < 2) {
+      setFieldErrors({ password: "Choose a stronger password (mix letters, numbers, symbols)." });
+      return;
+    }
     setBusy(true);
     if (!(await passCaptcha("auth_signup"))) {
       setBusy(false);
@@ -411,11 +424,18 @@ function LoginPage() {
     if (error) {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("already registered") || msg.includes("already exists") || msg.includes("user already")) {
-        toast.error("An account with this email already exists. Try signing in instead.");
+        setFieldErrors({ email: "An account with this email already exists." });
+        toast.error("Try signing in instead.");
         setTab("signin");
         return;
       }
-      return toast.error(error.message);
+      const mapped = mapAuthError(error as any);
+      if (mapped.field) {
+        setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
+      } else {
+        toast.error(mapped.toast ?? error.message);
+      }
+      return;
     }
     // Supabase's email-enumeration protection: a duplicate-email signup
     // returns HTTP 200 with an empty identities array and no error. Detect
