@@ -13,13 +13,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
   safeSubscribe,
   safeRemoveChannel,
 } from "@/integrations/supabase/safe-channel";
+import { haptic } from "@/lib/haptics";
 import {
   getArenaState,
   startClock,
@@ -28,6 +29,7 @@ import {
   resetClock,
   adjustScore,
   endGameAndRotate,
+  setArenaConfig,
 } from "@/lib/session-arena.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
