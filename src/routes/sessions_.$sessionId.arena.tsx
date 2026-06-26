@@ -1591,6 +1591,37 @@ const RecapStrip = memo(function RecapStrip({
   );
 });
 
+/* ──────────────────────── useDialogFocus ────────────────────────
+ * Initial focus into the dialog, simple Tab focus trap, restore
+ * focus to the previously-focused element on unmount. */
+function useDialogFocus<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const prev = (typeof document !== "undefined" ? document.activeElement : null) as HTMLElement | null;
+    const node = ref.current;
+    const SEL = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    if (node) {
+      const first = node.querySelector<HTMLElement>(SEL);
+      (first ?? node).focus();
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !node) return;
+      const items = Array.from(node.querySelectorAll<HTMLElement>(SEL));
+      if (items.length === 0) { e.preventDefault(); return; }
+      const first = items[0]; const last = items[items.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey && (active === first || !node.contains(active))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (active === last || !node.contains(active))) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      try { prev?.focus?.(); } catch { /* */ }
+    };
+  }, []);
+  return ref;
+}
+
 /* ──────────────────────── PlayerPickerSheet ────────────────────────
  * Mobile-first bottom sheet — big tap targets, keyboard navigable,
  * Skip / Close always present so it never blocks the flow. */
@@ -1611,6 +1642,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
       className="absolute inset-0 z-40 flex items-end justify-center bg-black/70 p-3 sm:items-center"
@@ -1620,7 +1652,9 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6"
+        ref={panelRef}
+        tabIndex={-1}
+        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6 focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -1706,6 +1740,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
       className="absolute inset-0 z-40 grid place-items-center bg-black/70 p-4"
@@ -1714,7 +1749,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
       aria-label={`Game ${game.game_number} details`}
       onClick={onClose}
     >
-      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5" onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 focus:outline-none" onClick={(e) => e.stopPropagation()}>
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Game record</p>
         <h3 className="mt-1 font-display text-2xl font-bold text-white">
           Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score} {game.right_label ?? "B"}
@@ -1773,10 +1808,18 @@ const FinalizeSummary = memo(function FinalizeSummary({
       else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
     } catch {/* */}
   }, [summary]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Session summary">
       <div
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border p-6"
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border p-6 focus:outline-none"
         style={{
           borderColor: `${accent}66`,
           background: isElite
