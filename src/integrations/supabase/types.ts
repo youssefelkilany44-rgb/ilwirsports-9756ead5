@@ -6224,6 +6224,41 @@ export type Database = {
           },
         ]
       }
+      session_mvp_votes: {
+        Row: {
+          created_at: string
+          game_number: number | null
+          id: string
+          nominee_user_id: string
+          session_id: string
+          voter_user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game_number?: number | null
+          id?: string
+          nominee_user_id: string
+          session_id: string
+          voter_user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_number?: number | null
+          id?: string
+          nominee_user_id?: string
+          session_id?: string
+          voter_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_mvp_votes_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_participants: {
         Row: {
           attended_at: string | null
@@ -6698,6 +6733,9 @@ export type Database = {
           lng: number | null
           min_games_per_team: number | null
           min_skill: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at: string | null
+          mvp_user_id: string | null
+          mvp_voting_closes_at: string | null
           parent_session_id: string | null
           payment_qr_url: string | null
           payment_qr_verified: boolean
@@ -6752,6 +6790,9 @@ export type Database = {
           lng?: number | null
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at?: string | null
+          mvp_user_id?: string | null
+          mvp_voting_closes_at?: string | null
           parent_session_id?: string | null
           payment_qr_url?: string | null
           payment_qr_verified?: boolean
@@ -6806,6 +6847,9 @@ export type Database = {
           lng?: number | null
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at?: string | null
+          mvp_user_id?: string | null
+          mvp_voting_closes_at?: string | null
           parent_session_id?: string | null
           payment_qr_url?: string | null
           payment_qr_verified?: boolean
