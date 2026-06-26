@@ -104,7 +104,7 @@ async function ensureStateRow(supabase: Sb, sessionId: string, userId: string) {
 
 /* ───────────────────────────── setArenaConfig ───────────────────────────── */
 export const setArenaConfig = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         session_id: z.string().uuid(),
@@ -182,7 +182,7 @@ export const setArenaConfig = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── startClock ───────────────────────────── */
 export const startClock = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({
       session_id: z.string().uuid(),
       clientNowMs: z.number().int().positive(),
@@ -223,7 +223,7 @@ export const startClock = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── pauseClock ───────────────────────────── */
 export const pauseClock = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({
       session_id: z.string().uuid(),
       clientNowMs: z.number().int().positive(),
@@ -266,7 +266,7 @@ export const pauseClock = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── resumeClock ───────────────────────────── */
 export const resumeClock = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({
       session_id: z.string().uuid(),
       clientNowMs: z.number().int().positive(),
@@ -303,7 +303,7 @@ export const resumeClock = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── resetClock ───────────────────────────── */
 export const resetClock = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .middleware([requireSupabaseAuth])
@@ -325,7 +325,7 @@ export const resetClock = createServerFn({ method: "POST" })
 
 /* ───────────────────────────── adjustScore ───────────────────────────── */
 export const adjustScore = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         session_id: z.string().uuid(),
@@ -358,7 +358,7 @@ export const adjustScore = createServerFn({ method: "POST" })
 
 /* ─────────────────────── endGameAndRotate ─────────────────────── */
 export const endGameAndRotate = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         session_id: z.string().uuid(),
@@ -448,7 +448,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
 
 /* ─────────────────────── appointScorekeeper ─────────────────────── */
 export const appointScorekeeper = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         session_id: z.string().uuid(),
@@ -496,7 +496,7 @@ export const appointScorekeeper = createServerFn({ method: "POST" })
 
 /* ─────────────────────── removeScorekeeper ─────────────────────── */
 export const removeScorekeeper = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z
       .object({
         session_id: z.string().uuid(),
@@ -520,7 +520,7 @@ export const removeScorekeeper = createServerFn({ method: "POST" })
 
 /* ─────────────────────── getArenaState ─────────────────────── */
 export const getArenaState = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .middleware([requireSupabaseAuth])
@@ -597,7 +597,7 @@ export const getArenaState = createServerFn({ method: "POST" })
 
 /* ─────────────────────── startProArenaTrial ─────────────────────── */
 export const startProArenaTrial = createServerFn({ method: "POST" })
-  .validator((d: unknown) =>
+  .inputValidator((d: unknown) =>
     z.object({ session_id: z.string().uuid() }).parse(d),
   )
   .middleware([requireSupabaseAuth])
