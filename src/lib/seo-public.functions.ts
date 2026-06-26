@@ -320,6 +320,22 @@ const CITY_NAME_MAP: Record<string, string> = {
   bangsar: "Bangsar",
   setapak: "Setapak",
   "sri-hartamas": "Sri Hartamas",
+  // UK cities — added for UK SEO expansion
+  london: "London",
+  manchester: "Manchester",
+  birmingham: "Birmingham",
+  liverpool: "Liverpool",
+  leeds: "Leeds",
+  glasgow: "Glasgow",
+  edinburgh: "Edinburgh",
+  bristol: "Bristol",
+  nottingham: "Nottingham",
+  sheffield: "Sheffield",
+  cardiff: "Cardiff",
+  newcastle: "Newcastle",
+  southampton: "Southampton",
+  coventry: "Coventry",
+  leicester: "Leicester",
 };
 
 function slugToCityName(slug: string): string {
