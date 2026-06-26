@@ -349,6 +349,17 @@ function SessionDetailPageInner() {
             qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
           }
         },
+      )
+      .on(
+        // Host/co-host edits to the session row (lock joins, reschedule,
+        // venue change, fee, capacity, visibility…) propagate live to
+        // every viewer with the detail page open — no manual refresh.
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+          qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
+        },
       );
     safeSubscribe(ch);
     return () => {
