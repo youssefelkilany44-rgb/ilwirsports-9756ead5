@@ -1740,6 +1740,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
       className="absolute inset-0 z-40 grid place-items-center bg-black/70 p-4"
@@ -1748,7 +1749,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
       aria-label={`Game ${game.game_number} details`}
       onClick={onClose}
     >
-      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5" onClick={(e) => e.stopPropagation()}>
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 focus:outline-none" onClick={(e) => e.stopPropagation()}>
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Game record</p>
         <h3 className="mt-1 font-display text-2xl font-bold text-white">
           Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score} {game.right_label ?? "B"}
