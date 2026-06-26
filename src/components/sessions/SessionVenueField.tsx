@@ -10,11 +10,29 @@
  *
  * Stateless / fully controlled: parent owns the VenueValue.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
+
+export function validateSessionVenue(v: SessionVenueValue): string | null {
+  if (!v.venue_type) return null;
+  const hasAddress = !!v.venue_address.trim();
+  const hasCoords = v.lat != null && v.lng != null;
+  if (!hasAddress && !hasCoords) {
+    return "Pick a venue, search an address, or drop a pin so players can find it.";
+  }
+  if (!hasCoords) {
+    return "Drop a pin or pick a nearby venue so we can show the map.";
+  }
+  if (!hasAddress) {
+    return "Add a short address so players know where to go.";
+  }
+  return null;
+}
 
 export type SessionVenueValue = {
   venue_id: string | null;
