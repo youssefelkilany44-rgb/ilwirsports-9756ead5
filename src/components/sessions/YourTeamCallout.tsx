@@ -82,7 +82,20 @@ export default function YourTeamCallout({ sessionId, meId }: Props) {
   );
   const onBench = !myTeam && bench.some((b) => b.user_id === meId);
 
-  if (!fixture) return null;
+  // Pre-fixture teaching line — players always know where to look so they
+  // don't ping the host with "what team am I on?". Renders prominently
+  // under the live strip until the host publishes fixtures.
+  if (!fixture) {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-pearl">
+        <p className="font-display text-base font-semibold">Your team</p>
+        <p className="mt-1 text-xs text-mist">
+          Teams not set yet — your host will assign them. You'll see your
+          team color and captain here the moment they publish.
+        </p>
+      </div>
+    );
+  }
   if (!myTeam && !onBench && captainPending.length === 0) return null;
 
   async function handleRequestSwitch() {
