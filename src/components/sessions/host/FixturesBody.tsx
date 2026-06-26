@@ -137,7 +137,8 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     }
   }
 
-  if (sportSlug && SOLO_SLUGS.has(sportSlug.toLowerCase())) {
+  const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
+  if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
     return (
       <PremiumCard className="p-5 text-center">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">⚡ Fixtures</p>
