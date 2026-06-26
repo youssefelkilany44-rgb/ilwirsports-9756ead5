@@ -99,7 +99,7 @@ import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achiev
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
-import { Route as OgSportCityDotsvgRouteImport } from './routes/og.$sportCity[.]svg'
+import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
 import { Route as MembershipOverviewRouteImport } from './routes/membership.overview'
@@ -776,9 +776,9 @@ const QaAiPlanRoute = QaAiPlanRouteImport.update({
   path: '/qa/ai-plan',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OgSportCityDotsvgRoute = OgSportCityDotsvgRouteImport.update({
-  id: '/og/$sportCity.svg',
-  path: '/og/$sportCity.svg',
+const OgSportCityRoute = OgSportCityRouteImport.update({
+  id: '/og/$sportCity',
+  path: '/og/$sportCity',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembershipSuccessRoute = MembershipSuccessRouteImport.update({
@@ -2142,7 +2142,7 @@ export interface FileRoutesByFullPath {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
-  '/og/$sportCity.svg': typeof OgSportCityDotsvgRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2455,7 +2455,7 @@ export interface FileRoutesByTo {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
-  '/og/$sportCity.svg': typeof OgSportCityDotsvgRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2772,7 +2772,7 @@ export interface FileRoutesById {
   '/membership/overview': typeof MembershipOverviewRoute
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
-  '/og/$sportCity.svg': typeof OgSportCityDotsvgRoute
+  '/og/$sportCity': typeof OgSportCityRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3091,7 +3091,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
-    | '/og/$sportCity.svg'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3404,7 +3404,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
-    | '/og/$sportCity.svg'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3720,7 +3720,7 @@ export interface FileRouteTypes {
     | '/membership/overview'
     | '/membership/playbook'
     | '/membership/success'
-    | '/og/$sportCity.svg'
+    | '/og/$sportCity'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3949,7 +3949,7 @@ export interface RootRouteChildren {
   JoinSlugRoute: typeof JoinSlugRoute
   LeaguesLeagueIdRoute: typeof LeaguesLeagueIdRouteWithChildren
   LeaguesNewRoute: typeof LeaguesNewRoute
-  OgSportCityDotsvgRoute: typeof OgSportCityDotsvgRoute
+  OgSportCityRoute: typeof OgSportCityRoute
   QaAiPlanRoute: typeof QaAiPlanRoute
   QaFixPassRoute: typeof QaFixPassRoute
   RefHandleRoute: typeof RefHandleRoute
@@ -4662,11 +4662,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QaAiPlanRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/og/$sportCity.svg': {
-      id: '/og/$sportCity.svg'
-      path: '/og/$sportCity.svg'
-      fullPath: '/og/$sportCity.svg'
-      preLoaderRoute: typeof OgSportCityDotsvgRouteImport
+    '/og/$sportCity': {
+      id: '/og/$sportCity'
+      path: '/og/$sportCity'
+      fullPath: '/og/$sportCity'
+      preLoaderRoute: typeof OgSportCityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/membership/success': {
@@ -6897,7 +6897,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinSlugRoute: JoinSlugRoute,
   LeaguesLeagueIdRoute: LeaguesLeagueIdRouteWithChildren,
   LeaguesNewRoute: LeaguesNewRoute,
-  OgSportCityDotsvgRoute: OgSportCityDotsvgRoute,
+  OgSportCityRoute: OgSportCityRoute,
   QaAiPlanRoute: QaAiPlanRoute,
   QaFixPassRoute: QaFixPassRoute,
   RefHandleRoute: RefHandleRoute,

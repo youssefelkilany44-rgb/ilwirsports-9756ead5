@@ -15,7 +15,7 @@ function esc(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]!));
 }
 
-export const Route = createFileRoute("/og/$sportCity.svg")({
+export const Route = createFileRoute("/og/$sportCity")({
   server: {
     handlers: {
       GET: ({ params }) => {
