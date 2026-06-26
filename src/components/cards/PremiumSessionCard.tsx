@@ -633,7 +633,7 @@ function PremiumSessionCardImpl({
           </p>
           <VenueSocialProof social={s.venue_social} />
           {s.host_name && (
-            <p className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
+            <div className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-mist">
               {s.is_host ? <Crown className="h-2.5 w-2.5 text-gold" /> : null}
               <span>Hosted by </span>
               <PlayerChip
@@ -644,7 +644,7 @@ function PremiumSessionCardImpl({
                 size="xs"
                 className="gap-1.5"
               />
-            </p>
+            </div>
           )}
           {s.ai_pick && s.ai_reason && (
             <p
