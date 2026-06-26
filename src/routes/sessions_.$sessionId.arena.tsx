@@ -178,6 +178,7 @@ function ArenaInner({
     fnReset: ReturnType<typeof useServerFn<typeof resetClock>>;
     fnScore: ReturnType<typeof useServerFn<typeof adjustScore>>;
     fnEnd: ReturnType<typeof useServerFn<typeof endGameAndRotate>>;
+    fnCfg: ReturnType<typeof useServerFn<typeof setArenaConfig>>;
   };
 }) {
   const qc = useQueryClient();
