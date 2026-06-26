@@ -120,9 +120,16 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   }, [sessionId, qc]);
 
   const [busy, setBusy] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{
+    method: "manual" | "balanced_shuffle" | "ai_smart_balance";
+    regenerate: boolean;
+  } | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [optimisticPublishing, setOptimisticPublishing] = useState(false);
 
-  async function handleGenerate(
+  function requestGenerate(
     method: "manual" | "balanced_shuffle" | "ai_smart_balance",
+    regenerate = false,
   ) {
     if (method === "balanced_shuffle" && !canShuffle) {
       toast.error("Balanced shuffle is an ILWIR+ perk.");
@@ -132,28 +139,37 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
       toast.error("AI smart balance is a Pro+ perk.");
       return;
     }
-    const ok = window.confirm(
-      "This will publish teams and notify every joined player. Continue?",
-    );
-    if (!ok) return;
+    setPublishError(null);
+    setConfirm({ method, regenerate });
+  }
+
+  async function runGenerate() {
+    if (!confirm) return;
+    const { method } = confirm;
     setBusy("generate");
+    setPublishError(null);
+    setOptimisticPublishing(true);
     try {
       await generateFn({ data: { session_id: sessionId, method } });
       toast.success("Fixtures published — squad notified.");
       qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
+      qc.invalidateQueries({ queryKey: ["session-fixtures-audit", sessionId] });
+      setConfirm(null);
     } catch (e: any) {
       const msg = String(e?.message ?? e);
-      if (msg.includes("FIXTURES_NOT_APPLICABLE")) {
-        toast.error("Fixtures don't apply to this sport.");
-      } else if (msg.includes("NO_PLAYERS")) {
-        toast.error("No joined players yet — can't pick teams.");
-      } else if (msg.includes("MEMBERSHIP_REQUIRED")) {
-        toast.error("Upgrade required for this method.");
-      } else toast.error("Couldn't generate fixtures.");
+      let friendly = "Couldn't generate fixtures. Try again.";
+      if (msg.includes("FIXTURES_NOT_APPLICABLE")) friendly = "Fixtures don't apply to this sport.";
+      else if (msg.includes("NO_PLAYERS")) friendly = "No joined players yet — can't pick teams.";
+      else if (msg.includes("MEMBERSHIP_REQUIRED")) friendly = "Upgrade required for this method.";
+      else if (msg.includes("HOST_ONLY")) friendly = "Only the host can publish.";
+      setPublishError(friendly);
+      toast.error(friendly);
     } finally {
       setBusy(null);
+      setOptimisticPublishing(false);
     }
   }
+
 
   const effectiveSportSlug = sportSlug ?? resolvedSportSlug;
   if (effectiveSportSlug && SOLO_SLUGS.has(effectiveSportSlug.toLowerCase())) {
