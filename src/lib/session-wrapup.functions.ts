@@ -155,7 +155,7 @@ export const castMvpVote = createServerFn({ method: "POST" })
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
         _amount: MVP_VOTE_XP,
-        _reason: "mvp_vote_cast",
+        _reason: "mvp_award",
         _ref_type: "session",
         _ref_id: data.session_id,
         _meta: { session_id: data.session_id },
