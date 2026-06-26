@@ -1242,3 +1242,48 @@ function ControlBar({
     </footer>
   );
 }
+
+/* ───────── Accessible live announcer (score / buzzer / timer) ───────── */
+function ArenaLiveAnnouncer({
+  leftLabel, rightLabel, leftScore, rightScore, remaining, status,
+}: {
+  leftLabel: string; rightLabel: string;
+  leftScore: number; rightScore: number;
+  remaining: number; status: string;
+}) {
+  const [scoreMsg, setScoreMsg] = useState("");
+  const [buzzerMsg, setBuzzerMsg] = useState("");
+  const [timerMsg, setTimerMsg] = useState("");
+  const prev = useRef({ leftScore, rightScore, remaining, status });
+
+  useEffect(() => {
+    const p = prev.current;
+    if (leftScore !== p.leftScore) {
+      setScoreMsg(`${leftLabel} ${leftScore}, ${rightLabel} ${rightScore}`);
+    } else if (rightScore !== p.rightScore) {
+      setScoreMsg(`${rightLabel} ${rightScore}, ${leftLabel} ${leftScore}`);
+    }
+    // Minute-level timer announcements while running (avoid spam).
+    if (status === "running" && remaining !== p.remaining) {
+      if (remaining > 0 && remaining % 60 === 0) {
+        const m = Math.floor(remaining / 60);
+        setTimerMsg(`${m} minute${m === 1 ? "" : "s"} remaining`);
+      } else if (remaining === 30 || remaining === 10) {
+        setTimerMsg(`${remaining} seconds remaining`);
+      }
+    }
+    if (remaining === 0 && p.remaining !== 0 && status !== "idle") {
+      setBuzzerMsg("Full time. Buzzer.");
+    }
+    prev.current = { leftScore, rightScore, remaining, status };
+  }, [leftLabel, rightLabel, leftScore, rightScore, remaining, status]);
+
+  return (
+    <>
+      <span className="sr-only" role="status" aria-live="assertive" aria-atomic="true">{buzzerMsg}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{scoreMsg}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerMsg}</span>
+    </>
+  );
+}
+
