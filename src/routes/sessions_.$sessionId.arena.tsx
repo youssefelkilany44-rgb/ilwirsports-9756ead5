@@ -258,15 +258,25 @@ function ArenaInner({
     }
   }, [remaining, state, soundOn, volume]);
 
-  // Auto resync — recover from disconnects / backgrounding.
+  // Persisted resync/queue state — survives backgrounding & app reopen.
+  const RESYNC_KEY = `arena:resync:${sessionId}`;
   const [isResyncing, setIsResyncing] = useState(false);
-  const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
+  const [lastResyncAt, setLastResyncAt] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    const v = Number(window.localStorage.getItem(`${RESYNC_KEY}:last`));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || !lastResyncAt) return;
+    try { window.localStorage.setItem(`${RESYNC_KEY}:last`, String(lastResyncAt)); } catch {/* */}
+  }, [lastResyncAt, RESYNC_KEY]);
   const resyncNow = useCallback(async (announce = false) => {
     setIsResyncing(true);
     try {
       await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-      setLastResyncAt(Date.now());
-      if (announce) toast.success("Resynced — live state recovered");
+      const ts = Date.now();
+      setLastResyncAt(ts);
+      if (announce) toast.success("Resynced — timer & scores recovered");
     } catch (e: any) {
       if (announce) toast.error(e?.message ?? "Resync failed — will retry");
     } finally {
@@ -292,6 +302,7 @@ function ArenaInner({
       window.clearInterval(poll);
     };
   }, [qc, sessionId, resyncNow]);
+
 
   // QR modal for live mirror.
   const [qrOpen, setQrOpen] = useState(false);
@@ -462,6 +473,16 @@ function ArenaInner({
       <span className="sr-only" role="status" aria-live="polite">
         {isResyncing ? "Resyncing live state" : srMessage}
       </span>
+      {/* Live announcer — score, buzzer, and minute-level timer changes. */}
+      <ArenaLiveAnnouncer
+        leftLabel={state?.left_label ?? "Team A"}
+        rightLabel={state?.right_label ?? "Team B"}
+        leftScore={optimisticScore?.left ?? Number(state?.left_score ?? 0)}
+        rightScore={optimisticScore?.right ?? Number(state?.right_score ?? 0)}
+        remaining={remaining}
+        status={state?.status ?? "idle"}
+      />
+
 
       {/* Resync indicator */}
       {isResyncing && (
@@ -507,10 +528,16 @@ function ArenaInner({
               announce sync state without spam. Local clock keeps ticking
               offline; controller writes optimistic + retry on reconnect. */}
           {(() => {
-            const queued =
-              scoreM.isPending || durationM.isPending || startM.isPending ||
-              pauseM.isPending || resumeM.isPending || resetM.isPending ||
-              endM.isPending || !!optimisticScore;
+            const pendingCount =
+              (scoreM.isPending ? 1 : 0) +
+              (durationM.isPending ? 1 : 0) +
+              (startM.isPending ? 1 : 0) +
+              (pauseM.isPending ? 1 : 0) +
+              (resumeM.isPending ? 1 : 0) +
+              (resetM.isPending ? 1 : 0) +
+              (endM.isPending ? 1 : 0) +
+              (optimisticScore ? 1 : 0);
+            const queued = pendingCount > 0;
             const showResync = !isOnline || queued;
             return (
               <>
@@ -526,14 +553,22 @@ function ArenaInner({
                   }`}
                   title={
                     !isOnline
-                      ? "Offline — synced locally, will catch up"
+                      ? `Offline — ${pendingCount} queued, will catch up`
                       : queued
-                        ? "Queued changes — syncing"
+                        ? `${pendingCount} queued change${pendingCount === 1 ? "" : "s"} — syncing`
                         : "Live sync active"
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline — queued" : queued ? "Queued — syncing" : "Live sync"}
+                  {!isOnline ? "Offline" : queued ? "Syncing" : "Live sync"}
+                  {queued && (
+                    <span
+                      className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
+                      aria-label={`${pendingCount} queued writes`}
+                    >
+                      {pendingCount}
+                    </span>
+                  )}
                 </span>
                 {showResync && (
                   <button
@@ -543,6 +578,7 @@ function ArenaInner({
                     className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-amber-100 hover:bg-amber-500/25 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                     aria-label="Resync now"
                     title="Resync now"
+
                   >
                     {isResyncing
                       ? <Loader2 className={`h-3 w-3 ${reducedMotion ? "" : "animate-spin"}`} aria-hidden />
@@ -1206,3 +1242,48 @@ function ControlBar({
     </footer>
   );
 }
+
+/* ───────── Accessible live announcer (score / buzzer / timer) ───────── */
+function ArenaLiveAnnouncer({
+  leftLabel, rightLabel, leftScore, rightScore, remaining, status,
+}: {
+  leftLabel: string; rightLabel: string;
+  leftScore: number; rightScore: number;
+  remaining: number; status: string;
+}) {
+  const [scoreMsg, setScoreMsg] = useState("");
+  const [buzzerMsg, setBuzzerMsg] = useState("");
+  const [timerMsg, setTimerMsg] = useState("");
+  const prev = useRef({ leftScore, rightScore, remaining, status });
+
+  useEffect(() => {
+    const p = prev.current;
+    if (leftScore !== p.leftScore) {
+      setScoreMsg(`${leftLabel} ${leftScore}, ${rightLabel} ${rightScore}`);
+    } else if (rightScore !== p.rightScore) {
+      setScoreMsg(`${rightLabel} ${rightScore}, ${leftLabel} ${leftScore}`);
+    }
+    // Minute-level timer announcements while running (avoid spam).
+    if (status === "running" && remaining !== p.remaining) {
+      if (remaining > 0 && remaining % 60 === 0) {
+        const m = Math.floor(remaining / 60);
+        setTimerMsg(`${m} minute${m === 1 ? "" : "s"} remaining`);
+      } else if (remaining === 30 || remaining === 10) {
+        setTimerMsg(`${remaining} seconds remaining`);
+      }
+    }
+    if (remaining === 0 && p.remaining !== 0 && status !== "idle") {
+      setBuzzerMsg("Full time. Buzzer.");
+    }
+    prev.current = { leftScore, rightScore, remaining, status };
+  }, [leftLabel, rightLabel, leftScore, rightScore, remaining, status]);
+
+  return (
+    <>
+      <span className="sr-only" role="status" aria-live="assertive" aria-atomic="true">{buzzerMsg}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{scoreMsg}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{timerMsg}</span>
+    </>
+  );
+}
+
