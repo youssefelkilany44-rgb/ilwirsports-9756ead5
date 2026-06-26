@@ -385,7 +385,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
         : data.winner_side === "right"
           ? (cur as any).right_team_id
           : null;
-    await supabase.from("session_game_log").insert({
+    const { data: gameLogRow } = await supabase.from("session_game_log").insert({
       session_id: data.session_id,
       game_number: Number((cur as any).game_number ?? 1),
       left_team_id: (cur as any).left_team_id,
@@ -396,7 +396,19 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
       right_score: Number((cur as any).right_score ?? 0),
       winner_team_id,
       winner_side: data.winner_side,
-    });
+    }).select("id").maybeSingle();
+
+    // Back-link this game's goals to the freshly created game_log row.
+    if (gameLogRow?.id) {
+      try {
+        await supabase
+          .from("session_goals")
+          .update({ game_log_id: gameLogRow.id })
+          .eq("session_id", data.session_id)
+          .eq("game_number", Number((cur as any).game_number ?? 1))
+          .is("game_log_id", null);
+      } catch {/* non-fatal */}
+    }
 
     // Resolve next teams (King Stay default: winner stays its side).
     const meta = await loadSessionMeta(supabase, data.session_id);
@@ -650,4 +662,407 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
       .eq("id", userId);
     if (error) throw error;
     return { trialStarted: true };
+  });
+
+/* ───────────────────────── recordGoal ─────────────────────────
+ * Inserts a goal for the CURRENT game and bumps the matching side
+ * score by +1. scorer_user_id/assist_user_id are optional. Free hosts
+ * cannot pass attribution (force anonymous). Gating is via RLS
+ * (can_control_arena); tier check controls anonymisation only. */
+export const recordGoal = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      session_id: z.string().uuid(),
+      side: z.enum(["left", "right"]),
+      scorer_user_id: z.string().uuid().nullable().optional(),
+      assist_user_id: z.string().uuid().nullable().optional(),
+    }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await ensureStateRow(supabase, data.session_id, userId);
+    const meta = await loadSessionMeta(supabase, data.session_id);
+    const isPro = hostHasProArena(meta, data.session_id);
+
+    const { data: cur } = await supabase
+      .from("session_match_state")
+      .select("game_number,left_team_id,right_team_id,left_score,right_score")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (!cur) throw new Error("NO_STATE");
+
+    const team_id =
+      data.side === "left"
+        ? (cur as any).left_team_id
+        : (cur as any).right_team_id;
+
+    // Free → strip attribution
+    const scorer = isPro ? (data.scorer_user_id ?? null) : null;
+    const assist = isPro ? (data.assist_user_id ?? null) : null;
+
+    const { error: insErr } = await supabase.from("session_goals").insert({
+      session_id: data.session_id,
+      game_number: Number((cur as any).game_number ?? 1),
+      side: data.side,
+      team_id,
+      scorer_user_id: scorer,
+      assist_user_id: assist,
+      created_by: userId,
+    });
+    if (insErr) throw insErr;
+
+    const col = data.side === "left" ? "left_score" : "right_score";
+    const next = Number((cur as any)[col] ?? 0) + 1;
+    const { error: updErr } = await supabase
+      .from("session_match_state")
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .eq("session_id", data.session_id);
+    if (updErr) throw updErr;
+    return { ok: true, score: next, isPro };
+  });
+
+/* ───────────────────────── undoLastGoal ───────────────────────── */
+export const undoLastGoal = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      session_id: z.string().uuid(),
+      side: z.enum(["left", "right"]),
+    }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const { data: cur } = await supabase
+      .from("session_match_state")
+      .select("game_number,left_score,right_score")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (!cur) throw new Error("NO_STATE");
+
+    const { data: last } = await supabase
+      .from("session_goals")
+      .select("id")
+      .eq("session_id", data.session_id)
+      .eq("game_number", Number((cur as any).game_number ?? 1))
+      .eq("side", data.side)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (last?.id) {
+      await supabase.from("session_goals").delete().eq("id", last.id);
+    }
+
+    const col = data.side === "left" ? "left_score" : "right_score";
+    const next = Math.max(0, Number((cur as any)[col] ?? 0) - 1);
+    const { error } = await supabase
+      .from("session_match_state")
+      .update({ [col]: next, updated_by: userId, updated_at: new Date().toISOString() })
+      .eq("session_id", data.session_id);
+    if (error) throw error;
+    return { ok: true, score: next };
+  });
+
+/* ───────────────────────── setGameMvp ───────────────────────── */
+export const setGameMvp = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      session_id: z.string().uuid(),
+      game_number: z.number().int().positive(),
+      mvp_user_id: z.string().uuid().nullable(),
+    }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+    const { error } = await supabase
+      .from("session_game_log")
+      .update({ mvp_user_id: data.mvp_user_id })
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number);
+    if (error) throw error;
+    return { ok: true };
+  });
+
+/* ───────────────────────── finalizeSessionArena ─────────────────────────
+ * Aggregates the session's goals/assists/mvps and banks them into
+ * leaderboard_entries. Mirrors the refresh_leaderboards() approach for
+ * the goals/assists/mvp boards but scoped to THIS session's contributions
+ * — applied via the global refresh fn (single source of truth). */
+export const finalizeSessionArena = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const meta = await loadSessionMeta(supabase, data.session_id);
+    if (meta.host_id !== userId) throw new Error("HOST_ONLY");
+
+    const { data: state } = await supabase
+      .from("session_match_state")
+      .select("finalized_at")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if ((state as any)?.finalized_at) {
+      // Idempotent
+    } else {
+      await supabase
+        .from("session_match_state")
+        .update({ finalized_at: new Date().toISOString(), updated_by: userId })
+        .eq("session_id", data.session_id);
+    }
+
+    // Aggregate session stats
+    const [{ data: goals }, { data: games }] = await Promise.all([
+      supabase
+        .from("session_goals")
+        .select("scorer_user_id,assist_user_id")
+        .eq("session_id", data.session_id),
+      supabase
+        .from("session_game_log")
+        .select("mvp_user_id")
+        .eq("session_id", data.session_id),
+    ]);
+
+    const scorerTally = new Map<string, number>();
+    const assistTally = new Map<string, number>();
+    const mvpTally = new Map<string, number>();
+    for (const g of (goals ?? []) as any[]) {
+      if (g.scorer_user_id) scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
+      if (g.assist_user_id) assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
+    }
+    for (const r of (games ?? []) as any[]) {
+      if (r.mvp_user_id) mvpTally.set(r.mvp_user_id, (mvpTally.get(r.mvp_user_id) ?? 0) + 1);
+    }
+
+    // Bank MVPs into session_mvp_awards (source for mvp board recompute).
+    for (const [uid] of mvpTally) {
+      try {
+        await supabase.from("session_mvp_awards").insert({
+          session_id: data.session_id,
+          user_id: uid,
+          awarded_by: userId,
+        });
+      } catch {/* unique conflict ok */}
+    }
+
+    // Trigger the global leaderboard recompute (same path mvp uses).
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.rpc("refresh_leaderboards");
+    } catch (e) {
+      console.warn("[arena] refresh_leaderboards failed", (e as Error).message);
+    }
+
+    const totalGoals = (goals ?? []).length;
+    const gamesPlayed = (games ?? []).length;
+
+    const topEntry = (m: Map<string, number>) => {
+      let best: { id: string; n: number } | null = null;
+      for (const [id, n] of m) {
+        if (!best || n > best.n) best = { id, n };
+      }
+      return best;
+    };
+    const topScorer = topEntry(scorerTally);
+    const topAssister = topEntry(assistTally);
+    const mostMvps = topEntry(mvpTally);
+
+    const allIds = Array.from(new Set([
+      ...scorerTally.keys(),
+      ...assistTally.keys(),
+      ...mvpTally.keys(),
+    ]));
+    let profiles: any[] = [];
+    if (allIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url")
+        .in("id", allIds);
+      profiles = profs ?? [];
+    }
+    const pmap = new Map(profiles.map((p: any) => [p.id, p]));
+    const perPlayer = allIds.map((id) => ({
+      user_id: id,
+      display_name: pmap.get(id)?.display_name ?? "Player",
+      avatar_url: pmap.get(id)?.avatar_url ?? null,
+      goals: scorerTally.get(id) ?? 0,
+      assists: assistTally.get(id) ?? 0,
+      mvps: mvpTally.get(id) ?? 0,
+    })).sort((a, b) => (b.goals + b.assists + b.mvps) - (a.goals + a.assists + a.mvps));
+
+    const decorate = (e: { id: string; n: number } | null) =>
+      e ? { user_id: e.id, count: e.n, display_name: pmap.get(e.id)?.display_name ?? "Player" } : null;
+
+    // Notify participants once
+    try {
+      const { notifyUsers } = await import("@/lib/notify.server");
+      const { data: parts } = await supabase
+        .from("session_participants")
+        .select("user_id")
+        .eq("session_id", data.session_id);
+      const ids = (parts ?? []).map((p: any) => p.user_id).filter(Boolean);
+      if (ids.length && topScorer) {
+        await notifyUsers({
+          userIds: ids,
+          category: "sessions",
+          title: "🏆 Session results are in",
+          body: `${decorate(topScorer)?.display_name} top scorer with ${topScorer.n} goals.`,
+          url: `/sessions/${data.session_id}`,
+          source: "arena.finalize",
+          event: "arena_session_finalized",
+          dedupeKey: `arena_final:${data.session_id}`,
+        });
+      }
+    } catch {/* non-fatal */}
+
+    return {
+      ok: true,
+      finalized: true,
+      summary: {
+        topScorer: decorate(topScorer),
+        topAssister: decorate(topAssister),
+        mostMvps: decorate(mostMvps),
+        totalGoals,
+        gamesPlayed,
+        perPlayer,
+      },
+    };
+  });
+
+/* ───────────────────────── getArenaMatchRecords ───────────────────────── */
+export const getArenaMatchRecords = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+
+    const [{ data: games }, { data: goals }, { data: state }, { data: members }, { data: teams }] = await Promise.all([
+      supabase
+        .from("session_game_log")
+        .select("id,game_number,left_label,right_label,left_score,right_score,winner_side,mvp_user_id,ended_at")
+        .eq("session_id", data.session_id)
+        .order("game_number", { ascending: true }),
+      supabase
+        .from("session_goals")
+        .select("id,game_number,side,scorer_user_id,assist_user_id,created_at")
+        .eq("session_id", data.session_id)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("session_match_state")
+        .select("finalized_at,game_number,left_team_id,right_team_id")
+        .eq("session_id", data.session_id)
+        .maybeSingle(),
+      supabase
+        .from("session_team_members")
+        .select("team_id,user_id,is_bench")
+        .eq("session_id", data.session_id),
+      supabase
+        .from("session_teams")
+        .select("id,team_index,team_name,team_color")
+        .eq("session_id", data.session_id),
+    ]);
+
+    const memberIds = ((members ?? []) as any[]).map((m) => m.user_id).filter(Boolean);
+    const ids = Array.from(new Set([
+      ...((games ?? []) as any[]).map((g) => g.mvp_user_id).filter(Boolean),
+      ...((goals ?? []) as any[]).map((g) => g.scorer_user_id).filter(Boolean),
+      ...((goals ?? []) as any[]).map((g) => g.assist_user_id).filter(Boolean),
+      ...memberIds,
+    ]));
+    let pmap = new Map<string, any>();
+    if (ids.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id,display_name,avatar_url")
+        .in("id", ids);
+      pmap = new Map((profs ?? []).map((p: any) => [p.id, p]));
+    }
+
+    const dn = (id: string | null) => (id ? (pmap.get(id)?.display_name ?? "Player") : null);
+    const av = (id: string | null) => (id ? (pmap.get(id)?.avatar_url ?? null) : null);
+
+    const goalsByGame = new Map<number, any[]>();
+    for (const g of (goals ?? []) as any[]) {
+      const arr = goalsByGame.get(g.game_number) ?? [];
+      arr.push({
+        id: g.id,
+        side: g.side,
+        scorer_name: dn(g.scorer_user_id),
+        scorer_id: g.scorer_user_id,
+        scorer_avatar: av(g.scorer_user_id),
+        assist_name: dn(g.assist_user_id),
+        assist_id: g.assist_user_id,
+        created_at: g.created_at,
+      });
+      goalsByGame.set(g.game_number, arr);
+    }
+
+    const completedGames = ((games ?? []) as any[]).map((g) => ({
+      id: g.id,
+      game_number: g.game_number,
+      left_label: g.left_label,
+      right_label: g.right_label,
+      left_score: g.left_score,
+      right_score: g.right_score,
+      winner_side: g.winner_side,
+      mvp_user_id: g.mvp_user_id,
+      mvp_name: dn(g.mvp_user_id),
+      mvp_avatar: av(g.mvp_user_id),
+      ended_at: g.ended_at,
+      goals: goalsByGame.get(g.game_number) ?? [],
+    }));
+
+    // Live running tallies for current state too
+    const scorerTally = new Map<string, number>();
+    const assistTally = new Map<string, number>();
+    for (const g of (goals ?? []) as any[]) {
+      if (g.scorer_user_id) scorerTally.set(g.scorer_user_id, (scorerTally.get(g.scorer_user_id) ?? 0) + 1);
+      if (g.assist_user_id) assistTally.set(g.assist_user_id, (assistTally.get(g.assist_user_id) ?? 0) + 1);
+    }
+    const liveTallies = Array.from(new Set([...scorerTally.keys(), ...assistTally.keys()])).map((id) => ({
+      user_id: id,
+      display_name: dn(id),
+      avatar_url: av(id),
+      goals: scorerTally.get(id) ?? 0,
+      assists: assistTally.get(id) ?? 0,
+    })).sort((a, b) => (b.goals * 2 + b.assists) - (a.goals * 2 + a.assists));
+
+    // Roster per team — used by Goal Attribution & MVP pickers.
+    const rosterByTeam = new Map<string, any[]>();
+    for (const m of (members ?? []) as any[]) {
+      if (m.is_bench) continue;
+      const arr = rosterByTeam.get(m.team_id) ?? [];
+      arr.push({
+        user_id: m.user_id,
+        display_name: pmap.get(m.user_id)?.display_name ?? "Player",
+        avatar_url: pmap.get(m.user_id)?.avatar_url ?? null,
+      });
+      rosterByTeam.set(m.team_id, arr);
+    }
+    const teamsOut = ((teams ?? []) as any[]).map((t) => ({
+      id: t.id,
+      team_index: t.team_index,
+      team_name: t.team_name,
+      team_color: t.team_color,
+      members: rosterByTeam.get(t.id) ?? [],
+    }));
+    const stateRow = (state as any) ?? {};
+    const leftRoster = stateRow.left_team_id ? (rosterByTeam.get(stateRow.left_team_id) ?? []) : [];
+    const rightRoster = stateRow.right_team_id ? (rosterByTeam.get(stateRow.right_team_id) ?? []) : [];
+
+    return {
+      completedGames,
+      currentGameGoals: goalsByGame.get(Number((state as any)?.game_number ?? 1)) ?? [],
+      liveTallies,
+      finalized: !!(state as any)?.finalized_at,
+      finalizedAt: (state as any)?.finalized_at ?? null,
+      teams: teamsOut,
+      leftRoster,
+      rightRoster,
+    };
   });

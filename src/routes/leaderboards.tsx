@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus } from "lucide-react";
+import { Crown, Medal, Trophy, Users, Flame, Star, ArrowUp, ArrowDown, Minus, Target, Sparkles } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
 import {
@@ -38,6 +38,8 @@ const BOARDS: { id: BoardType; label: string; icon: any; hint: string }[] = [
   { id: "sessions_hosted", label: "Hosted", icon: Crown, hint: "Sessions hosted" },
   { id: "attendance", label: "Attended", icon: Users, hint: "Sessions attended" },
   { id: "mvp", label: "MVPs", icon: Trophy, hint: "MVP awards won" },
+  { id: "goals", label: "Top Scorers", icon: Target, hint: "Most goals across sessions" },
+  { id: "assists", label: "Top Assists", icon: Sparkles, hint: "Most assists across sessions" },
   { id: "streak", label: "Streak", icon: Flame, hint: "Current streak" },
   { id: "club", label: "Club", icon: Medal, hint: "Your club rankings" },
 ];
@@ -79,6 +81,8 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
     board === "xp" ? "XP"
     : board === "streak" ? "d"
     : board === "mvp" ? "MVP"
+    : board === "goals" ? "G"
+    : board === "assists" ? "A"
     : "";
   return (
     <div

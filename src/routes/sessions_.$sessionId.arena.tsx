@@ -9,11 +9,11 @@
  * row-change events re-anchor every mirror the instant a transition lands.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2 } from "lucide-react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -31,6 +31,11 @@ import {
   adjustScore,
   endGameAndRotate,
   setArenaConfig,
+  recordGoal,
+  undoLastGoal,
+  setGameMvp,
+  finalizeSessionArena,
+  getArenaMatchRecords,
 } from "@/lib/session-arena.functions";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -57,15 +62,34 @@ function ensureAC(): AudioContext | null {
   _ac = new Ctor();
   return _ac;
 }
-function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
+function fireBuzzer(kind: "horn" | "whistle" | "chime" | "siren", volume = 0.6) {
   const ac = ensureAC();
   if (!ac || volume <= 0) return;
   const now = ac.currentTime;
   const master = ac.createGain();
   master.gain.value = Math.max(0, Math.min(1, volume));
   master.connect(ac.destination);
-  if (kind === "horn") {
-    // Low square + saw blend ~2s — stadium horn feel.
+  if (kind === "siren") {
+    // ISO 8201 Temporal-Three "ILWIR siren": warble 2.8kHz↔3.5kHz,
+    // pattern 0.5s on / 0.5s off ×3, brief pause, repeat for ~5s.
+    const burst = (t0: number) => {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(2800, t0);
+      o.frequency.linearRampToValueAtTime(3500, t0 + 0.25);
+      o.frequency.linearRampToValueAtTime(2800, t0 + 0.5);
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(0.85, t0 + 0.02);
+      g.gain.setValueAtTime(0.85, t0 + 0.48);
+      g.gain.linearRampToValueAtTime(0, t0 + 0.5);
+      o.connect(g).connect(master);
+      o.start(t0);
+      o.stop(t0 + 0.52);
+    };
+    // pattern: 3 bursts (0,1.0,2.0) → pause → repeat (3.5,4.5) ~= 5s total.
+    [0, 1.0, 2.0, 3.5, 4.5].forEach((off) => burst(now + off));
+  } else if (kind === "horn") {
     [
       { type: "square" as OscillatorType, freq: 110, gain: 0.6 },
       { type: "sawtooth" as OscillatorType, freq: 146, gain: 0.4 },
@@ -95,7 +119,6 @@ function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
     o.start(now);
     o.stop(now + 1.0);
   } else {
-    // chime — bright triangle ding-ding.
     [880, 1320].forEach((freq, i) => {
       const o = ac.createOscillator();
       const g = ac.createGain();
@@ -110,6 +133,24 @@ function fireBuzzer(kind: "horn" | "whistle" | "chime", volume = 0.6) {
       o.stop(t + 0.65);
     });
   }
+}
+
+const PRESTIGE_LINES = [
+  "Full time. Strong finish — that's Respect. ILWIR.",
+  "Time's up, champions. Ikhlās in every minute.",
+  "Full time. You showed up and moved — barakah in that.",
+  "Whistle blown. Finishing on time is its own victory.",
+  "Mashallah — a full match, well played.",
+];
+function speakPrestige(line: string, soundOn: boolean) {
+  if (!soundOn) return;
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  try {
+    const u = new SpeechSynthesisUtterance(line);
+    u.rate = 0.96; u.pitch = 1; u.volume = 0.95;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {/* */}
 }
 
 /* ────────────────────────────── component ────────────────────────────── */
@@ -247,14 +288,21 @@ function ArenaInner({
     try { window.localStorage.setItem("arena:volume", String(volume)); } catch {/* */}
   }, [volume]);
   const lastBuzzedGame = useRef<number | null>(null);
+  const [prestigeLine, setPrestigeLine] = useState<string | null>(null);
   useEffect(() => {
     if (!state || state.status !== "running") return;
     if (remaining === 0 && lastBuzzedGame.current !== state.game_number) {
       lastBuzzedGame.current = state.game_number;
+      // Full-time = ILWIR Temporal-Three siren (default) for ~5s.
       if (soundOn) {
-        try { fireBuzzer(state.buzzer ?? "horn", volume); } catch {/* */}
+        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
       }
-      setFlashUntil(Date.now() + 1500);
+      setFlashUntil(Date.now() + 5500);
+      const line = PRESTIGE_LINES[Math.floor(Math.random() * PRESTIGE_LINES.length)];
+      setPrestigeLine(line);
+      speakPrestige(line, soundOn);
+      // Auto-clear the prestige caption after ~7s.
+      window.setTimeout(() => setPrestigeLine(null), 7000);
     }
   }, [remaining, state, soundOn, volume]);
 
@@ -395,6 +443,73 @@ function ArenaInner({
     onSuccess: invalidate, onError: onErr,
   });
 
+  // Records — completed games, goals, MVPs, finalize state. Independent
+  // realtime channel keeps it streaming without forcing arena re-renders.
+  const fnRecords = useServerFn(getArenaMatchRecords);
+  const { data: records } = useQuery({
+    queryKey: ["arena-records", sessionId],
+    queryFn: () => fnRecords({ data: { session_id: sessionId } }),
+  });
+  useEffect(() => {
+    const ch = supabase
+      .channel(`arena-records:${sessionId}`)
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_goals", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }))
+      .on("postgres_changes",
+        { event: "*", schema: "public", table: "session_game_log", filter: `session_id=eq.${sessionId}` },
+        () => qc.invalidateQueries({ queryKey: ["arena-records", sessionId] }));
+    safeSubscribe(ch);
+    return () => { safeRemoveChannel(ch); };
+  }, [sessionId, qc]);
+
+  const fnGoal = useServerFn(recordGoal);
+  const fnUndo = useServerFn(undoLastGoal);
+  const fnMvp = useServerFn(setGameMvp);
+  const fnFinalize = useServerFn(finalizeSessionArena);
+  const goalM = useMutation({
+    mutationFn: (v: { side: "left" | "right"; scorer_user_id?: string | null; assist_user_id?: string | null }) =>
+      fnGoal({ data: { session_id: sessionId, ...v } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    },
+    onError: onErr,
+  });
+  const undoM = useMutation({
+    mutationFn: (side: "left" | "right") => fnUndo({ data: { session_id: sessionId, side } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+    },
+    onError: onErr,
+  });
+  const mvpM = useMutation({
+    mutationFn: (v: { game_number: number; mvp_user_id: string | null }) =>
+      fnMvp({ data: { session_id: sessionId, ...v } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      toast.success("MVP saved");
+    },
+    onError: onErr,
+  });
+  const [finalSummary, setFinalSummary] = useState<any | null>(null);
+  const finalizeM = useMutation({
+    mutationFn: () => fnFinalize({ data: { session_id: sessionId } }),
+    onSuccess: (r: any) => {
+      setFinalSummary(r?.summary ?? null);
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      toast.success("Session finalized — banked to leaderboards");
+    },
+    onError: onErr,
+  });
+
+  // Goal-attribution sheet state
+  const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
+  const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
+  const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
+  const finalized = !!records?.finalized;
+
   // ── Offline awareness + optimistic-write queue ──────────────────────────
   // The local clock tick is fully autonomous (computed from started_at_ms),
   // so it keeps running with no network. Controller writes that fail while
@@ -427,7 +542,21 @@ function ArenaInner({
     const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
     const nextRight = Math.max(0, side === "right" ? baseRight + delta : baseRight);
     setOptimisticScore({ left: nextLeft, right: nextRight });
-    scoreM.mutate({ side, delta });
+    if (delta > 0) {
+      // Pro host with a roster → open attribution sheet (1-tap "Skip" available).
+      const roster = side === "left" ? (records?.leftRoster ?? []) : (records?.rightRoster ?? []);
+      if (hasProArena && roster.length > 0) {
+        setGoalSheet({ side });
+        // Optimistic score is already applied; the sheet will record the goal
+        // server-side (which also bumps the official score). Avoid double-bump:
+        return;
+      }
+      // Free → anonymous goal (records to session_goals + bumps score).
+      goalM.mutate({ side });
+    } else {
+      // −1 → undo last goal on this side and decrement.
+      undoM.mutate(side);
+    }
   }
 
   function bumpDuration(deltaSec: number) {
@@ -687,6 +816,12 @@ function ArenaInner({
               side-by-side scores via fluid clamp() — never clips. */}
           <main className="relative grid flex-1 grid-rows-[1fr_auto_auto] gap-3 px-3 pb-3 sm:px-6 sm:pb-4 [@media(min-aspect-ratio:5/4)]:grid-rows-[1fr_auto] [@media(min-aspect-ratio:5/4)]:[grid-template-columns:1fr_1.4fr_1fr] [@media(min-aspect-ratio:5/4)]:grid-flow-col">
             {/* TIMER */}
+            {/* Completed-games recap strip (banks history immediately) */}
+            <RecapStrip
+              games={records?.completedGames ?? []}
+              onOpen={(n) => { safeHaptic(8); setGameDetailNum(n); }}
+            />
+
             <div
               role="timer"
               aria-live="off"
@@ -698,16 +833,63 @@ function ArenaInner({
               }}
             >
               {remaining === 0 && state?.status !== "idle" ? (
-                <span
-                  className={`${reducedMotion ? "" : "motion-safe:animate-pulse"} text-center`}
-                  style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
-                >
-                  FULL TIME
-                </span>
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <span
+                    className={`${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+                    style={{ fontSize: "clamp(38px, 9vw, 140px)" }}
+                  >
+                    FULL TIME
+                  </span>
+                  {prestigeLine && (
+                    <span
+                      className="font-display text-white/85"
+                      style={{ fontSize: "clamp(14px, 2.4vw, 26px)", maxWidth: "min(86vw, 720px)" }}
+                    >
+                      {prestigeLine}
+                    </span>
+                  )}
+                  {canControl && !finalized && (
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleControl(() => {
+                          const ls = Number(state?.left_score ?? 0);
+                          const rs = Number(state?.right_score ?? 0);
+                          const winner: "left" | "right" | "draw" = ls === rs ? "draw" : ls > rs ? "left" : "right";
+                          endM.mutate(winner);
+                        })}
+                        className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
+                        style={{ background: themeTokens.accent }}
+                        aria-label="Start next game (rotates teams per fixtures)"
+                        title="Next Game — winner stays; next challenger comes on"
+                      >
+                        Next Game →
+                      </button>
+                      {(records?.leftRoster?.length || records?.rightRoster?.length) ? (
+                        <button
+                          type="button"
+                          onClick={() => { safeHaptic(8); setMvpSheetGame(Number(state?.game_number ?? 1)); }}
+                          className="min-h-[52px] rounded-full border border-yellow-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-yellow-300"
+                          aria-label="Pick this game's MVP"
+                        >
+                          <Trophy className="mr-1 inline h-4 w-4" aria-hidden /> Pick MVP
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => { if (window.confirm("Finalize session and bank to leaderboards?")) finalizeM.mutate(); }}
+                        disabled={finalizeM.isPending}
+                        className="min-h-[52px] rounded-full border border-emerald-400/60 px-4 text-xs font-bold uppercase tracking-[0.22em] text-emerald-200 disabled:opacity-60"
+                        aria-label="Finalize this session and post to leaderboards"
+                        title="Banks goals/assists/MVPs onto the Top Scorers, Top Assists, and MVP leaderboards"
+                      >
+                        <Sparkles className="mr-1 inline h-4 w-4" aria-hidden /> Finalize session
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
-                <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
-                  {fmt(remaining)}
-                </span>
+                <ArenaDigits seconds={remaining} />
               )}
             </div>
 
@@ -919,6 +1101,73 @@ function ArenaInner({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ───── Goal attribution sheet (Pro) ───── */}
+      {goalSheet && (
+        <PlayerPickerSheet
+          title="Who scored?"
+          subtitle={goalSheet.scorer ? "Optional: who assisted?" : "Tap a name — or Skip for an anonymous goal"}
+          roster={(goalSheet.side === "left" ? records?.leftRoster : records?.rightRoster) ?? []}
+          accent={themeTokens.accent}
+          onPick={(uid) => {
+            if (!goalSheet.scorer) {
+              // First step picks the scorer; advance to assist step.
+              setGoalSheet({ side: goalSheet.side, scorer: uid });
+            } else {
+              goalM.mutate({ side: goalSheet.side, scorer_user_id: goalSheet.scorer, assist_user_id: uid });
+              setGoalSheet(null);
+            }
+          }}
+          onSkip={() => {
+            if (!goalSheet.scorer) {
+              // Skip scorer = anonymous goal.
+              goalM.mutate({ side: goalSheet.side });
+            } else {
+              // Skip assist = recorded scorer only.
+              goalM.mutate({ side: goalSheet.side, scorer_user_id: goalSheet.scorer });
+            }
+            setGoalSheet(null);
+          }}
+          onClose={() => setGoalSheet(null)}
+        />
+      )}
+
+      {/* ───── MVP picker sheet ───── */}
+      {mvpSheetGame !== null && (
+        <PlayerPickerSheet
+          title={`Pick MVP — Game ${mvpSheetGame}`}
+          subtitle="Both teams · choose the standout"
+          roster={[...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])]}
+          accent="#facc15"
+          mvpHalo
+          onPick={(uid) => { mvpM.mutate({ game_number: mvpSheetGame, mvp_user_id: uid }); setMvpSheetGame(null); }}
+          onSkip={() => setMvpSheetGame(null)}
+          onClose={() => setMvpSheetGame(null)}
+        />
+      )}
+
+      {/* ───── Game detail sheet ───── */}
+      {gameDetailNum !== null && (() => {
+        const g = (records?.completedGames ?? []).find((x) => x.game_number === gameDetailNum);
+        if (!g) return null;
+        return (
+          <GameDetailSheet
+            game={g as any}
+            accent={themeTokens.accent}
+            onClose={() => setGameDetailNum(null)}
+          />
+        );
+      })()}
+
+      {/* ───── Finalize summary takeover ───── */}
+      {finalSummary && (
+        <FinalizeSummary
+          summary={finalSummary}
+          accent={data.hostTier === "elite" ? "#facc15" : themeTokens.accent}
+          isElite={data.hostTier === "elite"}
+          onClose={() => setFinalSummary(null)}
+        />
       )}
     </div>
   );
@@ -1287,3 +1536,334 @@ function ArenaLiveAnnouncer({
   );
 }
 
+
+/* ──────────────────────────── ArenaDigits ────────────────────────────
+ * Isolated, memoised timer face. Re-renders only when the visible
+ * SECOND changes (parent ticks at 250ms — this component skips identical
+ * frames via React.memo + identical seconds prop). Big GPU-only scale
+ * via font-size clamp; no layout-affecting animation on this hot path. */
+const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) {
+  const s = Math.max(0, seconds | 0);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return (
+    <span style={{ fontSize: "clamp(72px, min(22vw, 32vh), 420px)" }}>
+      {m}:{r.toString().padStart(2, "0")}
+    </span>
+  );
+});
+
+/* ──────────────────────────── RecapStrip ──────────────────────────── */
+const RecapStrip = memo(function RecapStrip({
+  games,
+  onOpen,
+}: {
+  games: Array<{ game_number: number; left_label: string | null; right_label: string | null; left_score: number; right_score: number; winner_side: string | null; mvp_name: string | null }>;
+  onOpen: (n: number) => void;
+}) {
+  if (!games || games.length === 0) return null;
+  return (
+    <div
+      className="col-span-full -mt-1 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="list"
+      aria-label="Completed games"
+    >
+      {games.map((g) => {
+        const winLeft = g.winner_side === "left";
+        const winRight = g.winner_side === "right";
+        return (
+          <button
+            key={g.game_number}
+            type="button"
+            onClick={() => onOpen(g.game_number)}
+            className="shrink-0 rounded-full border border-white/10 bg-black/40 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/85 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            aria-label={`Game ${g.game_number} details — ${g.left_label ?? "A"} ${g.left_score}, ${g.right_label ?? "B"} ${g.right_score}`}
+            role="listitem"
+          >
+            G{g.game_number} · <span className={winLeft ? "text-emerald-300" : ""}>{(g.left_label ?? "A").slice(0, 3)} {g.left_score}</span>
+            <span className="mx-1 text-white/40">–</span>
+            <span className={winRight ? "text-emerald-300" : ""}>{g.right_score} {(g.right_label ?? "B").slice(0, 3)}</span>
+            {g.mvp_name && <span className="ml-2 text-yellow-300">★</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+});
+
+/* ──────────────────────── PlayerPickerSheet ────────────────────────
+ * Mobile-first bottom sheet — big tap targets, keyboard navigable,
+ * Skip / Close always present so it never blocks the flow. */
+const PlayerPickerSheet = memo(function PlayerPickerSheet({
+  title, subtitle, roster, accent, mvpHalo, onPick, onSkip, onClose,
+}: {
+  title: string;
+  subtitle?: string;
+  roster: Array<{ user_id: string; display_name: string | null; avatar_url: string | null }>;
+  accent: string;
+  mvpHalo?: boolean;
+  onPick: (uid: string) => void;
+  onSkip: () => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="absolute inset-0 z-40 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Arena</p>
+            <h3 className="mt-1 font-display text-xl font-bold text-white">{title}</h3>
+            {subtitle && <p className="mt-1 text-sm text-white/60">{subtitle}</p>}
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 focus-visible:ring-2 focus-visible:ring-white/60"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="mt-4 grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+          {roster.length === 0 && (
+            <p className="col-span-full rounded-xl border border-white/10 bg-white/5 p-3 text-center text-sm text-white/60">
+              No roster yet — tap Skip to record this goal anonymously.
+            </p>
+          )}
+          {roster.map((p) => (
+            <button
+              key={p.user_id}
+              type="button"
+              onClick={() => onPick(p.user_id)}
+              className={`flex min-h-[64px] items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-2 text-left text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 ${mvpHalo ? "hover:ring-yellow-300/60" : ""}`}
+              style={mvpHalo ? { boxShadow: `inset 0 0 0 1px ${accent}33` } : undefined}
+              aria-label={`Pick ${p.display_name ?? "player"}`}
+            >
+              {p.avatar_url ? (
+                <img src={p.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 font-bold">
+                  {(p.display_name ?? "?")[0]?.toUpperCase()}
+                </span>
+              )}
+              <span className="truncate text-sm font-semibold">{p.display_name ?? "Player"}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onSkip}
+            className="min-h-[44px] rounded-full border border-white/20 px-5 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/60"
+            aria-label="Skip — record without a player"
+          >
+            Skip / unknown
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
+            style={{ background: accent }}
+            aria-label="Cancel"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/* ──────────────────────── GameDetailSheet ──────────────────────── */
+const GameDetailSheet = memo(function GameDetailSheet({
+  game, accent, onClose,
+}: {
+  game: {
+    game_number: number;
+    left_label: string | null; right_label: string | null;
+    left_score: number; right_score: number;
+    mvp_name: string | null;
+    goals: Array<{ side: string; scorer_name: string | null; assist_name: string | null }>;
+  };
+  accent: string;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="absolute inset-0 z-40 grid place-items-center bg-black/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Game ${game.game_number} details`}
+      onClick={onClose}
+    >
+      <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5" onClick={(e) => e.stopPropagation()}>
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">Game record</p>
+        <h3 className="mt-1 font-display text-2xl font-bold text-white">
+          Game {game.game_number}: {game.left_label ?? "A"} {game.left_score} – {game.right_score} {game.right_label ?? "B"}
+        </h3>
+        {game.mvp_name && (
+          <p className="mt-2 text-sm text-yellow-300">★ MVP — {game.mvp_name}</p>
+        )}
+        <div className="mt-4 space-y-1.5 text-sm text-white/85">
+          {game.goals.length === 0 ? (
+            <p className="text-white/50">No individual goals recorded.</p>
+          ) : (
+            game.goals.map((g, i) => (
+              <p key={i}>
+                <span className="inline-block w-12 text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">{g.side.toUpperCase()}</span>
+                ⚽ {g.scorer_name ?? "Anonymous"} {g.assist_name && <span className="text-white/60">(assist: {g.assist_name})</span>}
+              </p>
+            ))
+          )}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button
+            onClick={onClose}
+            className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
+            style={{ background: accent }}
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/* ──────────────────────── FinalizeSummary ──────────────────────── */
+const FinalizeSummary = memo(function FinalizeSummary({
+  summary, accent, isElite, onClose,
+}: {
+  summary: {
+    topScorer: { display_name: string; count: number } | null;
+    topAssister: { display_name: string; count: number } | null;
+    mostMvps: { display_name: string; count: number } | null;
+    totalGoals: number;
+    gamesPlayed: number;
+    perPlayer: Array<{ user_id: string; display_name: string | null; avatar_url: string | null; goals: number; assists: number; mvps: number }>;
+  };
+  accent: string;
+  isElite?: boolean;
+  onClose: () => void;
+}) {
+  const share = useCallback(() => {
+    const text = summary.topScorer
+      ? `🏆 Session results — Top Scorer: ${summary.topScorer.display_name} (${summary.topScorer.count}). ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`
+      : `Session finalized — ${summary.totalGoals} goals across ${summary.gamesPlayed} games.`;
+    try {
+      if (navigator.share) navigator.share({ text }).catch(() => {});
+      else if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast.success("Summary copied"));
+    } catch {/* */}
+  }, [summary]);
+  return (
+    <div className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Session summary">
+      <div
+        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border p-6"
+        style={{
+          borderColor: `${accent}66`,
+          background: isElite
+            ? "linear-gradient(180deg,#1a1404 0%, #07090a 100%)"
+            : "linear-gradient(180deg,#04140d 0%, #06090a 100%)",
+        }}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em]" style={{ color: accent }}>Session finalized</p>
+            <h2 className="mt-1 font-display text-3xl font-bold text-white">🏆 Match Records</h2>
+            <p className="mt-1 text-sm text-white/60">These now count on the Top Scorers & Top Assists leaderboards.</p>
+          </div>
+          <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80" aria-label="Close summary">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { k: "Top Scorer", v: summary.topScorer, unit: "G" },
+            { k: "Top Assists", v: summary.topAssister, unit: "A" },
+            { k: "Most MVPs", v: summary.mostMvps, unit: "MVP" },
+          ].map((card) => (
+            <div key={card.k} className="rounded-2xl border border-white/10 bg-black/40 p-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">{card.k}</p>
+              {card.v ? (
+                <>
+                  <p className="mt-1 truncate font-display text-lg font-bold text-white">{card.v.display_name}</p>
+                  <p className="text-2xl font-bold tabular-nums" style={{ color: accent }}>{card.v.count} <span className="text-xs text-white/50">{card.unit}</span></p>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-white/40">No entries</p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 text-center">
+          <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">Total goals</p>
+            <p className="font-display text-2xl font-bold text-white tabular-nums">{summary.totalGoals}</p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/50">Games played</p>
+            <p className="font-display text-2xl font-bold text-white tabular-nums">{summary.gamesPlayed}</p>
+          </div>
+        </div>
+
+        {summary.perPlayer.length > 0 && (
+          <div className="mt-4 max-h-48 overflow-y-auto rounded-xl border border-white/10">
+            <table className="w-full text-left text-sm text-white/80">
+              <thead className="sticky top-0 bg-black/60 text-[10px] uppercase tracking-[0.22em] text-white/50">
+                <tr><th className="px-3 py-2">Player</th><th className="px-2 py-2 text-right">G</th><th className="px-2 py-2 text-right">A</th><th className="px-2 py-2 text-right">MVP</th></tr>
+              </thead>
+              <tbody>
+                {summary.perPlayer.map((p) => (
+                  <tr key={p.user_id} className="border-t border-white/5">
+                    <td className="truncate px-3 py-1.5">{p.display_name ?? "Player"}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{p.goals}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{p.assists}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{p.mvps}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={share}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2"
+            aria-label="Share session summary"
+          >
+            <Share2 className="h-4 w-4" /> Share
+          </button>
+          <button
+            onClick={onClose}
+            className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
+            style={{ background: accent }}
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});

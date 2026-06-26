@@ -5844,6 +5844,7 @@ export type Database = {
           left_label: string
           left_score: number
           left_team_id: string | null
+          mvp_user_id: string | null
           right_label: string
           right_score: number
           right_team_id: string | null
@@ -5858,6 +5859,7 @@ export type Database = {
           left_label: string
           left_score: number
           left_team_id?: string | null
+          mvp_user_id?: string | null
           right_label: string
           right_score: number
           right_team_id?: string | null
@@ -5872,6 +5874,7 @@ export type Database = {
           left_label?: string
           left_score?: number
           left_team_id?: string | null
+          mvp_user_id?: string | null
           right_label?: string
           right_score?: number
           right_team_id?: string | null
@@ -5904,6 +5907,67 @@ export type Database = {
           {
             foreignKeyName: "session_game_log_winner_team_id_fkey"
             columns: ["winner_team_id"]
+            isOneToOne: false
+            referencedRelation: "session_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_goals: {
+        Row: {
+          assist_user_id: string | null
+          created_at: string
+          created_by: string
+          game_log_id: string | null
+          game_number: number
+          id: string
+          scorer_user_id: string | null
+          session_id: string
+          side: string
+          team_id: string | null
+        }
+        Insert: {
+          assist_user_id?: string | null
+          created_at?: string
+          created_by: string
+          game_log_id?: string | null
+          game_number: number
+          id?: string
+          scorer_user_id?: string | null
+          session_id: string
+          side: string
+          team_id?: string | null
+        }
+        Update: {
+          assist_user_id?: string | null
+          created_at?: string
+          created_by?: string
+          game_log_id?: string | null
+          game_number?: number
+          id?: string
+          scorer_user_id?: string | null
+          session_id?: string
+          side?: string
+          team_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_goals_game_log_id_fkey"
+            columns: ["game_log_id"]
+            isOneToOne: false
+            referencedRelation: "session_game_log"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_goals_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_goals_team_id_fkey"
+            columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "session_teams"
             referencedColumns: ["id"]
@@ -6004,6 +6068,7 @@ export type Database = {
           accumulated_paused_ms: number
           buzzer: string
           duration_seconds: number
+          finalized_at: string | null
           game_number: number
           left_color: string
           left_label: string
@@ -6024,6 +6089,7 @@ export type Database = {
           accumulated_paused_ms?: number
           buzzer?: string
           duration_seconds?: number
+          finalized_at?: string | null
           game_number?: number
           left_color?: string
           left_label?: string
@@ -6044,6 +6110,7 @@ export type Database = {
           accumulated_paused_ms?: number
           buzzer?: string
           duration_seconds?: number
+          finalized_at?: string | null
           game_number?: number
           left_color?: string
           left_label?: string
