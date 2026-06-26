@@ -52,6 +52,16 @@ function fmt(sec: number) {
   return `${m}:${r.toString().padStart(2, "0")}`;
 }
 
+/** Tennis/Padel point display: 0/15/30/40/Ad/Game from raw point taps. */
+function renderTennisPoint(mine: number, theirs: number): string {
+  const ladder = ["0", "15", "30", "40"];
+  if (mine <= 3 && theirs <= 3) return ladder[mine] ?? "40";
+  // both at 3+ → deuce/advantage logic
+  if (mine === theirs) return "40"; // deuce
+  if (mine === theirs + 1) return "Ad";
+  if (mine >= theirs + 2) return "Game";
+  return "40";
+
 /* ─────────────────────────── Web Audio buzzer ─────────────────────────── */
 let _ac: AudioContext | null = null;
 function ensureAC(): AudioContext | null {
