@@ -261,23 +261,22 @@ function ArenaInner({
   // Auto resync — recover from disconnects / backgrounding.
   const [isResyncing, setIsResyncing] = useState(false);
   const [lastResyncAt, setLastResyncAt] = useState<number | null>(null);
+  const resyncNow = useCallback(async (announce = false) => {
+    setIsResyncing(true);
+    try {
+      await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      setLastResyncAt(Date.now());
+      if (announce) toast.success("Resynced — live state recovered");
+    } catch (e: any) {
+      if (announce) toast.error(e?.message ?? "Resync failed — will retry");
+    } finally {
+      window.setTimeout(() => setIsResyncing(false), 350);
+    }
+  }, [qc, sessionId]);
   useEffect(() => {
-    const resync = async (reason?: string) => {
-      setIsResyncing(true);
-      try {
-        await qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-        setLastResyncAt(Date.now());
-        if (reason) {
-          // Soft toast only for user-initiated triggers
-        }
-      } finally {
-        // Small delay so the indicator is perceivable
-        window.setTimeout(() => setIsResyncing(false), 350);
-      }
-    };
-    const onOnline = () => resync("online");
-    const onFocus = () => resync("focus");
-    const onVis = () => { if (document.visibilityState === "visible") resync("visible"); };
+    const onOnline = () => { void resyncNow(false); };
+    const onFocus = () => { void resyncNow(false); };
+    const onVis = () => { if (document.visibilityState === "visible") void resyncNow(false); };
     window.addEventListener("online", onOnline);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVis);
@@ -292,7 +291,7 @@ function ArenaInner({
       document.removeEventListener("visibilitychange", onVis);
       window.clearInterval(poll);
     };
-  }, [qc, sessionId]);
+  }, [qc, sessionId, resyncNow]);
 
   // QR modal for live mirror.
   const [qrOpen, setQrOpen] = useState(false);
