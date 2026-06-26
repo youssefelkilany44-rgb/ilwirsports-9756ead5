@@ -146,7 +146,7 @@ function TargetSetHarness() {
         <label>Target <input type="number" value={target} min={1} max={50} onChange={(e) => setTarget(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
         <label>Win by <input type="number" value={winBy} min={1} max={10} onChange={(e) => setWinBy(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
         <label>Sets to win <input type="number" value={setsToWin} min={1} max={5} onChange={(e) => setSetsToWin(+e.target.value || 1)} className="ml-1 w-16 rounded border bg-card px-2" /></label>
-        <button onClick={() => setMode(mode === "reduced" ? "premium" : "reduced")} className="rounded border px-3 py-1">
+        <button onClick={() => setMode(mode === "reduce" ? "full" : "reduce")} className="rounded border px-3 py-1">
           Toggle reduced-motion
         </button>
         <button onClick={resetAll} className="rounded border px-3 py-1">Reset all</button>
