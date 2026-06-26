@@ -351,7 +351,10 @@ function ArenaInner({
 
   // Mutations
   const invalidate = () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
-  const onErr = (e: any) => toast.error(e?.message ?? "Action failed");
+  const onErr = (e: any) => {
+    // Never white-screen on a transient socket / network drop.
+    try { toast.error(e?.message ?? "Action failed"); } catch {/* */}
+  };
 
   const startM = useMutation({ mutationFn: () => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
   const pauseM = useMutation({ mutationFn: () => mutators.fnPause({ data: { session_id: sessionId, clientNowMs: Date.now() } }), onSuccess: invalidate, onError: onErr });
@@ -367,6 +370,57 @@ function ArenaInner({
       mutators.fnEnd({ data: { session_id: sessionId, winner_side } }),
     onSuccess: invalidate, onError: onErr,
   });
+  const durationM = useMutation({
+    mutationFn: (duration_seconds: number) =>
+      mutators.fnCfg({ data: { session_id: sessionId, duration_seconds } }),
+    onSuccess: invalidate, onError: onErr,
+  });
+
+  // ── Offline awareness + optimistic-write queue ──────────────────────────
+  // The local clock tick is fully autonomous (computed from started_at_ms),
+  // so it keeps running with no network. Controller writes that fail while
+  // offline are toasted, optimistic local state is preserved, and we re-
+  // anchor on reconnect via the resync effect above.
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const on = () => { setIsOnline(true); invalidate(); };
+    const off = () => setIsOnline(false);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Local-optimistic score (in case adjustScore round-trip is slow / offline).
+  const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
+  useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
+
+  function bumpScore(side: "left" | "right", delta: number) {
+    haptic(15);
+    const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
+    const baseRight = optimisticScore?.right ?? Number(state?.right_score ?? 0);
+    const nextLeft = Math.max(0, side === "left" ? baseLeft + delta : baseLeft);
+    const nextRight = Math.max(0, side === "right" ? baseRight + delta : baseRight);
+    setOptimisticScore({ left: nextLeft, right: nextRight });
+    scoreM.mutate({ side, delta });
+  }
+
+  function bumpDuration(deltaSec: number) {
+    haptic(15);
+    const current = Number(state?.duration_seconds ?? 420);
+    const next = Math.max(10, current + deltaSec);
+    durationM.mutate(next);
+  }
+  function setPresetDuration(sec: number) {
+    haptic(15);
+    durationM.mutate(Math.max(10, sec));
+  }
 
   // First user gesture also unlocks AudioContext.
   const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
