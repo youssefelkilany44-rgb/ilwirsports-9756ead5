@@ -126,19 +126,40 @@ export function SessionVenueField({
         }
       />
 
-      <VenueLiveMapCard
-        venueName={value.venue_name}
-        venueCity={value.venue_city}
-        venueAddress={value.venue_address}
-        lat={value.lat}
-        lng={value.lng}
-        sportId={sportId}
-        sportLabel={sportLabel}
-        sportEmoji={sportEmoji}
-        userLat={geo?.lat ?? null}
-        userLng={geo?.lng ?? null}
-        barakahMode={barakah}
-      />
+      <div className="relative">
+        <VenueLiveMapCard
+          venueName={value.venue_name}
+          venueCity={value.venue_city}
+          venueAddress={value.venue_address}
+          lat={value.lat}
+          lng={value.lng}
+          sportId={sportId}
+          sportLabel={sportLabel}
+          sportEmoji={sportEmoji}
+          userLat={geo?.lat ?? null}
+          userLng={geo?.lng ?? null}
+          barakahMode={barakah}
+        />
+        {!mapReady && (
+          <div
+            aria-busy="true"
+            aria-label="Loading map"
+            className="absolute inset-0 z-10 overflow-hidden rounded-3xl"
+          >
+            <Skeleton className="h-full w-full rounded-3xl bg-card/70" />
+          </div>
+        )}
+      </div>
+
+      {showError && error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {value.venue_address && (
         <label className="block">
