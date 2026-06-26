@@ -21,10 +21,6 @@ import {
   resolveSessionMvp,
 } from "@/lib/session-wrapup.functions";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  safeSubscribe,
-  safeRemoveChannel,
-} from "@/integrations/supabase/safe-channel";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 type Props = {
