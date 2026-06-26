@@ -10,11 +10,29 @@
  *
  * Stateless / fully controlled: parent owns the VenueValue.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
+
+export function validateSessionVenue(v: SessionVenueValue): string | null {
+  if (!v.venue_type) return null;
+  const hasAddress = !!v.venue_address.trim();
+  const hasCoords = v.lat != null && v.lng != null;
+  if (!hasAddress && !hasCoords) {
+    return "Pick a venue, search an address, or drop a pin so players can find it.";
+  }
+  if (!hasCoords) {
+    return "Drop a pin or pick a nearby venue so we can show the map.";
+  }
+  if (!hasAddress) {
+    return "Add a short address so players know where to go.";
+  }
+  return null;
+}
 
 export type SessionVenueValue = {
   venue_id: string | null;
@@ -33,17 +51,22 @@ export function SessionVenueField({
   sportId,
   sportSlug,
   sportLabel,
+  onValidityChange,
+  showError = false,
 }: {
   value: SessionVenueValue;
   onChange: (v: SessionVenueValue) => void;
   sportId: string | null;
   sportSlug: string | null;
   sportLabel: string | null;
+  onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null }) => void;
+  showError?: boolean;
 }) {
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
 
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
     navigator.geolocation.getCurrentPosition(
@@ -52,6 +75,19 @@ export function SessionVenueField({
       { maximumAge: 5 * 60 * 1000, timeout: 4000 },
     );
   }, [geo]);
+
+  // Map initialisation grace window. Becomes ready after a paint tick so the
+  // skeleton overlay surfaces just long enough to feel intentional.
+  useEffect(() => {
+    if (mapReady) return;
+    const t = setTimeout(() => setMapReady(true), 450);
+    return () => clearTimeout(t);
+  }, [mapReady]);
+
+  const error = useMemo(() => validateSessionVenue(value), [value]);
+  useEffect(() => {
+    onValidityChange?.({ valid: error === null, ready: mapReady, error });
+  }, [error, mapReady, onValidityChange]);
 
   if (!sportId) {
     return (
@@ -90,19 +126,40 @@ export function SessionVenueField({
         }
       />
 
-      <VenueLiveMapCard
-        venueName={value.venue_name}
-        venueCity={value.venue_city}
-        venueAddress={value.venue_address}
-        lat={value.lat}
-        lng={value.lng}
-        sportId={sportId}
-        sportLabel={sportLabel}
-        sportEmoji={sportEmoji}
-        userLat={geo?.lat ?? null}
-        userLng={geo?.lng ?? null}
-        barakahMode={barakah}
-      />
+      <div className="relative">
+        <VenueLiveMapCard
+          venueName={value.venue_name}
+          venueCity={value.venue_city}
+          venueAddress={value.venue_address}
+          lat={value.lat}
+          lng={value.lng}
+          sportId={sportId}
+          sportLabel={sportLabel}
+          sportEmoji={sportEmoji}
+          userLat={geo?.lat ?? null}
+          userLng={geo?.lng ?? null}
+          barakahMode={barakah}
+        />
+        {!mapReady && (
+          <div
+            aria-busy="true"
+            aria-label="Loading map"
+            className="absolute inset-0 z-10 overflow-hidden rounded-3xl"
+          >
+            <Skeleton className="h-full w-full rounded-3xl bg-card/70" />
+          </div>
+        )}
+      </div>
+
+      {showError && error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {value.venue_address && (
         <label className="block">

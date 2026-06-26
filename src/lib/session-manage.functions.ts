@@ -202,7 +202,15 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         priority: "low",
       });
     }
-    // Venue
+    // Venue — compose a location label so every venue change reads naturally.
+    const nextName = (p.venue_name ?? current.venue_name ?? "").trim();
+    const nextCity = (p.venue_city ?? (current as any).venue_city ?? "")?.toString().trim();
+    const locationLabel = nextName
+      ? nextCity && nextCity.toLowerCase() !== nextName.toLowerCase()
+        ? `${nextName}, ${nextCity}`
+        : nextName
+      : nextCity || "the new venue";
+
     if (
       p.venue_name !== undefined &&
       (p.venue_name ?? "") !== (current.venue_name ?? "")
@@ -212,7 +220,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         prev: current.venue_name,
         next: p.venue_name,
         summary: p.venue_name
-          ? `Venue updated to ${p.venue_name}.`
+          ? `📍 Venue updated to ${locationLabel}.`
           : "Venue name removed.",
         priority: "medium",
       });
@@ -225,7 +233,9 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "venue_address",
         prev: current.venue_address,
         next: p.venue_address,
-        summary: "Venue address updated.",
+        summary: nextName
+          ? `Address updated for ${locationLabel}.`
+          : "Venue address updated.",
         priority: "medium",
       });
     }
@@ -236,8 +246,8 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         next: p.venue_type,
         summary:
           p.venue_type === "indoor"
-            ? "Indoor venue confirmed — gameplay continues regardless of rain."
-            : "Switched to outdoor venue. Check the weather before kickoff.",
+            ? `🏟️ ${locationLabel} confirmed as indoor — gameplay continues regardless of rain.`
+            : `🌤️ Switched to outdoor at ${locationLabel}. Check the weather before kickoff.`,
         priority: "medium",
       });
     }
@@ -249,7 +259,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "venue_id",
         prev: (current as any).venue_id ?? null,
         next: p.venue_id,
-        summary: "📍 Venue updated — new location & map.",
+        summary: `📍 New venue: ${locationLabel}. Open the session for the live map.`,
         priority: "medium",
       });
     }
@@ -275,7 +285,7 @@ export const updateSessionFields = createServerFn({ method: "POST" })
         field: "venue_pin",
         prev: `${(current as any).lat ?? "—"},${(current as any).lng ?? "—"}`,
         next: `${p.lat ?? "—"},${p.lng ?? "—"}`,
-        summary: "📍 Map pin moved — open the session for the new location.",
+        summary: `📍 Map pin moved${nextName ? ` for ${locationLabel}` : ""} — open the session for the new spot.`,
         priority: "medium",
       });
     }
