@@ -433,12 +433,12 @@ function ArenaInner({
   function bumpDuration(deltaSec: number) {
     safeHaptic(15);
     const current = Number(state?.duration_seconds ?? 420);
-    const next = Math.max(10, current + deltaSec);
+    const next = Math.min(3600, Math.max(30, current + deltaSec));
     durationM.mutate(next);
   }
   function setPresetDuration(sec: number) {
     safeHaptic(15);
-    durationM.mutate(Math.max(10, sec));
+    durationM.mutate(Math.min(3600, Math.max(30, sec)));
   }
 
   // First user gesture also unlocks AudioContext.
