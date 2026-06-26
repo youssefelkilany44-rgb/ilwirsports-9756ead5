@@ -1,0 +1,158 @@
+/**
+ * SessionVenueField — single shared venue field used by both the
+ * Create Session wizard and the Manage Session edit sheet.
+ *
+ * Composes (does NOT reimplement) the existing premium pieces:
+ *   • SportVenuePicker  — address search + nearby + favourites + drop-pin
+ *   • VenueLiveMapCard  — live map preview
+ *   • Address override input
+ *   • Indoor/outdoor toggle
+ *
+ * Stateless / fully controlled: parent owns the VenueValue.
+ */
+import { useEffect, useState } from "react";
+import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
+import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { getSportMeta } from "@/lib/allowed-sports";
+import { useApp } from "@/lib/store";
+
+export type SessionVenueValue = {
+  venue_id: string | null;
+  venue_name: string;
+  venue_address: string;
+  venue_city: string | null;
+  venue_sport_slugs?: string[];
+  lat: number | null;
+  lng: number | null;
+  venue_type: "indoor" | "outdoor";
+};
+
+export function SessionVenueField({
+  value,
+  onChange,
+  sportId,
+  sportSlug,
+  sportLabel,
+}: {
+  value: SessionVenueValue;
+  onChange: (v: SessionVenueValue) => void;
+  sportId: string | null;
+  sportSlug: string | null;
+  sportLabel: string | null;
+}) {
+  const barakah = useApp((s) => s.barakah);
+  const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
+
+  const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation || geo) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => setGeo({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => {},
+      { maximumAge: 5 * 60 * 1000, timeout: 4000 },
+    );
+  }, [geo]);
+
+  if (!sportId) {
+    return (
+      <div className="rounded-2xl border border-dashed border-border bg-card/40 p-4 text-center text-[11px] text-mist">
+        Pick a sport first to surface compatible venues.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <SportVenuePicker
+        sportId={sportId}
+        sportSlug={sportSlug}
+        sportLabel={sportLabel}
+        value={{
+          venue_id: value.venue_id,
+          venue_name: value.venue_name,
+          venue_address: value.venue_address,
+          venue_city: value.venue_city,
+          venue_sport_slugs: value.venue_sport_slugs ?? [],
+          lat: value.lat,
+          lng: value.lng,
+        }}
+        onChange={(v) =>
+          onChange({
+            ...value,
+            venue_id: v.venue_id,
+            venue_name: v.venue_name,
+            venue_address: v.venue_address,
+            venue_city: v.venue_city ?? null,
+            venue_sport_slugs: v.venue_sport_slugs ?? [],
+            lat: v.lat,
+            lng: v.lng,
+          })
+        }
+      />
+
+      <VenueLiveMapCard
+        venueName={value.venue_name}
+        venueCity={value.venue_city}
+        venueAddress={value.venue_address}
+        lat={value.lat}
+        lng={value.lng}
+        sportId={sportId}
+        sportLabel={sportLabel}
+        sportEmoji={sportEmoji}
+        userLat={geo?.lat ?? null}
+        userLng={geo?.lng ?? null}
+        barakahMode={barakah}
+      />
+
+      {value.venue_address && (
+        <label className="block">
+          <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+            Address (edit if needed)
+          </span>
+          <input
+            value={value.venue_address}
+            onChange={(e) => onChange({ ...value, venue_address: e.target.value })}
+            className="premium-input"
+          />
+        </label>
+      )}
+
+      <div>
+        <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+          Venue environment
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          {(["indoor", "outdoor"] as const).map((opt) => {
+            const active = value.venue_type === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => onChange({ ...value, venue_type: opt })}
+                className={`min-h-[56px] rounded-2xl border px-3 py-2.5 text-left transition ${
+                  active
+                    ? "border-emerald-core/60 bg-emerald-core/10 text-pearl"
+                    : "border-border bg-card/40 text-mist hover:text-pearl"
+                }`}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+                  {opt === "indoor" ? "Indoor" : "Outdoor"}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug">
+                  {opt === "indoor"
+                    ? "Covered court or hall"
+                    : "Open-air pitch or park"}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-mist/70">
+          {value.venue_type === "indoor"
+            ? "Protected from rain and weather interruptions."
+            : "Players may receive weather safety updates near session time."}
+        </p>
+      </div>
+    </div>
+  );
+}
