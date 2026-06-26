@@ -11,20 +11,53 @@
  * via `requireTier(perk)` (see below) — fail-CLOSED on writes.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import type { MembershipTier, PerkKey } from "@/lib/membership-perks";
 import { hasPerk, requiredTierFor } from "@/lib/membership-perks";
 
+const FREE_MEMBERSHIP = {
+  tier: "free" as MembershipTier,
+  membership_id: null as string | null,
+  period_start: null as string | null,
+  ok: false as const,
+};
+
+const MEMBERSHIP_TIERS = new Set<MembershipTier>(["free", "plus", "pro", "elite"]);
+
+function normalizeTier(tier: unknown): MembershipTier {
+  return typeof tier === "string" && MEMBERSHIP_TIERS.has(tier as MembershipTier)
+    ? (tier as MembershipTier)
+    : "free";
+}
+
 export const getMyMembership = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
+  .handler(async () => {
     try {
+      const SUPABASE_URL = process.env.SUPABASE_URL;
+      const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+      if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return FREE_MEMBERSHIP;
+
+      const authHeader = getRequestHeader("authorization");
+      if (!authHeader?.startsWith("Bearer ")) return FREE_MEMBERSHIP;
+      const token = authHeader.replace("Bearer ", "").trim();
+      if (!token) return FREE_MEMBERSHIP;
+
+      const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+      });
+
+      const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
+      const userId = claimsData?.claims?.sub;
+      if (claimsErr || !userId) return FREE_MEMBERSHIP;
+
       const { data: tierData, error: tierErr } = await supabase.rpc("get_active_membership_tier", {
         _user_id: userId,
       });
       if (tierErr) throw tierErr;
-      const tier: MembershipTier = (tierData as MembershipTier | null) ?? "free";
+      const tier = normalizeTier(tierData);
       // Also resolve which row that effective tier comes from so the
       // Playbook can key its progress to a specific membership cycle.
       let membership_id: string | null = null;
@@ -43,8 +76,11 @@ export const getMyMembership = createServerFn({ method: "GET" })
         period_start = row?.period_start ?? null;
       }
       return { tier, membership_id, period_start, ok: true as const };
-    } catch {
-      return { tier: "free" as MembershipTier, membership_id: null, period_start: null, ok: false as const };
+    } catch (error) {
+      console.warn("[membership] getMyMembership fell back to free tier", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return FREE_MEMBERSHIP;
     }
   });
 
