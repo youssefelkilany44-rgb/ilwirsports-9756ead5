@@ -473,6 +473,16 @@ function ArenaInner({
       <span className="sr-only" role="status" aria-live="polite">
         {isResyncing ? "Resyncing live state" : srMessage}
       </span>
+      {/* Live announcer — score, buzzer, and minute-level timer changes. */}
+      <ArenaLiveAnnouncer
+        leftLabel={state?.left_label ?? "Team A"}
+        rightLabel={state?.right_label ?? "Team B"}
+        leftScore={optimisticScore?.left ?? Number(state?.left_score ?? 0)}
+        rightScore={optimisticScore?.right ?? Number(state?.right_score ?? 0)}
+        remaining={remaining}
+        status={state?.status ?? "idle"}
+      />
+
 
       {/* Resync indicator */}
       {isResyncing && (
