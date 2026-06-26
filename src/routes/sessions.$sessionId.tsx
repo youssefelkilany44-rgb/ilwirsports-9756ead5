@@ -954,6 +954,8 @@ function SessionDetailPageInner() {
       )}
 
       <section className="mt-6 px-5">
+        <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
+        <div className="mt-4" />
         <ParticipantsSection
           participants={participants}
           meId={me?.id ?? null}
