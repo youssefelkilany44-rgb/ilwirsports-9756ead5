@@ -18,20 +18,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
 
+export type VenueFieldIssue = "venue_type" | "address" | "coords";
+
+export type VenueValidation = {
+  valid: boolean;
+  issues: VenueFieldIssue[];
+  message: string | null;
+};
+
+export function validateSessionVenueDetailed(v: SessionVenueValue): VenueValidation {
+  const issues: VenueFieldIssue[] = [];
+  if (!v.venue_type) issues.push("venue_type");
+  if (!v.venue_address.trim()) issues.push("address");
+  if (v.lat == null || v.lng == null) issues.push("coords");
+
+  // venue_type-less drafts are allowed (parent decides when to show)
+  if (!v.venue_type) {
+    return { valid: issues.length === 0, issues, message: null };
+  }
+
+  let message: string | null = null;
+  if (issues.includes("address") && issues.includes("coords")) {
+    message = "Pick a venue, search an address, or drop a pin so players can find it.";
+  } else if (issues.includes("coords")) {
+    message = "Drop a pin or pick a nearby venue so we can show the map.";
+  } else if (issues.includes("address")) {
+    message = "Add a short address so players know where to go.";
+  }
+  return { valid: issues.length === 0, issues, message };
+}
+
+/** @deprecated use validateSessionVenueDetailed */
 export function validateSessionVenue(v: SessionVenueValue): string | null {
-  if (!v.venue_type) return null;
-  const hasAddress = !!v.venue_address.trim();
-  const hasCoords = v.lat != null && v.lng != null;
-  if (!hasAddress && !hasCoords) {
-    return "Pick a venue, search an address, or drop a pin so players can find it.";
-  }
-  if (!hasCoords) {
-    return "Drop a pin or pick a nearby venue so we can show the map.";
-  }
-  if (!hasAddress) {
-    return "Add a short address so players know where to go.";
-  }
-  return null;
+  return validateSessionVenueDetailed(v).message;
 }
 
 export type SessionVenueValue = {
