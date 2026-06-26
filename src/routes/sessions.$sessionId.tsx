@@ -749,6 +749,10 @@ function SessionDetailPageInner() {
         onChanged={() => qc.invalidateQueries({ queryKey: ["session", sessionId] })}
       />
 
+      <ArenaLiveStrip sessionId={sessionId} />
+
+
+
       <section className="px-5 pt-4">
         <StaffSessionChip sessionId={sessionId} />
         <SessionMvpBanner sessionId={sessionId} currentUserId={me?.id ?? null} />
