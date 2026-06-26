@@ -56,11 +56,19 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
   const reassignFn = useServerFn(reassignPlayerToTeam);
   const captainFn = useServerFn(appointTeamCaptain);
   const decideFn = useServerFn(decideTeamSwitch);
+  const auditFn = useServerFn(listFixturesAudit);
 
   const { data, isLoading } = useQuery({
     queryKey: ["session-fixtures", sessionId],
     queryFn: () => snapshotFn({ data: { session_id: sessionId } }) as any,
   });
+
+  const { data: auditData } = useQuery({
+    queryKey: ["session-fixtures-audit", sessionId],
+    queryFn: () => auditFn({ data: { session_id: sessionId } }) as any,
+    staleTime: 30_000,
+  });
+
 
   const [resolvedSportSlug, setResolvedSportSlug] = useState<string | null>(
     sportSlug ?? null,
