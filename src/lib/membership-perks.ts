@@ -66,7 +66,8 @@ export type PerkKey =
   | "leagues.advancedStandings" | "leagues.coachTools"
   | "support.priority" | "themes.custom"
   | "boost.24hMonthly" | "boost.7dMonthly"
-  | "barakahFund" | "vip";
+  | "barakahFund" | "vip"
+  | "fixtures.balanced" | "fixtures.ai_balance" | "fixtures.elite_team_names";
 
 const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
 
