@@ -390,14 +390,41 @@ function ArenaInner({
           <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
             GAME {state?.game_number ?? 1}
           </span>
-          <button
-            onClick={() => setSoundOn((v) => !v)}
-            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white focus-visible:ring-2"
-            style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
-            aria-label={soundOn ? "Mute buzzer" : "Unmute buzzer"}
-          >
-            {soundOn ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1">
+            <button
+              onClick={() => setSoundOn((v) => !v)}
+              className="grid h-9 w-9 place-items-center rounded-full text-white focus-visible:ring-2"
+              style={{ ['--tw-ring-color' as any]: themeTokens.accent }}
+              aria-label={soundOn ? "Mute buzzer" : "Unmute buzzer"}
+              aria-pressed={!soundOn}
+            >
+              {soundOn && volume > 0 ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={soundOn ? volume : 0}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setVolume(v);
+                if (v > 0 && !soundOn) setSoundOn(true);
+              }}
+              aria-label="Buzzer volume"
+              className="h-1 w-24 cursor-pointer accent-white"
+            />
+          </div>
+          {canControl && (
+            <button
+              onClick={() => setQrOpen(true)}
+              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              aria-label="Show live mirror QR code"
+              title="Live mirror QR"
+            >
+              <QrCode className="h-5 w-5" />
+            </button>
+          )}
           <button
             onClick={toggleFs}
             className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
