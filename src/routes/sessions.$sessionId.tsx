@@ -893,6 +893,10 @@ function SessionDetailPageInner() {
             <CapacityBar taken={joinedCount} total={s.capacity} />
           </div>
 
+          {isPastSession && s.status === "completed" && (
+            <SessionWrapupCard sessionId={sessionId} status={s.status} />
+          )}
+
           {s.status !== "cancelled" && !isPastSession && (() => {
             const copy = getJoinStateCopy({
               access: (s as any).access,
