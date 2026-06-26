@@ -127,6 +127,7 @@ function SessionDetailUnavailable({ message, onRetry }: { message: string; onRet
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
