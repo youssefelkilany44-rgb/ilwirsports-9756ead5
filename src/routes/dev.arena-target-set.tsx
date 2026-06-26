@@ -59,7 +59,9 @@ function TargetSetHarness() {
   const [events, setEvents] = useState<Event[]>([]);
   const [flash, setFlash] = useState<null | "set" | "match">(null);
   const lastScoreT = useRef<number>(0);
-  const { isReduced, setMode, mode } = useMotionPreference();
+  const { reduced: isReduced, mode } = useMotionPreference();
+  const setMode = useMotionPrefsStore((s) => s.setMode);
+
 
   const log = (e: Event) => setEvents((xs) => [e, ...xs].slice(0, 60));
 
