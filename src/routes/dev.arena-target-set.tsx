@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useMotionPrefsStore } from "@/lib/motion-prefs";
+
 
 /**
  * Arena dev harness — target_set engine.
