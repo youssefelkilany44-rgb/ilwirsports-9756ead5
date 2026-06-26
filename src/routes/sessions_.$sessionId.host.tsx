@@ -251,6 +251,7 @@ function HostDashboard() {
           )}
           {tab === "people" && <People data={data} />}
           {tab === "fixtures" && <FixturesBody sessionId={sessionId} />}
+          {tab === "arena" && <ArenaLauncher sessionId={sessionId} />}
           {tab === "mvp" && (
             <HostMvpPicker
               sessionId={sessionId}
