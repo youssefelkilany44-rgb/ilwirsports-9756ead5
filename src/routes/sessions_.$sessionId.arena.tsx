@@ -1097,6 +1097,73 @@ function ArenaInner({
           </div>
         </div>
       )}
+
+      {/* ───── Goal attribution sheet (Pro) ───── */}
+      {goalSheet && (
+        <PlayerPickerSheet
+          title="Who scored?"
+          subtitle={goalSheet.scorer ? "Optional: who assisted?" : "Tap a name — or Skip for an anonymous goal"}
+          roster={(goalSheet.side === "left" ? records?.leftRoster : records?.rightRoster) ?? []}
+          accent={themeTokens.accent}
+          onPick={(uid) => {
+            if (!goalSheet.scorer) {
+              // First step picks the scorer; advance to assist step.
+              setGoalSheet({ side: goalSheet.side, scorer: uid });
+            } else {
+              goalM.mutate({ side: goalSheet.side, scorer_user_id: goalSheet.scorer, assist_user_id: uid });
+              setGoalSheet(null);
+            }
+          }}
+          onSkip={() => {
+            if (!goalSheet.scorer) {
+              // Skip scorer = anonymous goal.
+              goalM.mutate({ side: goalSheet.side });
+            } else {
+              // Skip assist = recorded scorer only.
+              goalM.mutate({ side: goalSheet.side, scorer_user_id: goalSheet.scorer });
+            }
+            setGoalSheet(null);
+          }}
+          onClose={() => setGoalSheet(null)}
+        />
+      )}
+
+      {/* ───── MVP picker sheet ───── */}
+      {mvpSheetGame !== null && (
+        <PlayerPickerSheet
+          title={`Pick MVP — Game ${mvpSheetGame}`}
+          subtitle="Both teams · choose the standout"
+          roster={[...(records?.leftRoster ?? []), ...(records?.rightRoster ?? [])]}
+          accent="#facc15"
+          mvpHalo
+          onPick={(uid) => { mvpM.mutate({ game_number: mvpSheetGame, mvp_user_id: uid }); setMvpSheetGame(null); }}
+          onSkip={() => setMvpSheetGame(null)}
+          onClose={() => setMvpSheetGame(null)}
+        />
+      )}
+
+      {/* ───── Game detail sheet ───── */}
+      {gameDetailNum !== null && (() => {
+        const g = (records?.completedGames ?? []).find((x) => x.game_number === gameDetailNum);
+        if (!g) return null;
+        return (
+          <GameDetailSheet
+            game={g as any}
+            accent={themeTokens.accent}
+            onClose={() => setGameDetailNum(null)}
+          />
+        );
+      })()}
+
+      {/* ───── Finalize summary takeover ───── */}
+      {finalSummary && (
+        <FinalizeSummary
+          summary={finalSummary}
+          accent={data.hostTier === "elite" ? "#facc15" : themeTokens.accent}
+          isElite={data.hostTier === "elite"}
+          onClose={() => setFinalSummary(null)}
+        />
+      )}
     </div>
   );
 }
