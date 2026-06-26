@@ -229,6 +229,11 @@ function ArenaInner({
   const canControl = !!data.canControl;
   const hasProArena = !!data.hasProArena;
   const isGolden = !!data.session?.is_golden;
+  // Sport-aware Arena config (one component, three engines).
+  const arenaCfg: ArenaSportConfig = useMemo(
+    () => (data as any).arenaConfig ?? getArenaSportConfig((data as any).session?.sport ?? null),
+    [data],
+  );
   const effectiveTheme: "obsidian" | "gold" | "emerald" =
     isGolden ? "gold" : (state?.theme ?? "obsidian");
 
