@@ -52,6 +52,31 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
     queryFn: () => snapshotFn({ data: { session_id: sessionId } }) as any,
   });
 
+  const [resolvedSportSlug, setResolvedSportSlug] = useState<string | null>(
+    sportSlug ?? null,
+  );
+  useEffect(() => {
+    if (sportSlug || resolvedSportSlug) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: row } = await supabase
+          .from("sessions")
+          .select("sports(slug)")
+          .eq("id", sessionId)
+          .maybeSingle();
+        const slug = ((row as any)?.sports?.slug ?? null) as string | null;
+        if (!cancelled && slug) setResolvedSportSlug(slug);
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, sportSlug, resolvedSportSlug]);
+
+
   useEffect(() => {
     const invalidate = () =>
       qc.invalidateQueries({ queryKey: ["session-fixtures", sessionId] });
