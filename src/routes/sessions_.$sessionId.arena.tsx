@@ -855,7 +855,7 @@ function ArenaInner({
                         onClick={handleControl(() => {
                           const ls = Number(state?.left_score ?? 0);
                           const rs = Number(state?.right_score ?? 0);
-                          const winner: "left" | "right" | null = ls === rs ? null : ls > rs ? "left" : "right";
+                          const winner: "left" | "right" | "draw" = ls === rs ? "draw" : ls > rs ? "left" : "right";
                           endM.mutate(winner);
                         })}
                         className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
