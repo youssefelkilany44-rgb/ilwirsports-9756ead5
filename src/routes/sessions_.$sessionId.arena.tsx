@@ -190,6 +190,14 @@ function ArenaInner({
   const effectiveTheme: "obsidian" | "gold" | "emerald" =
     isGolden ? "gold" : (state?.theme ?? "obsidian");
 
+  // Reduced-motion: disables haptics + flash/pulse animations.
+  // Clock + controls + buzzer SOUND remain fully functional.
+  const { reduced: reducedMotion } = useMotionPreference();
+  const safeHaptic = useCallback((p?: number | number[]) => {
+    if (reducedMotion) return;
+    haptic(p ?? 15);
+  }, [reducedMotion]);
+
   // Local tick.
   const [now, setNow] = useState(() => Date.now());
   const tickRef = useRef<number | null>(null);
