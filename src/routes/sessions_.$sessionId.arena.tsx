@@ -386,7 +386,32 @@ function ArenaInner({
       className="fixed inset-0 flex flex-col overflow-hidden"
       style={{ background: themeTokens.bg }}
     >
-      <span className="sr-only" role="status" aria-live="polite">{srMessage}</span>
+      <span className="sr-only" role="status" aria-live="polite">
+        {isResyncing ? "Resyncing live state" : srMessage}
+      </span>
+
+      {/* Resync indicator */}
+      {isResyncing && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-white/20 bg-black/70 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-white/90 shadow-lg"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+            Resyncing…
+          </span>
+        </div>
+      )}
+      {!isResyncing && lastResyncAt && Date.now() - lastResyncAt < 2500 && (
+        <div
+          className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-200 shadow-lg"
+          role="status"
+          aria-live="polite"
+        >
+          Live state recovered
+        </div>
+      )}
 
       {/* Top bar */}
       <header className="relative z-10 flex items-center gap-3 px-4 py-3">
