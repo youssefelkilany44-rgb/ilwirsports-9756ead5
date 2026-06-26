@@ -83,8 +83,10 @@ function Row({ r, board }: { r: LeaderboardRow; board: BoardType }) {
     board === "xp" ? "XP"
     : board === "streak" ? "d"
     : board === "mvp" ? "MVP"
-    : board === "goals" ? "G"
-    : board === "assists" ? "A"
+    : board === "goals" || board === "top_scorers" ? "pts"
+    : board === "assists" || board === "top_assists" ? "A"
+    : board === "top_run_scorers" ? "R"
+    : board === "top_wicket_takers" ? "W"
     : "";
   return (
     <div
