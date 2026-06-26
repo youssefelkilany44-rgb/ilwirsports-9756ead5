@@ -38,6 +38,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
 
   const [
     profileRes, profilePrivateRes, sessionsAttendedRes, sessionsHostedRes, mvpRes,
+    sessionGameMvpRes, sessionMvpRes,
     prayerRes, clubsRes, rankingRes, xpSumRes, xpFeedRes, duaRes,
   ] = await Promise.all([
     supabase.from("profiles").select("id,display_name,username,avatar_url,bio").eq("id", userId).maybeSingle(),
@@ -45,6 +46,9 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     supabase.from("session_participants").select("id", { count: "exact", head: true }).eq("user_id", userId).in("status", ["joined","attended"]),
     supabase.from("sessions").select("id", { count: "exact", head: true }).eq("host_id", userId),
     supabase.from("tournament_matches").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
+    // Per-game and per-session MVPs (Sessions Phase C3.6 — single source of truth).
+    supabase.from("session_game_log").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
+    supabase.from("sessions").select("id", { count: "exact", head: true }).eq("mvp_user_id", userId),
     supabase.from("prayer_logs").select("prayer_date").eq("user_id", userId).gte("prayer_date", sinceIso.slice(0,10)),
     supabase.from("club_members").select("club_id,role,clubs(name,logo_url,slug)").eq("user_id", userId).limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
