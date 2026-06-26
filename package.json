@@ -50,6 +50,7 @@
     "prebuild": "bash scripts/regen-repo-info.sh || true && bash scripts/verify-repo-info.sh",
     "predev": "bash scripts/regen-repo-info.sh || true",
     "audit:verify-artifacts": "node scripts/verify-secdef-artifacts.mjs",
+    "deploy:upload-dist": "node scripts/upload-dist-s3.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
   },
