@@ -357,7 +357,16 @@ export const reassignPlayerToTeam = createServerFn({ method: "POST" })
       dedupeKey: `reassign:${data.fixture_id}:${data.user_id}:${Date.now()}`,
     });
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "fixtures.reassign",
+      new_value: `${data.user_id}->${data.to_team_id ?? "bench"}`,
+      summary: `Moved player to ${teamName}`,
+    });
+
     return { ok: true };
+
   });
 
 /* ───────────────────── 3. Appoint captain ───────────────────── */
