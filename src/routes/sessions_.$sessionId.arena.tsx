@@ -642,10 +642,20 @@ function ArenaInner({
             <p className="mt-3 break-all text-[11px] text-white/50">{mirrorUrl}</p>
             <div className="mt-4 flex justify-center gap-2">
               <button
-                onClick={() => {
-                  try { void navigator.clipboard?.writeText(mirrorUrl); toast.success("Link copied"); } catch {/* */}
+                onClick={async () => {
+                  try {
+                    if (navigator.clipboard?.writeText) {
+                      await navigator.clipboard.writeText(mirrorUrl);
+                      toast.success("Mirror link copied to clipboard");
+                    } else {
+                      throw new Error("Clipboard unavailable");
+                    }
+                  } catch {
+                    toast.error("Couldn't copy link — long-press the URL to copy manually");
+                  }
                 }}
-                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white"
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="Copy live mirror link to clipboard"
               >
                 Copy link
               </button>
