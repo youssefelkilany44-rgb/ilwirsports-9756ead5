@@ -316,17 +316,24 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
         </div>
         <button
           type="button"
-          onClick={() => {
-            const m = window.confirm(
-              "This replaces the current teams. Players will be re-notified. Continue?",
-            );
-            if (m) requestGenerate("balanced_shuffle", true);
-          }}
+          onClick={() => requestGenerate("balanced_shuffle", true)}
           className="rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl hover:border-emerald-glow/60"
         >
           Regenerate
         </button>
       </div>
+
+      {optimisticPublishing && (
+        <div
+          className="flex items-center gap-2 rounded-2xl border border-emerald-glow/40 bg-emerald-glow/10 px-4 py-2 text-[12px] text-emerald-glow"
+          role="status"
+          aria-live="polite"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Publishing teams… notifying squad.
+        </div>
+      )}
+
 
       {pending.length > 0 && (
         <PremiumCard
