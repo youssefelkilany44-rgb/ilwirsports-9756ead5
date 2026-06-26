@@ -219,9 +219,22 @@ export const ARENA_DEFAULT_CONFIG: ArenaSportConfig = {
   arenaOwnsRanking: true, allowKingStay: true,
 };
 
+const _warnedSports = new Set<string>();
 export function getArenaSportConfig(sport?: string | null): ArenaSportConfig {
   if (!sport) return ARENA_DEFAULT_CONFIG;
-  return ARENA_SPORT_CONFIG[sport] ?? ARENA_DEFAULT_CONFIG;
+  const cfg = ARENA_SPORT_CONFIG[sport];
+  if (!cfg) {
+    if (!_warnedSports.has(sport)) {
+      _warnedSports.add(sport);
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[arena-sport-config] Unknown sport "${sport}" — falling back to default clock_goal engine. ` +
+          `Add it to ARENA_SPORT_CONFIG in src/lib/arena-sport-config.ts to customise.`,
+      );
+    }
+    return ARENA_DEFAULT_CONFIG;
+  }
+  return cfg;
 }
 
 /* ─────────────────────────── tennis point helpers ─────────────────────────── */
