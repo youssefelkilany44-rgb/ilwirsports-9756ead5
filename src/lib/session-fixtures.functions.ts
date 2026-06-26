@@ -441,8 +441,17 @@ export const appointTeamCaptain = createServerFn({ method: "POST" })
       });
     }
 
+    await logAudit({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "fixtures.captain",
+      new_value: `${teamName}:${captainName}`,
+      summary: `Appointed ${captainName} as captain of ${teamName}`,
+    });
+
     return { ok: true };
   });
+
 
 /* ───────────────────── 4. Request switch ───────────────────── */
 
