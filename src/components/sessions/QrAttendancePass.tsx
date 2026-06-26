@@ -19,6 +19,7 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { useUserId } from "@/hooks/use-user-id";
 import { XpCelebration } from "./XpCelebration";
 import { track, trackOnce } from "@/lib/analytics";
+import { toast } from "sonner";
 
 /**
  * Cinematic QR Attendance Pass with live security indicators:
