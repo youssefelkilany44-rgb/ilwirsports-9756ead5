@@ -312,6 +312,28 @@ function ArenaInner({
     }
   }, [remaining, state, soundOn, volume]);
 
+  // ── TARGET / SET engine: auto-buzz when a side hits the target (with win-by).
+  // Replaces the clock-hits-zero trigger for non-clock sports.
+  const lastTargetBuzzGame = useRef<number | null>(null);
+  useEffect(() => {
+    if (arenaCfg.engine !== "target_set") return;
+    if (!state || !arenaCfg.targetScore) return;
+    const L = Number(state.left_score ?? 0);
+    const R = Number(state.right_score ?? 0);
+    const winBy = arenaCfg.winBy ?? 1;
+    const target = arenaCfg.targetScore;
+    const reached =
+      (L >= target && L - R >= winBy) || (R >= target && R - L >= winBy);
+    if (reached && lastTargetBuzzGame.current !== state.game_number) {
+      lastTargetBuzzGame.current = state.game_number;
+      if (soundOn) {
+        try { fireBuzzer((state.buzzer as any) ?? "siren", volume); } catch {/* */}
+      }
+      setFlashUntil(Date.now() + 4500);
+    }
+  }, [arenaCfg, state, soundOn, volume]);
+
+
   // Persisted resync/queue state — survives backgrounding & app reopen.
   const RESYNC_KEY = `arena:resync:${sessionId}`;
   const [isResyncing, setIsResyncing] = useState(false);
