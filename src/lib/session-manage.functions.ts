@@ -119,9 +119,13 @@ const EditInput = z.object({
       description: z.string().trim().max(2000).nullable().optional(),
       start_at: z.string().optional(),
       end_at: z.string().nullable().optional(),
+      venue_id: z.string().uuid().nullable().optional(),
       venue_name: z.string().trim().max(200).nullable().optional(),
       venue_address: z.string().trim().max(500).nullable().optional(),
+      venue_city: z.string().trim().max(120).nullable().optional(),
       venue_type: z.enum(["indoor", "outdoor"]).optional(),
+      lat: z.number().min(-90).max(90).nullable().optional(),
+      lng: z.number().min(-180).max(180).nullable().optional(),
       capacity: z.number().int().min(2).max(200).optional(),
       fee_cents: z.number().int().min(0).max(100000).optional(),
       min_skill: z
