@@ -115,9 +115,19 @@ function Row({ r, board, softFlag }: { r: LeaderboardRow; board: BoardType; soft
         </span>
       )}
       {r.is_self && <span className="text-[10px] uppercase tracking-wider text-primary shrink-0">You</span>}
+      {softFlag && (
+        <span
+          title={softFlag.note ?? "Soft-flag recorded"}
+          className="rounded-full border border-amber-400/40 px-1.5 py-0.5 text-[10px] text-amber-300 shrink-0"
+          aria-label={`Soft-flag: ${softFlag.note ?? "recorded"}`}
+        >
+          ⚠︎
+        </span>
+      )}
       <div className="text-sm tabular-nums font-semibold">
         {Math.round(r.score).toLocaleString()} <span className="text-muted-foreground font-normal">{unit}</span>
       </div>
+
     </div>
   );
 }
