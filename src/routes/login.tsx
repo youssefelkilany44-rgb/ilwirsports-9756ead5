@@ -321,8 +321,17 @@ function LoginPage() {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFieldErrors({});
     const parsed = signInSchema.safeParse({ email, password });
-    if (!parsed.success) return toast.error(parsed.error.issues[0].message);
+    if (!parsed.success) {
+      const fe: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const k = issue.path[0] as keyof FieldErrors;
+        if (k && !fe[k]) fe[k] = issue.message;
+      }
+      setFieldErrors(fe);
+      return;
+    }
     setBusy(true);
     if (!(await passCaptcha("auth_signin"))) {
       setBusy(false);
@@ -334,17 +343,18 @@ function LoginPage() {
       const msg = error.message?.toLowerCase() ?? "";
       if (msg.includes("not confirmed") || msg.includes("not verified") || msg.includes("email_not_confirmed")) {
         setVerification({ state: "unverified", email: parsed.data.email });
-        toast.error("Please verify your email to sign in.");
+        setFieldErrors({ email: "Email not verified — check your inbox." });
         return;
       }
       bumpFailed();
-      // After a failed attempt, force user to complete captcha on next try
       setCaptchaToken(null);
-      if (msg.includes("invalid login credentials") || (error as any)?.code === "invalid_credentials") {
-        return toast.error("Incorrect email or password. Try again, or use Forgot password.");
+      const mapped = mapAuthError(error as any);
+      if (mapped.field) {
+        setFieldErrors({ [mapped.field]: mapped.toast ?? "Invalid" } as FieldErrors);
+      } else if (mapped.toast) {
+        toast.error(mapped.toast);
       }
-      return toast.error(error.message);
-
+      return;
     }
     resetFailed();
     if (data.user && !data.user.email_confirmed_at) {
