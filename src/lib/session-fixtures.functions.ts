@@ -567,6 +567,25 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
     }
     if (!allowed) throw new Error("NOT_AUTHORIZED");
 
+    // Conflict-safe: compare-and-swap on status='pending'. If a concurrent
+    // approval/rejection already moved the row, our UPDATE matches 0 rows
+    // and we surface ALREADY_DECIDED to the loser without mutating members.
+    const { data: updated, error: uErr } = await supabase
+      .from("session_team_switch_requests")
+      .update({
+        status: data.decision,
+        decided_by: userId,
+        decided_at: new Date().toISOString(),
+        decision_note: data.decision_note ?? null,
+      })
+      .eq("id", data.request_id)
+      .eq("status", "pending")
+      .select("id");
+    if (uErr) throw uErr;
+    if (!updated || (updated as any[]).length === 0) {
+      throw new Error("ALREADY_DECIDED");
+    }
+
     if (data.decision === "approved") {
       const { error: mErr } = await supabase
         .from("session_team_members")
@@ -578,17 +597,6 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
         .eq("user_id", (req as any).requester_user_id);
       if (mErr) throw mErr;
     }
-
-    const { error: uErr } = await supabase
-      .from("session_team_switch_requests")
-      .update({
-        status: data.decision,
-        decided_by: userId,
-        decided_at: new Date().toISOString(),
-        decision_note: data.decision_note ?? null,
-      })
-      .eq("id", data.request_id);
-    if (uErr) throw uErr;
 
     const deciderName = await getDisplayName(supabase, userId);
     await safeNotify({
@@ -602,8 +610,18 @@ export const decideTeamSwitch = createServerFn({ method: "POST" })
       dedupeKey: `switch-decide:${data.request_id}:${data.decision}`,
     });
 
+    await logAudit({
+      session_id: (req as any).session_id,
+      actor_id: userId,
+      field: "fixtures.switch.decide",
+      prev_value: "pending",
+      new_value: data.decision,
+      summary: `${deciderName} ${data.decision} switch request`,
+    });
+
     return { ok: true };
   });
+
 
 /* ───────────────────── 6. Withdraw switch ───────────────────── */
 
