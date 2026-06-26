@@ -852,7 +852,12 @@ function ArenaInner({
                     <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
                       <button
                         type="button"
-                        onClick={handleControl(() => mutators.fnStart({ data: { session_id: sessionId, clientNowMs: Date.now() } }).then(invalidate))}
+                        onClick={handleControl(() => {
+                          const ls = Number(state?.left_score ?? 0);
+                          const rs = Number(state?.right_score ?? 0);
+                          const winner: "left" | "right" | null = ls === rs ? null : ls > rs ? "left" : "right";
+                          endM.mutate(winner);
+                        })}
                         className="min-h-[52px] rounded-full px-5 font-display text-sm font-bold uppercase tracking-[0.22em] text-black focus-visible:ring-2"
                         style={{ background: themeTokens.accent }}
                         aria-label="Start next game (rotates teams per fixtures)"
