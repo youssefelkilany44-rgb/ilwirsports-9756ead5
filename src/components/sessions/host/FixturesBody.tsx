@@ -12,9 +12,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Crown, Loader2, Lock, Pencil, Shuffle, Sparkles, Users } from "lucide-react";
+import { Crown, History, Loader2, Lock, Pencil, Shuffle, Sparkles, Users } from "lucide-react";
 import { AvatarTier } from "@/components/identity/AvatarTier";
 import { PremiumCard } from "@/components/ui/ilwir/PremiumCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk } from "@/lib/membership-perks";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +33,9 @@ import {
   appointTeamCaptain,
   decideTeamSwitch,
   getSessionFixturesSnapshot,
+  listFixturesAudit,
 } from "@/lib/session-fixtures.functions";
+
 
 const SOLO_SLUGS = new Set(["running", "cycling", "hiking", "gym", "fitness"]);
 
