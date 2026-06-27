@@ -38,11 +38,11 @@ export function PrayerSyncHealthPanel({
   query: Pick<UseQueryResult<unknown>, "status" | "fetchStatus" | "refetch" | "dataUpdatedAt">;
   onSimulateReload: () => void;
 }) {
-  if (!import.meta.env.DEV) return null;
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState(readCoords);
   const [reloadCount, setReloadCount] = useState(0);
   const [lastReloadAt, setLastReloadAt] = useState<number | null>(null);
+  if (!import.meta.env.DEV) return null;
 
   // Re-read storage whenever this panel re-opens, so it reflects edits made
   // via the Deen tab UI itself.
