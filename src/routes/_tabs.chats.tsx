@@ -159,13 +159,24 @@ function ChatsPage() {
                 key={t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
+                  "relative flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
                   active
                     ? "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
                     : "text-mist",
                 )}
               >
                 {t}
+                {t === "requests" && requestCount > 0 && (
+                  <span
+                    aria-label={`${requestCount} pending`}
+                    className={cn(
+                      "ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
+                      active ? "bg-onyx/80 text-emerald-glow" : "bg-emerald-glow/20 text-emerald-glow",
+                    )}
+                  >
+                    {requestCount}
+                  </span>
+                )}
               </button>
             );
           })}
