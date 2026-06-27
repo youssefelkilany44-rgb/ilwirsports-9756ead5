@@ -208,6 +208,16 @@ function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
     (lo, s) => (!lo || s.value < lo.value ? s : lo),
     null,
   );
+  // DIS axis ≈ attended ratio. Surface the no-show penalty as a real, personal
+  // signal: warn when discipline is slipping, celebrate when it's strong.
+  const dis = stats.find((s) => s.key === "DIS");
+  const disBand: "weak" | "ok" | "strong" | null = dis
+    ? dis.value < 55
+      ? "weak"
+      : dis.value < 80
+        ? "ok"
+        : "strong"
+    : null;
   return (
     <div className="mt-4 space-y-2">
       {next && (
@@ -224,9 +234,21 @@ function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
           <p className="mt-0.5">{AXIS_NEXT_ACTION[weakest.key] ?? weakest.raise}</p>
         </div>
       )}
-      <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
-        Heads up: joining a session but not attending lowers Discipline (−4 each).
-      </div>
+      {disBand === "weak" && dis && (
+        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/[0.08] px-3 py-2 text-[11px] text-pearl">
+          Your Discipline is {dis.value}. Every no-show costs −4. Attend what you join to recover fast.
+        </div>
+      )}
+      {disBand === "ok" && dis && (
+        <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
+          Discipline {dis.value}. Heads up — joining without attending costs −4 each time.
+        </div>
+      )}
+      {disBand === "strong" && dis && (
+        <div className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.05] px-3 py-2 text-[11px] text-pearl">
+          Discipline {dis.value} — your attended ratio is strong. Keep showing up.
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
