@@ -1055,7 +1055,7 @@ function ChatPage() {
           },
         ),
     );
-  }, [sessionId]);
+  }, [sessionId, chatSystemNotifs]);
 
   async function hostLock() {
     const snap = sessionMeta;
