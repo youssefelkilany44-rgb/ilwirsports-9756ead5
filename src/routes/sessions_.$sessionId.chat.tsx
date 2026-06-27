@@ -105,6 +105,8 @@ type Reaction = { id: string; message_id: string; user_id: string; emoji: string
 
 function ChatPage() {
   const { sessionId } = Route.useParams();
+  const { reduced: motionReduced } = useMotionPreference();
+  const chatSystemNotifs = useChatSystemNotifEnabled();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [text, setText] = useState("");
