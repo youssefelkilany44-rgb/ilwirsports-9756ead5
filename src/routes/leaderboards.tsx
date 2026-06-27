@@ -495,6 +495,12 @@ function LeaderboardsPage() {
           )}
         </div>
 
+        {/* XP-tab Loop mount — distinct storageId so dismiss is independent */}
+        {board === "xp" && (
+          <XpGuidanceCard storageId="xp-board-loop" variant="inline" />
+        )}
+
+
         {/* Self pin */}
         {showSelfPin && liveSelfRow && (
           <div className="sticky bottom-20 z-20 pt-2">
