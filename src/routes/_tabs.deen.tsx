@@ -473,6 +473,23 @@ function DeenPage() {
   const duas = (data?.duas ?? []) as Dua[];
   const bookmarks = new Set<string>(data?.bookmarks ?? []);
 
+  // Real prayer times (replaces the old hardcoded mock).
+  const prayerFn = useServerFn(getPrayerTimes);
+  const { coords, request: requestLocation } = usePrayerLocation();
+  const {
+    data: prayerTimes,
+    isLoading: prayerLoading,
+    error: prayerError,
+    refetch: refetchPrayer,
+  } = useQuery({
+    queryKey: ["prayer-times", coords?.lat, coords?.lng],
+    queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng } } as any),
+    enabled: !!coords,
+    staleTime: 30 * 60 * 1000,
+    retry: 1,
+  });
+
+
   // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
   const lastStreakRef = useRef<number | null>(null);
   useEffect(() => {
