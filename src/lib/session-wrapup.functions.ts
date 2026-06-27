@@ -152,6 +152,7 @@ export const castMvpVote = createServerFn({ method: "POST" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { logXpAwardFailure } = await import("@/lib/xp-logger.server");
+      const { invalidateReputationCache } = await import("@/lib/reputation-compute.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
         _amount: MVP_VOTE_XP,
@@ -169,6 +170,11 @@ export const castMvpVote = createServerFn({ method: "POST" })
           metadata: { session_id: data.session_id },
           source: "castMvpVote",
         });
+      } else {
+        // Reputation inputs changed (xp_events row + mvp count) — drop cache
+        // for both the voter and the nominee so the next read recomputes.
+        invalidateReputationCache(userId);
+        invalidateReputationCache(data.nominee_user_id);
       }
     } catch (e) {
       console.warn("[wrapup] vote xp failed", (e as Error).message);

@@ -45,6 +45,7 @@ import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+import { ReputationRadarError } from "@/components/profile/ReputationRadarError";
 
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
@@ -722,7 +723,7 @@ function StatusPill({ status }: { status: string }) {
 function AthleteReputationSection({ userId, name }: { userId: string; name?: string }) {
   const fetchStats = useServerFn(getAthleteStats);
   // Stat explainer is inline-owned by ReputationRadarHero — no sheet/portal here.
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["athlete-stats", userId],
     queryFn: () => fetchStats({}),
     staleTime: 5 * 60 * 1000,
@@ -734,6 +735,13 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
     return (
       <section className="mt-6 px-5">
         <ReputationRadarSkeleton />
+      </section>
+    );
+  }
+  if (isError) {
+    return (
+      <section className="mt-6 px-5">
+        <ReputationRadarError onRetry={() => refetch()} />
       </section>
     );
   }
