@@ -13,7 +13,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks } from "lucide-react";
+import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -397,21 +398,40 @@ function ArenaInner({
   }, [qc, sessionId, resyncNow]);
 
 
-  // QR modal for live mirror.
+  // QR modal for live mirror / marketing.
   const [qrOpen, setQrOpen] = useState(false);
+  const [qrMode, setQrMode] = useState<"mirror" | "play">(() => {
+    if (typeof window === "undefined") return "mirror";
+    return (window.localStorage.getItem("arena:qrMode") as "mirror" | "play") ?? "mirror";
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("arena:qrMode", qrMode); } catch {/* */}
+  }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
     if (typeof window === "undefined") return "";
     return `${window.location.origin}/sessions_/${sessionId}/arena`;
   }, [sessionId]);
+  const playUrl = "https://ilwirsports.app/play";
+  const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
-    if (!qrOpen || !mirrorUrl) return;
+    if (!qrOpen || !qrTargetUrl) return;
+    setQrDataUrl(null);
     let cancelled = false;
-    QRCode.toDataURL(mirrorUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
+    QRCode.toDataURL(qrTargetUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
       .then((url) => { if (!cancelled) setQrDataUrl(url); })
       .catch(() => {/* */});
     return () => { cancelled = true; };
-  }, [qrOpen, mirrorUrl]);
+  }, [qrOpen, qrTargetUrl]);
+
+  // In-arena audit panel (edit/reopen events).
+  const [auditOpen, setAuditOpen] = useState(false);
+  useEffect(() => {
+    if (!auditOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAuditOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [auditOpen]);
   // Escape to close QR modal
   useEffect(() => {
     if (!qrOpen) return;
