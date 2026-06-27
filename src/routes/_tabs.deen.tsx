@@ -278,7 +278,7 @@ function usePrayerLocation(): {
     try {
       window.localStorage.removeItem(COORDS_STORAGE_KEY);
     } catch {}
-    toast.message("Prayer location cleared");
+    toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
   };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
