@@ -1169,6 +1169,58 @@ export const sendPaymentMessage = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
+
+    // Notify recipient (mirror decidePayment): host→participant or participant→host.
+    try {
+      const { data: sess } = await supabase
+        .from("sessions")
+        .select("host_id, title")
+        .eq("id", data.session_id)
+        .maybeSingle();
+      const hostId = (sess as any)?.host_id as string | undefined;
+      const isHostSender = !!hostId && hostId === userId;
+      const recipientId = isHostSender ? data.participant_id : hostId;
+      if (recipientId && recipientId !== userId) {
+        const { data: senderProfile } = await supabase
+          .from("profiles")
+          .select("display_name, username")
+          .eq("id", userId)
+          .maybeSingle();
+        const senderName =
+          (senderProfile as any)?.display_name ||
+          (senderProfile as any)?.username ||
+          (isHostSender ? "Host" : "Player");
+        const sessionTitle = (sess as any)?.title ?? "your session";
+        const title = isHostSender
+          ? `Message from host · ${sessionTitle}`
+          : `Payment message · ${sessionTitle}`;
+        const preview =
+          data.body?.trim()?.slice(0, 200) ||
+          (data.media_url ? "📎 Sent an image" : "New message");
+        const url = `/sessions/${data.session_id}`;
+        await supabase.from("notifications").insert({
+          user_id: recipientId,
+          type: "payment_message",
+          title,
+          body: `${senderName}: ${preview}`,
+          link: url,
+        });
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [recipientId],
+          category: "messages",
+          title,
+          body: `${senderName}: ${preview}`,
+          url,
+          source: "payments.sendPaymentMessage",
+          event: "payment_message",
+          dedupeKey: `payment_message:${(row as any)?.id ?? data.session_id}`,
+        });
+      }
+    } catch (e) {
+      console.warn("[sendPaymentMessage] notify failed", (e as Error).message);
+    }
+
     return row;
   });
 
