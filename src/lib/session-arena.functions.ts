@@ -1438,27 +1438,32 @@ export const reopenGame = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .maybeSingle();
     if ((state as any)?.finalized_at) throw new Error("FINALIZED");
-    const { data: log } = await supabase
+    // Numbering guard: fetch ALL log rows for this game_number first; we
+    // delete by (session_id, game_number) so any duplicate rows from an
+    // earlier bad-state are removed atomically with the reopen. After the
+    // delete we re-assert that no row remains with this number — that's
+    // the invariant the recap strip relies on.
+    const { data: dupes } = await supabase
       .from("session_game_log")
-      .select(
-        "id,game_number,left_team_id,right_team_id,left_label,right_label,left_score,right_score",
-      )
+      .select("id,game_number,left_team_id,right_team_id,left_label,right_label,left_score,right_score")
       .eq("session_id", data.session_id)
-      .eq("game_number", data.game_number)
-      .maybeSingle();
-    if (!log) throw new Error("GAME_NOT_FOUND");
+      .eq("game_number", data.game_number);
+    const rows = (dupes ?? []) as any[];
+    if (rows.length === 0) throw new Error("GAME_NOT_FOUND");
+    // Prefer the most-recent row's labels/teams as the source of truth.
+    const log = rows[rows.length - 1];
     const restore = !!data.restore_scores;
     const patch: Record<string, any> = {
       status: "idle",
       started_at_ms: null,
       accumulated_paused_ms: 0,
       game_number: data.game_number,
-      left_team_id: (log as any).left_team_id,
-      right_team_id: (log as any).right_team_id,
-      left_label: (log as any).left_label,
-      right_label: (log as any).right_label,
-      left_score: restore ? Number((log as any).left_score ?? 0) : 0,
-      right_score: restore ? Number((log as any).right_score ?? 0) : 0,
+      left_team_id: log.left_team_id,
+      right_team_id: log.right_team_id,
+      left_label: log.left_label,
+      right_label: log.right_label,
+      left_score: restore ? Number(log.left_score ?? 0) : 0,
+      right_score: restore ? Number(log.right_score ?? 0) : 0,
       updated_by: userId,
       updated_at: new Date().toISOString(),
     };
@@ -1467,22 +1472,39 @@ export const reopenGame = createServerFn({ method: "POST" })
       .update(patch)
       .eq("session_id", data.session_id);
     if (error) throw error;
+    // Delete all goals and ALL log rows for this game_number — never by id
+    // alone — so duplicates can't survive a reopen and re-emerge in the
+    // recap strip.
     await supabase
       .from("session_goals")
       .delete()
       .eq("session_id", data.session_id)
       .eq("game_number", data.game_number);
-    await supabase
+    const { error: delErr } = await supabase
       .from("session_game_log")
       .delete()
-      .eq("id", (log as any).id);
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number);
+    if (delErr) throw delErr;
+    // Post-condition: assert the slot is empty so the recap strip
+    // re-renders cleanly with no ghost duplicate row.
+    const { data: postCheck } = await supabase
+      .from("session_game_log")
+      .select("id")
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number)
+      .limit(1);
+    if ((postCheck ?? []).length > 0) {
+      throw new Error("REOPEN_DUPLICATE_GUARD");
+    }
     try {
       await supabase.from("session_chat_messages").insert({
         session_id: data.session_id,
         user_id: userId,
         kind: "system",
-        body: `Host reopened Game ${data.game_number} — it's now the live game again.`,
+        body: `Host reopened Game ${data.game_number}\nIt's the live game again — winner-stays rotation continues from here.`,
       });
     } catch {/* non-fatal */}
     return { ok: true };
   });
+
