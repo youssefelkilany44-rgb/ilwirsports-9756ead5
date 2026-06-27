@@ -185,9 +185,57 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       </div>
 
       <OvrExplainer ovr={ovr} stats={stats} />
+      <ReputationDebugOverlay ovr={ovr} stats={stats} />
     </div>
   );
 }
+
+// ── Dev-only verification overlay. Opt-in via `?repdebug=1` in the URL or
+// `localStorage.repdebug = "1"`. Never shown to normal users. Surfaces the
+// exact inputs the explainer relies on so visual claims match the math.
+function useRepDebugEnabled(): boolean {
+  return useMemo(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const usp = new URLSearchParams(window.location.search);
+      if (usp.get("repdebug") === "1") return true;
+      return window.localStorage.getItem("repdebug") === "1";
+    } catch {
+      return false;
+    }
+  }, []);
+}
+
+function ReputationDebugOverlay({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+  const enabled = useRepDebugEnabled();
+  if (!enabled) return null;
+  const weakest = stats.reduce<RatedStat | null>(
+    (lo, s) => (!lo || s.value < lo.value ? s : lo),
+    null,
+  );
+  const dis = stats.find((s) => s.key === "DIS");
+  const bucket = !dis
+    ? "—"
+    : dis.value < 55
+      ? "weak (<55)"
+      : dis.value < 80
+        ? "ok (55–79)"
+        : "strong (≥80)";
+  const tier = ovrTier(ovr);
+  return (
+    <div className="mt-3 rounded-2xl border border-dashed border-gold/40 bg-onyx/70 p-3 font-mono text-[10px] leading-relaxed text-mist">
+      <p className="mb-1 font-bold uppercase tracking-[0.22em] text-gold">repdebug</p>
+      <p>ovr={ovr} · tier={tier.label} (thresholds 55/70/85)</p>
+      <p>weakest={weakest ? `${weakest.key}=${weakest.value}` : "—"}</p>
+      <p>DIS={dis?.value ?? "—"} · attended-ratio bucket: {bucket}</p>
+      <p>
+        stats=
+        {stats.map((s) => `${s.key}:${s.value}`).join(" ")}
+      </p>
+    </div>
+  );
+}
+
 
 // ── OVR explainer: weighting, distance-to-next-tier, weakest-axis next action,
 // and the hidden Discipline penalty. Static (reduced-motion safe).
