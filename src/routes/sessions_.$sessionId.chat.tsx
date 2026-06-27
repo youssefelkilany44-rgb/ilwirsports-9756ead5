@@ -463,7 +463,7 @@ function ChatPage() {
       return;
     }
 
-    const { newMessages, unreadDelta } = reconcileUnread(
+    const { newMessages } = reconcileUnread(
       seenIdsRef.current,
       messages,
       meId,
@@ -478,9 +478,21 @@ function ChatPage() {
         rowVirtualizer.scrollToIndex(messages.length - 1, { align: "end", behavior: "smooth" });
       });
       setUnreadCount(0);
-    } else if (unreadDelta > 0) {
-      setUnreadCount((n) => n + unreadDelta);
+    } else {
+      // SINGLE SOURCE OF TRUTH (matches useSessionsUnread): count messages
+      // newer than my last_read_at, excluding mine + system. Derived — not
+      // incremented — so the in-chat pill can never drift from the list badge.
+      const readMs = initialReadAt ? new Date(initialReadAt).getTime() : 0;
+      let n = 0;
+      for (const m of messages as any[]) {
+        if (m.user_id === meId) continue;
+        if (m.kind === "system") continue;
+        if (m.deleted_at) continue;
+        if (new Date(m.created_at).getTime() > readMs) n++;
+      }
+      setUnreadCount(n);
     }
+
   }, [loading, messages, meId, rowVirtualizer, initialReadAt]);
 
   // Mark read when window regains focus
