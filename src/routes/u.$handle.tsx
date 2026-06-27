@@ -50,6 +50,7 @@ import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { FlexProfileSection } from "@/components/flex/FlexProfileSection";
 import type { MembershipTier } from "@/lib/membership-perks";
+import { PerkGate } from "@/components/feature/PerkGate";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
