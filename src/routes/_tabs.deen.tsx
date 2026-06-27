@@ -219,8 +219,37 @@ function useDailyReminders(settings: DeenSettings | undefined) {
 // ──────────────────────────────────────────────────────────────────────────
 
 const COORDS_STORAGE_KEY = "ilwir-deen-coords";
+const LIVE_REGION_ID = "ilwir-deen-live";
 
 type Coords = { lat: number; lng: number };
+
+/**
+ * Force an assertive screen-reader announcement. Sonner toasts default to
+ * role=status (polite) which some screen readers de-prioritize or skip
+ * entirely when the toast appears off-screen. A dedicated assertive live
+ * region guarantees the message is announced. Focus is intentionally NOT
+ * moved — prayer-location save is a passive confirmation, not a context
+ * switch, and stealing focus would be hostile to keyboard users.
+ */
+function announce(message: string) {
+  if (typeof document === "undefined") return;
+  let el = document.getElementById(LIVE_REGION_ID);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = LIVE_REGION_ID;
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "assertive");
+    el.setAttribute("aria-atomic", "true");
+    el.style.cssText =
+      "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
+    document.body.appendChild(el);
+  }
+  // Clear first so identical consecutive messages still announce.
+  el.textContent = "";
+  window.setTimeout(() => {
+    if (el) el.textContent = message;
+  }, 50);
+}
 
 function usePrayerLocation(): {
   coords: Coords | null;
