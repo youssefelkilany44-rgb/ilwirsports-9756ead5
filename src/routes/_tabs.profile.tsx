@@ -57,6 +57,7 @@ import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
 import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+import { ReputationRadarError } from "@/components/profile/ReputationRadarError";
 
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
@@ -508,6 +509,10 @@ function ProfilePage() {
       ) : athleteStatsQ.isLoading || athleteStatsQ.isFetching ? (
         <section className="mx-5 mt-5 space-y-4">
           <ReputationRadarSkeleton />
+        </section>
+      ) : athleteStatsQ.isError ? (
+        <section className="mx-5 mt-5 space-y-4">
+          <ReputationRadarError onRetry={() => athleteStatsQ.refetch()} />
         </section>
       ) : null}
 

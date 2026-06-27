@@ -273,27 +273,34 @@ function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) 
         Weighted average of the six axes. Attack counts a touch more (×1.1),
         Engagement a touch less (×0.9), the rest equal (×1.0).
       </p>
-      <div className="mt-2 space-y-1.5">
+      <ul className="mt-2 space-y-1.5" aria-label="Axis contributions to OVR">
         {rows.map((r) => (
-          <div key={r.key} className="flex items-center gap-2">
-            <span className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+          <li key={r.key} className="flex items-center gap-2">
+            <span className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist" aria-hidden>
               {r.key}
             </span>
-            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/5">
+            <div
+              className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/5"
+              role="progressbar"
+              aria-label={`${r.label} value ${r.value} of 99, weight ${r.weight}, contributes ${r.contribution.toFixed(1)} to OVR`}
+              aria-valuenow={r.value}
+              aria-valuemin={0}
+              aria-valuemax={99}
+            >
               <div
                 className="h-full rounded-full bg-gradient-to-r from-emerald-glow to-gold"
                 style={{ width: `${Math.max(2, Math.min(100, r.value))}%` }}
               />
             </div>
-            <span className="w-12 text-right font-mono text-[10px] text-mist">
+            <span className="w-12 text-right font-mono text-[10px] text-mist" aria-hidden>
               {r.value} ×{r.weight}
             </span>
-            <span className="w-10 text-right font-display text-[11px] font-bold text-pearl">
+            <span className="w-10 text-right font-display text-[11px] font-bold text-pearl" aria-hidden>
               +{r.contribution.toFixed(1)}
             </span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
       <p className="mt-2 text-[10px] text-mist">
         Sum ÷ {totalWeight.toFixed(1)} (weight total) → rounded to{" "}
         <span className="font-bold text-gold">{ovr}</span>.
