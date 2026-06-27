@@ -753,7 +753,30 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           AI Insights
         </h2>
-        <PerkGate perk="ai.advancedInsights">
+        <PerkGate
+          perk="ai.advancedInsights"
+          fallback={
+            <div className="rounded-2xl border border-gold/30 bg-card/30 p-4 text-center">
+              <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                Pro perk
+              </div>
+              <p className="font-display text-sm font-bold text-pearl">
+                AI coaching is a Pro perk
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-mist">
+                Unlock personalised insights that tell you the single next move
+                to raise your OVR fastest — your weakest axis, your best
+                upcoming session, and your streak risk.
+              </p>
+              <Link
+                to={"/membership" as never}
+                className="mt-3 inline-flex items-center rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
+              >
+                Unlock with Pro
+              </Link>
+            </div>
+          }
+        >
           <div className="space-y-2">
             {insights.map((line, i) => (
               <div
@@ -768,6 +791,7 @@ function AthleteReputationSection({ userId }: { userId: string }) {
             </p>
           </div>
         </PerkGate>
+
       </section>
 
       <section className="mt-6 px-5">

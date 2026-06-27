@@ -68,8 +68,25 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
   const stats = useMemo(() => enrichStats(input), [input]);
   const ovr = useMemo(() => computeOVR(stats), [stats]);
   const tier = ovrTier(ovr);
+  // Divergence guard: self (athlete-stats.functions) and public
+  // (reputation-public.functions) MUST feed the same 6 canonical keys into
+  // `enrichStats` / `computeOVR` / `ovrTier`. If a caller forgets a key or
+  // passes a 7th, log once so the mismatch is caught instead of silently
+  // rendering a wrong OVR. Behaviour stays unchanged for users.
+  useMemo(() => {
+    if (typeof window === "undefined") return;
+    const expected: StatKey[] = ["PAC", "DIS", "ATT", "IMM", "ENG", "STA"];
+    const got = new Set(stats.map((s) => s.key));
+    const missing = expected.filter((k) => !got.has(k));
+    const extra = stats.map((s) => s.key).filter((k) => !expected.includes(k as StatKey));
+    if (missing.length || extra.length) {
+      // eslint-disable-next-line no-console
+      console.warn("[ReputationRadar] OVR input shape drift", { missing, extra });
+    }
+  }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
   const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
+
 
   return (
     <div
@@ -97,10 +114,13 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       )}
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        {/* Radar — SVG owns axis labels (no floating pills overlap) */}
-        <div className="grid place-items-center">
+        {/* Radar — SVG owns axis labels (no floating pills overlap). The
+            wrapper is min-w-0 + overflow-hidden so even at <320px widths the
+            SVG can shrink instead of forcing the parent grid to overflow and
+            collide with the OVR column or the pill row below. */}
+        <div className="grid min-w-0 place-items-center">
           <div
-            className="relative grid w-[min(100%,292px)] place-items-center py-3"
+            className="relative grid w-full max-w-[292px] min-w-0 place-items-center overflow-hidden py-3"
             style={{ minHeight: 268 }}
           >
             <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
@@ -109,17 +129,17 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
 
 
         {/* OVR + tier badge */}
-        <div className="flex flex-col items-center sm:items-end">
+        <div className="flex min-w-0 flex-col items-center sm:items-end">
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR</p>
           <p
-            className="font-display text-[64px] font-black leading-none text-gold sm:text-[80px]"
+            className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
             style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
           >
             {ovr}
           </p>
           <span
             className={cn(
-              "mt-2 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+              "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
               TONE_BORDER[tier.tone],
               TONE_TEXT[tier.tone],
             )}
@@ -128,6 +148,7 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
           </span>
         </div>
       </div>
+
 
       {/* Stat pills with numeric values */}
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -181,9 +202,57 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       </div>
 
       <OvrExplainer ovr={ovr} stats={stats} />
+      <ReputationDebugOverlay ovr={ovr} stats={stats} />
     </div>
   );
 }
+
+// ── Dev-only verification overlay. Opt-in via `?repdebug=1` in the URL or
+// `localStorage.repdebug = "1"`. Never shown to normal users. Surfaces the
+// exact inputs the explainer relies on so visual claims match the math.
+function useRepDebugEnabled(): boolean {
+  return useMemo(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      const usp = new URLSearchParams(window.location.search);
+      if (usp.get("repdebug") === "1") return true;
+      return window.localStorage.getItem("repdebug") === "1";
+    } catch {
+      return false;
+    }
+  }, []);
+}
+
+function ReputationDebugOverlay({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+  const enabled = useRepDebugEnabled();
+  if (!enabled) return null;
+  const weakest = stats.reduce<RatedStat | null>(
+    (lo, s) => (!lo || s.value < lo.value ? s : lo),
+    null,
+  );
+  const dis = stats.find((s) => s.key === "DIS");
+  const bucket = !dis
+    ? "—"
+    : dis.value < 55
+      ? "weak (<55)"
+      : dis.value < 80
+        ? "ok (55–79)"
+        : "strong (≥80)";
+  const tier = ovrTier(ovr);
+  return (
+    <div className="mt-3 rounded-2xl border border-dashed border-gold/40 bg-onyx/70 p-3 font-mono text-[10px] leading-relaxed text-mist">
+      <p className="mb-1 font-bold uppercase tracking-[0.22em] text-gold">repdebug</p>
+      <p>ovr={ovr} · tier={tier.label} (thresholds 55/70/85)</p>
+      <p>weakest={weakest ? `${weakest.key}=${weakest.value}` : "—"}</p>
+      <p>DIS={dis?.value ?? "—"} · attended-ratio bucket: {bucket}</p>
+      <p>
+        stats=
+        {stats.map((s) => `${s.key}:${s.value}`).join(" ")}
+      </p>
+    </div>
+  );
+}
+
 
 // ── OVR explainer: weighting, distance-to-next-tier, weakest-axis next action,
 // and the hidden Discipline penalty. Static (reduced-motion safe).
