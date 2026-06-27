@@ -20,6 +20,8 @@ import { TierName } from "@/components/identity/TierName";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
+import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
+import { listIncomingFriendRequests } from "@/lib/social-extras.functions";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
