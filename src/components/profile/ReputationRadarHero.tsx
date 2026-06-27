@@ -143,24 +143,36 @@ function ReputationRadarHeroInner({
 
         {/* OVR + tier badge */}
         <div className="flex min-w-0 flex-col items-center sm:items-end">
-          <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR</p>
-          <p
-            className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
-            style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
+          <button
+            type="button"
+            onClick={() => setOvrOpen((v) => !v)}
+            aria-expanded={ovrOpen}
+            aria-controls="reputation-ovr-breakdown"
+            className="group flex flex-col items-center sm:items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 rounded-xl px-1"
+            aria-label={`Overall rating ${ovr}. Tap to see how it is calculated.`}
           >
-            {ovr}
-          </p>
-          <span
-            className={cn(
-              "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
-              TONE_BORDER[tier.tone],
-              TONE_TEXT[tier.tone],
-            )}
-          >
-            {tier.label}
-          </span>
+            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR · tap for breakdown</p>
+            <p
+              className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
+              style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
+            >
+              {ovr}
+            </p>
+            <span
+              className={cn(
+                "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+                TONE_BORDER[tier.tone],
+                TONE_TEXT[tier.tone],
+              )}
+            >
+              {tier.label}
+            </span>
+          </button>
         </div>
       </div>
+
+      {ovrOpen && <OvrBreakdownPanel stats={stats} ovr={ovr} />}
+
 
 
       {/* Stat pills with numeric values */}
