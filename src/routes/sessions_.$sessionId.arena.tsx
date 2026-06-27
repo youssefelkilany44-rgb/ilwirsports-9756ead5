@@ -555,8 +555,7 @@ function ArenaInner({
   const fnEditGame = useServerFn(editGameRecord);
   const fnReopenGame = useServerFn(reopenGame);
   const editM = useMutation({
-    mutationFn: (v: Parameters<typeof editGameRecord>[0]["data"]) =>
-      fnEditGame({ data: v }),
+    mutationFn: (v: any) => fnEditGame({ data: v }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
       qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
