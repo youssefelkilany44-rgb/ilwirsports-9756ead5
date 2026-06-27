@@ -285,14 +285,41 @@ function usePrayerLocation(): {
           window.localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(next));
         } catch {}
         if (opts.notify) {
-          toast.success(hadPrev ? "Prayer location updated" : "Prayer location saved", {
+          const title = hadPrev ? "Prayer location updated" : "Prayer location saved";
+          toast.success(title, {
             description: "We'll use this for accurate prayer times.",
             // Sonner exposes role=status by default; bump priority + duration
             // so assistive tech announces the change reliably.
             duration: 5000,
             closeButton: true,
           });
+          // Belt-and-braces a11y: assertive announcement + analytics ping.
+          announce(`${title}. Updated prayer times will load shortly.`);
+          try {
+            track("prayer_location_saved", { source: hadPrev ? "change" : "initial" });
+          } catch {}
         }
+      },
+      () => {
+        setDenied(true);
+        if (opts.notify) toast.error("Couldn't get your location", { description: "Check your browser permissions and try again." });
+      },
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
+    );
+  };
+
+  const clear = () => {
+    setCoords(null);
+    setDenied(false);
+    try {
+      window.localStorage.removeItem(COORDS_STORAGE_KEY);
+    } catch {}
+    toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
+    announce("Prayer location cleared.");
+    try {
+      track("prayer_location_cleared");
+    } catch {}
+  };
       },
       () => {
         setDenied(true);
