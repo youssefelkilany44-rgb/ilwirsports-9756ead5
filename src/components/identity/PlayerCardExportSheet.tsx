@@ -25,7 +25,6 @@ import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { TIER_ORDER, TIER_LABEL, type MembershipTier, getMembershipTier } from "@/lib/membership-perks";
-import { computeOVR } from "@/lib/stat-meta";
 import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import {
   PlayerCardArtwork,
@@ -138,7 +137,7 @@ export function PlayerCardExportSheet({
       .filter((a) => a.unlocked)
       .slice(0, 3)
       .map((a) => ({ label: a.title, tier: a.tier }));
-    const ovr = s?.stats ? computeOVR(s.stats) : null;
+    const ovr = typeof s?.ovr === "number" ? s.ovr : null;
     const sports = (q.sports ?? []).map((sp) => sp.name).filter(Boolean);
     const resolvedTier = tierOverride ?? getMembershipTier(userId);
     return {
