@@ -1026,6 +1026,13 @@ function SessionDetailPageInner() {
               />
             )}
           <QrAttendancePass sessionId={sessionId} />
+          {me?.id && (
+            <ParticipantPaymentThread
+              sessionId={sessionId}
+              participantId={me.id}
+              hostId={s.host_id ?? null}
+            />
+          )}
         </section>
       )}
 
