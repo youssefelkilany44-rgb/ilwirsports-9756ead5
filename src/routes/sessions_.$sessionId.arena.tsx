@@ -13,7 +13,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2 } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks } from "lucide-react";
+import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -397,21 +398,40 @@ function ArenaInner({
   }, [qc, sessionId, resyncNow]);
 
 
-  // QR modal for live mirror.
+  // QR modal for live mirror / marketing.
   const [qrOpen, setQrOpen] = useState(false);
+  const [qrMode, setQrMode] = useState<"mirror" | "play">(() => {
+    if (typeof window === "undefined") return "mirror";
+    return (window.localStorage.getItem("arena:qrMode") as "mirror" | "play") ?? "mirror";
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("arena:qrMode", qrMode); } catch {/* */}
+  }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
     if (typeof window === "undefined") return "";
     return `${window.location.origin}/sessions_/${sessionId}/arena`;
   }, [sessionId]);
+  const playUrl = "https://ilwirsports.app/play";
+  const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
-    if (!qrOpen || !mirrorUrl) return;
+    if (!qrOpen || !qrTargetUrl) return;
+    setQrDataUrl(null);
     let cancelled = false;
-    QRCode.toDataURL(mirrorUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
+    QRCode.toDataURL(qrTargetUrl, { width: 512, margin: 1, color: { dark: "#0b0f10", light: "#ffffff" } })
       .then((url) => { if (!cancelled) setQrDataUrl(url); })
       .catch(() => {/* */});
     return () => { cancelled = true; };
-  }, [qrOpen, mirrorUrl]);
+  }, [qrOpen, qrTargetUrl]);
+
+  // In-arena audit panel (edit/reopen events).
+  const [auditOpen, setAuditOpen] = useState(false);
+  useEffect(() => {
+    if (!auditOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAuditOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [auditOpen]);
   // Escape to close QR modal
   useEffect(() => {
     if (!qrOpen) return;
@@ -853,10 +873,20 @@ function ArenaInner({
             <button
               onClick={() => setQrOpen(true)}
               className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-              aria-label="Show live mirror QR code"
-              title="Live mirror QR"
+              aria-label="Show QR code (live mirror or /play)"
+              title="QR code — toggle between live mirror and /play"
             >
               <QrCode className="h-5 w-5" />
+            </button>
+          )}
+          {canControl && (
+            <button
+              onClick={() => setAuditOpen(true)}
+              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              aria-label="Show host audit (edits and reopens)"
+              title="Host audit"
+            >
+              <ListChecks className="h-5 w-5" />
             </button>
           )}
           <button
@@ -1136,17 +1166,19 @@ function ArenaInner({
         </>
       )}
 
-      {/* Buzzer flash */}
-      {flashing && (
+      {/* Buzzer flash — fully suppressed in reduced-motion. No fade, no
+          pulse, no overlay; the buzzer audio and score readout still
+          convey state changes across idle/redo/finalize. */}
+      {flashing && !reducedMotion && (
         <div
           aria-hidden
-          className={`pointer-events-none absolute inset-0 ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
           style={{ background: `${themeTokens.accent}33` }}
         />
       )}
 
-      {/* Golden shimmer (bounded) */}
-      {isGolden && (
+      {/* Golden shimmer (bounded) — also suppressed under reduced motion. */}
+      {isGolden && !reducedMotion && (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
@@ -1163,30 +1195,56 @@ function ArenaInner({
           className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Live mirror QR code"
+          aria-label="QR code"
           onClick={() => setQrOpen(false)}
         >
           <div
             className="max-w-sm rounded-3xl border border-white/15 bg-[#0b0f10] p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">Live mirror</p>
-            <h3 className="mt-1 font-display text-xl font-bold text-white">Scan to open on phone</h3>
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">
+              {qrMode === "play" ? "Marketing" : "Live mirror"}
+            </p>
+            <h3 className="mt-1 font-display text-xl font-bold text-white">
+              {qrMode === "play" ? "Scan to discover ILWIR" : "Scan to open on phone"}
+            </h3>
+            <div
+              role="tablist"
+              aria-label="QR target"
+              className="mx-auto mt-3 inline-flex rounded-full border border-white/15 bg-white/5 p-1"
+            >
+              <button
+                role="tab"
+                aria-selected={qrMode === "mirror"}
+                onClick={() => setQrMode("mirror")}
+                className={`min-h-[36px] rounded-full px-3 text-[11px] font-bold uppercase tracking-[0.2em] ${qrMode === "mirror" ? "bg-white text-black" : "text-white/70"}`}
+              >
+                Live mirror
+              </button>
+              <button
+                role="tab"
+                aria-selected={qrMode === "play"}
+                onClick={() => setQrMode("play")}
+                className={`min-h-[36px] rounded-full px-3 text-[11px] font-bold uppercase tracking-[0.2em] ${qrMode === "play" ? "bg-white text-black" : "text-white/70"}`}
+              >
+                /play
+              </button>
+            </div>
             <div className="mt-4 grid place-items-center rounded-2xl bg-white p-3">
               {qrDataUrl ? (
-                <img src={qrDataUrl} alt="QR code for live mirror" className="h-64 w-64" />
+                <img src={qrDataUrl} alt={`QR code for ${qrMode === "play" ? "/play marketing page" : "live mirror"}`} className="h-64 w-64" />
               ) : (
-                <div className="h-64 w-64 animate-pulse rounded-xl bg-slate-200" />
+                <div className={`h-64 w-64 rounded-xl bg-slate-200 ${reducedMotion ? "" : "animate-pulse"}`} />
               )}
             </div>
-            <p className="mt-3 break-all text-[11px] text-white/50">{mirrorUrl}</p>
+            <p className="mt-3 break-all text-[11px] text-white/50">{qrTargetUrl}</p>
             <div className="mt-4 flex justify-center gap-2">
               <button
                 onClick={async () => {
                   try {
                     if (navigator.clipboard?.writeText) {
-                      await navigator.clipboard.writeText(mirrorUrl);
-                      toast.success("Mirror link copied to clipboard");
+                      await navigator.clipboard.writeText(qrTargetUrl);
+                      toast.success(qrMode === "play" ? "/play link copied" : "Mirror link copied to clipboard");
                     } else {
                       throw new Error("Clipboard unavailable");
                     }
@@ -1195,7 +1253,7 @@ function ArenaInner({
                   }
                 }}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="Copy live mirror link to clipboard"
+                aria-label="Copy link to clipboard"
               >
                 Copy link
               </button>
@@ -1207,6 +1265,34 @@ function ArenaInner({
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ───── Host audit modal — edits & reopens, SystemRow style ───── */}
+      {auditOpen && (
+        <div
+          className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Host audit — edits and reopens"
+          onClick={() => setAuditOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-white">Host audit</h3>
+              <button
+                onClick={() => setAuditOpen(false)}
+                className="min-h-[36px] rounded-full border border-white/20 px-3 text-xs font-bold text-white"
+                aria-label="Close audit"
+              >
+                Close
+              </button>
+            </div>
+            <ArenaAuditList sessionId={sessionId} />
           </div>
         </div>
       )}
