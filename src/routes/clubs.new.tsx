@@ -36,6 +36,30 @@ function NewClubPage() {
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
 
+  // Mirror the server-side tier guard. Show an upsell instead of the form
+  // when the user has hit their club limit.
+  const { data: membership } = useMembership();
+  const tier = membership?.tier ?? "free";
+  const uid = useUserId();
+  const { data: ownedCount } = useQuery({
+    queryKey: ["my-owned-clubs-count", uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("clubs")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", uid!);
+      return count ?? 0;
+    },
+    staleTime: 30_000,
+  });
+  const limit = hasPerk(tier, "clubs.unlimited")
+    ? Infinity
+    : hasPerk(tier, "clubs.three")
+      ? 3
+      : 1;
+  const atLimit = typeof ownedCount === "number" && ownedCount >= limit;
+
   const { data: sports } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
