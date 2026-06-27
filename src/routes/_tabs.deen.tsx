@@ -257,6 +257,10 @@ function usePrayerLocation(): {
         if (opts.notify) {
           toast.success(hadPrev ? "Prayer location updated" : "Prayer location saved", {
             description: "We'll use this for accurate prayer times.",
+            // Sonner exposes role=status by default; bump priority + duration
+            // so assistive tech announces the change reliably.
+            duration: 5000,
+            closeButton: true,
           });
         }
       },
