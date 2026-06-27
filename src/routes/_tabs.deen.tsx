@@ -320,23 +320,6 @@ function usePrayerLocation(): {
       track("prayer_location_cleared");
     } catch {}
   };
-      },
-      () => {
-        setDenied(true);
-        if (opts.notify) toast.error("Couldn't get your location", { description: "Check your browser permissions and try again." });
-      },
-      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
-    );
-  };
-
-  const clear = () => {
-    setCoords(null);
-    setDenied(false);
-    try {
-      window.localStorage.removeItem(COORDS_STORAGE_KEY);
-    } catch {}
-    toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
-  };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
   // been denied. Once persisted, never re-prompt the browser permission.
