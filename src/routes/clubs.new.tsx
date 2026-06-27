@@ -3,7 +3,7 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Shield } from "lucide-react";
+import { ArrowLeft, Loader2, Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
@@ -11,6 +11,9 @@ import { createClub } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useMembership } from "@/hooks/use-membership";
+import { hasPerk } from "@/lib/membership-perks";
+import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: () => requireAuthClient(),
