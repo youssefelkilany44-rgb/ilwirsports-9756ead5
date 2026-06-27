@@ -50,6 +50,8 @@ export function PrayerSyncHealthPanel({
     setCoords(readCoords());
   }, [open, reloadCount]);
 
+  if (!import.meta.env.DEV) return null;
+
   const coordsStatus: Status = coords ? "ok" : "warn";
   const queryStatus: Status =
     query.status === "success"
