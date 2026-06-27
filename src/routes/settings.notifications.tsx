@@ -33,6 +33,10 @@ import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 import { usePushState } from "@/hooks/use-push-state";
 import { BackButton } from "@/components/navigation/BackButton";
+import {
+  useChatSystemNotifEnabled,
+  setChatSystemNotifEnabled,
+} from "@/lib/chat-system-notif-prefs";
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: () => requireAuthClient(),
