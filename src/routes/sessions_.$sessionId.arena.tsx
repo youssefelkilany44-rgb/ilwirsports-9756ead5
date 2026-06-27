@@ -838,6 +838,17 @@ function ArenaInner({
               className="h-2 w-24 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             />
           </div>
+          {canControl && !finalized && (
+            <button
+              onClick={() => setFinalizeOpen(true)}
+              className="hidden h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold uppercase tracking-[0.18em] text-yellow-200 sm:inline-flex"
+              style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+              aria-label="Finalize session now and bank stats to leaderboards"
+              title="Finalize anytime — ends scoring and banks stats"
+            >
+              🏁 Finalize
+            </button>
+          )}
           {canControl && (
             <button
               onClick={() => setQrOpen(true)}
