@@ -82,6 +82,7 @@ import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkelet
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
+import { ParticipantPaymentThread } from "@/components/sessions/ParticipantPaymentThread";
 import { ApprovalCelebration } from "@/components/sessions/ApprovalCelebration";
 import { getMyPayment } from "@/lib/payments-flow.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
