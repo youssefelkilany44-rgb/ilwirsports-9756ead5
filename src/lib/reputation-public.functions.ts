@@ -89,8 +89,9 @@ export const getPublicReputation = createServerFn({ method: "POST" })
       if (t >= since30Ms) sessions30++;
     }
     const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
-    const xpTotal = xpEvents.reduce((a, e) => a + (e.amount ?? 0), 0);
-    const level = Math.max(1, Math.floor(Math.sqrt(xpTotal / 100)) + 1);
+    // Unified level: ALL-TIME XP via shared levelFromXp (matches self/athlete-stats).
+    const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+    const { level } = levelFromXp(xpTotalAllTime);
 
     // Streak: consecutive days with any xp_event
     const dayKeys = new Set<string>();
