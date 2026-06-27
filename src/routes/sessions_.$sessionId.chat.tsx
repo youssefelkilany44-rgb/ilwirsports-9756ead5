@@ -831,16 +831,163 @@ function ChatPage() {
   const closingReason: "ended" | "cancelled" | "locked" =
     isCancelled ? "cancelled" : sessionMeta.chat_status === "locked" ? "locked" : "ended";
 
-  // Tear down realtime once locked. Otherwise keep listening so live status
-  // flips (host locks/ends chat) propagate instantly.
+  // Messages / reactions / reads / typing channel — keyed on readOnly so a
+  // host reopen instantly re-subscribes and players who loaded the page
+  // while locked go live the moment chat reopens, with no refresh.
   useEffect(() => {
-    if (readOnly && channelRef.current) {
-      supabase.removeChannel(channelRef.current);
+    if (!sessionId || !meId || allowed !== true || readOnly) return;
+
+    let cancelled = false;
+
+    // Refetch latest messages so anyone who was offline / locked-at-mount
+    // sees everything sent meanwhile when the socket comes back up.
+    (async () => {
+      const { data: msgs } = await supabase
+        .from("session_chat_messages")
+        .select(
+          "id, user_id, body, media_url, kind, duration_ms, media_width, media_height, deleted_at, created_at, reply_to_id",
+        )
+        .eq("session_id", sessionId)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (cancelled) return;
+      const ids = Array.from(new Set((msgs ?? []).map((m: any) => m.user_id)));
+      const missing = ids.filter((id) => !profileCache.current.has(id));
+      if (missing.length) {
+        const { data: profs } = await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url, display_tier, is_verified")
+          .in("id", missing);
+        for (const p of (profs ?? []) as any[]) {
+          profileCache.current.set(p.id, {
+            display_name: p.display_name,
+            avatar_url: p.avatar_url,
+            display_tier: p.display_tier ?? null,
+            is_verified: !!p.is_verified,
+          });
+        }
+      }
+      if (cancelled) return;
+      const hydrated = (msgs ?? []).map((m: any) => ({
+        ...m,
+        profiles: profileCache.current.get(m.user_id) ?? null,
+      })) as Msg[];
+      setMessages((prev) => {
+        const pending = prev.filter((p) => p.pending && !hydrated.some((h) => h.id === p.id));
+        return [...hydrated, ...pending];
+      });
+    })();
+
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    try {
+      const chTopic = `session-chat-${sessionId}-${Math.random().toString(36).slice(2, 10)}`;
+      ch = supabase.channel(chTopic, { config: { presence: { key: meId } } });
+
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "session_chat_messages", filter: `session_id=eq.${sessionId}` },
+        async (payload) => {
+          const m = payload.new as Msg;
+          let prof = profileCache.current.get(m.user_id) ?? null;
+          if (!prof) {
+            const { data: p } = await supabase
+              .from("profiles")
+              .select("display_name, avatar_url, display_tier, is_verified")
+              .eq("id", m.user_id)
+              .maybeSingle();
+            prof = (p as Profile | null) ?? null;
+            if (prof) profileCache.current.set(m.user_id, prof);
+          }
+          setMessages((prev) => {
+            if (prev.some((x) => x.id === m.id)) return prev;
+            if (meId && m.user_id === meId) {
+              const idx = prev.findIndex(
+                (x) =>
+                  x.pending &&
+                  x.user_id === meId &&
+                  x.kind === m.kind &&
+                  (x.body ?? "") === (m.body ?? "") &&
+                  (x.media_url ?? "") === (m.media_url ?? ""),
+              );
+              if (idx >= 0) {
+                const next = prev.slice();
+                next[idx] = { ...m, profiles: prof, pending: false };
+                return next;
+              }
+            }
+            return [...prev, { ...m, profiles: prof }];
+          });
+          if (meId && m.user_id !== meId) {
+            void supabase
+              .from("session_chat_reads")
+              .upsert(
+                { session_id: sessionId, user_id: meId, last_read_at: new Date().toISOString() },
+                { onConflict: "session_id,user_id" },
+              );
+          }
+        },
+      );
+
+      ch.on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "session_chat_messages", filter: `session_id=eq.${sessionId}` },
+        (payload) => {
+          const m = payload.new as Msg;
+          setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)));
+        },
+      );
+
+      ch.on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "session_chat_reactions" },
+        (payload) => {
+          const r = payload.new as Reaction;
+          setReactions((prev) => (prev.some((x) => x.id === r.id) ? prev : [...prev, r]));
+        },
+      );
+      ch.on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "session_chat_reactions" },
+        (payload) => {
+          const r = payload.old as Reaction;
+          setReactions((prev) => prev.filter((x) => x.id !== r.id));
+        },
+      );
+
+      ch.on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "session_chat_reads", filter: `session_id=eq.${sessionId}` },
+        (payload) => {
+          const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string } | null;
+          if (!r) return;
+          setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
+        },
+      );
+
+      ch.on("broadcast", { event: "typing" }, (payload) => {
+        const { user_id, name } = payload.payload as { user_id: string; name: string };
+        if (user_id === meId) return;
+        setTypingUsers((prev) => ({ ...prev, [user_id]: { name, until: Date.now() + 3500 } }));
+      });
+
+      try { void ch.subscribe(); } catch { /* swallow */ }
+      channelRef.current = ch;
+    } catch {
       channelRef.current = null;
     }
-  }, [readOnly]);
+
+    return () => {
+      cancelled = true;
+      if (ch) {
+        try { supabase.removeChannel(ch); } catch { /* swallow */ }
+      }
+      if (channelRef.current === ch) channelRef.current = null;
+    };
+  }, [sessionId, meId, allowed, readOnly]);
 
   // Subscribe to session row changes so chat_status flips propagate instantly.
+  // Toast only fires on a REAL chat_status transition — the sessions row touch
+  // trigger updates many fields and would otherwise cause phantom toasts.
   useEffect(() => {
     if (!sessionId) return;
     return createSafeChannel(
@@ -851,41 +998,84 @@ function ChatPage() {
           { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
           (payload) => {
             const s: any = payload.new;
-            setSessionMeta((prev) => ({
-              ...prev,
-              status: s.status ?? prev.status,
-              chat_status: s.chat_status ?? prev.chat_status,
-              chat_read_only: !!s.chat_read_only,
-              chat_locked_at: s.chat_locked_at ?? null,
-              chat_archived_at: s.chat_archived_at ?? null,
-              chat_ended_summary: s.chat_ended_summary ?? null,
-              chat_unlocked_until: s.chat_unlocked_until ?? null,
-            }));
-            if (s.chat_status === "locked") toast("Chat locked by host");
-            else if (s.chat_status === "ended") toast("Session chat archived");
-            else if (s.chat_status === "cancelled") toast.error("Session cancelled — chat closed");
-            else if (s.chat_status === "active") toast.success("Chat reopened");
+            setSessionMeta((prev) => {
+              const nextStatus = (s.chat_status ?? prev.chat_status) as string;
+              if (prev.chat_status !== nextStatus) {
+                if (nextStatus === "locked") toast("Chat locked by host");
+                else if (nextStatus === "ended") toast("Session chat archived");
+                else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
+                else if (nextStatus === "active") toast.success("Chat reopened");
+              }
+              return {
+                ...prev,
+                status: s.status ?? prev.status,
+                chat_status: nextStatus,
+                chat_read_only: !!s.chat_read_only,
+                chat_locked_at: s.chat_locked_at ?? null,
+                chat_archived_at: s.chat_archived_at ?? null,
+                chat_ended_summary: s.chat_ended_summary ?? null,
+                chat_unlocked_until: s.chat_unlocked_until ?? null,
+              };
+            });
           },
         ),
     );
   }, [sessionId]);
 
   async function hostLock() {
+    const snap = sessionMeta;
+    setSessionMeta((p) => ({
+      ...p,
+      chat_status: "locked",
+      chat_read_only: true,
+      chat_locked_at: new Date().toISOString(),
+      chat_unlocked_until: null,
+    }));
     const { error } = await supabase.rpc("host_lock_chat", { _session_id: sessionId });
-    if (error) toast.error(error.message);
-    else toast.success("Chat locked");
+    if (error) {
+      setSessionMeta(snap);
+      toast.error(error.message);
+    } else {
+      toast.success("Chat locked");
+    }
   }
   async function hostUnlock() {
+    const snap = sessionMeta;
+    const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    setSessionMeta((p) => ({
+      ...p,
+      chat_status: "active",
+      chat_read_only: false,
+      chat_locked_at: null,
+      chat_archived_at: null,
+      chat_unlocked_until: until,
+    }));
     const { error } = await supabase.rpc("host_unlock_chat", { _session_id: sessionId, _extend_minutes: 60 });
-    if (error) toast.error(error.message);
-    else toast.success("Chat reopened for 1h");
+    if (error) {
+      setSessionMeta(snap);
+      toast.error(error.message);
+    } else {
+      toast.success("Chat reopened for 1h");
+    }
   }
   async function hostEnd() {
     if (!confirm("End chat now? Players will only be able to read history.")) return;
+    const snap = sessionMeta;
+    setSessionMeta((p) => ({
+      ...p,
+      chat_status: "ended",
+      chat_read_only: true,
+      chat_locked_at: new Date().toISOString(),
+    }));
     const { error } = await supabase.rpc("host_end_chat", { _session_id: sessionId });
-    if (error) toast.error(error.message);
-    else toast.success("Chat ended");
+    if (error) {
+      setSessionMeta(snap);
+      toast.error(error.message);
+    } else {
+      toast.success("Chat ended");
+    }
   }
+
 
   return (
     <div
