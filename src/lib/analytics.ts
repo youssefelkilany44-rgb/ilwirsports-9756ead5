@@ -7,7 +7,11 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
-import { validateEvent } from "@/lib/analytics-registry";
+import {
+  validateEvent,
+  type EventProps,
+  type KnownEventName,
+} from "@/lib/analytics-registry";
 
 export type AnalyticsEvent = {
   name: string;
