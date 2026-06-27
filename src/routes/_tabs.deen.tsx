@@ -705,6 +705,21 @@ function DeenPage() {
               onToggle={(key, isDone) => toggle.mutate({ prayer: key, done: !isDone })}
               canToggle={!!data}
             />
+            {coords && (
+              <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-mist">
+                Location saved ·{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearLocation();
+                    requestLocation();
+                  }}
+                  className="underline underline-offset-2 hover:text-pearl"
+                >
+                  Change
+                </button>
+              </p>
+            )}
 
           </motion.section>
 
