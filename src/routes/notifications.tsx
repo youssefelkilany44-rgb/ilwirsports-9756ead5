@@ -11,6 +11,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
+import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
 import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
 import { track } from "@/lib/analytics";
 
