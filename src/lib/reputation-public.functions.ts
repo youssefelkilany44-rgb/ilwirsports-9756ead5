@@ -44,7 +44,7 @@ export const getPublicReputation = createServerFn({ method: "POST" })
     const now = Date.now();
     const since90 = new Date(now - 90 * 86400_000).toISOString();
 
-    const [xpRes, partsRes] = await Promise.all([
+    const [xpRes, partsRes, xpAllRes] = await Promise.all([
       supabaseAdmin
         .from("xp_events")
         .select("amount,reason,created_at")
@@ -58,6 +58,10 @@ export const getPublicReputation = createServerFn({ method: "POST" })
         .eq("user_id", targetId)
         .gte("joined_at", since90)
         .limit(400),
+      supabaseAdmin
+        .from("xp_events")
+        .select("amount")
+        .eq("user_id", targetId),
     ]);
 
     const xpEvents: any[] = xpRes.data ?? [];
