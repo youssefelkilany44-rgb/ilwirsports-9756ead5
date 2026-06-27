@@ -1408,7 +1408,7 @@ export const editGameRecord = createServerFn({ method: "POST" })
         session_id: data.session_id,
         user_id: userId,
         kind: "system",
-        body: `Host edited the record for Game ${data.game_number}.`,
+        body: `Host edited Game ${data.game_number}\nScore, winner, MVP or scorers were updated.`,
       });
     } catch {/* non-fatal */}
     return { ok: true };
