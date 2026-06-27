@@ -517,7 +517,7 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="-mt-9">
+              <div className="pt-2">
                 <ReputationRadarHero
                   stats={data.stats as any}
                   title="Reputation"
