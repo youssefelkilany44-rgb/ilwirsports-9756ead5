@@ -529,8 +529,8 @@ function LeaderboardsPage() {
           {!isLoading && !isError && rows.length === 0 && board !== "club" && (
             <EmptyState
               icon={Trophy}
-              title="No entries yet"
-              description="Be the first on this board — play a session to get on the ladder."
+              title={BOARD_EMPTY[board]?.title ?? "No entries yet"}
+              description={BOARD_EMPTY[board]?.description ?? "Be the first on this board — play a session to get on the ladder."}
             />
           )}
           {!isError && visible.map((r) => <Row key={r.user_id} r={r} board={board} softFlag={isScorerBoard ? flagMap[r.user_id] : null} />)}
