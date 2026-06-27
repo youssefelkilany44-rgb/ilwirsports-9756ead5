@@ -711,7 +711,7 @@ function DeenPage() {
               loading={prayerLoading}
               error={prayerError}
               onRetry={() => refetchPrayer()}
-              onRequestLocation={requestLocation}
+              onRequestLocation={() => requestLocation({ notify: true } as any)}
               hasLocation={!!coords}
               onToggle={(key, isDone) => toggle.mutate({ prayer: key, done: !isDone })}
               canToggle={!!data}
@@ -723,7 +723,7 @@ function DeenPage() {
                   type="button"
                   onClick={() => {
                     clearLocation();
-                    requestLocation();
+                    (requestLocation as any)({ notify: true });
                   }}
                   className="underline underline-offset-2 hover:text-pearl"
                 >
