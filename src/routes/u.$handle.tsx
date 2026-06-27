@@ -501,7 +501,7 @@ function ProfileView({
       </section>
 
       {/* Athlete reputation block (self-only — derives from xp_events) */}
-      {profile.mutual.is_self && <AthleteReputationSection userId={profile.id} />}
+      {profile.mutual.is_self && <AthleteReputationSection userId={profile.id} name={name} />}
 
       {/* Flex leagues (public — visible on every profile) */}
       <FlexProfileSection userId={profile.id} />
