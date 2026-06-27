@@ -1703,3 +1703,68 @@ function formatCountdown(diffMs: number | null): string | null {
   return `In ${d}d`;
 }
 
+function UnreadHelpButton({ count }: { count: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label="How is the unread count calculated?"
+        className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-onyx/80 text-pearl shadow-2xl backdrop-blur-xl"
+      >
+        <HelpCircle className="h-4 w-4 text-[var(--emerald-glow)]" />
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unread-help-title"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-onyx/70 backdrop-blur-sm sm:items-center"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl border border-white/10 bg-card p-5 shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 id="unread-help-title" className="font-display text-base font-bold text-pearl">
+                About the unread count
+              </h2>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close"
+                className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-mist"
+              >
+                Close
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-mist">
+              You currently have <strong className="text-pearl">{count}</strong> unread message{count === 1 ? "" : "s"}.
+            </p>
+            <dl className="mt-3 space-y-3 text-xs text-mist">
+              <div>
+                <dt className="font-semibold text-pearl">What counts</dt>
+                <dd>Messages sent by other members after the last time you opened this chat.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-pearl">What doesn't count</dt>
+                <dd>Your own messages and system notices (joins, pins, status changes) are excluded.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-pearl">When it clears</dt>
+                <dd>Scrolling to the bottom or tapping "Jump to latest" marks everything as read.</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-pearl">Why the badge matches the list</dt>
+                <dd>The badge and the message list both read from the same "last read" timestamp, so they stay in sync.</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
