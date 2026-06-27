@@ -1269,6 +1269,34 @@ function ArenaInner({
         </div>
       )}
 
+      {/* ───── Host audit modal — edits & reopens, SystemRow style ───── */}
+      {auditOpen && (
+        <div
+          className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Host audit — edits and reopens"
+          onClick={() => setAuditOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-white">Host audit</h3>
+              <button
+                onClick={() => setAuditOpen(false)}
+                className="min-h-[36px] rounded-full border border-white/20 px-3 text-xs font-bold text-white"
+                aria-label="Close audit"
+              >
+                Close
+              </button>
+            </div>
+            <ArenaAuditList sessionId={sessionId} />
+          </div>
+        </div>
+      )}
+
       {/* ───── Goal attribution sheet (Pro) ───── */}
       {goalSheet && (
         <PlayerPickerSheet
