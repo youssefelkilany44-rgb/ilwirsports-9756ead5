@@ -38,8 +38,8 @@ function NewClubPage() {
 
   // Mirror the server-side tier guard. Show an upsell instead of the form
   // when the user has hit their club limit.
-  const { data: membership } = useMembership();
-  const tier = membership?.tier ?? "free";
+  const membership = useMembership();
+  const tier = membership.tier ?? "free";
   const uid = useUserId();
   const { data: ownedCount } = useQuery({
     queryKey: ["my-owned-clubs-count", uid],
