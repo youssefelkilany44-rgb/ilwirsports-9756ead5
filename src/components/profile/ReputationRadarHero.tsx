@@ -97,39 +97,16 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       )}
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        {/* Radar — fixed aspect via AthleteRadar's intrinsic size */}
+        {/* Radar — SVG owns axis labels (no floating pills overlap) */}
         <div className="grid place-items-center">
-          <div className="relative grid w-[min(100%,292px)] place-items-center py-3">
+          <div
+            className="relative grid w-[min(100%,292px)] place-items-center py-3"
+            style={{ minHeight: 268 }}
+          >
             <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
-            {stats.map((s, i) => {
-              const angle = (Math.PI * 2 * i) / stats.length - Math.PI / 2;
-              const radius = 124;
-              const x = 50 + (Math.cos(angle) * radius) / 2.92;
-              const y = 50 + (Math.sin(angle) * radius) / 2.92;
-              const selected = active?.key === s.key;
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => toggleStat(s)}
-                  aria-expanded={selected}
-                  aria-controls="reputation-inline-stat-explainer"
-                  aria-label={`${s.label} ${s.value}. Tap to ${selected ? "collapse" : "learn how it grows"}.`}
-                  className={cn(
-                    "absolute grid min-h-8 min-w-11 place-items-center rounded-full border px-2 py-1 text-center transition active:scale-[0.96]",
-                    selected
-                      ? "border-gold bg-gold/15 text-gold"
-                      : "border-gold/25 bg-background/75 text-pearl hover:border-gold/60",
-                  )}
-                  style={{ left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" }}
-                >
-                  <span className="font-mono text-[8px] uppercase leading-none tracking-[0.16em]">{s.key}</span>
-                  <span className="font-display text-[13px] font-black leading-none">{s.value}</span>
-                </button>
-              );
-            })}
           </div>
         </div>
+
 
         {/* OVR + tier badge */}
         <div className="flex flex-col items-center sm:items-end">
