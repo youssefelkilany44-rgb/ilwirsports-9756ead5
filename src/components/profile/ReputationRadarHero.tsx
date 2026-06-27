@@ -179,6 +179,72 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
           </p>
         )}
       </div>
+
+      <OvrExplainer ovr={ovr} stats={stats} />
+    </div>
+  );
+}
+
+// ── OVR explainer: weighting, distance-to-next-tier, weakest-axis next action,
+// and the hidden Discipline penalty. Static (reduced-motion safe).
+const NEXT_TIER: Array<{ min: number; label: string }> = [
+  { min: 55, label: "Rising" },
+  { min: 70, label: "Strong" },
+  { min: 85, label: "Elite" },
+];
+const AXIS_NEXT_ACTION: Record<StatKey, string> = {
+  PAC: "Join a session this week (+~6 PAC).",
+  DIS: "Attend what you joined and keep your daily streak (+DIS, avoid −4 no-show).",
+  ATT: "Win MVP or host a match (+ATT).",
+  IMM: "Host a session or invite a friend (+IMM).",
+  ENG: "Log a prayer or finish a weekly mission (+ENG).",
+  STA: "Keep your attended ratio high — show up every time (+STA).",
+};
+
+function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+  const [open, setOpen] = useState(false);
+  const next = NEXT_TIER.find((t) => ovr < t.min);
+  const weakest = stats.reduce<RatedStat | null>(
+    (lo, s) => (!lo || s.value < lo.value ? s : lo),
+    null,
+  );
+  return (
+    <div className="mt-4 space-y-2">
+      {next && (
+        <div className="rounded-2xl border border-gold/25 bg-gold/[0.05] px-3 py-2 text-[12px] text-pearl">
+          <span className="font-display font-bold text-gold">{next.min - ovr} pts</span>
+          {" "}from <span className="font-bold">{next.label}</span>.
+        </div>
+      )}
+      {weakest && (
+        <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/[0.06] px-3 py-2 text-[12px] text-pearl">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+            Biggest move · {weakest.key}
+          </span>
+          <p className="mt-0.5">{AXIS_NEXT_ACTION[weakest.key] ?? weakest.raise}</p>
+        </div>
+      )}
+      <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
+        Heads up: joining a session but not attending lowers Discipline (−4 each).
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full rounded-2xl border border-border bg-card/30 px-3 py-2 text-left text-[11px] text-mist hover:text-pearl"
+      >
+        {open ? "Hide" : "How your rating works"}
+      </button>
+      {open && (
+        <div className="rounded-2xl border border-border bg-card/30 px-3 py-2 text-[11px] leading-relaxed text-mist">
+          Your OVR is a weighted average of the six axes. Attack counts a touch
+          more (×1.1), Engagement a touch less (×0.9), the rest equal (×1.0).
+          Tiers: <span className="text-mist">&lt;55 Developing</span> ·
+          {" "}<span className="text-emerald-glow">55–69 Rising</span> ·
+          {" "}<span className="text-gold">70–84 Strong</span> ·
+          {" "}<span className="text-gold">≥85 Elite</span>.
+        </div>
+      )}
     </div>
   );
 }
