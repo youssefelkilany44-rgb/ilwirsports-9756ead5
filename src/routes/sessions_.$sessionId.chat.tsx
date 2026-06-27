@@ -1032,10 +1032,14 @@ function ChatPage() {
             setSessionMeta((prev) => {
               const nextStatus = (s.chat_status ?? prev.chat_status) as string;
               if (prev.chat_status !== nextStatus) {
-                if (nextStatus === "locked") toast("Chat locked by host");
-                else if (nextStatus === "ended") toast("Session chat archived");
-                else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
-                else if (nextStatus === "active") toast.success("Chat reopened");
+                // Respect per-user pref for system-message toasts; the durable
+                // SystemRow audit entry still renders regardless.
+                if (chatSystemNotifs) {
+                  if (nextStatus === "locked") toast("Chat locked by host");
+                  else if (nextStatus === "ended") toast("Session chat archived");
+                  else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
+                  else if (nextStatus === "active") toast.success("Chat reopened");
+                }
               }
               return {
                 ...prev,
