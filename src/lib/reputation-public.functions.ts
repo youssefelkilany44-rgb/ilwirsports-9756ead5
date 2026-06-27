@@ -12,6 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp } from "@/lib/xp-utils";
 
 export type RadarStat = { key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number };
 export type PublicReputation =
