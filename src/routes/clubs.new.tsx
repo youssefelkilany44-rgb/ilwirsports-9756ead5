@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Shield, Lock } from "lucide-react";
@@ -117,47 +118,7 @@ function NewClubPage() {
         <p className="font-display text-base font-bold text-pearl">New Club</p>
       </header>
 
-      {atLimit && (
-        <div className="space-y-5 p-5">
-          <div className="rounded-3xl border border-gold/30 bg-card p-6 text-center shadow-gold-soft">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
-              <Lock className="h-5 w-5 text-onyx" />
-            </div>
-            <p className="mt-4 font-display text-lg font-bold text-pearl">
-              You've reached your club limit
-            </p>
-            <p className="mt-2 text-sm text-mist">
-              {limit === 1
-                ? "Free members can run 1 club. Upgrade to Pro for 3, Elite for unlimited — plus more features."
-                : "Pro members can run 3 clubs. Upgrade to Elite for unlimited clubs and more features."}
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              {limit === 1 && (
-                <Link
-                  to="/membership"
-                  hash="pro"
-                  className="rounded-full bg-gradient-gold px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx"
-                >
-                  Upgrade to Pro
-                </Link>
-              )}
-              <Link
-                to="/membership"
-                hash="elite"
-                className="rounded-full bg-gradient-emerald px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
-              >
-                Upgrade to Elite
-              </Link>
-              <Link
-                to="/clubs"
-                className="rounded-full border border-border px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-mist"
-              >
-                Back to clubs
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
+      {atLimit && <ClubLimitUpsell limit={limit} />}
 
       <div className={atLimit ? "hidden" : "space-y-5 p-5"}>
 
@@ -259,5 +220,58 @@ function Field({
       </div>
       {children}
     </label>
+  );
+}
+
+function ClubLimitUpsell({ limit }: { limit: number }) {
+  useEffect(() => {
+    track("upgrade_banner_impression", { surface: "clubs_new_limit", perk: limit === 1 ? "clubs.three" : "clubs.unlimited", current_limit: limit });
+  }, [limit]);
+  const onTap = (target: "pro" | "elite") => {
+    track("club_limit_upsell_click", { surface: "clubs_new_limit", current_limit: limit, target_tier: target });
+    track("upgrade_banner_click", { surface: "clubs_new_limit", perk: target === "pro" ? "clubs.three" : "clubs.unlimited", target_tier: target });
+  };
+  return (
+    <div className="space-y-5 p-5">
+      <div className="rounded-3xl border border-gold/30 bg-card p-6 text-center shadow-gold-soft">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
+          <Lock className="h-5 w-5 text-onyx" />
+        </div>
+        <p className="mt-4 font-display text-lg font-bold text-pearl">
+          You've reached your club limit
+        </p>
+        <p className="mt-2 text-sm text-mist">
+          {limit === 1
+            ? "Free members can run 1 club. Upgrade to Pro for 3, Elite for unlimited — plus more features."
+            : "Pro members can run 3 clubs. Upgrade to Elite for unlimited clubs and more features."}
+        </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {limit === 1 && (
+            <Link
+              to="/membership"
+              hash="pro"
+              onClick={() => onTap("pro")}
+              className="rounded-full bg-gradient-gold px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Upgrade to Pro
+            </Link>
+          )}
+          <Link
+            to="/membership"
+            hash="elite"
+            onClick={() => onTap("elite")}
+            className="rounded-full bg-gradient-emerald px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+          >
+            Upgrade to Elite
+          </Link>
+          <Link
+            to="/clubs"
+            className="rounded-full border border-border px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            Back to clubs
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }

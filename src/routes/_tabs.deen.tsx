@@ -223,7 +223,7 @@ type Coords = { lat: number; lng: number };
 
 function usePrayerLocation(): {
   coords: Coords | null;
-  request: () => void;
+  request: (opts?: { notify?: boolean }) => void;
   clear: () => void;
   denied: boolean;
 } {
@@ -239,21 +239,31 @@ function usePrayerLocation(): {
   });
   const [denied, setDenied] = useState(false);
 
-  const request = () => {
+  const request = (opts: { notify?: boolean } = {}) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setDenied(true);
+      if (opts.notify) toast.error("Location unavailable on this device");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const hadPrev = !!coords;
         setCoords(next);
         setDenied(false);
         try {
           window.localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(next));
         } catch {}
+        if (opts.notify) {
+          toast.success(hadPrev ? "Prayer location updated" : "Prayer location saved", {
+            description: "We'll use this for accurate prayer times.",
+          });
+        }
       },
-      () => setDenied(true),
+      () => {
+        setDenied(true);
+        if (opts.notify) toast.error("Couldn't get your location", { description: "Check your browser permissions and try again." });
+      },
       { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
     );
   };
@@ -264,6 +274,7 @@ function usePrayerLocation(): {
     try {
       window.localStorage.removeItem(COORDS_STORAGE_KEY);
     } catch {}
+    toast.message("Prayer location cleared");
   };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
@@ -700,7 +711,7 @@ function DeenPage() {
               loading={prayerLoading}
               error={prayerError}
               onRetry={() => refetchPrayer()}
-              onRequestLocation={requestLocation}
+              onRequestLocation={() => requestLocation({ notify: true } as any)}
               hasLocation={!!coords}
               onToggle={(key, isDone) => toggle.mutate({ prayer: key, done: !isDone })}
               canToggle={!!data}
@@ -712,7 +723,7 @@ function DeenPage() {
                   type="button"
                   onClick={() => {
                     clearLocation();
-                    requestLocation();
+                    (requestLocation as any)({ notify: true });
                   }}
                   className="underline underline-offset-2 hover:text-pearl"
                 >
