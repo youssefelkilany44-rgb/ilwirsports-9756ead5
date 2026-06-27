@@ -25,6 +25,7 @@ import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { pickIlwirQuote } from "@/lib/ilwir-quotes";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   xp: {
