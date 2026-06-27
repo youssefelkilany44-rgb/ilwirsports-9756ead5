@@ -98,7 +98,9 @@ function ReputationRadarHeroInner({
     }
   }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
+  const [ovrOpen, setOvrOpen] = useState(false);
   const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
+
 
 
   return (
