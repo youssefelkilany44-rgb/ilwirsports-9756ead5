@@ -485,7 +485,7 @@ function DeenPage() {
 
   // Real prayer times (replaces the old hardcoded mock).
   const prayerFn = useServerFn(getPrayerTimes);
-  const { coords, request: requestLocation } = usePrayerLocation();
+  const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
   const {
     data: prayerTimes,
     isLoading: prayerLoading,
