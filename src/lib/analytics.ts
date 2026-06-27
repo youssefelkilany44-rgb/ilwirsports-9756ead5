@@ -7,6 +7,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
+import { validateEvent } from "@/lib/analytics-registry";
 
 export type AnalyticsEvent = {
   name: string;
@@ -109,6 +110,11 @@ export function track(name: string, props?: Record<string, unknown>) {
     if (import.meta.env?.DEV) {
       // eslint-disable-next-line no-console
       console.debug("[analytics]", name, cleanProps ?? {});
+      const missing = validateEvent(name, cleanProps as Record<string, unknown> | undefined);
+      if (missing.length) {
+        // eslint-disable-next-line no-console
+        console.warn(`[analytics] "${name}" missing required props:`, missing);
+      }
     }
 
     // Fire-and-forget persistence. Never block the UI or surface errors.

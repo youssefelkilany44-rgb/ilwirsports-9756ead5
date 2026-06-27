@@ -1705,13 +1705,58 @@ function formatCountdown(diffMs: number | null): string | null {
 
 function UnreadHelpButton({ count }: { count: number }) {
   const [open, setOpen] = useState(false);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Focus management: move focus into the dialog on open, restore to the
+  // opener on close. Trap Tab within the dialog, close on Escape.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    // Defer so the dialog is in the DOM before we focus it.
+    const t = window.setTimeout(() => closeRef.current?.focus(), 0);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (e.key === "Tab" && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+      // Restore focus to opener (or saved element) after close.
+      (openerRef.current ?? prev)?.focus?.();
+    };
+  }, [open]);
+
   return (
     <>
       <button
+        ref={openerRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-label="How is the unread count calculated?"
-        className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-onyx/80 text-pearl shadow-2xl backdrop-blur-xl"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-onyx/80 text-pearl shadow-2xl backdrop-blur-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]"
       >
         <HelpCircle className="h-4 w-4 text-[var(--emerald-glow)]" />
       </button>
@@ -1720,11 +1765,13 @@ function UnreadHelpButton({ count }: { count: number }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="unread-help-title"
+          aria-describedby="unread-help-desc"
           className="fixed inset-0 z-50 flex items-end justify-center bg-onyx/70 backdrop-blur-sm sm:items-center"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-t-3xl border border-white/10 bg-card p-5 shadow-2xl sm:rounded-3xl"
+            ref={dialogRef}
+            className="w-full max-w-md rounded-t-3xl border border-white/10 bg-card p-5 shadow-2xl sm:rounded-3xl focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1732,15 +1779,16 @@ function UnreadHelpButton({ count }: { count: number }) {
                 About the unread count
               </h2>
               <button
+                ref={closeRef}
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close"
-                className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-mist"
+                aria-label="Close help dialog"
+                className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]"
               >
                 Close
               </button>
             </div>
-            <p className="mt-2 text-xs text-mist">
+            <p id="unread-help-desc" className="mt-2 text-xs text-mist">
               You currently have <strong className="text-pearl">{count}</strong> unread message{count === 1 ? "" : "s"}.
             </p>
             <dl className="mt-3 space-y-3 text-xs text-mist">

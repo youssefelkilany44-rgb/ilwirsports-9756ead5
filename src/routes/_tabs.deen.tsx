@@ -257,6 +257,10 @@ function usePrayerLocation(): {
         if (opts.notify) {
           toast.success(hadPrev ? "Prayer location updated" : "Prayer location saved", {
             description: "We'll use this for accurate prayer times.",
+            // Sonner exposes role=status by default; bump priority + duration
+            // so assistive tech announces the change reliably.
+            duration: 5000,
+            closeButton: true,
           });
         }
       },
@@ -274,7 +278,7 @@ function usePrayerLocation(): {
     try {
       window.localStorage.removeItem(COORDS_STORAGE_KEY);
     } catch {}
-    toast.message("Prayer location cleared");
+    toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
   };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
@@ -507,7 +511,11 @@ function DeenPage() {
     queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng } } as any),
     enabled: !!coords,
     staleTime: 30 * 60 * 1000,
-    retry: 1,
+    // Exponential backoff: 500ms, 1s, 2s, 4s (max 8s). After 4 retries the
+    // query settles into an error state and the grid surfaces the persistent
+    // "Prayer times unavailable" card with a manual Retry button.
+    retry: 4,
+    retryDelay: (attempt) => Math.min(8_000, 500 * 2 ** attempt),
   });
 
 
