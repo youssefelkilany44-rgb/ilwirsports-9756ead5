@@ -65,6 +65,13 @@ function ChatsPage() {
   const [q, setQ] = useState("");
 
   const qc = useQueryClient();
+  const listRequestsFn = useServerFn(listIncomingFriendRequests);
+  const { data: requestsList } = useQuery({
+    queryKey: ["friend-requests-incoming"],
+    queryFn: () => listRequestsFn(),
+    staleTime: 30_000,
+  });
+  const requestCount = requestsList?.length ?? 0;
   const { data: rows = [], isLoading, isError, refetch } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
