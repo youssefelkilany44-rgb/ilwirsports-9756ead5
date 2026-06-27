@@ -717,7 +717,7 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-function AthleteReputationSection({ userId }: { userId: string }) {
+function AthleteReputationSection({ userId, name }: { userId: string; name?: string }) {
   const fetchStats = useServerFn(getAthleteStats);
   // Stat explainer is inline-owned by ReputationRadarHero — no sheet/portal here.
   const { data, isLoading } = useQuery({
@@ -750,7 +750,15 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           Reputation
         </h2>
-        <ReputationRadarHero stats={data.stats} title="Reputation" subtitle="Earned through play" />
+        <ReputationRadarHero
+          stats={data.stats}
+          ovr={data.ovr}
+          tier={data.tier}
+          title="Reputation"
+          subtitle="Earned through play"
+          isSelf
+          playerName={name}
+        />
       </section>
 
 
