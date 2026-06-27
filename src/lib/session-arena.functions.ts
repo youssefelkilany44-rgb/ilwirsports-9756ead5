@@ -251,12 +251,14 @@ export const pauseClock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
+    await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
       .select("started_at_ms,accumulated_paused_ms,status")
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!cur) throw new Error("NO_STATE");
+    // No state row or never started → pause is a no-op, not an error.
+    if (!cur) return { ok: true, noop: true };
     if (cur.status !== "running") return { ok: true, noop: true };
     // Convert running elapsed → accumulated, then re-stamp started_at_ms = now
     // so resume math stays simple: elapsed = now - started_at - accumulated.
@@ -390,6 +392,7 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
+    await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
       .select(
@@ -766,12 +769,14 @@ export const undoLastGoal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
+    await ensureStateRow(supabase, data.session_id, userId);
     const { data: cur } = await supabase
       .from("session_match_state")
       .select("game_number,left_score,right_score")
       .eq("session_id", data.session_id)
       .maybeSingle();
-    if (!cur) throw new Error("NO_STATE");
+    // Nothing to undo when no state / no goals yet.
+    if (!cur) return { ok: true, noop: true };
 
     const { data: last } = await supabase
       .from("session_goals")
