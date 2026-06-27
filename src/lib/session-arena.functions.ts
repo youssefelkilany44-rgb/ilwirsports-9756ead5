@@ -438,7 +438,17 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
       accumulated_paused_ms: 0,
       left_score: 0,
       right_score: 0,
-      game_number: Number((cur as any).game_number ?? 1) + 1,
+      game_number: await (async () => {
+        const { data: maxRow } = await supabase
+          .from("session_game_log")
+          .select("game_number")
+          .eq("session_id", data.session_id)
+          .order("game_number", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const maxN = Number((maxRow as any)?.game_number ?? 0);
+        return Math.max(Number((cur as any).game_number ?? 1) + 1, maxN + 1);
+      })(),
       updated_by: userId,
       updated_at: new Date().toISOString(),
     };
