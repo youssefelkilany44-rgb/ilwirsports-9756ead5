@@ -210,6 +210,155 @@ function useDailyReminders(settings: DeenSettings | undefined) {
   ]);
 }
 
+// ──────────────────────────────────────────────────────────────────────────
+// Real prayer-times wiring (replaces the old hardcoded mock).
+// Pulls the user's browser geolocation (with a "set your location" prompt
+// when blocked), then resolves the 5 daily prayers via the Aladhan API
+// server-side. Loading + error states never invent times.
+// ──────────────────────────────────────────────────────────────────────────
+
+const COORDS_STORAGE_KEY = "ilwir-deen-coords";
+
+type Coords = { lat: number; lng: number };
+
+function usePrayerLocation(): {
+  coords: Coords | null;
+  request: () => void;
+  denied: boolean;
+} {
+  const [coords, setCoords] = useState<Coords | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = window.localStorage.getItem(COORDS_STORAGE_KEY);
+      if (!raw) return null;
+      const v = JSON.parse(raw);
+      if (typeof v?.lat === "number" && typeof v?.lng === "number") return v;
+    } catch {}
+    return null;
+  });
+  const [denied, setDenied] = useState(false);
+
+  const request = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setDenied(true);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setCoords(next);
+        setDenied(false);
+        try {
+          window.localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(next));
+        } catch {}
+      },
+      () => setDenied(true),
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60 * 60 * 1000 },
+    );
+  };
+
+  // Auto-request once on mount when we have no cached coords.
+  useEffect(() => {
+    if (!coords && !denied) request();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return { coords, request, denied };
+}
+
+function PrayerTimesGrid({
+  prayers,
+  done,
+  loading,
+  error,
+  onRetry,
+  onRequestLocation,
+  hasLocation,
+  onToggle,
+  canToggle,
+}: {
+  prayers: PrayerTime[] | undefined;
+  done: { key: string; done: boolean }[];
+  loading: boolean;
+  error: unknown;
+  onRetry: () => void;
+  onRequestLocation: () => void;
+  hasLocation: boolean;
+  onToggle: (key: string, isDone: boolean) => void;
+  canToggle: boolean;
+}) {
+  if (!hasLocation) {
+    return (
+      <div className="mt-5 w-full rounded-2xl border border-gold/25 bg-card/60 p-4 text-center">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gold">
+          Set your location
+        </p>
+        <p className="mt-1 text-xs text-mist">
+          Real prayer times need your city or location.
+        </p>
+        <button
+          type="button"
+          onClick={onRequestLocation}
+          className="mt-3 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+        >
+          Use my location
+        </button>
+      </div>
+    );
+  }
+  if (loading) {
+    return (
+      <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <Skeleton key={i} className="h-14 rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+  if (error || !prayers) {
+    return (
+      <div className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-destructive">
+          Prayer times unavailable
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-2 inline-flex items-center gap-1 rounded-full border border-destructive/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-destructive"
+        >
+          <RotateCcw className="h-3 w-3" /> Retry
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
+      {prayers.map((p) => {
+        const isDone = done.find((x) => x.key === p.key)?.done ?? false;
+        return (
+          <button
+            key={p.key}
+            onClick={() => onToggle(p.key, isDone)}
+            disabled={!canToggle}
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition active:scale-95 disabled:opacity-50",
+              isDone
+                ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
+                : "border-border bg-card text-mist",
+            )}
+            aria-pressed={isDone}
+            aria-label={`${p.label} prayer at ${p.time} ${isDone ? "completed" : "not completed"}`}
+          >
+            {p.label}
+            <span className="text-[9px] text-mist">{p.time}</span>
+            {isDone && <Check className="h-3 w-3" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function DeenPage() {
   const { barakah, setBarakah } = useApp();
 
