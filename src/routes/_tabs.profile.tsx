@@ -487,7 +487,7 @@ function ProfilePage() {
         <section className="mx-5 mt-5 space-y-4">
           <ReputationRadarHero
             stats={athleteStatsQ.data.stats}
-            title="Stat Radar"
+            title="Reputation"
             subtitle="Live · updated as you play"
           />
           <AchievementBadges items={athleteStatsQ.data.achievements} />

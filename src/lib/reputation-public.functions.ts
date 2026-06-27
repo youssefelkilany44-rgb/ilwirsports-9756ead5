@@ -12,6 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp } from "@/lib/xp-utils";
 
 export type RadarStat = { key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number };
 export type PublicReputation =
@@ -43,7 +44,7 @@ export const getPublicReputation = createServerFn({ method: "POST" })
     const now = Date.now();
     const since90 = new Date(now - 90 * 86400_000).toISOString();
 
-    const [xpRes, partsRes] = await Promise.all([
+    const [xpRes, partsRes, xpAllRes] = await Promise.all([
       supabaseAdmin
         .from("xp_events")
         .select("amount,reason,created_at")
@@ -57,6 +58,10 @@ export const getPublicReputation = createServerFn({ method: "POST" })
         .eq("user_id", targetId)
         .gte("joined_at", since90)
         .limit(400),
+      supabaseAdmin
+        .from("xp_events")
+        .select("amount")
+        .eq("user_id", targetId),
     ]);
 
     const xpEvents: any[] = xpRes.data ?? [];
@@ -84,8 +89,9 @@ export const getPublicReputation = createServerFn({ method: "POST" })
       if (t >= since30Ms) sessions30++;
     }
     const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
-    const xpTotal = xpEvents.reduce((a, e) => a + (e.amount ?? 0), 0);
-    const level = Math.max(1, Math.floor(Math.sqrt(xpTotal / 100)) + 1);
+    // Unified level: ALL-TIME XP via shared levelFromXp (matches self/athlete-stats).
+    const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+    const { level } = levelFromXp(xpTotalAllTime);
 
     // Streak: consecutive days with any xp_event
     const dayKeys = new Set<string>();

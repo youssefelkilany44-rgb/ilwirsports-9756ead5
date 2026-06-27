@@ -50,6 +50,7 @@ import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { FlexProfileSection } from "@/components/flex/FlexProfileSection";
 import type { MembershipTier } from "@/lib/membership-perks";
+import { PerkGate } from "@/components/feature/PerkGate";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
@@ -741,7 +742,7 @@ function AthleteReputationSection({ userId }: { userId: string }) {
     <>
       <section className="mt-6 px-5">
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
-          Reputation Engine
+          Reputation
         </h2>
         <ReputationRadarHero stats={data.stats} title="Reputation" subtitle="Earned through play" />
       </section>
@@ -752,16 +753,21 @@ function AthleteReputationSection({ userId }: { userId: string }) {
         <h2 className="mb-2 font-display text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           AI Insights
         </h2>
-        <div className="space-y-2">
-          {insights.map((line, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-pearl"
-            >
-              {line}
-            </div>
-          ))}
-        </div>
+        <PerkGate perk="ai.advancedInsights">
+          <div className="space-y-2">
+            {insights.map((line, i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.06] px-3 py-2.5 text-[12px] leading-relaxed text-pearl"
+              >
+                {line}
+              </div>
+            ))}
+            <p className="px-1 text-[11px] text-mist">
+              Pro coaching — tells you exactly which move raises your OVR fastest.
+            </p>
+          </div>
+        </PerkGate>
       </section>
 
       <section className="mt-6 px-5">

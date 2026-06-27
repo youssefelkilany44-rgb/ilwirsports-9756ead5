@@ -97,39 +97,16 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       )}
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        {/* Radar — fixed aspect via AthleteRadar's intrinsic size */}
+        {/* Radar — SVG owns axis labels (no floating pills overlap) */}
         <div className="grid place-items-center">
-          <div className="relative grid w-[min(100%,292px)] place-items-center py-3">
+          <div
+            className="relative grid w-[min(100%,292px)] place-items-center py-3"
+            style={{ minHeight: 268 }}
+          >
             <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
-            {stats.map((s, i) => {
-              const angle = (Math.PI * 2 * i) / stats.length - Math.PI / 2;
-              const radius = 124;
-              const x = 50 + (Math.cos(angle) * radius) / 2.92;
-              const y = 50 + (Math.sin(angle) * radius) / 2.92;
-              const selected = active?.key === s.key;
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => toggleStat(s)}
-                  aria-expanded={selected}
-                  aria-controls="reputation-inline-stat-explainer"
-                  aria-label={`${s.label} ${s.value}. Tap to ${selected ? "collapse" : "learn how it grows"}.`}
-                  className={cn(
-                    "absolute grid min-h-8 min-w-11 place-items-center rounded-full border px-2 py-1 text-center transition active:scale-[0.96]",
-                    selected
-                      ? "border-gold bg-gold/15 text-gold"
-                      : "border-gold/25 bg-background/75 text-pearl hover:border-gold/60",
-                  )}
-                  style={{ left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%)" }}
-                >
-                  <span className="font-mono text-[8px] uppercase leading-none tracking-[0.16em]">{s.key}</span>
-                  <span className="font-display text-[13px] font-black leading-none">{s.value}</span>
-                </button>
-              );
-            })}
           </div>
         </div>
+
 
         {/* OVR + tier badge */}
         <div className="flex flex-col items-center sm:items-end">
@@ -202,6 +179,72 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
           </p>
         )}
       </div>
+
+      <OvrExplainer ovr={ovr} stats={stats} />
+    </div>
+  );
+}
+
+// ── OVR explainer: weighting, distance-to-next-tier, weakest-axis next action,
+// and the hidden Discipline penalty. Static (reduced-motion safe).
+const NEXT_TIER: Array<{ min: number; label: string }> = [
+  { min: 55, label: "Rising" },
+  { min: 70, label: "Strong" },
+  { min: 85, label: "Elite" },
+];
+const AXIS_NEXT_ACTION: Record<StatKey, string> = {
+  PAC: "Join a session this week (+~6 PAC).",
+  DIS: "Attend what you joined and keep your daily streak (+DIS, avoid −4 no-show).",
+  ATT: "Win MVP or host a match (+ATT).",
+  IMM: "Host a session or invite a friend (+IMM).",
+  ENG: "Log a prayer or finish a weekly mission (+ENG).",
+  STA: "Keep your attended ratio high — show up every time (+STA).",
+};
+
+function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+  const [open, setOpen] = useState(false);
+  const next = NEXT_TIER.find((t) => ovr < t.min);
+  const weakest = stats.reduce<RatedStat | null>(
+    (lo, s) => (!lo || s.value < lo.value ? s : lo),
+    null,
+  );
+  return (
+    <div className="mt-4 space-y-2">
+      {next && (
+        <div className="rounded-2xl border border-gold/25 bg-gold/[0.05] px-3 py-2 text-[12px] text-pearl">
+          <span className="font-display font-bold text-gold">{next.min - ovr} pts</span>
+          {" "}from <span className="font-bold">{next.label}</span>.
+        </div>
+      )}
+      {weakest && (
+        <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/[0.06] px-3 py-2 text-[12px] text-pearl">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
+            Biggest move · {weakest.key}
+          </span>
+          <p className="mt-0.5">{AXIS_NEXT_ACTION[weakest.key] ?? weakest.raise}</p>
+        </div>
+      )}
+      <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
+        Heads up: joining a session but not attending lowers Discipline (−4 each).
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full rounded-2xl border border-border bg-card/30 px-3 py-2 text-left text-[11px] text-mist hover:text-pearl"
+      >
+        {open ? "Hide" : "How your rating works"}
+      </button>
+      {open && (
+        <div className="rounded-2xl border border-border bg-card/30 px-3 py-2 text-[11px] leading-relaxed text-mist">
+          Your OVR is a weighted average of the six axes. Attack counts a touch
+          more (×1.1), Engagement a touch less (×0.9), the rest equal (×1.0).
+          Tiers: <span className="text-mist">&lt;55 Developing</span> ·
+          {" "}<span className="text-emerald-glow">55–69 Rising</span> ·
+          {" "}<span className="text-gold">70–84 Strong</span> ·
+          {" "}<span className="text-gold">≥85 Elite</span>.
+        </div>
+      )}
     </div>
   );
 }
