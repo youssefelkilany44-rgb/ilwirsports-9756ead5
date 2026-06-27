@@ -9,7 +9,7 @@ import {
   toggleDuaBookmark,
   updateDeenSettings,
 } from "@/lib/deen.functions";
-import { prayers as PRAYER_META } from "@/lib/mock";
+import { getPrayerTimes, type PrayerTime } from "@/lib/prayer-times.functions";
 import { useApp } from "@/lib/store";
 import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
