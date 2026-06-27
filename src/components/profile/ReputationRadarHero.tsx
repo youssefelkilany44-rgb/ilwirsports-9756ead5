@@ -113,17 +113,17 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
         </div>
       )}
 
-      <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        {/* Radar — SVG owns axis labels (no floating pills overlap). The
-            wrapper is min-w-0 + overflow-hidden so even at <320px widths the
-            SVG can shrink instead of forcing the parent grid to overflow and
-            collide with the OVR column or the pill row below. */}
+      <div className="grid items-center gap-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-8">
+        {/* Radar — SVG owns axis labels which extend ~14px beyond the SVG
+            bounds (overflow-visible). The wrapper reserves horizontal padding
+            so the STA/DIS labels never clip or collide with the adjacent OVR
+            column or container edge. */}
         <div className="grid min-w-0 place-items-center">
           <div
-            className="relative grid w-full max-w-[292px] min-w-0 place-items-center overflow-hidden py-3"
+            className="relative grid w-full max-w-[292px] min-w-0 place-items-center px-5 py-3"
             style={{ minHeight: 268 }}
           >
-            <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
+            <AthleteRadar stats={stats.map(toStatBlock)} size={244} />
           </div>
         </div>
 
