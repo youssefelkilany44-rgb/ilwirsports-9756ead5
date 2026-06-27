@@ -1305,7 +1305,10 @@ function ChatPage() {
             <div
               role="status"
               aria-live="polite"
-              className="mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]"
+              className={cn(
+                "mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center",
+                motionReduced ? "shadow-none" : "shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]",
+              )}
             >
               <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
                 <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
