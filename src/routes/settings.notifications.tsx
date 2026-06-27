@@ -467,12 +467,32 @@ function NotificationsSettingsPage() {
           ))}
         </SettingsGroup>
 
+        {/* Chat lifecycle alerts (host lock / unlock / end) */}
+        <SettingsGroup title="Chat alerts" icon={MessageCircle}>
+          <ChatSystemNotifsRow />
+        </SettingsGroup>
+
         {/* Test push */}
         <SettingsGroup title="Try it" icon={Send}>
           <TestPushRow />
         </SettingsGroup>
       </main>
     </div>
+  );
+}
+
+function ChatSystemNotifsRow() {
+  const enabled = useChatSystemNotifEnabled();
+  return (
+    <ToggleRow
+      icon={MessageCircle}
+      label="Chat status alerts"
+      hint="Toast when a host locks, reopens, or ends a session chat. The in-chat audit row always remains."
+      checked={enabled}
+      state="idle"
+      loading={false}
+      onChange={(v) => setChatSystemNotifEnabled(v)}
+    />
   );
 }
 
