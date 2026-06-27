@@ -187,8 +187,23 @@ export function useChatsUnreadTotal(): number {
             },
           )
           .on(
+            // Host soft-deletes a message (UPDATE sets deleted_at) — recompute
+            // so the badge ticks down live without a cold refetch.
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "session_chat_messages" },
+            () => void refresh(),
+          )
+          .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` },
+            () => void refresh(),
+          )
+          .on(
+            // Lock / unlock / end / cancel changes which sessions count toward
+            // the badge under classifyLifecycle — refresh on any sessions row
+            // update so the badge stays accurate without a refresh.
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "sessions" },
             () => void refresh(),
           ),
     );
