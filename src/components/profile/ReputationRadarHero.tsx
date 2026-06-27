@@ -238,6 +238,72 @@ function ReputationRadarHeroInner({
   );
 }
 
+// ── OVR breakdown — full transparency on how OVR is derived from the six
+// canonical axes. Mirrors the weights used by computeOVR() in stat-meta.ts:
+// ATT ×1.1, ENG ×0.9, all others ×1.0. Shown inline (no portal / modal) so
+// the explainer never overlays the radar or adjacent cards.
+const OVR_WEIGHTS: Record<StatKey, number> = {
+  ATT: 1.1,
+  PAC: 1.0,
+  STA: 1.0,
+  ENG: 0.9,
+  DIS: 1.0,
+  IMM: 1.0,
+};
+
+function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) {
+  const totalWeight = stats.reduce((a, s) => a + (OVR_WEIGHTS[s.key] ?? 1), 0);
+  const rows = stats.map((s) => {
+    const w = OVR_WEIGHTS[s.key] ?? 1;
+    const contribution = (s.value * w) / totalWeight;
+    const sharePct = totalWeight > 0 ? (w / totalWeight) * 100 : 0;
+    return { ...s, weight: w, contribution, sharePct };
+  });
+  return (
+    <div
+      id="reputation-ovr-breakdown"
+      role="region"
+      aria-label="OVR breakdown"
+      className="mt-3 rounded-2xl border border-gold/30 bg-onyx/80 p-3"
+    >
+      <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-gold">
+        How OVR = {ovr} is calculated
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-mist">
+        Weighted average of the six axes. Attack counts a touch more (×1.1),
+        Engagement a touch less (×0.9), the rest equal (×1.0).
+      </p>
+      <div className="mt-2 space-y-1.5">
+        {rows.map((r) => (
+          <div key={r.key} className="flex items-center gap-2">
+            <span className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+              {r.key}
+            </span>
+            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/5">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-glow to-gold"
+                style={{ width: `${Math.max(2, Math.min(100, r.value))}%` }}
+              />
+            </div>
+            <span className="w-12 text-right font-mono text-[10px] text-mist">
+              {r.value} ×{r.weight}
+            </span>
+            <span className="w-10 text-right font-display text-[11px] font-bold text-pearl">
+              +{r.contribution.toFixed(1)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[10px] text-mist">
+        Sum ÷ {totalWeight.toFixed(1)} (weight total) → rounded to{" "}
+        <span className="font-bold text-gold">{ovr}</span>.
+      </p>
+    </div>
+  );
+}
+
+
+
 // ── Dev-only verification overlay. Opt-in via `?repdebug=1` in the URL or
 // `localStorage.repdebug = "1"`. Never shown to normal users. Surfaces the
 // exact inputs the explainer relies on so visual claims match the math.
