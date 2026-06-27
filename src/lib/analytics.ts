@@ -110,17 +110,10 @@ export function track(name: string, props?: Record<string, unknown>) {
     if (import.meta.env?.DEV) {
       // eslint-disable-next-line no-console
       console.debug("[analytics]", name, cleanProps ?? {});
-      try {
-        // Lazy require to avoid pulling registry in non-DEV bundles.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { validateEvent } = require("./analytics-registry") as typeof import("./analytics-registry");
-        const missing = validateEvent(name, cleanProps as Record<string, unknown> | undefined);
-        if (missing.length) {
-          // eslint-disable-next-line no-console
-          console.warn(`[analytics] "${name}" missing required props:`, missing);
-        }
-      } catch {
-        // registry not present — skip
+      const missing = validateEvent(name, cleanProps as Record<string, unknown> | undefined);
+      if (missing.length) {
+        // eslint-disable-next-line no-console
+        console.warn(`[analytics] "${name}" missing required props:`, missing);
       }
     }
 
