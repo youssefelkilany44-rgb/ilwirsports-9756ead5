@@ -15,7 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { getAthleteStats, type StatBlock } from "@/lib/athlete-stats.functions";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { InlineStatExplainer } from "@/components/profile/InlineStatExplainer";
-import { computeOVR, ovrTier, statTone } from "@/lib/stat-meta";
+import { statTone } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { Flame, TrendingUp } from "lucide-react";
 
@@ -85,8 +85,8 @@ export function QuickSheetRadarMini({ userId, isSelf }: Props) {
             <AthleteRadar stats={data.stats} size={200} />
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               {(() => {
-                const ovr = computeOVR(data.stats as any);
-                const tier = ovrTier(ovr);
+                const ovr = data.ovr;
+                const tier = data.tier;
                 const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
                 return (
                   <div className="flex flex-col items-center">
