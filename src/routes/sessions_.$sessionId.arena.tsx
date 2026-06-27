@@ -877,6 +877,11 @@ function ArenaInner({
         </div>
       </header>
 
+      {/* Persistent /play corner mark — every clip carries the brand. */}
+      <div className="pointer-events-none absolute bottom-2 right-2 z-20 sm:bottom-3 sm:right-3">
+        <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
+      </div>
+
       {showProMirrorGate ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-3xl border border-emerald-400/30 bg-black/40 p-8 text-center">
