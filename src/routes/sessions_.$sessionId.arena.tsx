@@ -1106,6 +1106,19 @@ function ArenaInner({
                 />
               </div>
             )}
+            {/* Rotating ILWIR quote — idle + between games. Reduced-motion:
+                only changes on game/state transitions, never animates. */}
+            {(state?.status === "idle" || state?.status === "ended") && (
+              <div className="col-span-full flex flex-col items-center gap-1 [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <p
+                  className="max-w-2xl text-center font-display text-sm italic text-white/70 sm:text-base"
+                  aria-live="polite"
+                >
+                  "{pickArenaQuote(Number(state?.game_number ?? 1))}"
+                </p>
+                <ArenaPlayMark variant="hero" reducedMotion={reducedMotion} className="mt-1" />
+              </div>
+            )}
           </main>
 
           {/* Control bar */}
