@@ -353,140 +353,16 @@ function ChatPage() {
       }
 
       setLoading(false);
-
-      // Realtime channel: skip entirely once the chat is closed — no new
-      // messages, reactions, reads, or typing presence will arrive.
-      if (chatExpiredAtMount) {
-        return;
-      }
-
-      // Wrapped + unique topic so a realtime sync throw can't blank the page.
-      try {
-        const chTopic = `session-chat-${sessionId}-${Math.random().toString(36).slice(2, 10)}`;
-        const ch = supabase.channel(chTopic, {
-          config: { presence: { key: uid } },
-        });
-
-        ch.on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "session_chat_messages",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          async (payload) => {
-            const m = payload.new as Msg;
-            let prof = profileCache.current.get(m.user_id) ?? null;
-            if (!prof) {
-              const { data: p } = await supabase
-                .from("profiles")
-                .select("display_name, avatar_url, display_tier, is_verified")
-                .eq("id", m.user_id)
-                .maybeSingle();
-              prof = p ?? null;
-              if (prof) profileCache.current.set(m.user_id, prof);
-            }
-            setMessages((prev) => {
-              if (prev.some((x) => x.id === m.id)) return prev;
-              if (uid && m.user_id === uid) {
-                const idx = prev.findIndex(
-                  (x) =>
-                    x.pending &&
-                    x.user_id === uid &&
-                    x.kind === m.kind &&
-                    (x.body ?? "") === (m.body ?? "") &&
-                    (x.media_url ?? "") === (m.media_url ?? ""),
-                );
-                if (idx >= 0) {
-                  const next = prev.slice();
-                  next[idx] = { ...m, profiles: prof, pending: false };
-                  return next;
-                }
-              }
-              return [...prev, { ...m, profiles: prof }];
-            });
-            void supabase
-              .from("session_chat_reads")
-              .upsert(
-                {
-                  session_id: sessionId,
-                  user_id: uid,
-                  last_read_at: new Date().toISOString(),
-                },
-                { onConflict: "session_id,user_id" },
-              );
-          },
-        );
-        ch.on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: "session_chat_messages",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          (payload) => {
-            const m = payload.new as Msg;
-            setMessages((prev) =>
-              prev.map((x) => (x.id === m.id ? { ...x, ...m, profiles: x.profiles } : x)),
-            );
-          },
-        );
-        ch.on(
-          "postgres_changes",
-          { event: "INSERT", schema: "public", table: "session_chat_reactions" },
-          (payload) => {
-            const r = payload.new as Reaction;
-            setReactions((prev) =>
-              prev.some((x) => x.id === r.id) ? prev : [...prev, r],
-            );
-          },
-        );
-        ch.on(
-          "postgres_changes",
-          { event: "DELETE", schema: "public", table: "session_chat_reactions" },
-          (payload) => {
-            const r = payload.old as Reaction;
-            setReactions((prev) => prev.filter((x) => x.id !== r.id));
-          },
-        );
-        ch.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "session_chat_reads",
-            filter: `session_id=eq.${sessionId}`,
-          },
-          (payload) => {
-            const r = (payload.new ?? payload.old) as { user_id: string; last_read_at: string };
-            if (!r) return;
-            setReads((prev) => ({ ...prev, [r.user_id]: r.last_read_at }));
-          },
-        );
-        ch.on("broadcast", { event: "typing" }, (payload) => {
-          const { user_id, name } = payload.payload as { user_id: string; name: string };
-          if (user_id === uid) return;
-          setTypingUsers((prev) => ({
-            ...prev,
-            [user_id]: { name, until: Date.now() + 3500 },
-          }));
-        });
-
-        try { void ch.subscribe(); } catch { /* swallow */ }
-        channelRef.current = ch;
-      } catch {
-        channelRef.current = null;
-      }
+      // Realtime channel lifecycle is owned by a separate effect keyed on
+      // [sessionId, meId, allowed, readOnly] so reopens re-subscribe and
+      // locked-at-mount players go live the instant the host reopens.
     })();
 
     return () => {
       active = false;
-      if (channelRef.current) supabase.removeChannel(channelRef.current);
-      channelRef.current = null;
     };
   }, [sessionId]);
+
 
   const didInitialScrollRef = useRef(false);
   const atBottomRef = useRef(true);
