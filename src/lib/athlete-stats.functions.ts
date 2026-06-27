@@ -10,7 +10,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { levelFromXp } from "@/lib/xp-utils";
+import { computeCanonicalReputation } from "@/lib/reputation-compute.server";
+import type { OvrTier } from "@/lib/stat-meta";
 
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
@@ -34,6 +35,19 @@ export type AthleteAchievement = {
 
 export type AthleteStatsOutput = {
   stats: StatBlock[];
+  ovr: number;
+  tier: OvrTier;
+  debug: {
+    attended60: number;
+    joined60: number;
+    attendedRatio: number;
+    sessions30: number;
+    weakestAxis: { key: StatKey; value: number };
+    disBucket: "weak" | "ok" | "strong";
+    tierThresholds: number[];
+    level: number;
+    xpTotalAllTime: number;
+  };
   rank: { title: string; tier: "bronze" | "silver" | "gold" | "obsidian" };
   ilwirId: string;
   liveStatus: "live" | "upcoming" | "idle";
@@ -54,8 +68,6 @@ export type AthleteStatsOutput = {
   };
 };
 
-const clamp = (n: number, min = 0, max = 99) => Math.max(min, Math.min(max, Math.round(n)));
-
 function rankFor(level: number, mvp: number): { title: string; tier: "bronze" | "silver" | "gold" | "obsidian" } {
   if (level >= 25 || mvp >= 25) return { title: "Obsidian Legend", tier: "obsidian" };
   if (level >= 15 || mvp >= 10) return { title: "Gold Captain", tier: "gold" };
@@ -74,162 +86,27 @@ function shortId(uuid: string): string {
 export const getAthleteStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const now = Date.now();
-    const since60 = new Date(now - 60 * 86400_000).toISOString();
-    const since90 = new Date(now - 90 * 86400_000).toISOString();
-    const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
-    const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
-
-    const [xpRes, xpAllRes, partsRes, todayRes] = await Promise.all([
-      supabase
-        .from("xp_events")
-        .select("amount,reason,created_at")
-        .eq("user_id", userId)
-        .gte("created_at", since90)
-        .order("created_at", { ascending: false })
-        .limit(800),
-      // All-time XP sum for canonical level (matches profile/rewards).
-      supabase
-        .from("xp_events")
-        .select("amount")
-        .eq("user_id", userId)
-        .limit(50000),
-      supabase
-        .from("session_participants")
-        .select("status,joined_at,attended_at,session:session_id(starts_at)")
-        .eq("user_id", userId)
-        .gte("joined_at", since90)
-        .limit(400),
-      supabase
-        .from("session_participants")
-        .select("session:session_id(starts_at)")
-        .eq("user_id", userId)
-        .gte("session.starts_at", todayStart)
-        .lte("session.starts_at", todayEnd)
-        .limit(5),
-    ]);
-
-
-    const xpEvents: any[] = xpRes.data ?? [];
-    const parts: any[] = partsRes.data ?? [];
-
-    // Tally reason counts
-    const r = (k: string) => xpEvents.filter((e) => e.reason === k).length;
-    const mvp = r("mvp") + r("mvp_award");
-    const hosted = r("session_hosted");
-    const prayers = r("prayer") + r("prayer_streak_milestone");
-    const referrals = r("share_referral_join") + r("friend_invite");
-    const planDone = r("plan_complete") + r("weekly_mission") + r("goal_logged");
-    const shares = r("player_shared");
-    const punctuality = r("punctuality");
-    const noShowAvoided = r("no_show_avoided");
-    const ratings = r("positive_rating");
-
-    // Attendance & frequency
-    let joined60 = 0, attended60 = 0, sessions30 = 0;
-    const since30Ms = now - 30 * 86400_000;
-    const since60Ms = now - 60 * 86400_000;
-    for (const p of parts) {
-      const t = new Date(p.joined_at).getTime();
-      if (t >= since60Ms) {
-        joined60++;
-        if (p.status === "attended") attended60++;
-      }
-      if (t >= since30Ms) sessions30++;
-    }
-    const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
-
-    // XP last 30d / level
-    // XP last 30d (windowed) and all-time (canonical for level).
-    const xp30d = xpEvents
-      .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
-      .reduce((a, e) => a + (e.amount ?? 0), 0);
-    const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
-    const xpTotal = xpTotalAllTime; // expose all-time to downstream consumers
-    const { level } = levelFromXp(xpTotalAllTime);
-
-
-    // Streak (consecutive days with any xp_event)
-    const dayKeys = new Set<string>();
-    for (const e of xpEvents) {
-      const d = new Date(e.created_at);
-      dayKeys.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
-    }
-    let streakCurrent = 0;
-    const cursor = new Date();
-    while (dayKeys.has(`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`)) {
-      streakCurrent++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-    // Best streak in last 90d
-    const sortedDays = [...dayKeys]
-      .map((k) => {
-        const [y, m, d] = k.split("-").map(Number);
-        return new Date(y, m, d).getTime();
-      })
-      .sort((a, b) => a - b);
-    let best = 0, run = 0, prev = 0;
-    for (const t of sortedDays) {
-      if (prev && t - prev === 86400_000) run++;
-      else run = 1;
-      if (run > best) best = run;
-      prev = t;
-    }
-    if (streakCurrent > best) best = streakCurrent;
-
-    // --- STATS (0..99) ---
-    const ATT = clamp(40 + mvp * 5 + hosted * 2 + ratings * 1.5);
-    const PAC = clamp(35 + sessions30 * 6);
-    const STA = clamp((consistency || 0) * 0.7 + Math.min(joined60, 20) * 1.5 + 20);
-    const ENG = clamp(30 + prayers * 2 + planDone * 3 + shares * 2 + (level - 1) * 2);
-    const DIS = clamp(45 + punctuality * 3 + noShowAvoided * 3 + streakCurrent * 2 - (joined60 - attended60) * 4);
-    const IMM = clamp(40 + mvp * 4 + hosted * 3 + referrals * 3 + (level - 1) * 1.5);
-
-    const stats: StatBlock[] = [
-      {
-        key: "ATT",
-        label: "Attack",
-        value: ATT,
-        tip: "Improves from scoring, MVPs, hosting, and positive ratings.",
-        how: `MVPs: ${mvp} · Hosted: ${hosted} · Ratings: ${ratings}`,
-      },
-      {
-        key: "PAC",
-        label: "Pace",
-        value: PAC,
-        tip: "Improves with how often you show up over the last 30 days.",
-        how: `Sessions in 30d: ${sessions30}`,
-      },
-      {
-        key: "STA",
-        label: "Stamina",
-        value: STA,
-        tip: "Improves from attendance consistency and session endurance.",
-        how: `Attended ${attended60}/${joined60} (60d) · ${consistency}% consistency`,
-      },
-      {
-        key: "ENG",
-        label: "Engagement",
-        value: ENG,
-        tip: "Improves from prayer logs, weekly missions, plan goals, and sharing.",
-        how: `Prayers: ${prayers} · Plan: ${planDone} · Shares: ${shares}`,
-      },
-      {
-        key: "DIS",
-        label: "Discipline",
-        value: DIS,
-        tip: "Improves from punctuality, day streaks, and zero no-shows.",
-        how: `Streak: ${streakCurrent}d · Punctuality: ${punctuality} · Avoided no-shows: ${noShowAvoided}`,
-      },
-      {
-        key: "IMM",
-        label: "Impact",
-        value: IMM,
-        tip: "Improves from MVPs, hosting, and referrals — your impact on the community.",
-        how: `MVPs: ${mvp} · Hosted: ${hosted} · Referrals: ${referrals}`,
-      },
-    ];
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const reputation = await computeCanonicalReputation(supabaseAdmin, userId);
+    const {
+      now,
+      xpEvents,
+      parts,
+      level,
+      mvp,
+      hosted,
+      prayers,
+      referrals,
+      consistency,
+      attended60,
+      joined60,
+      xp30d,
+      streakCurrent,
+      best,
+      todaySessions,
+    } = reputation.signals;
+    const stats: StatBlock[] = reputation.stats;
 
     // --- Heatmap: last 12 weeks × 7 days ---
     const heatmap: number[] = Array(84).fill(0);
@@ -288,11 +165,14 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     ];
 
     // --- Live status ---
-    const hasToday = (todayRes.data ?? []).some((p: any) => p?.session?.starts_at);
+    const hasToday = todaySessions > 0;
     const liveStatus: AthleteStatsOutput["liveStatus"] = hasToday ? "upcoming" : "idle";
 
     return {
       stats,
+      ovr: reputation.ovr,
+      tier: reputation.tier,
+      debug: reputation.debug,
       rank: rankFor(level, mvp),
       ilwirId: shortId(userId),
       liveStatus,
