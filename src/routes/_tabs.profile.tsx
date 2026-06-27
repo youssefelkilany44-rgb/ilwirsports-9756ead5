@@ -56,6 +56,8 @@ import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
@@ -483,7 +485,7 @@ function ProfilePage() {
       />
 
       {/* ============ Athlete Stats System ============ */}
-      {athleteStatsQ.data && (
+      {athleteStatsQ.data ? (
         <section className="mx-5 mt-5 space-y-4">
           <ReputationRadarHero
             stats={athleteStatsQ.data.stats}
@@ -503,7 +505,12 @@ function ProfilePage() {
             />
           ) : null}
         </section>
-      )}
+      ) : athleteStatsQ.isLoading || athleteStatsQ.isFetching ? (
+        <section className="mx-5 mt-5 space-y-4">
+          <ReputationRadarSkeleton />
+        </section>
+      ) : null}
+
 
       <ProfileTopAchievements />
 

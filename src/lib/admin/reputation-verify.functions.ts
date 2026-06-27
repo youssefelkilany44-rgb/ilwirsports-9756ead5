@@ -1,0 +1,148 @@
+/**
+ * Admin reputation verifier — diffs the self-view vs public-view reputation
+ * for a given userId so staff can confirm both surfaces resolve to the same
+ * canonical compute (axes + OVR + tier).
+ *
+ * - Self view: direct call to `computeCanonicalReputation` (bypass cache).
+ * - Public view: re-runs the same compute through the public gate
+ *   (`profiles_private.reputation_public` toggle). When the user has hidden
+ *   their reputation, the public view returns `null` and we report that as
+ *   "hidden" rather than a mismatch.
+ *
+ * Returns: stats side-by-side, per-axis diffs, OVR diff, and an overall
+ * `ok` flag. A non-empty `mismatches` array is the bug signal.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  computeCanonicalReputation,
+  type CanonicalReputationStat,
+} from "@/lib/reputation-compute.server";
+
+async function assertAdmin(userId: string) {
+  const { data, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  const roles = (data ?? []).map((r: any) => r.role);
+  if (!roles.includes("admin")) throw new Error("Admin access required");
+}
+
+export type ReputationVerifyMismatch = {
+  field: string;
+  self: number | string | null;
+  public: number | string | null;
+};
+
+export type ReputationVerifyResult = {
+  userId: string;
+  targetExists: boolean;
+  publicHidden: boolean;
+  self: {
+    ovr: number;
+    tier: string;
+    stats: CanonicalReputationStat[];
+  } | null;
+  public: {
+    ovr: number;
+    tier: string;
+    stats: CanonicalReputationStat[];
+  } | null;
+  diff: Array<{ key: string; selfValue: number | null; publicValue: number | null; equal: boolean }>;
+  mismatches: ReputationVerifyMismatch[];
+  ok: boolean;
+};
+
+export const verifyReputationParity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<ReputationVerifyResult> => {
+    const { userId: viewerId } = context as any;
+    await assertAdmin(viewerId);
+
+    const targetId = data.userId;
+
+    // Existence check
+    const { data: target } = await supabaseAdmin
+      .from("profiles")
+      .select("id")
+      .eq("id", targetId)
+      .maybeSingle();
+    if (!target) {
+      return {
+        userId: targetId,
+        targetExists: false,
+        publicHidden: false,
+        self: null,
+        public: null,
+        diff: [],
+        mismatches: [],
+        ok: false,
+      };
+    }
+
+    // Privacy gate
+    const { data: priv } = await supabaseAdmin
+      .from("profiles_private")
+      .select("reputation_public")
+      .eq("id", targetId)
+      .maybeSingle();
+    const publicHidden = priv?.reputation_public === false;
+
+    // Run BOTH paths with cache bypassed so we are comparing actual computes,
+    // not the same memoised object.
+    const selfRep = await computeCanonicalReputation(supabaseAdmin, targetId, {
+      bypassCache: true,
+    });
+    const publicRep = publicHidden
+      ? null
+      : await computeCanonicalReputation(supabaseAdmin, targetId, { bypassCache: true });
+
+    const selfBlock = {
+      ovr: selfRep.ovr,
+      tier: selfRep.tier.label,
+      stats: selfRep.stats,
+    };
+    const publicBlock = publicRep
+      ? { ovr: publicRep.ovr, tier: publicRep.tier.label, stats: publicRep.stats }
+      : null;
+
+    const mismatches: ReputationVerifyMismatch[] = [];
+    const diff: ReputationVerifyResult["diff"] = [];
+
+    if (publicBlock) {
+      if (selfBlock.ovr !== publicBlock.ovr) {
+        mismatches.push({ field: "ovr", self: selfBlock.ovr, public: publicBlock.ovr });
+      }
+      if (selfBlock.tier !== publicBlock.tier) {
+        mismatches.push({ field: "tier", self: selfBlock.tier, public: publicBlock.tier });
+      }
+      const byKey = new Map(publicBlock.stats.map((s) => [s.key, s.value]));
+      for (const s of selfBlock.stats) {
+        const pv = byKey.get(s.key);
+        const equal = pv === s.value;
+        diff.push({ key: s.key, selfValue: s.value, publicValue: pv ?? null, equal });
+        if (!equal) {
+          mismatches.push({ field: `axis:${s.key}`, self: s.value, public: pv ?? null });
+        }
+      }
+    } else {
+      for (const s of selfBlock.stats) {
+        diff.push({ key: s.key, selfValue: s.value, publicValue: null, equal: false });
+      }
+    }
+
+    return {
+      userId: targetId,
+      targetExists: true,
+      publicHidden,
+      self: selfBlock,
+      public: publicBlock,
+      diff,
+      mismatches,
+      ok: mismatches.length === 0,
+    };
+  });

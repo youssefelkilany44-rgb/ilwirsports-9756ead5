@@ -53,7 +53,56 @@ const dayKey = (iso: string) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
+// ---- Bounded in-memory cache ----------------------------------------------
+// Repeated reputation reads across the same request lifecycle (profile tab +
+// PlayerCard + quick sheet + leaderboard preview, or a /u/$handle page mixing
+// self + public surfaces) collapse onto a single compute. TTL keeps cache
+// short enough that fresh xp_events still reflect within seconds.
+const REPUTATION_TTL_MS = 15_000;
+const REPUTATION_MAX_ENTRIES = 2_000;
+const reputationCache = new Map<string, { at: number; v: CanonicalReputationResult }>();
+
+function cacheGet(userId: string): CanonicalReputationResult | null {
+  const hit = reputationCache.get(userId);
+  if (!hit) return null;
+  if (Date.now() - hit.at > REPUTATION_TTL_MS) {
+    reputationCache.delete(userId);
+    return null;
+  }
+  // LRU touch
+  reputationCache.delete(userId);
+  reputationCache.set(userId, hit);
+  return hit.v;
+}
+function cacheSet(userId: string, v: CanonicalReputationResult) {
+  if (reputationCache.has(userId)) reputationCache.delete(userId);
+  reputationCache.set(userId, { at: Date.now(), v });
+  while (reputationCache.size > REPUTATION_MAX_ENTRIES) {
+    const k = reputationCache.keys().next().value as string | undefined;
+    if (!k) break;
+    reputationCache.delete(k);
+  }
+}
+export function invalidateReputationCache(userId?: string) {
+  if (!userId) reputationCache.clear();
+  else reputationCache.delete(userId);
+}
+
 export async function computeCanonicalReputation(
+  supabase: any,
+  userId: string,
+  opts: { bypassCache?: boolean } = {},
+): Promise<CanonicalReputationResult> {
+  if (!opts.bypassCache) {
+    const cached = cacheGet(userId);
+    if (cached) return cached;
+  }
+  const result = await computeCanonicalReputationUncached(supabase, userId);
+  cacheSet(userId, result);
+  return result;
+}
+
+async function computeCanonicalReputationUncached(
   supabase: any,
   userId: string,
 ): Promise<CanonicalReputationResult> {

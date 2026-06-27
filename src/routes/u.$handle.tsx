@@ -44,6 +44,8 @@ import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getCardReferralCount } from "@/lib/player-share.functions";
@@ -731,11 +733,12 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
   if (isLoading) {
     return (
       <section className="mt-6 px-5">
-        <div className="h-64 animate-pulse rounded-3xl bg-white/5" />
+        <ReputationRadarSkeleton />
       </section>
     );
   }
   if (!data) return null;
+
 
   // Derived AI insights (no LLM — pure rule-based, premium-feeling copy)
   const insights: string[] = [];

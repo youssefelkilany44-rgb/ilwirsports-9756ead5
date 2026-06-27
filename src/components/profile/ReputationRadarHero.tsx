@@ -98,7 +98,9 @@ function ReputationRadarHeroInner({
     }
   }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
+  const [ovrOpen, setOvrOpen] = useState(false);
   const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
+
 
 
   return (
@@ -143,24 +145,36 @@ function ReputationRadarHeroInner({
 
         {/* OVR + tier badge */}
         <div className="flex min-w-0 flex-col items-center sm:items-end">
-          <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR</p>
-          <p
-            className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
-            style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
+          <button
+            type="button"
+            onClick={() => setOvrOpen((v) => !v)}
+            aria-expanded={ovrOpen}
+            aria-controls="reputation-ovr-breakdown"
+            className="group flex flex-col items-center sm:items-end focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 rounded-xl px-1"
+            aria-label={`Overall rating ${ovr}. Tap to see how it is calculated.`}
           >
-            {ovr}
-          </p>
-          <span
-            className={cn(
-              "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
-              TONE_BORDER[tier.tone],
-              TONE_TEXT[tier.tone],
-            )}
-          >
-            {tier.label}
-          </span>
+            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR · tap for breakdown</p>
+            <p
+              className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
+              style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
+            >
+              {ovr}
+            </p>
+            <span
+              className={cn(
+                "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+                TONE_BORDER[tier.tone],
+                TONE_TEXT[tier.tone],
+              )}
+            >
+              {tier.label}
+            </span>
+          </button>
         </div>
       </div>
+
+      {ovrOpen && <OvrBreakdownPanel stats={stats} ovr={ovr} />}
+
 
 
       {/* Stat pills with numeric values */}
@@ -223,6 +237,72 @@ function ReputationRadarHeroInner({
     </div>
   );
 }
+
+// ── OVR breakdown — full transparency on how OVR is derived from the six
+// canonical axes. Mirrors the weights used by computeOVR() in stat-meta.ts:
+// ATT ×1.1, ENG ×0.9, all others ×1.0. Shown inline (no portal / modal) so
+// the explainer never overlays the radar or adjacent cards.
+const OVR_WEIGHTS: Record<StatKey, number> = {
+  ATT: 1.1,
+  PAC: 1.0,
+  STA: 1.0,
+  ENG: 0.9,
+  DIS: 1.0,
+  IMM: 1.0,
+};
+
+function OvrBreakdownPanel({ stats, ovr }: { stats: RatedStat[]; ovr: number }) {
+  const totalWeight = stats.reduce((a, s) => a + (OVR_WEIGHTS[s.key] ?? 1), 0);
+  const rows = stats.map((s) => {
+    const w = OVR_WEIGHTS[s.key] ?? 1;
+    const contribution = (s.value * w) / totalWeight;
+    const sharePct = totalWeight > 0 ? (w / totalWeight) * 100 : 0;
+    return { ...s, weight: w, contribution, sharePct };
+  });
+  return (
+    <div
+      id="reputation-ovr-breakdown"
+      role="region"
+      aria-label="OVR breakdown"
+      className="mt-3 rounded-2xl border border-gold/30 bg-onyx/80 p-3"
+    >
+      <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-gold">
+        How OVR = {ovr} is calculated
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-mist">
+        Weighted average of the six axes. Attack counts a touch more (×1.1),
+        Engagement a touch less (×0.9), the rest equal (×1.0).
+      </p>
+      <div className="mt-2 space-y-1.5">
+        {rows.map((r) => (
+          <div key={r.key} className="flex items-center gap-2">
+            <span className="w-10 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+              {r.key}
+            </span>
+            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/5">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-glow to-gold"
+                style={{ width: `${Math.max(2, Math.min(100, r.value))}%` }}
+              />
+            </div>
+            <span className="w-12 text-right font-mono text-[10px] text-mist">
+              {r.value} ×{r.weight}
+            </span>
+            <span className="w-10 text-right font-display text-[11px] font-bold text-pearl">
+              +{r.contribution.toFixed(1)}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[10px] text-mist">
+        Sum ÷ {totalWeight.toFixed(1)} (weight total) → rounded to{" "}
+        <span className="font-bold text-gold">{ovr}</span>.
+      </p>
+    </div>
+  );
+}
+
+
 
 // ── Dev-only verification overlay. Opt-in via `?repdebug=1` in the URL or
 // `localStorage.repdebug = "1"`. Never shown to normal users. Surfaces the
