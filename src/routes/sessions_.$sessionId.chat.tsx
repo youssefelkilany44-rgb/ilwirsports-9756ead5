@@ -39,6 +39,8 @@ import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuot
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
