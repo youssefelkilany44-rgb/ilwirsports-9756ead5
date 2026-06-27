@@ -120,6 +120,40 @@ export const requestFriend = createServerFn({ method: "POST" })
       status: "pending",
     });
     if (error) throw new Error(error.message);
+
+    // Mirror decidePayment's notify pattern: in-app row + push.
+    try {
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", viewerId)
+        .maybeSingle();
+      const requesterName =
+        (me as any)?.display_name || (me as any)?.username || "Someone";
+      const title = "New friend request";
+      const body = `${requesterName} wants to connect on ILWIR`;
+      await supabaseAdmin.from("notifications").insert({
+        user_id: data.userId,
+        type: "friend_request",
+        title,
+        body,
+        link: "/notifications",
+      });
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [data.userId],
+        category: "general",
+        title,
+        body,
+        url: "/notifications",
+        source: "social.requestFriend",
+        event: "friend_request",
+        dedupeKey: `friend_request:${viewerId}:${data.userId}`,
+      });
+    } catch (e) {
+      console.warn("[requestFriend] notify failed", (e as Error).message);
+    }
+
     return { status: "pending" as FriendshipStatus };
   });
 
