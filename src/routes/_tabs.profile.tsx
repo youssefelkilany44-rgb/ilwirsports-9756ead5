@@ -487,8 +487,12 @@ function ProfilePage() {
         <section className="mx-5 mt-5 space-y-4">
           <ReputationRadarHero
             stats={athleteStatsQ.data.stats}
+            ovr={athleteStatsQ.data.ovr}
+            tier={athleteStatsQ.data.tier}
             title="Reputation"
             subtitle="Live · updated as you play"
+            isSelf
+            playerName={profile?.display_name ?? profile?.username ?? "ILWIR Athlete"}
           />
           <AchievementBadges items={athleteStatsQ.data.achievements} />
           {user && profile ? (

@@ -13,7 +13,6 @@ import { Crown, ShieldCheck, Flame, Award, MapPin, Calendar, Lock, Expand, X } f
 import { SmartImage } from "@/components/SmartImage";
 import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
-import { computeOVR, ovrTier } from "@/lib/stat-meta";
 import { cn } from "@/lib/utils";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { TIER_VISUALS, type MembershipTier } from "@/lib/membership-perks";
@@ -34,7 +33,13 @@ export type EliteCardSport = {
 };
 
 export type EliteCardRadar =
-  | { public: true; stats: Array<{ key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number }> }
+  | {
+      public: true;
+      stats: Array<{ key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number }>;
+      ovr?: number;
+      tier?: { label: string; tone: "gold" | "emerald" | "mist" };
+      isSelf?: boolean;
+    }
   | { public: false }
   | null;
 
@@ -334,7 +339,7 @@ function EliteIdentityCardInner({
           {/* Reputation radar — full-width on mobile (stacks below), sized inline on sm+ */}
           {reputation && (
             <div className="col-span-2 mt-1 flex justify-center sm:col-span-1 sm:mt-0 sm:justify-end">
-              <ReputationSlot data={reputation} />
+              <ReputationSlot data={reputation} name={name} />
             </div>
           )}
         </div>
@@ -419,7 +424,7 @@ function MiniStat({
   );
 }
 
-function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
+function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; name: string }) {
   const [open, setOpen] = useState(false);
   if (data.public === false) {
     return (
@@ -434,9 +439,10 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
       </div>
     );
   }
+  if (typeof data.ovr !== "number" || !data.tier) return null;
   const stats = data.stats as Array<{ key: string; value: number }>;
-  const ovr = computeOVR(stats);
-  const tier = ovrTier(ovr);
+  const ovr = data.ovr;
+  const tier = data.tier;
   const toneText = tier.tone === "gold" ? "text-gold" : tier.tone === "emerald" ? "text-emerald-glow" : "text-mist";
   return (
     <>
@@ -520,8 +526,12 @@ function ReputationSlot({ data }: { data: NonNullable<EliteCardRadar> }) {
               <div className="pt-2">
                 <ReputationRadarHero
                   stats={data.stats as any}
+                  ovr={data.ovr}
+                  tier={data.tier}
                   title="Reputation"
                   subtitle="Tap any stat"
+                  isSelf={data.isSelf ?? true}
+                  playerName={name}
                 />
               </div>
               <div className="h-6" />

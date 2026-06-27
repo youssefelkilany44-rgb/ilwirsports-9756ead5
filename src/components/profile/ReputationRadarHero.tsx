@@ -15,8 +15,6 @@ import { AthleteRadar } from "@/components/profile/AthleteRadar";
 import { InlineStatExplainer, type InlineStat } from "@/components/profile/InlineStatExplainer";
 import {
   enrichStats,
-  computeOVR,
-  ovrTier,
   statTone,
   type RatedStat,
   type StatKey,
@@ -28,9 +26,13 @@ type InputStat = { key: StatKey | string; value: number; label?: string; tip?: s
 
 type Props = {
   stats: InputStat[];
+  ovr: number;
+  tier: { label: string; tone: "gold" | "emerald" | "mist" };
   title?: string;
   subtitle?: string;
   className?: string;
+  isSelf?: boolean;
+  playerName?: string;
 };
 
 const TONE_TEXT = {
@@ -64,15 +66,26 @@ function toInlineStat(s: RatedStat): InlineStat {
   };
 }
 
-function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: Props) {
+function possessiveName(name?: string) {
+  const safe = (name ?? "This player").trim() || "This player";
+  return `${safe}'s`;
+}
+
+function ReputationRadarHeroInner({
+  stats: input,
+  ovr,
+  tier,
+  title,
+  subtitle,
+  className,
+  isSelf = true,
+  playerName,
+}: Props) {
   const stats = useMemo(() => enrichStats(input), [input]);
-  const ovr = useMemo(() => computeOVR(stats), [stats]);
-  const tier = ovrTier(ovr);
   // Divergence guard: self (athlete-stats.functions) and public
-  // (reputation-public.functions) MUST feed the same 6 canonical keys into
-  // `enrichStats` / `computeOVR` / `ovrTier`. If a caller forgets a key or
-  // passes a 7th, log once so the mismatch is caught instead of silently
-  // rendering a wrong OVR. Behaviour stays unchanged for users.
+  // (reputation-public.functions) MUST feed the same 6 canonical keys from
+  // the single server-side reputation compute. This component displays the
+  // server-provided OVR/tier and never recomputes reputation locally.
   useMemo(() => {
     if (typeof window === "undefined") return;
     const expected: StatKey[] = ["PAC", "DIS", "ATT", "IMM", "ENG", "STA"];
@@ -193,16 +206,20 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
             id="reputation-inline-stat-explainer"
             stat={toInlineStat(active)}
             onCollapse={() => setActive(null)}
+            isSelf={isSelf}
+            playerName={playerName}
           />
         ) : (
           <p id="reputation-inline-stat-explainer" className="text-center text-[11px] text-mist">
-            Tap a stat to see what it means and how to raise it.
+            {isSelf
+              ? "Tap a stat to see what it means and how to raise it."
+              : `Tap a stat to see what it means for ${(playerName ?? "this player").trim() || "this player"}.`}
           </p>
         )}
       </div>
 
-      <OvrExplainer ovr={ovr} stats={stats} />
-      <ReputationDebugOverlay ovr={ovr} stats={stats} />
+      <OvrExplainer ovr={ovr} stats={stats} isSelf={isSelf} playerName={playerName} />
+      <ReputationDebugOverlay ovr={ovr} tier={tier} stats={stats} />
     </div>
   );
 }
@@ -223,7 +240,15 @@ function useRepDebugEnabled(): boolean {
   }, []);
 }
 
-function ReputationDebugOverlay({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+function ReputationDebugOverlay({
+  ovr,
+  tier,
+  stats,
+}: {
+  ovr: number;
+  tier: { label: string; tone: "gold" | "emerald" | "mist" };
+  stats: RatedStat[];
+}) {
   const enabled = useRepDebugEnabled();
   if (!enabled) return null;
   const weakest = stats.reduce<RatedStat | null>(
@@ -238,7 +263,6 @@ function ReputationDebugOverlay({ ovr, stats }: { ovr: number; stats: RatedStat[
       : dis.value < 80
         ? "ok (55–79)"
         : "strong (≥80)";
-  const tier = ovrTier(ovr);
   return (
     <div className="mt-3 rounded-2xl border border-dashed border-gold/40 bg-onyx/70 p-3 font-mono text-[10px] leading-relaxed text-mist">
       <p className="mb-1 font-bold uppercase tracking-[0.22em] text-gold">repdebug</p>
@@ -270,8 +294,21 @@ const AXIS_NEXT_ACTION: Record<StatKey, string> = {
   STA: "Keep your attended ratio high — show up every time (+STA).",
 };
 
-function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
+function OvrExplainer({
+  ovr,
+  stats,
+  isSelf,
+  playerName,
+}: {
+  ovr: number;
+  stats: RatedStat[];
+  isSelf: boolean;
+  playerName?: string;
+}) {
   const [open, setOpen] = useState(false);
+  const name = (playerName ?? "this player").trim() || "this player";
+  const owner = isSelf ? "Your" : possessiveName(playerName);
+  const ownerLower = isSelf ? "your" : possessiveName(playerName);
   const next = NEXT_TIER.find((t) => ovr < t.min);
   const weakest = stats.reduce<RatedStat | null>(
     (lo, s) => (!lo || s.value < lo.value ? s : lo),
@@ -298,24 +335,28 @@ function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
       {weakest && (
         <div className="rounded-2xl border border-emerald-core/30 bg-emerald-core/[0.06] px-3 py-2 text-[12px] text-pearl">
           <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-glow">
-            Biggest move · {weakest.key}
+            {isSelf ? "Biggest move" : `${possessiveName(playerName)} biggest move`} · {weakest.key}
           </span>
-          <p className="mt-0.5">{AXIS_NEXT_ACTION[weakest.key] ?? weakest.raise}</p>
+          <p className="mt-0.5">
+            {isSelf
+              ? (AXIS_NEXT_ACTION[weakest.key] ?? weakest.raise)
+              : `${name} can focus on ${weakest.label} to lift this rating next.`}
+          </p>
         </div>
       )}
       {disBand === "weak" && dis && (
         <div className="rounded-2xl border border-rose-500/40 bg-rose-500/[0.08] px-3 py-2 text-[11px] text-pearl">
-          Your Discipline is {dis.value}. Every no-show costs −4. Attend what you join to recover fast.
+          {owner} Discipline is {dis.value}. Every no-show costs −4. {isSelf ? "Attend what you join" : `${name} can attend joined sessions`} to recover fast.
         </div>
       )}
       {disBand === "ok" && dis && (
         <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.05] px-3 py-2 text-[11px] text-pearl">
-          Discipline {dis.value}. Heads up — joining without attending costs −4 each time.
+          {owner} Discipline is {dis.value}. Heads up — joining without attending costs −4 each time.
         </div>
       )}
       {disBand === "strong" && dis && (
         <div className="rounded-2xl border border-emerald-core/25 bg-emerald-core/[0.05] px-3 py-2 text-[11px] text-pearl">
-          Discipline {dis.value} — your attended ratio is strong. Keep showing up.
+          {owner} Discipline is {dis.value} — {ownerLower} attended ratio is strong. {isSelf ? "Keep showing up." : `${name} keeps showing up.`}
         </div>
       )}
       <button
@@ -324,11 +365,11 @@ function OvrExplainer({ ovr, stats }: { ovr: number; stats: RatedStat[] }) {
         aria-expanded={open}
         className="w-full rounded-2xl border border-border bg-card/30 px-3 py-2 text-left text-[11px] text-mist hover:text-pearl"
       >
-        {open ? "Hide" : "How your rating works"}
+        {open ? "Hide" : isSelf ? "How your rating works" : `How ${possessiveName(playerName)} rating works`}
       </button>
       {open && (
         <div className="rounded-2xl border border-border bg-card/30 px-3 py-2 text-[11px] leading-relaxed text-mist">
-          Your OVR is a weighted average of the six axes. Attack counts a touch
+          {owner} OVR is a weighted average of the six axes. Attack counts a touch
           more (×1.1), Engagement a touch less (×0.9), the rest equal (×1.0).
           Tiers: <span className="text-mist">&lt;55 Developing</span> ·
           {" "}<span className="text-emerald-glow">55–69 Rising</span> ·

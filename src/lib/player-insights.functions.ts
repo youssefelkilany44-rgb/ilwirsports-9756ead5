@@ -4,6 +4,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 
 const ENERGY = new Set(["casual", "balanced", "competitive"]);
 
@@ -13,7 +14,17 @@ type Output = {
   tagline: string;
   insights: Insight[];
   source: "ai" | "fallback";
+  locked?: boolean;
+  requiredTier?: MembershipTier;
 };
+
+const MEMBERSHIP_TIERS = new Set<MembershipTier>(["free", "plus", "pro", "elite"]);
+
+function normalizeTier(tier: unknown): MembershipTier {
+  return typeof tier === "string" && MEMBERSHIP_TIERS.has(tier as MembershipTier)
+    ? (tier as MembershipTier)
+    : "free";
+}
 
 const ARCHETYPES = [
   "The Silent Finisher",
@@ -38,21 +49,34 @@ function fallback(ctx: {
   position?: string | null;
   level: number;
 }): Output {
-  const seed = (ctx.topSport?.length ?? 4) + ctx.bands.length * 3 + (ctx.level || 1);
-  let arche = pick(ARCHETYPES, seed);
-  if (ctx.bands.includes("late_night")) arche = "Midnight Runner";
-  else if (ctx.bands.includes("morning")) arche = "Sunrise Athlete";
-  else if (ctx.position === "GK" || ctx.position === "DF") arche = "Iron Defender";
-  else if (ctx.energy === "competitive") arche = "The Court Commander";
+  const identity = fallbackIdentity(ctx);
   const insights: Insight[] = [
     { icon: "calendar", text: `Plays best in the ${ctx.bands[0]?.replace("_", " ") ?? "evening"}.` },
     { icon: "bolt", text: `Prefers ${ctx.energy} ${ctx.topSport ?? "sessions"}.` },
     { icon: "trophy", text: `${ctx.attended} attended · ${ctx.hosted} hosted so far.` },
   ];
   return {
+    ...identity,
+    insights,
+  };
+}
+
+function fallbackIdentity(ctx: {
+  topSport?: string;
+  bands: string[];
+  energy: string;
+  position?: string | null;
+  level: number;
+}): Pick<Output, "archetype" | "tagline" | "source"> {
+  const seed = (ctx.topSport?.length ?? 4) + ctx.bands.length * 3 + (ctx.level || 1);
+  let arche = pick(ARCHETYPES, seed);
+  if (ctx.bands.includes("late_night")) arche = "Midnight Runner";
+  else if (ctx.bands.includes("morning")) arche = "Sunrise Athlete";
+  else if (ctx.position === "GK" || ctx.position === "DF") arche = "Iron Defender";
+  else if (ctx.energy === "competitive") arche = "The Court Commander";
+  return {
     archetype: arche,
     tagline: "Workrate over hype. Consistency over ego.",
-    insights,
     source: "fallback",
   };
 }
@@ -111,6 +135,20 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
       position: prefs.preferred_position,
       level,
     };
+
+    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: userId,
+    });
+    const tier = normalizeTier(tierData);
+    if (!hasPerk(tier, "ai.advancedInsights")) {
+      const freeIdentity = fallbackIdentity(baseCtx);
+      return {
+        ...freeIdentity,
+        insights: [],
+        locked: true,
+        requiredTier: "pro" as const,
+      } satisfies Output;
+    }
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) return fallback(baseCtx);

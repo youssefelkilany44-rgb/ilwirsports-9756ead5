@@ -1,0 +1,244 @@
+import { computeOVR, ovrTier, type StatKey } from "@/lib/stat-meta";
+import { levelFromXp } from "@/lib/xp-utils";
+
+export type CanonicalReputationStat = {
+  key: StatKey;
+  label: string;
+  value: number;
+  tip: string;
+  how: string;
+};
+
+export type CanonicalReputationDebug = {
+  attended60: number;
+  joined60: number;
+  attendedRatio: number;
+  sessions30: number;
+  weakestAxis: { key: StatKey; value: number };
+  disBucket: "weak" | "ok" | "strong";
+  tierThresholds: number[];
+  level: number;
+  xpTotalAllTime: number;
+};
+
+export type CanonicalReputationResult = {
+  stats: CanonicalReputationStat[];
+  ovr: number;
+  tier: ReturnType<typeof ovrTier>;
+  debug: CanonicalReputationDebug;
+  signals: {
+    now: number;
+    xpEvents: any[];
+    parts: any[];
+    level: number;
+    mvp: number;
+    hosted: number;
+    prayers: number;
+    referrals: number;
+    consistency: number;
+    attended60: number;
+    joined60: number;
+    sessions30: number;
+    xp30d: number;
+    streakCurrent: number;
+    best: number;
+    todaySessions: number;
+  };
+};
+
+const clamp = (n: number, min = 0, max = 99) => Math.max(min, Math.min(max, Math.round(n)));
+
+const dayKey = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+
+export async function computeCanonicalReputation(
+  supabase: any,
+  userId: string,
+): Promise<CanonicalReputationResult> {
+  const now = Date.now();
+  const since90 = new Date(now - 90 * 86400_000).toISOString();
+  const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+  const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
+
+  const [xpRes, xpAllRes, partsRes, todayRes] = await Promise.all([
+    supabase
+      .from("xp_events")
+      .select("amount,reason,created_at")
+      .eq("user_id", userId)
+      .gte("created_at", since90)
+      .order("created_at", { ascending: false })
+      .limit(800),
+    supabase
+      .from("xp_events")
+      .select("amount")
+      .eq("user_id", userId)
+      .limit(50000),
+    supabase
+      .from("session_participants")
+      .select("status,joined_at,attended_at,session:session_id(starts_at)")
+      .eq("user_id", userId)
+      .gte("joined_at", since90)
+      .limit(400),
+    supabase
+      .from("session_participants")
+      .select("session:session_id(starts_at)")
+      .eq("user_id", userId)
+      .gte("session.starts_at", todayStart)
+      .lte("session.starts_at", todayEnd)
+      .limit(5),
+  ]);
+
+  const xpEvents: any[] = xpRes.data ?? [];
+  const parts: any[] = partsRes.data ?? [];
+  const r = (k: string) => xpEvents.filter((e) => e.reason === k).length;
+  const mvp = r("mvp") + r("mvp_award");
+  const hosted = r("session_hosted");
+  const prayers = r("prayer") + r("prayer_streak_milestone");
+  const referrals = r("share_referral_join") + r("friend_invite");
+  const planDone = r("plan_complete") + r("weekly_mission") + r("goal_logged");
+  const shares = r("player_shared");
+  const punctuality = r("punctuality");
+  const noShowAvoided = r("no_show_avoided");
+  const ratings = r("positive_rating");
+
+  let joined60 = 0;
+  let attended60 = 0;
+  let sessions30 = 0;
+  const since30Ms = now - 30 * 86400_000;
+  const since60Ms = now - 60 * 86400_000;
+  for (const p of parts) {
+    const t = new Date(p.joined_at).getTime();
+    const attended = p.status === "attended" || Boolean(p.attended_at);
+    if (t >= since60Ms) {
+      joined60++;
+      if (attended) attended60++;
+    }
+    if (t >= since30Ms) sessions30++;
+  }
+  const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
+  const xp30d = xpEvents
+    .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
+    .reduce((a, e) => a + (e.amount ?? 0), 0);
+  const xpTotalAllTime = (xpAllRes.data ?? []).reduce((a: number, row: any) => a + (row.amount ?? 0), 0);
+  const { level } = levelFromXp(xpTotalAllTime);
+
+  const dayKeys = new Set<string>();
+  for (const e of xpEvents) dayKeys.add(dayKey(e.created_at));
+  let streakCurrent = 0;
+  const cursor = new Date();
+  while (dayKeys.has(`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`)) {
+    streakCurrent++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  const sortedDays = [...dayKeys]
+    .map((k) => {
+      const [y, m, d] = k.split("-").map(Number);
+      return new Date(y, m, d).getTime();
+    })
+    .sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev = 0;
+  for (const t of sortedDays) {
+    if (prev && t - prev === 86400_000) run++;
+    else run = 1;
+    if (run > best) best = run;
+    prev = t;
+  }
+  if (streakCurrent > best) best = streakCurrent;
+
+  const values: Record<StatKey, number> = {
+    ATT: clamp(40 + mvp * 5 + hosted * 2 + ratings * 1.5),
+    PAC: clamp(35 + sessions30 * 6),
+    STA: clamp(consistency * 0.7 + Math.min(joined60, 20) * 1.5 + 20),
+    ENG: clamp(30 + prayers * 2 + planDone * 3 + shares * 2 + (level - 1) * 2),
+    DIS: clamp(45 + punctuality * 3 + noShowAvoided * 3 + streakCurrent * 2 - (joined60 - attended60) * 4),
+    IMM: clamp(40 + mvp * 4 + hosted * 3 + referrals * 3 + (level - 1) * 1.5),
+  };
+
+  const stats: CanonicalReputationStat[] = [
+    {
+      key: "ATT",
+      label: "Attack",
+      value: values.ATT,
+      tip: "Improves from scoring, MVPs, hosting, and positive ratings.",
+      how: `MVPs: ${mvp} · Hosted: ${hosted} · Ratings: ${ratings}`,
+    },
+    {
+      key: "PAC",
+      label: "Pace",
+      value: values.PAC,
+      tip: "Improves with recent activity over the last 30 days.",
+      how: `Sessions in 30d: ${sessions30}`,
+    },
+    {
+      key: "STA",
+      label: "Stamina",
+      value: values.STA,
+      tip: "Improves from attendance consistency and session endurance.",
+      how: `Attended ${attended60}/${joined60} (60d) · ${consistency}% consistency`,
+    },
+    {
+      key: "ENG",
+      label: "Engagement",
+      value: values.ENG,
+      tip: "Improves from prayer logs, weekly missions, plan goals, and sharing.",
+      how: `Prayers: ${prayers} · Plan: ${planDone} · Shares: ${shares}`,
+    },
+    {
+      key: "DIS",
+      label: "Discipline",
+      value: values.DIS,
+      tip: "Improves from punctuality, day streaks, and zero no-shows.",
+      how: `Streak: ${streakCurrent}d · Punctuality: ${punctuality} · Avoided no-shows: ${noShowAvoided} · Attended ${attended60}/${joined60}`,
+    },
+    {
+      key: "IMM",
+      label: "Impact",
+      value: values.IMM,
+      tip: "Improves from MVPs, hosting, and referrals — community impact.",
+      how: `MVPs: ${mvp} · Hosted: ${hosted} · Referrals: ${referrals}`,
+    },
+  ];
+  const ovr = computeOVR(stats);
+  const tier = ovrTier(ovr);
+  const weakest = stats.reduce((lo, s) => (s.value < lo.value ? s : lo), stats[0]);
+  const disBucket = values.DIS < 55 ? "weak" : values.DIS < 80 ? "ok" : "strong";
+
+  return {
+    stats,
+    ovr,
+    tier,
+    debug: {
+      attended60,
+      joined60,
+      attendedRatio: consistency,
+      sessions30,
+      weakestAxis: { key: weakest.key, value: weakest.value },
+      disBucket,
+      tierThresholds: [55, 70, 85],
+      level,
+      xpTotalAllTime,
+    },
+    signals: {
+      now,
+      xpEvents,
+      parts,
+      level,
+      mvp,
+      hosted,
+      prayers,
+      referrals,
+      consistency,
+      attended60,
+      joined60,
+      sessions30,
+      xp30d,
+      streakCurrent,
+      best,
+      todaySessions: (todayRes.data ?? []).filter((p: any) => p?.session?.starts_at).length,
+    },
+  };
+}
