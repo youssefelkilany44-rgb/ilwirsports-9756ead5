@@ -587,12 +587,9 @@ function DeenPage() {
   // Real prayer times (replaces the old hardcoded mock).
   const prayerFn = useServerFn(getPrayerTimes);
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
-  const {
-    data: prayerTimes,
-    isLoading: prayerLoading,
-    error: prayerError,
-    refetch: refetchPrayer,
-  } = useQuery({
+  const PRAYER_MAX_RETRIES = 4;
+  const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
+  const prayerQuery = useQuery({
     queryKey: ["prayer-times", coords?.lat, coords?.lng],
     queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng } } as any),
     enabled: !!coords,
@@ -600,9 +597,18 @@ function DeenPage() {
     // Exponential backoff: 500ms, 1s, 2s, 4s (max 8s). After 4 retries the
     // query settles into an error state and the grid surfaces the persistent
     // "Prayer times unavailable" card with a manual Retry button.
-    retry: 4,
-    retryDelay: (attempt) => Math.min(8_000, 500 * 2 ** attempt),
+    retry: PRAYER_MAX_RETRIES,
+    retryDelay: prayerRetryDelay,
   });
+  const {
+    data: prayerTimes,
+    isLoading: prayerLoading,
+    error: prayerError,
+    refetch: refetchPrayer,
+    isFetching: prayerFetching,
+    failureCount: prayerFailureCount,
+    errorUpdatedAt: prayerErrorUpdatedAt,
+  } = prayerQuery;
 
 
   // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
