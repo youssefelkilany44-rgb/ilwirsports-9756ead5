@@ -44,6 +44,8 @@ import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getCardReferralCount } from "@/lib/player-share.functions";
