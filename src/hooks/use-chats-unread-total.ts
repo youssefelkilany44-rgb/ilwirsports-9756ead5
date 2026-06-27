@@ -213,6 +213,13 @@ export function useChatsUnreadTotal(): number {
             "postgres_changes",
             { event: "UPDATE", schema: "public", table: "sessions" },
             () => void refresh(),
+          )
+          .on(
+            // Incoming friend request created / accepted / declined — keep
+            // the chats badge live without a refresh.
+            "postgres_changes",
+            { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
+            () => void refresh(),
           ),
     );
 
