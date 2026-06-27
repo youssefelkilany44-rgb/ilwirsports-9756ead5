@@ -151,6 +151,7 @@ import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
 import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
+import { Route as AdminReputationVerifyRouteImport } from './routes/admin.reputation-verify'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
@@ -1043,6 +1044,11 @@ const AdminRolesRoute = AdminRolesRouteImport.update({
 const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReputationVerifyRoute = AdminReputationVerifyRouteImport.update({
+  id: '/reputation-verify',
+  path: '/reputation-verify',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
@@ -2098,6 +2104,7 @@ export interface FileRoutesByFullPath {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
@@ -2412,6 +2419,7 @@ export interface FileRoutesByTo {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
@@ -2730,6 +2738,7 @@ export interface FileRoutesById {
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
   '/admin/reports': typeof AdminReportsRoute
+  '/admin/reputation-verify': typeof AdminReputationVerifyRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
@@ -3050,6 +3059,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reputation-verify'
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
@@ -3364,6 +3374,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reputation-verify'
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
@@ -3681,6 +3692,7 @@ export interface FileRouteTypes {
     | '/admin/pwa'
     | '/admin/qr'
     | '/admin/reports'
+    | '/admin/reputation-verify'
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
@@ -5038,6 +5050,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/admin/reset-password'
       preLoaderRoute: typeof AdminResetPasswordRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reputation-verify': {
+      id: '/admin/reputation-verify'
+      path: '/reputation-verify'
+      fullPath: '/admin/reputation-verify'
+      preLoaderRoute: typeof AdminReputationVerifyRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/reports': {
@@ -6506,6 +6525,7 @@ interface AdminRouteChildren {
   AdminPwaRoute: typeof AdminPwaRoute
   AdminQrRoute: typeof AdminQrRoute
   AdminReportsRoute: typeof AdminReportsRoute
+  AdminReputationVerifyRoute: typeof AdminReputationVerifyRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSandboxChecklistRoute: typeof AdminSandboxChecklistRoute
@@ -6580,6 +6600,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPwaRoute: AdminPwaRoute,
   AdminQrRoute: AdminQrRoute,
   AdminReportsRoute: AdminReportsRoute,
+  AdminReputationVerifyRoute: AdminReputationVerifyRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSandboxChecklistRoute: AdminSandboxChecklistRoute,

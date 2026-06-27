@@ -56,6 +56,8 @@ import { CompletionRing } from "@/components/profile/CompletionRing";
 import { XpFlyUpLayer, type XpBurst } from "@/components/profile/XpFlyUp";
 import { ReminderCompanionCard } from "@/components/profile/ReminderCompanionCard";
 import { ReputationRadarHero } from "@/components/profile/ReputationRadarHero";
+import { ReputationRadarSkeleton } from "@/components/profile/ReputationRadarSkeleton";
+
 import { SessionHeatmap } from "@/components/profile/SessionHeatmap";
 import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
