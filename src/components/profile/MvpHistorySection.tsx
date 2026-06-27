@@ -72,6 +72,13 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
             </p>
             <Link
               to="/sessions"
+              onClick={() => {
+                try {
+                  import("@/lib/analytics").then(({ track }) =>
+                    track("mvp_empty_cta_click", { surface: "profile_mvp_history", target: "sessions" }),
+                  );
+                } catch {}
+              }}
               className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
             >
               Find a session
