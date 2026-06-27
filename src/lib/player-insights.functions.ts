@@ -49,21 +49,34 @@ function fallback(ctx: {
   position?: string | null;
   level: number;
 }): Output {
-  const seed = (ctx.topSport?.length ?? 4) + ctx.bands.length * 3 + (ctx.level || 1);
-  let arche = pick(ARCHETYPES, seed);
-  if (ctx.bands.includes("late_night")) arche = "Midnight Runner";
-  else if (ctx.bands.includes("morning")) arche = "Sunrise Athlete";
-  else if (ctx.position === "GK" || ctx.position === "DF") arche = "Iron Defender";
-  else if (ctx.energy === "competitive") arche = "The Court Commander";
+  const identity = fallbackIdentity(ctx);
   const insights: Insight[] = [
     { icon: "calendar", text: `Plays best in the ${ctx.bands[0]?.replace("_", " ") ?? "evening"}.` },
     { icon: "bolt", text: `Prefers ${ctx.energy} ${ctx.topSport ?? "sessions"}.` },
     { icon: "trophy", text: `${ctx.attended} attended · ${ctx.hosted} hosted so far.` },
   ];
   return {
+    ...identity,
+    insights,
+  };
+}
+
+function fallbackIdentity(ctx: {
+  topSport?: string;
+  bands: string[];
+  energy: string;
+  position?: string | null;
+  level: number;
+}): Pick<Output, "archetype" | "tagline" | "source"> {
+  const seed = (ctx.topSport?.length ?? 4) + ctx.bands.length * 3 + (ctx.level || 1);
+  let arche = pick(ARCHETYPES, seed);
+  if (ctx.bands.includes("late_night")) arche = "Midnight Runner";
+  else if (ctx.bands.includes("morning")) arche = "Sunrise Athlete";
+  else if (ctx.position === "GK" || ctx.position === "DF") arche = "Iron Defender";
+  else if (ctx.energy === "competitive") arche = "The Court Commander";
+  return {
     archetype: arche,
     tagline: "Workrate over hype. Consistency over ego.",
-    insights,
     source: "fallback",
   };
 }
@@ -128,7 +141,7 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
     });
     const tier = normalizeTier(tierData);
     if (!hasPerk(tier, "ai.advancedInsights")) {
-      const freeIdentity = fallback(baseCtx);
+      const freeIdentity = fallbackIdentity(baseCtx);
       return {
         ...freeIdentity,
         insights: [],
