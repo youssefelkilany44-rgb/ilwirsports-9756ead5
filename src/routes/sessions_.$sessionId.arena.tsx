@@ -1166,17 +1166,19 @@ function ArenaInner({
         </>
       )}
 
-      {/* Buzzer flash */}
-      {flashing && (
+      {/* Buzzer flash — fully suppressed in reduced-motion. No fade, no
+          pulse, no overlay; the buzzer audio and score readout still
+          convey state changes across idle/redo/finalize. */}
+      {flashing && !reducedMotion && (
         <div
           aria-hidden
-          className={`pointer-events-none absolute inset-0 ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
           style={{ background: `${themeTokens.accent}33` }}
         />
       )}
 
-      {/* Golden shimmer (bounded) */}
-      {isGolden && (
+      {/* Golden shimmer (bounded) — also suppressed under reduced motion. */}
+      {isGolden && !reducedMotion && (
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-1"
@@ -1193,30 +1195,56 @@ function ArenaInner({
           className="absolute inset-0 z-30 grid place-items-center bg-black/80 p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Live mirror QR code"
+          aria-label="QR code"
           onClick={() => setQrOpen(false)}
         >
           <div
             className="max-w-sm rounded-3xl border border-white/15 bg-[#0b0f10] p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">Live mirror</p>
-            <h3 className="mt-1 font-display text-xl font-bold text-white">Scan to open on phone</h3>
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">
+              {qrMode === "play" ? "Marketing" : "Live mirror"}
+            </p>
+            <h3 className="mt-1 font-display text-xl font-bold text-white">
+              {qrMode === "play" ? "Scan to discover ILWIR" : "Scan to open on phone"}
+            </h3>
+            <div
+              role="tablist"
+              aria-label="QR target"
+              className="mx-auto mt-3 inline-flex rounded-full border border-white/15 bg-white/5 p-1"
+            >
+              <button
+                role="tab"
+                aria-selected={qrMode === "mirror"}
+                onClick={() => setQrMode("mirror")}
+                className={`min-h-[36px] rounded-full px-3 text-[11px] font-bold uppercase tracking-[0.2em] ${qrMode === "mirror" ? "bg-white text-black" : "text-white/70"}`}
+              >
+                Live mirror
+              </button>
+              <button
+                role="tab"
+                aria-selected={qrMode === "play"}
+                onClick={() => setQrMode("play")}
+                className={`min-h-[36px] rounded-full px-3 text-[11px] font-bold uppercase tracking-[0.2em] ${qrMode === "play" ? "bg-white text-black" : "text-white/70"}`}
+              >
+                /play
+              </button>
+            </div>
             <div className="mt-4 grid place-items-center rounded-2xl bg-white p-3">
               {qrDataUrl ? (
-                <img src={qrDataUrl} alt="QR code for live mirror" className="h-64 w-64" />
+                <img src={qrDataUrl} alt={`QR code for ${qrMode === "play" ? "/play marketing page" : "live mirror"}`} className="h-64 w-64" />
               ) : (
-                <div className="h-64 w-64 animate-pulse rounded-xl bg-slate-200" />
+                <div className={`h-64 w-64 rounded-xl bg-slate-200 ${reducedMotion ? "" : "animate-pulse"}`} />
               )}
             </div>
-            <p className="mt-3 break-all text-[11px] text-white/50">{mirrorUrl}</p>
+            <p className="mt-3 break-all text-[11px] text-white/50">{qrTargetUrl}</p>
             <div className="mt-4 flex justify-center gap-2">
               <button
                 onClick={async () => {
                   try {
                     if (navigator.clipboard?.writeText) {
-                      await navigator.clipboard.writeText(mirrorUrl);
-                      toast.success("Mirror link copied to clipboard");
+                      await navigator.clipboard.writeText(qrTargetUrl);
+                      toast.success(qrMode === "play" ? "/play link copied" : "Mirror link copied to clipboard");
                     } else {
                       throw new Error("Clipboard unavailable");
                     }
@@ -1225,7 +1253,7 @@ function ArenaInner({
                   }
                 }}
                 className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
-                aria-label="Copy live mirror link to clipboard"
+                aria-label="Copy link to clipboard"
               >
                 Copy link
               </button>
