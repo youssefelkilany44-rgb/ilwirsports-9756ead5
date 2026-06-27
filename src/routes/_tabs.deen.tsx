@@ -223,7 +223,7 @@ type Coords = { lat: number; lng: number };
 
 function usePrayerLocation(): {
   coords: Coords | null;
-  request: () => void;
+  request: (opts?: { notify?: boolean }) => void;
   clear: () => void;
   denied: boolean;
 } {
