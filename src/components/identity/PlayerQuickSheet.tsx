@@ -134,7 +134,13 @@ function SheetBody({
   });
   const reputation = repQ.data
     ? repQ.data.public
-      ? { public: true as const, stats: repQ.data.stats }
+      ? {
+          public: true as const,
+          stats: repQ.data.stats,
+          ovr: repQ.data.ovr,
+          tier: repQ.data.tier,
+          isSelf: repQ.data.isSelf,
+        }
       : { public: false as const }
     : null;
 
