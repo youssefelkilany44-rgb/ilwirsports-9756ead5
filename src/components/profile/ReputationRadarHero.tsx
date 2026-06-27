@@ -97,10 +97,13 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
       )}
 
       <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        {/* Radar — SVG owns axis labels (no floating pills overlap) */}
-        <div className="grid place-items-center">
+        {/* Radar — SVG owns axis labels (no floating pills overlap). The
+            wrapper is min-w-0 + overflow-hidden so even at <320px widths the
+            SVG can shrink instead of forcing the parent grid to overflow and
+            collide with the OVR column or the pill row below. */}
+        <div className="grid min-w-0 place-items-center">
           <div
-            className="relative grid w-[min(100%,292px)] place-items-center py-3"
+            className="relative grid w-full max-w-[292px] min-w-0 place-items-center overflow-hidden py-3"
             style={{ minHeight: 268 }}
           >
             <AthleteRadar stats={stats.map(toStatBlock)} size={260} />
@@ -109,17 +112,17 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
 
 
         {/* OVR + tier badge */}
-        <div className="flex flex-col items-center sm:items-end">
+        <div className="flex min-w-0 flex-col items-center sm:items-end">
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-mist">OVR</p>
           <p
-            className="font-display text-[64px] font-black leading-none text-gold sm:text-[80px]"
+            className="font-display text-[56px] font-black leading-none text-gold sm:text-[80px]"
             style={{ textShadow: "0 0 28px oklch(0.78 0.17 156 / 0.45)" }}
           >
             {ovr}
           </p>
           <span
             className={cn(
-              "mt-2 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
+              "mt-2 max-w-full truncate rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.22em]",
               TONE_BORDER[tier.tone],
               TONE_TEXT[tier.tone],
             )}
@@ -128,6 +131,7 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
           </span>
         </div>
       </div>
+
 
       {/* Stat pills with numeric values */}
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
