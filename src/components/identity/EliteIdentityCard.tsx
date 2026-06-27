@@ -36,8 +36,8 @@ export type EliteCardRadar =
   | {
       public: true;
       stats: Array<{ key: "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM"; value: number }>;
-      ovr: number;
-      tier: { label: string; tone: "gold" | "emerald" | "mist" };
+      ovr?: number;
+      tier?: { label: string; tone: "gold" | "emerald" | "mist" };
       isSelf?: boolean;
     }
   | { public: false }
@@ -439,6 +439,7 @@ function ReputationSlot({ data, name }: { data: NonNullable<EliteCardRadar>; nam
       </div>
     );
   }
+  if (typeof data.ovr !== "number" || !data.tier) return null;
   const stats = data.stats as Array<{ key: string; value: number }>;
   const ovr = data.ovr;
   const tier = data.tier;
