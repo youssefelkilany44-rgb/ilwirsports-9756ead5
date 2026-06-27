@@ -296,6 +296,11 @@ function PrayerTimesGrid({
   done,
   loading,
   error,
+  isFetching,
+  failureCount,
+  errorUpdatedAt,
+  maxRetries,
+  retryDelay,
   onRetry,
   onRequestLocation,
   hasLocation,
@@ -306,6 +311,11 @@ function PrayerTimesGrid({
   done: { key: string; done: boolean }[];
   loading: boolean;
   error: unknown;
+  isFetching: boolean;
+  failureCount: number;
+  errorUpdatedAt: number;
+  maxRetries: number;
+  retryDelay: (attempt: number) => number;
   onRetry: () => void;
   onRequestLocation: () => void;
   hasLocation: boolean;
@@ -331,6 +341,19 @@ function PrayerTimesGrid({
       </div>
     );
   }
+  // Mid-retry state: query hasn't fully failed yet but at least one attempt
+  // missed. Show progress + countdown to the next backoff attempt.
+  if (isFetching && failureCount > 0 && !prayers) {
+    return (
+      <RetryingCard
+        failureCount={failureCount}
+        maxRetries={maxRetries}
+        errorUpdatedAt={errorUpdatedAt}
+        retryDelay={retryDelay}
+        onRetry={onRetry}
+      />
+    );
+  }
   if (loading) {
     return (
       <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
@@ -342,9 +365,15 @@ function PrayerTimesGrid({
   }
   if (error || !prayers) {
     return (
-      <div className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center">
+      <div
+        role="alert"
+        className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center"
+      >
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-destructive">
           Prayer times unavailable
+        </p>
+        <p className="mt-1 text-[10px] text-mist">
+          Tried {failureCount}/{maxRetries + 1} times. Tap retry to start over.
         </p>
         <button
           type="button"
@@ -383,6 +412,63 @@ function PrayerTimesGrid({
     </div>
   );
 }
+
+function RetryingCard({
+  failureCount,
+  maxRetries,
+  errorUpdatedAt,
+  retryDelay,
+  onRetry,
+}: {
+  failureCount: number;
+  maxRetries: number;
+  errorUpdatedAt: number;
+  retryDelay: (attempt: number) => number;
+  onRetry: () => void;
+}) {
+  // The query already scheduled its next attempt at errorUpdatedAt + delay.
+  // Tick once a second so the countdown stays accurate without re-rendering
+  // the whole Deen page.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  const nextDelay = retryDelay(failureCount - 1);
+  const nextAt = errorUpdatedAt + nextDelay;
+  const remainingMs = Math.max(0, nextAt - now);
+  const remainingSec = Math.ceil(remainingMs / 1000);
+  const pct = Math.min(100, ((nextDelay - remainingMs) / Math.max(1, nextDelay)) * 100);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="mt-5 w-full rounded-2xl border border-gold/30 bg-card/60 p-3 text-center"
+    >
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
+        Re-fetching prayer times
+      </p>
+      <p className="mt-1 text-[10px] text-mist">
+        Attempt {failureCount} of {maxRetries} ·{" "}
+        {remainingMs > 0 ? `next try in ${remainingSec}s` : "trying now…"}
+      </p>
+      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-onyx">
+        <div
+          className="h-full bg-gradient-to-r from-gold/60 to-emerald-glow transition-[width] duration-200"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-2 inline-flex items-center gap-1 rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+      >
+        <RotateCcw className="h-3 w-3" /> Retry now
+      </button>
+    </div>
+  );
+}
+
 
 function DeenPage() {
   const { barakah, setBarakah } = useApp();
