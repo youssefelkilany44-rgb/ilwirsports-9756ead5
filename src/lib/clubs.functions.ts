@@ -51,6 +51,34 @@ export const createClub = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    // ── Tier limit (fail-CLOSED, authoritative). ────────────────────────
+    // free → max 1, pro (clubs.three) → max 3, elite (clubs.unlimited) → ∞.
+    const { hasPerk } = await import("@/lib/membership-perks");
+    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: userId,
+    });
+    const tier = (tierData as "free" | "plus" | "pro" | "elite" | null) ?? "free";
+    const { count: ownedCount } = await supabase
+      .from("clubs")
+      .select("id", { count: "exact", head: true })
+      .eq("owner_id", userId);
+    const owned = ownedCount ?? 0;
+    const limit = hasPerk(tier, "clubs.unlimited")
+      ? Infinity
+      : hasPerk(tier, "clubs.three")
+        ? 3
+        : 1;
+    if (owned >= limit) {
+      const next =
+        limit === 1
+          ? "Upgrade to Pro to run up to 3 clubs, or Elite for unlimited."
+          : "Upgrade to Elite for unlimited clubs.";
+      throw new Error(
+        `You've reached your club limit (${owned}/${limit}). ${next}`,
+      );
+    }
+
     const { data: club, error } = await supabase
       .from("clubs")
       .insert({
