@@ -224,6 +224,7 @@ type Coords = { lat: number; lng: number };
 function usePrayerLocation(): {
   coords: Coords | null;
   request: () => void;
+  clear: () => void;
   denied: boolean;
 } {
   const [coords, setCoords] = useState<Coords | null>(() => {
@@ -257,13 +258,22 @@ function usePrayerLocation(): {
     );
   };
 
-  // Auto-request once on mount when we have no cached coords.
+  const clear = () => {
+    setCoords(null);
+    setDenied(false);
+    try {
+      window.localStorage.removeItem(COORDS_STORAGE_KEY);
+    } catch {}
+  };
+
+  // Auto-request once on mount when we have no cached coords AND we haven't
+  // been denied. Once persisted, never re-prompt the browser permission.
   useEffect(() => {
     if (!coords && !denied) request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { coords, request, denied };
+  return { coords, request, clear, denied };
 }
 
 function PrayerTimesGrid({
