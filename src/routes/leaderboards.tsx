@@ -24,6 +24,84 @@ import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { pickIlwirQuote } from "@/lib/ilwir-quotes";
+
+const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
+  xp: {
+    title: "How to climb XP",
+    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. This board is your TOTAL XP. Hosting and check-ins move it fastest.",
+  },
+  sessions_hosted: {
+    title: "How to climb Hosted",
+    body: "Counts sessions you've HOSTED. Create one, run it, repeat. Hosts build the community — and this board.",
+  },
+  attendance: {
+    title: "How to climb Attended",
+    body: "Counts sessions you actually SHOWED UP TO (QR check-in at the venue). Reliability ranks here — no-shows don't.",
+  },
+  mvp: {
+    title: "How to climb MVPs",
+    body: "Counts MVP + all 6 awards you've WON (count, not XP) — MVP, Leadership, Workrate, Respect, Most Improved, Brotherhood. One legendary game or many — both climb.",
+  },
+  top_scorers: {
+    title: "How to climb Top Scorers",
+    body: "Goals / points / tries from FINALIZED Arena sessions, by sport. Filter by your sport above. Only counts when the host finalizes the game.",
+  },
+  top_assists: {
+    title: "How to climb Top Assists",
+    body: "Assists from FINALIZED Arena sessions, by sport. Pass first, climb fast — filter by your sport.",
+  },
+  top_run_scorers: {
+    title: "How to climb Top Run Scorers (Cricket)",
+    body: "Runs scored in FINALIZED cricket Arena sessions. Bat long, run hard, stay not-out.",
+  },
+  top_wicket_takers: {
+    title: "How to climb Top Wicket Takers (Cricket)",
+    body: "Wickets taken in FINALIZED cricket Arena sessions. Bowl tight lines, take the prize.",
+  },
+  streak: {
+    title: "How to climb Streak",
+    body: "Your CURRENT daily streak. Shown all-time, global only (that's why period & scope are hidden). One day off resets it — don't break the chain.",
+  },
+  club: {
+    title: "How to climb Club",
+    body: "Your CLUB's total points. Shown per-club, all-time (that's why period & scope are hidden). Recruit, host, attend together — climb together.",
+  },
+};
+
+function BoardGuide({ board }: { board: BoardType }) {
+  const g = BOARD_GUIDE[board];
+  if (!g) return null;
+  return (
+    <section
+      className="rounded-2xl border border-emerald-glow/25 bg-gradient-to-br from-emerald-glow/10 to-transparent p-3"
+      aria-label={g.title}
+    >
+      <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow">
+        <Sparkles className="h-3 w-3" /> {g.title}
+      </p>
+      <p className="mt-1 text-[12px] leading-snug text-pearl">{g.body}</p>
+      <p className="mt-1.5 text-[10.5px] leading-snug text-mist">
+        Only PUBLIC profiles appear on these boards — make your profile public in Settings to rank.
+      </p>
+    </section>
+  );
+}
+
+function IlwirQuoteStrip() {
+  const [quote] = useState(() => pickIlwirQuote(Math.floor(Math.random() * 1e6)));
+  return (
+    <p
+      className="rounded-xl border border-gold/25 bg-card/40 px-3 py-2 text-center text-[12px] italic leading-snug text-pearl"
+      aria-label="ILWIR quote"
+    >
+      <span className="text-gold">"</span>
+      {quote}
+      <span className="text-gold">"</span>
+    </p>
+  );
+}
+
 
 export const Route = createFileRoute("/leaderboards")({
   head: () => ({
@@ -253,8 +331,11 @@ function LeaderboardsPage() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-4 space-y-4">
+        <IlwirQuoteStrip />
         <XpGuidanceCard storageId="leaderboards" variant="inline" />
+        <BoardGuide board={board} />
         {/* Board picker */}
+
 
         <div className="flex gap-2 overflow-x-auto -mx-4 px-4 scrollbar-hide">
           {boardList.map((b) => {
@@ -413,6 +494,12 @@ function LeaderboardsPage() {
             </button>
           )}
         </div>
+
+        {/* XP-tab Loop mount — distinct storageId so dismiss is independent */}
+        {board === "xp" && (
+          <XpGuidanceCard storageId="xp-board-loop" variant="inline" />
+        )}
+
 
         {/* Self pin */}
         {showSelfPin && liveSelfRow && (
