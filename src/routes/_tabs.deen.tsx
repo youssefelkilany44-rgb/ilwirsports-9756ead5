@@ -810,6 +810,11 @@ function DeenPage() {
               done={data?.prayers ?? []}
               loading={prayerLoading}
               error={prayerError}
+              isFetching={prayerFetching}
+              failureCount={prayerFailureCount}
+              errorUpdatedAt={prayerErrorUpdatedAt}
+              maxRetries={PRAYER_MAX_RETRIES}
+              retryDelay={prayerRetryDelay}
               onRetry={() => refetchPrayer()}
               onRequestLocation={() => requestLocation({ notify: true } as any)}
               hasLocation={!!coords}
