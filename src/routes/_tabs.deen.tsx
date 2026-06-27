@@ -518,31 +518,18 @@ function DeenPage() {
               className="pointer-events-none absolute -top-20 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-emerald-core/15 blur-3xl animate-pulse"
             />
             <PrayerRing done={completed} />
-            <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
-              {PRAYER_META.map((p) => {
-                const isDone =
-                  data?.prayers.find((x: any) => x.key === p.key)?.done ?? false;
-                return (
-                  <button
-                    key={p.key}
-                    onClick={() => toggle.mutate({ prayer: p.key, done: !isDone })}
-                    disabled={!data}
-                    className={cn(
-                      "flex flex-col items-center gap-1 rounded-xl border py-2 text-[10px] font-semibold uppercase tracking-[0.14em] transition active:scale-95 disabled:opacity-50",
-                      isDone
-                        ? "border-emerald-core/40 bg-emerald-core/15 text-emerald-glow shadow-emerald-soft"
-                        : "border-border bg-card text-mist",
-                    )}
-                    aria-pressed={isDone}
-                    aria-label={`${p.label} prayer ${isDone ? "completed" : "not completed"}`}
-                  >
-                    {p.label}
-                    <span className="text-[9px] text-mist">{p.time}</span>
-                    {isDone && <Check className="h-3 w-3" />}
-                  </button>
-                );
-              })}
-            </div>
+            <PrayerTimesGrid
+              prayers={prayerTimes?.prayers}
+              done={data?.prayers ?? []}
+              loading={prayerLoading}
+              error={prayerError}
+              onRetry={() => refetchPrayer()}
+              onRequestLocation={requestLocation}
+              hasLocation={!!coords}
+              onToggle={(key, isDone) => toggle.mutate({ prayer: key, done: !isDone })}
+              canToggle={!!data}
+            />
+
           </motion.section>
 
           <motion.section
