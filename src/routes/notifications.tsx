@@ -203,6 +203,7 @@ function NotificationsPage() {
       </header>
 
       <main className="px-5 mt-6 space-y-4">
+        <FriendRequestsCard />
         <PushSubscribeCard />
         {rows && rows.length > 0 && (
           <div className="-mx-1 flex gap-1.5 overflow-x-auto pb-1">
