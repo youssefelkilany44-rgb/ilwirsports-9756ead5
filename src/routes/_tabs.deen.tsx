@@ -40,9 +40,11 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
+import { track } from "@/lib/analytics";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
+import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
@@ -218,8 +220,37 @@ function useDailyReminders(settings: DeenSettings | undefined) {
 // ──────────────────────────────────────────────────────────────────────────
 
 const COORDS_STORAGE_KEY = "ilwir-deen-coords";
+const LIVE_REGION_ID = "ilwir-deen-live";
 
 type Coords = { lat: number; lng: number };
+
+/**
+ * Force an assertive screen-reader announcement. Sonner toasts default to
+ * role=status (polite) which some screen readers de-prioritize or skip
+ * entirely when the toast appears off-screen. A dedicated assertive live
+ * region guarantees the message is announced. Focus is intentionally NOT
+ * moved — prayer-location save is a passive confirmation, not a context
+ * switch, and stealing focus would be hostile to keyboard users.
+ */
+function announce(message: string) {
+  if (typeof document === "undefined") return;
+  let el = document.getElementById(LIVE_REGION_ID);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = LIVE_REGION_ID;
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "assertive");
+    el.setAttribute("aria-atomic", "true");
+    el.style.cssText =
+      "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
+    document.body.appendChild(el);
+  }
+  // Clear first so identical consecutive messages still announce.
+  el.textContent = "";
+  window.setTimeout(() => {
+    if (el) el.textContent = message;
+  }, 50);
+}
 
 function usePrayerLocation(): {
   coords: Coords | null;
@@ -255,13 +286,19 @@ function usePrayerLocation(): {
           window.localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(next));
         } catch {}
         if (opts.notify) {
-          toast.success(hadPrev ? "Prayer location updated" : "Prayer location saved", {
+          const title = hadPrev ? "Prayer location updated" : "Prayer location saved";
+          toast.success(title, {
             description: "We'll use this for accurate prayer times.",
             // Sonner exposes role=status by default; bump priority + duration
             // so assistive tech announces the change reliably.
             duration: 5000,
             closeButton: true,
           });
+          // Belt-and-braces a11y: assertive announcement + analytics ping.
+          announce(`${title}. Updated prayer times will load shortly.`);
+          try {
+            track("prayer_location_saved", { source: hadPrev ? "change" : "initial" });
+          } catch {}
         }
       },
       () => {
@@ -279,6 +316,10 @@ function usePrayerLocation(): {
       window.localStorage.removeItem(COORDS_STORAGE_KEY);
     } catch {}
     toast.message("Prayer location cleared", { duration: 4000, closeButton: true });
+    announce("Prayer location cleared.");
+    try {
+      track("prayer_location_cleared");
+    } catch {}
   };
 
   // Auto-request once on mount when we have no cached coords AND we haven't
@@ -296,6 +337,11 @@ function PrayerTimesGrid({
   done,
   loading,
   error,
+  isFetching,
+  failureCount,
+  errorUpdatedAt,
+  maxRetries,
+  retryDelay,
   onRetry,
   onRequestLocation,
   hasLocation,
@@ -306,6 +352,11 @@ function PrayerTimesGrid({
   done: { key: string; done: boolean }[];
   loading: boolean;
   error: unknown;
+  isFetching: boolean;
+  failureCount: number;
+  errorUpdatedAt: number;
+  maxRetries: number;
+  retryDelay: (attempt: number) => number;
   onRetry: () => void;
   onRequestLocation: () => void;
   hasLocation: boolean;
@@ -331,6 +382,19 @@ function PrayerTimesGrid({
       </div>
     );
   }
+  // Mid-retry state: query hasn't fully failed yet but at least one attempt
+  // missed. Show progress + countdown to the next backoff attempt.
+  if (isFetching && failureCount > 0 && !prayers) {
+    return (
+      <RetryingCard
+        failureCount={failureCount}
+        maxRetries={maxRetries}
+        errorUpdatedAt={errorUpdatedAt}
+        retryDelay={retryDelay}
+        onRetry={onRetry}
+      />
+    );
+  }
   if (loading) {
     return (
       <div className="mt-5 grid w-full grid-cols-5 gap-1.5">
@@ -342,9 +406,15 @@ function PrayerTimesGrid({
   }
   if (error || !prayers) {
     return (
-      <div className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center">
+      <div
+        role="alert"
+        className="mt-5 w-full rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-center"
+      >
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-destructive">
           Prayer times unavailable
+        </p>
+        <p className="mt-1 text-[10px] text-mist">
+          Tried {failureCount}/{maxRetries + 1} times. Tap retry to start over.
         </p>
         <button
           type="button"
@@ -383,6 +453,63 @@ function PrayerTimesGrid({
     </div>
   );
 }
+
+function RetryingCard({
+  failureCount,
+  maxRetries,
+  errorUpdatedAt,
+  retryDelay,
+  onRetry,
+}: {
+  failureCount: number;
+  maxRetries: number;
+  errorUpdatedAt: number;
+  retryDelay: (attempt: number) => number;
+  onRetry: () => void;
+}) {
+  // The query already scheduled its next attempt at errorUpdatedAt + delay.
+  // Tick once a second so the countdown stays accurate without re-rendering
+  // the whole Deen page.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, []);
+  const nextDelay = retryDelay(failureCount - 1);
+  const nextAt = errorUpdatedAt + nextDelay;
+  const remainingMs = Math.max(0, nextAt - now);
+  const remainingSec = Math.ceil(remainingMs / 1000);
+  const pct = Math.min(100, ((nextDelay - remainingMs) / Math.max(1, nextDelay)) * 100);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="mt-5 w-full rounded-2xl border border-gold/30 bg-card/60 p-3 text-center"
+    >
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
+        Re-fetching prayer times
+      </p>
+      <p className="mt-1 text-[10px] text-mist">
+        Attempt {failureCount} of {maxRetries} ·{" "}
+        {remainingMs > 0 ? `next try in ${remainingSec}s` : "trying now…"}
+      </p>
+      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-onyx">
+        <div
+          className="h-full bg-gradient-to-r from-gold/60 to-emerald-glow transition-[width] duration-200"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-2 inline-flex items-center gap-1 rounded-full border border-border bg-onyx px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
+      >
+        <RotateCcw className="h-3 w-3" /> Retry now
+      </button>
+    </div>
+  );
+}
+
 
 function DeenPage() {
   const { barakah, setBarakah } = useApp();
@@ -501,12 +628,9 @@ function DeenPage() {
   // Real prayer times (replaces the old hardcoded mock).
   const prayerFn = useServerFn(getPrayerTimes);
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
-  const {
-    data: prayerTimes,
-    isLoading: prayerLoading,
-    error: prayerError,
-    refetch: refetchPrayer,
-  } = useQuery({
+  const PRAYER_MAX_RETRIES = 4;
+  const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
+  const prayerQuery = useQuery({
     queryKey: ["prayer-times", coords?.lat, coords?.lng],
     queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng } } as any),
     enabled: !!coords,
@@ -514,9 +638,18 @@ function DeenPage() {
     // Exponential backoff: 500ms, 1s, 2s, 4s (max 8s). After 4 retries the
     // query settles into an error state and the grid surfaces the persistent
     // "Prayer times unavailable" card with a manual Retry button.
-    retry: 4,
-    retryDelay: (attempt) => Math.min(8_000, 500 * 2 ** attempt),
+    retry: PRAYER_MAX_RETRIES,
+    retryDelay: prayerRetryDelay,
   });
+  const {
+    data: prayerTimes,
+    isLoading: prayerLoading,
+    error: prayerError,
+    refetch: refetchPrayer,
+    isFetching: prayerFetching,
+    failureCount: prayerFailureCount,
+    errorUpdatedAt: prayerErrorUpdatedAt,
+  } = prayerQuery;
 
 
   // Celebrate streak milestone changes with a stronger pulse (bypasses cooldown).
@@ -718,6 +851,11 @@ function DeenPage() {
               done={data?.prayers ?? []}
               loading={prayerLoading}
               error={prayerError}
+              isFetching={prayerFetching}
+              failureCount={prayerFailureCount}
+              errorUpdatedAt={prayerErrorUpdatedAt}
+              maxRetries={PRAYER_MAX_RETRIES}
+              retryDelay={prayerRetryDelay}
               onRetry={() => refetchPrayer()}
               onRequestLocation={() => requestLocation({ notify: true } as any)}
               hasLocation={!!coords}
@@ -1051,6 +1189,14 @@ function DeenPage() {
           onSave={(patch) => settingsMut.mutate(patch)}
         />
       )}
+
+      {/* Dev-only: verifies coords rehydrate + prayer grid reloads cleanly. */}
+      <PrayerSyncHealthPanel
+        query={prayerQuery}
+        onSimulateReload={() => {
+          void refetchPrayer();
+        }}
+      />
     </div>
   );
 }

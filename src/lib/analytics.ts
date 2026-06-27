@@ -7,7 +7,11 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId } from "@/lib/current-user";
-import { validateEvent } from "@/lib/analytics-registry";
+import {
+  validateEvent,
+  type EventProps,
+  type KnownEventName,
+} from "@/lib/analytics-registry";
 
 export type AnalyticsEvent = {
   name: string;
@@ -79,6 +83,16 @@ function isRecentDuplicate(key: string, windowMs: number): boolean {
   return false;
 }
 
+// Compile-time-safe overloads: known events MUST pass the exact prop shape
+// from `EventProps`. Unknown event names fall through to the loose overload
+// so legacy / ad-hoc calls keep working without a hard breakage.
+export function track<K extends KnownEventName>(
+  name: K,
+  ...args: keyof EventProps[K] extends never
+    ? [props?: EventProps[K]]
+    : [props: EventProps[K]]
+): void;
+export function track(name: string, props?: Record<string, unknown>): void;
 export function track(name: string, props?: Record<string, unknown>) {
   // Optional short-window dedupe: caller can pass `__dedupe_key` (and optional
   // `__dedupe_ms`) to suppress a duplicate fired within the window. Used to
