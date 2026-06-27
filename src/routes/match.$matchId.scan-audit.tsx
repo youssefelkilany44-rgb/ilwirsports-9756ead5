@@ -71,7 +71,7 @@ function ScanAuditPage() {
       <div>
         <ShieldCheck className="mx-auto mb-4 h-12 w-12 text-emerald-glow" />
         <h1 className="font-display text-xl font-bold text-pearl">Sign in to view your scan history</h1>
-        <Link to="/auth" className="mt-4 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-2.5 text-sm font-bold text-onyx">Sign in</Link>
+        <Link to="/login" className="mt-4 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-2.5 text-sm font-bold text-onyx">Sign in</Link>
       </div>
     </div>
   );
