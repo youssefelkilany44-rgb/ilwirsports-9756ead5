@@ -844,8 +844,10 @@ function ChatPage() {
     let cancelled = false;
 
     // Refetch latest messages so anyone who was offline / locked-at-mount
-    // sees everything sent meanwhile when the socket comes back up.
-    (async () => {
+    // sees everything sent meanwhile when the socket comes back up. Also
+    // called on Realtime resubscribe and `online` events to recover from
+    // brief network drops without requiring a manual refresh.
+    const resyncMessages = async () => {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
@@ -877,10 +879,16 @@ function ChatPage() {
         profiles: profileCache.current.get(m.user_id) ?? null,
       })) as Msg[];
       setMessages((prev) => {
-        const pending = prev.filter((p) => p.pending && !hydrated.some((h) => h.id === p.id));
-        return [...hydrated, ...pending];
+        // Preserve still-pending optimistic rows + any local-only rows
+        // (e.g. realtime INSERTs that arrived after our select snapshot).
+        const knownIds = new Set(hydrated.map((h) => h.id));
+        const extras = prev.filter((p) => !knownIds.has(p.id) && (p.pending || p.id.startsWith("tmp_")));
+        const tail = prev.filter((p) => !knownIds.has(p.id) && !p.pending && !p.id.startsWith("tmp_"));
+        return [...hydrated, ...tail, ...extras];
       });
-    })();
+    };
+
+    void resyncMessages();
 
     let ch: ReturnType<typeof supabase.channel> | null = null;
     try {
@@ -974,20 +982,39 @@ function ChatPage() {
         setTypingUsers((prev) => ({ ...prev, [user_id]: { name, until: Date.now() + 3500 } }));
       });
 
-      try { void ch.subscribe(); } catch { /* swallow */ }
+      // Auto-resync after the realtime socket recovers (Supabase will call
+      // the subscribe callback again on reconnection).
+      try {
+        void ch.subscribe((status) => {
+          if (status === "SUBSCRIBED") void resyncMessages();
+        });
+      } catch { /* swallow */ }
       channelRef.current = ch;
     } catch {
       channelRef.current = null;
     }
 
+    // Network-aware resync: if the browser briefly drops offline, resync as
+    // soon as we're back online (covers cases where the socket stays open
+    // but missed inserts during the gap).
+    const onOnline = () => { void resyncMessages(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void resyncMessages();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       if (ch) {
         try { supabase.removeChannel(ch); } catch { /* swallow */ }
       }
       if (channelRef.current === ch) channelRef.current = null;
     };
   }, [sessionId, meId, allowed, readOnly]);
+
 
   // Subscribe to session row changes so chat_status flips propagate instantly.
   // Toast only fires on a REAL chat_status transition — the sessions row touch
