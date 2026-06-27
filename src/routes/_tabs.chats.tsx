@@ -89,7 +89,11 @@ function ChatsPage() {
             .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dm_threads" }, invalidate)
             .on("postgres_changes", { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` }, invalidate)
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "session_chat_messages" }, invalidate)
-            .on("postgres_changes", { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` }, invalidate),
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "session_chat_messages" }, invalidate)
+            .on("postgres_changes", { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` }, invalidate)
+            // Lock / unlock / end / cancellation flips the lifecycle chip and
+            // can move a row between the active / history filters — refresh.
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions" }, invalidate),
       );
       if (cancelled) { try { cleanup?.(); } catch {} cleanup = null; }
     })();
