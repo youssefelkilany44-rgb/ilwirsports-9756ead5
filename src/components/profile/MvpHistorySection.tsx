@@ -66,7 +66,16 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
         ) : awards.length === 0 ? (
           <div className="grid place-items-center py-6 text-center">
             <Crown className="mb-2 h-6 w-6 text-gold/40" />
-            <p className="text-sm text-mist">Your first award is waiting on the pitch.</p>
+            <p className="text-sm text-pearl">No session MVPs yet</p>
+            <p className="mt-1 text-xs text-mist">
+              Join a session, bring your A-game, and earn your first MVP vote.
+            </p>
+            <Link
+              to="/sessions"
+              className="mt-3 inline-flex rounded-full bg-gradient-emerald px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+            >
+              Find a session
+            </Link>
           </div>
         ) : (
           <ul className="divide-y divide-border/60">

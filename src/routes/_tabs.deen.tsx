@@ -224,6 +224,7 @@ type Coords = { lat: number; lng: number };
 function usePrayerLocation(): {
   coords: Coords | null;
   request: () => void;
+  clear: () => void;
   denied: boolean;
 } {
   const [coords, setCoords] = useState<Coords | null>(() => {
@@ -257,13 +258,22 @@ function usePrayerLocation(): {
     );
   };
 
-  // Auto-request once on mount when we have no cached coords.
+  const clear = () => {
+    setCoords(null);
+    setDenied(false);
+    try {
+      window.localStorage.removeItem(COORDS_STORAGE_KEY);
+    } catch {}
+  };
+
+  // Auto-request once on mount when we have no cached coords AND we haven't
+  // been denied. Once persisted, never re-prompt the browser permission.
   useEffect(() => {
     if (!coords && !denied) request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { coords, request, denied };
+  return { coords, request, clear, denied };
 }
 
 function PrayerTimesGrid({
@@ -475,7 +485,7 @@ function DeenPage() {
 
   // Real prayer times (replaces the old hardcoded mock).
   const prayerFn = useServerFn(getPrayerTimes);
-  const { coords, request: requestLocation } = usePrayerLocation();
+  const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
   const {
     data: prayerTimes,
     isLoading: prayerLoading,
@@ -695,6 +705,21 @@ function DeenPage() {
               onToggle={(key, isDone) => toggle.mutate({ prayer: key, done: !isDone })}
               canToggle={!!data}
             />
+            {coords && (
+              <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-mist">
+                Location saved ·{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearLocation();
+                    requestLocation();
+                  }}
+                  className="underline underline-offset-2 hover:text-pearl"
+                >
+                  Change
+                </button>
+              </p>
+            )}
 
           </motion.section>
 
