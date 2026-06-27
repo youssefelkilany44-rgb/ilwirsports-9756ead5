@@ -59,9 +59,19 @@ export type ReputationVerifyResult = {
   ok: boolean;
 };
 
+// Strict UUID validator — trims input, lowercases, then enforces uuid shape
+// so callers can't probe for non-uuid edge cases or whitespace bypasses.
+const VerifyInput = z.object({
+  userId: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .uuid({ message: "userId must be a valid uuid" }),
+});
+
 export const verifyReputationParity = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .inputValidator((d) => VerifyInput.parse(d))
   .handler(async ({ data, context }): Promise<ReputationVerifyResult> => {
     const { userId: viewerId } = context as any;
     await assertAdmin(viewerId);

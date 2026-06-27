@@ -81,15 +81,17 @@ function ReputationVerifierPage() {
       </form>
 
       {m.error && (
-        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-pearl">
+        <div role="alert" className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-pearl">
           {(m.error as Error).message}
         </div>
       )}
 
-      {result && (
-        <section className="mt-6 space-y-4">
+      {m.isPending && <VerifierSkeleton />}
+
+      {!m.isPending && result && (
+        <section className="mt-6 space-y-4" aria-live="polite">
           {!result.targetExists && (
-            <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
+            <div role="status" className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
               No profile found for this userId.
             </div>
           )}
@@ -195,6 +197,29 @@ function SideCard({
       <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist">{title}</p>
       <p className="mt-1 font-display text-4xl font-black text-gold">{ovr ?? "—"}</p>
       <p className="text-[11px] text-mist">{tier ?? "—"}</p>
+    </div>
+  );
+}
+
+function VerifierSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-live="polite"
+      aria-label="Verifying reputation parity"
+      className="mt-6 space-y-4"
+    >
+      <div className="h-14 rounded-2xl border border-border bg-card/40" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="h-24 rounded-2xl border border-border bg-card/40" />
+        <div className="h-24 rounded-2xl border border-border bg-card/40" />
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-border">
+        <div className="h-8 bg-card/40" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-9 border-t border-border bg-card/20" />
+        ))}
+      </div>
     </div>
   );
 }
