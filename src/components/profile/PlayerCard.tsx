@@ -4,11 +4,14 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
 import { Calendar, MapPin, Zap, Trophy, Shield, Sparkles, BadgeCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getPlayerInsights } from "@/lib/player-insights.functions";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
+import { useMembership } from "@/hooks/use-membership";
+import { hasPerk, requiredTierFor, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 
 
@@ -46,6 +49,7 @@ export function PlayerCard({
 }: Props) {
   const { user } = useAuth();
   const reduced = useReducedMotion();
+  const membership = useMembership();
   const insightsFn = useServerFn(getPlayerInsights);
   const statsFn = useServerFn(getAthleteStats);
 
@@ -71,6 +75,9 @@ export function PlayerCard({
   const stats = s?.stats ?? [];
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
   const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
+  const effectiveTier = (membership.tier ?? displayTier) as MembershipTier;
+  const canSeeAdvancedInsights = hasPerk(effectiveTier, "ai.advancedInsights");
+  const aiRequiredTier = requiredTierFor("ai.advancedInsights");
 
   const liveDot =
     live === "live"
@@ -318,7 +325,7 @@ export function PlayerCard({
           </div>
 
           {/* AI insights */}
-          {(data?.insights?.length ?? 0) > 0 && (
+          {canSeeAdvancedInsights && (data?.insights?.length ?? 0) > 0 && (
             <div className="relative mt-5 space-y-2">
               <p className="font-display text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
                 AI Insights
@@ -340,6 +347,23 @@ export function PlayerCard({
                   </motion.div>
                 );
               })}
+            </div>
+          )}
+
+          {!canSeeAdvancedInsights && (
+            <div className="relative mt-5 rounded-2xl border border-gold/30 bg-gold/[0.06] px-3 py-3 text-center">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
+                🔒 AI Insights — unlock with {aiRequiredTier}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-mist">
+                Pro coaching reveals the next move to raise your OVR fastest.
+              </p>
+              <Link
+                to={"/membership" as never}
+                className="mt-3 inline-flex rounded-full bg-gold px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90"
+              >
+                Unlock with {aiRequiredTier}
+              </Link>
             </div>
           )}
 
