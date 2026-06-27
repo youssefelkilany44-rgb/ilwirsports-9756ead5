@@ -20,6 +20,8 @@ import { TierName } from "@/components/identity/TierName";
 import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import { useOpenPlayer } from "@/components/identity/PlayerIdentityProvider";
 import { PeopleYouMightKnowRail } from "@/components/social/PeopleYouMightKnowRail";
+import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
+import { listIncomingFriendRequests } from "@/lib/social-extras.functions";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
@@ -63,6 +65,13 @@ function ChatsPage() {
   const [q, setQ] = useState("");
 
   const qc = useQueryClient();
+  const listRequestsFn = useServerFn(listIncomingFriendRequests);
+  const { data: requestsList } = useQuery({
+    queryKey: ["friend-requests-incoming"],
+    queryFn: () => listRequestsFn(),
+    staleTime: 30_000,
+  });
+  const requestCount = requestsList?.length ?? 0;
   const { data: rows = [], isLoading, isError, refetch } = useQuery<ChatRow[]>({
     queryKey: ["chats-overview"],
     queryFn: fetchChats,
@@ -93,7 +102,12 @@ function ChatsPage() {
             .on("postgres_changes", { event: "*", schema: "public", table: "session_chat_reads", filter: `user_id=eq.${uid}` }, invalidate)
             // Lock / unlock / end / cancellation flips the lifecycle chip and
             // can move a row between the active / history filters — refresh.
-            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions" }, invalidate),
+            .on("postgres_changes", { event: "UPDATE", schema: "public", table: "sessions" }, invalidate)
+            .on(
+              "postgres_changes",
+              { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
+              () => qc.invalidateQueries({ queryKey: ["friend-requests-incoming"] }),
+            ),
       );
       if (cancelled) { try { cleanup?.(); } catch {} cleanup = null; }
     })();
@@ -145,13 +159,24 @@ function ChatsPage() {
                 key={t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
+                  "relative flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
                   active
                     ? "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
                     : "text-mist",
                 )}
               >
                 {t}
+                {t === "requests" && requestCount > 0 && (
+                  <span
+                    aria-label={`${requestCount} pending`}
+                    className={cn(
+                      "ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
+                      active ? "bg-onyx/80 text-emerald-glow" : "bg-emerald-glow/20 text-emerald-glow",
+                    )}
+                  >
+                    {requestCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -207,7 +232,7 @@ function ChatsPage() {
 
       <main className="mt-4">
         {tab === "requests" ? (
-          <RequestsEmpty />
+          requestCount > 0 ? <FriendRequestsCard /> : <RequestsEmpty />
         ) : (
           <>
             {!searchActive && <SupportPinnedRows />}

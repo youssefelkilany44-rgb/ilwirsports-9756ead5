@@ -140,6 +140,14 @@ async function computeTotal(uid: string): Promise<number> {
     for (const n of counts) total += n;
   }
 
+  // --- Incoming friend requests (pending) ---
+  const { count: friendReqCount } = await supabase
+    .from("friendships")
+    .select("id", { count: "exact", head: true })
+    .eq("addressee_id", uid)
+    .eq("status", "pending");
+  total += friendReqCount ?? 0;
+
   return total;
 }
 
@@ -204,6 +212,13 @@ export function useChatsUnreadTotal(): number {
             // update so the badge stays accurate without a refresh.
             "postgres_changes",
             { event: "UPDATE", schema: "public", table: "sessions" },
+            () => void refresh(),
+          )
+          .on(
+            // Incoming friend request created / accepted / declined — keep
+            // the chats badge live without a refresh.
+            "postgres_changes",
+            { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
             () => void refresh(),
           ),
     );

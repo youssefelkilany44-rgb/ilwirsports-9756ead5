@@ -82,6 +82,7 @@ import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkelet
 
 import { CinematicPaymentStage } from "@/components/sessions/CinematicPaymentStage";
 import { AwaitingApprovalCard } from "@/components/sessions/AwaitingApprovalCard";
+import { ParticipantPaymentThread } from "@/components/sessions/ParticipantPaymentThread";
 import { ApprovalCelebration } from "@/components/sessions/ApprovalCelebration";
 import { getMyPayment } from "@/lib/payments-flow.functions";
 import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationScene";
@@ -1025,6 +1026,13 @@ function SessionDetailPageInner() {
               />
             )}
           <QrAttendancePass sessionId={sessionId} />
+          {me?.id && (
+            <ParticipantPaymentThread
+              sessionId={sessionId}
+              participantId={me.id}
+              hostId={s.host_id ?? null}
+            />
+          )}
         </section>
       )}
 
