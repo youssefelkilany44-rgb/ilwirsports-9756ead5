@@ -39,6 +39,8 @@ import { ReplyPreviewStrip, type QuoteSource } from "@/components/chat/ReplyQuot
 import { reconcileUnread, seedSeen } from "@/lib/chat-unread";
 import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
@@ -103,6 +105,8 @@ type Reaction = { id: string; message_id: string; user_id: string; emoji: string
 
 function ChatPage() {
   const { sessionId } = Route.useParams();
+  const { reduced: motionReduced } = useMotionPreference();
+  const chatSystemNotifs = useChatSystemNotifEnabled();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [text, setText] = useState("");
@@ -840,8 +844,10 @@ function ChatPage() {
     let cancelled = false;
 
     // Refetch latest messages so anyone who was offline / locked-at-mount
-    // sees everything sent meanwhile when the socket comes back up.
-    (async () => {
+    // sees everything sent meanwhile when the socket comes back up. Also
+    // called on Realtime resubscribe and `online` events to recover from
+    // brief network drops without requiring a manual refresh.
+    const resyncMessages = async () => {
       const { data: msgs } = await supabase
         .from("session_chat_messages")
         .select(
@@ -873,10 +879,16 @@ function ChatPage() {
         profiles: profileCache.current.get(m.user_id) ?? null,
       })) as Msg[];
       setMessages((prev) => {
-        const pending = prev.filter((p) => p.pending && !hydrated.some((h) => h.id === p.id));
-        return [...hydrated, ...pending];
+        // Preserve still-pending optimistic rows + any local-only rows
+        // (e.g. realtime INSERTs that arrived after our select snapshot).
+        const knownIds = new Set(hydrated.map((h) => h.id));
+        const extras = prev.filter((p) => !knownIds.has(p.id) && (p.pending || p.id.startsWith("tmp_")));
+        const tail = prev.filter((p) => !knownIds.has(p.id) && !p.pending && !p.id.startsWith("tmp_"));
+        return [...hydrated, ...tail, ...extras];
       });
-    })();
+    };
+
+    void resyncMessages();
 
     let ch: ReturnType<typeof supabase.channel> | null = null;
     try {
@@ -970,20 +982,39 @@ function ChatPage() {
         setTypingUsers((prev) => ({ ...prev, [user_id]: { name, until: Date.now() + 3500 } }));
       });
 
-      try { void ch.subscribe(); } catch { /* swallow */ }
+      // Auto-resync after the realtime socket recovers (Supabase will call
+      // the subscribe callback again on reconnection).
+      try {
+        void ch.subscribe((status) => {
+          if (status === "SUBSCRIBED") void resyncMessages();
+        });
+      } catch { /* swallow */ }
       channelRef.current = ch;
     } catch {
       channelRef.current = null;
     }
 
+    // Network-aware resync: if the browser briefly drops offline, resync as
+    // soon as we're back online (covers cases where the socket stays open
+    // but missed inserts during the gap).
+    const onOnline = () => { void resyncMessages(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void resyncMessages();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
       if (ch) {
         try { supabase.removeChannel(ch); } catch { /* swallow */ }
       }
       if (channelRef.current === ch) channelRef.current = null;
     };
   }, [sessionId, meId, allowed, readOnly]);
+
 
   // Subscribe to session row changes so chat_status flips propagate instantly.
   // Toast only fires on a REAL chat_status transition — the sessions row touch
@@ -1001,10 +1032,14 @@ function ChatPage() {
             setSessionMeta((prev) => {
               const nextStatus = (s.chat_status ?? prev.chat_status) as string;
               if (prev.chat_status !== nextStatus) {
-                if (nextStatus === "locked") toast("Chat locked by host");
-                else if (nextStatus === "ended") toast("Session chat archived");
-                else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
-                else if (nextStatus === "active") toast.success("Chat reopened");
+                // Respect per-user pref for system-message toasts; the durable
+                // SystemRow audit entry still renders regardless.
+                if (chatSystemNotifs) {
+                  if (nextStatus === "locked") toast("Chat locked by host");
+                  else if (nextStatus === "ended") toast("Session chat archived");
+                  else if (nextStatus === "cancelled") toast.error("Session cancelled — chat closed");
+                  else if (nextStatus === "active") toast.success("Chat reopened");
+                }
               }
               return {
                 ...prev,
@@ -1020,7 +1055,7 @@ function ChatPage() {
           },
         ),
     );
-  }, [sessionId]);
+  }, [sessionId, chatSystemNotifs]);
 
   async function hostLock() {
     const snap = sessionMeta;
@@ -1270,7 +1305,10 @@ function ChatPage() {
             <div
               role="status"
               aria-live="polite"
-              className="mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]"
+              className={cn(
+                "mx-4 mt-3 flex flex-col gap-1 rounded-2xl border border-[var(--emerald-core)]/20 bg-gradient-to-br from-[var(--emerald-core)]/[0.06] to-white/[0.02] px-3 py-2.5 text-center",
+                motionReduced ? "shadow-none" : "shadow-[0_0_30px_-15px_rgba(16,185,129,0.4)]",
+              )}
             >
               <span className="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-pearl">
                 <Lock className="h-3 w-3 text-[var(--emerald-glow)]" />
@@ -1426,7 +1464,8 @@ function ChatPage() {
                         </div>
                       )}
                       {m.kind === "system" ? (
-                        <SystemRow body={m.body} />
+                        <SystemRow body={m.body} createdAt={m.created_at} />
+
                       ) : (
                         <ChatBubble
                           variant="group"

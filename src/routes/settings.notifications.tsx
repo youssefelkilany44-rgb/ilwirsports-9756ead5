@@ -33,6 +33,10 @@ import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
 import { usePushState } from "@/hooks/use-push-state";
 import { BackButton } from "@/components/navigation/BackButton";
+import {
+  useChatSystemNotifEnabled,
+  setChatSystemNotifEnabled,
+} from "@/lib/chat-system-notif-prefs";
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: () => requireAuthClient(),
@@ -467,12 +471,32 @@ function NotificationsSettingsPage() {
           ))}
         </SettingsGroup>
 
+        {/* Chat lifecycle alerts (host lock / unlock / end) */}
+        <SettingsGroup title="Chat alerts" icon={MessageCircle}>
+          <ChatSystemNotifsRow />
+        </SettingsGroup>
+
         {/* Test push */}
         <SettingsGroup title="Try it" icon={Send}>
           <TestPushRow />
         </SettingsGroup>
       </main>
     </div>
+  );
+}
+
+function ChatSystemNotifsRow() {
+  const enabled = useChatSystemNotifEnabled();
+  return (
+    <ToggleRow
+      icon={MessageCircle}
+      label="Chat status alerts"
+      hint="Toast when a host locks, reopens, or ends a session chat. The in-chat audit row always remains."
+      checked={enabled}
+      state="idle"
+      loading={false}
+      onChange={(v) => setChatSystemNotifEnabled(v)}
+    />
   );
 }
 
