@@ -15,9 +15,35 @@ type Props = {
   onCollapse: () => void;
   className?: string;
   id?: string;
+  isSelf?: boolean;
+  playerName?: string;
 };
 
-export function InlineStatExplainer({ stat, onCollapse, className, id = "inline-stat-explainer" }: Props) {
+function possessiveName(name?: string) {
+  const safe = (name ?? "This player").trim() || "This player";
+  return `${safe}'s`;
+}
+
+function personalize(text: string | undefined, isSelf: boolean, playerName?: string) {
+  if (!text) return text;
+  if (isSelf) return text;
+  const owner = possessiveName(playerName);
+  const subject = (playerName ?? "this player").trim() || "this player";
+  return text
+    .replace(/\bYour\b/g, owner)
+    .replace(/\byour\b/g, owner)
+    .replace(/\bYou\b/g, subject)
+    .replace(/\byou\b/g, subject);
+}
+
+export function InlineStatExplainer({
+  stat,
+  onCollapse,
+  className,
+  id = "inline-stat-explainer",
+  isSelf = true,
+  playerName,
+}: Props) {
   const reduced = useReducedMotion();
 
   return (
@@ -44,7 +70,7 @@ export function InlineStatExplainer({ stat, onCollapse, className, id = "inline-
                 {stat.key} · {stat.label}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-pearl/90">
-                {stat.tip || "This reputation stat grows through consistent ILWIR activity."}
+                {personalize(stat.tip, isSelf, playerName) || "This reputation stat grows through consistent ILWIR activity."}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -71,7 +97,10 @@ export function InlineStatExplainer({ stat, onCollapse, className, id = "inline-
               Calculated / how to raise it
             </p>
             <p className="mt-1 text-xs leading-relaxed text-mist">
-              {stat.how || "Play more sessions, show up reliably, and keep building your sports community."}
+              {personalize(stat.how, isSelf, playerName) ||
+                (isSelf
+                  ? "Play more sessions, show up reliably, and keep building your sports community."
+                  : `${possessiveName(playerName)} stats grow from more sessions, reliable attendance, and community building.`)}
             </p>
           </div>
 
