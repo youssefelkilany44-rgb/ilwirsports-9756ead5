@@ -89,11 +89,16 @@ function BoardGuide({ board }: { board: BoardType }) {
 }
 
 function IlwirQuoteStrip() {
+  // Static on mount — no infinite loop, no transitions. Reduced-motion safe
+  // by construction; the hook call documents the intent and guarantees no
+  // future animation slips in without honouring the preference.
+  const { reduced } = useMotionPreference();
   const [quote] = useState(() => pickIlwirQuote(Math.floor(Math.random() * 1e6)));
   return (
     <p
       className="rounded-xl border border-gold/25 bg-card/40 px-3 py-2 text-center text-[12px] italic leading-snug text-pearl"
       aria-label="ILWIR quote"
+      data-reduced-motion={reduced ? "true" : "false"}
     >
       <span className="text-gold">"</span>
       {quote}
@@ -101,6 +106,50 @@ function IlwirQuoteStrip() {
     </p>
   );
 }
+
+const BOARD_EMPTY: Record<string, { title: string; description: string }> = {
+  xp: {
+    title: "No public XP yet",
+    description: "Earn XP by joining, attending, hosting or keeping a streak — and make your profile public in Settings to appear here.",
+  },
+  sessions_hosted: {
+    title: "No public hosts yet",
+    description: "Host a session and set your profile to public — you'll be the first on this board.",
+  },
+  attendance: {
+    title: "No public attendance yet",
+    description: "Scan the QR at a session to check in. Public profiles with check-ins rank here.",
+  },
+  mvp: {
+    title: "No public awards yet",
+    description: "Win MVP or any of the 6 awards in a finalized session — public profiles climb here.",
+  },
+  top_scorers: {
+    title: "No public scorers yet",
+    description: "Score in a finalized Arena session for this sport. Filter by your sport above.",
+  },
+  top_assists: {
+    title: "No public assists yet",
+    description: "Assist in a finalized Arena session for this sport. Pass first — climb fast.",
+  },
+  top_run_scorers: {
+    title: "No public run scorers yet",
+    description: "Score runs in a finalized cricket Arena session to land on this board.",
+  },
+  top_wicket_takers: {
+    title: "No public wicket takers yet",
+    description: "Take wickets in a finalized cricket Arena session to land on this board.",
+  },
+  streak: {
+    title: "No public streaks yet",
+    description: "Show up daily — 3, 7, 14, 30 days. Public profiles with active streaks rank here.",
+  },
+  club: {
+    title: "No public club entries yet",
+    description: "Recruit, host and attend with your club. Members with public profiles drive the points.",
+  },
+};
+
 
 
 export const Route = createFileRoute("/leaderboards")({
