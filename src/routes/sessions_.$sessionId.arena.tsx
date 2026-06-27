@@ -539,12 +539,38 @@ function ArenaInner({
     onError: onErr,
   });
   const [finalSummary, setFinalSummary] = useState<any | null>(null);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const finalizeM = useMutation({
     mutationFn: () => fnFinalize({ data: { session_id: sessionId } }),
     onSuccess: (r: any) => {
       setFinalSummary(r?.summary ?? null);
+      setFinalizeOpen(false);
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
       toast.success("Session finalized — banked to leaderboards");
+    },
+    onError: onErr,
+  });
+
+  // Edit / Reopen (Phase C3.7)
+  const fnEditGame = useServerFn(editGameRecord);
+  const fnReopenGame = useServerFn(reopenGame);
+  const editM = useMutation({
+    mutationFn: (v: Parameters<typeof editGameRecord>[0]["data"]) =>
+      fnEditGame({ data: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      toast.success("Game updated — your squad sees the change live");
+    },
+    onError: onErr,
+  });
+  const reopenM = useMutation({
+    mutationFn: (v: { game_number: number; restore_scores: boolean }) =>
+      fnReopenGame({ data: { session_id: sessionId, ...v } }),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      toast.success(`Game ${v.game_number} reopened — it's now the live game`);
     },
     onError: onErr,
   });
