@@ -40,6 +40,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getFriendlyDataError } from "@/lib/data-errors";
+import { track } from "@/lib/analytics";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
