@@ -1189,6 +1189,14 @@ function DeenPage() {
           onSave={(patch) => settingsMut.mutate(patch)}
         />
       )}
+
+      {/* Dev-only: verifies coords rehydrate + prayer grid reloads cleanly. */}
+      <PrayerSyncHealthPanel
+        query={prayerQuery}
+        onSimulateReload={() => {
+          void refetchPrayer();
+        }}
+      />
     </div>
   );
 }
