@@ -27,11 +27,13 @@ export const getMyStreak = createServerFn({ method: "GET" })
     const tier = (tierData as MembershipTier | null) ?? "free";
     const cap = hasPerk(tier, "streak.freezes2") ? 2 : 1;
 
-    const base = data ?? {
-      current_days: 0,
-      longest_days: 0,
-      freezes_available: cap,
-      last_active_date: null,
-    };
-    return { ...base, freezes_available: Math.min(base.freezes_available ?? 0, cap) || cap };
+    if (!data) {
+      return {
+        current_days: 0,
+        longest_days: 0,
+        freezes_available: cap,
+        last_active_date: null,
+      };
+    }
+    return { ...data, freezes_available: Math.min(data.freezes_available ?? 0, cap) };
   });
