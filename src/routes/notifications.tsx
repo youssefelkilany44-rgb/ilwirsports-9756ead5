@@ -38,6 +38,7 @@ function isClub(row: Row): boolean {
 }
 
 function iconFor(row: Row) {
+  if (row.type === "friend_request") return <UserPlus className="h-4 w-4 text-emerald-glow" />;
   if (row.type === "club_join_pending") return <UserPlus className="h-4 w-4 text-gold" />;
   if (row.type === "club_join_approved") return <Users className="h-4 w-4 text-emerald-glow" />;
   if (row.type === "club_join_rejected") return <UserMinus className="h-4 w-4 text-red-400" />;
@@ -47,6 +48,7 @@ function iconFor(row: Row) {
   if (isClub(row)) return <Users className="h-4 w-4 text-emerald-glow" />;
   if (row.type === "verification_earned") return <ShieldCheck className="h-4 w-4" />;
   if (row.type?.startsWith("support_")) return <MessageCircle className="h-4 w-4" />;
+  if (row.type === "payment_message") return <MessageCircle className="h-4 w-4 text-gold" />;
   if (row.type === "achievement" || row.type === "mvp_awarded") return <Trophy className="h-4 w-4" />;
   return null;
 }
