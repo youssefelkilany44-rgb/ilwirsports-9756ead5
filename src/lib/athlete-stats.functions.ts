@@ -11,7 +11,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computeCanonicalReputation } from "@/lib/reputation-compute.server";
-import type { OvrTier } from "@/lib/stat-meta";
+import { ovrTier } from "@/lib/stat-meta";
 
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
@@ -36,7 +36,7 @@ export type AthleteAchievement = {
 export type AthleteStatsOutput = {
   stats: StatBlock[];
   ovr: number;
-  tier: OvrTier;
+  tier: ReturnType<typeof ovrTier>;
   debug: {
     attended60: number;
     joined60: number;
