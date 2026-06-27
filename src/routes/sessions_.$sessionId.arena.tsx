@@ -1245,10 +1245,32 @@ function ArenaInner({
           <GameDetailSheet
             game={g as any}
             accent={themeTokens.accent}
+            canHost={canControl}
+            finalized={finalized}
             onClose={() => setGameDetailNum(null)}
+            onEdit={(patch) => editM.mutate({ session_id: sessionId, game_number: g.game_number, ...patch })}
+            onReopen={(restore) => {
+              reopenM.mutate({ game_number: g.game_number, restore_scores: restore });
+              setGameDetailNum(null);
+            }}
           />
         );
       })()}
+
+      {/* ───── Finalize-anytime confirm ───── */}
+      {finalizeOpen && (
+        <FinalizeConfirmSheet
+          summary={{
+            games: records?.completedGames?.length ?? 0,
+            goals: (records?.completedGames ?? []).reduce((s: number, g: any) => s + Number(g.left_score ?? 0) + Number(g.right_score ?? 0), 0),
+            mvpsPending: (records?.completedGames ?? []).filter((g: any) => !g.mvp_user_id).length,
+          }}
+          accent={themeTokens.accent}
+          pending={finalizeM.isPending}
+          onCancel={() => setFinalizeOpen(false)}
+          onConfirm={() => finalizeM.mutate()}
+        />
+      )}
 
       {/* ───── Finalize summary takeover ───── */}
       {finalSummary && (
