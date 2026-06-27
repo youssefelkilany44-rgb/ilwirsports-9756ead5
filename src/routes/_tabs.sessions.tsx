@@ -773,21 +773,7 @@ function SessionsPage() {
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         >
           {isMineTab && subTab === "history" && (grouped as any)?.historyTruncated && (
-            <div className="mb-3 mx-5 rounded-2xl border border-gold/30 bg-card/70 p-3 text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
-                Last {(grouped as any).historyDays ?? 30} days only
-              </p>
-              <p className="mt-1 text-xs text-mist">
-                Upgrade to keep every session, forever — no cutoff.
-              </p>
-              <Link
-                to="/membership"
-                hash="pro"
-                className="mt-2 inline-flex rounded-full bg-gradient-gold px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
-              >
-                Upgrade to see full history
-              </Link>
-            </div>
+            <HistoryTruncatedBanner days={(grouped as any).historyDays ?? 30} />
           )}
           <SessionsList
             list={displayList}
