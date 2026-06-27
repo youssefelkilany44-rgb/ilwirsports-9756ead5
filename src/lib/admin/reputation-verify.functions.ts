@@ -21,14 +21,17 @@ import {
   type CanonicalReputationStat,
 } from "@/lib/reputation-compute.server";
 
+// Generic error — never leak target existence or DB internals to non-admins.
+const FORBIDDEN = "Forbidden";
+
 async function assertAdmin(userId: string) {
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.includes("admin")) throw new Error("Admin access required");
+  // Canonical role check via the security-definer RPC so the verifier and
+  // the rest of the admin surface agree on who counts as an admin.
+  const { data, error } = await supabaseAdmin.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (error || data !== true) throw new Error(FORBIDDEN);
 }
 
 export type ReputationVerifyMismatch = {
