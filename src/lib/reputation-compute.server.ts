@@ -83,9 +83,20 @@ function cacheSet(userId: string, v: CanonicalReputationResult) {
     reputationCache.delete(k);
   }
 }
+/**
+ * Drop a user's canonical reputation cache entry so the next read recomputes
+ * from fresh xp_events / session_participants rows. Call from server fns
+ * that write XP, mark attendance, change streaks, or otherwise mutate any
+ * input to the compute. Cheap no-op if the entry isn't cached.
+ */
 export function invalidateReputationCache(userId?: string) {
   if (!userId) reputationCache.clear();
   else reputationCache.delete(userId);
+}
+
+/** Bulk variant for writers that mutate several users in one transaction. */
+export function invalidateReputationCacheMany(userIds: Iterable<string>) {
+  for (const id of userIds) reputationCache.delete(id);
 }
 
 export async function computeCanonicalReputation(
