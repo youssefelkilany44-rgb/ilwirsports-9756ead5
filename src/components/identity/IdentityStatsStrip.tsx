@@ -80,7 +80,10 @@ export function IdentityStatsStrip({ identity, streak, tier = "free", className 
   return (
     <div
       className={cn(
-        "mt-3 grid grid-cols-5 gap-1.5 rounded-2xl border border-gold/20 bg-background/40 p-2 backdrop-blur-md",
+        // Solid bg (no backdrop-filter) — backdrop-blur here creates its own
+        // stacking context and visibly bleeds through the Reputation expand
+        // modal's backdrop on Chromium. Solid surface = clean layering.
+        "mt-3 grid grid-cols-5 gap-1.5 rounded-2xl border border-gold/20 bg-onyx/80 p-2",
         className,
       )}
       aria-label="Player identity snapshot"
