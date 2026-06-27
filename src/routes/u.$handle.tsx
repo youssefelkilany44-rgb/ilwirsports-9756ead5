@@ -733,11 +733,12 @@ function AthleteReputationSection({ userId, name }: { userId: string; name?: str
   if (isLoading) {
     return (
       <section className="mt-6 px-5">
-        <div className="h-64 animate-pulse rounded-3xl bg-white/5" />
+        <ReputationRadarSkeleton />
       </section>
     );
   }
   if (!data) return null;
+
 
   // Derived AI insights (no LLM — pure rule-based, premium-feeling copy)
   const insights: string[] = [];
