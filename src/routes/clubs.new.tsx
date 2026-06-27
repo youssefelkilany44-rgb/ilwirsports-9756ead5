@@ -208,7 +208,10 @@ function NewClubPage() {
       </div>
 
       <div
-        className="fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
+        className={
+          (atLimit ? "hidden " : "") +
+          "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
+        }
         style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
       >
         <button
