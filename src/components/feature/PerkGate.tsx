@@ -3,8 +3,8 @@
  * required perk; otherwise renders a blurred preview with an upgrade CTA.
  *
  * Single gating primitive. ALL membership-gated UI flows through here.
- * Fail-OPEN on read errors (treats user as free + shows the locked state),
- * never crashes.
+ * Fail-CLOSED on loading/read errors: gated children never render until tier
+ * is confirmed and sufficient. Errors degrade to free via useMembership.
  */
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -24,7 +24,7 @@ export function PerkGate({
 }) {
   const { has, isLoading } = useMembership();
   const membershipsFlag = useFeatureFlag("memberships");
-  if (isLoading) return <>{children}</>;
+  if (isLoading) return fallback ? <>{fallback}</> : null;
   if (has(perk)) return <>{children}</>;
   if (fallback) return <>{fallback}</>;
 
