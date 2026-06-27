@@ -131,12 +131,22 @@ function NewClubPage() {
                 ? "Free members can run 1 club. Upgrade to Pro for 3, Elite for unlimited — plus more features."
                 : "Pro members can run 3 clubs. Upgrade to Elite for unlimited clubs and more features."}
             </p>
-            <div className="mt-4 flex justify-center gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {limit === 1 && (
+                <Link
+                  to="/membership"
+                  hash="pro"
+                  className="rounded-full bg-gradient-gold px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx"
+                >
+                  Upgrade to Pro
+                </Link>
+              )}
               <Link
                 to="/membership"
-                className="rounded-full bg-gradient-gold px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx"
+                hash="elite"
+                className="rounded-full bg-gradient-emerald px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
               >
-                See features
+                Upgrade to Elite
               </Link>
               <Link
                 to="/clubs"
