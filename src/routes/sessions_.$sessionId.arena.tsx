@@ -873,10 +873,20 @@ function ArenaInner({
             <button
               onClick={() => setQrOpen(true)}
               className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
-              aria-label="Show live mirror QR code"
-              title="Live mirror QR"
+              aria-label="Show QR code (live mirror or /play)"
+              title="QR code — toggle between live mirror and /play"
             >
               <QrCode className="h-5 w-5" />
+            </button>
+          )}
+          {canControl && (
+            <button
+              onClick={() => setAuditOpen(true)}
+              className="grid h-11 w-11 place-items-center rounded-full border border-white/15 text-white"
+              aria-label="Show host audit (edits and reopens)"
+              title="Host audit"
+            >
+              <ListChecks className="h-5 w-5" />
             </button>
           )}
           <button
