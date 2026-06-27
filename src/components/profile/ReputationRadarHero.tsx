@@ -68,8 +68,25 @@ function ReputationRadarHeroInner({ stats: input, title, subtitle, className }: 
   const stats = useMemo(() => enrichStats(input), [input]);
   const ovr = useMemo(() => computeOVR(stats), [stats]);
   const tier = ovrTier(ovr);
+  // Divergence guard: self (athlete-stats.functions) and public
+  // (reputation-public.functions) MUST feed the same 6 canonical keys into
+  // `enrichStats` / `computeOVR` / `ovrTier`. If a caller forgets a key or
+  // passes a 7th, log once so the mismatch is caught instead of silently
+  // rendering a wrong OVR. Behaviour stays unchanged for users.
+  useMemo(() => {
+    if (typeof window === "undefined") return;
+    const expected: StatKey[] = ["PAC", "DIS", "ATT", "IMM", "ENG", "STA"];
+    const got = new Set(stats.map((s) => s.key));
+    const missing = expected.filter((k) => !got.has(k));
+    const extra = stats.map((s) => s.key).filter((k) => !expected.includes(k as StatKey));
+    if (missing.length || extra.length) {
+      // eslint-disable-next-line no-console
+      console.warn("[ReputationRadar] OVR input shape drift", { missing, extra });
+    }
+  }, [stats]);
   const [active, setActive] = useState<RatedStat | null>(null);
   const toggleStat = (stat: RatedStat) => setActive((prev) => (prev?.key === stat.key ? null : stat));
+
 
   return (
     <div
