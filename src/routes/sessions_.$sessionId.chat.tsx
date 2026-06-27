@@ -1464,7 +1464,8 @@ function ChatPage() {
                         </div>
                       )}
                       {m.kind === "system" ? (
-                        <SystemRow body={m.body} />
+                        <SystemRow body={m.body} createdAt={m.created_at} />
+
                       ) : (
                         <ChatBubble
                           variant="group"
