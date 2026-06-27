@@ -43,6 +43,7 @@ import { getFriendlyDataError } from "@/lib/data-errors";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import { AiPlanCard } from "@/routes/_tabs.profile";
 import { CommunityPrayerCounter } from "@/components/deen/CommunityPrayerCounter";
+import { PrayerSyncHealthPanel } from "@/components/deen/PrayerSyncHealthPanel";
 
 export const Route = createFileRoute("/_tabs/deen")({
   head: () => ({
