@@ -1539,6 +1539,7 @@ function ChatPage() {
                 className="fixed left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-onyx/80 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl shadow-2xl backdrop-blur-xl transition-[bottom] duration-300 ease-[var(--ease-spring)]"
                 style={{ bottom: "calc(var(--composer-offset) + 4.75rem)" }}
                 aria-label="Scroll to newest message"
+                title={unreadCount > 0 ? `${unreadCount} new message${unreadCount === 1 ? "" : "s"} since you last opened this chat. Counts only messages from others (system notices and your own messages are excluded), and updates as the list scrolls.` : "Jump to the latest message"}
               >
                 <ArrowDown className="h-3.5 w-3.5 text-[var(--emerald-glow)]" />
                 {unreadCount > 0 ? (
