@@ -232,7 +232,7 @@ function ChatsPage() {
 
       <main className="mt-4">
         {tab === "requests" ? (
-          <RequestsEmpty />
+          requestCount > 0 ? <FriendRequestsCard /> : <RequestsEmpty />
         ) : (
           <>
             {!searchActive && <SupportPinnedRows />}
