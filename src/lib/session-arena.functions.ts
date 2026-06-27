@@ -438,7 +438,17 @@ export const endGameAndRotate = createServerFn({ method: "POST" })
       accumulated_paused_ms: 0,
       left_score: 0,
       right_score: 0,
-      game_number: Number((cur as any).game_number ?? 1) + 1,
+      game_number: await (async () => {
+        const { data: maxRow } = await supabase
+          .from("session_game_log")
+          .select("game_number")
+          .eq("session_id", data.session_id)
+          .order("game_number", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const maxN = Number((maxRow as any)?.game_number ?? 0);
+        return Math.max(Number((cur as any).game_number ?? 1) + 1, maxN + 1);
+      })(),
       updated_by: userId,
       updated_at: new Date().toISOString(),
     };
@@ -1307,4 +1317,172 @@ export const getArenaMatchRecords = createServerFn({ method: "POST" })
       leftRoster,
       rightRoster,
     };
+  });
+
+/* ───────────────────────── editGameRecord ─────────────────────────
+ * Host-only. Edit a completed game's score / winner / MVP / goal list
+ * in place. Recomputes via session_goals overwrite when `goals` is
+ * provided. Blocked once the session is finalized. */
+export const editGameRecord = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      session_id: z.string().uuid(),
+      game_number: z.number().int().positive(),
+      left_score: z.number().int().min(0).optional(),
+      right_score: z.number().int().min(0).optional(),
+      winner_side: z.enum(["left", "right", "draw"]).optional(),
+      mvp_user_id: z.string().uuid().nullable().optional(),
+      goals: z.array(z.object({
+        side: z.enum(["left", "right"]),
+        scorer_user_id: z.string().uuid().nullable().optional(),
+        assist_user_id: z.string().uuid().nullable().optional(),
+      })).optional(),
+    }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const meta = await loadSessionMeta(supabase, data.session_id);
+    if (meta.host_id !== userId) throw new Error("HOST_ONLY");
+    const { data: state } = await supabase
+      .from("session_match_state")
+      .select("finalized_at")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if ((state as any)?.finalized_at) {
+      throw new Error("FINALIZED");
+    }
+    const { data: existing } = await supabase
+      .from("session_game_log")
+      .select("id,left_team_id,right_team_id")
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number)
+      .maybeSingle();
+    if (!existing) throw new Error("GAME_NOT_FOUND");
+    const patch: Record<string, any> = {};
+    if (data.left_score !== undefined) patch.left_score = data.left_score;
+    if (data.right_score !== undefined) patch.right_score = data.right_score;
+    if (data.winner_side !== undefined) {
+      patch.winner_side = data.winner_side;
+      patch.winner_team_id =
+        data.winner_side === "left"
+          ? (existing as any).left_team_id
+          : data.winner_side === "right"
+            ? (existing as any).right_team_id
+            : null;
+    }
+    if (data.mvp_user_id !== undefined) patch.mvp_user_id = data.mvp_user_id;
+    if (Object.keys(patch).length) {
+      const { error } = await supabase
+        .from("session_game_log")
+        .update(patch)
+        .eq("id", (existing as any).id);
+      if (error) throw error;
+    }
+    if (data.goals) {
+      await supabase
+        .from("session_goals")
+        .delete()
+        .eq("session_id", data.session_id)
+        .eq("game_number", data.game_number);
+      if (data.goals.length) {
+        const rows = data.goals.map((g) => ({
+          session_id: data.session_id,
+          game_number: data.game_number,
+          game_log_id: (existing as any).id,
+          side: g.side,
+          team_id:
+            g.side === "left"
+              ? (existing as any).left_team_id
+              : (existing as any).right_team_id,
+          scorer_user_id: g.scorer_user_id ?? null,
+          assist_user_id: g.assist_user_id ?? null,
+          created_by: userId,
+        }));
+        const { error } = await supabase.from("session_goals").insert(rows);
+        if (error) throw error;
+      }
+    }
+    try {
+      await supabase.from("session_chat_messages").insert({
+        session_id: data.session_id,
+        user_id: userId,
+        kind: "system",
+        body: `Host edited the record for Game ${data.game_number}.`,
+      });
+    } catch {/* non-fatal */}
+    return { ok: true };
+  });
+
+/* ───────────────────────── reopenGame ─────────────────────────
+ * Host-only. Reopen a completed game as the live game. Removes the
+ * old log row + its goal rows so the replay records cleanly. The
+ * next "Next Game" advances to max(game_number)+1, so later games
+ * keep their numbering. Blocked after finalize. */
+export const reopenGame = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) =>
+    z.object({
+      session_id: z.string().uuid(),
+      game_number: z.number().int().positive(),
+      restore_scores: z.boolean().optional(),
+    }).parse(d),
+  )
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    const meta = await loadSessionMeta(supabase, data.session_id);
+    if (meta.host_id !== userId) throw new Error("HOST_ONLY");
+    const { data: state } = await supabase
+      .from("session_match_state")
+      .select("finalized_at")
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if ((state as any)?.finalized_at) throw new Error("FINALIZED");
+    const { data: log } = await supabase
+      .from("session_game_log")
+      .select(
+        "id,game_number,left_team_id,right_team_id,left_label,right_label,left_score,right_score",
+      )
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number)
+      .maybeSingle();
+    if (!log) throw new Error("GAME_NOT_FOUND");
+    const restore = !!data.restore_scores;
+    const patch: Record<string, any> = {
+      status: "idle",
+      started_at_ms: null,
+      accumulated_paused_ms: 0,
+      game_number: data.game_number,
+      left_team_id: (log as any).left_team_id,
+      right_team_id: (log as any).right_team_id,
+      left_label: (log as any).left_label,
+      right_label: (log as any).right_label,
+      left_score: restore ? Number((log as any).left_score ?? 0) : 0,
+      right_score: restore ? Number((log as any).right_score ?? 0) : 0,
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await supabase
+      .from("session_match_state")
+      .update(patch)
+      .eq("session_id", data.session_id);
+    if (error) throw error;
+    await supabase
+      .from("session_goals")
+      .delete()
+      .eq("session_id", data.session_id)
+      .eq("game_number", data.game_number);
+    await supabase
+      .from("session_game_log")
+      .delete()
+      .eq("id", (log as any).id);
+    try {
+      await supabase.from("session_chat_messages").insert({
+        session_id: data.session_id,
+        user_id: userId,
+        kind: "system",
+        body: `Host reopened Game ${data.game_number} — it's now the live game again.`,
+      });
+    } catch {/* non-fatal */}
+    return { ok: true };
   });

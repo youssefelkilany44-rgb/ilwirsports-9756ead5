@@ -36,8 +36,12 @@ import {
   setGameMvp,
   finalizeSessionArena,
   getArenaMatchRecords,
+  editGameRecord,
+  reopenGame,
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
+import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
+import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
@@ -535,12 +539,37 @@ function ArenaInner({
     onError: onErr,
   });
   const [finalSummary, setFinalSummary] = useState<any | null>(null);
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
   const finalizeM = useMutation({
     mutationFn: () => fnFinalize({ data: { session_id: sessionId } }),
     onSuccess: (r: any) => {
       setFinalSummary(r?.summary ?? null);
+      setFinalizeOpen(false);
       qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
       toast.success("Session finalized — banked to leaderboards");
+    },
+    onError: onErr,
+  });
+
+  // Edit / Reopen (Phase C3.7)
+  const fnEditGame = useServerFn(editGameRecord);
+  const fnReopenGame = useServerFn(reopenGame);
+  const editM = useMutation({
+    mutationFn: (v: any) => fnEditGame({ data: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      toast.success("Game updated — your squad sees the change live");
+    },
+    onError: onErr,
+  });
+  const reopenM = useMutation({
+    mutationFn: (v: { game_number: number; restore_scores: boolean }) =>
+      fnReopenGame({ data: { session_id: sessionId, ...v } }),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ["arena-records", sessionId] });
+      qc.invalidateQueries({ queryKey: ["arena-state", sessionId] });
+      toast.success(`Game ${v.game_number} reopened — it's now the live game`);
     },
     onError: onErr,
   });
@@ -809,6 +838,17 @@ function ArenaInner({
               className="h-2 w-24 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             />
           </div>
+          {canControl && !finalized && (
+            <button
+              onClick={() => setFinalizeOpen(true)}
+              className="hidden h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-bold uppercase tracking-[0.18em] text-yellow-200 sm:inline-flex"
+              style={{ borderColor: "#facc1566", background: "linear-gradient(180deg,#3a2e07,#1a1404)" }}
+              aria-label="Finalize session now and bank stats to leaderboards"
+              title="Finalize anytime — ends scoring and banks stats"
+            >
+              🏁 Finalize
+            </button>
+          )}
           {canControl && (
             <button
               onClick={() => setQrOpen(true)}
@@ -836,6 +876,11 @@ function ArenaInner({
           </Link>
         </div>
       </header>
+
+      {/* Persistent /play corner mark — every clip carries the brand. */}
+      <div className="pointer-events-none absolute bottom-2 right-2 z-20 sm:bottom-3 sm:right-3">
+        <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
+      </div>
 
       {showProMirrorGate ? (
         <div className="flex flex-1 items-center justify-center p-8">
@@ -1061,6 +1106,19 @@ function ArenaInner({
                 />
               </div>
             )}
+            {/* Rotating ILWIR quote — idle + between games. Reduced-motion:
+                only changes on game/state transitions, never animates. */}
+            {(state?.status === "idle" || state?.status === "ended") && (
+              <div className="col-span-full flex flex-col items-center gap-1 [@media(min-aspect-ratio:5/4)]:col-span-3">
+                <p
+                  className="max-w-2xl text-center font-display text-sm italic text-white/70 sm:text-base"
+                  aria-live="polite"
+                >
+                  "{pickArenaQuote(Number(state?.game_number ?? 1))}"
+                </p>
+                <ArenaPlayMark variant="hero" reducedMotion={reducedMotion} className="mt-1" />
+              </div>
+            )}
           </main>
 
           {/* Control bar */}
@@ -1205,10 +1263,32 @@ function ArenaInner({
           <GameDetailSheet
             game={g as any}
             accent={themeTokens.accent}
+            canHost={canControl}
+            finalized={finalized}
             onClose={() => setGameDetailNum(null)}
+            onEdit={(patch) => editM.mutate({ session_id: sessionId, game_number: g.game_number, ...patch })}
+            onReopen={(restore) => {
+              reopenM.mutate({ game_number: g.game_number, restore_scores: restore });
+              setGameDetailNum(null);
+            }}
           />
         );
       })()}
+
+      {/* ───── Finalize-anytime confirm ───── */}
+      {finalizeOpen && (
+        <FinalizeConfirmSheet
+          summary={{
+            games: records?.completedGames?.length ?? 0,
+            goals: (records?.completedGames ?? []).reduce((s: number, g: any) => s + Number(g.left_score ?? 0) + Number(g.right_score ?? 0), 0),
+            mvpsPending: (records?.completedGames ?? []).filter((g: any) => !g.mvp_user_id).length,
+          }}
+          accent={themeTokens.accent}
+          pending={finalizeM.isPending}
+          onCancel={() => setFinalizeOpen(false)}
+          onConfirm={() => finalizeM.mutate()}
+        />
+      )}
 
       {/* ───── Finalize summary takeover ───── */}
       {finalSummary && (
@@ -1773,7 +1853,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
 
 /* ──────────────────────── GameDetailSheet ──────────────────────── */
 const GameDetailSheet = memo(function GameDetailSheet({
-  game, accent, onClose,
+  game, accent, canHost = false, finalized = false, onClose, onEdit, onReopen,
 }: {
   game: {
     game_number: number;
@@ -1783,7 +1863,11 @@ const GameDetailSheet = memo(function GameDetailSheet({
     goals: Array<{ side: string; scorer_name: string | null; assist_name: string | null }>;
   };
   accent: string;
+  canHost?: boolean;
+  finalized?: boolean;
   onClose: () => void;
+  onEdit?: (patch: { left_score?: number; right_score?: number; winner_side?: "left" | "right" | "draw" }) => void;
+  onReopen?: (restoreScores: boolean) => void;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -1791,6 +1875,10 @@ const GameDetailSheet = memo(function GameDetailSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const panelRef = useDialogFocus<HTMLDivElement>();
+  const [editing, setEditing] = useState(false);
+  const [confirmReopen, setConfirmReopen] = useState(false);
+  const [left, setLeft] = useState<number>(Number(game.left_score ?? 0));
+  const [right, setRight] = useState<number>(Number(game.right_score ?? 0));
   return (
     <div
       className="absolute inset-0 z-40 grid place-items-center bg-black/70 p-4"
@@ -1819,13 +1907,148 @@ const GameDetailSheet = memo(function GameDetailSheet({
             ))
           )}
         </div>
-        <div className="mt-4 flex justify-end">
+
+        {canHost && !finalized && editing && (
+          <div className="mt-5 rounded-2xl border border-white/15 bg-black/40 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Edit final score</p>
+            <p className="mt-1 text-[11px] text-white/50">Changes this recorded game. Your squad sees the update live.</p>
+            <div className="mt-3 flex items-center justify-center gap-3 text-white">
+              <label className="flex items-center gap-2 text-sm">
+                <span className="w-16 text-right text-white/70">{game.left_label ?? "A"}</span>
+                <input type="number" min={0} value={left} onChange={(e) => setLeft(Math.max(0, Number(e.target.value) || 0))} className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums" aria-label="Left score" />
+              </label>
+              <span className="text-white/40">–</span>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="number" min={0} value={right} onChange={(e) => setRight(Math.max(0, Number(e.target.value) || 0))} className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center text-lg font-bold tabular-nums" aria-label="Right score" />
+                <span className="w-16 text-left text-white/70">{game.right_label ?? "B"}</span>
+              </label>
+            </div>
+            <div className="mt-3 flex justify-end gap-2">
+              <button onClick={() => setEditing(false)} className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white">Cancel</button>
+              <button
+                onClick={() => {
+                  if (!onEdit) return;
+                  const winner_side = left === right ? "draw" : left > right ? "left" : "right";
+                  onEdit({ left_score: left, right_score: right, winner_side });
+                  setEditing(false);
+                }}
+                className="min-h-[40px] rounded-full px-4 text-xs font-bold text-black"
+                style={{ background: accent }}
+              >
+                Save edits
+              </button>
+            </div>
+          </div>
+        )}
+
+        {canHost && !finalized && confirmReopen && (
+          <div className="mt-5 rounded-2xl border border-rose-400/40 bg-rose-950/30 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-rose-300">⚠ Reopen Game {game.game_number}</p>
+            <p className="mt-1 text-[12px] text-white/80">
+              Reopening Game {game.game_number} makes it the live game again. The current recorded scores will be removed and replayed.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <button onClick={() => setConfirmReopen(false)} className="min-h-[40px] rounded-full border border-white/20 px-4 text-xs font-bold text-white">Cancel</button>
+              <button
+                onClick={() => onReopen?.(true)}
+                className="min-h-[40px] rounded-full border border-white/25 px-4 text-xs font-bold text-white"
+              >
+                Reopen — keep current score
+              </button>
+              <button
+                onClick={() => onReopen?.(false)}
+                className="min-h-[40px] rounded-full px-4 text-xs font-bold text-black"
+                style={{ background: "#fb7185" }}
+              >
+                Reopen — reset score
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap justify-end gap-2">
+          {canHost && !finalized && !editing && !confirmReopen && (
+            <>
+              <button
+                onClick={() => setEditing(true)}
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-xs font-bold uppercase tracking-[0.18em] text-white"
+                title="Adjust this game's recorded score"
+              >
+                ✏ Edit game
+              </button>
+              <button
+                onClick={() => setConfirmReopen(true)}
+                className="min-h-[44px] rounded-full border border-rose-400/40 px-4 text-xs font-bold uppercase tracking-[0.18em] text-rose-200"
+                title="Set this game back as the live game to replay it"
+              >
+                ↻ Redo game
+              </button>
+            </>
+          )}
+          {canHost && finalized && (
+            <span className="self-center text-[11px] text-white/50">Finalized — edit/redo not allowed.</span>
+          )}
           <button
             onClick={onClose}
             className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black"
             style={{ background: accent }}
           >
             Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+/* ──────────────────── FinalizeConfirmSheet (Phase C3.7) ────────────────────
+ * Host-facing confirmation invoked from the header "Finalize" button or any
+ * other persistent control. Surfaces a quick summary + a warning so hosts
+ * can finalize anytime — including with zero games recorded. */
+const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
+  summary, accent, pending = false, onCancel, onConfirm,
+}: {
+  summary: { games: number; goals: number; mvpsPending: number };
+  accent: string;
+  pending?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  const panelRef = useDialogFocus<HTMLDivElement>();
+  const zero = summary.games === 0;
+  return (
+    <div className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Finalize session">
+      <div ref={panelRef} tabIndex={-1} className="w-full max-w-md rounded-3xl border border-yellow-400/40 bg-[#0b0f10] p-6 focus:outline-none">
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-yellow-200">Finalize session</p>
+        <h3 className="mt-1 font-display text-2xl font-bold text-white">🏁 Bank stats to leaderboards</h3>
+        <p className="mt-2 text-sm text-white/75">
+          {zero
+            ? "No games recorded yet — finalize on attendance only?"
+            : `${summary.games} game${summary.games === 1 ? "" : "s"} recorded · ${summary.goals} goal${summary.goals === 1 ? "" : "s"}${summary.mvpsPending ? ` · MVPs pending: ${summary.mvpsPending}` : ""}.`}
+        </p>
+        <p className="mt-3 rounded-xl border border-yellow-400/25 bg-yellow-500/5 p-3 text-[12px] text-yellow-100">
+          Finalizing ends scoring and banks stats to the leaderboards. You can't add more games after this.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            onClick={onCancel}
+            disabled={pending}
+            className="min-h-[44px] rounded-full border border-white/20 px-5 text-sm font-bold text-white disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={pending}
+            className="min-h-[44px] rounded-full px-5 text-sm font-bold text-black disabled:opacity-60"
+            style={{ background: accent }}
+          >
+            {pending ? "Finalizing…" : zero ? "Finalize (attendance)" : "Finalize now"}
           </button>
         </div>
       </div>
