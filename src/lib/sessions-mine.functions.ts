@@ -118,13 +118,33 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     const socialById = new Map(enriched.map((r) => [r.id, (r as any).venue_social ?? null]));
     const withBadge = (arr: any[]) => arr.map((s) => ({ ...s, venue_badge: badgeById.get(s.id) ?? null, venue_social: socialById.get(s.id) ?? null }));
 
+    // ── M1: 30-day history cutoff for non-(history.full) tiers. ─────────
+    // Pro/Elite see unlimited history; free/plus are capped at the last
+    // 30 days. We surface `historyTruncated` so the UI can show an upsell.
+    const { hasPerk, FREE_LIMITS } = await import("@/lib/membership-perks");
+    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: userId,
+    });
+    const tier = (tierData as "free" | "plus" | "pro" | "elite" | null) ?? "free";
+    const hasFullHistory = hasPerk(tier, "history.full");
+    const cutoffMs = now - FREE_LIMITS.historyDays * 24 * 60 * 60 * 1000;
+    const inWindow = (s: any) => new Date(s.start_at).getTime() >= cutoffMs;
+    const completedScoped = hasFullHistory ? completed : completed.filter(inWindow);
+    const archivedScoped = hasFullHistory ? archived : archived.filter(inWindow);
+    const historyTruncated =
+      !hasFullHistory &&
+      (completed.length !== completedScoped.length ||
+        archived.length !== archivedScoped.length);
+
     return {
       active: withBadge(active).sort(sortAsc),
       upcoming: withBadge(upcoming).sort(sortAsc),
       hosting: withBadge(hosting).sort(sortAsc),
       invited: withBadge(invited).sort(sortAsc),
       pending: withBadge(pending).sort(sortAsc),
-      completed: withBadge(completed).sort(sortDesc),
-      archived: withBadge(archived).sort(sortDesc),
+      completed: withBadge(completedScoped).sort(sortDesc),
+      archived: withBadge(archivedScoped).sort(sortDesc),
+      historyTruncated,
+      historyDays: hasFullHistory ? null : FREE_LIMITS.historyDays,
     };
   });

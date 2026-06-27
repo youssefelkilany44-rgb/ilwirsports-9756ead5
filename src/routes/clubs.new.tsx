@@ -3,7 +3,7 @@ import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Shield } from "lucide-react";
+import { ArrowLeft, Loader2, Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
@@ -11,6 +11,9 @@ import { createClub } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { BackButton } from "@/components/navigation/BackButton";
+import { useMembership } from "@/hooks/use-membership";
+import { hasPerk } from "@/lib/membership-perks";
+import { useUserId } from "@/hooks/use-user-id";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: () => requireAuthClient(),
@@ -32,6 +35,30 @@ function NewClubPage() {
   const [sportId, setSportId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
+
+  // Mirror the server-side tier guard. Show an upsell instead of the form
+  // when the user has hit their club limit.
+  const membership = useMembership();
+  const tier = membership.tier ?? "free";
+  const uid = useUserId();
+  const { data: ownedCount } = useQuery({
+    queryKey: ["my-owned-clubs-count", uid],
+    enabled: !!uid,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("clubs")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_id", uid!);
+      return count ?? 0;
+    },
+    staleTime: 30_000,
+  });
+  const limit = hasPerk(tier, "clubs.unlimited")
+    ? Infinity
+    : hasPerk(tier, "clubs.three")
+      ? 3
+      : 1;
+  const atLimit = typeof ownedCount === "number" && ownedCount >= limit;
 
   const { data: sports } = useQuery({
     queryKey: ["sports"],
@@ -90,7 +117,40 @@ function NewClubPage() {
         <p className="font-display text-base font-bold text-pearl">New Club</p>
       </header>
 
-      <div className="space-y-5 p-5">
+      {atLimit && (
+        <div className="space-y-5 p-5">
+          <div className="rounded-3xl border border-gold/30 bg-card p-6 text-center shadow-gold-soft">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
+              <Lock className="h-5 w-5 text-onyx" />
+            </div>
+            <p className="mt-4 font-display text-lg font-bold text-pearl">
+              You've reached your club limit
+            </p>
+            <p className="mt-2 text-sm text-mist">
+              {limit === 1
+                ? "Free members can run 1 club. Upgrade to Pro for 3, Elite for unlimited — plus more features."
+                : "Pro members can run 3 clubs. Upgrade to Elite for unlimited clubs and more features."}
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              <Link
+                to="/membership"
+                className="rounded-full bg-gradient-gold px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-onyx"
+              >
+                See features
+              </Link>
+              <Link
+                to="/clubs"
+                className="rounded-full border border-border px-5 py-2 text-[12px] font-bold uppercase tracking-[0.22em] text-mist"
+              >
+                Back to clubs
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className={atLimit ? "hidden" : "space-y-5 p-5"}>
+
         <Field label="Club name">
           <input
             value={name}
@@ -148,7 +208,10 @@ function NewClubPage() {
       </div>
 
       <div
-        className="fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
+        className={
+          (atLimit ? "hidden " : "") +
+          "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
+        }
         style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
       >
         <button
