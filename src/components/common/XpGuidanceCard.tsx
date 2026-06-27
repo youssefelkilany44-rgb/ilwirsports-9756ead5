@@ -140,29 +140,37 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
 
       {open && (
         <div className="mt-3 space-y-3 border-t border-border/40 pt-3">
-          <div>
+          <div className="space-y-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
-              Earn XP
+              Earn XP — every action counts
             </p>
-            <ul className="mt-1.5 space-y-1">
-              {EARN_ROWS.map((r) => (
-                <li
-                  key={r.label}
-                  className="flex items-center justify-between text-[12px] text-pearl"
-                >
-                  <span>
-                    {r.label}
-                    {r.note && (
-                      <span className="ml-1.5 text-[10px] text-mist">({r.note})</span>
-                    )}
-                  </span>
-                  <span className="font-semibold tabular-nums text-emerald-glow">
-                    +{r.xp}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            {EARN_GROUPS.map((g) => (
+              <div key={g.title} className="rounded-xl border border-border/40 bg-card/40 p-2.5">
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-emerald-glow/90">
+                  {g.title}
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {g.rows.map((r) => (
+                    <li
+                      key={r.label}
+                      className="flex items-start justify-between gap-3 text-[12px] text-pearl"
+                    >
+                      <span className="min-w-0">
+                        {r.label}
+                        {r.note && (
+                          <span className="ml-1.5 text-[10px] text-mist">— {r.note}</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-semibold tabular-nums text-emerald-glow">
+                        {r.xp}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
+
 
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
