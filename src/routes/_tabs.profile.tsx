@@ -485,7 +485,7 @@ function ProfilePage() {
       />
 
       {/* ============ Athlete Stats System ============ */}
-      {athleteStatsQ.data && (
+      {athleteStatsQ.data ? (
         <section className="mx-5 mt-5 space-y-4">
           <ReputationRadarHero
             stats={athleteStatsQ.data.stats}
@@ -505,7 +505,12 @@ function ProfilePage() {
             />
           ) : null}
         </section>
-      )}
+      ) : athleteStatsQ.isLoading || athleteStatsQ.isFetching ? (
+        <section className="mx-5 mt-5 space-y-4">
+          <ReputationRadarSkeleton />
+        </section>
+      ) : null}
+
 
       <ProfileTopAchievements />
 
