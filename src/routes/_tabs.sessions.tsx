@@ -1260,3 +1260,37 @@ function SessionsList({
     </section>
   );
 }
+
+function HistoryTruncatedBanner({ days }: { days: number }) {
+  useEffect(() => {
+    try {
+      import("@/lib/analytics").then(({ track }) =>
+        track("upgrade_banner_impression", { surface: "sessions_history", perk: "history.full", days }),
+      );
+    } catch {}
+  }, [days]);
+  return (
+    <div className="mb-3 mx-5 rounded-2xl border border-gold/30 bg-card/70 p-3 text-center">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+        Last {days} days only
+      </p>
+      <p className="mt-1 text-xs text-mist">
+        Upgrade to keep every session, forever — no cutoff.
+      </p>
+      <Link
+        to="/membership"
+        hash="pro"
+        onClick={() => {
+          try {
+            import("@/lib/analytics").then(({ track }) =>
+              track("upgrade_banner_click", { surface: "sessions_history", perk: "history.full", target_tier: "pro" }),
+            );
+          } catch {}
+        }}
+        className="mt-2 inline-flex rounded-full bg-gradient-gold px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx"
+      >
+        Upgrade to see full history
+      </Link>
+    </div>
+  );
+}
