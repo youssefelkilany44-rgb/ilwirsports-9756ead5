@@ -83,17 +83,26 @@ export function RsvpCard({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const raw = params.get("rsvp");
-    if (!raw) return;
-    const v = raw.toLowerCase() as Status;
-    if (v !== "in" && v !== "late" && v !== "out") return;
+    if (!params.has("rsvp")) return;
+    const raw = params.get("rsvp") ?? "";
 
-    // Clean URL first so we never loop on re-renders.
+    // Always strip the param first so we never loop on re-renders.
     params.delete("rsvp");
     const qs = params.toString();
     const next =
       window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
     window.history.replaceState(null, "", next);
+
+    const v = raw.trim().toLowerCase();
+    if (v !== "in" && v !== "late" && v !== "out") {
+      // Invalid/missing value — surface a clear toast and DO NOT open the modal.
+      toast.error("That RSVP link wasn't valid.", {
+        description: raw
+          ? `"${raw}" isn't a recognised RSVP. Expected "in", "late" or "out".`
+          : "The RSVP link was empty. Use the buttons below to reply.",
+      });
+      return;
+    }
 
     if (myStatus !== "pending") {
       setCollapsed(false);
@@ -108,7 +117,7 @@ export function RsvpCard({
       return;
     }
     toast.message(v === "in" ? "Confirming you're in…" : "Releasing your spot…");
-    void commit(v);
+    void commit(v as Status);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
