@@ -181,8 +181,7 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
       resourceId: data.id,
     });
 
-    const origin = process.env.PUBLIC_APP_ORIGIN ||
-      `https://project--${process.env.VITE_SUPABASE_PROJECT_ID || ""}.lovable.app`;
+    const origin = process.env.PUBLIC_APP_ORIGIN || "https://ilwirsports.app";
     try {
       const apikey =
         process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
