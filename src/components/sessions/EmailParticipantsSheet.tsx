@@ -120,6 +120,73 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
           </p>
         </div>
 
+        {batch && delivery.data && (
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300/80">
+                {delivery.data.settled ? "Delivery complete" : "Confirming delivery…"}
+              </p>
+              {!delivery.data.settled && <Loader2 className="h-4 w-4 animate-spin text-emerald-300/80" />}
+            </div>
+            <p className="mt-1 text-sm font-semibold text-pearl">
+              Delivered {delivery.data.delivered} · Failed {delivery.data.failed} · Skipped {delivery.data.skipped}
+              {delivery.data.queued > 0 ? ` · Queued ${delivery.data.queued}` : ""}
+            </p>
+            {delivery.data.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowDetail((v) => !v)}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.22em] text-mist hover:text-pearl"
+                aria-expanded={showDetail}
+              >
+                <ChevronDown
+                  className={`h-3 w-3 transition motion-reduce:transition-none ${showDetail ? "rotate-180" : ""}`}
+                />
+                {showDetail ? "Hide" : "Show"} recipients
+              </button>
+            )}
+            {showDetail && (
+              <ul className="mt-3 space-y-1.5">
+                {delivery.data.items.map((it, i) => (
+                  <li
+                    key={`${it.recipient}-${i}`}
+                    className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
+                  >
+                    <span className="truncate text-mist">{it.recipient}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
+                      {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
+                      {(it.status === "failed" || it.status === "bounced") && <XCircle className="h-3 w-3 text-rose-300" />}
+                      {(it.status === "queued") && <Clock className="h-3 w-3 text-amber-300" />}
+                      <span className="capitalize">{it.status}</span>
+                      {it.reason && (
+                        <span className="ml-1 truncate text-mist" title={it.reason}>
+                          · {it.reason}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {delivery.data.settled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBatch(null);
+                  setShowDetail(false);
+                  setPicked(null);
+                  setVars({});
+                  onClose();
+                }}
+                className="mt-3 w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.22em] text-emerald-200 hover:bg-emerald-500/15"
+              >
+                Done
+              </button>
+            )}
+          </div>
+        )}
+
+
         {!picked && (
           <ul className="space-y-2">
             {ALLOWED.map((t) => (
