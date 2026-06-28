@@ -4,6 +4,10 @@ import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { RsvpCard } from "@/components/sessions/RsvpCard";
+import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
+import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
+import { getRosterReliability } from "@/lib/session-attendance.functions";
+
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
