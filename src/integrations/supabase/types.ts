@@ -6270,6 +6270,7 @@ export type Database = {
           moderated_by: string | null
           moderation_reason: string | null
           moderation_status: string
+          reconfirmed_at: string | null
           reference_id: string | null
           rsvp_at: string | null
           rsvp_eta_min: number | null
@@ -6290,6 +6291,7 @@ export type Database = {
           moderated_by?: string | null
           moderation_reason?: string | null
           moderation_status?: string
+          reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
           rsvp_eta_min?: number | null
@@ -6310,6 +6312,7 @@ export type Database = {
           moderated_by?: string | null
           moderation_reason?: string | null
           moderation_status?: string
+          reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
           rsvp_eta_min?: number | null
