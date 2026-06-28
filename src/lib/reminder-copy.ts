@@ -8,10 +8,10 @@
  *   - calm: individual endurance / wellness (running, hiking, cycling, gym-fitness, archery, equestrian, golf)
  *   - deen: prayer / quiet (silent_prayer-style sessions; reserved)
  *
- * Windows: '24h' | '3h' | '45m' | 'live'
+ * Windows: '24h' | '3h' | '90m' | '60m' | '45m' | 'live'
  */
 
-export type ReminderWindow = "24h" | "3h" | "90m" | "45m" | "live";
+export type ReminderWindow = "24h" | "3h" | "90m" | "60m" | "45m" | "live";
 export type SportTone = "competitive" | "social" | "calm" | "deen";
 
 const COMPETITIVE = new Set([
@@ -59,6 +59,39 @@ export function toneForSport(slug: string | null | undefined): SportTone {
 
 type Copy = { title: string; body: string };
 
+/**
+ * Punctuality / Ikhlās / Respect rotation — sport-tone agnostic, brand-warm,
+ * never shaming. Threaded into the T-90m/T-60m/T-45m reminder bodies so
+ * confirming early stops being a "set-and-flake" loophole.
+ */
+export const PUNCTUALITY_LINES: ReadonlyArray<string> = [
+  "Your word is an amānah — Ikhlās means you keep it.",
+  "Respect the squad's time. Be there when you said.",
+  "On time is on-brand. No ego, just ILWIR.",
+  "Leaving five minutes early is barakah for the whole team.",
+  "Show up for the brothers who showed up for you.",
+  "Punctuality is sunnah. Bring it to the pitch.",
+];
+
+export function pickPunctualityLine(seed: number): string {
+  const n = PUNCTUALITY_LINES.length;
+  const i = (((seed | 0) % n) + n) % n;
+  return PUNCTUALITY_LINES[i]!;
+}
+
+/**
+ * Prayer-aware reminder snippet. When a fard prayer (esp. Maghrib/Isha)
+ * falls before kickoff at the venue, inject this calm line.
+ */
+export function prayerReminderLine(
+  prayerLabel: string,
+  time: string,
+  venueName: string | null,
+): string {
+  const where = venueName ? `at ${venueName}` : "at the venue";
+  return `🤲 ${prayerLabel} ${where} is ${time} tonight — pray first, then come play. The game waits; the prayer doesn't.`;
+}
+
 /** Title is short — body adds context. Replace {title} with session.title. */
 export function reminderCopy(
   tone: SportTone,
@@ -93,8 +126,33 @@ export function reminderCopy(
     }
   }
 
+  if (window === "60m") {
+    // The re-confirm — final touch for confirmed players.
+    switch (tone) {
+      case "competitive":
+        return {
+          title: `⚽ Kickoff in 1 hour · ${t}`,
+          body: "Leaving soon? Tap ✅ I'm on my way.",
+        };
+      case "social":
+        return {
+          title: `🎾 1 hour to go · ${t}`,
+          body: "Heading over? Tap ✅ I'm on my way so the squad knows.",
+        };
+      case "calm":
+        return {
+          title: `🌿 1 hour out · ${t}`,
+          body: "Almost time. Tap ✅ I'm on my way when you set off.",
+        };
+      case "deen":
+        return {
+          title: `🌙 1 hour · ${t}`,
+          body: "Tap ✅ I'm on my way so the gathering can settle.",
+        };
+    }
+  }
+
   if (window === "90m") {
-    // Personal-feeling nudge, only sent to still-pending players.
     switch (tone) {
       case "competitive":
         return { title: `Holding your spot · ${t}`, body: "90 minutes out. Quick tap — you in?" };

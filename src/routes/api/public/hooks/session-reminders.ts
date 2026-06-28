@@ -33,8 +33,11 @@ import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import {
   reminderCopy,
   toneForSport,
+  pickPunctualityLine,
+  prayerReminderLine,
   type ReminderWindow,
 } from "@/lib/reminder-copy";
+import { getVenuePrayerContext } from "@/lib/rsvp.functions";
 
 // Windows that also trigger a transactional email (premium operational cadence).
 const EMAIL_TEMPLATE_BY_WINDOW: Partial<Record<ReminderWindow, string>> = {
@@ -60,6 +63,7 @@ const WINDOWS: { key: ReminderWindow; offsetMin: number; priority: number }[] = 
   { key: "24h", offsetMin: 24 * 60, priority: 5 },
   { key: "3h", offsetMin: 3 * 60, priority: 6 },
   { key: "90m", offsetMin: 90, priority: 7 },
+  { key: "60m", offsetMin: 60, priority: 8 },
   { key: "45m", offsetMin: 45, priority: 7 },
   { key: "live", offsetMin: 0, priority: 8 },
 ];
@@ -149,16 +153,20 @@ async function handler() {
     const tone = toneForSport(sportSlug.get(s.sport_id ?? ""));
     const base = reminderCopy(tone, match.key, s.title);
     const override = rsvpAskCopy(match.key, s.title);
-    const title = override?.title ?? base.title;
-    const body = override?.body ?? base.body;
+    let title = override?.title ?? base.title;
+    let body = override?.body ?? base.body;
 
     // Resolve roster + RSVP buckets. Host is NOT in the loop.
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status")
+      .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at")
       .eq("session_id", s.id);
 
-    const joined: { user_id: string; rsvp_status: string }[] = [];
+    const joined: {
+      user_id: string;
+      rsvp_status: string;
+      reconfirmed_at: string | null;
+    }[] = [];
     for (const p of parts ?? []) {
       if (!p.user_id) continue;
       if (p.moderation_status && p.moderation_status !== "active") continue;
@@ -166,23 +174,53 @@ async function handler() {
       joined.push({
         user_id: p.user_id,
         rsvp_status: ((p as any).rsvp_status as string) ?? "pending",
+        reconfirmed_at: ((p as any).reconfirmed_at as string | null) ?? null,
       });
     }
     if (joined.length === 0) continue;
 
-    // Confirmed = in + late; pending = not yet replied.
-    const confirmedIds = joined
-      .filter((p) => p.rsvp_status === "in" || p.rsvp_status === "late")
-      .map((p) => p.user_id);
+    const isConfirmed = (r: string) => r === "in" || r === "late";
+    const confirmedIds = joined.filter((p) => isConfirmed(p.rsvp_status)).map((p) => p.user_id);
     const pendingIds = joined
       .filter((p) => p.rsvp_status === "pending")
       .map((p) => p.user_id);
+    const enRouteIds = joined
+      .filter((p) => isConfirmed(p.rsvp_status) && !!p.reconfirmed_at)
+      .map((p) => p.user_id);
+    const confirmedNotReconfirmedIds = joined
+      .filter((p) => isConfirmed(p.rsvp_status) && !p.reconfirmed_at)
+      .map((p) => p.user_id);
 
-    // Window targeting: 24h = everyone (the RSVP ask). Every other window
-    // = pending only. Confirmed players never get nagged again.
+    // Prayer-aware copy injection at 90m/60m windows (one shared venue time).
+    if (match.key === "90m" || match.key === "60m") {
+      try {
+        const pctx = await (getVenuePrayerContext as any)({
+          data: { session_id: s.id },
+        });
+        if (pctx?.before_kickoff && pctx?.label && pctx?.time) {
+          body = `${body}\n\n${prayerReminderLine(pctx.label, pctx.time, pctx.venue_name ?? null)}`;
+        }
+      } catch {
+        /* prayer enrichment is best-effort */
+      }
+    }
+
+    // Deen/Ikhlās/Respect tag on 90m/60m/45m — rotate by session id hash.
+    if (match.key === "90m" || match.key === "60m" || match.key === "45m") {
+      const seed = Array.from(s.id).reduce((a, c) => a + c.charCodeAt(0), 0);
+      body = `${body}\n\n${pickPunctualityLine(seed)}`;
+    }
+
+    // Window targeting:
+    //   - 24h            → everyone (the RSVP ask).
+    //   - 60m re-confirm → ONLY confirmed players who haven't tapped
+    //     "on my way" yet (the flake-killer; 2nd & final touch).
+    //   - other windows  → pending only.
     let targetIds: string[];
     if (match.key === "24h") {
       targetIds = joined.map((p) => p.user_id);
+    } else if (match.key === "60m") {
+      targetIds = confirmedNotReconfirmedIds;
     } else {
       targetIds = pendingIds;
     }
@@ -226,6 +264,7 @@ async function handler() {
           window: match.key,
           tone,
           rsvp_ask: match.key === "24h",
+          reconfirm_ask: match.key === "60m",
           email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
             ? `reminder-email:${s.id}:${match.key}:${uid}`
             : undefined,
@@ -265,6 +304,99 @@ async function handler() {
         }
       }
     }
+
+    // ── Host readiness summary at T-60m (positive + at-risk).
+    // The second (and final) host touch in addition to the T-3h below-min ping.
+    if (match.key === "60m" && sAny.host_id) {
+      const cap = (sAny.capacity as number | null) ?? null;
+      const minConfirmed =
+        (sAny.min_confirmed as number | null) ?? (cap ? Math.ceil(cap / 2) : null);
+      const onTheWay = enRouteIds.length;
+      const goneQuiet = confirmedNotReconfirmedIds.length;
+      const silent = pendingIds.length;
+      const readyCount = confirmedIds.length; // confirmed (any reconfirm state)
+      const atRisk = minConfirmed != null && readyCount + 0 < minConfirmed;
+      const statusTag = atRisk
+        ? "at risk — under your minimum"
+        : "roster solid";
+      try {
+        await enqueueNotification({
+          userId: sAny.host_id,
+          category: "session_reminder",
+          type: "host_readiness_60m",
+          title: `${s.title} — 1 hour to go`,
+          body: `✅ ${onTheWay} on their way · 🕒 ${goneQuiet} said yes, gone quiet · ❌ ${silent} silent · ${statusTag}.`,
+          link,
+          dedupKey: `host-readiness-60m:${s.id}`,
+          priority: atRisk ? 8 : 6,
+          metadata: {
+            session_id: s.id,
+            en_route: onTheWay,
+            confirmed_not_reconfirmed: goneQuiet,
+            pending: silent,
+            min_confirmed: minConfirmed,
+            at_risk: atRisk,
+          },
+        });
+      } catch (err) {
+        console.error("[session-reminders] host readiness failed", err);
+      }
+    }
+
+    // ── At-risk spot release (T-45m / T-30m grace) — only when the host
+    // opted in AND a waitlist exists. Confirmed-but-not-reconfirmed players
+    // lose their spot to the next waitlister so the roster fills.
+    if (
+      match.key === "45m" &&
+      sAny.auto_release_unconfirmed === true &&
+      confirmedNotReconfirmedIds.length > 0
+    ) {
+      const { data: waitlistRow } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, joined_at")
+        .eq("session_id", s.id)
+        .eq("status", "waitlist")
+        .order("joined_at", { ascending: true, nullsFirst: false })
+        .limit(confirmedNotReconfirmedIds.length);
+      const waiters = (waitlistRow ?? []) as Array<{ user_id: string; joined_at: string | null }>;
+      let wIdx = 0;
+      for (const uid of confirmedNotReconfirmedIds) {
+        if (wIdx >= waiters.length) break;
+        await supabaseAdmin
+          .from("session_participants")
+          .update({
+            rsvp_status: "out",
+            rsvp_at: new Date().toISOString(),
+            status: "cancelled",
+          } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", uid);
+        const promo = waiters[wIdx++];
+        const { error: promErr } = await supabaseAdmin
+          .from("session_participants")
+          .update({ status: "joined" } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", promo.user_id)
+          .eq("status", "waitlist");
+        if (!promErr) {
+          try {
+            await enqueueNotification({
+              userId: promo.user_id,
+              category: "session_reminder",
+              type: "waitlist_promoted",
+              title: `A spot opened in ${s.title} — you're in!`,
+              body: "Tap to confirm you're coming.",
+              link,
+              dedupKey: `waitlist-promote:${s.id}:${promo.user_id}`,
+              priority: 8,
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
+    }
+
 
     // ── Optional auto spot-release: at the live tick, after the loss-framed
     // 45m nudge has had its grace, free still-pending seats so the waitlist
