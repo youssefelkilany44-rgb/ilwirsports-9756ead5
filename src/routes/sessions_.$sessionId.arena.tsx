@@ -42,7 +42,8 @@ import {
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
-import { APP_ORIGIN } from "@/lib/routes";
+import { brandedUrl } from "@/lib/routes";
+import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -401,6 +402,7 @@ function ArenaInner({
 
   // QR modal for live mirror / marketing.
   const [qrOpen, setQrOpen] = useState(false);
+  const [previewLinkOpen, setPreviewLinkOpen] = useState(false);
   const [qrMode, setQrMode] = useState<"mirror" | "play">(() => {
     if (typeof window === "undefined") return "mirror";
     return (window.localStorage.getItem("arena:qrMode") as "mirror" | "play") ?? "mirror";
@@ -410,9 +412,9 @@ function ArenaInner({
   }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
-    return `${APP_ORIGIN}/sessions_/${sessionId}/arena`;
+    return brandedUrl(`/sessions_/${sessionId}/arena`);
   }, [sessionId]);
-  const playUrl = `${APP_ORIGIN}/play`;
+  const playUrl = brandedUrl("/play");
   const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
     if (!qrOpen || !qrTargetUrl) return;
@@ -1258,6 +1260,13 @@ function ArenaInner({
                 Copy link
               </button>
               <button
+                onClick={() => setPreviewLinkOpen(true)}
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="Preview and validate share link"
+              >
+                Preview link
+              </button>
+              <button
                 onClick={() => setQrOpen(false)}
                 className="min-h-[44px] rounded-full px-4 text-sm font-bold text-black"
                 style={{ background: themeTokens.accent }}
@@ -1266,6 +1275,13 @@ function ArenaInner({
               </button>
             </div>
           </div>
+          <ShareLinkPreviewModal
+            open={previewLinkOpen}
+            onClose={() => setPreviewLinkOpen(false)}
+            url={qrTargetUrl}
+            title={qrMode === "play" ? "/play marketing link" : "Live mirror link"}
+            description="Confirm the exact ilwirsports.app URL encoded in the QR before presenting it to players."
+          />
         </div>
       )}
 

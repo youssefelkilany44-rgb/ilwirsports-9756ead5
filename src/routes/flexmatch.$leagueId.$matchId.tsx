@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
-import { APP_ORIGIN } from "@/lib/routes";
+import { brandedUrl } from "@/lib/routes";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 
 
@@ -527,7 +527,7 @@ function QrTrustGate({ matchId, qrToken, expiresAt, aScannedAt, bScannedAt, aNam
   aName: string; bName: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const url = `${APP_ORIGIN}/match/${matchId}/verify?token=${qrToken}`;
+  const url = brandedUrl(`/match/${matchId}/verify?token=${qrToken}`);
   const bothScanned = !!(aScannedAt && bScannedAt);
   const expMs = expiresAt ? new Date(expiresAt).getTime() : null;
   const expired = !!(expMs && expMs < Date.now());
