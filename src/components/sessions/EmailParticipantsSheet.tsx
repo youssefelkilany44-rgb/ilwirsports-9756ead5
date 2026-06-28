@@ -70,8 +70,21 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [resending, setResending] = useState<string | null>(null);
-  const sendFn = useServerFn(sendSessionEmail);
+  // Per-recipient resend state: "pending" while in flight, "sent" / "failed"
+  // after the server confirms. We keep terminal entries so repeat clicks
+  // can't be made until the row is reset by a fresh batch.
+  const [resendState, setResendState] = useState<
+    Record<string, { status: "pending" | "sent" | "failed"; at: number; reason?: string }>
+  >({});
+  // Pagination for the recipient list + history.
+  const RECIPIENT_PAGE = 25;
+  const HISTORY_PAGE = 5;
+  const [recipientLimit, setRecipientLimit] = useState(RECIPIENT_PAGE);
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
+  // Realtime channel status: "ok" while SUBSCRIBED, "degraded" otherwise.
+  const [rtStatus, setRtStatus] = useState<"ok" | "degraded">("ok");
+  const [lastRtAt, setLastRtAt] = useState<number>(() => Date.now());
+
   const quotaFn = useServerFn(getSessionEmailQuota);
   const deliveryFn = useServerFn(getSessionEmailDelivery);
   const historyFn = useServerFn(getSessionEmailHistory);
