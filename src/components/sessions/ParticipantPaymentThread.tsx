@@ -1,15 +1,13 @@
 /**
- * ParticipantPaymentThread — the player-side reader/replier for the
+ * ParticipantPaymentThread — player-side reader/replier for the
  * host↔participant payment thread (table: payment_messages).
  *
- * The host already has PaymentThreadSheet in the payments console; this is
- * the missing mirror: it surfaces "Message from host" on the player's own
- * session payment screen so messages the host sends are actually visible
- * and reply-able, with live updates via Supabase Realtime.
- *
- * Mounted from src/routes/sessions.$sessionId.tsx for non-host participants.
+ * Adds:
+ *  - Unread badge (incoming messages newer than the local last-seen stamp).
+ *  - Optimistic reply (instant local echo, rollback + clear error on failure).
+ *  - Live updates via Supabase Realtime.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -20,6 +18,17 @@ import {
   listPaymentMessages,
   sendPaymentMessage,
 } from "@/lib/payments-flow.functions";
+import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
+
+type Msg = {
+  id: string;
+  sender_id: string;
+  body: string | null;
+  media_url: string | null;
+  kind: string | null;
+  created_at: string;
+  _optimistic?: boolean;
+};
 
 export function ParticipantPaymentThread({
   sessionId,
@@ -35,7 +44,14 @@ export function ParticipantPaymentThread({
   const qc = useQueryClient();
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [optimistic, setOptimistic] = useState<Msg[]>([]);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
+
+  const seenKey = `ilwir.payment-thread.seen:${sessionId}:${participantId}`;
+  const [lastSeen, setLastSeen] = useState<string>(() => {
+    if (typeof window === "undefined") return "1970-01-01T00:00:00Z";
+    return window.localStorage.getItem(seenKey) ?? "1970-01-01T00:00:00Z";
+  });
 
   const queryKey = ["payment-thread", sessionId, participantId] as const;
   const { data: msgs } = useQuery({
@@ -45,7 +61,6 @@ export function ParticipantPaymentThread({
     staleTime: 10_000,
   });
 
-  // Realtime — participant's own payment thread.
   useEffect(() => {
     const cleanup = createSafeChannel(
       `payment-thread:${sessionId}:${participantId}`,
@@ -59,7 +74,10 @@ export function ParticipantPaymentThread({
             filter: `participant_id=eq.${participantId}`,
           },
           (p: any) => {
-            if (p?.new?.session_id === sessionId || p?.old?.session_id === sessionId) {
+            if (
+              p?.new?.session_id === sessionId ||
+              p?.old?.session_id === sessionId
+            ) {
               qc.invalidateQueries({ queryKey });
             }
           },
@@ -69,18 +87,61 @@ export function ParticipantPaymentThread({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, participantId]);
 
-  // Auto-scroll to newest on update.
+  const serverMessages = (msgs as Msg[] | undefined) ?? [];
+  // Merge optimistic; drop optimistic items whose body now matches a server row.
+  const messages = useMemo<Msg[]>(() => {
+    const serverBodies = new Set(
+      serverMessages
+        .filter((m) => m.sender_id === participantId)
+        .map((m) => `${m.body ?? ""}|${m.media_url ?? ""}`),
+    );
+    const pending = optimistic.filter(
+      (m) => !serverBodies.has(`${m.body ?? ""}|${m.media_url ?? ""}`),
+    );
+    return [...serverMessages, ...pending];
+  }, [serverMessages, optimistic, participantId]);
+
+  // Auto-scroll on update.
   useEffect(() => {
     const el = scrollerRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs]);
+  }, [messages.length]);
 
-  const messages = (msgs as any[]) ?? [];
+  const unread = useMemo(
+    () =>
+      serverMessages.filter(
+        (m) => m.sender_id !== participantId && m.created_at > lastSeen,
+      ).length,
+    [serverMessages, participantId, lastSeen],
+  );
+
+  function markSeen() {
+    const stamp = new Date().toISOString();
+    setLastSeen(stamp);
+    try {
+      window.localStorage.setItem(seenKey, stamp);
+    } catch {
+      /* ignore quota */
+    }
+  }
+
   if (messages.length === 0) return null;
 
   async function submit() {
     const value = body.trim();
-    if (!value) return;
+    if (!value || busy) return;
+    const tempId = `tmp-${Date.now()}`;
+    const echo: Msg = {
+      id: tempId,
+      sender_id: participantId,
+      body: value,
+      media_url: null,
+      kind: "text",
+      created_at: new Date().toISOString(),
+      _optimistic: true,
+    };
+    setOptimistic((p) => [...p, echo]);
+    setBody("");
     setBusy(true);
     try {
       await send({
@@ -90,10 +151,16 @@ export function ParticipantPaymentThread({
           body: value,
         },
       });
-      setBody("");
       qc.invalidateQueries({ queryKey });
+      // Optimistic item will be reconciled by the body-match above.
     } catch (e: any) {
-      toast.error(e?.message ?? "Couldn't send");
+      setOptimistic((p) => p.filter((m) => m.id !== tempId));
+      setBody(value);
+      showServerFnErrorToast({
+        title: "Reply not sent",
+        error: e?.message ?? "Couldn't send reply",
+        onRetry: () => void submit(),
+      });
     } finally {
       setBusy(false);
     }
@@ -102,6 +169,8 @@ export function ParticipantPaymentThread({
   return (
     <section
       aria-label="Message from host"
+      onFocus={markSeen}
+      onClick={() => unread > 0 && markSeen()}
       className="rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/[0.06] via-black/30 to-black/40 p-4"
     >
       <header className="flex items-center gap-2 pb-3">
@@ -111,12 +180,18 @@ export function ParticipantPaymentThread({
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
           Message from host
         </p>
+        {unread > 0 && (
+          <span
+            role="status"
+            aria-label={`${unread} new message${unread === 1 ? "" : "s"} from host`}
+            className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1.5 text-[10px] font-bold text-onyx"
+          >
+            {unread}
+          </span>
+        )}
       </header>
 
-      <div
-        ref={scrollerRef}
-        className="max-h-72 space-y-2 overflow-y-auto pr-1"
-      >
+      <div ref={scrollerRef} className="max-h-72 space-y-2 overflow-y-auto pr-1">
         {messages.map((m) => {
           const mine = m.sender_id === participantId;
           const isSystem = m.kind === "system";
@@ -129,7 +204,7 @@ export function ParticipantPaymentThread({
                   : mine
                     ? "ml-6 border-emerald-glow/30 bg-emerald-glow/10 text-pearl"
                     : "mr-6 border-gold/30 bg-gold/[0.07] text-pearl"
-              }`}
+              } ${m._optimistic ? "opacity-60" : ""}`}
             >
               {m.body && <p className="whitespace-pre-wrap">{m.body}</p>}
               {m.media_url && (
@@ -147,7 +222,7 @@ export function ParticipantPaymentThread({
                 </a>
               )}
               <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
-                {mine ? "You" : "Host"} ·{" "}
+                {mine ? (m._optimistic ? "Sending…" : "You") : "Host"} ·{" "}
                 {new Date(m.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
@@ -173,6 +248,7 @@ export function ParticipantPaymentThread({
           type="text"
           value={body}
           onChange={(e) => setBody(e.target.value)}
+          onFocus={markSeen}
           placeholder="Reply to host…"
           className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2 text-[13px] text-pearl placeholder:text-mist focus:outline-none focus:ring-2 focus:ring-gold/40"
           disabled={busy}
@@ -194,3 +270,7 @@ export function ParticipantPaymentThread({
     </section>
   );
 }
+
+// Reference to satisfy the linter — supabase import retained for future
+// realtime hookups beyond the channel above.
+void supabase;
