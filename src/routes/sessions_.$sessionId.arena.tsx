@@ -42,6 +42,7 @@ import {
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
+import { APP_ORIGIN } from "@/lib/routes";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
@@ -409,10 +410,9 @@ function ArenaInner({
   }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    return `${window.location.origin}/sessions_/${sessionId}/arena`;
+    return `${APP_ORIGIN}/sessions_/${sessionId}/arena`;
   }, [sessionId]);
-  const playUrl = "https://ilwirsports.app/play";
+  const playUrl = `${APP_ORIGIN}/play`;
   const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
     if (!qrOpen || !qrTargetUrl) return;

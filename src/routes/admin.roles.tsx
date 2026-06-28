@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Copy, Mail, Shield, Trash2, X } from "lucide-react";
+import { APP_ORIGIN } from "@/lib/routes";
 
 export const Route = createFileRoute("/admin/roles")({
   head: () => ({
@@ -53,7 +54,7 @@ function AdminRolesPage() {
     mutationFn: (vars: { email: string; role: any }) =>
       createInviteFn({ data: vars }),
     onSuccess: (row: any) => {
-      const link = `${window.location.origin}/admin/invite/${row.token}`;
+      const link = `${APP_ORIGIN}/admin/invite/${row.token}`;
       navigator.clipboard?.writeText(link).catch(() => {});
       toast.success("Invite created — link copied to clipboard");
       setEmail("");
@@ -100,7 +101,7 @@ function AdminRolesPage() {
   });
 
   function copyLink(token: string) {
-    const link = `${window.location.origin}/admin/invite/${token}`;
+    const link = `${APP_ORIGIN}/admin/invite/${token}`;
     navigator.clipboard.writeText(link).then(
       () => toast.success("Invite link copied"),
       () => toast.error("Copy failed"),

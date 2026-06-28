@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPublic } from "@/lib/achievements.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { BackButton } from "@/components/navigation/BackButton";
+import { APP_ORIGIN } from "@/lib/routes";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
@@ -214,7 +215,7 @@ function AchievementTile({ a }: { a: any }) {
   async function share() {
     const { data: { user } } = await supabase.auth.getUser();
     const player = (user?.user_metadata as any)?.full_name ?? "ILWIR Athlete";
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
+    const origin = APP_ORIGIN;
     const imgUrl = `${origin}/api/public/og/badge/${a.code}?player=${encodeURIComponent(player)}`;
     const text = `I just unlocked "${a.title}" on ILWIR 🏅`;
     try {
