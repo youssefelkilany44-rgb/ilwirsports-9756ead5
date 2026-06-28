@@ -87,11 +87,50 @@ export function ShareLinkPreviewModal({
     setValidation({ status: "checking" });
     const result = await validateBrandedUrl(canonical);
     if (result.ok) {
-      setValidation({ status: "ok", code: result.status });
+      setValidation({
+        status: "ok",
+        code: result.status,
+        kind: result.kind,
+        reason: result.reason,
+      });
     } else {
-      setValidation({ status: "fail", code: result.status, reason: result.reason });
+      setValidation({
+        status: "fail",
+        code: result.status,
+        kind: result.kind,
+        reason: result.reason,
+      });
     }
   }
+
+  const failTitle = (kind?: ValidateFailureKind): string => {
+    switch (kind) {
+      case "timeout":
+        return "Timed out";
+      case "cors_blocked":
+        return "CORS blocked HEAD probe";
+      case "http_error":
+        return "Server error";
+      case "unreachable":
+        return "Unreachable";
+      case "fetch_unavailable":
+        return "Can't validate here";
+      default:
+        return "Unreachable";
+    }
+  };
+
+  const FailIcon = (kind?: ValidateFailureKind) => {
+    switch (kind) {
+      case "timeout":
+        return <Clock className="h-3.5 w-3.5" aria-hidden />;
+      case "unreachable":
+      case "fetch_unavailable":
+        return <WifiOff className="h-3.5 w-3.5" aria-hidden />;
+      default:
+        return <ShieldAlert className="h-3.5 w-3.5" aria-hidden />;
+    }
+  };
 
   return (
     <div
