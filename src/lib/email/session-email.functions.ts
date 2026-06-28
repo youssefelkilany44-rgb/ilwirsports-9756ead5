@@ -214,7 +214,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       await supabaseAdmin.from("session_email_dispatches").insert(dispatchRows as any);
     }
 
-    return { ok: true, sent, skipped, failed } as const;
+    return { ok: true, sent, skipped, failed, batchKey: idempotencyBase } as const;
   });
 
 /** How many host emails remain today on this session. */
