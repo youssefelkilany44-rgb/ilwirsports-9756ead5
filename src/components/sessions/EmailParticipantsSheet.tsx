@@ -85,7 +85,9 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   const [rtStatus, setRtStatus] = useState<"ok" | "degraded">("ok");
   const [lastRtAt, setLastRtAt] = useState<number>(() => Date.now());
 
+  const sendFn = useServerFn(sendSessionEmail);
   const quotaFn = useServerFn(getSessionEmailQuota);
+
   const deliveryFn = useServerFn(getSessionEmailDelivery);
   const historyFn = useServerFn(getSessionEmailHistory);
   const resendFn = useServerFn(resendSessionEmail);
