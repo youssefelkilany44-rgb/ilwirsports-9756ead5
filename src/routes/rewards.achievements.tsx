@@ -215,7 +215,7 @@ function AchievementTile({ a }: { a: any }) {
   async function share() {
     const { data: { user } } = await supabase.auth.getUser();
     const player = (user?.user_metadata as any)?.full_name ?? "ILWIR Athlete";
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://ilwirsports.app";
+    const origin = APP_ORIGIN;
     const imgUrl = `${origin}/api/public/og/badge/${a.code}?player=${encodeURIComponent(player)}`;
     const text = `I just unlocked "${a.title}" on ILWIR 🏅`;
     try {
