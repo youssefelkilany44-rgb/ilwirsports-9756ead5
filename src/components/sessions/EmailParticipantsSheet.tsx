@@ -592,7 +592,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 <>
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                      Latest {history.data!.batches.length} batches
+                      Showing {Math.min(historyLimit, history.data!.batches.length)} of {history.data!.batches.length} batches
                     </p>
                     <button
                       type="button"
@@ -603,7 +603,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                     </button>
                   </div>
                   <ul className="space-y-1.5">
-                    {history.data!.batches.map((b) => (
+                    {history.data!.batches.slice(0, historyLimit).map((b) => (
                       <li
                         key={b.batch_key}
                         className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-[11px]"
@@ -624,8 +624,18 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                       </li>
                     ))}
                   </ul>
+                  {history.data!.batches.length > historyLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryLimit((n) => n + HISTORY_PAGE)}
+                      className="mt-2 w-full rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                    >
+                      Show more
+                    </button>
+                  )}
                 </>
               )}
+
             </div>
           )}
         </div>
