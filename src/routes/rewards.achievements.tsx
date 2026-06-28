@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPublic } from "@/lib/achievements.functions";
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { BackButton } from "@/components/navigation/BackButton";
+import { APP_ORIGIN } from "@/lib/routes";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
