@@ -25,7 +25,10 @@ import {
   History,
   Download,
   RotateCw,
+  WifiOff,
+  RefreshCw,
 } from "lucide-react";
+
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   sendSessionEmail,
