@@ -153,16 +153,20 @@ async function handler() {
     const tone = toneForSport(sportSlug.get(s.sport_id ?? ""));
     const base = reminderCopy(tone, match.key, s.title);
     const override = rsvpAskCopy(match.key, s.title);
-    const title = override?.title ?? base.title;
-    const body = override?.body ?? base.body;
+    let title = override?.title ?? base.title;
+    let body = override?.body ?? base.body;
 
     // Resolve roster + RSVP buckets. Host is NOT in the loop.
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status")
+      .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at")
       .eq("session_id", s.id);
 
-    const joined: { user_id: string; rsvp_status: string }[] = [];
+    const joined: {
+      user_id: string;
+      rsvp_status: string;
+      reconfirmed_at: string | null;
+    }[] = [];
     for (const p of parts ?? []) {
       if (!p.user_id) continue;
       if (p.moderation_status && p.moderation_status !== "active") continue;
@@ -170,23 +174,53 @@ async function handler() {
       joined.push({
         user_id: p.user_id,
         rsvp_status: ((p as any).rsvp_status as string) ?? "pending",
+        reconfirmed_at: ((p as any).reconfirmed_at as string | null) ?? null,
       });
     }
     if (joined.length === 0) continue;
 
-    // Confirmed = in + late; pending = not yet replied.
-    const confirmedIds = joined
-      .filter((p) => p.rsvp_status === "in" || p.rsvp_status === "late")
-      .map((p) => p.user_id);
+    const isConfirmed = (r: string) => r === "in" || r === "late";
+    const confirmedIds = joined.filter((p) => isConfirmed(p.rsvp_status)).map((p) => p.user_id);
     const pendingIds = joined
       .filter((p) => p.rsvp_status === "pending")
       .map((p) => p.user_id);
+    const enRouteIds = joined
+      .filter((p) => isConfirmed(p.rsvp_status) && !!p.reconfirmed_at)
+      .map((p) => p.user_id);
+    const confirmedNotReconfirmedIds = joined
+      .filter((p) => isConfirmed(p.rsvp_status) && !p.reconfirmed_at)
+      .map((p) => p.user_id);
 
-    // Window targeting: 24h = everyone (the RSVP ask). Every other window
-    // = pending only. Confirmed players never get nagged again.
+    // Prayer-aware copy injection at 90m/60m windows (one shared venue time).
+    if (match.key === "90m" || match.key === "60m") {
+      try {
+        const pctx = await (getVenuePrayerContext as any)({
+          data: { session_id: s.id },
+        });
+        if (pctx?.before_kickoff && pctx?.label && pctx?.time) {
+          body = `${body}\n\n${prayerReminderLine(pctx.label, pctx.time, pctx.venue_name ?? null)}`;
+        }
+      } catch {
+        /* prayer enrichment is best-effort */
+      }
+    }
+
+    // Deen/Ikhlās/Respect tag on 90m/60m/45m — rotate by session id hash.
+    if (match.key === "90m" || match.key === "60m" || match.key === "45m") {
+      const seed = Array.from(s.id).reduce((a, c) => a + c.charCodeAt(0), 0);
+      body = `${body}\n\n${pickPunctualityLine(seed)}`;
+    }
+
+    // Window targeting:
+    //   - 24h            → everyone (the RSVP ask).
+    //   - 60m re-confirm → ONLY confirmed players who haven't tapped
+    //     "on my way" yet (the flake-killer; 2nd & final touch).
+    //   - other windows  → pending only.
     let targetIds: string[];
     if (match.key === "24h") {
       targetIds = joined.map((p) => p.user_id);
+    } else if (match.key === "60m") {
+      targetIds = confirmedNotReconfirmedIds;
     } else {
       targetIds = pendingIds;
     }
@@ -230,6 +264,7 @@ async function handler() {
           window: match.key,
           tone,
           rsvp_ask: match.key === "24h",
+          reconfirm_ask: match.key === "60m",
           email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
             ? `reminder-email:${s.id}:${match.key}:${uid}`
             : undefined,
