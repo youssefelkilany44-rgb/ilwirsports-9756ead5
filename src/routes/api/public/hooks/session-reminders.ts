@@ -63,6 +63,7 @@ const WINDOWS: { key: ReminderWindow; offsetMin: number; priority: number }[] = 
   { key: "24h", offsetMin: 24 * 60, priority: 5 },
   { key: "3h", offsetMin: 3 * 60, priority: 6 },
   { key: "90m", offsetMin: 90, priority: 7 },
+  { key: "60m", offsetMin: 60, priority: 8 },
   { key: "45m", offsetMin: 45, priority: 7 },
   { key: "live", offsetMin: 0, priority: 8 },
 ];
