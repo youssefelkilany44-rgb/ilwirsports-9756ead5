@@ -76,6 +76,43 @@ export function RsvpCard({
     };
   }, [sessionId, loadSummary]);
 
+  // Deep-link support: `?rsvp=in|late|out` preselects the user's RSVP.
+  // - 'in' / 'out'  → auto-commit when the player is still pending.
+  // - 'late'        → opens the ETA picker so they can pick a duration.
+  // After handling we strip the param so reload/back doesn't re-fire it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("rsvp");
+    if (!raw) return;
+    const v = raw.toLowerCase() as Status;
+    if (v !== "in" && v !== "late" && v !== "out") return;
+
+    // Clean URL first so we never loop on re-renders.
+    params.delete("rsvp");
+    const qs = params.toString();
+    const next =
+      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+    window.history.replaceState(null, "", next);
+
+    if (myStatus !== "pending") {
+      // Already replied — just expose the controls so they can change.
+      setCollapsed(false);
+      if (v === "late") setShowEta(true);
+      return;
+    }
+    if (v === "late") {
+      setCollapsed(false);
+      setShowEta(true);
+      return;
+    }
+    // Auto-commit 'in' / 'out' for pending users (single tap from notification).
+    void commit(v);
+    // commit is stable enough — depend only on initial mount + sessionId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+
   const confirmed = (summary?.counts.in ?? 0) + (summary?.counts.late ?? 0);
   const total = summary?.counts.total ?? 0;
   const FACE_CAP = 5;
