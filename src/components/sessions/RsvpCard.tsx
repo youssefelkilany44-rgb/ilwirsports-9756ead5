@@ -96,19 +96,19 @@ export function RsvpCard({
     window.history.replaceState(null, "", next);
 
     if (myStatus !== "pending") {
-      // Already replied — just expose the controls so they can change.
       setCollapsed(false);
       if (v === "late") setShowEta(true);
+      toast.message("Opened from your link — change your RSVP below.");
       return;
     }
     if (v === "late") {
       setCollapsed(false);
       setShowEta(true);
+      toast.message("Pick how late you'll be (from the link).");
       return;
     }
-    // Auto-commit 'in' / 'out' for pending users (single tap from notification).
+    toast.message(v === "in" ? "Confirming you're in…" : "Releasing your spot…");
     void commit(v);
-    // commit is stable enough — depend only on initial mount + sessionId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
