@@ -215,7 +215,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
           </ul>
         )}
 
-        {picked && pickedEntry && (
+        {!batch && picked && pickedEntry && (
           <div className="space-y-4">
             <button
               onClick={() => {
