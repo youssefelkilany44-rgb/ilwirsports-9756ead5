@@ -42,7 +42,7 @@ import {
 } from "@/lib/session-arena.functions";
 import { getArenaSportConfig, type ArenaSportConfig } from "@/lib/arena-sport-config";
 import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
-import { APP_ORIGIN } from "@/lib/routes";
+import { brandedUrl, validateBrandedUrl } from "@/lib/routes";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
