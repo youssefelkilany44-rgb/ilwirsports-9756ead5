@@ -458,8 +458,7 @@ function CelebrationState({ tier, finalizing, activationToastKey }: { tier: Paid
                   return;
                 }
                 // Truly anonymous fallback — copy link silently.
-                const url =
-                  typeof window !== "undefined" ? window.location.origin : "";
+                const url = APP_ORIGIN;
                 try {
                   if (typeof navigator !== "undefined" && navigator.clipboard) {
                     navigator.clipboard.writeText(url);
