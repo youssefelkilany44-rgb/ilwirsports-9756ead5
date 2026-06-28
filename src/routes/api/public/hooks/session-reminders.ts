@@ -33,8 +33,11 @@ import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import {
   reminderCopy,
   toneForSport,
+  pickPunctualityLine,
+  prayerReminderLine,
   type ReminderWindow,
 } from "@/lib/reminder-copy";
+import { getVenuePrayerContext } from "@/lib/rsvp.functions";
 
 // Windows that also trigger a transactional email (premium operational cadence).
 const EMAIL_TEMPLATE_BY_WINDOW: Partial<Record<ReminderWindow, string>> = {
