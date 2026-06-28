@@ -25,7 +25,10 @@ import {
   History,
   Download,
   RotateCw,
+  WifiOff,
+  RefreshCw,
 } from "lucide-react";
+
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   sendSessionEmail,
@@ -67,9 +70,24 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [resending, setResending] = useState<string | null>(null);
+  // Per-recipient resend state: "pending" while in flight, "sent" / "failed"
+  // after the server confirms. We keep terminal entries so repeat clicks
+  // can't be made until the row is reset by a fresh batch.
+  const [resendState, setResendState] = useState<
+    Record<string, { status: "pending" | "sent" | "failed"; at: number; reason?: string }>
+  >({});
+  // Pagination for the recipient list + history.
+  const RECIPIENT_PAGE = 25;
+  const HISTORY_PAGE = 5;
+  const [recipientLimit, setRecipientLimit] = useState(RECIPIENT_PAGE);
+  const [historyLimit, setHistoryLimit] = useState(HISTORY_PAGE);
+  // Realtime channel status: "ok" while SUBSCRIBED, "degraded" otherwise.
+  const [rtStatus, setRtStatus] = useState<"ok" | "degraded">("ok");
+  const [lastRtAt, setLastRtAt] = useState<number>(() => Date.now());
+
   const sendFn = useServerFn(sendSessionEmail);
   const quotaFn = useServerFn(getSessionEmailQuota);
+
   const deliveryFn = useServerFn(getSessionEmailDelivery);
   const historyFn = useServerFn(getSessionEmailHistory);
   const resendFn = useServerFn(resendSessionEmail);
@@ -95,9 +113,19 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   });
 
   // Realtime: invalidate the active delivery + history queries on any new
-  // dispatch / log row for this session.
+  // dispatch / log row for this session. We also track channel status so
+  // we can show an inline fallback if the subscription stops updating.
   useEffect(() => {
     if (!open) return;
+    const onChange = () => {
+      setLastRtAt(Date.now());
+      if (batch) {
+        qc.invalidateQueries({
+          queryKey: ["session-email-delivery", sessionId, batch.key],
+        });
+      }
+      qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
+    };
     const cleanup = createSafeChannel(
       `email-delivery:${sessionId}`,
       (ch) => {
@@ -109,29 +137,47 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             table: "session_email_dispatches",
             filter: `session_id=eq.${sessionId}`,
           },
-          () => {
-            if (batch) {
-              qc.invalidateQueries({
-                queryKey: ["session-email-delivery", sessionId, batch.key],
-              });
-            }
-            qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
-          },
+          onChange,
         ).on(
           "postgres_changes",
           { event: "*", schema: "public", table: "email_send_log" },
-          () => {
-            if (batch) {
-              qc.invalidateQueries({
-                queryKey: ["session-email-delivery", sessionId, batch.key],
-              });
-            }
-          },
+          onChange,
         );
+      },
+      (status) => {
+        if (status === "SUBSCRIBED") {
+          setRtStatus("ok");
+          setLastRtAt(Date.now());
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setRtStatus("degraded");
+        }
       },
     );
     return cleanup;
   }, [open, sessionId, batch, qc]);
+
+  // While a batch is in flight and the channel is degraded, poll every 6s
+  // as a fallback so counts still progress.
+  useEffect(() => {
+    if (!batch || rtStatus !== "degraded") return;
+    const id = window.setInterval(() => {
+      qc.invalidateQueries({
+        queryKey: ["session-email-delivery", sessionId, batch.key],
+      });
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [batch, rtStatus, sessionId, qc]);
+  // Reset per-batch UI state when a new batch starts.
+  useEffect(() => {
+    setResendState({});
+    setRecipientLimit(RECIPIENT_PAGE);
+  }, [batch?.key]);
+
+
 
   // Toast lifecycle: queued → delivered/failed
   useEffect(() => {
@@ -177,21 +223,43 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
 
   async function handleResend(recipient: string) {
     if (!batch) return;
-    setResending(recipient);
+    const existing = resendState[recipient];
+    // Guardrail: block repeat clicks while a previous attempt is in flight
+    // or has already succeeded for this batch.
+    if (existing && (existing.status === "pending" || existing.status === "sent")) {
+      return;
+    }
+    setResendState((s) => ({ ...s, [recipient]: { status: "pending", at: Date.now() } }));
     try {
       const res = await resendFn({
         data: { session_id: sessionId, batch_key: batch.key, recipient_email: recipient },
       });
-      if (res.ok) toast.success(`Resent to ${recipient}`);
-      else toast.error(`Resend failed: ${res.reason ?? "unknown"}`);
+      if (res.ok) {
+        toast.success(`Resent to ${recipient}`);
+        setResendState((s) => ({
+          ...s,
+          [recipient]: { status: "sent", at: Date.now() },
+        }));
+      } else {
+        const reason = res.reason ?? "unknown";
+        toast.error(`Resend failed: ${reason}`);
+        setResendState((s) => ({
+          ...s,
+          [recipient]: { status: "failed", at: Date.now(), reason },
+        }));
+      }
       qc.invalidateQueries({ queryKey: ["session-email-delivery", sessionId, batch.key] });
       qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Resend failed");
-    } finally {
-      setResending(null);
+      const reason = e?.message ?? "Resend failed";
+      toast.error(reason);
+      setResendState((s) => ({
+        ...s,
+        [recipient]: { status: "failed", at: Date.now(), reason },
+      }));
     }
   }
+
 
   function exportHistoryCsv() {
     const rows = history.data?.batches ?? [];
@@ -240,8 +308,40 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
               <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300/80">
                 {delivery.data.settled ? "Delivery complete" : "Confirming delivery…"}
               </p>
-              {!delivery.data.settled && <Loader2 className="h-4 w-4 animate-spin text-emerald-300/80" />}
+              {!delivery.data.settled && rtStatus === "ok" && (
+                <Loader2 className="h-4 w-4 animate-spin text-emerald-300/80" />
+              )}
             </div>
+            {rtStatus === "degraded" && !delivery.data.settled && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+              >
+                <span className="inline-flex items-start gap-2">
+                  <WifiOff className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>
+                    Live updates paused. Falling back to refresh every 6s.
+                    {lastRtAt > 0 && (
+                      <span className="ml-1 text-amber-200/70">
+                        Last update {Math.round((Date.now() - lastRtAt) / 1000)}s ago.
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    qc.invalidateQueries({
+                      queryKey: ["session-email-delivery", sessionId, batch.key],
+                    })
+                  }
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-100 hover:bg-amber-500/20"
+                >
+                  <RefreshCw className="h-2.5 w-2.5" /> Refresh
+                </button>
+              </div>
+            )}
             <p className="mt-1 text-sm font-semibold text-pearl">
               Delivered {delivery.data.delivered} · Failed {delivery.data.failed} · Skipped {delivery.data.skipped}
               {delivery.data.queued > 0 ? ` · Queued ${delivery.data.queued}` : ""}
@@ -256,52 +356,86 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 <ChevronDown
                   className={`h-3 w-3 transition motion-reduce:transition-none ${showDetail ? "rotate-180" : ""}`}
                 />
-                {showDetail ? "Hide" : "Show"} recipients
+                {showDetail ? "Hide" : "Show"} recipients ({delivery.data.items.length})
               </button>
             )}
             {showDetail && (
-              <ul className="mt-3 space-y-1.5">
-                {delivery.data.items.map((it, i) => {
-                  const failed = it.status === "failed" || it.status === "bounced";
-                  const skipped = it.status === "skipped" || it.reason === "suppressed";
-                  const canResend = failed || skipped;
-                  return (
-                    <li
-                      key={`${it.recipient}-${i}`}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-mist">{it.recipient}</span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
-                        {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
-                        {failed && <XCircle className="h-3 w-3 text-rose-300" />}
-                        {it.status === "queued" && <Clock className="h-3 w-3 text-amber-300" />}
-                        <span className="capitalize">{it.status}</span>
-                        {it.reason && (
-                          <span className="ml-1 max-w-[120px] truncate text-mist" title={it.reason}>
-                            · {it.reason}
-                          </span>
-                        )}
-                        {canResend && (
-                          <button
-                            type="button"
-                            onClick={() => handleResend(it.recipient)}
-                            disabled={resending === it.recipient}
-                            className="ml-2 inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200 hover:bg-emerald-500/15 disabled:opacity-50"
-                          >
-                            {resending === it.recipient ? (
-                              <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                            ) : (
-                              <RotateCw className="h-2.5 w-2.5" />
-                            )}
-                            Resend
-                          </button>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="mt-3 space-y-1.5">
+                  {delivery.data.items.slice(0, recipientLimit).map((it, i) => {
+                    const failed = it.status === "failed" || it.status === "bounced";
+                    const skipped = it.status === "skipped" || it.reason === "suppressed";
+                    const canResend = failed || skipped;
+                    const rs = resendState[it.recipient];
+                    const resendDisabled =
+                      !!rs && (rs.status === "pending" || rs.status === "sent");
+                    return (
+                      <li
+                        key={`${it.recipient}-${i}`}
+                        className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-mist">{it.recipient}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
+                          {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
+                          {failed && <XCircle className="h-3 w-3 text-rose-300" />}
+                          {it.status === "queued" && <Clock className="h-3 w-3 text-amber-300" />}
+                          <span className="capitalize">{it.status}</span>
+                          {it.reason && (
+                            <span className="ml-1 max-w-[120px] truncate text-mist" title={it.reason}>
+                              · {it.reason}
+                            </span>
+                          )}
+                          {canResend && (
+                            <button
+                              type="button"
+                              onClick={() => handleResend(it.recipient)}
+                              disabled={resendDisabled}
+                              aria-live="polite"
+                              className={`ml-2 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] disabled:cursor-not-allowed disabled:opacity-60 ${
+                                rs?.status === "sent"
+                                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-100"
+                                  : rs?.status === "failed"
+                                    ? "border-rose-500/40 bg-rose-500/10 text-rose-100 hover:bg-rose-500/15"
+                                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/15"
+                              }`}
+                            >
+                              {rs?.status === "pending" ? (
+                                <>
+                                  <Loader2 className="h-2.5 w-2.5 animate-spin" /> Sending…
+                                </>
+                              ) : rs?.status === "sent" ? (
+                                <>
+                                  <CheckCircle2 className="h-2.5 w-2.5" /> Resent
+                                </>
+                              ) : rs?.status === "failed" ? (
+                                <>
+                                  <RotateCw className="h-2.5 w-2.5" /> Retry
+                                </>
+                              ) : (
+                                <>
+                                  <RotateCw className="h-2.5 w-2.5" /> Resend
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {delivery.data.items.length > recipientLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setRecipientLimit((n) => n + RECIPIENT_PAGE)}
+                    className="mt-2 w-full rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                  >
+                    Show {Math.min(RECIPIENT_PAGE, delivery.data.items.length - recipientLimit)} more
+                  </button>
+                )}
+              </>
             )}
+
+
             {delivery.data.settled && (
               <button
                 type="button"
@@ -464,7 +598,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                 <>
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
-                      Latest {history.data!.batches.length} batches
+                      Showing {Math.min(historyLimit, history.data!.batches.length)} of {history.data!.batches.length} batches
                     </p>
                     <button
                       type="button"
@@ -475,7 +609,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                     </button>
                   </div>
                   <ul className="space-y-1.5">
-                    {history.data!.batches.map((b) => (
+                    {history.data!.batches.slice(0, historyLimit).map((b) => (
                       <li
                         key={b.batch_key}
                         className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-[11px]"
@@ -496,8 +630,18 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
                       </li>
                     ))}
                   </ul>
+                  {history.data!.batches.length > historyLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryLimit((n) => n + HISTORY_PAGE)}
+                      className="mt-2 w-full rounded-lg border border-border/60 bg-card/40 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                    >
+                      Show more
+                    </button>
+                  )}
                 </>
               )}
+
             </div>
           )}
         </div>
