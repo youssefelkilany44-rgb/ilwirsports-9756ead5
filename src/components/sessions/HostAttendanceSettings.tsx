@@ -150,6 +150,17 @@ export function HostAttendanceSettings({
           </button>
         </div>
 
+        {dirty && (
+          <pre
+            aria-live="polite"
+            className="whitespace-pre-wrap rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3 font-sans text-[11px] leading-relaxed text-emerald-100"
+          >
+{impactText(minStr.trim() === "" ? null : Number(minStr), autoRelease)}
+          </pre>
+        )}
+
+
+
         <button
           type="button"
           onClick={onSave}
