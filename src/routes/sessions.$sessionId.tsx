@@ -3,6 +3,7 @@ import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
+import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
@@ -975,7 +976,20 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {isJoinedPlayer && (
+        <section className="mt-6 px-5">
+          <RsvpCard
+            sessionId={sessionId}
+            sessionTitle={s.title ?? "this session"}
+            whenLabel={s.start_at ? formatSessionRangeLong(s.start_at, s.end_at ?? null) : null}
+            myStatus={(myPart?.rsvp_status as "pending" | "in" | "late" | "out") ?? "pending"}
+            myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}
+          />
+        </section>
+      )}
+
       <section className="mt-6 px-5">
+
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
         <ParticipantsSection
@@ -1472,11 +1486,46 @@ function ParticipantsSection({
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
 
+  // Host-only RSVP buckets — surfaces who's confirmed vs still pending so
+  // the host can see roster health without nagging anyone.
+  const buckets = participants.reduce(
+    (acc, p) => {
+      if (p.status !== "joined" && p.status !== "attended") return acc;
+      const key = ((p.rsvp_status as string) ?? "pending") as
+        | "in"
+        | "late"
+        | "out"
+        | "pending";
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    },
+    { in: 0, late: 0, out: 0, pending: 0 } as Record<string, number>,
+  );
+
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
         Players ({participants.length})
       </h3>
+      {isHost && (
+        <div
+          className="mb-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider"
+          aria-label="RSVP buckets"
+        >
+          <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1 text-emerald-300">
+            In · {buckets.in}
+          </span>
+          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-300">
+            Late · {buckets.late}
+          </span>
+          <span className="rounded-full border border-border bg-card px-2.5 py-1 text-mist">
+            Pending · {buckets.pending}
+          </span>
+          <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-rose-300">
+            Out · {buckets.out}
+          </span>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {participants.map((p) => {
           const isSelf = p.user_id === meId;

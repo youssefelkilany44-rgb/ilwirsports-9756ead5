@@ -11,7 +11,7 @@
  * Windows: '24h' | '3h' | '45m' | 'live'
  */
 
-export type ReminderWindow = "24h" | "3h" | "45m" | "live";
+export type ReminderWindow = "24h" | "3h" | "90m" | "45m" | "live";
 export type SportTone = "competitive" | "social" | "calm" | "deen";
 
 const COMPETITIVE = new Set([
@@ -90,6 +90,20 @@ export function reminderCopy(
         return { title: `🌿 45 min · ${t}`, body: "Slow start. Easy pace. You've got this." };
       case "deen":
         return { title: `🌙 45 min · ${t}`, body: "Prepare in silence." };
+    }
+  }
+
+  if (window === "90m") {
+    // Personal-feeling nudge, only sent to still-pending players.
+    switch (tone) {
+      case "competitive":
+        return { title: `Holding your spot · ${t}`, body: "90 minutes out. Quick tap — you in?" };
+      case "social":
+        return { title: `Holding your spot · ${t}`, body: "Court's almost ready. You coming?" };
+      case "calm":
+        return { title: `Holding your spot · ${t}`, body: "We're starting soon. Quick yes/no?" };
+      case "deen":
+        return { title: `Holding your spot · ${t}`, body: "Almost time. Will you join us?" };
     }
   }
 

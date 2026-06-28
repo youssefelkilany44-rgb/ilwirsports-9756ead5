@@ -54,10 +54,12 @@ export const Route = createFileRoute("/api/public/hooks/session-reminders")({
   },
 });
 
-// Reminder windows in minutes before start.
+// Reminder windows in minutes before start. Order matters for matching
+// (find returns the first hit; non-overlapping ±5min bands keep this safe).
 const WINDOWS: { key: ReminderWindow; offsetMin: number; priority: number }[] = [
   { key: "24h", offsetMin: 24 * 60, priority: 5 },
   { key: "3h", offsetMin: 3 * 60, priority: 6 },
+  { key: "90m", offsetMin: 90, priority: 7 },
   { key: "45m", offsetMin: 45, priority: 7 },
   { key: "live", offsetMin: 0, priority: 8 },
 ];
@@ -65,13 +67,33 @@ const WINDOWS: { key: ReminderWindow; offsetMin: number; priority: number }[] = 
 const TOLERANCE_MIN = 5; // ±5 min around each window
 const SUPPRESS_IF_OPENED_HOURS = 6;
 
+/**
+ * Implementation-intention overrides for the RSVP-aware windows.
+ * Beats generic "reminder" copy when behaviour change is the goal.
+ */
+function rsvpAskCopy(
+  windowKey: ReminderWindow,
+  sessionTitle: string,
+): { title: string; body: string } | null {
+  const t = sessionTitle.trim();
+  if (windowKey === "24h") {
+    return {
+      title: `You're on for ${t} — you in?`,
+      body: "One tap: I'm In · Running late · Can't make it. Confirmed players stop getting pinged.",
+    };
+  }
+  if (windowKey === "45m") {
+    return {
+      title: `Last call · ${t}`,
+      body: "No reply means we'll offer your spot to the waitlist. Tap to confirm.",
+    };
+  }
+  return null; // 90m uses reminder-copy override; 3h/live fall through
+}
+
 async function handler() {
   const now = Date.now();
 
-  // Build the union of windows we should look at this tick. For each
-  // window, the target session.start_at falls in [now + offset - tol, now + offset + tol].
-  // We collect the global min/max bounds once, then filter per-window in JS
-  // to keep the query simple.
   const earliest = new Date(
     now + (Math.min(...WINDOWS.map((w) => w.offsetMin)) - TOLERANCE_MIN) * 60_000,
   ).toISOString();
@@ -81,7 +103,9 @@ async function handler() {
 
   const { data: sessions, error } = await supabaseAdmin
     .from("sessions")
-    .select("id, title, start_at, host_id, sport_id")
+    .select(
+      "id, title, start_at, host_id, sport_id, capacity, min_confirmed, auto_release_unconfirmed",
+    )
     .eq("status", "scheduled")
     .gte("start_at", earliest)
     .lte("start_at", latest)
@@ -113,42 +137,65 @@ async function handler() {
   const perSession: Array<{ id: string; window: ReminderWindow; sent: number; skipped: number }> = [];
 
   for (const s of sessions) {
+    const sAny = s as any;
     const startMs = new Date(s.start_at).getTime();
     const minsUntil = (startMs - now) / 60_000;
 
-    // Match the closest window within tolerance.
     const match = WINDOWS.find(
       (w) => Math.abs(minsUntil - w.offsetMin) <= TOLERANCE_MIN,
     );
     if (!match) continue;
 
     const tone = toneForSport(sportSlug.get(s.sport_id ?? ""));
-    const { title, body } = reminderCopy(tone, match.key, s.title);
+    const base = reminderCopy(tone, match.key, s.title);
+    const override = rsvpAskCopy(match.key, s.title);
+    const title = override?.title ?? base.title;
+    const body = override?.body ?? base.body;
 
-    // Resolve recipients: host + active joined participants.
+    // Resolve roster + RSVP buckets. Host is NOT in the loop.
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
-      .select("user_id, status, moderation_status")
+      .select("user_id, status, moderation_status, rsvp_status")
       .eq("session_id", s.id);
 
-    const recipients = new Set<string>();
-    if (s.host_id) recipients.add(s.host_id);
+    const joined: { user_id: string; rsvp_status: string }[] = [];
     for (const p of parts ?? []) {
+      if (!p.user_id) continue;
       if (p.moderation_status && p.moderation_status !== "active") continue;
       if (p.status !== "joined" && p.status !== "attended") continue;
-      if (p.user_id) recipients.add(p.user_id);
+      joined.push({
+        user_id: p.user_id,
+        rsvp_status: ((p as any).rsvp_status as string) ?? "pending",
+      });
     }
-    if (recipients.size === 0) continue;
+    if (joined.length === 0) continue;
 
-    // Smart suppression: for the late windows, drop recipients who already
-    // opened a notification for this session recently.
+    // Confirmed = in + late; pending = not yet replied.
+    const confirmedIds = joined
+      .filter((p) => p.rsvp_status === "in" || p.rsvp_status === "late")
+      .map((p) => p.user_id);
+    const pendingIds = joined
+      .filter((p) => p.rsvp_status === "pending")
+      .map((p) => p.user_id);
+
+    // Window targeting: 24h = everyone (the RSVP ask). Every other window
+    // = pending only. Confirmed players never get nagged again.
+    let targetIds: string[];
+    if (match.key === "24h") {
+      targetIds = joined.map((p) => p.user_id);
+    } else {
+      targetIds = pendingIds;
+    }
+
+    // Smart suppression on late windows: if they already opened a recent
+    // notification for this session, skip — they're engaged.
     let suppressIds = new Set<string>();
-    if (match.key === "45m" || match.key === "live") {
+    if ((match.key === "45m" || match.key === "live") && targetIds.length > 0) {
       const since = new Date(now - SUPPRESS_IF_OPENED_HOURS * 60 * 60_000).toISOString();
       const { data: opened } = await supabaseAdmin
         .from("notification_deliveries")
         .select("user_id")
-        .in("user_id", Array.from(recipients))
+        .in("user_id", targetIds)
         .gte("opened_at", since)
         .like("metadata->>session_id", s.id);
       for (const r of opened ?? []) {
@@ -160,7 +207,7 @@ async function handler() {
     const link = `/sessions/${s.id}`;
     let sent = 0;
     let skipped = 0;
-    for (const uid of recipients) {
+    for (const uid of targetIds) {
       if (suppressIds.has(uid)) {
         skipped += 1;
         continue;
@@ -178,7 +225,7 @@ async function handler() {
           session_id: s.id,
           window: match.key,
           tone,
-          // Link back to the transactional email (if this window has one)
+          rsvp_ask: match.key === "24h",
           email_idempotency_key: EMAIL_TEMPLATE_BY_WINDOW[match.key]
             ? `reminder-email:${s.id}:${match.key}:${uid}`
             : undefined,
@@ -187,6 +234,87 @@ async function handler() {
       });
       if (res.sent) sent += 1;
       else skipped += 1;
+    }
+
+    // ── Host gets ONE calm summary at T-3h iff the roster's underwater.
+    if (match.key === "3h" && sAny.host_id) {
+      const cap = (sAny.capacity as number | null) ?? null;
+      const minConfirmed =
+        (sAny.min_confirmed as number | null) ?? (cap ? Math.ceil(cap / 2) : null);
+      const confirmedCount = confirmedIds.length;
+      if (minConfirmed && confirmedCount < minConfirmed) {
+        try {
+          await enqueueNotification({
+            userId: sAny.host_id,
+            category: "session_reminder",
+            type: "host_below_minimum",
+            title: `Heads up — ${confirmedCount}/${minConfirmed} confirmed for ${s.title}`,
+            body: `${pendingIds.length} haven't replied yet — we're nudging them. No action needed.`,
+            link,
+            dedupKey: `host-below-min:${s.id}`,
+            priority: 7,
+            metadata: {
+              session_id: s.id,
+              confirmed: confirmedCount,
+              needed: minConfirmed,
+              pending: pendingIds.length,
+            },
+          });
+        } catch (err) {
+          console.error("[session-reminders] host summary failed", err);
+        }
+      }
+    }
+
+    // ── Optional auto spot-release: at the live tick, after the loss-framed
+    // 45m nudge has had its grace, free still-pending seats so the waitlist
+    // can fill. Default-on only when there's a waitlist AND the host opted in.
+    if (
+      match.key === "live" &&
+      sAny.auto_release_unconfirmed === true &&
+      pendingIds.length > 0
+    ) {
+      const { data: waitlistRow } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, joined_at")
+        .eq("session_id", s.id)
+        .eq("status", "waitlist")
+        .order("joined_at", { ascending: true, nullsFirst: false })
+        .limit(pendingIds.length);
+      const waiters = (waitlistRow ?? []) as Array<{ user_id: string; joined_at: string | null }>;
+      let wIdx = 0;
+      for (const uid of pendingIds) {
+        if (wIdx >= waiters.length) break;
+        // Mark the pending player as out (RSVP) + cancel the seat.
+        await supabaseAdmin
+          .from("session_participants")
+          .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "cancelled" } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", uid);
+        const promo = waiters[wIdx++];
+        const { error: promErr } = await supabaseAdmin
+          .from("session_participants")
+          .update({ status: "joined" } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", promo.user_id)
+          .eq("status", "waitlist");
+        if (!promErr) {
+          try {
+            await enqueueNotification({
+              userId: promo.user_id,
+              category: "session_reminder",
+              type: "waitlist_promoted",
+              title: `A spot opened in ${s.title} — you're in!`,
+              body: "Tap to confirm you're coming.",
+              link,
+              dedupKey: `waitlist-promote:${s.id}:${promo.user_id}`,
+              priority: 8,
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
     }
 
     // Premium email cadence — only at 24h (prep) and 3h (arrival) windows.
@@ -199,7 +327,7 @@ async function handler() {
         link,
         windowKey: match.key,
         templateName: emailTemplate,
-        recipientIds: Array.from(recipients).filter((id) => !suppressIds.has(id)),
+        recipientIds: targetIds.filter((id) => !suppressIds.has(id)),
         isTest: false,
       });
     }
@@ -217,6 +345,7 @@ async function handler() {
     details: perSession,
   });
 }
+
 
 /**
  * Shared email-reminder runner: used by both the cron above and the
