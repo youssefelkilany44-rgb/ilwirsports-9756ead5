@@ -318,17 +318,8 @@ export function RsvpCard({
             )}
           </p>
         </div>
-      )}
 
-          </div>
-          <p className="min-w-0 text-xs text-mist">
-            <span className="font-bold text-emerald-glow">✅ {confirmed} of {total} confirmed</span>
-            {summary.counts.pending > 0 && (
-              <span className="text-mist/70"> · {summary.counts.pending} still to reply</span>
-            )}
-          </p>
-        </div>
-      )}
+
     </section>
   );
 }
