@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { ChevronDown, Download, History, Loader2 } from "lucide-react";
 import {
   getRsvpAuditTrail,
@@ -46,19 +47,37 @@ function csvEscape(v: string): string {
 }
 
 function toCsv(rows: RsvpAuditEntry[]): string {
-  const header = ["timestamp", "actor", "field", "previous", "new", "summary"];
-  const body = rows.map((r) =>
-    [
+  const header = [
+    "timestamp_iso",
+    "timestamp_local",
+    "actor_id",
+    "actor_name",
+    "field",
+    "previous_value",
+    "new_value",
+    "summary",
+  ];
+  const body = rows.map((r) => {
+    const local = (() => {
+      try {
+        return new Date(r.created_at).toLocaleString();
+      } catch {
+        return r.created_at;
+      }
+    })();
+    return [
       r.created_at,
-      r.actor_name ?? r.actor_id,
+      local,
+      r.actor_id,
+      r.actor_name ?? "",
       r.field,
       r.prev_value ?? "",
       r.new_value ?? "",
       r.summary ?? "",
     ]
       .map((c) => csvEscape(String(c)))
-      .join(","),
-  );
+      .join(",");
+  });
   return [header.join(","), ...body].join("\n");
 }
 
@@ -106,16 +125,24 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
 
   function onExport() {
     if (filtered.length === 0) return;
-    const csv = toCsv(filtered);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rsvp-audit-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    try {
+      const csv = toCsv(filtered);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filename = `rsvp-audit-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Audit CSV downloaded", {
+        description: `${filtered.length} row${filtered.length === 1 ? "" : "s"} · ${filename}`,
+      });
+    } catch (err: any) {
+      toast.error("CSV export failed", { description: err?.message ?? "Try again." });
+    }
   }
 
   const selectCls =

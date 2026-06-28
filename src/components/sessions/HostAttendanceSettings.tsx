@@ -74,17 +74,27 @@ export function HostAttendanceSettings({
         },
       });
       if (!res?.ok) {
-        toast.error(
-          res?.error === "OVER_CAPACITY"
-            ? "Playable minimum can't exceed capacity."
-            : "Couldn't save attendance settings.",
-        );
+        const code = res?.error ?? "UNKNOWN";
+        const msg =
+          code === "OVER_CAPACITY"
+            ? `Playable minimum can't exceed capacity${capacity != null ? ` (${capacity})` : ""}.`
+            : code === "FORBIDDEN"
+              ? "Only the session host can change these settings."
+              : code === "NOT_FOUND"
+                ? "Session no longer exists."
+                : `Save failed (${code}).`;
+        toast.error("Couldn't save attendance settings", { description: msg });
         return;
       }
       toast.success("Attendance settings saved — reminders will use these.");
       setDirty(false);
     } catch (err: any) {
-      toast.error(err?.message ?? "Save failed. Try again.");
+      // Surface the exact server/Zod/Postgres message immediately.
+      const detail =
+        err?.message ||
+        err?.cause?.message ||
+        (typeof err === "string" ? err : "Unknown server error");
+      toast.error("Save failed", { description: detail });
     } finally {
       setBusy(false);
     }

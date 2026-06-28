@@ -7,6 +7,8 @@ import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { HelpCircle } from "lucide-react";
 
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
@@ -1634,46 +1636,57 @@ function ParticipantsSection({
 }
 
 function ReliabilityLegend() {
-  const [open, setOpen] = useState(false);
+  // Accessible popover: Radix handles Esc to close, focus-return to the
+  // trigger, focus-trap inside the panel, and aria-expanded/aria-controls
+  // wiring. Trigger has an explicit aria-label for screen readers; the
+  // panel uses role="dialog" via PopoverContent + an aria-labelledby title.
   return (
-    <span className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-label="What do the reliability badges mean?"
-        className="rounded-full border border-border bg-card px-2 py-1 text-mist hover:border-emerald-glow"
-      >
-        ? Badges
-      </button>
-      {open && (
-        <div
-          role="dialog"
-          aria-label="Reliability badge legend"
-          className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-border bg-card p-3 text-left text-[11px] normal-case tracking-normal text-mist shadow-xl"
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Explain the reliability badges"
+          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:border-emerald-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
         >
-          <p className="mb-2 font-bold text-pearl">Reliability badges</p>
-          <p className="mb-2">
-            Computed from each player's joined-vs-attended rate over the last
-            60 days (the same DIS signal the reputation engine uses).
-          </p>
-          <ul className="space-y-1.5">
-            <li><span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">Always on time</span> ≥ 90% attended, 0 no-shows</li>
-            <li><span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">Reliable</span> 70–89% attended</li>
-            <li><span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">N no-shows</span> below 70% attended</li>
-            <li><span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">New</span> fewer than 3 sessions in window</li>
-          </ul>
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-glow"
-          >
-            Close
-          </button>
-        </div>
-      )}
-    </span>
+          <HelpCircle className="h-3 w-3" aria-hidden />
+          <span>Badges</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={6}
+        aria-labelledby="reliability-legend-title"
+        className="w-72 text-left text-[11px] normal-case tracking-normal text-mist"
+      >
+        <p id="reliability-legend-title" className="mb-2 font-bold text-pearl">
+          Reliability badges
+        </p>
+        <p className="mb-2">
+          Computed from each player's joined-vs-attended rate over the last
+          60 days (the same DIS signal the reputation engine uses).
+        </p>
+        <ul className="space-y-1.5" aria-label="Badge meanings">
+          <li>
+            <span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">Always on time</span>
+            <span className="sr-only">: </span>≥ 90% attended, 0 no-shows
+          </li>
+          <li>
+            <span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">Reliable</span>
+            <span className="sr-only">: </span>70–89% attended
+          </li>
+          <li>
+            <span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">N no-shows</span>
+            <span className="sr-only">: </span>below 70% attended
+          </li>
+          <li>
+            <span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">New</span>
+            <span className="sr-only">: </span>fewer than 3 sessions in window
+          </li>
+        </ul>
+      </PopoverContent>
+    </Popover>
   );
 }
+
 
 
