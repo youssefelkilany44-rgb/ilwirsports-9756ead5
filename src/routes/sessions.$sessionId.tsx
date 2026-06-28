@@ -988,8 +988,10 @@ function SessionDetailPageInner() {
             sessionId={sessionId}
             sessionTitle={s.title ?? "this session"}
             whenLabel={s.start_at ? formatSessionRangeLong(s.start_at, s.end_at ?? null) : null}
+            startAt={s.start_at ?? null}
             myStatus={(myPart?.rsvp_status as "pending" | "in" | "late" | "out") ?? "pending"}
             myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}
+            myReconfirmedAt={(myPart as any)?.reconfirmed_at ?? null}
           />
         </section>
       )}
