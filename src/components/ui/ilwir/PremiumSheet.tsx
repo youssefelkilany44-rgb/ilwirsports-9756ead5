@@ -126,7 +126,7 @@ export function PremiumSheet({
 
 
             {(eyebrow || title) && (
-              <header className="relative mb-4">
+              <header className="relative mb-4 shrink-0">
                 {eyebrow && (
                   <p
                     className={cn(
@@ -150,7 +150,12 @@ export function PremiumSheet({
               </header>
             )}
 
-            <div className="relative">{children}</div>
+            <div
+              className="relative -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6"
+              style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}
+            >
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}
