@@ -101,7 +101,7 @@ function AdminRolesPage() {
   });
 
   function copyLink(token: string) {
-    const link = `${window.location.origin}/admin/invite/${token}`;
+    const link = `${APP_ORIGIN}/admin/invite/${token}`;
     navigator.clipboard.writeText(link).then(
       () => toast.success("Invite link copied"),
       () => toast.error("Copy failed"),
