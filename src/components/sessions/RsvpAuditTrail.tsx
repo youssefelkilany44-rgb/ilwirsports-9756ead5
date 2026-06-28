@@ -125,16 +125,24 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
 
   function onExport() {
     if (filtered.length === 0) return;
-    const csv = toCsv(filtered);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `rsvp-audit-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    try {
+      const csv = toCsv(filtered);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const filename = `rsvp-audit-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Audit CSV downloaded", {
+        description: `${filtered.length} row${filtered.length === 1 ? "" : "s"} · ${filename}`,
+      });
+    } catch (err: any) {
+      toast.error("CSV export failed", { description: err?.message ?? "Try again." });
+    }
   }
 
   const selectCls =
