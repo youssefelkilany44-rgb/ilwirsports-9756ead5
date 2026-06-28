@@ -78,11 +78,14 @@ export function RsvpCard({
 
   const confirmed = (summary?.counts.in ?? 0) + (summary?.counts.late ?? 0);
   const total = summary?.counts.total ?? 0;
-  const faces = useMemo(
-    () =>
-      [...(summary?.buckets.in ?? []), ...(summary?.buckets.late ?? [])].slice(0, 8),
+  const FACE_CAP = 5;
+  const allFaces = useMemo(
+    () => [...(summary?.buckets.in ?? []), ...(summary?.buckets.late ?? [])],
     [summary],
   );
+  const faces = useMemo(() => allFaces.slice(0, FACE_CAP), [allFaces]);
+  const overflow = Math.max(0, confirmed - faces.length);
+
 
   async function commit(status: Status, etaMin?: number) {
     if (busy) return;
