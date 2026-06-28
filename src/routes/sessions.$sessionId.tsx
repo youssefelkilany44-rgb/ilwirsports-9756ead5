@@ -7,6 +7,8 @@ import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { HelpCircle } from "lucide-react";
 
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
