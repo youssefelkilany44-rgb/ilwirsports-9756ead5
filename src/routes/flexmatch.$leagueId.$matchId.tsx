@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
-import { APP_ORIGIN } from "@/lib/routes";
+import { brandedUrl } from "@/lib/routes";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 
 
