@@ -402,6 +402,7 @@ function ArenaInner({
 
   // QR modal for live mirror / marketing.
   const [qrOpen, setQrOpen] = useState(false);
+  const [previewLinkOpen, setPreviewLinkOpen] = useState(false);
   const [qrMode, setQrMode] = useState<"mirror" | "play">(() => {
     if (typeof window === "undefined") return "mirror";
     return (window.localStorage.getItem("arena:qrMode") as "mirror" | "play") ?? "mirror";
