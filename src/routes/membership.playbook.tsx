@@ -195,7 +195,7 @@ function PlaybookPage() {
         return;
       } else if (typeof window !== "undefined") {
         try {
-          navigator.clipboard?.writeText(window.location.origin);
+          navigator.clipboard?.writeText(APP_ORIGIN);
           toast.success("Link copied — share it anywhere");
         } catch {}
       }
