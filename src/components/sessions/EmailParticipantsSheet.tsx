@@ -171,6 +171,12 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
     }, 6000);
     return () => window.clearInterval(id);
   }, [batch, rtStatus, sessionId, qc]);
+  // Reset per-batch UI state when a new batch starts.
+  useEffect(() => {
+    setResendState({});
+    setRecipientLimit(RECIPIENT_PAGE);
+  }, [batch?.key]);
+
 
 
   // Toast lifecycle: queued → delivered/failed
