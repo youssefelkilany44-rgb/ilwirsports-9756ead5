@@ -113,9 +113,19 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
   });
 
   // Realtime: invalidate the active delivery + history queries on any new
-  // dispatch / log row for this session.
+  // dispatch / log row for this session. We also track channel status so
+  // we can show an inline fallback if the subscription stops updating.
   useEffect(() => {
     if (!open) return;
+    const onChange = () => {
+      setLastRtAt(Date.now());
+      if (batch) {
+        qc.invalidateQueries({
+          queryKey: ["session-email-delivery", sessionId, batch.key],
+        });
+      }
+      qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
+    };
     const cleanup = createSafeChannel(
       `email-delivery:${sessionId}`,
       (ch) => {
@@ -127,29 +137,41 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             table: "session_email_dispatches",
             filter: `session_id=eq.${sessionId}`,
           },
-          () => {
-            if (batch) {
-              qc.invalidateQueries({
-                queryKey: ["session-email-delivery", sessionId, batch.key],
-              });
-            }
-            qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
-          },
+          onChange,
         ).on(
           "postgres_changes",
           { event: "*", schema: "public", table: "email_send_log" },
-          () => {
-            if (batch) {
-              qc.invalidateQueries({
-                queryKey: ["session-email-delivery", sessionId, batch.key],
-              });
-            }
-          },
+          onChange,
         );
+      },
+      (status) => {
+        if (status === "SUBSCRIBED") {
+          setRtStatus("ok");
+          setLastRtAt(Date.now());
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setRtStatus("degraded");
+        }
       },
     );
     return cleanup;
   }, [open, sessionId, batch, qc]);
+
+  // While a batch is in flight and the channel is degraded, poll every 6s
+  // as a fallback so counts still progress.
+  useEffect(() => {
+    if (!batch || rtStatus !== "degraded") return;
+    const id = window.setInterval(() => {
+      qc.invalidateQueries({
+        queryKey: ["session-email-delivery", sessionId, batch.key],
+      });
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [batch, rtStatus, sessionId, qc]);
+
 
   // Toast lifecycle: queued → delivered/failed
   useEffect(() => {
