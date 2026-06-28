@@ -976,7 +976,20 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {isJoinedPlayer && (
+        <section className="mt-6 px-5">
+          <RsvpCard
+            sessionId={sessionId}
+            sessionTitle={s.title ?? "this session"}
+            whenLabel={s.start_at ? formatSessionRangeLong(s.start_at, s.end_at ?? null) : null}
+            myStatus={(myPart?.rsvp_status as "pending" | "in" | "late" | "out") ?? "pending"}
+            myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}
+          />
+        </section>
+      )}
+
       <section className="mt-6 px-5">
+
         <YourTeamCallout sessionId={sessionId} meId={me?.id ?? null} />
         <div className="mt-4" />
         <ParticipantsSection
