@@ -1,54 +1,81 @@
 /**
  * RsvpCard — Smart Attendance one-tap RSVP card for joined participants.
  *
- * Surfaces implementation-intention copy, big 56px one-tap actions
- * (In / Running late + ETA / Can't make it), a "N of M confirmed"
- * social-proof line with confirmed faces, and a quiet collapsed state
- * once the player commits — so they stop receiving reminder pings.
+ * Confirmed players (in / running-late) within ~75 min of kickoff see a
+ * second action: "I'm on my way" → setEnRoute. This is the H2.5 flake-killer
+ * — a single early RSVP no longer protects against no-shows.
  *
  * Realtime: re-fetches the summary on any session_participants change
- * for this session.
+ * for this session. Also renders a calm prayer banner when a fard prayer
+ * (esp. Maghrib/Isha) at the venue falls before kickoff.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, Clock, X as XIcon, Loader2, Users, ChevronDown } from "lucide-react";
+import {
+  Check,
+  Clock,
+  X as XIcon,
+  Loader2,
+  Users,
+  ChevronDown,
+  Navigation,
+  Moon,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
-import { getSessionRsvpSummary, setRsvp, type RsvpSummary } from "@/lib/rsvp.functions";
+import {
+  getSessionRsvpSummary,
+  setRsvp,
+  setEnRoute,
+  getVenuePrayerContext,
+  type RsvpSummary,
+  type VenuePrayerContext,
+} from "@/lib/rsvp.functions";
 
 type Status = "in" | "late" | "out";
 
 const ETA_CHOICES = [10, 15, 30] as const;
+const RECONFIRM_WINDOW_MIN = 75; // show "on my way" within 75 min of kickoff
 
 export function RsvpCard({
   sessionId,
   sessionTitle,
   whenLabel,
+  startAt,
   myStatus,
   myEtaMin,
+  myReconfirmedAt,
 }: {
   sessionId: string;
   sessionTitle: string;
   whenLabel: string | null;
+  startAt?: string | null;
   myStatus: "pending" | Status;
   myEtaMin: number | null;
+  myReconfirmedAt?: string | null;
 }) {
   const fetchSummary = useServerFn(getSessionRsvpSummary);
   const submitRsvp = useServerFn(setRsvp);
+  const submitEnRoute = useServerFn(setEnRoute);
+  const fetchPrayer = useServerFn(getVenuePrayerContext);
 
   const [summary, setSummary] = useState<RsvpSummary | null>(null);
   const [busy, setBusy] = useState<Status | null>(null);
+  const [enRouteBusy, setEnRouteBusy] = useState(false);
+  const [enRouteAt, setEnRouteAt] = useState<string | null>(myReconfirmedAt ?? null);
   const [showEta, setShowEta] = useState(false);
   const [localStatus, setLocalStatus] = useState<"pending" | Status>(myStatus);
   const [localEta, setLocalEta] = useState<number | null>(myEtaMin);
   const [collapsed, setCollapsed] = useState(myStatus !== "pending");
+  const [prayer, setPrayer] = useState<VenuePrayerContext | null>(null);
 
   useEffect(() => {
     setLocalStatus(myStatus);
     setLocalEta(myEtaMin);
+    setEnRouteAt(myReconfirmedAt ?? null);
     setCollapsed(myStatus !== "pending");
-  }, [myStatus, myEtaMin]);
+  }, [myStatus, myEtaMin, myReconfirmedAt]);
 
   const loadSummary = useCallback(() => {
     fetchSummary({ data: { session_id: sessionId } })
@@ -58,6 +85,9 @@ export function RsvpCard({
 
   useEffect(() => {
     loadSummary();
+    fetchPrayer({ data: { session_id: sessionId } })
+      .then((p) => setPrayer(p))
+      .catch(() => {});
     const ch = supabase
       .channel(`rsvp:${sessionId}`)
       .on(
@@ -74,19 +104,15 @@ export function RsvpCard({
     return () => {
       supabase.removeChannel(ch);
     };
-  }, [sessionId, loadSummary]);
+  }, [sessionId, loadSummary, fetchPrayer]);
 
   // Deep-link support: `?rsvp=in|late|out` preselects the user's RSVP.
-  // - 'in' / 'out'  → auto-commit when the player is still pending.
-  // - 'late'        → opens the ETA picker so they can pick a duration.
-  // After handling we strip the param so reload/back doesn't re-fire it.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (!params.has("rsvp")) return;
     const raw = params.get("rsvp") ?? "";
 
-    // Always strip the param first so we never loop on re-renders.
     params.delete("rsvp");
     const qs = params.toString();
     const next =
@@ -95,7 +121,6 @@ export function RsvpCard({
 
     const v = raw.trim().toLowerCase();
     if (v !== "in" && v !== "late" && v !== "out") {
-      // Invalid/missing value — surface a clear toast and DO NOT open the modal.
       toast.error("That RSVP link wasn't valid.", {
         description: raw
           ? `"${raw}" isn't a recognised RSVP. Expected "in", "late" or "out".`
@@ -121,8 +146,8 @@ export function RsvpCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-
   const confirmed = (summary?.counts.in ?? 0) + (summary?.counts.late ?? 0);
+  const enRouteCount = summary?.counts.en_route ?? 0;
   const total = summary?.counts.total ?? 0;
   const FACE_CAP = 5;
   const allFaces = useMemo(
@@ -132,11 +157,21 @@ export function RsvpCard({
   const faces = useMemo(() => allFaces.slice(0, FACE_CAP), [allFaces]);
   const overflow = Math.max(0, confirmed - faces.length);
 
+  // Is the player confirmed AND within the re-confirm window?
+  const minsUntilStart = useMemo(() => {
+    if (!startAt) return null;
+    const ms = new Date(startAt).getTime() - Date.now();
+    return ms / 60_000;
+  }, [startAt]);
+  const isConfirmed = localStatus === "in" || localStatus === "late";
+  const inReconfirmWindow =
+    minsUntilStart != null && minsUntilStart <= RECONFIRM_WINDOW_MIN && minsUntilStart >= -10;
+  const showReconfirm = isConfirmed && inReconfirmWindow && !enRouteAt;
+  const isEnRoute = isConfirmed && !!enRouteAt;
 
   async function commit(status: Status, etaMin?: number) {
     if (busy) return;
     setBusy(status);
-    // Optimistic
     const prevStatus = localStatus;
     const prevEta = localEta;
     setLocalStatus(status);
@@ -171,11 +206,32 @@ export function RsvpCard({
     }
   }
 
+  async function commitEnRoute() {
+    if (enRouteBusy || enRouteAt) return;
+    setEnRouteBusy(true);
+    const optimistic = new Date().toISOString();
+    setEnRouteAt(optimistic);
+    try {
+      const res = await submitEnRoute({ data: { session_id: sessionId } });
+      if (!res?.ok) throw new Error((res as any)?.error ?? "ENROUTE_FAILED");
+      setEnRouteAt((res as any).reconfirmed_at ?? optimistic);
+      toast.success("On your way — see you there. 🟢");
+      loadSummary();
+    } catch (err: any) {
+      setEnRouteAt(null);
+      toast.error(err?.message ?? "Couldn't mark you on the way.");
+    } finally {
+      setEnRouteBusy(false);
+    }
+  }
+
   const askLine = `You're on for ${sessionTitle}${whenLabel ? ` · ${whenLabel}` : ""} — you in?`;
 
   const statusLabel =
     localStatus === "in"
-      ? "You're in"
+      ? isEnRoute
+        ? "On your way — see you there"
+        : "You're in"
       : localStatus === "late"
         ? `Running late${localEta ? ` · ~${localEta} min` : ""}`
         : localStatus === "out"
@@ -196,6 +252,24 @@ export function RsvpCard({
       aria-label="Attendance confirmation"
       className="rounded-3xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/8 via-background to-gold/5 p-4 shadow-emerald-soft"
     >
+      {/* Prayer banner — calm, deen-aware */}
+      {prayer?.before_kickoff && prayer.label && prayer.time && (
+        <div
+          role="note"
+          aria-label="Prayer time before kickoff"
+          className="mb-3 flex items-start gap-2.5 rounded-2xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2.5 text-xs text-indigo-100"
+        >
+          <Moon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-200" aria-hidden />
+          <p className="leading-snug">
+            <span className="font-bold text-indigo-50">
+              {prayer.label} {prayer.time}
+            </span>{" "}
+            {prayer.venue_name ? `at ${prayer.venue_name}` : "at the venue"} — pray
+            before kickoff. The game waits; the prayer doesn't.
+          </p>
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
@@ -230,6 +304,29 @@ export function RsvpCard({
           {localStatus === "out" && <XIcon className="h-3.5 w-3.5" aria-hidden />}
           {statusLabel}
         </div>
+      )}
+
+      {/* Re-confirm "I'm on my way" — the H2.5 flake-killer */}
+      {collapsed && showReconfirm && (
+        <button
+          type="button"
+          onClick={commitEnRoute}
+          disabled={enRouteBusy}
+          aria-label="Tap when you're on your way"
+          className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-core bg-emerald-core/20 text-sm font-bold text-emerald-100 transition hover:bg-emerald-core/30 active:scale-[0.99] disabled:opacity-60 motion-reduce:active:scale-100"
+        >
+          {enRouteBusy ? (
+            <Loader2 className="h-5 w-5 animate-spin motion-reduce:[animation:none]" aria-hidden />
+          ) : (
+            <Navigation className="h-5 w-5" aria-hidden />
+          )}
+          Tap when you're on your way
+        </button>
+      )}
+      {collapsed && isEnRoute && (
+        <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-glow">
+          ✅ On your way — see you there
+        </p>
       )}
 
       {/* One-tap actions */}
@@ -292,7 +389,7 @@ export function RsvpCard({
         </div>
       )}
 
-      {/* Social proof */}
+      {/* Social proof — confirmed + on-their-way split */}
       {summary && total > 0 && (
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-background/60 p-2.5">
           <div className="flex -space-x-2" aria-label={`${confirmed} confirmed players`}>
@@ -321,7 +418,10 @@ export function RsvpCard({
             )}
           </div>
           <p className="min-w-0 text-xs text-mist">
-            <span className="font-bold text-emerald-glow">✅ {confirmed} of {total} confirmed</span>
+            <span className="font-bold text-emerald-glow">
+              🟢 {enRouteCount} on their way
+            </span>
+            <span className="text-mist/80"> · ✅ {confirmed} confirmed</span>
             {summary.counts.pending > 0 && (
               <span className="text-mist/70"> · {summary.counts.pending} still to reply</span>
             )}
@@ -329,7 +429,6 @@ export function RsvpCard({
         </div>
       )}
     </section>
-
   );
 }
 
