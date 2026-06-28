@@ -11,7 +11,7 @@
  * Windows: '24h' | '3h' | '45m' | 'live'
  */
 
-export type ReminderWindow = "24h" | "3h" | "45m" | "live";
+export type ReminderWindow = "24h" | "3h" | "90m" | "45m" | "live";
 export type SportTone = "competitive" | "social" | "calm" | "deen";
 
 const COMPETITIVE = new Set([
