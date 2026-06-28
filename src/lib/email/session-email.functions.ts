@@ -214,7 +214,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
       await supabaseAdmin.from("session_email_dispatches").insert(dispatchRows as any);
     }
 
-    return { ok: true, sent, skipped, failed } as const;
+    return { ok: true, sent, skipped, failed, batchKey: idempotencyBase } as const;
   });
 
 /** How many host emails remain today on this session. */
@@ -248,3 +248,125 @@ export const getSessionEmailQuota = createServerFn({ method: "POST" })
     const used = batches.size;
     return { used, cap: DAILY_CAP, remaining: Math.max(0, DAILY_CAP - used) };
   });
+
+/**
+ * Live delivery status for a host email batch.
+ *
+ * Reads session_email_dispatches rows whose idempotency_key starts with
+ * `${batchKey}:` (one row per recipient) and, for rows that were queued
+ * successfully (status='sent', i.e. enqueued), upgrades the status using
+ * the latest email_send_log entry for that message_id — pending → sent
+ * → failed/dlq/bounced/complained/suppressed.
+ *
+ * Returns aggregate counts plus a per-recipient breakdown the host can
+ * expand to inspect skip / failure reasons.
+ */
+export const getSessionEmailDelivery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; batch_key: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        batch_key: z.string().min(8).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!session || session.host_id !== userId) {
+      throw new Error("Host only");
+    }
+
+    const { data: rows } = await supabaseAdmin
+      .from("session_email_dispatches")
+      .select("recipient_email, recipient_user_id, status, reason, message_id, idempotency_key, created_at")
+      .eq("session_id", data.session_id)
+      .like("idempotency_key", `${data.batch_key}:%`);
+
+    const dispatches = (rows ?? []) as any[];
+    const messageIds = dispatches
+      .map((r) => r.message_id)
+      .filter((m): m is string => !!m);
+
+    // Latest email_send_log row per message_id (dedupe by message_id).
+    const logByMsgId = new Map<string, { status: string; error_message: string | null }>();
+    if (messageIds.length > 0) {
+      const { data: logs } = await supabaseAdmin
+        .from("email_send_log")
+        .select("message_id, status, error_message, created_at")
+        .in("message_id", messageIds)
+        .order("created_at", { ascending: false });
+      for (const l of (logs ?? []) as any[]) {
+        if (l.message_id && !logByMsgId.has(l.message_id)) {
+          logByMsgId.set(l.message_id, {
+            status: l.status,
+            error_message: l.error_message,
+          });
+        }
+      }
+    }
+
+    type Item = {
+      recipient: string;
+      status: "delivered" | "queued" | "failed" | "skipped" | "bounced" | "suppressed";
+      reason: string | null;
+    };
+    const items: Item[] = [];
+    let delivered = 0;
+    let queued = 0;
+    let failed = 0;
+    let skipped = 0;
+
+    for (const r of dispatches) {
+      const recipient = (r.recipient_email as string | null) ?? "unknown";
+      // Skipped / failed at enqueue time are terminal.
+      if (r.status === "skipped") {
+        skipped += 1;
+        items.push({ recipient, status: "skipped", reason: r.reason ?? null });
+        continue;
+      }
+      if (r.status === "failed") {
+        failed += 1;
+        items.push({ recipient, status: "failed", reason: r.reason ?? null });
+        continue;
+      }
+      // status === 'sent' (enqueued). Upgrade with provider status.
+      const log = r.message_id ? logByMsgId.get(r.message_id) : null;
+      const provider = log?.status ?? "pending";
+      if (provider === "sent") {
+        delivered += 1;
+        items.push({ recipient, status: "delivered", reason: null });
+      } else if (provider === "bounced") {
+        failed += 1;
+        items.push({ recipient, status: "bounced", reason: log?.error_message ?? "bounced" });
+      } else if (provider === "complained") {
+        failed += 1;
+        items.push({ recipient, status: "failed", reason: log?.error_message ?? "complained" });
+      } else if (provider === "suppressed") {
+        skipped += 1;
+        items.push({ recipient, status: "suppressed", reason: log?.error_message ?? "suppressed" });
+      } else if (provider === "dlq" || provider === "failed") {
+        failed += 1;
+        items.push({ recipient, status: "failed", reason: log?.error_message ?? provider });
+      } else {
+        queued += 1;
+        items.push({ recipient, status: "queued", reason: null });
+      }
+    }
+
+    return {
+      total: dispatches.length,
+      delivered,
+      queued,
+      failed,
+      skipped,
+      items,
+      settled: queued === 0,
+    };
+  });
+

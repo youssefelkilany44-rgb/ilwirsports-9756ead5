@@ -79,8 +79,9 @@ export function PremiumSheet({
             exit={{ y: 50, opacity: 0, scale: 0.98 }}
             transition={transitions.springSoft}
             onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: "88dvh" }}
             className={cn(
-              "relative w-full max-w-md overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
+              "relative flex w-full max-w-md flex-col overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
               accent,
               className,
             )}
@@ -125,7 +126,7 @@ export function PremiumSheet({
 
 
             {(eyebrow || title) && (
-              <header className="relative mb-4">
+              <header className="relative mb-4 shrink-0">
                 {eyebrow && (
                   <p
                     className={cn(
@@ -149,7 +150,12 @@ export function PremiumSheet({
               </header>
             )}
 
-            <div className="relative">{children}</div>
+            <div
+              className="relative -mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6"
+              style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 1rem)" }}
+            >
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}

@@ -5,15 +5,16 @@
  * emails only — never marketing) and dispatch it to active participants.
  * Server enforces the 2/day cap; UI surfaces remaining quota & reasons.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Mail, Loader2, ChevronRight, ShieldAlert } from "lucide-react";
+import { Mail, Loader2, ChevronRight, ShieldAlert, CheckCircle2, XCircle, Clock, ChevronDown } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   sendSessionEmail,
   getSessionEmailQuota,
+  getSessionEmailDelivery,
 } from "@/lib/email/session-email.functions";
 
 const ALLOWED: { name: string; label: string; description: string; critical?: boolean }[] = [
@@ -39,14 +40,41 @@ type Props = {
 export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
+  const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
   const sendFn = useServerFn(sendSessionEmail);
   const quotaFn = useServerFn(getSessionEmailQuota);
+  const deliveryFn = useServerFn(getSessionEmailDelivery);
 
   const quota = useQuery({
     queryKey: ["session-email-quota", sessionId],
     queryFn: () => quotaFn({ data: { session_id: sessionId } }),
     enabled: open,
   });
+
+  const delivery = useQuery({
+    queryKey: ["session-email-delivery", sessionId, batch?.key],
+    queryFn: () =>
+      deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
+    enabled: !!batch,
+    refetchInterval: batch ? (q) => (q.state.data?.settled ? false : 4000) : false,
+  });
+
+  // Toast lifecycle: queued → delivered/failed
+  useEffect(() => {
+    if (!batch || !delivery.data) return;
+    if (delivery.data.settled) {
+      const { delivered, failed, skipped } = delivery.data;
+      if (failed === 0 && skipped === 0) {
+        toast.success(`✓ Delivered to ${delivered}`, { id: batch.toastId });
+      } else {
+        toast.success(
+          `${delivered} delivered · ${failed} failed${skipped ? ` · ${skipped} skipped` : ""}`,
+          { id: batch.toastId },
+        );
+      }
+    }
+  }, [batch, delivery.data]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -59,11 +87,11 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
       }),
     onSuccess: (res: any) => {
       if (res.ok) {
-        toast.success(`Sent to ${res.sent} player${res.sent === 1 ? "" : "s"}`);
+        const toastId = toast.loading(
+          `Queued for ${res.sent} — confirming delivery…`,
+        );
+        setBatch({ key: res.batchKey, enqueued: res.sent, toastId });
         quota.refetch();
-        setPicked(null);
-        setVars({});
-        onClose();
       } else {
         toast.error(res.message ?? "Could not send");
       }
@@ -92,7 +120,74 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
           </p>
         </div>
 
-        {!picked && (
+        {batch && delivery.data && (
+          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300/80">
+                {delivery.data.settled ? "Delivery complete" : "Confirming delivery…"}
+              </p>
+              {!delivery.data.settled && <Loader2 className="h-4 w-4 animate-spin text-emerald-300/80" />}
+            </div>
+            <p className="mt-1 text-sm font-semibold text-pearl">
+              Delivered {delivery.data.delivered} · Failed {delivery.data.failed} · Skipped {delivery.data.skipped}
+              {delivery.data.queued > 0 ? ` · Queued ${delivery.data.queued}` : ""}
+            </p>
+            {delivery.data.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowDetail((v) => !v)}
+                className="mt-2 inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.22em] text-mist hover:text-pearl"
+                aria-expanded={showDetail}
+              >
+                <ChevronDown
+                  className={`h-3 w-3 transition motion-reduce:transition-none ${showDetail ? "rotate-180" : ""}`}
+                />
+                {showDetail ? "Hide" : "Show"} recipients
+              </button>
+            )}
+            {showDetail && (
+              <ul className="mt-3 space-y-1.5">
+                {delivery.data.items.map((it, i) => (
+                  <li
+                    key={`${it.recipient}-${i}`}
+                    className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
+                  >
+                    <span className="truncate text-mist">{it.recipient}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
+                      {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
+                      {(it.status === "failed" || it.status === "bounced") && <XCircle className="h-3 w-3 text-rose-300" />}
+                      {(it.status === "queued") && <Clock className="h-3 w-3 text-amber-300" />}
+                      <span className="capitalize">{it.status}</span>
+                      {it.reason && (
+                        <span className="ml-1 truncate text-mist" title={it.reason}>
+                          · {it.reason}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {delivery.data.settled && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBatch(null);
+                  setShowDetail(false);
+                  setPicked(null);
+                  setVars({});
+                  onClose();
+                }}
+                className="mt-3 w-full rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.22em] text-emerald-200 hover:bg-emerald-500/15"
+              >
+                Done
+              </button>
+            )}
+          </div>
+        )}
+
+
+        {!batch && !picked && (
           <ul className="space-y-2">
             {ALLOWED.map((t) => (
               <li key={t.name}>
@@ -120,7 +215,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
           </ul>
         )}
 
-        {picked && pickedEntry && (
+        {!batch && picked && pickedEntry && (
           <div className="space-y-4">
             <button
               onClick={() => {
