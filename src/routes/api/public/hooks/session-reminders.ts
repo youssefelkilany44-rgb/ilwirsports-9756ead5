@@ -305,6 +305,99 @@ async function handler() {
       }
     }
 
+    // ── Host readiness summary at T-60m (positive + at-risk).
+    // The second (and final) host touch in addition to the T-3h below-min ping.
+    if (match.key === "60m" && sAny.host_id) {
+      const cap = (sAny.capacity as number | null) ?? null;
+      const minConfirmed =
+        (sAny.min_confirmed as number | null) ?? (cap ? Math.ceil(cap / 2) : null);
+      const onTheWay = enRouteIds.length;
+      const goneQuiet = confirmedNotReconfirmedIds.length;
+      const silent = pendingIds.length;
+      const readyCount = confirmedIds.length; // confirmed (any reconfirm state)
+      const atRisk = minConfirmed != null && readyCount + 0 < minConfirmed;
+      const statusTag = atRisk
+        ? "at risk — under your minimum"
+        : "roster solid";
+      try {
+        await enqueueNotification({
+          userId: sAny.host_id,
+          category: "session_reminder",
+          type: "host_readiness_60m",
+          title: `${s.title} — 1 hour to go`,
+          body: `✅ ${onTheWay} on their way · 🕒 ${goneQuiet} said yes, gone quiet · ❌ ${silent} silent · ${statusTag}.`,
+          link,
+          dedupKey: `host-readiness-60m:${s.id}`,
+          priority: atRisk ? 8 : 6,
+          metadata: {
+            session_id: s.id,
+            en_route: onTheWay,
+            confirmed_not_reconfirmed: goneQuiet,
+            pending: silent,
+            min_confirmed: minConfirmed,
+            at_risk: atRisk,
+          },
+        });
+      } catch (err) {
+        console.error("[session-reminders] host readiness failed", err);
+      }
+    }
+
+    // ── At-risk spot release (T-45m / T-30m grace) — only when the host
+    // opted in AND a waitlist exists. Confirmed-but-not-reconfirmed players
+    // lose their spot to the next waitlister so the roster fills.
+    if (
+      match.key === "45m" &&
+      sAny.auto_release_unconfirmed === true &&
+      confirmedNotReconfirmedIds.length > 0
+    ) {
+      const { data: waitlistRow } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, joined_at")
+        .eq("session_id", s.id)
+        .eq("status", "waitlist")
+        .order("joined_at", { ascending: true, nullsFirst: false })
+        .limit(confirmedNotReconfirmedIds.length);
+      const waiters = (waitlistRow ?? []) as Array<{ user_id: string; joined_at: string | null }>;
+      let wIdx = 0;
+      for (const uid of confirmedNotReconfirmedIds) {
+        if (wIdx >= waiters.length) break;
+        await supabaseAdmin
+          .from("session_participants")
+          .update({
+            rsvp_status: "out",
+            rsvp_at: new Date().toISOString(),
+            status: "cancelled",
+          } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", uid);
+        const promo = waiters[wIdx++];
+        const { error: promErr } = await supabaseAdmin
+          .from("session_participants")
+          .update({ status: "joined" } as any)
+          .eq("session_id", s.id)
+          .eq("user_id", promo.user_id)
+          .eq("status", "waitlist");
+        if (!promErr) {
+          try {
+            await enqueueNotification({
+              userId: promo.user_id,
+              category: "session_reminder",
+              type: "waitlist_promoted",
+              title: `A spot opened in ${s.title} — you're in!`,
+              body: "Tap to confirm you're coming.",
+              link,
+              dedupKey: `waitlist-promote:${s.id}:${promo.user_id}`,
+              priority: 8,
+            });
+          } catch {
+            /* best-effort */
+          }
+        }
+      }
+    }
+
+
     // ── Optional auto spot-release: at the live tick, after the loss-framed
     // 45m nudge has had its grace, free still-pending seats so the waitlist
     // can fill. Default-on only when there's a waitlist AND the host opted in.
