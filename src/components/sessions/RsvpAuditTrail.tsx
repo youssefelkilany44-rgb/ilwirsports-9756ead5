@@ -1,11 +1,14 @@
 /**
- * RsvpAuditTrail — host/organizer-only collapsible list of RSVP state
+ * RsvpAuditTrail — host/organizer-only collapsible log of RSVP state
  * changes (and host-setting tweaks) for a session, sourced from the existing
- * session_change_log table. No new analytics, no new tables.
+ * session_change_log table.
+ *
+ * Adds: date-range + field/status filters and a CSV export so hosts can
+ * review or share the trail quickly. No new analytics/tables.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, History, Loader2 } from "lucide-react";
+import { ChevronDown, Download, History, Loader2 } from "lucide-react";
 import {
   getRsvpAuditTrail,
   type RsvpAuditEntry,
@@ -26,6 +29,39 @@ function chipFor(field: string, value: string | null): string {
   return value;
 }
 
+type FieldFilter = "all" | "rsvp" | "settings";
+type StatusFilter = "all" | "in" | "late" | "out" | "pending";
+type RangeFilter = "all" | "24h" | "7d" | "30d";
+
+const RANGE_MS: Record<RangeFilter, number | null> = {
+  all: null,
+  "24h": 86_400_000,
+  "7d": 7 * 86_400_000,
+  "30d": 30 * 86_400_000,
+};
+
+function csvEscape(v: string): string {
+  if (/[",\n]/.test(v)) return `"${v.replace(/"/g, '""')}"`;
+  return v;
+}
+
+function toCsv(rows: RsvpAuditEntry[]): string {
+  const header = ["timestamp", "actor", "field", "previous", "new", "summary"];
+  const body = rows.map((r) =>
+    [
+      r.created_at,
+      r.actor_name ?? r.actor_id,
+      r.field,
+      r.prev_value ?? "",
+      r.new_value ?? "",
+      r.summary ?? "",
+    ]
+      .map((c) => csvEscape(String(c)))
+      .join(","),
+  );
+  return [header.join(","), ...body].join("\n");
+}
+
 export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
   const fetcher = useServerFn(getRsvpAuditTrail);
   const [open, setOpen] = useState(false);
@@ -33,27 +69,57 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [fieldFilter, setFieldFilter] = useState<FieldFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [range, setRange] = useState<RangeFilter>("all");
+
   useEffect(() => {
     if (!open || rows !== null || loading) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
     fetcher({ data: { session_id: sessionId } })
-      .then((r) => {
-        if (cancelled) return;
-        setRows(r);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        setError(e?.message ?? "Couldn't load audit trail.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      .then((r) => !cancelled && setRows(r))
+      .catch((e) => !cancelled && setError(e?.message ?? "Couldn't load audit trail."))
+      .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
     };
   }, [open, rows, loading, sessionId, fetcher]);
+
+  const filtered = useMemo(() => {
+    if (!rows) return [] as RsvpAuditEntry[];
+    const cutoff = RANGE_MS[range];
+    const since = cutoff ? Date.now() - cutoff : null;
+    return rows.filter((r) => {
+      if (since && new Date(r.created_at).getTime() < since) return false;
+      if (fieldFilter === "rsvp" && r.field !== "rsvp") return false;
+      if (fieldFilter === "settings" && r.field === "rsvp") return false;
+      if (statusFilter !== "all") {
+        if (r.field !== "rsvp") return false;
+        const v = r.new_value ?? "pending";
+        if (v !== statusFilter) return false;
+      }
+      return true;
+    });
+  }, [rows, range, fieldFilter, statusFilter]);
+
+  function onExport() {
+    if (filtered.length === 0) return;
+    const csv = toCsv(filtered);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `rsvp-audit-${sessionId.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  const selectCls =
+    "rounded-lg border border-border bg-background px-2 py-1 text-[11px] text-pearl focus:border-emerald-glow focus:outline-none";
 
   return (
     <section
@@ -81,6 +147,61 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
 
       {open && (
         <div id="rsvp-audit-body" className="border-t border-border px-4 py-3">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
+              Range
+              <select
+                value={range}
+                onChange={(e) => setRange(e.target.value as RangeFilter)}
+                className={selectCls}
+                aria-label="Filter by date range"
+              >
+                <option value="all">All time</option>
+                <option value="24h">Last 24h</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
+              Type
+              <select
+                value={fieldFilter}
+                onChange={(e) => setFieldFilter(e.target.value as FieldFilter)}
+                className={selectCls}
+                aria-label="Filter by change type"
+              >
+                <option value="all">All</option>
+                <option value="rsvp">RSVP only</option>
+                <option value="settings">Settings only</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-mist">
+              Status
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className={selectCls}
+                aria-label="Filter by RSVP status"
+                disabled={fieldFilter === "settings"}
+              >
+                <option value="all">All</option>
+                <option value="in">In</option>
+                <option value="late">Late</option>
+                <option value="out">Out</option>
+                <option value="pending">Pending</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={onExport}
+              disabled={filtered.length === 0}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] font-semibold text-pearl transition hover:border-emerald-glow disabled:opacity-50"
+              aria-label="Export filtered audit trail as CSV"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+            </button>
+          </div>
+
           {loading && (
             <div className="flex items-center gap-2 py-4 text-xs text-mist">
               <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:[animation:none]" aria-hidden />
@@ -92,12 +213,16 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
               {error}
             </p>
           )}
-          {!loading && !error && rows && rows.length === 0 && (
-            <p className="py-3 text-xs text-mist">No RSVP activity yet.</p>
+          {!loading && !error && rows && filtered.length === 0 && (
+            <p className="py-3 text-xs text-mist">
+              {rows.length === 0
+                ? "No RSVP activity yet."
+                : "No entries match these filters."}
+            </p>
           )}
-          {!loading && !error && rows && rows.length > 0 && (
+          {!loading && !error && filtered.length > 0 && (
             <ol className="divide-y divide-border">
-              {rows.map((r) => (
+              {filtered.map((r) => (
                 <li
                   key={r.id}
                   className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0"

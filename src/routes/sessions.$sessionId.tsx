@@ -1561,6 +1561,7 @@ function ParticipantsSection({
           <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-rose-300">
             Out · {buckets.out}
           </span>
+          <ReliabilityLegend />
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -1631,4 +1632,48 @@ function ParticipantsSection({
     </>
   );
 }
+
+function ReliabilityLegend() {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="What do the reliability badges mean?"
+        className="rounded-full border border-border bg-card px-2 py-1 text-mist hover:border-emerald-glow"
+      >
+        ? Badges
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Reliability badge legend"
+          className="absolute right-0 z-30 mt-2 w-72 rounded-2xl border border-border bg-card p-3 text-left text-[11px] normal-case tracking-normal text-mist shadow-xl"
+        >
+          <p className="mb-2 font-bold text-pearl">Reliability badges</p>
+          <p className="mb-2">
+            Computed from each player's joined-vs-attended rate over the last
+            60 days (the same DIS signal the reputation engine uses).
+          </p>
+          <ul className="space-y-1.5">
+            <li><span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">Always on time</span> ≥ 90% attended, 0 no-shows</li>
+            <li><span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">Reliable</span> 70–89% attended</li>
+            <li><span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">N no-shows</span> below 70% attended</li>
+            <li><span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">New</span> fewer than 3 sessions in window</li>
+          </ul>
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-emerald-glow"
+          >
+            Close
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
 

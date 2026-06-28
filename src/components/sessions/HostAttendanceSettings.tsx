@@ -36,16 +36,36 @@ export function HostAttendanceSettings({
 
   const defaultMin = capacity ? Math.ceil(capacity / 2) : null;
 
+  function impactText(parsed: number | null, release: boolean): string {
+    const lines: string[] = [];
+    if (parsed == null) lines.push("• No playable minimum — you won't get a low-roster alert.");
+    else lines.push(`• You'll get one calm host alert at T-3h if fewer than ${parsed} players have confirmed.`);
+    lines.push(
+      release
+        ? "• At kick-off, unreplied seats free up so the waitlist can fill."
+        : "• Unreplied seats stay reserved at kick-off (no auto-release).",
+    );
+    return lines.join("\n");
+  }
+
   async function onSave() {
     if (busy) return;
+    const parsed = minStr.trim() === "" ? null : Number(minStr);
+    if (parsed != null && (!Number.isFinite(parsed) || parsed < 0)) {
+      toast.error("Playable minimum must be 0 or higher.");
+      return;
+    }
+    if (parsed != null && capacity != null && parsed > capacity) {
+      toast.error(`Playable minimum can't exceed capacity (${capacity}).`);
+      return;
+    }
+    const ok =
+      typeof window === "undefined"
+        ? true
+        : window.confirm(`Save attendance settings?\n\n${impactText(parsed, autoRelease)}`);
+    if (!ok) return;
     setBusy(true);
     try {
-      const parsed = minStr.trim() === "" ? null : Number(minStr);
-      if (parsed != null && (!Number.isFinite(parsed) || parsed < 0)) {
-        toast.error("Playable minimum must be 0 or higher.");
-        setBusy(false);
-        return;
-      }
       const res = await submit({
         data: {
           session_id: sessionId,
@@ -61,7 +81,7 @@ export function HostAttendanceSettings({
         );
         return;
       }
-      toast.success("Attendance settings saved.");
+      toast.success("Attendance settings saved — reminders will use these.");
       setDirty(false);
     } catch (err: any) {
       toast.error(err?.message ?? "Save failed. Try again.");
@@ -129,6 +149,17 @@ export function HostAttendanceSettings({
             />
           </button>
         </div>
+
+        {dirty && (
+          <pre
+            aria-live="polite"
+            className="whitespace-pre-wrap rounded-2xl border border-emerald-core/30 bg-emerald-core/5 p-3 font-sans text-[11px] leading-relaxed text-emerald-100"
+          >
+{impactText(minStr.trim() === "" ? null : Number(minStr), autoRelease)}
+          </pre>
+        )}
+
+
 
         <button
           type="button"
