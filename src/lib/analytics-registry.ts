@@ -28,6 +28,23 @@ export interface EventProps {
   chat_unread_help_close: { session_id: string };
   prayer_location_saved: { source: "initial" | "change" | string };
   prayer_location_cleared: Record<string, never>;
+  notification_open: {
+    source: "push" | "inapp";
+    type: string | null;
+    has_url: boolean;
+  };
+  requests_deeplink_open: { source: "notification" | "chats" | string };
+  payment_thread_unread_cleared: {
+    session_id: string;
+    participant_id: string;
+    count: number;
+    via: "focus" | "click" | "reopen";
+  };
+  payment_reply_retry: {
+    session_id: string;
+    participant_id: string;
+    attempt: number;
+  };
 }
 
 export type KnownEventName = keyof EventProps;
@@ -45,6 +62,14 @@ export const ANALYTICS_EVENTS = {
   chat_unread_help_close: { required: ["session_id"] },
   prayer_location_saved: { required: ["source"] },
   prayer_location_cleared: { required: [] },
+  notification_open: { required: ["source", "type", "has_url"] },
+  requests_deeplink_open: { required: ["source"] },
+  payment_thread_unread_cleared: {
+    required: ["session_id", "participant_id", "count", "via"],
+  },
+  payment_reply_retry: {
+    required: ["session_id", "participant_id", "attempt"],
+  },
 } as const satisfies Record<KnownEventName, EventSchema>;
 
 export function validateEvent(

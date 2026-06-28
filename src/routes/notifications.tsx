@@ -164,12 +164,18 @@ function NotificationsPage() {
       const card = el.nextElementSibling as HTMLElement | null;
       card?.setAttribute("tabindex", "-1");
       card?.focus({ preventScroll: true });
+      track("requests_deeplink_open", { source: "notification" });
     }, 120);
     return () => clearTimeout(t);
   }, [rows]);
 
   async function openRow(row: Row) {
     const rawId = row.id.replace(/^(push|inapp):/, "");
+    track("notification_open", {
+      source: row.source,
+      type: row.type,
+      has_url: Boolean(row.url),
+    });
     if (!row.clicked_at) {
       if (row.source === "push") {
         void supabase
@@ -206,6 +212,7 @@ function NotificationsPage() {
       }
     }
   }
+
 
   return (
     <div className="min-h-dvh bg-background pb-24">

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { MessageCircle, Send } from "lucide-react";
+import { MessageCircle, Send, AlertTriangle, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
@@ -19,6 +19,7 @@ import {
   sendPaymentMessage,
 } from "@/lib/payments-flow.functions";
 import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
+import { track } from "@/lib/analytics";
 
 type Msg = {
   id: string;
@@ -28,6 +29,14 @@ type Msg = {
   kind: string | null;
   created_at: string;
   _optimistic?: boolean;
+  _failed?: boolean;
+};
+
+type FailedDraft = {
+  id: string;
+  body: string;
+  attempts: number;
+  lastError: string;
 };
 
 export function ParticipantPaymentThread({
@@ -45,6 +54,8 @@ export function ParticipantPaymentThread({
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [optimistic, setOptimistic] = useState<Msg[]>([]);
+  const [failed, setFailed] = useState<FailedDraft[]>([]);
+  const reopenedRef = useRef(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const seenKey = `ilwir.payment-thread.seen:${sessionId}:${participantId}`;
@@ -115,7 +126,9 @@ export function ParticipantPaymentThread({
     [serverMessages, participantId, lastSeen],
   );
 
-  function markSeen() {
+  function markSeen(via: "focus" | "click" | "reopen" = "focus") {
+    if (unread <= 0 && via !== "reopen") return;
+    const cleared = unread;
     const stamp = new Date().toISOString();
     setLastSeen(stamp);
     try {
@@ -123,9 +136,69 @@ export function ParticipantPaymentThread({
     } catch {
       /* ignore quota */
     }
+    if (cleared > 0) {
+      track("payment_thread_unread_cleared", {
+        session_id: sessionId,
+        participant_id: participantId,
+        count: cleared,
+        via,
+      });
+    }
   }
 
-  if (messages.length === 0) return null;
+  // Fire a "reopen" clear once when the thread first mounts with unread > 0.
+  useEffect(() => {
+    if (reopenedRef.current) return;
+    if (unread > 0) {
+      reopenedRef.current = true;
+      // Defer so the badge briefly renders for the user before clearing.
+      const t = setTimeout(() => markSeen("reopen"), 1200);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread]);
+
+  if (messages.length === 0 && failed.length === 0) return null;
+
+  async function attemptSend(value: string, draftId: string, attempt: number) {
+    try {
+      await send({
+        data: {
+          session_id: sessionId,
+          participant_id: participantId,
+          body: value,
+        },
+      });
+      qc.invalidateQueries({ queryKey });
+      setFailed((p) => p.filter((d) => d.id !== draftId));
+      setOptimistic((p) => p.filter((m) => m.id !== draftId));
+      if (attempt > 1) toast.success("Reply sent");
+    } catch (e: any) {
+      const msg = e?.message ?? "Couldn't send reply";
+      setOptimistic((p) =>
+        p.map((m) => (m.id === draftId ? { ...m, _failed: true } : m)),
+      );
+      setFailed((p) => {
+        const others = p.filter((d) => d.id !== draftId);
+        return [
+          ...others,
+          { id: draftId, body: value, attempts: attempt, lastError: msg },
+        ];
+      });
+      showServerFnErrorToast({
+        title: attempt > 1 ? "Retry failed" : "Reply not sent",
+        error: `${msg} — tap retry to try again.`,
+        onRetry: () => {
+          track("payment_reply_retry", {
+            session_id: sessionId,
+            participant_id: participantId,
+            attempt: attempt + 1,
+          });
+          void attemptSend(value, draftId, attempt + 1);
+        },
+      });
+    }
+  }
 
   async function submit() {
     const value = body.trim();
@@ -144,33 +217,35 @@ export function ParticipantPaymentThread({
     setBody("");
     setBusy(true);
     try {
-      await send({
-        data: {
-          session_id: sessionId,
-          participant_id: participantId,
-          body: value,
-        },
-      });
-      qc.invalidateQueries({ queryKey });
-      // Optimistic item will be reconciled by the body-match above.
-    } catch (e: any) {
-      setOptimistic((p) => p.filter((m) => m.id !== tempId));
-      setBody(value);
-      showServerFnErrorToast({
-        title: "Reply not sent",
-        error: e?.message ?? "Couldn't send reply",
-        onRetry: () => void submit(),
-      });
+      await attemptSend(value, tempId, 1);
     } finally {
       setBusy(false);
     }
   }
 
+  function retryDraft(draft: FailedDraft) {
+    setOptimistic((p) =>
+      p.map((m) => (m.id === draft.id ? { ...m, _failed: false } : m)),
+    );
+    track("payment_reply_retry", {
+      session_id: sessionId,
+      participant_id: participantId,
+      attempt: draft.attempts + 1,
+    });
+    void attemptSend(draft.body, draft.id, draft.attempts + 1);
+  }
+
+  function discardDraft(draft: FailedDraft) {
+    setFailed((p) => p.filter((d) => d.id !== draft.id));
+    setOptimistic((p) => p.filter((m) => m.id !== draft.id));
+  }
+
+
   return (
     <section
       aria-label="Message from host"
-      onFocus={markSeen}
-      onClick={() => unread > 0 && markSeen()}
+      onFocus={() => markSeen("focus")}
+      onClick={() => unread > 0 && markSeen("click")}
       className="rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/[0.06] via-black/30 to-black/40 p-4"
     >
       <header className="flex items-center gap-2 pb-3">
@@ -233,6 +308,54 @@ export function ParticipantPaymentThread({
         })}
       </div>
 
+      {failed.length > 0 && (
+        <ul
+          role="list"
+          aria-label="Replies that failed to send"
+          className="mt-3 space-y-2"
+        >
+          {failed.map((d) => (
+            <li
+              key={d.id}
+              className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[12px] text-pearl"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-300"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-200">
+                    Reply not sent · attempt {d.attempts}
+                  </p>
+                  <p className="mt-1 truncate">{d.body}</p>
+                  <p className="mt-1 text-[11px] text-red-200/80">
+                    {d.lastError}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => retryDraft(d)}
+                  className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+                >
+                  <RotateCw aria-hidden="true" className="h-3 w-3" />
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => discardDraft(d)}
+                  className="rounded-full border border-border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                >
+                  Discard
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -248,7 +371,7 @@ export function ParticipantPaymentThread({
           type="text"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          onFocus={markSeen}
+          onFocus={() => markSeen("focus")}
           placeholder="Reply to host…"
           className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2 text-[13px] text-pearl placeholder:text-mist focus:outline-none focus:ring-2 focus:ring-gold/40"
           disabled={busy}
