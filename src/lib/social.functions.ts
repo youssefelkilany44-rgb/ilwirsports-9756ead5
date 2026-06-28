@@ -137,7 +137,7 @@ export const requestFriend = createServerFn({ method: "POST" })
         type: "friend_request",
         title,
         body,
-        link: "/notifications",
+        link: "/notifications#requests",
       });
       const { notifyUsers } = await import("@/lib/notify.server");
       await notifyUsers({
@@ -145,7 +145,7 @@ export const requestFriend = createServerFn({ method: "POST" })
         category: "general",
         title,
         body,
-        url: "/notifications",
+        url: "/notifications#requests",
         source: "social.requestFriend",
         event: "friend_request",
         dedupeKey: `friend_request:${viewerId}:${data.userId}`,

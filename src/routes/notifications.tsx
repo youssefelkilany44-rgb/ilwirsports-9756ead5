@@ -152,6 +152,22 @@ function NotificationsPage() {
     };
   }, [meId]);
 
+  // Honour deep-links like /notifications#requests by scrolling the
+  // FriendRequestsCard into view and focusing it for screen readers.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.hash !== "#requests") return;
+    const t = setTimeout(() => {
+      const el = document.getElementById("requests");
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const card = el.nextElementSibling as HTMLElement | null;
+      card?.setAttribute("tabindex", "-1");
+      card?.focus({ preventScroll: true });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [rows]);
+
   async function openRow(row: Row) {
     const rawId = row.id.replace(/^(push|inapp):/, "");
     if (!row.clicked_at) {
@@ -204,6 +220,7 @@ function NotificationsPage() {
       </header>
 
       <main className="px-5 mt-6 space-y-4">
+        <div id="requests" />
         <FriendRequestsCard />
         <PushSubscribeCard />
         {rows && rows.length > 0 && (
