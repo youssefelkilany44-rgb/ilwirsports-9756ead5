@@ -10,15 +10,26 @@
  * absolute URL from a different host.
  */
 import { useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, Loader2, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  Clock,
+  WifiOff,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { brandedUrl, validateBrandedUrl } from "@/lib/routes";
+import { brandedUrl, validateBrandedUrl, type ValidateFailureKind } from "@/lib/routes";
 
 type ValidationState =
   | { status: "idle" }
   | { status: "checking" }
-  | { status: "ok"; code: number | null }
-  | { status: "fail"; code: number | null; reason?: string };
+  | { status: "ok"; code: number | null; kind?: ValidateFailureKind; reason?: string }
+  | { status: "fail"; code: number | null; kind?: ValidateFailureKind; reason?: string };
 
 export interface ShareLinkPreviewModalProps {
   open: boolean;
