@@ -126,7 +126,9 @@ export function ParticipantPaymentThread({
     [serverMessages, participantId, lastSeen],
   );
 
-  function markSeen() {
+  function markSeen(via: "focus" | "click" | "reopen" = "focus") {
+    if (unread <= 0 && via !== "reopen") return;
+    const cleared = unread;
     const stamp = new Date().toISOString();
     setLastSeen(stamp);
     try {
@@ -134,9 +136,69 @@ export function ParticipantPaymentThread({
     } catch {
       /* ignore quota */
     }
+    if (cleared > 0) {
+      track("payment_thread_unread_cleared", {
+        session_id: sessionId,
+        participant_id: participantId,
+        count: cleared,
+        via,
+      });
+    }
   }
 
-  if (messages.length === 0) return null;
+  // Fire a "reopen" clear once when the thread first mounts with unread > 0.
+  useEffect(() => {
+    if (reopenedRef.current) return;
+    if (unread > 0) {
+      reopenedRef.current = true;
+      // Defer so the badge briefly renders for the user before clearing.
+      const t = setTimeout(() => markSeen("reopen"), 1200);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unread]);
+
+  if (messages.length === 0 && failed.length === 0) return null;
+
+  async function attemptSend(value: string, draftId: string, attempt: number) {
+    try {
+      await send({
+        data: {
+          session_id: sessionId,
+          participant_id: participantId,
+          body: value,
+        },
+      });
+      qc.invalidateQueries({ queryKey });
+      setFailed((p) => p.filter((d) => d.id !== draftId));
+      setOptimistic((p) => p.filter((m) => m.id !== draftId));
+      if (attempt > 1) toast.success("Reply sent");
+    } catch (e: any) {
+      const msg = e?.message ?? "Couldn't send reply";
+      setOptimistic((p) =>
+        p.map((m) => (m.id === draftId ? { ...m, _failed: true } : m)),
+      );
+      setFailed((p) => {
+        const others = p.filter((d) => d.id !== draftId);
+        return [
+          ...others,
+          { id: draftId, body: value, attempts: attempt, lastError: msg },
+        ];
+      });
+      showServerFnErrorToast({
+        title: attempt > 1 ? "Retry failed" : "Reply not sent",
+        error: `${msg} — tap retry to try again.`,
+        onRetry: () => {
+          track("payment_reply_retry", {
+            session_id: sessionId,
+            participant_id: participantId,
+            attempt: attempt + 1,
+          });
+          void attemptSend(value, draftId, attempt + 1);
+        },
+      });
+    }
+  }
 
   async function submit() {
     const value = body.trim();
@@ -155,27 +217,29 @@ export function ParticipantPaymentThread({
     setBody("");
     setBusy(true);
     try {
-      await send({
-        data: {
-          session_id: sessionId,
-          participant_id: participantId,
-          body: value,
-        },
-      });
-      qc.invalidateQueries({ queryKey });
-      // Optimistic item will be reconciled by the body-match above.
-    } catch (e: any) {
-      setOptimistic((p) => p.filter((m) => m.id !== tempId));
-      setBody(value);
-      showServerFnErrorToast({
-        title: "Reply not sent",
-        error: e?.message ?? "Couldn't send reply",
-        onRetry: () => void submit(),
-      });
+      await attemptSend(value, tempId, 1);
     } finally {
       setBusy(false);
     }
   }
+
+  function retryDraft(draft: FailedDraft) {
+    setOptimistic((p) =>
+      p.map((m) => (m.id === draft.id ? { ...m, _failed: false } : m)),
+    );
+    track("payment_reply_retry", {
+      session_id: sessionId,
+      participant_id: participantId,
+      attempt: draft.attempts + 1,
+    });
+    void attemptSend(draft.body, draft.id, draft.attempts + 1);
+  }
+
+  function discardDraft(draft: FailedDraft) {
+    setFailed((p) => p.filter((d) => d.id !== draft.id));
+    setOptimistic((p) => p.filter((m) => m.id !== draft.id));
+  }
+
 
   return (
     <section
