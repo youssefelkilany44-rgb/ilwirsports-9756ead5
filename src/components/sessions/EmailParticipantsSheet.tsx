@@ -429,12 +429,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
               </>
             )}
 
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+
             {delivery.data.settled && (
               <button
                 type="button"
