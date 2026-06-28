@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Circle, Sparkles, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import { APP_ORIGIN } from "@/lib/routes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
   CompletionScene,
