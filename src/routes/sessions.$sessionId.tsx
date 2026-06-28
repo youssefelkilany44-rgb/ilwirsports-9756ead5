@@ -1504,6 +1504,24 @@ function ParticipantsSection({
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
 
+  // Reliability lookup — host-only, batched, derived from the same DIS signal
+  // the canonical reputation engine uses. Read-only chip on each pill.
+  const reliabilityFn = useServerFn(getRosterReliability);
+  const rosterIds = participants
+    .map((p) => p.user_id)
+    .filter((id): id is string => !!id);
+  const { data: reliabilityMap } = useQuery({
+    queryKey: ["roster-reliability", sessionId, rosterIds.slice().sort().join(",")],
+    enabled: isHost && rosterIds.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const rows = await reliabilityFn({ data: { user_ids: rosterIds.slice(0, 50) } });
+      const map = new Map<string, (typeof rows)[number]>();
+      for (const r of rows) map.set(r.user_id, r);
+      return map;
+    },
+  });
+
   // Host-only RSVP buckets — surfaces who's confirmed vs still pending so
   // the host can see roster health without nagging anyone.
   const buckets = participants.reduce(
@@ -1519,6 +1537,7 @@ function ParticipantsSection({
     },
     { in: 0, late: 0, out: 0, pending: 0 } as Record<string, number>,
   );
+
 
   return (
     <>
