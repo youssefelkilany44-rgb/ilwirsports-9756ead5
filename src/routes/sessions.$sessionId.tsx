@@ -1054,7 +1054,21 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {/* Host-only Smart Attendance controls + audit trail */}
+      {isHost && s && (
+        <section className="mt-6 space-y-3 px-5">
+          <HostAttendanceSettings
+            sessionId={sessionId}
+            capacity={s.capacity ?? null}
+            initialMinConfirmed={(s as any).min_confirmed ?? null}
+            initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
+          />
+          <RsvpAuditTrail sessionId={sessionId} />
+        </section>
+      )}
+
       {/* Host quick-actions: scanner + payments console */}
+
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
           <button
