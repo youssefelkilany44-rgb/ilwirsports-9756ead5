@@ -29,7 +29,7 @@ export const setRsvp = createServerFn({ method: "POST" })
 
     const { data: row, error: rowErr } = await admin
       .from("session_participants")
-      .select("status, moderation_status")
+      .select("status, moderation_status, rsvp_status, rsvp_eta_min")
       .eq("session_id", data.session_id)
       .eq("user_id", userId)
       .maybeSingle();
@@ -42,6 +42,7 @@ export const setRsvp = createServerFn({ method: "POST" })
       return { ok: false, error: "NOT_JOINED" as const };
     }
 
+    const prevStatus = (row.rsvp_status as string) ?? "pending";
     const patch: Record<string, unknown> = {
       rsvp_status: data.status,
       rsvp_eta_min: data.status === "late" ? (data.eta_min ?? null) : null,
@@ -54,6 +55,27 @@ export const setRsvp = createServerFn({ method: "POST" })
       .eq("session_id", data.session_id)
       .eq("user_id", userId);
     if (updErr) throw new Error(updErr.message);
+
+    // Audit trail: append every RSVP transition to session_change_log so the
+    // host can see who replied (and when) without exposing raw DB tables.
+    try {
+      const newLabel =
+        data.status === "late" && data.eta_min
+          ? `late · ~${data.eta_min}m`
+          : data.status;
+      await admin.from("session_change_log").insert({
+        session_id: data.session_id,
+        actor_id: userId,
+        field: "rsvp",
+        prev_value: prevStatus,
+        new_value: newLabel,
+        summary: `RSVP changed: ${prevStatus} → ${newLabel}`,
+        priority: data.status === "out" ? "medium" : "low",
+      } as any);
+    } catch {
+      /* best-effort audit; never block the RSVP */
+    }
+
 
     // 'out' frees a real seat → cancel the participant row and promote the
     // top waitlister (mirrors cancelParticipation's path).
