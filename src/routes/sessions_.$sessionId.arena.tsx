@@ -410,9 +410,9 @@ function ArenaInner({
   }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
-    return `${APP_ORIGIN}/sessions_/${sessionId}/arena`;
+    return brandedUrl(`/sessions_/${sessionId}/arena`);
   }, [sessionId]);
-  const playUrl = `${APP_ORIGIN}/play`;
+  const playUrl = brandedUrl("/play");
   const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
     if (!qrOpen || !qrTargetUrl) return;
