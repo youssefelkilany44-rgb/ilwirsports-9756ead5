@@ -29,6 +29,14 @@ type Msg = {
   kind: string | null;
   created_at: string;
   _optimistic?: boolean;
+  _failed?: boolean;
+};
+
+type FailedDraft = {
+  id: string;
+  body: string;
+  attempts: number;
+  lastError: string;
 };
 
 export function ParticipantPaymentThread({
