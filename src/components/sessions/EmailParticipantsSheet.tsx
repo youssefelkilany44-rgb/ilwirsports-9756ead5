@@ -187,7 +187,7 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
         )}
 
 
-        {!picked && (
+        {!batch && !picked && (
           <ul className="space-y-2">
             {ALLOWED.map((t) => (
               <li key={t.name}>
