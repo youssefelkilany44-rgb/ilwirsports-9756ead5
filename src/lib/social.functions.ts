@@ -137,7 +137,7 @@ export const requestFriend = createServerFn({ method: "POST" })
         type: "friend_request",
         title,
         body,
-        link: "/notifications",
+        link: "/notifications#requests",
       });
       const { notifyUsers } = await import("@/lib/notify.server");
       await notifyUsers({
