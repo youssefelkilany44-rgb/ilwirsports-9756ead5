@@ -17,6 +17,30 @@
  */
 
 /**
+ * Premium top-level URL namespace. These short, human-readable prefixes
+ * map onto the existing canonical app routes via alias redirects.
+ */
+export const PREMIUM_PATHS = {
+  user: "/u",
+  session: "/session",
+  club: "/club",
+  clubLegacy: "/clubs",
+  join: "/join",
+  invite: "/invite",
+  ref: "/ref",
+  deen: "/deen",
+  store: "/store",
+  host: "/host",
+  verify: "/verify",
+  elite: "/elite",
+  discover: "/discover",
+  saved: "/saved",
+  privacy: "/privacy",
+  terms: "/terms",
+  guidelines: "/guidelines",
+} as const;
+
+
  * Hard-coded fallback so a misconfigured / empty origin (e.g. tree-shake
  * bug, accidental empty-string override) still produces a branded URL
  * pointing at the canonical domain instead of `https:///...`.
