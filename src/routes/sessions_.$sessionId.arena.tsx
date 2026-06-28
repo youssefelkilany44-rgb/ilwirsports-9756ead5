@@ -410,10 +410,9 @@ function ArenaInner({
   }, [qrMode]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const mirrorUrl = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    return `${window.location.origin}/sessions_/${sessionId}/arena`;
+    return `${APP_ORIGIN}/sessions_/${sessionId}/arena`;
   }, [sessionId]);
-  const playUrl = "https://ilwirsports.app/play";
+  const playUrl = `${APP_ORIGIN}/play`;
   const qrTargetUrl = qrMode === "play" ? playUrl : mirrorUrl;
   useEffect(() => {
     if (!qrOpen || !qrTargetUrl) return;
