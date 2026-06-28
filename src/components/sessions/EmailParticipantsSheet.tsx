@@ -40,14 +40,41 @@ type Props = {
 export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
+  const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
   const sendFn = useServerFn(sendSessionEmail);
   const quotaFn = useServerFn(getSessionEmailQuota);
+  const deliveryFn = useServerFn(getSessionEmailDelivery);
 
   const quota = useQuery({
     queryKey: ["session-email-quota", sessionId],
     queryFn: () => quotaFn({ data: { session_id: sessionId } }),
     enabled: open,
   });
+
+  const delivery = useQuery({
+    queryKey: ["session-email-delivery", sessionId, batch?.key],
+    queryFn: () =>
+      deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
+    enabled: !!batch,
+    refetchInterval: batch ? (q) => (q.state.data?.settled ? false : 4000) : false,
+  });
+
+  // Toast lifecycle: queued → delivered/failed
+  useEffect(() => {
+    if (!batch || !delivery.data) return;
+    if (delivery.data.settled) {
+      const { delivered, failed, skipped } = delivery.data;
+      if (failed === 0 && skipped === 0) {
+        toast.success(`✓ Delivered to ${delivered}`, { id: batch.toastId });
+      } else {
+        toast.success(
+          `${delivered} delivered · ${failed} failed${skipped ? ` · ${skipped} skipped` : ""}`,
+          { id: batch.toastId },
+        );
+      }
+    }
+  }, [batch, delivery.data]);
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -60,11 +87,11 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
       }),
     onSuccess: (res: any) => {
       if (res.ok) {
-        toast.success(`Sent to ${res.sent} player${res.sent === 1 ? "" : "s"}`);
+        const toastId = toast.loading(
+          `Queued for ${res.sent} — confirming delivery…`,
+        );
+        setBatch({ key: res.batchKey, enqueued: res.sent, toastId });
         quota.refetch();
-        setPicked(null);
-        setVars({});
-        onClose();
       } else {
         toast.error(res.message ?? "Could not send");
       }
