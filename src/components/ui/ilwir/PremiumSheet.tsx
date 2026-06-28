@@ -81,7 +81,7 @@ export function PremiumSheet({
             onClick={(e) => e.stopPropagation()}
             style={{ maxHeight: "88dvh" }}
             className={cn(
-              "relative w-full max-w-md overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
+              "relative flex w-full max-w-md flex-col overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
               accent,
               className,
             )}
