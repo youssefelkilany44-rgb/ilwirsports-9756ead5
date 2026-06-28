@@ -40,7 +40,7 @@ export const PREMIUM_PATHS = {
   guidelines: "/guidelines",
 } as const;
 
-
+/**
  * Hard-coded fallback so a misconfigured / empty origin (e.g. tree-shake
  * bug, accidental empty-string override) still produces a branded URL
  * pointing at the canonical domain instead of `https:///...`.
