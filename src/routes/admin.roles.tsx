@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "sonner";
 import { Copy, Mail, Shield, Trash2, X } from "lucide-react";
+import { APP_ORIGIN } from "@/lib/routes";
 
 export const Route = createFileRoute("/admin/roles")({
   head: () => ({
