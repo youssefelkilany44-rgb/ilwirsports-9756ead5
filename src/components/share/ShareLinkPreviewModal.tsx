@@ -179,20 +179,59 @@ export function ShareLinkPreviewModal({
               Checking reachability…
             </p>
           )}
-          {validation.status === "ok" && (
-            <p className="flex items-center gap-2 text-xs text-emerald-400">
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-              Reachable
-              {validation.code ? ` · HTTP ${validation.code}` : ""}
-            </p>
+          {validation.status === "ok" && validation.kind !== "cors_blocked" && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs text-emerald-300"
+            >
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <div>
+                <p className="font-semibold">
+                  Reachable{validation.code ? ` · HTTP ${validation.code}` : ""}
+                </p>
+                <p className="mt-0.5 text-emerald-200/80">
+                  Safe to share — the QR will open this page.
+                </p>
+              </div>
+            </div>
+          )}
+          {validation.status === "ok" && validation.kind === "cors_blocked" && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <div>
+                <p className="font-semibold">Reachable · CORS blocked HEAD probe</p>
+                <p className="mt-0.5 text-amber-100/80">
+                  {validation.reason ??
+                    "The server blocked our HEAD check, but the link is reachable. The QR will still work."}
+                </p>
+              </div>
+            </div>
           )}
           {validation.status === "fail" && (
-            <p className="flex items-center gap-2 text-xs text-rose-400">
-              <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
-              Unreachable
-              {validation.code ? ` · HTTP ${validation.code}` : ""}
-              {validation.reason ? ` — ${validation.reason}` : ""}
-            </p>
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-xs text-rose-200"
+            >
+              <span className="mt-0.5 shrink-0 text-rose-300">
+                {FailIcon(validation.kind)}
+              </span>
+              <div>
+                <p className="font-semibold">
+                  {failTitle(validation.kind)}
+                  {validation.code ? ` · HTTP ${validation.code}` : ""}
+                </p>
+                <p className="mt-0.5 text-rose-100/80">
+                  {validation.reason ??
+                    "We couldn't confirm this link is reachable. Don't share the QR until it validates."}
+                </p>
+              </div>
+            </div>
           )}
         </div>
 
