@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { MessageCircle, Send } from "lucide-react";
+import { MessageCircle, Send, AlertTriangle, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import {
@@ -19,6 +19,7 @@ import {
   sendPaymentMessage,
 } from "@/lib/payments-flow.functions";
 import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
+import { track } from "@/lib/analytics";
 
 type Msg = {
   id: string;
