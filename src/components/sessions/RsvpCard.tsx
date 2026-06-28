@@ -286,7 +286,7 @@ export function RsvpCard({
       {/* Social proof */}
       {summary && total > 0 && (
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-background/60 p-2.5">
-          <div className="flex -space-x-2">
+          <div className="flex -space-x-2" aria-label={`${confirmed} confirmed players`}>
             {faces.length > 0 ? (
               faces.map((f) => (
                 <AvatarTier
@@ -302,6 +302,24 @@ export function RsvpCard({
             ) : (
               <Users className="h-5 w-5 text-mist" aria-hidden />
             )}
+            {overflow > 0 && (
+              <span
+                aria-label={`${overflow} more confirmed`}
+                className="z-10 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full border border-border bg-card px-1.5 text-[10px] font-bold text-pearl"
+              >
+                +{overflow}
+              </span>
+            )}
+          </div>
+          <p className="min-w-0 text-xs text-mist">
+            <span className="font-bold text-emerald-glow">✅ {confirmed} of {total} confirmed</span>
+            {summary.counts.pending > 0 && (
+              <span className="text-mist/70"> · {summary.counts.pending} still to reply</span>
+            )}
+          </p>
+        </div>
+      )}
+
           </div>
           <p className="min-w-0 text-xs text-mist">
             <span className="font-bold text-emerald-glow">✅ {confirmed} of {total} confirmed</span>
