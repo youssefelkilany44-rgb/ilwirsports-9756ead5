@@ -144,5 +144,48 @@ export const sendHostTemplate = createServerFn({ method: "POST" })
       sent: sentCount,
       skipped,
       remaining: Math.max(0, MAX_PER_SESSION - (sendBuckets.size + 1)),
+      batchKey: dedup,
     };
   });
+
+/**
+ * Live delivery counts for a push batch (one `dedup_key` fan-out).
+ * Reads `notification_deliveries`; the host UI also subscribes to that
+ * table via Supabase Realtime for instant updates.
+ */
+export const getSessionPushDelivery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; batch_key: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        batch_key: z.string().min(8).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!session || session.host_id !== userId) throw new Error("Host only");
+
+    const { data: rows } = await supabaseAdmin
+      .from("notification_deliveries")
+      .select("sent_at, skipped_reason")
+      .eq("category", "host_op")
+      .eq("dedup_key", data.batch_key);
+
+    let delivered = 0;
+    let failed = 0;
+    let skipped = 0;
+    for (const r of (rows ?? []) as any[]) {
+      if (r.sent_at) delivered += 1;
+      else if (r.skipped_reason) skipped += 1;
+      else failed += 1;
+    }
+    return { total: (rows ?? []).length, delivered, failed, skipped };
+  });
+
