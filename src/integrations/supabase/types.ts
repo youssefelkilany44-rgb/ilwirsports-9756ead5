@@ -6271,6 +6271,9 @@ export type Database = {
           moderation_reason: string | null
           moderation_status: string
           reference_id: string | null
+          rsvp_at: string | null
+          rsvp_eta_min: number | null
+          rsvp_status: string
           session_id: string
           status: Database["public"]["Enums"]["participant_status"]
           user_id: string
@@ -6288,6 +6291,9 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           reference_id?: string | null
+          rsvp_at?: string | null
+          rsvp_eta_min?: number | null
+          rsvp_status?: string
           session_id: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id: string
@@ -6305,6 +6311,9 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           reference_id?: string | null
+          rsvp_at?: string | null
+          rsvp_eta_min?: number | null
+          rsvp_status?: string
           session_id?: string
           status?: Database["public"]["Enums"]["participant_status"]
           user_id?: string
@@ -6704,6 +6713,7 @@ export type Database = {
       sessions: {
         Row: {
           access: string
+          auto_release_unconfirmed: boolean
           capacity: number
           chat_archived_at: string | null
           chat_ended_summary: Json | null
@@ -6731,6 +6741,7 @@ export type Database = {
           joins_locked: boolean
           lat: number | null
           lng: number | null
+          min_confirmed: number | null
           min_games_per_team: number | null
           min_skill: Database["public"]["Enums"]["skill_level"] | null
           mvp_resolved_at: string | null
@@ -6761,6 +6772,7 @@ export type Database = {
         }
         Insert: {
           access?: string
+          auto_release_unconfirmed?: boolean
           capacity?: number
           chat_archived_at?: string | null
           chat_ended_summary?: Json | null
@@ -6788,6 +6800,7 @@ export type Database = {
           joins_locked?: boolean
           lat?: number | null
           lng?: number | null
+          min_confirmed?: number | null
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           mvp_resolved_at?: string | null
@@ -6818,6 +6831,7 @@ export type Database = {
         }
         Update: {
           access?: string
+          auto_release_unconfirmed?: boolean
           capacity?: number
           chat_archived_at?: string | null
           chat_ended_summary?: Json | null
@@ -6845,6 +6859,7 @@ export type Database = {
           joins_locked?: boolean
           lat?: number | null
           lng?: number | null
+          min_confirmed?: number | null
           min_games_per_team?: number | null
           min_skill?: Database["public"]["Enums"]["skill_level"] | null
           mvp_resolved_at?: string | null
