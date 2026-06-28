@@ -47,19 +47,37 @@ function csvEscape(v: string): string {
 }
 
 function toCsv(rows: RsvpAuditEntry[]): string {
-  const header = ["timestamp", "actor", "field", "previous", "new", "summary"];
-  const body = rows.map((r) =>
-    [
+  const header = [
+    "timestamp_iso",
+    "timestamp_local",
+    "actor_id",
+    "actor_name",
+    "field",
+    "previous_value",
+    "new_value",
+    "summary",
+  ];
+  const body = rows.map((r) => {
+    const local = (() => {
+      try {
+        return new Date(r.created_at).toLocaleString();
+      } catch {
+        return r.created_at;
+      }
+    })();
+    return [
       r.created_at,
-      r.actor_name ?? r.actor_id,
+      local,
+      r.actor_id,
+      r.actor_name ?? "",
       r.field,
       r.prev_value ?? "",
       r.new_value ?? "",
       r.summary ?? "",
     ]
       .map((c) => csvEscape(String(c)))
-      .join(","),
-  );
+      .join(",");
+  });
   return [header.join(","), ...body].join("\n");
 }
 
