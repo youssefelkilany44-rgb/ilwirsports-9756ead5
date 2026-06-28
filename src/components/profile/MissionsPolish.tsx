@@ -16,6 +16,7 @@ import { motion } from "framer-motion";
 import { Share2, Sparkles, CalendarClock, Crown } from "lucide-react";
 import { milestoneHaptic } from "@/lib/haptics";
 import { toast } from "sonner";
+import { APP_ORIGIN } from "@/lib/routes";
 
 export function MilestoneCelebration({
   active,
