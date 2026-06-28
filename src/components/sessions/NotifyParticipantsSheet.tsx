@@ -4,20 +4,26 @@
  * Lists the 16 ILWIR host templates grouped by category. Tap one to expand
  * a preview (with var inputs if the template needs them), then send via
  * `sendHostTemplate`. Per-session caps are enforced server-side; UI surfaces
- * the cap error inline.
+ * the cap error inline. After a send, a delivery panel shows live
+ * Delivered / Failed / Skipped counts for that batch (Realtime-driven via
+ * notification_deliveries).
  */
-import { useState, useMemo } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Send, ChevronRight, Loader2 } from "lucide-react";
+import { Send, ChevronRight, Loader2, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   HOST_TEMPLATES,
   interpolateTemplate,
   type HostTemplate,
 } from "@/lib/host-templates";
-import { sendHostTemplate } from "@/lib/host-templates.functions";
+import {
+  sendHostTemplate,
+  getSessionPushDelivery,
+} from "@/lib/host-templates.functions";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 const CATEGORY_LABEL: Record<HostTemplate["category"], string> = {
   timing: "Timing",
@@ -42,7 +48,10 @@ export function NotifyParticipantsSheet({
 }: Props) {
   const [picked, setPicked] = useState<HostTemplate | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
+  const [batch, setBatch] = useState<{ key: string; enqueued: number; label: string } | null>(null);
   const sendFn = useServerFn(sendHostTemplate);
+  const deliveryFn = useServerFn(getSessionPushDelivery);
+  const qc = useQueryClient();
 
   const groups = useMemo(() => {
     const out = new Map<HostTemplate["category"], HostTemplate[]>();
@@ -57,6 +66,38 @@ export function NotifyParticipantsSheet({
   const preview = picked
     ? interpolateTemplate(picked, sessionTitle, vars)
     : null;
+
+  const delivery = useQuery({
+    queryKey: ["session-push-delivery", sessionId, batch?.key],
+    queryFn: () =>
+      deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
+    enabled: !!batch,
+  });
+
+  // Realtime: any new notification_deliveries row in the host_op category
+  // for this session triggers a refetch of the active batch panel.
+  useEffect(() => {
+    if (!batch) return;
+    const cleanup = createSafeChannel(
+      `push-delivery:${batch.key}`,
+      (ch) => {
+        ch.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "notification_deliveries",
+            filter: `dedup_key=eq.${batch.key}`,
+          },
+          () =>
+            qc.invalidateQueries({
+              queryKey: ["session-push-delivery", sessionId, batch.key],
+            }),
+        );
+      },
+    );
+    return cleanup;
+  }, [batch, sessionId, qc]);
 
   const send = useMutation({
     mutationFn: async () => {
@@ -78,8 +119,16 @@ export function NotifyParticipantsSheet({
         `Sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}` +
           (res.skipped ? ` · ${res.skipped} quiet` : ""),
       );
-      reset();
-      onClose();
+      if ((res as any).batchKey) {
+        setBatch({
+          key: (res as any).batchKey,
+          enqueued: res.sent + res.skipped,
+          label: picked?.label ?? "",
+        });
+      } else {
+        reset();
+        onClose();
+      }
     },
     onError: (e: unknown) => {
       const msg = e instanceof Error ? e.message : "Couldn't send push";
@@ -90,6 +139,7 @@ export function NotifyParticipantsSheet({
   function reset() {
     setPicked(null);
     setVars({});
+    setBatch(null);
   }
 
   function close() {
@@ -102,10 +152,40 @@ export function NotifyParticipantsSheet({
       open={open}
       onClose={close}
       eyebrow={<><Send className="h-3 w-3" /> Host pushes</>}
-      title={picked ? "Preview & send" : "Notify participants"}
+      title={batch ? "Delivery status" : picked ? "Preview & send" : "Notify participants"}
       tone="gold"
     >
-      {!picked ? (
+      {batch ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4">
+            <p className="text-[10px] uppercase tracking-[0.28em] text-mist">Batch</p>
+            <p className="mt-1 font-display text-sm font-bold text-pearl">{batch.label}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-2">
+                <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-300" />
+                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">Delivered</p>
+                <p className="text-lg font-bold text-pearl">{delivery.data?.delivered ?? "—"}</p>
+              </div>
+              <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-2">
+                <XCircle className="mx-auto h-4 w-4 text-rose-300" />
+                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">Failed</p>
+                <p className="text-lg font-bold text-pearl">{delivery.data?.failed ?? "—"}</p>
+              </div>
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-2">
+                <Clock className="mx-auto h-4 w-4 text-amber-300" />
+                <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">Skipped</p>
+                <p className="text-lg font-bold text-pearl">{delivery.data?.skipped ?? "—"}</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] text-mist">
+              {(delivery.data?.total ?? 0)} of {batch.enqueued} accounted for · live via Realtime
+            </p>
+          </div>
+          <PremiumButton variant="gold" className="w-full" onClick={close}>
+            Done
+          </PremiumButton>
+        </div>
+      ) : !picked ? (
         <div className="space-y-5">
           <p className="text-xs text-mist">
             Pick a template. Max 4 per session · 10-min cooldown between sends.

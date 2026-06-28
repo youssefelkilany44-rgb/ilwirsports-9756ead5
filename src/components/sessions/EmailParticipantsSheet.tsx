@@ -4,18 +4,37 @@
  * Lets the host pick a premium ILWIR transactional template (operational
  * emails only — never marketing) and dispatch it to active participants.
  * Server enforces the 2/day cap; UI surfaces remaining quota & reasons.
+ *
+ * Realtime: subscribes to `session_email_dispatches` (+ `email_send_log`)
+ * filtered by session so the in-sheet delivery panel updates the instant
+ * the worker writes a row. No 4s polling fallback.
  */
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Mail, Loader2, ChevronRight, ShieldAlert, CheckCircle2, XCircle, Clock, ChevronDown } from "lucide-react";
+import {
+  Mail,
+  Loader2,
+  ChevronRight,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  ChevronDown,
+  History,
+  Download,
+  RotateCw,
+} from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   sendSessionEmail,
   getSessionEmailQuota,
   getSessionEmailDelivery,
+  getSessionEmailHistory,
+  resendSessionEmail,
 } from "@/lib/email/session-email.functions";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 const ALLOWED: { name: string; label: string; description: string; critical?: boolean }[] = [
   { name: "session-prep", label: "24h Prep", description: "Discipline + readiness note the day before." },
@@ -37,14 +56,24 @@ type Props = {
   sessionTitle: string;
 };
 
+function csvEscape(v: string | number): string {
+  const s = String(v ?? "");
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const [vars, setVars] = useState<Record<string, string>>({});
   const [batch, setBatch] = useState<{ key: string; enqueued: number; toastId: string | number } | null>(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [resending, setResending] = useState<string | null>(null);
   const sendFn = useServerFn(sendSessionEmail);
   const quotaFn = useServerFn(getSessionEmailQuota);
   const deliveryFn = useServerFn(getSessionEmailDelivery);
+  const historyFn = useServerFn(getSessionEmailHistory);
+  const resendFn = useServerFn(resendSessionEmail);
+  const qc = useQueryClient();
 
   const quota = useQuery({
     queryKey: ["session-email-quota", sessionId],
@@ -57,8 +86,52 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
     queryFn: () =>
       deliveryFn({ data: { session_id: sessionId, batch_key: batch!.key } }),
     enabled: !!batch,
-    refetchInterval: batch ? (q) => (q.state.data?.settled ? false : 4000) : false,
   });
+
+  const history = useQuery({
+    queryKey: ["session-email-history", sessionId],
+    queryFn: () => historyFn({ data: { session_id: sessionId } }),
+    enabled: open && showHistory,
+  });
+
+  // Realtime: invalidate the active delivery + history queries on any new
+  // dispatch / log row for this session.
+  useEffect(() => {
+    if (!open) return;
+    const cleanup = createSafeChannel(
+      `email-delivery:${sessionId}`,
+      (ch) => {
+        ch.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "session_email_dispatches",
+            filter: `session_id=eq.${sessionId}`,
+          },
+          () => {
+            if (batch) {
+              qc.invalidateQueries({
+                queryKey: ["session-email-delivery", sessionId, batch.key],
+              });
+            }
+            qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
+          },
+        ).on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "email_send_log" },
+          () => {
+            if (batch) {
+              qc.invalidateQueries({
+                queryKey: ["session-email-delivery", sessionId, batch.key],
+              });
+            }
+          },
+        );
+      },
+    );
+    return cleanup;
+  }, [open, sessionId, batch, qc]);
 
   // Toast lifecycle: queued → delivered/failed
   useEffect(() => {
@@ -101,6 +174,47 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
 
   const pickedEntry = useMemo(() => ALLOWED.find((t) => t.name === picked), [picked]);
   const remaining = quota.data?.remaining ?? 2;
+
+  async function handleResend(recipient: string) {
+    if (!batch) return;
+    setResending(recipient);
+    try {
+      const res = await resendFn({
+        data: { session_id: sessionId, batch_key: batch.key, recipient_email: recipient },
+      });
+      if (res.ok) toast.success(`Resent to ${recipient}`);
+      else toast.error(`Resend failed: ${res.reason ?? "unknown"}`);
+      qc.invalidateQueries({ queryKey: ["session-email-delivery", sessionId, batch.key] });
+      qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Resend failed");
+    } finally {
+      setResending(null);
+    }
+  }
+
+  function exportHistoryCsv() {
+    const rows = history.data?.batches ?? [];
+    if (rows.length === 0) {
+      toast.error("No history to export");
+      return;
+    }
+    const header = ["sent_at", "template", "total", "delivered", "failed", "skipped", "batch_key"];
+    const body = rows.map((b) =>
+      [b.created_at, b.template_name, b.total, b.sent, b.failed, b.skipped, b.batch_key]
+        .map(csvEscape)
+        .join(","),
+    );
+    const blob = new Blob([[header.join(","), ...body].join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `email-history-${sessionId.slice(0, 8)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <PremiumSheet open={open} onClose={onClose} title="Email participants">
@@ -147,25 +261,45 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             )}
             {showDetail && (
               <ul className="mt-3 space-y-1.5">
-                {delivery.data.items.map((it, i) => (
-                  <li
-                    key={`${it.recipient}-${i}`}
-                    className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
-                  >
-                    <span className="truncate text-mist">{it.recipient}</span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
-                      {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
-                      {(it.status === "failed" || it.status === "bounced") && <XCircle className="h-3 w-3 text-rose-300" />}
-                      {(it.status === "queued") && <Clock className="h-3 w-3 text-amber-300" />}
-                      <span className="capitalize">{it.status}</span>
-                      {it.reason && (
-                        <span className="ml-1 truncate text-mist" title={it.reason}>
-                          · {it.reason}
-                        </span>
-                      )}
-                    </span>
-                  </li>
-                ))}
+                {delivery.data.items.map((it, i) => {
+                  const failed = it.status === "failed" || it.status === "bounced";
+                  const skipped = it.status === "skipped" || it.reason === "suppressed";
+                  const canResend = failed || skipped;
+                  return (
+                    <li
+                      key={`${it.recipient}-${i}`}
+                      className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card/40 px-3 py-2 text-[11px]"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-mist">{it.recipient}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-pearl">
+                        {it.status === "delivered" && <CheckCircle2 className="h-3 w-3 text-emerald-300" />}
+                        {failed && <XCircle className="h-3 w-3 text-rose-300" />}
+                        {it.status === "queued" && <Clock className="h-3 w-3 text-amber-300" />}
+                        <span className="capitalize">{it.status}</span>
+                        {it.reason && (
+                          <span className="ml-1 max-w-[120px] truncate text-mist" title={it.reason}>
+                            · {it.reason}
+                          </span>
+                        )}
+                        {canResend && (
+                          <button
+                            type="button"
+                            onClick={() => handleResend(it.recipient)}
+                            disabled={resending === it.recipient}
+                            className="ml-2 inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200 hover:bg-emerald-500/15 disabled:opacity-50"
+                          >
+                            {resending === it.recipient ? (
+                              <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            ) : (
+                              <RotateCw className="h-2.5 w-2.5" />
+                            )}
+                            Resend
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {delivery.data.settled && (
@@ -185,7 +319,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             )}
           </div>
         )}
-
 
         {!batch && !picked && (
           <ul className="space-y-2">
@@ -232,7 +365,6 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
               <p className="mt-2 text-[12px] leading-relaxed text-mist">{pickedEntry.description}</p>
             </div>
 
-            {/* Optional inline fields for the more dynamic templates */}
             {pickedEntry.name === "host-announcement" && (
               <div className="space-y-2">
                 <input
@@ -306,6 +438,69 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
             </PremiumButton>
           </div>
         )}
+
+        {/* Delivery history — collapsible. Realtime keeps it fresh. */}
+        <div className="rounded-2xl border border-border bg-card/40">
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            className="flex w-full items-center justify-between px-4 py-3 text-left"
+            aria-expanded={showHistory}
+          >
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist">
+              <History className="h-3.5 w-3.5" /> Delivery history
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 text-mist transition motion-reduce:transition-none ${showHistory ? "rotate-180" : ""}`}
+            />
+          </button>
+          {showHistory && (
+            <div className="border-t border-border/60 px-4 py-3">
+              {history.isLoading ? (
+                <p className="text-[11px] text-mist">Loading…</p>
+              ) : (history.data?.batches ?? []).length === 0 ? (
+                <p className="text-[11px] text-mist">No emails sent yet for this session.</p>
+              ) : (
+                <>
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+                      Latest {history.data!.batches.length} batches
+                    </p>
+                    <button
+                      type="button"
+                      onClick={exportHistoryCsv}
+                      className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-pearl hover:border-emerald-500/40"
+                    >
+                      <Download className="h-3 w-3" /> CSV
+                    </button>
+                  </div>
+                  <ul className="space-y-1.5">
+                    {history.data!.batches.map((b) => (
+                      <li
+                        key={b.batch_key}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-card/60 px-3 py-2 text-[11px]"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold text-pearl">{b.template_name}</span>
+                          <span className="block text-mist">
+                            {new Date(b.created_at).toLocaleString()}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-pearl">
+                          <span className="text-emerald-300">{b.sent}</span>
+                          <span className="text-mist"> / </span>
+                          <span className="text-rose-300">{b.failed}</span>
+                          <span className="text-mist"> / </span>
+                          <span className="text-amber-300">{b.skipped}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </PremiumSheet>
   );
