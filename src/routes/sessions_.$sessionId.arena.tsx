@@ -1260,6 +1260,13 @@ function ArenaInner({
                 Copy link
               </button>
               <button
+                onClick={() => setPreviewLinkOpen(true)}
+                className="min-h-[44px] rounded-full border border-white/20 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                aria-label="Preview and validate share link"
+              >
+                Preview link
+              </button>
+              <button
                 onClick={() => setQrOpen(false)}
                 className="min-h-[44px] rounded-full px-4 text-sm font-bold text-black"
                 style={{ background: themeTokens.accent }}
@@ -1268,6 +1275,13 @@ function ArenaInner({
               </button>
             </div>
           </div>
+          <ShareLinkPreviewModal
+            open={previewLinkOpen}
+            onClose={() => setPreviewLinkOpen(false)}
+            url={qrTargetUrl}
+            title={qrMode === "play" ? "/play marketing link" : "Live mirror link"}
+            description="Confirm the exact ilwirsports.app URL encoded in the QR before presenting it to players."
+          />
         </div>
       )}
 
