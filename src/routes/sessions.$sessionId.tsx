@@ -1567,6 +1567,15 @@ function ParticipantsSection({
         {participants.map((p) => {
           const isSelf = p.user_id === meId;
           const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
+          const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
+          const relTone =
+            rel?.bucket === "great"
+              ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-300"
+              : rel?.bucket === "good"
+                ? "border-emerald-core/30 bg-emerald-core/5 text-emerald-200"
+                : rel?.bucket === "risk"
+                  ? "border-rose-500/50 bg-rose-500/10 text-rose-300"
+                  : "border-border bg-card text-mist";
           const pillInner = (
             <>
               <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
@@ -1586,8 +1595,17 @@ function ParticipantsSection({
                 </span>
               )}
               {ctx && <MutualContextChip ctx={ctx} />}
+              {rel && (
+                <span
+                  title={`${rel.attended}/${rel.joined} attended in last 60 days${rel.noShows ? ` · ${rel.noShows} no-show${rel.noShows === 1 ? "" : "s"}` : ""}`}
+                  className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${relTone}`}
+                >
+                  {rel.label}
+                </span>
+              )}
             </>
           );
+
           const baseClass =
             "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
           if (isHost && !isSelf) {
