@@ -79,6 +79,7 @@ export function PremiumSheet({
             exit={{ y: 50, opacity: 0, scale: 0.98 }}
             transition={transitions.springSoft}
             onClick={(e) => e.stopPropagation()}
+            style={{ maxHeight: "88dvh" }}
             className={cn(
               "relative w-full max-w-md overflow-hidden rounded-t-[var(--radius-sheet)] border bg-gradient-onyx p-6 shadow-depth-4 sm:rounded-[var(--radius-sheet)]",
               accent,
