@@ -370,3 +370,141 @@ export const getSessionEmailDelivery = createServerFn({ method: "POST" })
     };
   });
 
+/**
+ * Recent host email batches for this session (latest 10), grouped by
+ * idempotency prefix. Powers the in-sheet history table and CSV export.
+ */
+export const getSessionEmailHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .single();
+    if (!session || session.host_id !== userId) throw new Error("Host only");
+
+    const { data: rows } = await supabaseAdmin
+      .from("session_email_dispatches")
+      .select("template_name, status, reason, message_id, idempotency_key, recipient_email, created_at")
+      .eq("session_id", data.session_id)
+      .eq("source", "host")
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    type Batch = {
+      batch_key: string;
+      template_name: string;
+      created_at: string;
+      total: number;
+      sent: number;
+      skipped: number;
+      failed: number;
+    };
+    const map = new Map<string, Batch>();
+    for (const r of (rows ?? []) as any[]) {
+      const key = (r.idempotency_key as string | null)?.split(":").slice(0, 4).join(":");
+      if (!key) continue;
+      const b =
+        map.get(key) ??
+        ({
+          batch_key: key,
+          template_name: r.template_name,
+          created_at: r.created_at,
+          total: 0,
+          sent: 0,
+          skipped: 0,
+          failed: 0,
+        } as Batch);
+      b.total += 1;
+      if (r.status === "sent") b.sent += 1;
+      else if (r.status === "skipped") b.skipped += 1;
+      else b.failed += 1;
+      if (r.created_at < b.created_at) b.created_at = r.created_at;
+      map.set(key, b);
+    }
+    const batches = Array.from(map.values())
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+      .slice(0, 10);
+    return { batches };
+  });
+
+/**
+ * Re-send a single failed/suppressed recipient from a previous batch. Bypasses
+ * the daily cap (it's a retry of an already-counted send) but still respects
+ * suppression unless the template is critical. Writes a fresh dispatch row.
+ */
+export const resendSessionEmail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string; batch_key: string; recipient_email: string }) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        batch_key: z.string().min(8).max(200),
+        recipient_email: z.string().email().max(254),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("id, host_id, title")
+      .eq("id", data.session_id)
+      .single();
+    if (!session || session.host_id !== userId) throw new Error("Host only");
+
+    const { data: orig } = await supabaseAdmin
+      .from("session_email_dispatches")
+      .select("template_name, recipient_user_id, recipient_email, status")
+      .eq("session_id", data.session_id)
+      .like("idempotency_key", `${data.batch_key}:%`)
+      .ilike("recipient_email", data.recipient_email)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!orig) throw new Error("Original dispatch not found");
+    if (!ALLOWED_TEMPLATES.has(orig.template_name as string)) {
+      throw new Error("Template not allowed");
+    }
+
+    const retryStamp = Date.now();
+    const idempotencyKey = `${data.batch_key}:retry:${retryStamp}:${orig.recipient_user_id ?? data.recipient_email}`;
+    const res = await sendTransactionalEmailServer({
+      templateName: orig.template_name as string,
+      recipientEmail: data.recipient_email,
+      templateData: {
+        sessionTitle: (session as any).title,
+        sessionUrl: `https://ilwirsports.app/sessions/${session.id}`,
+      },
+      idempotencyKey,
+    });
+
+    const base: any = {
+      session_id: data.session_id,
+      host_id: userId,
+      template_name: orig.template_name,
+      window_key: "host",
+      source: "host",
+      recipient_user_id: orig.recipient_user_id,
+      recipient_email: data.recipient_email.toLowerCase(),
+      idempotency_key: idempotencyKey,
+      is_test: false,
+    };
+    if (res.sent) {
+      base.status = "sent";
+      base.message_id = res.messageId;
+    } else {
+      const reason = (res as any).reason ?? "unknown";
+      base.status = reason === "suppressed" ? "skipped" : "failed";
+      base.reason = reason;
+    }
+    await supabaseAdmin.from("session_email_dispatches").insert(base as any);
+    return { ok: res.sent === true, reason: res.sent ? null : (res as any).reason ?? null } as const;
+  });
+
+
