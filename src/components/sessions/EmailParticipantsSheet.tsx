@@ -217,21 +217,43 @@ export function EmailParticipantsSheet({ open, onClose, sessionId, sessionTitle 
 
   async function handleResend(recipient: string) {
     if (!batch) return;
-    setResending(recipient);
+    const existing = resendState[recipient];
+    // Guardrail: block repeat clicks while a previous attempt is in flight
+    // or has already succeeded for this batch.
+    if (existing && (existing.status === "pending" || existing.status === "sent")) {
+      return;
+    }
+    setResendState((s) => ({ ...s, [recipient]: { status: "pending", at: Date.now() } }));
     try {
       const res = await resendFn({
         data: { session_id: sessionId, batch_key: batch.key, recipient_email: recipient },
       });
-      if (res.ok) toast.success(`Resent to ${recipient}`);
-      else toast.error(`Resend failed: ${res.reason ?? "unknown"}`);
+      if (res.ok) {
+        toast.success(`Resent to ${recipient}`);
+        setResendState((s) => ({
+          ...s,
+          [recipient]: { status: "sent", at: Date.now() },
+        }));
+      } else {
+        const reason = res.reason ?? "unknown";
+        toast.error(`Resend failed: ${reason}`);
+        setResendState((s) => ({
+          ...s,
+          [recipient]: { status: "failed", at: Date.now(), reason },
+        }));
+      }
       qc.invalidateQueries({ queryKey: ["session-email-delivery", sessionId, batch.key] });
       qc.invalidateQueries({ queryKey: ["session-email-history", sessionId] });
     } catch (e: any) {
-      toast.error(e?.message ?? "Resend failed");
-    } finally {
-      setResending(null);
+      const reason = e?.message ?? "Resend failed";
+      toast.error(reason);
+      setResendState((s) => ({
+        ...s,
+        [recipient]: { status: "failed", at: Date.now(), reason },
+      }));
     }
   }
+
 
   function exportHistoryCsv() {
     const rows = history.data?.batches ?? [];
