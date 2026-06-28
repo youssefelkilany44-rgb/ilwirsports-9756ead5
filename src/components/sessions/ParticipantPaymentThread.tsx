@@ -54,6 +54,8 @@ export function ParticipantPaymentThread({
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [optimistic, setOptimistic] = useState<Msg[]>([]);
+  const [failed, setFailed] = useState<FailedDraft[]>([]);
+  const reopenedRef = useRef(false);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const seenKey = `ilwir.payment-thread.seen:${sessionId}:${participantId}`;
