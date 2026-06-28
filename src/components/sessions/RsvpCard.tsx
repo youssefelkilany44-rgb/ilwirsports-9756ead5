@@ -318,9 +318,9 @@ export function RsvpCard({
             )}
           </p>
         </div>
-
-
+      )}
     </section>
+
   );
 }
 
