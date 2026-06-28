@@ -308,6 +308,54 @@ export function ParticipantPaymentThread({
         })}
       </div>
 
+      {failed.length > 0 && (
+        <ul
+          role="list"
+          aria-label="Replies that failed to send"
+          className="mt-3 space-y-2"
+        >
+          {failed.map((d) => (
+            <li
+              key={d.id}
+              className="rounded-2xl border border-red-500/40 bg-red-500/10 p-3 text-[12px] text-pearl"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-300"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-200">
+                    Reply not sent · attempt {d.attempts}
+                  </p>
+                  <p className="mt-1 truncate">{d.body}</p>
+                  <p className="mt-1 text-[11px] text-red-200/80">
+                    {d.lastError}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => retryDraft(d)}
+                  className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+                >
+                  <RotateCw aria-hidden="true" className="h-3 w-3" />
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => discardDraft(d)}
+                  className="rounded-full border border-border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-mist hover:text-pearl"
+                >
+                  Discard
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
