@@ -16,35 +16,93 @@
  * links, and analytics attribution.
  */
 
-export const APP_ORIGIN = "https://ilwirsports.app";
+/**
+ * Hard-coded fallback so a misconfigured / empty origin (e.g. tree-shake
+ * bug, accidental empty-string override) still produces a branded URL
+ * pointing at the canonical domain instead of `https:///...`.
+ */
+export const BRANDED_FALLBACK_ORIGIN = "https://ilwirsports.app";
+
+const RAW_APP_ORIGIN = "https://ilwirsports.app";
+
+function normalizeOrigin(origin: string | undefined | null): string {
+  const trimmed = (origin ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return BRANDED_FALLBACK_ORIGIN;
+  return trimmed;
+}
+
+export const APP_ORIGIN = normalizeOrigin(RAW_APP_ORIGIN);
 export const APP_BRAND = "ILWIR SPORTS";
 
 /**
- * Premium top-level URL namespace. These short, human-readable prefixes
- * map onto the existing canonical app routes via alias redirects.
+ * THE single canonical helper for building any branded / shareable URL.
+ * Every QR code, share sheet, OG tag, copy-link button, and admin invite
+ * MUST go through this — never template `${APP_ORIGIN}/...` inline.
  */
-export const PREMIUM_PATHS = {
-  user: "/u",            // /u/yusuf
-  session: "/session",   // /session/friday-futsal-kl
-  club: "/club",         // /club/ikhlas-fc — singular canonical (alias of /clubs)
-  clubLegacy: "/clubs",  // /clubs/<id> — legacy in-app route, still resolves
-  join: "/join",         // /join/barakah-cup — premium join landing
-  invite: "/invite",     // /invite/A7K9QX  — signed short code
-  ref: "/ref",           // /ref/yusuf      — referral pickup
-  deen: "/deen",         // /deen/quran-night
-  store: "/store",       // /store/emerald-jersey
-  host: "/host",         // /host           — host hub
-  verify: "/verify",     // /verify/elite   — verification tier landing
-  elite: "/elite",       // /elite          — premium membership teaser
-  discover: "/discover",     // /discover is a real page (DiscoveryRails); self-canonical
-  saved: "/saved",       // /saved
-  privacy: "/privacy",
-  terms: "/terms",
-  guidelines: "/guidelines",
-} as const;
+export function brandedUrl(path: string = "/"): string {
+  const origin = normalizeOrigin(APP_ORIGIN);
+  if (!path) return origin;
+  if (/^https?:\/\//i.test(path)) {
+    // Already absolute — rewrite origin to canonical brand if it differs.
+    try {
+      const u = new URL(path);
+      return `${origin}${u.pathname}${u.search}${u.hash}`;
+    } catch {
+      return origin;
+    }
+  }
+  return `${origin}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+/**
+ * Client-side reachability probe for a generated branded URL. Resolves
+ * to `{ ok, status }` — `ok:false` when the URL is unreachable, returns
+ * a 4xx/5xx, or times out. Uses HEAD with same-origin credentials and
+ * a 4s timeout. NO analytics, NO logging — purely UI feedback for the
+ * "Validate links" action before presenting a QR to users.
+ */
+export async function validateBrandedUrl(
+  url: string,
+  timeoutMs = 4000,
+): Promise<{ ok: boolean; status: number | null; reason?: string }> {
+  if (typeof fetch === "undefined") {
+    return { ok: false, status: null, reason: "fetch unavailable" };
+  }
+  const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: ac?.signal,
+      mode: "cors",
+    });
+    return { ok: res.ok, status: res.status };
+  } catch (e) {
+    // CORS opaque or network — try a no-cors GET to confirm reachability.
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        redirect: "follow",
+        signal: ac?.signal,
+        mode: "no-cors",
+      });
+      // no-cors → opaque response, status is 0 but the network leg succeeded
+      return { ok: true, status: res.status || 0 };
+    } catch (e2) {
+      return {
+        ok: false,
+        status: null,
+        reason: e2 instanceof Error ? e2.message : "unreachable",
+      };
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 
 function abs(path: string): string {
-  return `${APP_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+  return brandedUrl(path);
 }
 
 /**
