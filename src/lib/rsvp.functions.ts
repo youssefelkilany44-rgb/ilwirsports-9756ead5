@@ -4,14 +4,13 @@
  * Extends the existing session_participants lifecycle with a confirmation
  * state separate from join state. A joined player is 'pending' until they
  * RSVP. The auto-reminder cron (session-reminders.ts) targets ONLY pending
- * participants from T-3h onward, so confirmed players stop getting pinged.
- *
- * On `setRsvp({status:'out'})` we reuse the same waitlist-promotion flow
- * as cancelParticipation so a freed spot fills immediately.
+ * participants from T-3h onward; the T-60m re-confirm targets confirmed
+ * players who have NOT yet set reconfirmed_at (the "on my way" tap).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { getPrayerTimes, type PrayerName } from "@/lib/prayer-times.functions";
 
 const SetRsvpInput = z.object({
   session_id: z.string().uuid(),
@@ -56,8 +55,6 @@ export const setRsvp = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (updErr) throw new Error(updErr.message);
 
-    // Audit trail: append every RSVP transition to session_change_log so the
-    // host can see who replied (and when) without exposing raw DB tables.
     try {
       const newLabel =
         data.status === "late" && data.eta_min
@@ -76,9 +73,6 @@ export const setRsvp = createServerFn({ method: "POST" })
       /* best-effort audit; never block the RSVP */
     }
 
-
-    // 'out' frees a real seat → cancel the participant row and promote the
-    // top waitlister (mirrors cancelParticipation's path).
     let promotedUserId: string | null = null;
     if (data.status === "out") {
       const { data: sess } = await admin
@@ -141,18 +135,99 @@ export const setRsvp = createServerFn({ method: "POST" })
     return { ok: true, status: data.status, promotedUserId };
   });
 
+/**
+ * setEnRoute — the "I'm on my way" tap.
+ *
+ * Confirmed players (rsvp_status in 'in' | 'late') flip reconfirmed_at to now.
+ * This is the second/final touch they get from the reminder engine; once it's
+ * set, T-60m re-confirm pushes go silent for them.
+ */
+export const setEnRoute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: row, error: rowErr } = await admin
+      .from("session_participants")
+      .select("status, moderation_status, rsvp_status, reconfirmed_at")
+      .eq("session_id", data.session_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (rowErr) throw new Error(rowErr.message);
+    if (!row) return { ok: false, error: "NOT_PARTICIPANT" as const };
+    if (row.moderation_status && row.moderation_status !== "active") {
+      return { ok: false, error: "MODERATED" as const };
+    }
+    if (row.status !== "joined" && row.status !== "attended") {
+      return { ok: false, error: "NOT_JOINED" as const };
+    }
+    if (row.rsvp_status !== "in" && row.rsvp_status !== "late") {
+      return { ok: false, error: "NOT_CONFIRMED" as const };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (!row.reconfirmed_at) {
+      const { error: updErr } = await admin
+        .from("session_participants")
+        .update({ reconfirmed_at: nowIso } as any)
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId);
+      if (updErr) throw new Error(updErr.message);
+      try {
+        await admin.from("session_change_log").insert({
+          session_id: data.session_id,
+          actor_id: userId,
+          field: "rsvp",
+          prev_value: "confirmed",
+          new_value: "en_route",
+          summary: "Player on the way",
+          priority: "low",
+        } as any);
+      } catch {
+        /* best-effort */
+      }
+    }
+
+    return { ok: true, reconfirmed_at: row.reconfirmed_at ?? nowIso };
+  });
+
 export interface RsvpFace {
   user_id: string;
   display_name: string | null;
   avatar_url: string | null;
   tier: string | null;
   rsvp_eta_min: number | null;
+  reconfirmed_at?: string | null;
 }
 export interface RsvpSummary {
-  counts: { in: number; late: number; out: number; pending: number; total: number };
+  counts: {
+    in: number;
+    late: number;
+    out: number;
+    pending: number;
+    /** Confirmed AND reconfirmed (tapped "I'm on my way"). */
+    en_route: number;
+    /** Said yes but hasn't reconfirmed — at risk of flaking. */
+    confirmed_not_reconfirmed: number;
+    total: number;
+  };
   capacity: number | null;
   min_confirmed: number | null;
-  buckets: { in: RsvpFace[]; late: RsvpFace[]; out: RsvpFace[]; pending: RsvpFace[] };
+  /** True when (in + late + en_route) >= min_confirmed. */
+  ready: boolean;
+  buckets: {
+    in: RsvpFace[];
+    late: RsvpFace[];
+    out: RsvpFace[];
+    pending: RsvpFace[];
+    en_route: RsvpFace[];
+    confirmed_not_reconfirmed: RsvpFace[];
+  };
 }
 
 export const getSessionRsvpSummary = createServerFn({ method: "GET" })
@@ -172,7 +247,9 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
 
     const { data: parts } = await admin
       .from("session_participants")
-      .select("user_id, status, moderation_status, rsvp_status, rsvp_eta_min")
+      .select(
+        "user_id, status, moderation_status, rsvp_status, rsvp_eta_min, reconfirmed_at",
+      )
       .eq("session_id", data.session_id);
 
     const joined = (parts ?? []).filter(
@@ -196,19 +273,37 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
       late: [],
       out: [],
       pending: [],
+      en_route: [],
+      confirmed_not_reconfirmed: [],
     };
     for (const p of joined) {
       const prof = profiles.get(p.user_id) ?? {};
-      const key = (p.rsvp_status ?? "pending") as keyof RsvpSummary["buckets"];
-      if (!buckets[key]) continue;
-      buckets[key].push({
+      const face: RsvpFace = {
         user_id: p.user_id,
         display_name: prof.display_name ?? null,
         avatar_url: prof.avatar_url ?? null,
         tier: prof.tier ?? null,
         rsvp_eta_min: p.rsvp_eta_min ?? null,
-      });
+        reconfirmed_at: p.reconfirmed_at ?? null,
+      };
+      const key = (p.rsvp_status ?? "pending") as
+        | "in"
+        | "late"
+        | "out"
+        | "pending";
+      if (key === "in" || key === "late" || key === "out" || key === "pending") {
+        buckets[key].push(face);
+      }
+      if ((key === "in" || key === "late") && p.reconfirmed_at) {
+        buckets.en_route.push(face);
+      } else if (key === "in" || key === "late") {
+        buckets.confirmed_not_reconfirmed.push(face);
+      }
     }
+
+    const confirmedCount = buckets.in.length + buckets.late.length;
+    const minC = sess?.min_confirmed ?? null;
+    const ready = minC != null ? confirmedCount >= minC : false;
 
     return {
       counts: {
@@ -216,10 +311,145 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
         late: buckets.late.length,
         out: buckets.out.length,
         pending: buckets.pending.length,
+        en_route: buckets.en_route.length,
+        confirmed_not_reconfirmed: buckets.confirmed_not_reconfirmed.length,
         total: joined.length,
       },
       capacity: sess?.capacity ?? null,
-      min_confirmed: sess?.min_confirmed ?? null,
+      min_confirmed: minC,
+      ready,
       buckets,
+    };
+  });
+
+export interface VenuePrayerContext {
+  prayer: PrayerName | null;
+  label: string | null;
+  time: string | null; // HH:mm
+  before_kickoff: boolean;
+  venue_name: string | null;
+  reason?: "no_venue" | "no_coords" | "unavailable" | null;
+}
+
+/**
+ * getVenuePrayerContext — reuses prayer-times.functions.ts (Aladhan).
+ *
+ * Returns the most relevant fard prayer (Maghrib/Isha preferred) whose time
+ * falls within the 6h window BEFORE kickoff at the session's venue. Used
+ * for prayer-aware reminder copy and the session-detail prayer banner.
+ */
+export const getVenuePrayerContext = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data }): Promise<VenuePrayerContext> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { data: sess } = await admin
+      .from("sessions")
+      .select("start_at, lat, lng, venue_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+
+    if (!sess?.start_at) {
+      return {
+        prayer: null,
+        label: null,
+        time: null,
+        before_kickoff: false,
+        venue_name: null,
+        reason: "no_venue",
+      };
+    }
+
+    let lat: number | null = (sess as any).lat ?? null;
+    let lng: number | null = (sess as any).lng ?? null;
+    let venueName: string | null = null;
+    if (sess.venue_id) {
+      const { data: v } = await admin
+        .from("venues")
+        .select("name, lat, lng")
+        .eq("id", sess.venue_id)
+        .maybeSingle();
+      if (v) {
+        venueName = v.name ?? null;
+        if (lat == null && typeof v.lat === "number") lat = v.lat;
+        if (lng == null && typeof v.lng === "number") lng = v.lng;
+      }
+    }
+    if (typeof lat !== "number" || typeof lng !== "number") {
+      return {
+        prayer: null,
+        label: null,
+        time: null,
+        before_kickoff: false,
+        venue_name: venueName,
+        reason: "no_coords",
+      };
+    }
+
+    const start = new Date(sess.start_at);
+    const isoDate = start.toISOString().slice(0, 10);
+
+    let result;
+    try {
+      result = await (getPrayerTimes as any)({
+        data: { lat, lng, date: isoDate },
+      });
+    } catch {
+      return {
+        prayer: null,
+        label: null,
+        time: null,
+        before_kickoff: false,
+        venue_name: venueName,
+        reason: "unavailable",
+      };
+    }
+
+    // Build absolute Date for each prayer (interpret HH:mm in venue local
+    // time via the same ISO date Aladhan returned).
+    const kickoff = start.getTime();
+    const sixHoursMs = 6 * 60 * 60_000;
+    const candidates: Array<{
+      key: PrayerName;
+      label: string;
+      time: string;
+      dt: number;
+    }> = [];
+    for (const p of result?.prayers ?? []) {
+      const [hh, mm] = (p.time ?? "").split(":").map((n: string) => parseInt(n, 10));
+      if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
+      const dt = new Date(start);
+      dt.setHours(hh, mm, 0, 0);
+      candidates.push({ key: p.key, label: p.label, time: p.time, dt: dt.getTime() });
+    }
+    // Prefer Maghrib/Isha if within window; otherwise the closest fard
+    // before kickoff (within 6h).
+    const inWindow = candidates.filter(
+      (c) => c.dt <= kickoff && kickoff - c.dt <= sixHoursMs,
+    );
+    const preferred =
+      inWindow.find((c) => c.key === "maghrib" || c.key === "isha") ??
+      inWindow.sort((a, b) => b.dt - a.dt)[0] ??
+      null;
+
+    if (!preferred) {
+      return {
+        prayer: null,
+        label: null,
+        time: null,
+        before_kickoff: false,
+        venue_name: venueName,
+      };
+    }
+    return {
+      prayer: preferred.key,
+      label: preferred.label,
+      time: preferred.time,
+      before_kickoff: true,
+      venue_name: venueName,
     };
   });
