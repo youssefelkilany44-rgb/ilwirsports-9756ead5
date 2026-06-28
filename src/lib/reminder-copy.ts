@@ -93,6 +93,20 @@ export function reminderCopy(
     }
   }
 
+  if (window === "90m") {
+    // Personal-feeling nudge, only sent to still-pending players.
+    switch (tone) {
+      case "competitive":
+        return { title: `Holding your spot · ${t}`, body: "90 minutes out. Quick tap — you in?" };
+      case "social":
+        return { title: `Holding your spot · ${t}`, body: "Court's almost ready. You coming?" };
+      case "calm":
+        return { title: `Holding your spot · ${t}`, body: "We're starting soon. Quick yes/no?" };
+      case "deen":
+        return { title: `Holding your spot · ${t}`, body: "Almost time. Will you join us?" };
+    }
+  }
+
   if (window === "3h") {
     switch (tone) {
       case "competitive":
