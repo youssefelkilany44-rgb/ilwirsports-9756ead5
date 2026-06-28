@@ -323,7 +323,7 @@ export function ParticipantPaymentThread({
           type="text"
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          onFocus={markSeen}
+          onFocus={() => markSeen("focus")}
           placeholder="Reply to host…"
           className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-2 text-[13px] text-pearl placeholder:text-mist focus:outline-none focus:ring-2 focus:ring-gold/40"
           disabled={busy}
