@@ -85,15 +85,48 @@ export function brandedUrl(path: string = "/"): string {
  * a 4s timeout. NO analytics, NO logging — purely UI feedback for the
  * "Validate links" action before presenting a QR to users.
  */
+export type ValidateFailureKind =
+  | "timeout"
+  | "cors_blocked"
+  | "unreachable"
+  | "http_error"
+  | "fetch_unavailable";
+
+export interface ValidateResult {
+  ok: boolean;
+  status: number | null;
+  /** Machine-readable failure / soft-warning category for UI messaging. */
+  kind?: ValidateFailureKind;
+  /** Human-readable explanation safe to render in UI. */
+  reason?: string;
+}
+
 export async function validateBrandedUrl(
   url: string,
   timeoutMs = 4000,
-): Promise<{ ok: boolean; status: number | null; reason?: string }> {
+): Promise<ValidateResult> {
   if (typeof fetch === "undefined") {
-    return { ok: false, status: null, reason: "fetch unavailable" };
+    return {
+      ok: false,
+      status: null,
+      kind: "fetch_unavailable",
+      reason: "This browser can't run the reachability check.",
+    };
   }
   const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  let timedOut = false;
+  const timer = ac
+    ? setTimeout(() => {
+        timedOut = true;
+        ac.abort();
+      }, timeoutMs)
+    : null;
+  const timeoutResult = (): ValidateResult => ({
+    ok: false,
+    status: null,
+    kind: "timeout",
+    reason: `Validation timed out after ${Math.round(timeoutMs / 1000)}s. The link may be slow or offline — try again.`,
+  });
   try {
     const res = await fetch(url, {
       method: "HEAD",
@@ -101,9 +134,16 @@ export async function validateBrandedUrl(
       signal: ac?.signal,
       mode: "cors",
     });
-    return { ok: res.ok, status: res.status };
-  } catch (e) {
-    // CORS opaque or network — try a no-cors GET to confirm reachability.
+    if (res.ok) return { ok: true, status: res.status };
+    return {
+      ok: false,
+      status: res.status,
+      kind: "http_error",
+      reason: `Server returned HTTP ${res.status}. The link resolves but the page is broken or missing.`,
+    };
+  } catch {
+    if (timedOut) return timeoutResult();
+    // HEAD failed (often CORS) — fall back to no-cors GET to confirm reachability.
     try {
       const res = await fetch(url, {
         method: "GET",
@@ -111,13 +151,23 @@ export async function validateBrandedUrl(
         signal: ac?.signal,
         mode: "no-cors",
       });
-      // no-cors → opaque response, status is 0 but the network leg succeeded
-      return { ok: true, status: res.status || 0 };
+      return {
+        ok: true,
+        status: res.status || 0,
+        kind: "cors_blocked",
+        reason:
+          "Server blocked the HEAD probe (CORS), but the link is reachable. The QR will still work for users.",
+      };
     } catch (e2) {
+      if (timedOut) return timeoutResult();
       return {
         ok: false,
         status: null,
-        reason: e2 instanceof Error ? e2.message : "unreachable",
+        kind: "unreachable",
+        reason:
+          e2 instanceof Error && e2.message
+            ? `Link can't be reached (${e2.message}). Check your connection or the domain.`
+            : "Link can't be reached. Check your connection or the domain.",
       };
     }
   } finally {
