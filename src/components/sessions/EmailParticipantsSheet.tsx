@@ -5,15 +5,16 @@
  * emails only — never marketing) and dispatch it to active participants.
  * Server enforces the 2/day cap; UI surfaces remaining quota & reasons.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Mail, Loader2, ChevronRight, ShieldAlert } from "lucide-react";
+import { Mail, Loader2, ChevronRight, ShieldAlert, CheckCircle2, XCircle, Clock, ChevronDown } from "lucide-react";
 import { PremiumSheet, PremiumButton } from "@/components/ui/ilwir";
 import {
   sendSessionEmail,
   getSessionEmailQuota,
+  getSessionEmailDelivery,
 } from "@/lib/email/session-email.functions";
 
 const ALLOWED: { name: string; label: string; description: string; critical?: boolean }[] = [
