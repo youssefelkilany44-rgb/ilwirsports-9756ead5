@@ -70,7 +70,7 @@ export function MilestoneCelebration({
 export function MilestoneShareButton({ xp = 150 }: { xp?: number }) {
   const onShare = async () => {
     const text = `Weekly Milestone complete on ILWIR · +${xp} XP. Built through workrate. 🟢🟡`;
-    const url = typeof window !== "undefined" ? window.location.origin : "";
+    const url = APP_ORIGIN;
     try {
       if (typeof navigator !== "undefined" && (navigator as any).share) {
         await (navigator as any).share({ title: "ILWIR Weekly Milestone", text, url });
