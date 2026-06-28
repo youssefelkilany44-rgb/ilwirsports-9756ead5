@@ -4,6 +4,10 @@ import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { RsvpCard } from "@/components/sessions/RsvpCard";
+import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
+import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
+import { getRosterReliability } from "@/lib/session-attendance.functions";
+
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
@@ -1050,7 +1054,21 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {/* Host-only Smart Attendance controls + audit trail */}
+      {isHost && s && (
+        <section className="mt-6 space-y-3 px-5">
+          <HostAttendanceSettings
+            sessionId={sessionId}
+            capacity={s.capacity ?? null}
+            initialMinConfirmed={(s as any).min_confirmed ?? null}
+            initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
+          />
+          <RsvpAuditTrail sessionId={sessionId} />
+        </section>
+      )}
+
       {/* Host quick-actions: scanner + payments console */}
+
       {isHost && (
         <section className="mt-6 grid grid-cols-2 gap-3 px-5">
           <button
@@ -1486,6 +1504,24 @@ function ParticipantsSection({
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
 
+  // Reliability lookup — host-only, batched, derived from the same DIS signal
+  // the canonical reputation engine uses. Read-only chip on each pill.
+  const reliabilityFn = useServerFn(getRosterReliability);
+  const rosterIds = participants
+    .map((p) => p.user_id)
+    .filter((id): id is string => !!id);
+  const { data: reliabilityMap } = useQuery({
+    queryKey: ["roster-reliability", sessionId, rosterIds.slice().sort().join(",")],
+    enabled: isHost && rosterIds.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const rows = await reliabilityFn({ data: { user_ids: rosterIds.slice(0, 50) } });
+      const map = new Map<string, (typeof rows)[number]>();
+      for (const r of rows) map.set(r.user_id, r);
+      return map;
+    },
+  });
+
   // Host-only RSVP buckets — surfaces who's confirmed vs still pending so
   // the host can see roster health without nagging anyone.
   const buckets = participants.reduce(
@@ -1501,6 +1537,7 @@ function ParticipantsSection({
     },
     { in: 0, late: 0, out: 0, pending: 0 } as Record<string, number>,
   );
+
 
   return (
     <>
@@ -1530,6 +1567,15 @@ function ParticipantsSection({
         {participants.map((p) => {
           const isSelf = p.user_id === meId;
           const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
+          const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
+          const relTone =
+            rel?.bucket === "great"
+              ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-300"
+              : rel?.bucket === "good"
+                ? "border-emerald-core/30 bg-emerald-core/5 text-emerald-200"
+                : rel?.bucket === "risk"
+                  ? "border-rose-500/50 bg-rose-500/10 text-rose-300"
+                  : "border-border bg-card text-mist";
           const pillInner = (
             <>
               <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
@@ -1549,8 +1595,17 @@ function ParticipantsSection({
                 </span>
               )}
               {ctx && <MutualContextChip ctx={ctx} />}
+              {rel && (
+                <span
+                  title={`${rel.attended}/${rel.joined} attended in last 60 days${rel.noShows ? ` · ${rel.noShows} no-show${rel.noShows === 1 ? "" : "s"}` : ""}`}
+                  className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${relTone}`}
+                >
+                  {rel.label}
+                </span>
+              )}
             </>
           );
+
           const baseClass =
             "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
           if (isHost && !isSelf) {

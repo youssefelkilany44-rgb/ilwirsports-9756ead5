@@ -76,13 +76,53 @@ export function RsvpCard({
     };
   }, [sessionId, loadSummary]);
 
+  // Deep-link support: `?rsvp=in|late|out` preselects the user's RSVP.
+  // - 'in' / 'out'  → auto-commit when the player is still pending.
+  // - 'late'        → opens the ETA picker so they can pick a duration.
+  // After handling we strip the param so reload/back doesn't re-fire it.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("rsvp");
+    if (!raw) return;
+    const v = raw.toLowerCase() as Status;
+    if (v !== "in" && v !== "late" && v !== "out") return;
+
+    // Clean URL first so we never loop on re-renders.
+    params.delete("rsvp");
+    const qs = params.toString();
+    const next =
+      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+    window.history.replaceState(null, "", next);
+
+    if (myStatus !== "pending") {
+      // Already replied — just expose the controls so they can change.
+      setCollapsed(false);
+      if (v === "late") setShowEta(true);
+      return;
+    }
+    if (v === "late") {
+      setCollapsed(false);
+      setShowEta(true);
+      return;
+    }
+    // Auto-commit 'in' / 'out' for pending users (single tap from notification).
+    void commit(v);
+    // commit is stable enough — depend only on initial mount + sessionId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
+
+
   const confirmed = (summary?.counts.in ?? 0) + (summary?.counts.late ?? 0);
   const total = summary?.counts.total ?? 0;
-  const faces = useMemo(
-    () =>
-      [...(summary?.buckets.in ?? []), ...(summary?.buckets.late ?? [])].slice(0, 8),
+  const FACE_CAP = 5;
+  const allFaces = useMemo(
+    () => [...(summary?.buckets.in ?? []), ...(summary?.buckets.late ?? [])],
     [summary],
   );
+  const faces = useMemo(() => allFaces.slice(0, FACE_CAP), [allFaces]);
+  const overflow = Math.max(0, confirmed - faces.length);
+
 
   async function commit(status: Status, etaMin?: number) {
     if (busy) return;
@@ -246,7 +286,7 @@ export function RsvpCard({
       {/* Social proof */}
       {summary && total > 0 && (
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-background/60 p-2.5">
-          <div className="flex -space-x-2">
+          <div className="flex -space-x-2" aria-label={`${confirmed} confirmed players`}>
             {faces.length > 0 ? (
               faces.map((f) => (
                 <AvatarTier
@@ -262,6 +302,14 @@ export function RsvpCard({
             ) : (
               <Users className="h-5 w-5 text-mist" aria-hidden />
             )}
+            {overflow > 0 && (
+              <span
+                aria-label={`${overflow} more confirmed`}
+                className="z-10 inline-flex h-6 min-w-[24px] items-center justify-center rounded-full border border-border bg-card px-1.5 text-[10px] font-bold text-pearl"
+              >
+                +{overflow}
+              </span>
+            )}
           </div>
           <p className="min-w-0 text-xs text-mist">
             <span className="font-bold text-emerald-glow">✅ {confirmed} of {total} confirmed</span>
@@ -272,6 +320,7 @@ export function RsvpCard({
         </div>
       )}
     </section>
+
   );
 }
 
