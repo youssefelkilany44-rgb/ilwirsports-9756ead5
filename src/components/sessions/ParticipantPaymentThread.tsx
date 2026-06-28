@@ -244,8 +244,8 @@ export function ParticipantPaymentThread({
   return (
     <section
       aria-label="Message from host"
-      onFocus={markSeen}
-      onClick={() => unread > 0 && markSeen()}
+      onFocus={() => markSeen("focus")}
+      onClick={() => unread > 0 && markSeen("click")}
       className="rounded-3xl border border-gold/25 bg-gradient-to-br from-gold/[0.06] via-black/30 to-black/40 p-4"
     >
       <header className="flex items-center gap-2 pb-3">
