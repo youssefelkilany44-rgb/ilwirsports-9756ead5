@@ -27,6 +27,7 @@ import {
   Receipt,
 } from "lucide-react";
 import { toast } from "sonner";
+import { APP_ORIGIN } from "@/lib/routes";
 import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functions";
 import { getMyMembershipReceiptStatus } from "@/lib/membership-lifecycle.functions";
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
