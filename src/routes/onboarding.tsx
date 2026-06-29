@@ -778,7 +778,73 @@ function OnboardingPage() {
           <div className="h-full rounded-full bg-gradient-emerald transition-all" style={{ width: `${progress}%` }} />
         </div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
+        <button
+          type="button"
+          onClick={() => setDiagOpen((o) => !o)}
+          aria-expanded={diagOpen}
+          aria-label="Onboarding diagnostics"
+          title="Onboarding diagnostics"
+          className="grid h-7 w-7 place-items-center rounded-full border border-border/60 bg-background/60 text-[11px] text-mist hover:text-foreground"
+        >
+          ?
+        </button>
       </header>
+
+      {diagOpen && (
+        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+            <button
+              type="button"
+              onClick={() => {
+                const blob = JSON.stringify(
+                  { step, picked, diag, hasAvatarFile: !!avatarFile },
+                  null,
+                  2,
+                );
+                navigator.clipboard?.writeText(blob).then(
+                  () => toast.success("Diagnostics copied"),
+                  () => toast.error("Couldn't copy diagnostics"),
+                );
+              }}
+              className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+            >
+              Copy
+            </button>
+          </div>
+          <dl className="mt-2 space-y-1">
+            <div className="flex justify-between gap-3">
+              <dt>Last successful step</dt>
+              <dd className="font-mono text-foreground/90">{diag.lastStep}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>Current step</dt>
+              <dd className="font-mono text-foreground/90">{step + 1}/{total}</dd>
+            </div>
+            {diag.lastErrorContext && (
+              <>
+                <div className="flex justify-between gap-3">
+                  <dt>Last error</dt>
+                  <dd className="font-mono text-red-400">{diag.lastErrorContext}</dd>
+                </div>
+                {diag.lastErrorCode && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Code</dt>
+                    <dd className="font-mono text-red-400">{diag.lastErrorCode}</dd>
+                  </div>
+                )}
+                {diag.lastErrorMessage && (
+                  <div className="break-words text-red-400/90">{diag.lastErrorMessage}</div>
+                )}
+              </>
+            )}
+          </dl>
+          <p className="mt-2 text-[10px] text-mist/80">
+            Your progress is saved automatically — sign in again on any device to continue where you left off.
+          </p>
+        </div>
+      )}
+
 
       <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
         <AnimatePresence mode="wait">
