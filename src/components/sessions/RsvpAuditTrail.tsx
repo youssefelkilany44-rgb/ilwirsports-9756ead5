@@ -27,11 +27,13 @@ function relTime(iso: string): string {
 function chipFor(field: string, value: string | null): string {
   if (field !== "rsvp") return value ?? "—";
   if (!value) return "pending";
+  if (value === "en_route") return "on the way";
+  if (value === "confirmed") return "confirmed";
   return value;
 }
 
 type FieldFilter = "all" | "rsvp" | "settings";
-type StatusFilter = "all" | "in" | "late" | "out" | "pending";
+type StatusFilter = "all" | "in" | "late" | "out" | "pending" | "en_route";
 type RangeFilter = "all" | "24h" | "7d" | "30d";
 
 const RANGE_MS: Record<RangeFilter, number | null> = {
@@ -214,6 +216,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                 <option value="all">All</option>
                 <option value="in">In</option>
                 <option value="late">Late</option>
+                <option value="en_route">On the way</option>
                 <option value="out">Out</option>
                 <option value="pending">Pending</option>
               </select>
@@ -277,7 +280,13 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                             {chipFor(r.field, r.prev_value)}
                           </span>{" "}
                           <span aria-hidden>→</span>{" "}
-                          <span className="rounded bg-emerald-core/15 px-1.5 py-0.5 text-[10px] text-emerald-glow">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] ${
+                              r.new_value === "en_route"
+                                ? "bg-emerald-glow/20 text-emerald-glow"
+                                : "bg-emerald-core/15 text-emerald-glow"
+                            }`}
+                          >
                             {chipFor(r.field, r.new_value)}
                           </span>
                         </>

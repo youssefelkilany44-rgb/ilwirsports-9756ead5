@@ -106,7 +106,9 @@ export function RsvpCard({
     };
   }, [sessionId, loadSummary, fetchPrayer]);
 
-  // Deep-link support: `?rsvp=in|late|out` preselects the user's RSVP.
+  // Deep-link support: `?rsvp=in|late|out|enroute`.
+  //   - `enroute` (or `in`/`late` when already confirmed inside the
+  //     re-confirm window) routes directly to the "on my way" tap.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -120,16 +122,49 @@ export function RsvpCard({
     window.history.replaceState(null, "", next);
 
     const v = raw.trim().toLowerCase();
-    if (v !== "in" && v !== "late" && v !== "out") {
+    if (v !== "in" && v !== "late" && v !== "out" && v !== "enroute") {
       toast.error("That RSVP link wasn't valid.", {
         description: raw
-          ? `"${raw}" isn't a recognised RSVP. Expected "in", "late" or "out".`
+          ? `"${raw}" isn't a recognised RSVP. Expected "in", "late", "out" or "enroute".`
           : "The RSVP link was empty. Use the buttons below to reply.",
       });
       return;
     }
 
+    // Compute reconfirm-window eligibility from current props.
+    const mins =
+      startAt != null ? (new Date(startAt).getTime() - Date.now()) / 60_000 : null;
+    const inWindow = mins != null && mins <= RECONFIRM_WINDOW_MIN && mins >= -10;
+    const alreadyConfirmed = myStatus === "in" || myStatus === "late";
+
+    if (v === "enroute") {
+      if (!alreadyConfirmed) {
+        toast.message("Confirm you're in first, then tap on your way.");
+        setCollapsed(false);
+        return;
+      }
+      if (myReconfirmedAt) {
+        toast.message("You've already tapped on your way. 🟢");
+        return;
+      }
+      if (!inWindow) {
+        toast.message("You can tap 'on my way' closer to kickoff.");
+        setCollapsed(true);
+        return;
+      }
+      toast.message("Marking you on the way…");
+      void commitEnRoute();
+      return;
+    }
+
     if (myStatus !== "pending") {
+      // Already RSVP'd — if 'in'/'late' inside the re-confirm window,
+      // route straight to the one-tap "on my way" action.
+      if ((v === "in" || v === "late") && alreadyConfirmed && inWindow && !myReconfirmedAt) {
+        toast.message("Marking you on the way…");
+        void commitEnRoute();
+        return;
+      }
       setCollapsed(false);
       if (v === "late") setShowEta(true);
       toast.message("Opened from your link — change your RSVP below.");

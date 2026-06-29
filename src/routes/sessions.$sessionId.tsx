@@ -5,6 +5,8 @@ import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
+import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOverview";
+import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
@@ -1061,12 +1063,14 @@ function SessionDetailPageInner() {
       {/* Host-only Smart Attendance controls + audit trail */}
       {isHost && s && (
         <section className="mt-6 space-y-3 px-5">
+          <HostAttendanceOverview sessionId={sessionId} startAt={s.start_at ?? null} />
           <HostAttendanceSettings
             sessionId={sessionId}
             capacity={s.capacity ?? null}
             initialMinConfirmed={(s as any).min_confirmed ?? null}
             initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
           />
+          <PrayerContextPanel sessionId={sessionId} />
           <RsvpAuditTrail sessionId={sessionId} />
         </section>
       )}
