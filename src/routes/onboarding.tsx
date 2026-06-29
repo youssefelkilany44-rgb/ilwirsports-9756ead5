@@ -836,6 +836,7 @@ function OnboardingPage() {
     // the freshly-onboarded display name and avatar without TTL delay.
     notifyProfileUpdated({ data: {} }).catch(() => {});
     clearResumeState();
+    clearDiagState();
     toast.success("Bismillah — welcome to ILWIR.");
     // Best-effort: prompt for push permission once onboarding completes so the
     // user starts receiving session/club alerts. Silent no-op when unsupported,
