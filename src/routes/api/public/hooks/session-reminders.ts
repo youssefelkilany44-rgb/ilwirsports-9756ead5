@@ -242,7 +242,12 @@ async function handler() {
     }
 
     const dedup = `reminder:${s.id}:${match.key}`;
-    const link = `/sessions/${s.id}`;
+    // T-60m reminders only target confirmed-not-reconfirmed players, so the
+    // deep link routes them straight to the "on my way" one-tap action.
+    const link =
+      match.key === "60m"
+        ? `/sessions/${s.id}?rsvp=enroute`
+        : `/sessions/${s.id}`;
     let sent = 0;
     let skipped = 0;
     for (const uid of targetIds) {
