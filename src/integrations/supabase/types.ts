@@ -4597,6 +4597,7 @@ export type Database = {
           display_name: string | null
           display_tier: string
           fit_pref: string | null
+          gender: string | null
           id: string
           is_public: boolean
           is_verified: boolean
@@ -4629,6 +4630,7 @@ export type Database = {
           display_name?: string | null
           display_tier?: string
           fit_pref?: string | null
+          gender?: string | null
           id: string
           is_public?: boolean
           is_verified?: boolean
@@ -4661,6 +4663,7 @@ export type Database = {
           display_name?: string | null
           display_tier?: string
           fit_pref?: string | null
+          gender?: string | null
           id?: string
           is_public?: boolean
           is_verified?: boolean
