@@ -131,6 +131,31 @@ function LoginPage() {
     return Number.isFinite(n) ? n : 0;
   });
   const [showDiag, setShowDiag] = useState(false);
+  const [oauthError, setOauthError] = useState<{ provider: "google" | "apple" | "oauth"; message: string } | null>(null);
+
+  // Surface ?oauth_error=... bounces from /auth/callback as inline error.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("oauth_error");
+    if (!err) return;
+    const desc = params.get("oauth_error_description") || "";
+    const lastProvider =
+      (typeof localStorage !== "undefined" && (localStorage.getItem("ilwir:last_oauth_provider") as any)) || "oauth";
+    const friendly =
+      err === "access_denied" || /cancel/i.test(desc)
+        ? "Sign-in was cancelled. You can try again anytime."
+        : err === "no_session"
+        ? "We couldn't establish a session. Please try again."
+        : desc || `Sign-in failed (${err}). Please try again.`;
+    setOauthError({ provider: lastProvider, message: friendly });
+    track("auth.oauth_error" as any, { provider: lastProvider, code: err });
+    // Clean the URL so refreshes don't re-trigger.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("oauth_error");
+    url.searchParams.delete("oauth_error_description");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
   const [verification, setVerification] = useState<{
