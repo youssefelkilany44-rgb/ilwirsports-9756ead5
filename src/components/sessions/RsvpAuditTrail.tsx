@@ -216,6 +216,7 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                 <option value="all">All</option>
                 <option value="in">In</option>
                 <option value="late">Late</option>
+                <option value="en_route">On the way</option>
                 <option value="out">Out</option>
                 <option value="pending">Pending</option>
               </select>
