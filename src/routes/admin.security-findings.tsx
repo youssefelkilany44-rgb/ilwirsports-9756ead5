@@ -604,6 +604,14 @@ function FindingsSection({
                     <Button
                       size="icon"
                       variant="ghost"
+                      onClick={() => onView(f)}
+                      aria-label="View details"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
                       onClick={() => onRemove(f.id)}
                       aria-label="Remove finding"
                     >
