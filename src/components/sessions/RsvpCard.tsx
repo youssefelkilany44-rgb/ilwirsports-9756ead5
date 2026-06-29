@@ -158,12 +158,18 @@ export function RsvpCard({
     }
 
     if (myStatus !== "pending") {
-      // Already RSVP'd — if 'in'/'late' inside the re-confirm window,
+      // Already RSVP'd — for 'in'/'late' inside the re-confirm window,
       // route straight to the one-tap "on my way" action.
-      if ((v === "in" || v === "late") && alreadyConfirmed && inWindow && !myReconfirmedAt) {
-        toast.message("Marking you on the way…");
-        void commitEnRoute();
-        return;
+      if ((v === "in" || v === "late") && alreadyConfirmed) {
+        if (myReconfirmedAt) {
+          toast.message("You've already tapped on your way. 🟢");
+          return;
+        }
+        if (inWindow) {
+          toast.message("Marking you on the way…");
+          void commitEnRoute();
+          return;
+        }
       }
       setCollapsed(false);
       if (v === "late") setShowEta(true);
