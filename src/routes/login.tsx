@@ -675,6 +675,36 @@ function LoginPage() {
         <span className="h-px flex-1 bg-white/10" />
       </div>
 
+      {oauthError && (
+        <div
+          role="alert"
+          className="mb-3 flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="flex-1">
+            <p className="font-medium capitalize">{oauthError.provider} sign-in didn't complete</p>
+            <p className="mt-0.5 text-xs text-amber-100/80">{oauthError.message}</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (oauthError.provider === "apple" ? signInApple() : signInGoogle())}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-50 hover:bg-amber-400/30 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden /> Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => setOauthError(null)}
+                className="rounded-full px-3 py-1 text-xs font-semibold text-amber-100/70 hover:text-amber-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <button
         disabled={busy}
         onClick={signInGoogle}
