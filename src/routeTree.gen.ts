@@ -99,6 +99,7 @@ import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achiev
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
+import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -777,6 +778,11 @@ const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
   path: '/qa/ai-plan',
   getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
+  id: '/phone',
+  path: '/phone',
+  getParentRoute: () => OnboardingRoute,
 } as any)
 const OgSportCityRoute = OgSportCityRouteImport.update({
   id: '/og/$sportCity',
@@ -2021,7 +2027,7 @@ export interface FileRoutesByFullPath {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2157,6 +2163,7 @@ export interface FileRoutesByFullPath {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2337,7 +2344,7 @@ export interface FileRoutesByTo {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2472,6 +2479,7 @@ export interface FileRoutesByTo {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2655,7 +2663,7 @@ export interface FileRoutesById {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2791,6 +2799,7 @@ export interface FileRoutesById {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -3112,6 +3121,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3427,6 +3437,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3745,6 +3756,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3930,7 +3942,7 @@ export interface RootRouteChildren {
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
-  OnboardingRoute: typeof OnboardingRoute
+  OnboardingRoute: typeof OnboardingRouteWithChildren
   OrdersRoute: typeof OrdersRoute
   PadelMalaysiaRoute: typeof PadelMalaysiaRoute
   PadelSubangRoute: typeof PadelSubangRoute
@@ -4687,6 +4699,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/qa/ai-plan'
       preLoaderRoute: typeof QaAiPlanRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/onboarding/phone': {
+      id: '/onboarding/phone'
+      path: '/phone'
+      fullPath: '/onboarding/phone'
+      preLoaderRoute: typeof OnboardingPhoneRouteImport
+      parentRoute: typeof OnboardingRoute
     }
     '/og/$sportCity': {
       id: '/og/$sportCity'
@@ -6686,6 +6705,18 @@ const MembershipRouteWithChildren = MembershipRoute._addFileChildren(
   MembershipRouteChildren,
 )
 
+interface OnboardingRouteChildren {
+  OnboardingPhoneRoute: typeof OnboardingPhoneRoute
+}
+
+const OnboardingRouteChildren: OnboardingRouteChildren = {
+  OnboardingPhoneRoute: OnboardingPhoneRoute,
+}
+
+const OnboardingRouteWithChildren = OnboardingRoute._addFileChildren(
+  OnboardingRouteChildren,
+)
+
 interface RewardsRouteChildren {
   RewardsAchievementsRoute: typeof RewardsAchievementsRoute
 }
@@ -6894,7 +6925,7 @@ const rootRouteChildren: RootRouteChildren = {
   MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,
-  OnboardingRoute: OnboardingRoute,
+  OnboardingRoute: OnboardingRouteWithChildren,
   OrdersRoute: OrdersRoute,
   PadelMalaysiaRoute: PadelMalaysiaRoute,
   PadelSubangRoute: PadelSubangRoute,
