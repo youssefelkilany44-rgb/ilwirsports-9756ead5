@@ -69,6 +69,45 @@ function clearResumeState() {
     /* ignore */
   }
 }
+
+/* Diagnostics persistence — keeps last successful step + last Supabase error
+ * across refresh/retries so the support panel never resets on reload. */
+const DIAG_KEY = "ilwir.onboarding.diag.v1";
+type DiagState = {
+  lastStep: string;
+  lastStepAt?: number;
+  lastErrorCode?: string;
+  lastErrorMessage?: string;
+  lastErrorAt?: number;
+  lastErrorContext?: string;
+};
+function loadDiagState(): DiagState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DIAG_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as Partial<DiagState>;
+    if (typeof p.lastStep !== "string") return null;
+    return {
+      lastStep: p.lastStep,
+      lastStepAt: typeof p.lastStepAt === "number" ? p.lastStepAt : undefined,
+      lastErrorCode: typeof p.lastErrorCode === "string" ? p.lastErrorCode : undefined,
+      lastErrorMessage: typeof p.lastErrorMessage === "string" ? p.lastErrorMessage : undefined,
+      lastErrorAt: typeof p.lastErrorAt === "number" ? p.lastErrorAt : undefined,
+      lastErrorContext: typeof p.lastErrorContext === "string" ? p.lastErrorContext : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+function clearDiagState() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DIAG_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File | null> {
   try {
     const res = await fetch(dataUrl);
