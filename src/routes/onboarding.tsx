@@ -740,14 +740,18 @@ function OnboardingPage() {
       return { url: null, err: result.error as { code?: string; message?: string } };
     };
     const friendlyAvatarError = (err: { code?: string; message?: string }) => {
-      const msg = err.message || "";
-      if (err.code === "TIMEOUT") return "Photo upload timed out. Check your connection and retry.";
-      if (err.code === "42501" || /permission denied|unauthorized|forbidden/i.test(msg))
-        return "Permission denied uploading your photo. Retry, or continue without it.";
-      if (/network|fetch|failed to fetch/i.test(msg))
-        return "Network hiccup uploading your photo. Retry or skip.";
-      return "Couldn't attach your photo. Retry, or continue without it.";
+      switch (classifyAvatarError(err)) {
+        case "timeout":
+          return "Photo upload timed out (20s). Likely a slow connection — retry, or skip and add it later from your profile.";
+        case "permission":
+          return "Storage permission denied for your photo (RLS). Retry, or skip — your profile will still save with a letter avatar.";
+        case "network":
+          return "Network dropped while uploading your photo. Check your connection, then retry — or skip for now.";
+        default:
+          return "Couldn't attach your photo. Retry, or continue without it — you can add a photo later.";
+      }
     };
+
     let avatarUrl: string | null = null;
     if (avatarFile) {
       const { url, err } = await tryUploadAvatar(avatarFile);
