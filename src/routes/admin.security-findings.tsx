@@ -337,6 +337,7 @@ function SecurityFindingsScreen() {
           )
         }
         onRemove={(id) => setFindings((prev) => prev.filter((f) => f.id !== id))}
+        onView={setDetail}
       />
 
       {/* Linter diagnostics */}
@@ -345,7 +346,70 @@ function SecurityFindingsScreen() {
         onAdd={(w) => setWarnings((prev) => [w, ...prev])}
         onRemove={(id) => setWarnings((prev) => prev.filter((w) => w.id !== id))}
       />
+
+      <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
     </div>
+  );
+}
+
+function FindingDetailDialog({
+  finding,
+  onClose,
+}: {
+  finding: Finding | null;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={!!finding} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        {finding && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Badge className={SEVERITY_TONE[finding.severity]}>{finding.severity}</Badge>
+                {finding.title}
+              </DialogTitle>
+              <DialogDescription className="font-mono text-xs">
+                {finding.scanner_name} · {finding.internal_id}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-2 text-xs text-emerald-100/70">
+                <div>Status: <span className="text-emerald-50">{finding.status}</span></div>
+                <div>Added: <span className="text-emerald-50">{new Date(finding.added_at).toLocaleString()}</span></div>
+                <div>Updated: <span className="text-emerald-50">{new Date(finding.updated_at).toLocaleString()}</span></div>
+                <div>ID: <span className="font-mono text-emerald-50">{finding.id}</span></div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Description</div>
+                <p className="mt-1 whitespace-pre-wrap text-emerald-50/90">
+                  {finding.description || "No description recorded."}
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Remediation guidance</div>
+                <ol className="mt-1 list-decimal space-y-1 pl-5 text-emerald-50/90">
+                  <li>Confirm the finding is still reproducible in the latest scan.</li>
+                  <li>Apply the fix (RLS policy, GRANT, edge function check, etc.).</li>
+                  <li>Mark <code>{finding.internal_id}</code> as fixed via the security tool with a short note.</li>
+                  <li>Rerun the scanner and verify the finding no longer appears.</li>
+                </ol>
+              </div>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  navigator.clipboard?.writeText(finding.internal_id);
+                  toast.success("internal_id copied");
+                }}
+              >
+                Copy internal_id
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
