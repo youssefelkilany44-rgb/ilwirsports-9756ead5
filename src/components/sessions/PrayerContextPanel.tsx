@@ -69,11 +69,36 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Prayer</dt>
                 <dd className="font-semibold text-indigo-50">{ctx.label}</dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Time</dt>
-                <dd className="font-semibold text-indigo-50 tabular-nums">{ctx.time}</dd>
+                <dd className="font-semibold text-indigo-50 tabular-nums">
+                  {ctx.time}
+                  {typeof ctx.minutes_before_kickoff === "number" && ctx.minutes_before_kickoff >= 0 && (
+                    <span className="ml-2 text-[10px] font-normal text-indigo-200/80">
+                      ({ctx.minutes_before_kickoff}m before kickoff)
+                    </span>
+                  )}
+                </dd>
                 <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Venue</dt>
                 <dd className="text-indigo-50">{ctx.venue_name ?? "—"}</dd>
-                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Match</dt>
+                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Basis</dt>
                 <dd className="text-indigo-50">Within 6h before kickoff (Maghrib / Isha preferred)</dd>
+                <dt className="text-[10px] uppercase tracking-wider text-indigo-200/70">Window</dt>
+                <dd className="text-indigo-50">
+                  {ctx.matched_reminder_window ? (
+                    <>
+                      <span className="font-semibold">{ctx.matched_reminder_window}</span>
+                      <span className="ml-2 text-[10px] text-indigo-200/80">
+                        ({windowExplain(ctx.matched_reminder_window)})
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-indigo-200/70">
+                      Outside reminder windows
+                      {typeof ctx.minutes_until_kickoff === "number"
+                        ? ` (T${ctx.minutes_until_kickoff >= 0 ? "-" : "+"}${Math.abs(ctx.minutes_until_kickoff)}m)`
+                        : ""}
+                    </span>
+                  )}
+                </dd>
               </dl>
               <p className="text-[11px] text-indigo-200/80">
                 This line is appended to reminder copy at the windows above.
@@ -86,4 +111,10 @@ export function PrayerContextPanel({ sessionId }: { sessionId: string }) {
       )}
     </section>
   );
+}
+
+function windowExplain(w: "T-90m" | "T-60m" | "T-45m"): string {
+  if (w === "T-90m") return "first nudge to pending players";
+  if (w === "T-60m") return "re-confirm push to confirmed players";
+  return "final call before kickoff";
 }
