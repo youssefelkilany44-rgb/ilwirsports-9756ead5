@@ -80,6 +80,11 @@ type DiagState = {
   lastErrorMessage?: string;
   lastErrorAt?: number;
   lastErrorContext?: string;
+  avatarAttempts?: number;
+  avatarSkipped?: boolean;
+  avatarLastErrorCode?: string;
+  avatarLastErrorMessage?: string;
+  avatarLastErrorAt?: number;
 };
 function loadDiagState(): DiagState | null {
   if (typeof window === "undefined") return null;
@@ -95,6 +100,11 @@ function loadDiagState(): DiagState | null {
       lastErrorMessage: typeof p.lastErrorMessage === "string" ? p.lastErrorMessage : undefined,
       lastErrorAt: typeof p.lastErrorAt === "number" ? p.lastErrorAt : undefined,
       lastErrorContext: typeof p.lastErrorContext === "string" ? p.lastErrorContext : undefined,
+      avatarAttempts: typeof p.avatarAttempts === "number" ? p.avatarAttempts : undefined,
+      avatarSkipped: typeof p.avatarSkipped === "boolean" ? p.avatarSkipped : undefined,
+      avatarLastErrorCode: typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
+      avatarLastErrorMessage: typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
+      avatarLastErrorAt: typeof p.avatarLastErrorAt === "number" ? p.avatarLastErrorAt : undefined,
     };
   } catch {
     return null;
@@ -365,14 +375,7 @@ function OnboardingPage() {
   // Diagnostics: track the last successful onboarding milestone + last
   // Supabase-style error so users (and support) can see exactly where the
   // flow stopped instead of a generic "something went wrong".
-  const [diag, setDiag] = useState<{
-    lastStep: string;
-    lastStepAt?: number;
-    lastErrorCode?: string;
-    lastErrorMessage?: string;
-    lastErrorAt?: number;
-    lastErrorContext?: string;
-  }>({ lastStep: "mounted", lastStepAt: Date.now() });
+  const [diag, setDiag] = useState<DiagState>({ lastStep: "mounted", lastStepAt: Date.now() });
   const [diagOpen, setDiagOpen] = useState(false);
   const recordDiag = (lastStep: string) =>
     setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
@@ -387,6 +390,17 @@ function OnboardingPage() {
       lastErrorMessage: err?.message,
       lastErrorAt: Date.now(),
     }));
+  const bumpAvatarAttempt = (err?: { code?: string; message?: string } | null) =>
+    setDiag((d) => ({
+      ...d,
+      avatarAttempts: (d.avatarAttempts ?? 0) + 1,
+      avatarLastErrorCode: err?.code,
+      avatarLastErrorMessage: err?.message,
+      avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
+      avatarSkipped: false,
+    }));
+  const markAvatarSkipped = () =>
+    setDiag((d) => ({ ...d, avatarSkipped: true }));
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
@@ -678,19 +692,21 @@ function OnboardingPage() {
     let avatarUrl: string | null = null;
     if (avatarFile) {
       const { url, err } = await tryUploadAvatar(avatarFile);
+      bumpAvatarAttempt(err);
       if (url) {
         avatarUrl = url;
         recordDiag("avatar_uploaded");
         track("onboarding_avatar_uploaded", { size: avatarFile.size });
       } else if (err) {
         recordDiagError("avatar_upload", err);
-        toast.error(friendlyAvatarError(err), {
+        const toastId = toast.error(friendlyAvatarError(err), {
           description: err.code ? `Code ${err.code}` : undefined,
-          duration: 12000,
+          duration: 14000,
           action: {
             label: "Retry photo",
             onClick: async () => {
               const retry = await tryUploadAvatar(avatarFile);
+              bumpAvatarAttempt(retry.err);
               if (retry.url) {
                 recordDiag("avatar_uploaded_retry");
                 toast.success("Photo attached. Tap Complete again to save.");
@@ -700,6 +716,19 @@ function OnboardingPage() {
                   description: retry.err.code ? `Code ${retry.err.code}` : undefined,
                 });
               }
+            },
+          },
+          cancel: {
+            label: "Skip for now",
+            onClick: () => {
+              setAvatarFile(null);
+              setAvatarPreview(null);
+              markAvatarSkipped();
+              recordDiag("avatar_skipped");
+              track("onboarding_avatar_skipped", {});
+              toast.success("Skipped photo. Tap Complete to finish — we'll glow up a letter avatar.", {
+                id: toastId,
+              });
             },
           },
         });
@@ -933,6 +962,29 @@ function OnboardingPage() {
                 )}
                 {diag.lastErrorMessage && (
                   <div className="break-words text-red-400/90">{diag.lastErrorMessage}</div>
+                )}
+              </>
+            )}
+            {(diag.avatarAttempts || diag.avatarSkipped || diag.avatarLastErrorCode) && (
+              <>
+                <div className="mt-2 flex justify-between gap-3">
+                  <dt>Avatar attempts</dt>
+                  <dd className="font-mono text-foreground/90">{diag.avatarAttempts ?? 0}</dd>
+                </div>
+                {diag.avatarSkipped && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar</dt>
+                    <dd className="font-mono text-amber-400">skipped</dd>
+                  </div>
+                )}
+                {diag.avatarLastErrorCode && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar error code</dt>
+                    <dd className="font-mono text-red-400">{diag.avatarLastErrorCode}</dd>
+                  </div>
+                )}
+                {diag.avatarLastErrorMessage && (
+                  <div className="break-words text-red-400/90">{diag.avatarLastErrorMessage}</div>
                 )}
               </>
             )}
