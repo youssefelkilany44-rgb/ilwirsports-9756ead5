@@ -692,19 +692,21 @@ function OnboardingPage() {
     let avatarUrl: string | null = null;
     if (avatarFile) {
       const { url, err } = await tryUploadAvatar(avatarFile);
+      bumpAvatarAttempt(err);
       if (url) {
         avatarUrl = url;
         recordDiag("avatar_uploaded");
         track("onboarding_avatar_uploaded", { size: avatarFile.size });
       } else if (err) {
         recordDiagError("avatar_upload", err);
-        toast.error(friendlyAvatarError(err), {
+        const toastId = toast.error(friendlyAvatarError(err), {
           description: err.code ? `Code ${err.code}` : undefined,
-          duration: 12000,
+          duration: 14000,
           action: {
             label: "Retry photo",
             onClick: async () => {
               const retry = await tryUploadAvatar(avatarFile);
+              bumpAvatarAttempt(retry.err);
               if (retry.url) {
                 recordDiag("avatar_uploaded_retry");
                 toast.success("Photo attached. Tap Complete again to save.");
@@ -714,6 +716,19 @@ function OnboardingPage() {
                   description: retry.err.code ? `Code ${retry.err.code}` : undefined,
                 });
               }
+            },
+          },
+          cancel: {
+            label: "Skip for now",
+            onClick: () => {
+              setAvatarFile(null);
+              setAvatarPreview(null);
+              markAvatarSkipped();
+              recordDiag("avatar_skipped");
+              track("onboarding_avatar_skipped", {});
+              toast.success("Skipped photo. Tap Complete to finish — we'll glow up a letter avatar.", {
+                id: toastId,
+              });
             },
           },
         });
