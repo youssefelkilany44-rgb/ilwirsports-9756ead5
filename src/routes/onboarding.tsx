@@ -80,6 +80,11 @@ type DiagState = {
   lastErrorMessage?: string;
   lastErrorAt?: number;
   lastErrorContext?: string;
+  avatarAttempts?: number;
+  avatarSkipped?: boolean;
+  avatarLastErrorCode?: string;
+  avatarLastErrorMessage?: string;
+  avatarLastErrorAt?: number;
 };
 function loadDiagState(): DiagState | null {
   if (typeof window === "undefined") return null;
@@ -95,6 +100,11 @@ function loadDiagState(): DiagState | null {
       lastErrorMessage: typeof p.lastErrorMessage === "string" ? p.lastErrorMessage : undefined,
       lastErrorAt: typeof p.lastErrorAt === "number" ? p.lastErrorAt : undefined,
       lastErrorContext: typeof p.lastErrorContext === "string" ? p.lastErrorContext : undefined,
+      avatarAttempts: typeof p.avatarAttempts === "number" ? p.avatarAttempts : undefined,
+      avatarSkipped: typeof p.avatarSkipped === "boolean" ? p.avatarSkipped : undefined,
+      avatarLastErrorCode: typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
+      avatarLastErrorMessage: typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
+      avatarLastErrorAt: typeof p.avatarLastErrorAt === "number" ? p.avatarLastErrorAt : undefined,
     };
   } catch {
     return null;
