@@ -980,27 +980,112 @@ function OnboardingPage() {
         </button>
       </header>
 
-      {diagOpen && (
-        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+      {/* 42501 permission banner — surfaces the precise failing context so
+          users (and support) can act without digging through console logs. */}
+      {diag.lastPermissionCode === "42501" && (
+        <div
+          role="alert"
+          className="relative z-10 mx-5 mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-100 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold uppercase tracking-[0.2em] text-red-200">
+                Permission denied · 42501
+              </p>
+              <p className="mt-1 text-red-100/90">
+                {diag.lastPermissionContext
+                  ? `Failed at: ${diag.lastPermissionContext}`
+                  : "A database permission check blocked your save."}
+              </p>
+              {diag.lastPermissionMessage && (
+                <p className="mt-1 break-words font-mono text-[10px] text-red-100/70">
+                  {diag.lastPermissionMessage}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
-                const blob = JSON.stringify(
-                  { step, picked, diag, hasAvatarFile: !!avatarFile },
-                  null,
-                  2,
-                );
-                navigator.clipboard?.writeText(blob).then(
-                  () => toast.success("Diagnostics copied"),
-                  () => toast.error("Couldn't copy diagnostics"),
-                );
+                completing.current = false;
+                void finish();
               }}
-              className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              className="shrink-0 rounded-full border border-red-300/40 bg-red-400/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-red-50 hover:bg-red-400/20"
             >
-              Copy
+              Retry
             </button>
+          </div>
+        </div>
+      )}
+
+      {diagOpen && (
+        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    capturedAt: new Date().toISOString(),
+                    step: step + 1,
+                    totalSteps: total,
+                    picked,
+                    diag,
+                    hasAvatarFile: !!avatarFile,
+                    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+                  };
+                  const blob = JSON.stringify(payload, null, 2);
+                  navigator.clipboard?.writeText(blob).then(
+                    () => toast.success("Diagnostics copied"),
+                    () => toast.error("Couldn't copy diagnostics"),
+                  );
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    capturedAt: new Date().toISOString(),
+                    step: step + 1,
+                    totalSteps: total,
+                    picked,
+                    diag,
+                    hasAvatarFile: !!avatarFile,
+                    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+                  };
+                  try {
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `ilwir-onboarding-diagnostics-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    toast.success("Diagnostics exported");
+                  } catch {
+                    toast.error("Couldn't export diagnostics");
+                  }
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Export
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetDiagAvatar();
+                  toast.success("Avatar retry state cleared");
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Reset
+              </button>
+            </div>
           </div>
           <dl className="mt-2 space-y-1">
             <div className="flex justify-between gap-3">
@@ -1028,6 +1113,23 @@ function OnboardingPage() {
                 )}
               </>
             )}
+            {diag.lastPermissionCode && (
+              <>
+                <div className="mt-2 flex justify-between gap-3">
+                  <dt>Last permission error</dt>
+                  <dd className="font-mono text-red-400">{diag.lastPermissionCode}</dd>
+                </div>
+                {diag.lastPermissionContext && (
+                  <div className="flex justify-between gap-3">
+                    <dt>At</dt>
+                    <dd className="font-mono text-red-400/90">{diag.lastPermissionContext}</dd>
+                  </div>
+                )}
+                {diag.lastPermissionMessage && (
+                  <div className="break-words text-red-400/80">{diag.lastPermissionMessage}</div>
+                )}
+              </>
+            )}
             {(diag.avatarAttempts || diag.avatarSkipped || diag.avatarLastErrorCode) && (
               <>
                 <div className="mt-2 flex justify-between gap-3">
@@ -1040,6 +1142,12 @@ function OnboardingPage() {
                     <dd className="font-mono text-amber-400">skipped</dd>
                   </div>
                 )}
+                {diag.avatarLastErrorKind && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar failure</dt>
+                    <dd className="font-mono text-red-400">{diag.avatarLastErrorKind}</dd>
+                  </div>
+                )}
                 {diag.avatarLastErrorCode && (
                   <div className="flex justify-between gap-3">
                     <dt>Avatar error code</dt>
@@ -1049,14 +1157,34 @@ function OnboardingPage() {
                 {diag.avatarLastErrorMessage && (
                   <div className="break-words text-red-400/90">{diag.avatarLastErrorMessage}</div>
                 )}
+                {!!diag.avatarAttemptHistory?.length && (
+                  <div className="mt-1">
+                    <dt className="text-mist/80">Retry timeline</dt>
+                    <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-mist/70">
+                      {diag.avatarAttemptHistory.slice(-5).map((ts, i, arr) => {
+                        const prev = i > 0 ? arr[i - 1] : undefined;
+                        const delta = prev ? `+${Math.round((ts - prev) / 1000)}s` : "—";
+                        return (
+                          <li key={ts} className="flex justify-between gap-3">
+                            <span>#{(diag.avatarAttempts ?? arr.length) - (arr.length - 1 - i)}</span>
+                            <span>{new Date(ts).toLocaleTimeString()}</span>
+                            <span>{delta}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </dl>
           <p className="mt-2 text-[10px] text-mist/80">
             Your progress is saved automatically — sign in again on any device to continue where you left off.
+            The diagnostics above survive page refreshes during retries.
           </p>
         </div>
       )}
+
 
 
       <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
