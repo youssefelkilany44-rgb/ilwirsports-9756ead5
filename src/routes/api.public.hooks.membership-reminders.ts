@@ -16,20 +16,17 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 export const Route = createFileRoute("/api/public/hooks/membership-reminders")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Soft auth — require an apikey header that matches our anon key.
-        const apikey = request.headers.get("apikey") || request.headers.get("x-api-key");
-        const expected =
-          process.env.SUPABASE_PUBLISHABLE_KEY ||
-          process.env.SUPABASE_ANON_KEY ||
-          process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-        if (!apikey || !expected || apikey !== expected) {
-          return new Response("unauthorized", { status: 401 });
-        }
+        // Require the shared cron bearer secret (vault-managed). The
+        // publishable anon key ships in the browser bundle and must NOT
+        // gate destructive operations like grace sweeps or email sends.
+        const gate = await requireCronAuth(request);
+        if (gate) return gate;
 
         let graceCount = 0;
         let reminderCount = 0;
