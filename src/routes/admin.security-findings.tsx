@@ -278,6 +278,10 @@ function SecurityFindingsScreen() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={refreshScan} disabled={refreshing}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Refreshing…" : "Refresh scan"}
+          </Button>
           <Button
             variant="outline"
             onClick={() => {
@@ -288,10 +292,13 @@ function SecurityFindingsScreen() {
               });
             }}
           >
-            <RefreshCw className="mr-2 h-4 w-4" /> Mark scan
+            <ShieldCheck className="mr-2 h-4 w-4" /> Mark scan
+          </Button>
+          <Button variant="outline" onClick={exportCsv}>
+            <FileText className="mr-2 h-4 w-4" /> Export CSV
           </Button>
           <Button onClick={exportReport}>
-            <Download className="mr-2 h-4 w-4" /> Export report
+            <Download className="mr-2 h-4 w-4" /> Export JSON
           </Button>
         </div>
       </header>
