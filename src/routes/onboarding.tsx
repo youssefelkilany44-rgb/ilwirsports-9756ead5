@@ -323,6 +323,31 @@ function OnboardingPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  // Diagnostics: track the last successful onboarding milestone + last
+  // Supabase-style error so users (and support) can see exactly where the
+  // flow stopped instead of a generic "something went wrong".
+  const [diag, setDiag] = useState<{
+    lastStep: string;
+    lastStepAt?: number;
+    lastErrorCode?: string;
+    lastErrorMessage?: string;
+    lastErrorAt?: number;
+    lastErrorContext?: string;
+  }>({ lastStep: "mounted", lastStepAt: Date.now() });
+  const [diagOpen, setDiagOpen] = useState(false);
+  const recordDiag = (lastStep: string) =>
+    setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
+  const recordDiagError = (
+    context: string,
+    err: { code?: string; message?: string } | null | undefined,
+  ) =>
+    setDiag((d) => ({
+      ...d,
+      lastErrorContext: context,
+      lastErrorCode: err?.code,
+      lastErrorMessage: err?.message,
+      lastErrorAt: Date.now(),
+    }));
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
