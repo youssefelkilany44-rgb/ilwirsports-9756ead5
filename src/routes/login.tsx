@@ -284,6 +284,36 @@ function LoginPage() {
     setBusy(false);
   };
 
+  const signInApple = async () => {
+    if (tab === "signup" && !allAgreed(consents)) {
+      return toast.error("Please accept all three agreements to continue.");
+    }
+    setBusy(true);
+    if (!(await passCaptcha("auth_oauth"))) {
+      setBusy(false);
+      return;
+    }
+    track("signup.consent_accepted_oauth", {
+      provider: "apple",
+      terms_version: CURRENT_TERMS_VERSION,
+      privacy_version: CURRENT_PRIVACY_VERSION,
+      guidelines_version: CURRENT_GUIDELINES_VERSION,
+    });
+    const safeNext = redirectTo && redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+      ? redirectTo
+      : "/";
+    const callback = new URL("/auth/callback", window.location.origin);
+    if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+    const result = await lovable.auth.signInWithOAuth("apple", {
+      redirect_uri: callback.toString(),
+    });
+    if (result.error) {
+      const mapped = mapAuthError(result.error as any);
+      toast.error(mapped.toast ?? "Apple sign-in failed. Please try again.");
+    }
+    setBusy(false);
+  };
+
   const resendVerification = async () => {
     const target = verification?.email ?? email;
     const parsed = emailSchema.safeParse(target);
