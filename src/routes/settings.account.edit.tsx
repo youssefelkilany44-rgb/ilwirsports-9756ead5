@@ -363,6 +363,33 @@ function EditProfilePage() {
                   className="resize-none rounded-xl border-border bg-background/60 text-pearl placeholder:text-mist focus-visible:ring-emerald-glow/40"
                 />
               </Field>
+
+              <Field
+                label="Category"
+                hint="For men's / women's sessions"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  {(["male", "female"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      aria-pressed={gender === g}
+                      className={cn(
+                        "rounded-xl border px-3 py-3 text-sm font-medium transition",
+                        gender === g
+                          ? "border-emerald-glow/60 bg-emerald-500/10 text-pearl"
+                          : "border-border bg-background/60 text-mist hover:text-pearl",
+                      )}
+                    >
+                      {g === "male" ? "Male" : "Female"}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] text-mist/70">
+                  We use this to match you to men's and women's sessions. Editable anytime.
+                </p>
+              </Field>
             </motion.section>
 
             <motion.button
