@@ -204,6 +204,65 @@ function SecurityFindingsScreen() {
     });
   }, [findings, warnings, counts, meta]);
 
+  // CSV export — flat row per finding plus linter warnings appended.
+  const exportCsv = useCallback(() => {
+    const esc = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows: string[] = [];
+    rows.push(
+      ["kind", "id", "internal_id", "scanner_name", "severity", "status", "title", "description", "target", "added_at", "updated_at"]
+        .join(","),
+    );
+    for (const f of findings) {
+      rows.push([
+        "finding", f.id, f.internal_id, f.scanner_name, f.severity, f.status,
+        f.title, f.description, "", f.added_at, f.updated_at,
+      ].map(esc).join(","));
+    }
+    for (const w of warnings) {
+      rows.push([
+        "linter", w.id, w.code, "supabase_linter", "info", "open",
+        w.label, w.note ?? "", w.target, w.seen_at, w.seen_at,
+      ].map(esc).join(","));
+    }
+    if (findings.length === 0 && warnings.length === 0) {
+      rows.push(["empty", "", "", "", "", "", "No findings or warnings tracked", "", "", nowIso(), nowIso()].map(esc).join(","));
+    }
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ilwir-security-report-${nowIso().replace(/[:.]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("CSV exported", {
+      description: `${findings.length} findings · ${warnings.length} linter warnings`,
+    });
+  }, [findings, warnings]);
+
+  // Manual "Refresh scan" — re-hydrates state from localStorage so other tabs
+  // / scanner runs are picked up without a full page reload.
+  const refreshScan = useCallback(async () => {
+    setRefreshing(true);
+    markScan("running", "Manual refresh requested");
+    try {
+      setFindings(readJSON<Finding[]>(KEY_FINDINGS, []));
+      setWarnings(readJSON<LinterWarning[]>(KEY_LINTER, []));
+      const fresh = readJSON<ScanMeta>(KEY_META, meta);
+      setMeta({ ...fresh, last_scan_at: nowIso(), last_scan_status: "ok", last_scan_note: "Refreshed from storage" });
+      toast.success("Scan status refreshed");
+    } catch (e) {
+      markScan("failed", e instanceof Error ? e.message : "Refresh failed");
+      toast.error("Refresh failed");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [meta]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-start justify-between gap-3">
