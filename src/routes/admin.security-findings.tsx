@@ -469,11 +469,13 @@ function FindingsSection({
   onAdd,
   onUpdate,
   onRemove,
+  onView,
 }: {
   findings: Finding[];
   onAdd: (f: Finding) => void;
   onUpdate: (id: string, patch: Partial<Finding>) => void;
   onRemove: (id: string) => void;
+  onView: (f: Finding) => void;
 }) {
   const [draft, setDraft] = useState({
     internal_id: "",
