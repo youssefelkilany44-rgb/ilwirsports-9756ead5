@@ -19,6 +19,16 @@ function CallbackPage() {
       let next: string | null = null;
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
+        // Surface OAuth provider errors (e.g. Apple user cancelled, access_denied)
+        // back to /login as an inline error instead of a silent bounce.
+        const oauthError = params.get("error") || params.get("error_code");
+        const oauthDesc = params.get("error_description");
+        if (oauthError) {
+          const search = new URLSearchParams();
+          search.set("oauth_error", oauthError);
+          if (oauthDesc) search.set("oauth_error_description", oauthDesc);
+          return navigate({ to: "/login", search: Object.fromEntries(search) as any });
+        }
         // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
         next = safeRedirectOr(params.get("next"), "/");
         const code = params.get("code");
@@ -26,13 +36,17 @@ function CallbackPage() {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
             console.error("PKCE exchange failed:", error.message);
-            return navigate({ to: "/login" });
+            return navigate({
+              to: "/login",
+              search: { oauth_error: "exchange_failed", oauth_error_description: error.message } as any,
+            });
           }
         }
       }
       const session = await currentSession();
       if (cancelled) return;
-      if (!session) return navigate({ to: "/login" });
+      if (!session) return navigate({ to: "/login", search: { oauth_error: "no_session" } as any });
+
       const { data: profile } = await supabase
         .from("profiles")
         .select("onboarded")
