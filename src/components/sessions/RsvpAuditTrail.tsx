@@ -280,7 +280,13 @@ export function RsvpAuditTrail({ sessionId }: { sessionId: string }) {
                             {chipFor(r.field, r.prev_value)}
                           </span>{" "}
                           <span aria-hidden>→</span>{" "}
-                          <span className="rounded bg-emerald-core/15 px-1.5 py-0.5 text-[10px] text-emerald-glow">
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] ${
+                              r.new_value === "en_route"
+                                ? "bg-emerald-glow/20 text-emerald-glow"
+                                : "bg-emerald-core/15 text-emerald-glow"
+                            }`}
+                          >
                             {chipFor(r.field, r.new_value)}
                           </span>
                         </>
