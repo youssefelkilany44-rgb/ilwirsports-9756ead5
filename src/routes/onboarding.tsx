@@ -632,6 +632,7 @@ function OnboardingPage() {
         ...completedProps,
         already_onboarded: true });
       clearResumeState();
+      clearDiagState();
       setBusy(false);
       navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
       return;
