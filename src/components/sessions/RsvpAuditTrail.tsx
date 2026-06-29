@@ -27,11 +27,13 @@ function relTime(iso: string): string {
 function chipFor(field: string, value: string | null): string {
   if (field !== "rsvp") return value ?? "—";
   if (!value) return "pending";
+  if (value === "en_route") return "on the way";
+  if (value === "confirmed") return "confirmed";
   return value;
 }
 
 type FieldFilter = "all" | "rsvp" | "settings";
-type StatusFilter = "all" | "in" | "late" | "out" | "pending";
+type StatusFilter = "all" | "in" | "late" | "out" | "pending" | "en_route";
 type RangeFilter = "all" | "24h" | "7d" | "30d";
 
 const RANGE_MS: Record<RangeFilter, number | null> = {
