@@ -1079,11 +1079,15 @@ function OnboardingPage() {
                 type="button"
                 onClick={() => {
                   resetDiagAvatar();
-                  toast.success("Avatar retry state cleared");
+                  toast.success("Diagnostics reset", {
+                    description:
+                      "Cleared: avatar attempts, last avatar error (kind/code/message/time), retry timeline, skip flag. Kept: last successful step, last permission error, support notes.",
+                    duration: 7000,
+                  });
                 }}
                 className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
               >
-                Reset
+                Reset diagnostics
               </button>
             </div>
           </div>
