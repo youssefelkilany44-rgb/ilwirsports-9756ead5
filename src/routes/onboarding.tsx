@@ -709,7 +709,7 @@ function OnboardingPage() {
       setBusy(false);
       {
         const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
-        navigate({ to: "/onboarding/phone", search: { next: dest } as never });
+        navigate({ to: "/onboarding/gender", search: { next: dest } as never });
       }
       return;
     }
@@ -950,7 +950,7 @@ function OnboardingPage() {
     }
     {
       const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
-      navigate({ to: "/onboarding/phone", search: { next: dest } as never });
+      navigate({ to: "/onboarding/gender", search: { next: dest } as never });
     }
   };
 

@@ -27,6 +27,7 @@ interface ProfileRow {
   username: string | null;
   avatar_url: string | null;
   bio: string | null;
+  gender: "male" | "female" | null;
 }
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
@@ -37,10 +38,10 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
   if (!__uid) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, username, avatar_url, bio")
+    .select("id, display_name, username, avatar_url, bio, gender")
     .eq("id", __uid)
     .maybeSingle();
-  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null };
+  return (data as ProfileRow) ?? { id: __uid, display_name: null, username: null, avatar_url: null, bio: null, gender: null };
 }
 
 function EditProfilePage() {
@@ -54,6 +55,7 @@ function EditProfilePage() {
   const [displayName, setDisplayName] = React.useState("");
   const [username, setUsername] = React.useState("");
   const [bio, setBio] = React.useState("");
+  const [gender, setGender] = React.useState<"male" | "female" | "">("");
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(null);
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = React.useState(false);
@@ -67,6 +69,7 @@ function EditProfilePage() {
     setDisplayName(profile.display_name ?? "");
     setUsername(profile.username ?? "");
     setBio(profile.bio ?? "");
+    setGender((profile.gender ?? "") as "male" | "female" | "");
     setAvatarUrl(profile.avatar_url ?? null);
   }, [profile]);
 
@@ -77,7 +80,8 @@ function EditProfilePage() {
     !!profile &&
     (displayName !== (profile.display_name ?? "") ||
       username !== (profile.username ?? "") ||
-      bio !== (profile.bio ?? ""));
+      bio !== (profile.bio ?? "") ||
+      gender !== ((profile.gender ?? "") as "male" | "female" | ""));
 
   const usernameValid = username === "" || USERNAME_RE.test(username);
   const displayValid = displayName.trim().length >= 1 && displayName.trim().length <= 60;
@@ -194,7 +198,9 @@ function EditProfilePage() {
         .update({
           display_name: displayName.trim(),
           username,
-          bio: bio.trim() || null })
+          bio: bio.trim() || null,
+          gender: gender === "" ? null : gender,
+        })
         .eq("id", uid);
       if (error) {
         if (/duplicate|unique/i.test(error.message)) {
@@ -356,6 +362,33 @@ function EditProfilePage() {
                   rows={3}
                   className="resize-none rounded-xl border-border bg-background/60 text-pearl placeholder:text-mist focus-visible:ring-emerald-glow/40"
                 />
+              </Field>
+
+              <Field
+                label="Category"
+                hint="For men's / women's sessions"
+              >
+                <div className="grid grid-cols-2 gap-2">
+                  {(["male", "female"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGender(g)}
+                      aria-pressed={gender === g}
+                      className={cn(
+                        "rounded-xl border px-3 py-3 text-sm font-medium transition",
+                        gender === g
+                          ? "border-emerald-glow/60 bg-emerald-500/10 text-pearl"
+                          : "border-border bg-background/60 text-mist hover:text-pearl",
+                      )}
+                    >
+                      {g === "male" ? "Male" : "Female"}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[11px] text-mist/70">
+                  We use this to match you to men's and women's sessions. Editable anytime.
+                </p>
               </Field>
             </motion.section>
 
