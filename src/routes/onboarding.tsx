@@ -413,24 +413,53 @@ function OnboardingPage() {
     context: string,
     err: { code?: string; message?: string } | null | undefined,
   ) =>
-    setDiag((d) => ({
-      ...d,
-      lastErrorContext: context,
-      lastErrorCode: err?.code,
-      lastErrorMessage: err?.message,
-      lastErrorAt: Date.now(),
-    }));
+    setDiag((d) => {
+      const isPerm = err?.code === "42501" || /permission denied|rls|not allowed/i.test(err?.message ?? "");
+      return {
+        ...d,
+        lastErrorContext: context,
+        lastErrorCode: err?.code,
+        lastErrorMessage: err?.message,
+        lastErrorAt: Date.now(),
+        ...(isPerm
+          ? {
+              lastPermissionContext: context,
+              lastPermissionCode: err?.code,
+              lastPermissionMessage: err?.message,
+              lastPermissionAt: Date.now(),
+            }
+          : {}),
+      };
+    });
   const bumpAvatarAttempt = (err?: { code?: string; message?: string } | null) =>
-    setDiag((d) => ({
-      ...d,
-      avatarAttempts: (d.avatarAttempts ?? 0) + 1,
-      avatarLastErrorCode: err?.code,
-      avatarLastErrorMessage: err?.message,
-      avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
-      avatarSkipped: false,
-    }));
+    setDiag((d) => {
+      const kind = err ? classifyAvatarError(err) : undefined;
+      const history = [...(d.avatarAttemptHistory ?? []), Date.now()].slice(-10);
+      return {
+        ...d,
+        avatarAttempts: (d.avatarAttempts ?? 0) + 1,
+        avatarLastErrorCode: err?.code,
+        avatarLastErrorMessage: err?.message,
+        avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
+        avatarLastErrorKind: kind,
+        avatarAttemptHistory: history,
+        avatarSkipped: false,
+      };
+    });
   const markAvatarSkipped = () =>
     setDiag((d) => ({ ...d, avatarSkipped: true }));
+  // Reset only avatar-retry + last-error fields; preserves lastStep + permission
+  // history so support can still trace what caused the original failure.
+  const resetDiagAvatar = () =>
+    setDiag((d) => ({
+      lastStep: d.lastStep,
+      lastStepAt: d.lastStepAt,
+      lastPermissionCode: d.lastPermissionCode,
+      lastPermissionMessage: d.lastPermissionMessage,
+      lastPermissionAt: d.lastPermissionAt,
+      lastPermissionContext: d.lastPermissionContext,
+    }));
+
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
