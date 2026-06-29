@@ -48,15 +48,28 @@ function csvEscape(v: string): string {
   return v;
 }
 
+function classifyEvent(r: RsvpAuditEntry): {
+  event_type: "rsvp" | "reconfirm" | "settings";
+  actor_type: "user" | "system";
+} {
+  if (r.field !== "rsvp") return { event_type: "settings", actor_type: "user" };
+  if (r.new_value === "en_route")
+    return { event_type: "reconfirm", actor_type: r.actor_id ? "user" : "system" };
+  return { event_type: "rsvp", actor_type: r.actor_id ? "user" : "system" };
+}
+
 function toCsv(rows: RsvpAuditEntry[]): string {
   const header = [
     "timestamp_iso",
     "timestamp_local",
+    "event_type",
     "actor_id",
     "actor_name",
+    "actor_type",
     "field",
     "previous_value",
     "new_value",
+    "reconfirmed_at_iso",
     "summary",
   ];
   const body = rows.map((r) => {
@@ -67,14 +80,19 @@ function toCsv(rows: RsvpAuditEntry[]): string {
         return r.created_at;
       }
     })();
+    const { event_type, actor_type } = classifyEvent(r);
+    const reconfirmedAt = event_type === "reconfirm" ? r.created_at : "";
     return [
       r.created_at,
       local,
+      event_type,
       r.actor_id,
       r.actor_name ?? "",
+      actor_type,
       r.field,
       r.prev_value ?? "",
       r.new_value ?? "",
+      reconfirmedAt,
       r.summary ?? "",
     ]
       .map((c) => csvEscape(String(c)))
