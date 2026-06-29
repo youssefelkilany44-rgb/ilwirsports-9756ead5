@@ -130,11 +130,19 @@ function uid() {
 function SecurityFindingsScreen() {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [warnings, setWarnings] = useState<LinterWarning[]>([]);
+  const [detail, setDetail] = useState<Finding | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [meta, setMeta] = useState<ScanMeta>({
     last_scan_at: null,
     last_scan_status: "idle",
     last_scan_note: "",
   });
+
+  // Audit page access (best-effort).
+  useEffect(() => {
+    logSecurityFindingsAccess({ data: { outcome: "granted" } }).catch(() => {});
+  }, []);
+
 
   // Hydrate from localStorage
   useEffect(() => {
