@@ -965,6 +965,29 @@ function OnboardingPage() {
                 )}
               </>
             )}
+            {(diag.avatarAttempts || diag.avatarSkipped || diag.avatarLastErrorCode) && (
+              <>
+                <div className="mt-2 flex justify-between gap-3">
+                  <dt>Avatar attempts</dt>
+                  <dd className="font-mono text-foreground/90">{diag.avatarAttempts ?? 0}</dd>
+                </div>
+                {diag.avatarSkipped && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar</dt>
+                    <dd className="font-mono text-amber-400">skipped</dd>
+                  </div>
+                )}
+                {diag.avatarLastErrorCode && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar error code</dt>
+                    <dd className="font-mono text-red-400">{diag.avatarLastErrorCode}</dd>
+                  </div>
+                )}
+                {diag.avatarLastErrorMessage && (
+                  <div className="break-words text-red-400/90">{diag.avatarLastErrorMessage}</div>
+                )}
+              </>
+            )}
           </dl>
           <p className="mt-2 text-[10px] text-mist/80">
             Your progress is saved automatically — sign in again on any device to continue where you left off.
