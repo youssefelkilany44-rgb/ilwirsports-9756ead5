@@ -5,6 +5,8 @@ import { StaffSessionChip } from "@/components/staff/StaffSessionChip";
 import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
+import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOverview";
+import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
