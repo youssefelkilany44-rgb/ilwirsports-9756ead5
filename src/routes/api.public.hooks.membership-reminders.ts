@@ -27,9 +27,6 @@ export const Route = createFileRoute("/api/public/hooks/membership-reminders")({
         // gate destructive operations like grace sweeps or email sends.
         const gate = await requireCronAuth(request);
         if (gate) return gate;
-        if (!apikey || !expected || apikey !== expected) {
-          return new Response("unauthorized", { status: 401 });
-        }
 
         let graceCount = 0;
         let reminderCount = 0;
