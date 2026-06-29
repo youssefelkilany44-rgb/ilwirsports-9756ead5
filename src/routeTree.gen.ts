@@ -101,6 +101,7 @@ import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
 import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
+import { Route as OnboardingGenderRouteImport } from './routes/onboarding.gender'
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -789,6 +790,11 @@ const QaAiPlanRoute = QaAiPlanRouteImport.update({
 const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
   id: '/phone',
   path: '/phone',
+  getParentRoute: () => OnboardingRoute,
+} as any)
+const OnboardingGenderRoute = OnboardingGenderRouteImport.update({
+  id: '/gender',
+  path: '/gender',
   getParentRoute: () => OnboardingRoute,
 } as any)
 const OgSportCityRoute = OgSportCityRouteImport.update({
@@ -2176,6 +2182,7 @@ export interface FileRoutesByFullPath {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
@@ -2494,6 +2501,7 @@ export interface FileRoutesByTo {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
@@ -2816,6 +2824,7 @@ export interface FileRoutesById {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/gender': typeof OnboardingGenderRoute
   '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
@@ -3140,6 +3149,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/gender'
     | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
@@ -3458,6 +3468,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/gender'
     | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
@@ -3779,6 +3790,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/gender'
     | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
@@ -4736,6 +4748,13 @@ declare module '@tanstack/react-router' {
       path: '/phone'
       fullPath: '/onboarding/phone'
       preLoaderRoute: typeof OnboardingPhoneRouteImport
+      parentRoute: typeof OnboardingRoute
+    }
+    '/onboarding/gender': {
+      id: '/onboarding/gender'
+      path: '/gender'
+      fullPath: '/onboarding/gender'
+      preLoaderRoute: typeof OnboardingGenderRouteImport
       parentRoute: typeof OnboardingRoute
     }
     '/og/$sportCity': {
@@ -6746,10 +6765,12 @@ const MembershipRouteWithChildren = MembershipRoute._addFileChildren(
 )
 
 interface OnboardingRouteChildren {
+  OnboardingGenderRoute: typeof OnboardingGenderRoute
   OnboardingPhoneRoute: typeof OnboardingPhoneRoute
 }
 
 const OnboardingRouteChildren: OnboardingRouteChildren = {
+  OnboardingGenderRoute: OnboardingGenderRoute,
   OnboardingPhoneRoute: OnboardingPhoneRoute,
 }
 
