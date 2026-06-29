@@ -85,6 +85,12 @@ type DiagState = {
   avatarLastErrorCode?: string;
   avatarLastErrorMessage?: string;
   avatarLastErrorAt?: number;
+  avatarLastErrorKind?: "timeout" | "permission" | "network" | "unknown";
+  avatarAttemptHistory?: number[]; // unix-ms timestamps, capped to last 10
+  lastPermissionCode?: string;
+  lastPermissionMessage?: string;
+  lastPermissionAt?: number;
+  lastPermissionContext?: string;
 };
 function loadDiagState(): DiagState | null {
   if (typeof window === "undefined") return null;
@@ -105,6 +111,20 @@ function loadDiagState(): DiagState | null {
       avatarLastErrorCode: typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
       avatarLastErrorMessage: typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
       avatarLastErrorAt: typeof p.avatarLastErrorAt === "number" ? p.avatarLastErrorAt : undefined,
+      avatarLastErrorKind:
+        p.avatarLastErrorKind === "timeout" ||
+        p.avatarLastErrorKind === "permission" ||
+        p.avatarLastErrorKind === "network" ||
+        p.avatarLastErrorKind === "unknown"
+          ? p.avatarLastErrorKind
+          : undefined,
+      avatarAttemptHistory: Array.isArray(p.avatarAttemptHistory)
+        ? p.avatarAttemptHistory.filter((n): n is number => typeof n === "number").slice(-10)
+        : undefined,
+      lastPermissionCode: typeof p.lastPermissionCode === "string" ? p.lastPermissionCode : undefined,
+      lastPermissionMessage: typeof p.lastPermissionMessage === "string" ? p.lastPermissionMessage : undefined,
+      lastPermissionAt: typeof p.lastPermissionAt === "number" ? p.lastPermissionAt : undefined,
+      lastPermissionContext: typeof p.lastPermissionContext === "string" ? p.lastPermissionContext : undefined,
     };
   } catch {
     return null;
@@ -118,6 +138,16 @@ function clearDiagState() {
     /* ignore */
   }
 }
+/** Classify an avatar upload failure into a stable kind so toast + diagnostics
+ * agree on the cause (timeout vs permission vs network vs unknown). */
+function classifyAvatarError(err: { code?: string; message?: string }): "timeout" | "permission" | "network" | "unknown" {
+  const msg = err.message || "";
+  if (err.code === "TIMEOUT" || /timed out|timeout/i.test(msg)) return "timeout";
+  if (err.code === "42501" || /permission denied|unauthorized|forbidden|not allowed|rls/i.test(msg)) return "permission";
+  if (/network|fetch|failed to fetch|offline|connection/i.test(msg)) return "network";
+  return "unknown";
+}
+
 async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File | null> {
   try {
     const res = await fetch(dataUrl);
