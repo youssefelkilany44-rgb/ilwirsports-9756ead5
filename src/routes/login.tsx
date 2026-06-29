@@ -131,6 +131,31 @@ function LoginPage() {
     return Number.isFinite(n) ? n : 0;
   });
   const [showDiag, setShowDiag] = useState(false);
+  const [oauthError, setOauthError] = useState<{ provider: "google" | "apple" | "oauth"; message: string } | null>(null);
+
+  // Surface ?oauth_error=... bounces from /auth/callback as inline error.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("oauth_error");
+    if (!err) return;
+    const desc = params.get("oauth_error_description") || "";
+    const lastProvider =
+      (typeof localStorage !== "undefined" && (localStorage.getItem("ilwir:last_oauth_provider") as any)) || "oauth";
+    const friendly =
+      err === "access_denied" || /cancel/i.test(desc)
+        ? "Sign-in was cancelled. You can try again anytime."
+        : err === "no_session"
+        ? "We couldn't establish a session. Please try again."
+        : desc || `Sign-in failed (${err}). Please try again.`;
+    setOauthError({ provider: lastProvider, message: friendly });
+    track("auth.oauth_error" as any, { provider: lastProvider, code: err });
+    // Clean the URL so refreshes don't re-trigger.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("oauth_error");
+    url.searchParams.delete("oauth_error_description");
+    window.history.replaceState(null, "", url.toString());
+  }, []);
   const [successScene, setSuccessScene] = useState<{ name: string } | null>(null);
 
   const [verification, setVerification] = useState<{
@@ -274,12 +299,16 @@ function LoginPage() {
       : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+    try { localStorage.setItem("ilwir:last_oauth_provider", "google"); } catch {}
+    setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: callback.toString(),
     });
     if (result.error) {
       const mapped = mapAuthError(result.error as any);
-      toast.error(mapped.toast ?? "Google sign-in failed. Please try again.");
+      const msg = mapped.toast ?? "Google sign-in failed. Please try again.";
+      setOauthError({ provider: "google", message: msg });
+      toast.error(msg);
     }
     setBusy(false);
   };
@@ -304,12 +333,16 @@ function LoginPage() {
       : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+    try { localStorage.setItem("ilwir:last_oauth_provider", "apple"); } catch {}
+    setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("apple", {
       redirect_uri: callback.toString(),
     });
     if (result.error) {
       const mapped = mapAuthError(result.error as any);
-      toast.error(mapped.toast ?? "Apple sign-in failed. Please try again.");
+      const msg = mapped.toast ?? "Apple sign-in failed. Please try again.";
+      setOauthError({ provider: "apple", message: msg });
+      toast.error(msg);
     }
     setBusy(false);
   };
@@ -641,6 +674,36 @@ function LoginPage() {
         <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">or</span>
         <span className="h-px flex-1 bg-white/10" />
       </div>
+
+      {oauthError && (
+        <div
+          role="alert"
+          className="mb-3 flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-sm text-amber-100"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="flex-1">
+            <p className="font-medium capitalize">{oauthError.provider} sign-in didn't complete</p>
+            <p className="mt-0.5 text-xs text-amber-100/80">{oauthError.message}</p>
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (oauthError.provider === "apple" ? signInApple() : signInGoogle())}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-50 hover:bg-amber-400/30 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden /> Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => setOauthError(null)}
+                className="rounded-full px-3 py-1 text-xs font-semibold text-amber-100/70 hover:text-amber-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <button
         disabled={busy}
