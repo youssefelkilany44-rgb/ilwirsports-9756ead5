@@ -707,7 +707,10 @@ function OnboardingPage() {
       clearResumeState();
       clearDiagState();
       setBusy(false);
-      navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
+      {
+        const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
+        navigate({ to: "/onboarding/phone", search: { next: dest } as never });
+      }
       return;
     }
 
@@ -945,7 +948,10 @@ function OnboardingPage() {
       // Re-register token for the freshly-onboarded account.
       void requestPushPermission();
     }
-    navigate({ to: resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true }) as never });
+    {
+      const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
+      navigate({ to: "/onboarding/phone", search: { next: dest } as never });
+    }
   };
 
   return (

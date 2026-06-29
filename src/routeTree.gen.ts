@@ -82,6 +82,7 @@ import { Route as SportsSportRouteImport } from './routes/sports.$sport'
 import { Route as SettingsSupportRouteImport } from './routes/settings.support'
 import { Route as SettingsSportsRouteImport } from './routes/settings.sports'
 import { Route as SettingsPrivacyRouteImport } from './routes/settings.privacy'
+import { Route as SettingsPhoneRouteImport } from './routes/settings.phone'
 import { Route as SettingsPayoutsRouteImport } from './routes/settings.payouts'
 import { Route as SettingsNotificationsRouteImport } from './routes/settings.notifications'
 import { Route as SettingsNotificationPreferencesRouteImport } from './routes/settings.notification-preferences'
@@ -99,6 +100,7 @@ import { Route as RewardsAchievementsRouteImport } from './routes/rewards.achiev
 import { Route as RefHandleRouteImport } from './routes/ref.$handle'
 import { Route as QaFixPassRouteImport } from './routes/qa.fix-pass'
 import { Route as QaAiPlanRouteImport } from './routes/qa.ai-plan'
+import { Route as OnboardingPhoneRouteImport } from './routes/onboarding.phone'
 import { Route as OgSportCityRouteImport } from './routes/og.$sportCity'
 import { Route as MembershipSuccessRouteImport } from './routes/membership.success'
 import { Route as MembershipPlaybookRouteImport } from './routes/membership.playbook'
@@ -692,6 +694,11 @@ const SettingsPrivacyRoute = SettingsPrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPhoneRoute = SettingsPhoneRouteImport.update({
+  id: '/phone',
+  path: '/phone',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsPayoutsRoute = SettingsPayoutsRouteImport.update({
   id: '/payouts',
   path: '/payouts',
@@ -777,6 +784,11 @@ const QaAiPlanRoute = QaAiPlanRouteImport.update({
   id: '/qa/ai-plan',
   path: '/qa/ai-plan',
   getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingPhoneRoute = OnboardingPhoneRouteImport.update({
+  id: '/phone',
+  path: '/phone',
+  getParentRoute: () => OnboardingRoute,
 } as any)
 const OgSportCityRoute = OgSportCityRouteImport.update({
   id: '/og/$sportCity',
@@ -2021,7 +2033,7 @@ export interface FileRoutesByFullPath {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2157,6 +2169,7 @@ export interface FileRoutesByFullPath {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2174,6 +2187,7 @@ export interface FileRoutesByFullPath {
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/payouts': typeof SettingsPayoutsRoute
+  '/settings/phone': typeof SettingsPhoneRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2337,7 +2351,7 @@ export interface FileRoutesByTo {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2472,6 +2486,7 @@ export interface FileRoutesByTo {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2489,6 +2504,7 @@ export interface FileRoutesByTo {
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/payouts': typeof SettingsPayoutsRoute
+  '/settings/phone': typeof SettingsPhoneRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -2655,7 +2671,7 @@ export interface FileRoutesById {
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
-  '/onboarding': typeof OnboardingRoute
+  '/onboarding': typeof OnboardingRouteWithChildren
   '/orders': typeof OrdersRoute
   '/padel-malaysia': typeof PadelMalaysiaRoute
   '/padel-subang': typeof PadelSubangRoute
@@ -2791,6 +2807,7 @@ export interface FileRoutesById {
   '/membership/playbook': typeof MembershipPlaybookRoute
   '/membership/success': typeof MembershipSuccessRoute
   '/og/$sportCity': typeof OgSportCityRoute
+  '/onboarding/phone': typeof OnboardingPhoneRoute
   '/qa/ai-plan': typeof QaAiPlanRoute
   '/qa/fix-pass': typeof QaFixPassRoute
   '/ref/$handle': typeof RefHandleRoute
@@ -2808,6 +2825,7 @@ export interface FileRoutesById {
   '/settings/notification-preferences': typeof SettingsNotificationPreferencesRoute
   '/settings/notifications': typeof SettingsNotificationsRoute
   '/settings/payouts': typeof SettingsPayoutsRoute
+  '/settings/phone': typeof SettingsPhoneRoute
   '/settings/privacy': typeof SettingsPrivacyRouteWithChildren
   '/settings/sports': typeof SettingsSportsRoute
   '/settings/support': typeof SettingsSupportRouteWithChildren
@@ -3112,6 +3130,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3129,6 +3148,7 @@ export interface FileRouteTypes {
     | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/payouts'
+    | '/settings/phone'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3427,6 +3447,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3444,6 +3465,7 @@ export interface FileRouteTypes {
     | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/payouts'
+    | '/settings/phone'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3745,6 +3767,7 @@ export interface FileRouteTypes {
     | '/membership/playbook'
     | '/membership/success'
     | '/og/$sportCity'
+    | '/onboarding/phone'
     | '/qa/ai-plan'
     | '/qa/fix-pass'
     | '/ref/$handle'
@@ -3762,6 +3785,7 @@ export interface FileRouteTypes {
     | '/settings/notification-preferences'
     | '/settings/notifications'
     | '/settings/payouts'
+    | '/settings/phone'
     | '/settings/privacy'
     | '/settings/sports'
     | '/settings/support'
@@ -3930,7 +3954,7 @@ export interface RootRouteChildren {
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
-  OnboardingRoute: typeof OnboardingRoute
+  OnboardingRoute: typeof OnboardingRouteWithChildren
   OrdersRoute: typeof OrdersRoute
   PadelMalaysiaRoute: typeof PadelMalaysiaRoute
   PadelSubangRoute: typeof PadelSubangRoute
@@ -4569,6 +4593,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsPrivacyRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/phone': {
+      id: '/settings/phone'
+      path: '/phone'
+      fullPath: '/settings/phone'
+      preLoaderRoute: typeof SettingsPhoneRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/payouts': {
       id: '/settings/payouts'
       path: '/payouts'
@@ -4687,6 +4718,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/qa/ai-plan'
       preLoaderRoute: typeof QaAiPlanRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/onboarding/phone': {
+      id: '/onboarding/phone'
+      path: '/phone'
+      fullPath: '/onboarding/phone'
+      preLoaderRoute: typeof OnboardingPhoneRouteImport
+      parentRoute: typeof OnboardingRoute
     }
     '/og/$sportCity': {
       id: '/og/$sportCity'
@@ -6686,6 +6724,18 @@ const MembershipRouteWithChildren = MembershipRoute._addFileChildren(
   MembershipRouteChildren,
 )
 
+interface OnboardingRouteChildren {
+  OnboardingPhoneRoute: typeof OnboardingPhoneRoute
+}
+
+const OnboardingRouteChildren: OnboardingRouteChildren = {
+  OnboardingPhoneRoute: OnboardingPhoneRoute,
+}
+
+const OnboardingRouteWithChildren = OnboardingRoute._addFileChildren(
+  OnboardingRouteChildren,
+)
+
 interface RewardsRouteChildren {
   RewardsAchievementsRoute: typeof RewardsAchievementsRoute
 }
@@ -6772,6 +6822,7 @@ interface SettingsRouteChildren {
   SettingsNotificationPreferencesRoute: typeof SettingsNotificationPreferencesRoute
   SettingsNotificationsRoute: typeof SettingsNotificationsRoute
   SettingsPayoutsRoute: typeof SettingsPayoutsRoute
+  SettingsPhoneRoute: typeof SettingsPhoneRoute
   SettingsPrivacyRoute: typeof SettingsPrivacyRouteWithChildren
   SettingsSportsRoute: typeof SettingsSportsRoute
   SettingsSupportRoute: typeof SettingsSupportRouteWithChildren
@@ -6786,6 +6837,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsNotificationPreferencesRoute: SettingsNotificationPreferencesRoute,
   SettingsNotificationsRoute: SettingsNotificationsRoute,
   SettingsPayoutsRoute: SettingsPayoutsRoute,
+  SettingsPhoneRoute: SettingsPhoneRoute,
   SettingsPrivacyRoute: SettingsPrivacyRouteWithChildren,
   SettingsSportsRoute: SettingsSportsRoute,
   SettingsSupportRoute: SettingsSupportRouteWithChildren,
@@ -6894,7 +6946,7 @@ const rootRouteChildren: RootRouteChildren = {
   MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,
-  OnboardingRoute: OnboardingRoute,
+  OnboardingRoute: OnboardingRouteWithChildren,
   OrdersRoute: OrdersRoute,
   PadelMalaysiaRoute: PadelMalaysiaRoute,
   PadelSubangRoute: PadelSubangRoute,
