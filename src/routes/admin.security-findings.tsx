@@ -29,16 +29,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Download,
+  FileText,
   Plus,
   Trash2,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   AlertTriangle,
+  Eye,
 } from "lucide-react";
+import { requireAdminSession } from "@/lib/admin-guard";
+import { logSecurityFindingsAccess } from "@/lib/admin-security-access.functions";
 
 export const Route = createFileRoute("/admin/security-findings")({
+  beforeLoad: ({ location }) =>
+    requireAdminSession("/admin/security-findings", location.pathname),
   head: () => ({
     meta: [
       { title: "Security Findings · ILWIR Admin" },
@@ -117,11 +130,19 @@ function uid() {
 function SecurityFindingsScreen() {
   const [findings, setFindings] = useState<Finding[]>([]);
   const [warnings, setWarnings] = useState<LinterWarning[]>([]);
+  const [detail, setDetail] = useState<Finding | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [meta, setMeta] = useState<ScanMeta>({
     last_scan_at: null,
     last_scan_status: "idle",
     last_scan_note: "",
   });
+
+  // Audit page access (best-effort).
+  useEffect(() => {
+    logSecurityFindingsAccess({ data: { outcome: "granted" } }).catch(() => {});
+  }, []);
+
 
   // Hydrate from localStorage
   useEffect(() => {
@@ -183,6 +204,65 @@ function SecurityFindingsScreen() {
     });
   }, [findings, warnings, counts, meta]);
 
+  // CSV export — flat row per finding plus linter warnings appended.
+  const exportCsv = useCallback(() => {
+    const esc = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows: string[] = [];
+    rows.push(
+      ["kind", "id", "internal_id", "scanner_name", "severity", "status", "title", "description", "target", "added_at", "updated_at"]
+        .join(","),
+    );
+    for (const f of findings) {
+      rows.push([
+        "finding", f.id, f.internal_id, f.scanner_name, f.severity, f.status,
+        f.title, f.description, "", f.added_at, f.updated_at,
+      ].map(esc).join(","));
+    }
+    for (const w of warnings) {
+      rows.push([
+        "linter", w.id, w.code, "supabase_linter", "info", "open",
+        w.label, w.note ?? "", w.target, w.seen_at, w.seen_at,
+      ].map(esc).join(","));
+    }
+    if (findings.length === 0 && warnings.length === 0) {
+      rows.push(["empty", "", "", "", "", "", "No findings or warnings tracked", "", "", nowIso(), nowIso()].map(esc).join(","));
+    }
+    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ilwir-security-report-${nowIso().replace(/[:.]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success("CSV exported", {
+      description: `${findings.length} findings · ${warnings.length} linter warnings`,
+    });
+  }, [findings, warnings]);
+
+  // Manual "Refresh scan" — re-hydrates state from localStorage so other tabs
+  // / scanner runs are picked up without a full page reload.
+  const refreshScan = useCallback(async () => {
+    setRefreshing(true);
+    markScan("running", "Manual refresh requested");
+    try {
+      setFindings(readJSON<Finding[]>(KEY_FINDINGS, []));
+      setWarnings(readJSON<LinterWarning[]>(KEY_LINTER, []));
+      const fresh = readJSON<ScanMeta>(KEY_META, meta);
+      setMeta({ ...fresh, last_scan_at: nowIso(), last_scan_status: "ok", last_scan_note: "Refreshed from storage" });
+      toast.success("Scan status refreshed");
+    } catch (e) {
+      markScan("failed", e instanceof Error ? e.message : "Refresh failed");
+      toast.error("Refresh failed");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [meta]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -198,6 +278,10 @@ function SecurityFindingsScreen() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={refreshScan} disabled={refreshing}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Refreshing…" : "Refresh scan"}
+          </Button>
           <Button
             variant="outline"
             onClick={() => {
@@ -208,10 +292,13 @@ function SecurityFindingsScreen() {
               });
             }}
           >
-            <RefreshCw className="mr-2 h-4 w-4" /> Mark scan
+            <ShieldCheck className="mr-2 h-4 w-4" /> Mark scan
+          </Button>
+          <Button variant="outline" onClick={exportCsv}>
+            <FileText className="mr-2 h-4 w-4" /> Export CSV
           </Button>
           <Button onClick={exportReport}>
-            <Download className="mr-2 h-4 w-4" /> Export report
+            <Download className="mr-2 h-4 w-4" /> Export JSON
           </Button>
         </div>
       </header>
@@ -250,6 +337,7 @@ function SecurityFindingsScreen() {
           )
         }
         onRemove={(id) => setFindings((prev) => prev.filter((f) => f.id !== id))}
+        onView={setDetail}
       />
 
       {/* Linter diagnostics */}
@@ -258,7 +346,70 @@ function SecurityFindingsScreen() {
         onAdd={(w) => setWarnings((prev) => [w, ...prev])}
         onRemove={(id) => setWarnings((prev) => prev.filter((w) => w.id !== id))}
       />
+
+      <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
     </div>
+  );
+}
+
+function FindingDetailDialog({
+  finding,
+  onClose,
+}: {
+  finding: Finding | null;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={!!finding} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl">
+        {finding && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Badge className={SEVERITY_TONE[finding.severity]}>{finding.severity}</Badge>
+                {finding.title}
+              </DialogTitle>
+              <DialogDescription className="font-mono text-xs">
+                {finding.scanner_name} · {finding.internal_id}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-2 text-xs text-emerald-100/70">
+                <div>Status: <span className="text-emerald-50">{finding.status}</span></div>
+                <div>Added: <span className="text-emerald-50">{new Date(finding.added_at).toLocaleString()}</span></div>
+                <div>Updated: <span className="text-emerald-50">{new Date(finding.updated_at).toLocaleString()}</span></div>
+                <div>ID: <span className="font-mono text-emerald-50">{finding.id}</span></div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Description</div>
+                <p className="mt-1 whitespace-pre-wrap text-emerald-50/90">
+                  {finding.description || "No description recorded."}
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Remediation guidance</div>
+                <ol className="mt-1 list-decimal space-y-1 pl-5 text-emerald-50/90">
+                  <li>Confirm the finding is still reproducible in the latest scan.</li>
+                  <li>Apply the fix (RLS policy, GRANT, edge function check, etc.).</li>
+                  <li>Mark <code>{finding.internal_id}</code> as fixed via the security tool with a short note.</li>
+                  <li>Rerun the scanner and verify the finding no longer appears.</li>
+                </ol>
+              </div>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  navigator.clipboard?.writeText(finding.internal_id);
+                  toast.success("internal_id copied");
+                }}
+              >
+                Copy internal_id
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -318,11 +469,13 @@ function FindingsSection({
   onAdd,
   onUpdate,
   onRemove,
+  onView,
 }: {
   findings: Finding[];
   onAdd: (f: Finding) => void;
   onUpdate: (id: string, patch: Partial<Finding>) => void;
   onRemove: (id: string) => void;
+  onView: (f: Finding) => void;
 }) {
   const [draft, setDraft] = useState({
     internal_id: "",
@@ -448,6 +601,14 @@ function FindingsSection({
                         <SelectItem value="ignored">ignored</SelectItem>
                       </SelectContent>
                     </Select>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => onView(f)}
+                      aria-label="View details"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"
