@@ -333,12 +333,16 @@ function LoginPage() {
       : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+    try { localStorage.setItem("ilwir:last_oauth_provider", "apple"); } catch {}
+    setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("apple", {
       redirect_uri: callback.toString(),
     });
     if (result.error) {
       const mapped = mapAuthError(result.error as any);
-      toast.error(mapped.toast ?? "Apple sign-in failed. Please try again.");
+      const msg = mapped.toast ?? "Apple sign-in failed. Please try again.";
+      setOauthError({ provider: "apple", message: msg });
+      toast.error(msg);
     }
     setBusy(false);
   };
