@@ -329,6 +329,12 @@ export interface VenuePrayerContext {
   before_kickoff: boolean;
   venue_name: string | null;
   reason?: "no_venue" | "no_coords" | "unavailable" | null;
+  /** Minutes between the prayer time and kickoff (positive = prayer first). */
+  minutes_before_kickoff?: number | null;
+  /** Which reminder window this context will be injected into, if any. */
+  matched_reminder_window?: "T-90m" | "T-60m" | "T-45m" | null;
+  /** Minutes from now until kickoff (negative = already started). */
+  minutes_until_kickoff?: number | null;
 }
 
 /**
