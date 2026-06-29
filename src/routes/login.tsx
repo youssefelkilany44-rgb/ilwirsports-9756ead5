@@ -299,12 +299,16 @@ function LoginPage() {
       : "/";
     const callback = new URL("/auth/callback", window.location.origin);
     if (safeNext !== "/") callback.searchParams.set("next", safeNext);
+    try { localStorage.setItem("ilwir:last_oauth_provider", "google"); } catch {}
+    setOauthError(null);
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: callback.toString(),
     });
     if (result.error) {
       const mapped = mapAuthError(result.error as any);
-      toast.error(mapped.toast ?? "Google sign-in failed. Please try again.");
+      const msg = mapped.toast ?? "Google sign-in failed. Please try again.";
+      setOauthError({ provider: "google", message: msg });
+      toast.error(msg);
     }
     setBusy(false);
   };
