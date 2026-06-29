@@ -375,14 +375,7 @@ function OnboardingPage() {
   // Diagnostics: track the last successful onboarding milestone + last
   // Supabase-style error so users (and support) can see exactly where the
   // flow stopped instead of a generic "something went wrong".
-  const [diag, setDiag] = useState<{
-    lastStep: string;
-    lastStepAt?: number;
-    lastErrorCode?: string;
-    lastErrorMessage?: string;
-    lastErrorAt?: number;
-    lastErrorContext?: string;
-  }>({ lastStep: "mounted", lastStepAt: Date.now() });
+  const [diag, setDiag] = useState<DiagState>({ lastStep: "mounted", lastStepAt: Date.now() });
   const [diagOpen, setDiagOpen] = useState(false);
   const recordDiag = (lastStep: string) =>
     setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
@@ -397,6 +390,17 @@ function OnboardingPage() {
       lastErrorMessage: err?.message,
       lastErrorAt: Date.now(),
     }));
+  const bumpAvatarAttempt = (err?: { code?: string; message?: string } | null) =>
+    setDiag((d) => ({
+      ...d,
+      avatarAttempts: (d.avatarAttempts ?? 0) + 1,
+      avatarLastErrorCode: err?.code,
+      avatarLastErrorMessage: err?.message,
+      avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
+      avatarSkipped: false,
+    }));
+  const markAvatarSkipped = () =>
+    setDiag((d) => ({ ...d, avatarSkipped: true }));
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
