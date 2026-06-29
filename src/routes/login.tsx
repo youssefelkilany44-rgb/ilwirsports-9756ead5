@@ -653,6 +653,17 @@ function LoginPage() {
         Continue with Google
       </button>
 
+      <button
+        disabled={busy}
+        onClick={signInApple}
+        className={`${AUTH_TOKENS.ghostBtn} mt-2`}
+      >
+        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden fill="currentColor">
+          <path d="M16.365 1.43c0 1.14-.46 2.23-1.21 3.02-.81.85-2.13 1.51-3.21 1.42-.13-1.11.42-2.27 1.16-3.02.83-.85 2.24-1.49 3.26-1.42zM20.5 17.36c-.55 1.27-.82 1.84-1.53 2.96-.99 1.57-2.39 3.53-4.12 3.55-1.54.02-1.93-1-4.02-.99-2.09.01-2.52 1.01-4.06.99-1.73-.02-3.06-1.79-4.05-3.36C.04 16.99-.27 11.84 1.96 9.1c1.58-1.94 4.07-3.08 6.42-3.08 2.39 0 3.89 1.31 5.86 1.31 1.91 0 3.07-1.31 5.83-1.31 2.09 0 4.31 1.14 5.89 3.11-5.17 2.83-4.33 10.2-5.46 8.23z" />
+        </svg>
+        Continue with Apple
+      </button>
+
       <CompletionScene
         open={!!successScene}
         tone="mixed"
