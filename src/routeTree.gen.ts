@@ -150,6 +150,7 @@ import { Route as AdminSeoHubQaRouteImport } from './routes/admin.seo-hub-qa'
 import { Route as AdminSeoFindingsRouteImport } from './routes/admin.seo-findings'
 import { Route as AdminSeoDispatchRouteImport } from './routes/admin.seo-dispatch'
 import { Route as AdminSeoAuditRouteImport } from './routes/admin.seo-audit'
+import { Route as AdminSecurityFindingsRouteImport } from './routes/admin.security-findings'
 import { Route as AdminSandboxChecklistRouteImport } from './routes/admin.sandbox-checklist'
 import { Route as AdminRolesRouteImport } from './routes/admin.roles'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
@@ -1041,6 +1042,11 @@ const AdminSeoDispatchRoute = AdminSeoDispatchRouteImport.update({
 const AdminSeoAuditRoute = AdminSeoAuditRouteImport.update({
   id: '/seo-audit',
   path: '/seo-audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSecurityFindingsRoute = AdminSecurityFindingsRouteImport.update({
+  id: '/security-findings',
+  path: '/security-findings',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSandboxChecklistRoute = AdminSandboxChecklistRouteImport.update({
@@ -2120,6 +2126,7 @@ export interface FileRoutesByFullPath {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
+  '/admin/security-findings': typeof AdminSecurityFindingsRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -2437,6 +2444,7 @@ export interface FileRoutesByTo {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
+  '/admin/security-findings': typeof AdminSecurityFindingsRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -2758,6 +2766,7 @@ export interface FileRoutesById {
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/sandbox-checklist': typeof AdminSandboxChecklistRoute
+  '/admin/security-findings': typeof AdminSecurityFindingsRoute
   '/admin/seo-audit': typeof AdminSeoAuditRoute
   '/admin/seo-dispatch': typeof AdminSeoDispatchRoute
   '/admin/seo-findings': typeof AdminSeoFindingsRoute
@@ -3081,6 +3090,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
+    | '/admin/security-findings'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -3398,6 +3408,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
+    | '/admin/security-findings'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -3718,6 +3729,7 @@ export interface FileRouteTypes {
     | '/admin/reset-password'
     | '/admin/roles'
     | '/admin/sandbox-checklist'
+    | '/admin/security-findings'
     | '/admin/seo-audit'
     | '/admin/seo-dispatch'
     | '/admin/seo-findings'
@@ -5067,6 +5079,13 @@ declare module '@tanstack/react-router' {
       path: '/seo-audit'
       fullPath: '/admin/seo-audit'
       preLoaderRoute: typeof AdminSeoAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/security-findings': {
+      id: '/admin/security-findings'
+      path: '/security-findings'
+      fullPath: '/admin/security-findings'
+      preLoaderRoute: typeof AdminSecurityFindingsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/sandbox-checklist': {
@@ -6567,6 +6586,7 @@ interface AdminRouteChildren {
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSandboxChecklistRoute: typeof AdminSandboxChecklistRoute
+  AdminSecurityFindingsRoute: typeof AdminSecurityFindingsRoute
   AdminSeoAuditRoute: typeof AdminSeoAuditRoute
   AdminSeoDispatchRoute: typeof AdminSeoDispatchRoute
   AdminSeoFindingsRoute: typeof AdminSeoFindingsRoute
@@ -6642,6 +6662,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSandboxChecklistRoute: AdminSandboxChecklistRoute,
+  AdminSecurityFindingsRoute: AdminSecurityFindingsRoute,
   AdminSeoAuditRoute: AdminSeoAuditRoute,
   AdminSeoDispatchRoute: AdminSeoDispatchRoute,
   AdminSeoFindingsRoute: AdminSeoFindingsRoute,
