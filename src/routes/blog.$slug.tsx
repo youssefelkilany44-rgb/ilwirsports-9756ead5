@@ -78,14 +78,27 @@ export const Route = createFileRoute("/blog/$slug")({
 
 function renderMd(md: string): string {
   // Minimal safe markdown → HTML: headings, paragraphs, bold, italic, links.
-  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" } as any)[c]);
+  const esc = (s: string) =>
+    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as Record<string, string>)[c]!);
+  // Allow only http(s), mailto, anchors, or same-origin relative URLs.
+  // Reject javascript:, vbscript:, data:, etc. to prevent stored XSS.
+  const safeHref = (raw: string): string => {
+    const url = raw.trim();
+    if (/^(https?:\/\/|mailto:|#)/i.test(url)) return url;
+    if (url.startsWith("/") && !url.startsWith("//")) return url;
+    return "#";
+  };
   return esc(md)
     .replace(/^### (.+)$/gm, "<h3>$1</h3>")
     .replace(/^## (.+)$/gm, "<h2>$1</h2>")
     .replace(/^# (.+)$/gm, "<h1>$1</h1>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      (_m, text: string, href: string) =>
+        `<a href="${esc(safeHref(href))}" rel="noopener noreferrer" target="_blank">${text}</a>`,
+    )
     .split(/\n\n+/).map((p) => p.startsWith("<h") ? p : `<p>${p.replace(/\n/g, "<br/>")}</p>`).join("\n");
 }
 
