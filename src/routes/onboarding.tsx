@@ -1182,6 +1182,83 @@ function OnboardingPage() {
               </>
             )}
           </dl>
+          {(() => {
+            const redirectParam = (search as { redirect?: string | null }).redirect ?? null;
+            const homeDest = resolveNextStep({
+              redirect: redirectParam,
+              onboardingComplete: true,
+            });
+            const finished = diag.lastStep === "completed" || diag.avatarSkipped === true;
+            // Best-effort checklist using whatever client-side state/events
+            // are already available — trackOnce() writes `lov:once:<key>` to
+            // localStorage, so we surface any matching success markers.
+            const hasOnceKey = (prefix: string) => {
+              if (typeof window === "undefined") return false;
+              try {
+                for (let i = 0; i < window.localStorage.length; i++) {
+                  const k = window.localStorage.key(i);
+                  if (k && k.startsWith(`lov:once:${prefix}`)) return true;
+                }
+              } catch {
+                /* ignore */
+              }
+              return false;
+            };
+            const checks: Array<{ label: string; ok: boolean }> = [
+              { label: "Onboarding", ok: diag.lastStep === "completed" || hasOnceKey("onboarding_completed") },
+              { label: "Session join", ok: hasOnceKey("session_join") || hasOnceKey("session_joined") },
+              { label: "RSVP", ok: hasOnceKey("rsvp_") },
+              { label: "Club create", ok: hasOnceKey("club_created") || hasOnceKey("club_create") },
+              { label: "Chat", ok: hasOnceKey("chat_sent") || hasOnceKey("chat_message") },
+              { label: "Payment receipt", ok: hasOnceKey("payment_receipt") || hasOnceKey("payment_received") },
+              { label: "MVP vote", ok: hasOnceKey("mvp_vote") || hasOnceKey("mvp_voted") },
+            ];
+            return (
+              <>
+                <div className="mt-3 rounded-md border border-border/40 bg-background/40 p-2">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                    Home destination after finish
+                  </div>
+                  <div className="mt-1 break-all font-mono text-foreground/90">
+                    {homeDest}
+                  </div>
+                  {redirectParam && (
+                    <div className="mt-1 text-[10px] text-mist/80">
+                      ?redirect = <span className="font-mono">{redirectParam}</span>
+                    </div>
+                  )}
+                  <div className="mt-1 text-[10px] text-mist/70">
+                    {finished
+                      ? "You're past finish/skip — refresh-safe; this is where you'll land."
+                      : "Will be used once you complete or skip onboarding."}
+                  </div>
+                </div>
+                <div className="mt-3 rounded-md border border-border/40 bg-background/40 p-2">
+                  <div className="text-[10px] uppercase tracking-[0.2em] text-mist">
+                    Success checklist (this device)
+                  </div>
+                  <ul className="mt-1 space-y-0.5">
+                    {checks.map((c) => (
+                      <li key={c.label} className="flex items-center justify-between gap-3">
+                        <span>{c.label}</span>
+                        <span
+                          className={cn(
+                            "font-mono text-[10px]",
+                            c.ok ? "text-emerald-400" : "text-mist/60",
+                          )}
+                        >
+                          {c.ok ? "✓ done" : "— pending"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[10px] text-mist/70">
+                    Derived from local first-time success markers — clears if you wipe site data.
+                  </p>
+                </div>
+              </>
+            );
+          })()}
           <p className="mt-2 text-[10px] text-mist/80">
             Your progress is saved automatically — sign in again on any device to continue where you left off.
             The diagnostics above survive page refreshes during retries.
