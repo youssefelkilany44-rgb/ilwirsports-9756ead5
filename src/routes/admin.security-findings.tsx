@@ -29,16 +29,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Download,
+  FileText,
   Plus,
   Trash2,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
   AlertTriangle,
+  Eye,
 } from "lucide-react";
+import { requireAdminSession } from "@/lib/admin-guard";
+import { logSecurityFindingsAccess } from "@/lib/admin-security-access.functions";
 
 export const Route = createFileRoute("/admin/security-findings")({
+  beforeLoad: ({ location }) =>
+    requireAdminSession("/admin/security-findings", location.pathname),
   head: () => ({
     meta: [
       { title: "Security Findings · ILWIR Admin" },
