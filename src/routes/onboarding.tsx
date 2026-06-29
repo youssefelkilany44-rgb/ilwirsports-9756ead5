@@ -85,6 +85,12 @@ type DiagState = {
   avatarLastErrorCode?: string;
   avatarLastErrorMessage?: string;
   avatarLastErrorAt?: number;
+  avatarLastErrorKind?: "timeout" | "permission" | "network" | "unknown";
+  avatarAttemptHistory?: number[]; // unix-ms timestamps, capped to last 10
+  lastPermissionCode?: string;
+  lastPermissionMessage?: string;
+  lastPermissionAt?: number;
+  lastPermissionContext?: string;
 };
 function loadDiagState(): DiagState | null {
   if (typeof window === "undefined") return null;
@@ -105,6 +111,20 @@ function loadDiagState(): DiagState | null {
       avatarLastErrorCode: typeof p.avatarLastErrorCode === "string" ? p.avatarLastErrorCode : undefined,
       avatarLastErrorMessage: typeof p.avatarLastErrorMessage === "string" ? p.avatarLastErrorMessage : undefined,
       avatarLastErrorAt: typeof p.avatarLastErrorAt === "number" ? p.avatarLastErrorAt : undefined,
+      avatarLastErrorKind:
+        p.avatarLastErrorKind === "timeout" ||
+        p.avatarLastErrorKind === "permission" ||
+        p.avatarLastErrorKind === "network" ||
+        p.avatarLastErrorKind === "unknown"
+          ? p.avatarLastErrorKind
+          : undefined,
+      avatarAttemptHistory: Array.isArray(p.avatarAttemptHistory)
+        ? p.avatarAttemptHistory.filter((n): n is number => typeof n === "number").slice(-10)
+        : undefined,
+      lastPermissionCode: typeof p.lastPermissionCode === "string" ? p.lastPermissionCode : undefined,
+      lastPermissionMessage: typeof p.lastPermissionMessage === "string" ? p.lastPermissionMessage : undefined,
+      lastPermissionAt: typeof p.lastPermissionAt === "number" ? p.lastPermissionAt : undefined,
+      lastPermissionContext: typeof p.lastPermissionContext === "string" ? p.lastPermissionContext : undefined,
     };
   } catch {
     return null;
@@ -118,6 +138,16 @@ function clearDiagState() {
     /* ignore */
   }
 }
+/** Classify an avatar upload failure into a stable kind so toast + diagnostics
+ * agree on the cause (timeout vs permission vs network vs unknown). */
+function classifyAvatarError(err: { code?: string; message?: string }): "timeout" | "permission" | "network" | "unknown" {
+  const msg = err.message || "";
+  if (err.code === "TIMEOUT" || /timed out|timeout/i.test(msg)) return "timeout";
+  if (err.code === "42501" || /permission denied|unauthorized|forbidden|not allowed|rls/i.test(msg)) return "permission";
+  if (/network|fetch|failed to fetch|offline|connection/i.test(msg)) return "network";
+  return "unknown";
+}
+
 async function dataUrlToFile(dataUrl: string, name = "avatar.jpg"): Promise<File | null> {
   try {
     const res = await fetch(dataUrl);
@@ -383,24 +413,53 @@ function OnboardingPage() {
     context: string,
     err: { code?: string; message?: string } | null | undefined,
   ) =>
-    setDiag((d) => ({
-      ...d,
-      lastErrorContext: context,
-      lastErrorCode: err?.code,
-      lastErrorMessage: err?.message,
-      lastErrorAt: Date.now(),
-    }));
+    setDiag((d) => {
+      const isPerm = err?.code === "42501" || /permission denied|rls|not allowed/i.test(err?.message ?? "");
+      return {
+        ...d,
+        lastErrorContext: context,
+        lastErrorCode: err?.code,
+        lastErrorMessage: err?.message,
+        lastErrorAt: Date.now(),
+        ...(isPerm
+          ? {
+              lastPermissionContext: context,
+              lastPermissionCode: err?.code,
+              lastPermissionMessage: err?.message,
+              lastPermissionAt: Date.now(),
+            }
+          : {}),
+      };
+    });
   const bumpAvatarAttempt = (err?: { code?: string; message?: string } | null) =>
-    setDiag((d) => ({
-      ...d,
-      avatarAttempts: (d.avatarAttempts ?? 0) + 1,
-      avatarLastErrorCode: err?.code,
-      avatarLastErrorMessage: err?.message,
-      avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
-      avatarSkipped: false,
-    }));
+    setDiag((d) => {
+      const kind = err ? classifyAvatarError(err) : undefined;
+      const history = [...(d.avatarAttemptHistory ?? []), Date.now()].slice(-10);
+      return {
+        ...d,
+        avatarAttempts: (d.avatarAttempts ?? 0) + 1,
+        avatarLastErrorCode: err?.code,
+        avatarLastErrorMessage: err?.message,
+        avatarLastErrorAt: err ? Date.now() : d.avatarLastErrorAt,
+        avatarLastErrorKind: kind,
+        avatarAttemptHistory: history,
+        avatarSkipped: false,
+      };
+    });
   const markAvatarSkipped = () =>
     setDiag((d) => ({ ...d, avatarSkipped: true }));
+  // Reset only avatar-retry + last-error fields; preserves lastStep + permission
+  // history so support can still trace what caused the original failure.
+  const resetDiagAvatar = () =>
+    setDiag((d) => ({
+      lastStep: d.lastStep,
+      lastStepAt: d.lastStepAt,
+      lastPermissionCode: d.lastPermissionCode,
+      lastPermissionMessage: d.lastPermissionMessage,
+      lastPermissionAt: d.lastPermissionAt,
+      lastPermissionContext: d.lastPermissionContext,
+    }));
+
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
@@ -681,14 +740,18 @@ function OnboardingPage() {
       return { url: null, err: result.error as { code?: string; message?: string } };
     };
     const friendlyAvatarError = (err: { code?: string; message?: string }) => {
-      const msg = err.message || "";
-      if (err.code === "TIMEOUT") return "Photo upload timed out. Check your connection and retry.";
-      if (err.code === "42501" || /permission denied|unauthorized|forbidden/i.test(msg))
-        return "Permission denied uploading your photo. Retry, or continue without it.";
-      if (/network|fetch|failed to fetch/i.test(msg))
-        return "Network hiccup uploading your photo. Retry or skip.";
-      return "Couldn't attach your photo. Retry, or continue without it.";
+      switch (classifyAvatarError(err)) {
+        case "timeout":
+          return "Photo upload timed out (20s). Likely a slow connection — retry, or skip and add it later from your profile.";
+        case "permission":
+          return "Storage permission denied for your photo (RLS). Retry, or skip — your profile will still save with a letter avatar.";
+        case "network":
+          return "Network dropped while uploading your photo. Check your connection, then retry — or skip for now.";
+        default:
+          return "Couldn't attach your photo. Retry, or continue without it — you can add a photo later.";
+      }
     };
+
     let avatarUrl: string | null = null;
     if (avatarFile) {
       const { url, err } = await tryUploadAvatar(avatarFile);
@@ -917,27 +980,112 @@ function OnboardingPage() {
         </button>
       </header>
 
-      {diagOpen && (
-        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+      {/* 42501 permission banner — surfaces the precise failing context so
+          users (and support) can act without digging through console logs. */}
+      {diag.lastPermissionCode === "42501" && (
+        <div
+          role="alert"
+          className="relative z-10 mx-5 mt-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-100 shadow-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold uppercase tracking-[0.2em] text-red-200">
+                Permission denied · 42501
+              </p>
+              <p className="mt-1 text-red-100/90">
+                {diag.lastPermissionContext
+                  ? `Failed at: ${diag.lastPermissionContext}`
+                  : "A database permission check blocked your save."}
+              </p>
+              {diag.lastPermissionMessage && (
+                <p className="mt-1 break-words font-mono text-[10px] text-red-100/70">
+                  {diag.lastPermissionMessage}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {
-                const blob = JSON.stringify(
-                  { step, picked, diag, hasAvatarFile: !!avatarFile },
-                  null,
-                  2,
-                );
-                navigator.clipboard?.writeText(blob).then(
-                  () => toast.success("Diagnostics copied"),
-                  () => toast.error("Couldn't copy diagnostics"),
-                );
+                completing.current = false;
+                void finish();
               }}
-              className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              className="shrink-0 rounded-full border border-red-300/40 bg-red-400/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-red-50 hover:bg-red-400/20"
             >
-              Copy
+              Retry
             </button>
+          </div>
+        </div>
+      )}
+
+      {diagOpen && (
+        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    capturedAt: new Date().toISOString(),
+                    step: step + 1,
+                    totalSteps: total,
+                    picked,
+                    diag,
+                    hasAvatarFile: !!avatarFile,
+                    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+                  };
+                  const blob = JSON.stringify(payload, null, 2);
+                  navigator.clipboard?.writeText(blob).then(
+                    () => toast.success("Diagnostics copied"),
+                    () => toast.error("Couldn't copy diagnostics"),
+                  );
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Copy
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    capturedAt: new Date().toISOString(),
+                    step: step + 1,
+                    totalSteps: total,
+                    picked,
+                    diag,
+                    hasAvatarFile: !!avatarFile,
+                    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+                  };
+                  try {
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `ilwir-onboarding-diagnostics-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(url);
+                    toast.success("Diagnostics exported");
+                  } catch {
+                    toast.error("Couldn't export diagnostics");
+                  }
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Export
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetDiagAvatar();
+                  toast.success("Avatar retry state cleared");
+                }}
+                className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+              >
+                Reset
+              </button>
+            </div>
           </div>
           <dl className="mt-2 space-y-1">
             <div className="flex justify-between gap-3">
@@ -965,6 +1113,23 @@ function OnboardingPage() {
                 )}
               </>
             )}
+            {diag.lastPermissionCode && (
+              <>
+                <div className="mt-2 flex justify-between gap-3">
+                  <dt>Last permission error</dt>
+                  <dd className="font-mono text-red-400">{diag.lastPermissionCode}</dd>
+                </div>
+                {diag.lastPermissionContext && (
+                  <div className="flex justify-between gap-3">
+                    <dt>At</dt>
+                    <dd className="font-mono text-red-400/90">{diag.lastPermissionContext}</dd>
+                  </div>
+                )}
+                {diag.lastPermissionMessage && (
+                  <div className="break-words text-red-400/80">{diag.lastPermissionMessage}</div>
+                )}
+              </>
+            )}
             {(diag.avatarAttempts || diag.avatarSkipped || diag.avatarLastErrorCode) && (
               <>
                 <div className="mt-2 flex justify-between gap-3">
@@ -977,6 +1142,12 @@ function OnboardingPage() {
                     <dd className="font-mono text-amber-400">skipped</dd>
                   </div>
                 )}
+                {diag.avatarLastErrorKind && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Avatar failure</dt>
+                    <dd className="font-mono text-red-400">{diag.avatarLastErrorKind}</dd>
+                  </div>
+                )}
                 {diag.avatarLastErrorCode && (
                   <div className="flex justify-between gap-3">
                     <dt>Avatar error code</dt>
@@ -986,14 +1157,34 @@ function OnboardingPage() {
                 {diag.avatarLastErrorMessage && (
                   <div className="break-words text-red-400/90">{diag.avatarLastErrorMessage}</div>
                 )}
+                {!!diag.avatarAttemptHistory?.length && (
+                  <div className="mt-1">
+                    <dt className="text-mist/80">Retry timeline</dt>
+                    <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-mist/70">
+                      {diag.avatarAttemptHistory.slice(-5).map((ts, i, arr) => {
+                        const prev = i > 0 ? arr[i - 1] : undefined;
+                        const delta = prev ? `+${Math.round((ts - prev) / 1000)}s` : "—";
+                        return (
+                          <li key={ts} className="flex justify-between gap-3">
+                            <span>#{(diag.avatarAttempts ?? arr.length) - (arr.length - 1 - i)}</span>
+                            <span>{new Date(ts).toLocaleTimeString()}</span>
+                            <span>{delta}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </dl>
           <p className="mt-2 text-[10px] text-mist/80">
             Your progress is saved automatically — sign in again on any device to continue where you left off.
+            The diagnostics above survive page refreshes during retries.
           </p>
         </div>
       )}
+
 
 
       <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
