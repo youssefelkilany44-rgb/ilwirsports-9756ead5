@@ -323,6 +323,31 @@ function OnboardingPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  // Diagnostics: track the last successful onboarding milestone + last
+  // Supabase-style error so users (and support) can see exactly where the
+  // flow stopped instead of a generic "something went wrong".
+  const [diag, setDiag] = useState<{
+    lastStep: string;
+    lastStepAt?: number;
+    lastErrorCode?: string;
+    lastErrorMessage?: string;
+    lastErrorAt?: number;
+    lastErrorContext?: string;
+  }>({ lastStep: "mounted", lastStepAt: Date.now() });
+  const [diagOpen, setDiagOpen] = useState(false);
+  const recordDiag = (lastStep: string) =>
+    setDiag((d) => ({ ...d, lastStep, lastStepAt: Date.now() }));
+  const recordDiagError = (
+    context: string,
+    err: { code?: string; message?: string } | null | undefined,
+  ) =>
+    setDiag((d) => ({
+      ...d,
+      lastErrorContext: context,
+      lastErrorCode: err?.code,
+      lastErrorMessage: err?.message,
+      lastErrorAt: Date.now(),
+    }));
   // Pending file awaiting crop (Step 4).
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   // Track whether we've finished hydrating from localStorage so the persist
@@ -560,7 +585,9 @@ function OnboardingPage() {
     }
 
     // Optional avatar upload to public "avatars" bucket under the user's
-    // own folder. Best-effort: a failure here does not block onboarding.
+    // own folder. Best-effort: a failure here does not block onboarding —
+    // but we surface the underlying code in the diagnostics panel so users
+    // know an attached photo couldn't be saved.
     let avatarUrl: string | null = null;
     if (avatarFile) {
       try {
@@ -572,10 +599,14 @@ function OnboardingPage() {
         if (!upErr) {
           const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
           avatarUrl = pub.publicUrl;
+          recordDiag("avatar_uploaded");
           track("onboarding_avatar_uploaded", { size: avatarFile.size });
+        } else {
+          recordDiagError("avatar_upload", upErr as { code?: string; message?: string });
+          toast.warning("Couldn't attach your photo — continuing without it. You can add it later from Profile.");
         }
-      } catch {
-        // swallow — keep onboarding flowing
+      } catch (e) {
+        recordDiagError("avatar_upload", e as { message?: string });
       }
     }
 
@@ -597,6 +628,34 @@ function OnboardingPage() {
     const fallbackAvatar =
       !avatarUrl && !existing?.avatar_url && metaAvatar ? metaAvatar : null;
 
+    const friendlyError = (err: { message?: string; code?: string } | null | undefined) => {
+      const msg = err?.message || "";
+      if (err?.code === "42501" || /permission denied/i.test(msg)) {
+        return "We couldn't save your profile due to a permissions issue. Please try again — if it keeps failing, contact support.";
+      }
+      if (err?.code === "23505" || /duplicate/i.test(msg)) {
+        return "That username or profile is already taken. Please try again.";
+      }
+      if (/network|fetch|failed to fetch/i.test(msg)) {
+        return "Network hiccup while saving. Check your connection and tap Retry.";
+      }
+      return msg || "Something went wrong saving your profile. Please try again.";
+    };
+    const showRetry = (label: string, err: { code?: string; message?: string }) => {
+      recordDiagError(label, err);
+      toast.error(friendlyError(err), {
+        description: err?.code ? `Code ${err.code}` : undefined,
+        duration: 10000,
+        action: {
+          label: "Retry",
+          onClick: () => {
+            completing.current = false;
+            void finish();
+          },
+        },
+      });
+    };
+
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
     const { error: pErr } = await supabase
@@ -613,41 +672,43 @@ function OnboardingPage() {
           ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}) },
         { onConflict: "id" },
       );
-    const friendlyError = (err: { message?: string; code?: string } | null | undefined) => {
-      const msg = err?.message || "";
-      if (err?.code === "42501" || /permission denied/i.test(msg)) {
-        return "We couldn't save your profile due to a permissions issue. Please try again in a moment, or contact support if it persists.";
-      }
-      return msg || "Something went wrong. Please try again.";
-    };
     if (pErr) {
       completing.current = false;
       setBusy(false);
-      return toast.error(friendlyError(pErr));
+      showRetry("profiles_upsert", pErr);
+      return;
     }
+    recordDiag("profile_saved");
     const { error: ppErr } = await supabase
       .from("profiles_private")
       .upsert({ id: userId, jersey_size: picked.size }, { onConflict: "id" });
     if (ppErr) {
       completing.current = false;
       setBusy(false);
-      return toast.error(friendlyError(ppErr));
+      showRetry("profiles_private_upsert", ppErr);
+      return;
     }
-    const { data: sports } = await supabase
+    recordDiag("profile_private_saved");
+    const { data: sports, error: sportsErr } = await supabase
       .from("sports")
       .select("id,name,slug")
       .in("name", picked.sports);
+    if (sportsErr) recordDiagError("sports_lookup", sportsErr);
     if (sports?.length) {
       const rows = sports.map((s) => ({
         user_id: userId,
         sport_id: s.id,
         skill_level: picked.skill || "beginner",
         positions: picked.position ? [picked.position] : [] }));
-      await supabase.from("user_sports").upsert(rows, { onConflict: "user_id,sport_id" });
+      const { error: usErr } = await supabase
+        .from("user_sports")
+        .upsert(rows, { onConflict: "user_id,sport_id" });
+      if (usErr) recordDiagError("user_sports_upsert", usErr);
+      else recordDiag("user_sports_saved");
       // Mirror key answers into user_sport_prefs so recommendations + Player Card pick them up immediately.
       const skillForPrefs =
         picked.skill === "pro" ? "advanced" : (picked.skill || "any");
-      await supabase.from("user_sport_prefs").upsert(
+      const { error: uspErr } = await supabase.from("user_sport_prefs").upsert(
         {
           user_id: userId,
           favorite_sport_ids: sports.map((s) => s.id),
@@ -656,6 +717,7 @@ function OnboardingPage() {
           updated_at: new Date().toISOString() },
         { onConflict: "user_id" },
       );
+      if (uspErr) recordDiagError("user_sport_prefs_upsert", uspErr);
 
       // Seed the "tune your feed" prefs cache so favorites appear instantly
       // the first time the home discovery sheet opens — no fetch flicker.
@@ -672,6 +734,7 @@ function OnboardingPage() {
         prefs: seededPrefs }));
     }
     setBusy(false);
+    recordDiag("completed");
     trackOnce(`onboarding_completed:${userId}`, "onboarding_completed", completedProps);
     // Drop server-side profile cache so payments/participant lists pick up
     // the freshly-onboarded display name and avatar without TTL delay.
@@ -715,7 +778,73 @@ function OnboardingPage() {
           <div className="h-full rounded-full bg-gradient-emerald transition-all" style={{ width: `${progress}%` }} />
         </div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
+        <button
+          type="button"
+          onClick={() => setDiagOpen((o) => !o)}
+          aria-expanded={diagOpen}
+          aria-label="Onboarding diagnostics"
+          title="Onboarding diagnostics"
+          className="grid h-7 w-7 place-items-center rounded-full border border-border/60 bg-background/60 text-[11px] text-mist hover:text-foreground"
+        >
+          ?
+        </button>
       </header>
+
+      {diagOpen && (
+        <div className="relative z-10 mx-5 mt-3 rounded-xl border border-border/60 bg-card/80 p-3 text-xs text-mist shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold uppercase tracking-[0.2em] text-foreground/80">Diagnostics</span>
+            <button
+              type="button"
+              onClick={() => {
+                const blob = JSON.stringify(
+                  { step, picked, diag, hasAvatarFile: !!avatarFile },
+                  null,
+                  2,
+                );
+                navigator.clipboard?.writeText(blob).then(
+                  () => toast.success("Diagnostics copied"),
+                  () => toast.error("Couldn't copy diagnostics"),
+                );
+              }}
+              className="text-[10px] uppercase tracking-[0.2em] text-mist hover:text-foreground"
+            >
+              Copy
+            </button>
+          </div>
+          <dl className="mt-2 space-y-1">
+            <div className="flex justify-between gap-3">
+              <dt>Last successful step</dt>
+              <dd className="font-mono text-foreground/90">{diag.lastStep}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>Current step</dt>
+              <dd className="font-mono text-foreground/90">{step + 1}/{total}</dd>
+            </div>
+            {diag.lastErrorContext && (
+              <>
+                <div className="flex justify-between gap-3">
+                  <dt>Last error</dt>
+                  <dd className="font-mono text-red-400">{diag.lastErrorContext}</dd>
+                </div>
+                {diag.lastErrorCode && (
+                  <div className="flex justify-between gap-3">
+                    <dt>Code</dt>
+                    <dd className="font-mono text-red-400">{diag.lastErrorCode}</dd>
+                  </div>
+                )}
+                {diag.lastErrorMessage && (
+                  <div className="break-words text-red-400/90">{diag.lastErrorMessage}</div>
+                )}
+              </>
+            )}
+          </dl>
+          <p className="mt-2 text-[10px] text-mist/80">
+            Your progress is saved automatically — sign in again on any device to continue where you left off.
+          </p>
+        </div>
+      )}
+
 
       <main className="relative z-10 flex flex-1 flex-col px-5 py-6">
         <AnimatePresence mode="wait">
