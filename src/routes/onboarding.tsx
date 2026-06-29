@@ -410,6 +410,8 @@ function OnboardingPage() {
       setPicked(resumed.picked as typeof picked);
       setAvatarPreview(resumed.avatarPreview);
     }
+    const savedDiag = loadDiagState();
+    if (savedDiag) setDiag(savedDiag);
     hydrated.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -426,6 +428,18 @@ function OnboardingPage() {
       /* ignore quota / privacy mode */
     }
   }, [step, picked, avatarPreview]);
+
+  // Diagnostics persistence — survives refresh/retry so the panel never
+  // forgets the last successful step or the last Supabase error code.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!hydrated.current) return;
+    try {
+      window.localStorage.setItem(DIAG_KEY, JSON.stringify(diag));
+    } catch {
+      /* ignore */
+    }
+  }, [diag]);
 
   // If we restored an avatar preview from a previous session, rebuild a File
   // from the data URL so the upload at finish() still has bytes to send.
