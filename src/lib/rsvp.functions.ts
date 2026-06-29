@@ -442,6 +442,16 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       inWindow.sort((a, b) => b.dt - a.dt)[0] ??
       null;
 
+    const minsUntilKickoff = Math.round((kickoff - Date.now()) / 60_000);
+    const matchedWindow: VenuePrayerContext["matched_reminder_window"] =
+      minsUntilKickoff <= 50 && minsUntilKickoff >= 30
+        ? "T-45m"
+        : minsUntilKickoff <= 75 && minsUntilKickoff > 50
+          ? "T-60m"
+          : minsUntilKickoff <= 105 && minsUntilKickoff > 75
+            ? "T-90m"
+            : null;
+
     if (!preferred) {
       return {
         prayer: null,
@@ -449,6 +459,9 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
         time: null,
         before_kickoff: false,
         venue_name: venueName,
+        minutes_before_kickoff: null,
+        matched_reminder_window: matchedWindow,
+        minutes_until_kickoff: minsUntilKickoff,
       };
     }
     return {
@@ -457,5 +470,8 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       time: preferred.time,
       before_kickoff: true,
       venue_name: venueName,
+      minutes_before_kickoff: Math.round((kickoff - preferred.dt) / 60_000),
+      matched_reminder_window: matchedWindow,
+      minutes_until_kickoff: minsUntilKickoff,
     };
   });
