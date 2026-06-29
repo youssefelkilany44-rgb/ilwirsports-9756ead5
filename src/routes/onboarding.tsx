@@ -639,29 +639,72 @@ function OnboardingPage() {
 
     // Optional avatar upload to public "avatars" bucket under the user's
     // own folder. Best-effort: a failure here does not block onboarding —
-    // but we surface the underlying code in the diagnostics panel so users
-    // know an attached photo couldn't be saved.
+    // but we surface the underlying code in the diagnostics panel AND offer
+    // a one-tap retry that handles timeouts + permission-denied gracefully.
+    const tryUploadAvatar = async (
+      file: File,
+    ): Promise<{ url: string | null; err?: { code?: string; message?: string } }> => {
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `${userId}/avatar-${Date.now()}.${ext}`;
+      const uploadPromise = supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true, contentType: file.type });
+      const timeoutPromise = new Promise<{ error: { code: string; message: string } }>(
+        (resolve) =>
+          window.setTimeout(
+            () => resolve({ error: { code: "TIMEOUT", message: "Upload timed out after 20s" } }),
+            20000,
+          ),
+      );
+      const result = (await Promise.race([uploadPromise, timeoutPromise])) as
+        | { error: { code?: string; message?: string } | null }
+        | { error: { code: string; message: string } };
+      if (!result.error) {
+        const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+        return { url: pub.publicUrl };
+      }
+      return { url: null, err: result.error as { code?: string; message?: string } };
+    };
+    const friendlyAvatarError = (err: { code?: string; message?: string }) => {
+      const msg = err.message || "";
+      if (err.code === "TIMEOUT") return "Photo upload timed out. Check your connection and retry.";
+      if (err.code === "42501" || /permission denied|unauthorized|forbidden/i.test(msg))
+        return "Permission denied uploading your photo. Retry, or continue without it.";
+      if (/network|fetch|failed to fetch/i.test(msg))
+        return "Network hiccup uploading your photo. Retry or skip.";
+      return "Couldn't attach your photo. Retry, or continue without it.";
+    };
     let avatarUrl: string | null = null;
     if (avatarFile) {
-      try {
-        const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase();
-        const path = `${userId}/avatar-${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("avatars")
-          .upload(path, avatarFile, { upsert: true, contentType: avatarFile.type });
-        if (!upErr) {
-          const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
-          avatarUrl = pub.publicUrl;
-          recordDiag("avatar_uploaded");
-          track("onboarding_avatar_uploaded", { size: avatarFile.size });
-        } else {
-          recordDiagError("avatar_upload", upErr as { code?: string; message?: string });
-          toast.warning("Couldn't attach your photo — continuing without it. You can add it later from Profile.");
-        }
-      } catch (e) {
-        recordDiagError("avatar_upload", e as { message?: string });
+      const { url, err } = await tryUploadAvatar(avatarFile);
+      if (url) {
+        avatarUrl = url;
+        recordDiag("avatar_uploaded");
+        track("onboarding_avatar_uploaded", { size: avatarFile.size });
+      } else if (err) {
+        recordDiagError("avatar_upload", err);
+        toast.error(friendlyAvatarError(err), {
+          description: err.code ? `Code ${err.code}` : undefined,
+          duration: 12000,
+          action: {
+            label: "Retry photo",
+            onClick: async () => {
+              const retry = await tryUploadAvatar(avatarFile);
+              if (retry.url) {
+                recordDiag("avatar_uploaded_retry");
+                toast.success("Photo attached. Tap Complete again to save.");
+              } else if (retry.err) {
+                recordDiagError("avatar_upload_retry", retry.err);
+                toast.error(friendlyAvatarError(retry.err), {
+                  description: retry.err.code ? `Code ${retry.err.code}` : undefined,
+                });
+              }
+            },
+          },
+        });
       }
     }
+
 
     // Belt-and-braces: if the trigger missed it (e.g. legacy users predating
     // the Google-metadata fix), fill display_name + avatar_url from auth
