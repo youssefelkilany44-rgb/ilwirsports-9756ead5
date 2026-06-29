@@ -4609,6 +4609,8 @@ export type Database = {
           payout_bank_name: string | null
           payout_bank_verified_at: string | null
           payout_holder_name: string | null
+          phone: string | null
+          phone_verified_at: string | null
           updated_at: string
           username: string | null
           verification_celebrated_at: string | null
@@ -4639,6 +4641,8 @@ export type Database = {
           payout_bank_name?: string | null
           payout_bank_verified_at?: string | null
           payout_holder_name?: string | null
+          phone?: string | null
+          phone_verified_at?: string | null
           updated_at?: string
           username?: string | null
           verification_celebrated_at?: string | null
@@ -4669,6 +4673,8 @@ export type Database = {
           payout_bank_name?: string | null
           payout_bank_verified_at?: string | null
           payout_holder_name?: string | null
+          phone?: string | null
+          phone_verified_at?: string | null
           updated_at?: string
           username?: string | null
           verification_celebrated_at?: string | null
