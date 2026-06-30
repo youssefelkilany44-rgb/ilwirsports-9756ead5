@@ -214,6 +214,13 @@ export async function runPlaceConfirmCall(
   if (!profAny.phone) return { ok: false, skipped: "no_phone" };
   if (profAny.allow_ai_calls === false) return { ok: false, skipped: "opted_out" };
 
+  const normalized = normalizeToE164(profAny.phone);
+  if (!normalized.ok) {
+    return { ok: false, skipped: "bad_phone", reason: describeNormalizeError(normalized) };
+  }
+  const e164Phone = normalized.e164;
+
+
   // Session context
   const { data: session } = await supabaseAdmin
     .from("sessions")
