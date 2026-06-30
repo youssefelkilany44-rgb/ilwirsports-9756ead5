@@ -162,7 +162,7 @@ export async function runPlaceConfirmCall(
   ok: boolean;
   attempt_id?: string;
   bland_call_id?: string | null;
-  skipped?: "no_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
+  skipped?: "no_phone" | "bad_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
   reason?: string;
 }> {
   const apiKey = process.env.BLAND_API_KEY;
