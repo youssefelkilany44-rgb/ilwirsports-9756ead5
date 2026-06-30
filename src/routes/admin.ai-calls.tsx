@@ -264,6 +264,17 @@ function AuditPanel() {
             onChange={(e) => setUserId(e.target.value)}
             aria-invalid={!!userId && !isUuid(userId)}
           />
+          <Input
+            placeholder="Actor ID (UUID)"
+            value={actorId}
+            onChange={(e) => setActorId(e.target.value)}
+            aria-invalid={!!actorId && !isUuid(actorId)}
+          />
+          <Input
+            placeholder="Bland call ID"
+            value={blandCallId}
+            onChange={(e) => setBlandCallId(e.target.value)}
+          />
           <Select value={action} onValueChange={setAction}>
             <SelectTrigger>
               <SelectValue />
