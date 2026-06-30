@@ -39,6 +39,8 @@ type ResumeState = {
     position: string;
     positionSport: string;
     size: string;
+    gender: string;
+    phone: string;
   };
   avatarPreview: string | null;
 };
@@ -51,13 +53,15 @@ function loadResumeState(): ResumeState | null {
     if (typeof parsed.step !== "number") return null;
     const p = parsed.picked ?? ({} as ResumeState["picked"]);
     return {
-      step: Math.max(0, Math.min(4, parsed.step)),
+      step: Math.max(0, Math.min(6, parsed.step)),
       picked: {
         sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
         skill: typeof p.skill === "string" ? p.skill : "",
         position: typeof p.position === "string" ? p.position : "",
         positionSport: typeof p.positionSport === "string" ? p.positionSport : "",
-        size: typeof p.size === "string" ? p.size : "" },
+        size: typeof p.size === "string" ? p.size : "",
+        gender: typeof p.gender === "string" ? p.gender : "",
+        phone: typeof p.phone === "string" ? p.phone : "" },
       avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null };
   } catch {
     return null;
