@@ -108,18 +108,24 @@ function AuditPanel() {
   const [q, setQ] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [userId, setUserId] = useState("");
+  const [actorId, setActorId] = useState("");
+  const [blandCallId, setBlandCallId] = useState("");
   const [action, setAction] = useState<string>("any");
   const [whStatus, setWhStatus] = useState<string>("any");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
   const [fromLocal, setFromLocal] = useState(""); // datetime-local string
   const [toLocal, setToLocal] = useState("");
   const [page, setPage] = useState(0);
+  const [detailRow, setDetailRow] = useState<AuditRow | null>(null);
+  const [exporting, setExporting] = useState(false);
   const PAGE_SIZE = 50;
 
   const buildFilters = () => ({
     q: q.trim() || undefined,
     session_id: isUuid(sessionId) ? sessionId : undefined,
     user_id: isUuid(userId) ? userId : undefined,
+    actor_id: isUuid(actorId) ? actorId : undefined,
+    bland_call_id: blandCallId.trim() || undefined,
     action: action !== "any" ? (action as any) : undefined,
     webhook_status: whStatus !== "any" ? whStatus : undefined,
     from_iso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
@@ -149,7 +155,7 @@ function AuditPanel() {
     void refresh(0);
   };
 
-  const exportCsv = () => {
+  const rowsToCsv = (data: AuditRow[]) => {
     const headers = [
       "created_at", "action", "actor_id", "actor_email", "actor_name",
       "session_id", "user_id", "bland_call_id", "status", "answer",
@@ -161,7 +167,7 @@ function AuditPanel() {
       return /[",\n]/.test(s) ? `"${s}"` : s;
     };
     const lines = [headers.join(",")];
-    for (const r of rows) {
+    for (const r of data) {
       const m = r.metadata ?? {};
       lines.push([
         r.created_at, r.action, r.actor_id ?? "", r.actor_email ?? "",
@@ -176,7 +182,11 @@ function AuditPanel() {
         JSON.stringify(m),
       ].map(esc).join(","));
     }
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    return lines.join("\n");
+  };
+
+  const downloadCsv = (csv: string, count: number) => {
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -185,7 +195,31 @@ function AuditPanel() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${rows.length} rows`);
+    toast.success(`Exported ${count} rows`);
+  };
+
+  const exportAllCsv = async () => {
+    setExporting(true);
+    try {
+      const PAGE = 500;
+      const all: AuditRow[] = [];
+      let offset = 0;
+      let totalCount = Infinity;
+      while (offset < totalCount && all.length < 10000) {
+        const res = await load({
+          data: { ...buildFilters(), limit: PAGE, offset },
+        });
+        all.push(...(res.rows as AuditRow[]));
+        totalCount = res.total ?? all.length;
+        if (!res.rows || res.rows.length < PAGE) break;
+        offset += PAGE;
+      }
+      downloadCsv(rowsToCsv(all), all.length);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    } finally {
+      setExporting(false);
+    }
   };
 
   useEffect(() => {
