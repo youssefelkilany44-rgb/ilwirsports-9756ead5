@@ -1072,6 +1072,10 @@ function SessionDetailPageInner() {
             initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
           />
           <PrayerContextPanel sessionId={sessionId} />
+          <AiConfirmCallsPanel
+            sessionId={sessionId}
+            initialEnabled={Boolean((s as any).ai_calls_enabled)}
+          />
           <RsvpAuditTrail sessionId={sessionId} />
         </section>
       )}
