@@ -203,6 +203,7 @@ import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
 import { Route as AdminArticleClustersRouteImport } from './routes/admin.article-clusters'
 import { Route as AdminAnnouncementsRouteImport } from './routes/admin.announcements'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
+import { Route as AdminAiCallsRouteImport } from './routes/admin.ai-calls'
 import { Route as TabsStoreRouteImport } from './routes/_tabs.store'
 import { Route as TabsSessionsRouteImport } from './routes/_tabs.sessions'
 import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
@@ -1316,6 +1317,11 @@ const AdminAnalyticsRoute = AdminAnalyticsRouteImport.update({
   path: '/analytics',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminAiCallsRoute = AdminAiCallsRouteImport.update({
+  id: '/ai-calls',
+  path: '/ai-calls',
+  getParentRoute: () => AdminRoute,
+} as any)
 const TabsStoreRoute = TabsStoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -2087,6 +2093,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
+  '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
@@ -2408,6 +2415,7 @@ export interface FileRoutesByTo {
   '/profile': typeof TabsProfileRoute
   '/sessions': typeof TabsSessionsRoute
   '/store': typeof TabsStoreRoute
+  '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
@@ -2731,6 +2739,7 @@ export interface FileRoutesById {
   '/_tabs/profile': typeof TabsProfileRoute
   '/_tabs/sessions': typeof TabsSessionsRoute
   '/_tabs/store': typeof TabsStoreRoute
+  '/admin/ai-calls': typeof AdminAiCallsRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/announcements': typeof AdminAnnouncementsRoute
   '/admin/article-clusters': typeof AdminArticleClustersRoute
@@ -3057,6 +3066,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sessions'
     | '/store'
+    | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
     | '/admin/article-clusters'
@@ -3378,6 +3388,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/sessions'
     | '/store'
+    | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
     | '/admin/article-clusters'
@@ -3700,6 +3711,7 @@ export interface FileRouteTypes {
     | '/_tabs/profile'
     | '/_tabs/sessions'
     | '/_tabs/store'
+    | '/admin/ai-calls'
     | '/admin/analytics'
     | '/admin/announcements'
     | '/admin/article-clusters'
@@ -5477,6 +5489,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAnalyticsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/ai-calls': {
+      id: '/admin/ai-calls'
+      path: '/ai-calls'
+      fullPath: '/admin/ai-calls'
+      preLoaderRoute: typeof AdminAiCallsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_tabs/store': {
       id: '/_tabs/store'
       path: '/store'
@@ -6574,6 +6593,7 @@ const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
 )
 
 interface AdminRouteChildren {
+  AdminAiCallsRoute: typeof AdminAiCallsRoute
   AdminAnalyticsRoute: typeof AdminAnalyticsRoute
   AdminAnnouncementsRoute: typeof AdminAnnouncementsRoute
   AdminArticleClustersRoute: typeof AdminArticleClustersRoute
@@ -6650,6 +6670,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminAiCallsRoute: AdminAiCallsRoute,
   AdminAnalyticsRoute: AdminAnalyticsRoute,
   AdminAnnouncementsRoute: AdminAnnouncementsRoute,
   AdminArticleClustersRoute: AdminArticleClustersRoute,

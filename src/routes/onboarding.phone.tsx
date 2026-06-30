@@ -17,13 +17,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { Loader2, ShieldCheck, Phone as PhoneIcon, ChevronRight, Sparkles } from "lucide-react";
+import { Loader2, ShieldCheck, Phone as PhoneIcon, ChevronRight, Sparkles, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { track } from "@/lib/analytics";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
+
 
 /** Single config flag — flip to false to make the step skippable everywhere. */
 export const PHONE_REQUIRED_AT_ONBOARDING = true;
@@ -49,12 +51,12 @@ export const Route = createFileRoute("/onboarding/phone")({
 
 const SKIP_KEY = "ilwir:phone-skipped";
 
-function normalizePhone(raw: string): string | null {
-  const trimmed = raw.replace(/[\s()-]/g, "");
-  if (/^\+[1-9]\d{6,14}$/.test(trimmed)) return trimmed;
-  if (/^0?\d{8,11}$/.test(trimmed)) return "+60" + trimmed.replace(/^0/, "");
-  return null;
-}
+/**
+ * Canonical normalizer is `normalizeToE164` from src/lib/phone-e164.ts —
+ * same code path the Bland call pipeline uses, so what you see here is
+ * exactly what will/won't dial.
+ */
+
 
 function PhoneOnboardingPage() {
   const navigate = useNavigate();
@@ -68,6 +70,15 @@ function PhoneOnboardingPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [hydrating, setHydrating] = useState(true);
+
+  // Live E.164 validation — same normalizer as the Bland call pipeline.
+  const validation = useMemo(() => {
+    if (!phoneRaw.trim()) return { state: "empty" as const };
+    const r = normalizeToE164(phoneRaw);
+    if (r.ok) return { state: "valid" as const, e164: r.e164 };
+    return { state: "invalid" as const, message: describeNormalizeError(r) };
+  }, [phoneRaw]);
+
 
   // If a number is already saved, skip straight through.
   useEffect(() => {
@@ -93,11 +104,16 @@ function PhoneOnboardingPage() {
 
   const save = async () => {
     setErr(null);
-    const e164 = normalizePhone(phoneRaw);
-    if (!e164) {
-      setErr("Enter a valid number, e.g. +60 12 345 6789");
+    if (validation.state !== "valid") {
+      setErr(
+        validation.state === "empty"
+          ? "Enter your number first."
+          : `${validation.message} Try +60 12 345 6789.`,
+      );
       return;
     }
+    const e164 = validation.e164;
+
     setBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
@@ -188,7 +204,15 @@ function PhoneOnboardingPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-mist">
               Mobile number
             </span>
-            <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-background px-3">
+            <div
+              className={`mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors ${
+                validation.state === "invalid"
+                  ? "border-rose-500/40"
+                  : validation.state === "valid"
+                    ? "border-emerald-500/40"
+                    : "border-white/10"
+              }`}
+            >
               <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
               <Input
                 inputMode="tel"
@@ -198,13 +222,34 @@ function PhoneOnboardingPage() {
                 value={phoneRaw}
                 onChange={(e) => { setPhoneRaw(e.target.value); setErr(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
-                aria-invalid={!!err}
-                aria-describedby={err ? "phone-err" : undefined}
+                aria-invalid={validation.state === "invalid" || !!err}
+                aria-describedby={
+                  validation.state === "invalid"
+                    ? "phone-live"
+                    : err
+                      ? "phone-err"
+                      : validation.state === "valid"
+                        ? "phone-live"
+                        : undefined
+                }
               />
+              {validation.state === "valid" && (
+                <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+              )}
             </div>
             <span className="mt-1 block text-[11px] text-mist/70">
               Default country: Malaysia (+60). Use full international format for others.
             </span>
+            {validation.state === "valid" && (
+              <p id="phone-live" className="mt-1 text-[11px] text-emerald-300">
+                Will dial as <span className="font-mono">{validation.e164}</span>
+              </p>
+            )}
+            {validation.state === "invalid" && (
+              <p id="phone-live" role="alert" className="mt-1 text-[11px] text-rose-300">
+                {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
+              </p>
+            )}
           </label>
           {err && (
             <p id="phone-err" role="alert" className="text-xs text-rose-300">{err}</p>
@@ -212,12 +257,13 @@ function PhoneOnboardingPage() {
           <Button
             className="w-full"
             onClick={save}
-            disabled={busy || !phoneRaw.trim()}
+            disabled={busy || validation.state !== "valid"}
           >
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Save number
             <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
+
           <button
             type="button"
             onClick={skip}

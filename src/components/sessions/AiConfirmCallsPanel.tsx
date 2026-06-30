@@ -22,10 +22,16 @@ type ReportPlayer = {
   display_name: string;
   latest_status: string;
   try_number: number;
+  tries_used: number;
+  tries_remaining: number;
+  retry_scheduled: boolean;
+  skip_reason: string | null;
+  bland_call_id: string | null;
   answer: string | null;
   summary: string | null;
   updated_at: string;
 };
+
 
 type Allowance = {
   tier: string;
@@ -285,6 +291,17 @@ export function AiConfirmCallsPanel({
                   </span>
                   <StatusBadge status={p.latest_status} tries={p.try_number} />
                 </button>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-mist/80">
+                  <span>tries {p.tries_used}/3</span>
+                  {p.latest_status === "calling" && <span className="text-amber-300">waiting on webhook…</span>}
+                  {p.retry_scheduled && <span className="text-sky-300">retry scheduled ({p.tries_remaining} left)</span>}
+                  {p.skip_reason && <span className="text-rose-300">skip: {p.skip_reason}</span>}
+                  {p.bland_call_id && (
+                    <span className="font-mono text-mist/60">
+                      bland:{p.bland_call_id.slice(0, 10)}
+                    </span>
+                  )}
+                </div>
                 {expanded === p.user_id && p.summary && (
                   <p className="mt-2 rounded-md bg-onyx/60 px-3 py-2 text-[12px] text-mist">
                     "{p.summary}"
@@ -292,6 +309,7 @@ export function AiConfirmCallsPanel({
                 )}
               </li>
             ))}
+
           </ul>
         </div>
       ) : (

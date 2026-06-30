@@ -1,0 +1,519 @@
+/**
+ * Admin · AI Confirm Calls
+ *
+ * Searchable, filterable, sortable audit feed for every ai_call.* event in
+ * admin_audit_log, plus a synthetic-session dry-run simulator that shows
+ * the exact decision the live pipeline would take (call / skip + reason)
+ * without touching Bland or session_call_attempts.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { requireAdminSession } from "@/lib/admin-guard";
+import { listAiCallAudits, simulateAiConfirm } from "@/lib/ai-call-admin.functions";
+
+export const Route = createFileRoute("/admin/ai-calls")({
+  beforeLoad: ({ location }) =>
+    requireAdminSession("/admin/ai-calls", location.pathname),
+  head: () => ({
+    meta: [
+      { title: "AI Confirm Calls · ILWIR Admin" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
+  component: AiCallsAdminScreen,
+});
+
+type AuditRow = {
+  id: string;
+  created_at: string;
+  actor_id: string | null;
+  actor_email: string | null;
+  action: string;
+  resource_id: string | null;
+  metadata: Record<string, any> | null;
+  actor: { display_name?: string | null; username?: string | null } | null;
+};
+
+const ACTIONS = [
+  { value: "any", label: "Any action" },
+  { value: "ai_call.trigger.manual", label: "Manual trigger" },
+  { value: "ai_call.trigger.auto", label: "Auto trigger" },
+  { value: "ai_call.placed", label: "Placed" },
+  { value: "ai_call.skipped", label: "Skipped" },
+  { value: "ai_call.webhook", label: "Webhook outcome" },
+  { value: "ai_call.toggle", label: "Toggle" },
+] as const;
+
+const WEBHOOK_STATUSES = [
+  { value: "any", label: "Any status" },
+  { value: "answered", label: "Answered" },
+  { value: "no_answer", label: "No answer" },
+  { value: "voicemail", label: "Voicemail" },
+  { value: "failed", label: "Failed" },
+] as const;
+
+function AiCallsAdminScreen() {
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6">
+      <header className="space-y-1">
+        <h1 className="font-display text-2xl font-bold text-pearl">
+          AI Confirm Calls
+        </h1>
+        <p className="text-sm text-mist">
+          Audit log + dry-run simulator. No real calls are placed from this page.
+        </p>
+      </header>
+      <SimulatePanel />
+      <AuditPanel />
+    </div>
+  );
+}
+
+/* ───────────────────────── Audit panel ───────────────────────── */
+
+function AuditPanel() {
+  const load = useServerFn(listAiCallAudits);
+  const [rows, setRows] = useState<AuditRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [q, setQ] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [userId, setUserId] = useState("");
+  const [action, setAction] = useState<string>("any");
+  const [whStatus, setWhStatus] = useState<string>("any");
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+
+  const refresh = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await load({
+        data: {
+          q: q.trim() || undefined,
+          session_id: isUuid(sessionId) ? sessionId : undefined,
+          user_id: isUuid(userId) ? userId : undefined,
+          action: action !== "any" ? (action as any) : undefined,
+          webhook_status: whStatus !== "any" ? whStatus : undefined,
+          sort,
+          limit: 100,
+          offset: 0,
+        },
+      });
+      setRows(res.rows as AuditRow[]);
+      setTotal(res.total);
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't load audit log.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Search className="h-4 w-4" /> Audit log
+        </CardTitle>
+        <CardDescription>
+          {total} event{total === 1 ? "" : "s"} match your filters. Sorted by{" "}
+          {sort === "newest" ? "newest first" : "oldest first"}.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          <Input
+            placeholder="Search email / session / user / bland call id…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void refresh();
+            }}
+          />
+          <Input
+            placeholder="Session ID (UUID)"
+            value={sessionId}
+            onChange={(e) => setSessionId(e.target.value)}
+            aria-invalid={!!sessionId && !isUuid(sessionId)}
+          />
+          <Input
+            placeholder="Player user ID (UUID)"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            aria-invalid={!!userId && !isUuid(userId)}
+          />
+          <Select value={action} onValueChange={setAction}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ACTIONS.map((a) => (
+                <SelectItem key={a.value} value={a.value}>
+                  {a.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={whStatus} onValueChange={setWhStatus}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {WEBHOOK_STATUSES.map((s) => (
+                <SelectItem key={s.value} value={s.value}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={sort} onValueChange={(v) => setSort(v as any)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">Newest first</SelectItem>
+              <SelectItem value="oldest">Oldest first</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={refresh} disabled={loading}>
+            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Apply filters
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setQ("");
+              setSessionId("");
+              setUserId("");
+              setAction("any");
+              setWhStatus("any");
+              setSort("newest");
+              setTimeout(refresh, 0);
+            }}
+          >
+            Reset
+          </Button>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
+            {error}
+          </p>
+        )}
+
+        <div className="overflow-x-auto rounded-lg border border-pearl/10">
+          <table className="min-w-full text-left text-xs">
+            <thead className="bg-pearl/[0.04] text-[10px] uppercase tracking-wide text-mist">
+              <tr>
+                <th className="px-3 py-2">When</th>
+                <th className="px-3 py-2">Action</th>
+                <th className="px-3 py-2">Actor</th>
+                <th className="px-3 py-2">Session</th>
+                <th className="px-3 py-2">Player</th>
+                <th className="px-3 py-2">Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-pearl/5">
+              {rows.length === 0 && !loading ? (
+                <tr>
+                  <td colSpan={6} className="px-3 py-6 text-center text-mist">
+                    No events match these filters.
+                  </td>
+                </tr>
+              ) : null}
+              {rows.map((r) => {
+                const meta = r.metadata ?? {};
+                const sid = (meta.session_id as string) ?? r.resource_id ?? "";
+                const uid = (meta.user_id as string) ?? "";
+                const blandId = (meta.bland_call_id as string) ?? null;
+                const status = (meta.status as string) ?? null;
+                const answer = (meta.answer as string) ?? null;
+                return (
+                  <tr key={r.id} className="align-top">
+                    <td className="px-3 py-2 text-mist">
+                      {new Date(r.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2">
+                      <ActionBadge action={r.action} status={status} />
+                    </td>
+                    <td className="px-3 py-2 text-pearl">
+                      {r.actor?.display_name ?? r.actor_email ?? r.actor_id?.slice(0, 8) ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-mist">
+                      {sid ? sid.slice(0, 8) + "…" : "—"}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-mist">
+                      {uid ? uid.slice(0, 8) + "…" : "—"}
+                    </td>
+                    <td className="px-3 py-2 text-mist">
+                      {answer && <span className="mr-2 text-pearl">answer: {answer}</span>}
+                      {meta.try_number ? <span className="mr-2">try {meta.try_number}/3</span> : null}
+                      {meta.error ? <span className="mr-2 text-rose-300">err: {String(meta.error).slice(0, 80)}</span> : null}
+                      {blandId ? (
+                        <span className="font-mono text-[10px] text-mist/70">bland:{blandId.slice(0, 10)}</span>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActionBadge({ action, status }: { action: string; status: string | null }) {
+  const map: Record<string, string> = {
+    "ai_call.trigger.manual": "bg-amber-500/15 text-amber-200",
+    "ai_call.trigger.auto": "bg-sky-500/15 text-sky-200",
+    "ai_call.placed": "bg-emerald-500/15 text-emerald-200",
+    "ai_call.skipped": "bg-mist/15 text-mist",
+    "ai_call.webhook": "bg-purple-500/15 text-purple-200",
+    "ai_call.toggle": "bg-pearl/10 text-pearl",
+  };
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${map[action] ?? "bg-pearl/10 text-pearl"}`}>
+      {action.replace("ai_call.", "")}
+      {status ? ` · ${status}` : ""}
+    </span>
+  );
+}
+
+function isUuid(s: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+}
+
+/* ───────────────────────── Simulate panel ───────────────────────── */
+
+type SimPlayer = {
+  display_name: string;
+  phone: string;
+  rsvp_status: "pending" | "in" | "late" | "out";
+  reconfirmed: boolean;
+  allow_ai_calls: boolean;
+  prior_tries: number;
+};
+
+function blankPlayer(): SimPlayer {
+  return {
+    display_name: "Player",
+    phone: "012-345 6789",
+    rsvp_status: "pending",
+    reconfirmed: false,
+    allow_ai_calls: true,
+    prior_tries: 0,
+  };
+}
+
+function SimulatePanel() {
+  const sim = useServerFn(simulateAiConfirm);
+  const [players, setPlayers] = useState<SimPlayer[]>([
+    { ...blankPlayer(), display_name: "Yusuf" },
+    { ...blankPlayer(), display_name: "Hakim", phone: "" },
+    { ...blankPlayer(), display_name: "Faiz", rsvp_status: "in", reconfirmed: true },
+  ]);
+  const [placedAlready, setPlacedAlready] = useState(0);
+  const [hasPro, setHasPro] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<any | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const res = await sim({
+        data: { players, already_placed_in_session: placedAlready, host_has_pro: hasPro },
+      });
+      setResult(res);
+      toast.success(`Dry-run: ${res.summary.will_call} would call · ${res.summary.will_skip} would skip`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Simulation failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const update = (i: number, patch: Partial<SimPlayer>) => {
+    setPlayers((arr) => arr.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Wand2 className="h-4 w-4" /> Simulate pending players
+        </CardTitle>
+        <CardDescription>
+          Dry-run only — projects what would happen if these players hit the AI confirm
+          pipeline. No Bland calls placed, no RSVP changes.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="flex items-center gap-2 text-sm text-mist">
+            Already placed this session
+            <Input
+              type="number"
+              min={0}
+              max={20}
+              className="w-20"
+              value={placedAlready}
+              onChange={(e) => setPlacedAlready(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-mist">
+            <input
+              type="checkbox"
+              checked={hasPro}
+              onChange={(e) => setHasPro(e.target.checked)}
+            />
+            Host has Pro+ (or trial)
+          </label>
+        </div>
+
+        <div className="space-y-2">
+          {players.map((p, i) => (
+            <div
+              key={i}
+              className="grid gap-2 rounded-lg border border-pearl/10 bg-pearl/[0.02] p-3 md:grid-cols-[1.2fr_1.4fr_0.9fr_0.6fr_0.8fr_0.6fr_auto]"
+            >
+              <Input
+                placeholder="Name"
+                value={p.display_name}
+                onChange={(e) => update(i, { display_name: e.target.value })}
+              />
+              <Input
+                placeholder="+60 12-345 6789"
+                value={p.phone}
+                onChange={(e) => update(i, { phone: e.target.value })}
+              />
+              <Select
+                value={p.rsvp_status}
+                onValueChange={(v) => update(i, { rsvp_status: v as any })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">pending</SelectItem>
+                  <SelectItem value="in">in</SelectItem>
+                  <SelectItem value="late">late</SelectItem>
+                  <SelectItem value="out">out</SelectItem>
+                </SelectContent>
+              </Select>
+              <label className="flex items-center gap-1 text-[11px] text-mist">
+                <input
+                  type="checkbox"
+                  checked={p.reconfirmed}
+                  onChange={(e) => update(i, { reconfirmed: e.target.checked })}
+                />
+                reconf.
+              </label>
+              <label className="flex items-center gap-1 text-[11px] text-mist">
+                <input
+                  type="checkbox"
+                  checked={p.allow_ai_calls}
+                  onChange={(e) => update(i, { allow_ai_calls: e.target.checked })}
+                />
+                opt-in
+              </label>
+              <Input
+                type="number"
+                min={0}
+                max={3}
+                value={p.prior_tries}
+                onChange={(e) => update(i, { prior_tries: Math.max(0, Number(e.target.value) || 0) })}
+                aria-label="prior tries"
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setPlayers((arr) => arr.filter((_, idx) => idx !== i))}
+                aria-label="Remove player"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setPlayers((arr) => [...arr, blankPlayer()])}
+            disabled={players.length >= 20}
+          >
+            <Plus className="mr-1 h-4 w-4" /> Add player
+          </Button>
+          <Button onClick={run} disabled={busy || players.length === 0}>
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Run dry-run
+          </Button>
+        </div>
+
+        {result ? (
+          <div className="rounded-lg border border-pearl/10 bg-onyx/40 p-3">
+            <p className="mb-2 text-xs text-mist">
+              <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
+              <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
+              usage after:{" "}
+              <strong className="text-pearl">
+                {result.summary.session_used_after}/{result.summary.session_cap}
+              </strong>
+            </p>
+            <ul className="space-y-1 text-xs">
+              {result.decisions.map((d: any, i: number) => (
+                <li key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-pearl/[0.02] px-2 py-1.5">
+                  <span className="font-semibold text-pearl">{d.player}</span>
+                  {d.decision.action === "call" ? (
+                    <>
+                      <Badge variant="default">CALL</Badge>
+                      <span className="font-mono text-mist">{d.decision.phone_e164}</span>
+                      <span className="text-mist">try {d.decision.try_number}/3</span>
+                    </>
+                  ) : (
+                    <>
+                      <Badge variant="secondary">SKIP</Badge>
+                      <span className="text-rose-200">{d.decision.reason}</span>
+                      {d.decision.detail ? <span className="text-mist">— {d.decision.detail}</span> : null}
+                    </>
+                  )}
+                  <span className="ml-auto text-[10px] text-mist">→ rsvp: {d.projected_rsvp}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
