@@ -93,15 +93,20 @@ export function AiConfirmCallsPanel({
   const [toggling, setToggling] = useState(false);
   const [calling, setCalling] = useState(false);
   const [players, setPlayers] = useState<ReportPlayer[]>([]);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [stats, setStats] = useState<{ fired: number; skipped: number } | null>(null);
 
   const refresh = useCallback(() => {
     loadReport({ data: { session_id: sessionId } })
-      .then((r) => setPlayers(r.players as ReportPlayer[]))
+      .then((r) => {
+        setPlayers(r.players as ReportPlayer[]);
+        setAllowance((r as any).allowance ?? null);
+      })
       .catch((e) => setError(e?.message ?? "Couldn't load call report."));
   }, [loadReport, sessionId]);
+
 
   useEffect(() => {
     refresh();
