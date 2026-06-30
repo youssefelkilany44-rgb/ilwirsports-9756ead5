@@ -18,9 +18,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 
 export const MAX_TRIES_PER_PLAYER = 3;
 export const MAX_CALLS_PER_SESSION = 8;
+
 
 const BLAND_BASE = "https://api.bland.ai/v1/calls";
 
@@ -160,7 +162,7 @@ export async function runPlaceConfirmCall(
   ok: boolean;
   attempt_id?: string;
   bland_call_id?: string | null;
-  skipped?: "no_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
+  skipped?: "no_phone" | "bad_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
   reason?: string;
 }> {
   const apiKey = process.env.BLAND_API_KEY;
@@ -211,6 +213,13 @@ export async function runPlaceConfirmCall(
   const profAny = prof as any;
   if (!profAny.phone) return { ok: false, skipped: "no_phone" };
   if (profAny.allow_ai_calls === false) return { ok: false, skipped: "opted_out" };
+
+  const normalized = normalizeToE164(profAny.phone);
+  if (!normalized.ok) {
+    return { ok: false, skipped: "bad_phone", reason: describeNormalizeError(normalized) };
+  }
+  const e164Phone = normalized.e164;
+
 
   // Session context
   const { data: session } = await supabaseAdmin
@@ -273,11 +282,37 @@ export async function runPlaceConfirmCall(
 
   const res = await callBland({
     apiKey,
-    phone: profAny.phone,
+    phone: e164Phone,
     task,
     webhookUrl: `${origin}/api/public/hooks/bland-call`,
     metadata: { attempt_id: attemptId, session_id, user_id, try_number: String(try_number) },
   });
+
+  // Best-effort audit. Actor = session host.
+  try {
+    const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+    const { data: hostRow } = await supabaseAdmin
+      .from("sessions")
+      .select("host_id")
+      .eq("id", session_id)
+      .maybeSingle();
+    const hostId = (hostRow as any)?.host_id ?? user_id;
+    await logAiCallAudit({
+      actorId: hostId,
+      sessionId: session_id,
+      action: res.ok ? "ai_call.placed" : "ai_call.skipped",
+      resourceId: attemptId,
+      metadata: {
+        user_id,
+        try_number,
+        bland_call_id: res.call_id ?? null,
+        error: res.ok ? null : res.error ?? null,
+        phone_masked: e164Phone.replace(/.(?=.{4})/g, "•"),
+      },
+    });
+  } catch {
+    /* best-effort */
+  }
 
   if (!res.ok) {
     await supabaseAdmin
@@ -294,6 +329,7 @@ export async function runPlaceConfirmCall(
   }
   return { ok: true, attempt_id: attemptId, bland_call_id: res.call_id };
 }
+
 
 /**
  * Host-facing report: latest attempt per player + counts.
@@ -353,8 +389,49 @@ export const getCallReport = createServerFn({ method: "GET" })
         updated_at: a.updated_at as string,
       };
     });
-    return { players, total_attempts: rows?.length ?? 0 };
+
+    // Allowance — session cap remaining + per-player cap + tier/trial info.
+    const sessionTotal = rows?.length ?? 0;
+    const sessionRemaining = Math.max(0, MAX_CALLS_PER_SESSION - sessionTotal);
+
+    const { data: sessForHost } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    const hostId = (sessForHost as any)?.host_id ?? userId;
+    const hostTier = await tierFor(supabase, hostId);
+    const hasPro = hasPerk(hostTier, "calls.aiConfirm");
+    let trialAvailable = false;
+    let trialClaimedHere = false;
+    if (!hasPro) {
+      const { data: hostProf } = await supabase
+        .from("profiles")
+        .select("ai_call_trial_session_id")
+        .eq("id", hostId)
+        .maybeSingle();
+      const trial = (hostProf as any)?.ai_call_trial_session_id ?? null;
+      trialClaimedHere = trial === data.session_id;
+      trialAvailable = !trial || trialClaimedHere;
+    }
+
+    return {
+      players,
+      total_attempts: sessionTotal,
+      allowance: {
+        tier: hostTier,
+        has_pro: hasPro,
+        trial_available: trialAvailable,
+        trial_claimed_here: trialClaimedHere,
+        session_cap: MAX_CALLS_PER_SESSION,
+        session_used: sessionTotal,
+        session_remaining: sessionRemaining,
+        per_player_cap: MAX_TRIES_PER_PLAYER,
+        can_call_now: (hasPro || trialAvailable) && sessionRemaining > 0,
+      },
+    };
   });
+
 
 /**
  * Player toggle — allow/deny AI calls.

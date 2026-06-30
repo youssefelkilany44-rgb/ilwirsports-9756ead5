@@ -27,6 +27,19 @@ type ReportPlayer = {
   updated_at: string;
 };
 
+type Allowance = {
+  tier: string;
+  has_pro: boolean;
+  trial_available: boolean;
+  trial_claimed_here: boolean;
+  session_cap: number;
+  session_used: number;
+  session_remaining: number;
+  per_player_cap: number;
+  can_call_now: boolean;
+};
+
+
 function StatusBadge({ status, tries }: { status: string; tries: number }) {
   if (status === "calling") {
     return (
@@ -80,15 +93,20 @@ export function AiConfirmCallsPanel({
   const [toggling, setToggling] = useState(false);
   const [calling, setCalling] = useState(false);
   const [players, setPlayers] = useState<ReportPlayer[]>([]);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [stats, setStats] = useState<{ fired: number; skipped: number } | null>(null);
 
   const refresh = useCallback(() => {
     loadReport({ data: { session_id: sessionId } })
-      .then((r) => setPlayers(r.players as ReportPlayer[]))
+      .then((r) => {
+        setPlayers(r.players as ReportPlayer[]);
+        setAllowance((r as any).allowance ?? null);
+      })
       .catch((e) => setError(e?.message ?? "Couldn't load call report."));
   }, [loadReport, sessionId]);
+
 
   useEffect(() => {
     refresh();
@@ -195,11 +213,32 @@ export function AiConfirmCallsPanel({
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {allowance && (
+        <div className="mt-3 rounded-lg border border-pearl/10 bg-pearl/[0.03] px-3 py-2 text-[11px] text-mist">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <span className="font-semibold text-pearl">{allowance.session_remaining}</span> of{" "}
+              {allowance.session_cap} calls left this session · max{" "}
+              {allowance.per_player_cap} tries/player
+            </span>
+            <span className="rounded-full border border-pearl/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.15em]">
+              {allowance.has_pro
+                ? `${allowance.tier} · unlimited sessions`
+                : allowance.trial_available
+                  ? allowance.trial_claimed_here
+                    ? "Free trial — this session"
+                    : "Free trial available"
+                  : "Pro+ required"}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={onCallNow}
-          disabled={calling}
+          disabled={calling || (allowance ? !allowance.can_call_now : false)}
           className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90 disabled:opacity-50"
         >
           {calling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Phone className="h-3 w-3" />}
@@ -210,7 +249,15 @@ export function AiConfirmCallsPanel({
             Placed {stats.fired} · skipped {stats.skipped}
           </p>
         )}
+        {allowance && !allowance.can_call_now && (
+          <p className="text-[11px] text-amber-200">
+            {allowance.session_remaining <= 0
+              ? "Session cap reached."
+              : "Upgrade to Pro to place AI calls."}
+          </p>
+        )}
       </div>
+
 
       {players.length > 0 ? (
         <div className="mt-4 space-y-2">

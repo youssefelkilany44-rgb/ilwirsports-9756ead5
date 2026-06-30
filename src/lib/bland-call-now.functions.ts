@@ -46,6 +46,17 @@ export const callNowForSession = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Pre-flight session cap check (hard stop).
+    const { count: alreadyPlaced } = await supabaseAdmin
+      .from("session_call_attempts")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", data.session_id);
+    const remaining = Math.max(0, MAX_CALLS_PER_SESSION - (alreadyPlaced ?? 0));
+    if (remaining <= 0) {
+      throw new Error(`Session call cap reached (${MAX_CALLS_PER_SESSION}). No more AI calls can be placed for this session.`);
+    }
+
     const { data: parts } = await supabaseAdmin
       .from("session_participants")
       .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at")
@@ -64,13 +75,27 @@ export const callNowForSession = createServerFn({ method: "POST" })
       }
     }
 
+    // Manual trigger audit.
+    try {
+      const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+      await logAiCallAudit({
+        actorId: userId,
+        sessionId: data.session_id,
+        action: "ai_call.trigger.manual",
+        metadata: { targets: targets.length, remaining, tier },
+      });
+    } catch {
+      /* best-effort */
+    }
+
     let fired = 0;
     let skipped = 0;
     for (const uid of targets) {
-      if (fired >= MAX_CALLS_PER_SESSION) break;
+      if (fired >= remaining) break;
       const res = await runPlaceConfirmCall(data.session_id, uid, 1);
       if (res.ok) fired += 1;
       else skipped += 1;
     }
-    return { ok: true, fired, skipped, considered: targets.length };
+    return { ok: true, fired, skipped, considered: targets.length, remaining: Math.max(0, remaining - fired) };
   });
+
