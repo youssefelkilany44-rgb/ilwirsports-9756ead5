@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2 } from "lucide-react";
+import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2, Download, Copy, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -104,22 +104,29 @@ function AuditPanel() {
   const [action, setAction] = useState<string>("any");
   const [whStatus, setWhStatus] = useState<string>("any");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [fromLocal, setFromLocal] = useState(""); // datetime-local string
+  const [toLocal, setToLocal] = useState("");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 50;
 
-  const refresh = async () => {
+  const buildFilters = () => ({
+    q: q.trim() || undefined,
+    session_id: isUuid(sessionId) ? sessionId : undefined,
+    user_id: isUuid(userId) ? userId : undefined,
+    action: action !== "any" ? (action as any) : undefined,
+    webhook_status: whStatus !== "any" ? whStatus : undefined,
+    from_iso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
+    to_iso: toLocal ? new Date(toLocal).toISOString() : undefined,
+    sort,
+  });
+
+  const refresh = async (pageOverride?: number) => {
     setLoading(true);
     setError(null);
+    const p = pageOverride ?? page;
     try {
       const res = await load({
-        data: {
-          q: q.trim() || undefined,
-          session_id: isUuid(sessionId) ? sessionId : undefined,
-          user_id: isUuid(userId) ? userId : undefined,
-          action: action !== "any" ? (action as any) : undefined,
-          webhook_status: whStatus !== "any" ? whStatus : undefined,
-          sort,
-          limit: 100,
-          offset: 0,
-        },
+        data: { ...buildFilters(), limit: PAGE_SIZE, offset: p * PAGE_SIZE },
       });
       setRows(res.rows as AuditRow[]);
       setTotal(res.total);
@@ -130,10 +137,57 @@ function AuditPanel() {
     }
   };
 
+  const applyFilters = () => {
+    setPage(0);
+    void refresh(0);
+  };
+
+  const exportCsv = () => {
+    const headers = [
+      "created_at", "action", "actor_id", "actor_email", "actor_name",
+      "session_id", "user_id", "bland_call_id", "status", "answer",
+      "try_number", "error", "metadata_json",
+    ];
+    const esc = (v: any) => {
+      if (v === null || v === undefined) return "";
+      const s = String(v).replace(/"/g, '""');
+      return /[",\n]/.test(s) ? `"${s}"` : s;
+    };
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      const m = r.metadata ?? {};
+      lines.push([
+        r.created_at, r.action, r.actor_id ?? "", r.actor_email ?? "",
+        r.actor?.display_name ?? "",
+        (m.session_id as string) ?? r.resource_id ?? "",
+        (m.user_id as string) ?? "",
+        (m.bland_call_id as string) ?? "",
+        (m.status as string) ?? "",
+        (m.answer as string) ?? "",
+        m.try_number ?? "",
+        m.error ?? "",
+        JSON.stringify(m),
+      ].map(esc).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ai-call-audit-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${rows.length} rows`);
+  };
+
   useEffect(() => {
-    void refresh();
+    void refresh(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
 
   return (
     <Card>
