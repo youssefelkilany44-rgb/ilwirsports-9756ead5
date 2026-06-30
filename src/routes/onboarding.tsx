@@ -1554,7 +1554,7 @@ function OnboardingPage() {
                         transition={{ type: "spring", stiffness: 380, damping: 26 }}
                         onClick={() => {
                           setPicked((p) => ({ ...p, gender: g }));
-                          haptic("light");
+                          haptic(10);
                           track("onboarding_gender_selected" as any, { gender: g });
                         }}
                         aria-pressed={selected}
