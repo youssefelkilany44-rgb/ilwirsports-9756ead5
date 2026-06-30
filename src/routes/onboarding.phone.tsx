@@ -204,7 +204,15 @@ function PhoneOnboardingPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-mist">
               Mobile number
             </span>
-            <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-background px-3">
+            <div
+              className={`mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors ${
+                validation.state === "invalid"
+                  ? "border-rose-500/40"
+                  : validation.state === "valid"
+                    ? "border-emerald-500/40"
+                    : "border-white/10"
+              }`}
+            >
               <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
               <Input
                 inputMode="tel"
@@ -214,13 +222,34 @@ function PhoneOnboardingPage() {
                 value={phoneRaw}
                 onChange={(e) => { setPhoneRaw(e.target.value); setErr(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") void save(); }}
-                aria-invalid={!!err}
-                aria-describedby={err ? "phone-err" : undefined}
+                aria-invalid={validation.state === "invalid" || !!err}
+                aria-describedby={
+                  validation.state === "invalid"
+                    ? "phone-live"
+                    : err
+                      ? "phone-err"
+                      : validation.state === "valid"
+                        ? "phone-live"
+                        : undefined
+                }
               />
+              {validation.state === "valid" && (
+                <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+              )}
             </div>
             <span className="mt-1 block text-[11px] text-mist/70">
               Default country: Malaysia (+60). Use full international format for others.
             </span>
+            {validation.state === "valid" && (
+              <p id="phone-live" className="mt-1 text-[11px] text-emerald-300">
+                Will dial as <span className="font-mono">{validation.e164}</span>
+              </p>
+            )}
+            {validation.state === "invalid" && (
+              <p id="phone-live" role="alert" className="mt-1 text-[11px] text-rose-300">
+                {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
+              </p>
+            )}
           </label>
           {err && (
             <p id="phone-err" role="alert" className="text-xs text-rose-300">{err}</p>
@@ -228,12 +257,13 @@ function PhoneOnboardingPage() {
           <Button
             className="w-full"
             onClick={save}
-            disabled={busy || !phoneRaw.trim()}
+            disabled={busy || validation.state !== "valid"}
           >
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Save number
             <ChevronRight className="ml-1 h-4 w-4" />
           </Button>
+
           <button
             type="button"
             onClick={skip}
