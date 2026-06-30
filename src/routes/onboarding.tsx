@@ -572,7 +572,7 @@ function OnboardingPage() {
     }
   }, []);
 
-  const total = 5;
+  const total = 7;
   const progress = ((step + 1) / total) * 100;
 
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
