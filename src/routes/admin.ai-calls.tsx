@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2 } from "lucide-react";
+import { Loader2, Search, RefreshCw, Plus, Trash2, Wand2, Download, Copy, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -104,22 +104,29 @@ function AuditPanel() {
   const [action, setAction] = useState<string>("any");
   const [whStatus, setWhStatus] = useState<string>("any");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [fromLocal, setFromLocal] = useState(""); // datetime-local string
+  const [toLocal, setToLocal] = useState("");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 50;
 
-  const refresh = async () => {
+  const buildFilters = () => ({
+    q: q.trim() || undefined,
+    session_id: isUuid(sessionId) ? sessionId : undefined,
+    user_id: isUuid(userId) ? userId : undefined,
+    action: action !== "any" ? (action as any) : undefined,
+    webhook_status: whStatus !== "any" ? whStatus : undefined,
+    from_iso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
+    to_iso: toLocal ? new Date(toLocal).toISOString() : undefined,
+    sort,
+  });
+
+  const refresh = async (pageOverride?: number) => {
     setLoading(true);
     setError(null);
+    const p = pageOverride ?? page;
     try {
       const res = await load({
-        data: {
-          q: q.trim() || undefined,
-          session_id: isUuid(sessionId) ? sessionId : undefined,
-          user_id: isUuid(userId) ? userId : undefined,
-          action: action !== "any" ? (action as any) : undefined,
-          webhook_status: whStatus !== "any" ? whStatus : undefined,
-          sort,
-          limit: 100,
-          offset: 0,
-        },
+        data: { ...buildFilters(), limit: PAGE_SIZE, offset: p * PAGE_SIZE },
       });
       setRows(res.rows as AuditRow[]);
       setTotal(res.total);
@@ -130,10 +137,57 @@ function AuditPanel() {
     }
   };
 
+  const applyFilters = () => {
+    setPage(0);
+    void refresh(0);
+  };
+
+  const exportCsv = () => {
+    const headers = [
+      "created_at", "action", "actor_id", "actor_email", "actor_name",
+      "session_id", "user_id", "bland_call_id", "status", "answer",
+      "try_number", "error", "metadata_json",
+    ];
+    const esc = (v: any) => {
+      if (v === null || v === undefined) return "";
+      const s = String(v).replace(/"/g, '""');
+      return /[",\n]/.test(s) ? `"${s}"` : s;
+    };
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      const m = r.metadata ?? {};
+      lines.push([
+        r.created_at, r.action, r.actor_id ?? "", r.actor_email ?? "",
+        r.actor?.display_name ?? "",
+        (m.session_id as string) ?? r.resource_id ?? "",
+        (m.user_id as string) ?? "",
+        (m.bland_call_id as string) ?? "",
+        (m.status as string) ?? "",
+        (m.answer as string) ?? "",
+        m.try_number ?? "",
+        m.error ?? "",
+        JSON.stringify(m),
+      ].map(esc).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ai-call-audit-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${rows.length} rows`);
+  };
+
   useEffect(() => {
-    void refresh();
+    void refresh(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
 
   return (
     <Card>
@@ -153,8 +207,9 @@ function AuditPanel() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void refresh();
+              if (e.key === "Enter") applyFilters();
             }}
+
           />
           <Input
             placeholder="Session ID (UUID)"
@@ -201,9 +256,25 @@ function AuditPanel() {
               <SelectItem value="oldest">Oldest first</SelectItem>
             </SelectContent>
           </Select>
+          <label className="flex flex-col text-[10px] uppercase tracking-wide text-mist">
+            From
+            <Input
+              type="datetime-local"
+              value={fromLocal}
+              onChange={(e) => setFromLocal(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wide text-mist">
+            To
+            <Input
+              type="datetime-local"
+              value={toLocal}
+              onChange={(e) => setToLocal(e.target.value)}
+            />
+          </label>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={refresh} disabled={loading}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={applyFilters} disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
             Apply filters
           </Button>
@@ -216,12 +287,51 @@ function AuditPanel() {
               setAction("any");
               setWhStatus("any");
               setSort("newest");
-              setTimeout(refresh, 0);
+              setFromLocal("");
+              setToLocal("");
+              setPage(0);
+              setTimeout(() => void refresh(0), 0);
             }}
           >
             Reset
           </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
+            <Download className="mr-2 h-4 w-4" /> Export CSV ({rows.length})
+          </Button>
+          <div className="ml-auto flex items-center gap-2 text-xs text-mist">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                const next = Math.max(0, page - 1);
+                setPage(next);
+                void refresh(next);
+              }}
+              disabled={loading || page === 0}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span>
+              Page {page + 1} / {totalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                const next = page + 1;
+                if (next >= totalPages) return;
+                setPage(next);
+                void refresh(next);
+              }}
+              disabled={loading || page + 1 >= totalPages}
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
+
 
         {error && (
           <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
@@ -482,14 +592,60 @@ function SimulatePanel() {
 
         {result ? (
           <div className="rounded-lg border border-pearl/10 bg-onyx/40 p-3">
-            <p className="mb-2 text-xs text-mist">
-              <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
-              <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
-              usage after:{" "}
-              <strong className="text-pearl">
-                {result.summary.session_used_after}/{result.summary.session_cap}
-              </strong>
-            </p>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-mist">
+                <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
+                <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
+                usage after:{" "}
+                <strong className="text-pearl">
+                  {result.summary.session_used_after}/{result.summary.session_cap}
+                </strong>
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  // Synthetic "session_id" + per-decision fake bland_call_id so the
+                  // copied blob mirrors a real session_call_attempts shape — useful
+                  // for pasting into bug reports or grepping against audit log.
+                  const sessionId = `sim-${Date.now().toString(36)}`;
+                  const diag = {
+                    kind: "ai_confirm.dry_run",
+                    generated_at: new Date().toISOString(),
+                    synthetic_session_id: sessionId,
+                    inputs: {
+                      players,
+                      already_placed_in_session: placedAlready,
+                      host_has_pro: hasPro,
+                    },
+                    summary: result.summary,
+                    decisions: result.decisions.map((d: any, i: number) => ({
+                      ...d,
+                      bland_call_id:
+                        d.decision.action === "call"
+                          ? `sim_call_${sessionId}_${i}`
+                          : null,
+                    })),
+                  };
+                  const text = JSON.stringify(diag, null, 2);
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    toast.success("Diagnostics copied to clipboard");
+                  } catch {
+                    // Fallback for browsers without clipboard permission.
+                    const ta = document.createElement("textarea");
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand("copy");
+                    ta.remove();
+                    toast.success("Diagnostics copied");
+                  }
+                }}
+              >
+                <Copy className="mr-1 h-3 w-3" /> Copy diagnostics
+              </Button>
+            </div>
             <ul className="space-y-1 text-xs">
               {result.decisions.map((d: any, i: number) => (
                 <li key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-pearl/[0.02] px-2 py-1.5">
@@ -513,6 +669,7 @@ function SimulatePanel() {
             </ul>
           </div>
         ) : null}
+
       </CardContent>
     </Card>
   );

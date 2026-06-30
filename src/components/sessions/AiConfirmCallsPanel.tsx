@@ -9,9 +9,10 @@
  *
  * Reduced-motion safe, no looping animations.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon } from "lucide-react";
+import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon, RefreshCw } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
 import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
@@ -103,15 +104,28 @@ export function AiConfirmCallsPanel({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [stats, setStats] = useState<{ fired: number; skipped: number } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoPoll, setAutoPoll] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const refresh = useCallback(() => {
-    loadReport({ data: { session_id: sessionId } })
-      .then((r) => {
-        setPlayers(r.players as ReportPlayer[]);
-        setAllowance((r as any).allowance ?? null);
-      })
-      .catch((e) => setError(e?.message ?? "Couldn't load call report."));
-  }, [loadReport, sessionId]);
+  const refresh = useCallback(
+    (opts?: { manual?: boolean }) => {
+      if (opts?.manual) setRefreshing(true);
+      return loadReport({ data: { session_id: sessionId } })
+        .then((r) => {
+          setPlayers(r.players as ReportPlayer[]);
+          setAllowance((r as any).allowance ?? null);
+          setLastRefreshedAt(Date.now());
+        })
+        .catch((e) => setError(e?.message ?? "Couldn't load call report."))
+        .finally(() => {
+          if (opts?.manual) setRefreshing(false);
+        });
+    },
+    [loadReport, sessionId],
+  );
+
 
 
   useEffect(() => {
@@ -138,6 +152,28 @@ export function AiConfirmCallsPanel({
       supabase.removeChannel(channel);
     };
   }, [sessionId, refresh]);
+
+  // Optional 10s polling when toggled on — covers waiting-webhook windows where
+  // realtime didn't fire (e.g. Bland queued the call but DB hasn't updated yet).
+  useEffect(() => {
+    if (!autoPoll) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      return;
+    }
+    pollRef.current = setInterval(() => {
+      void refresh();
+    }, 10_000);
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [autoPoll, refresh]);
+
 
   const onToggle = async () => {
     setToggling(true);
@@ -250,6 +286,30 @@ export function AiConfirmCallsPanel({
           {calling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Phone className="h-3 w-3" />}
           Call now
         </button>
+        <button
+          type="button"
+          onClick={() => void refresh({ manual: true })}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 rounded-full border border-pearl/15 bg-pearl/[0.04] px-3 py-1.5 text-[11px] font-semibold text-pearl hover:bg-pearl/10 disabled:opacity-50"
+          title="Re-fetch status from the server (waiting webhook / retry scheduled rows will update)"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "motion-safe:animate-spin" : ""}`} />
+          Refresh statuses
+        </button>
+        <label className="inline-flex items-center gap-1.5 text-[11px] text-mist">
+          <input
+            type="checkbox"
+            checked={autoPoll}
+            onChange={(e) => setAutoPoll(e.target.checked)}
+          />
+          Auto every 10s
+        </label>
+        {lastRefreshedAt && (
+          <span className="text-[10px] text-mist/70">
+            updated {new Date(lastRefreshedAt).toLocaleTimeString()}
+          </span>
+        )}
+
         {stats && (
           <p className="text-[11px] text-mist">
             Placed {stats.fired} · skipped {stats.skipped}
