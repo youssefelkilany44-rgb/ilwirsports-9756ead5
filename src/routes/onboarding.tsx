@@ -1770,6 +1770,9 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
       </section>
     </Step>
   );
+}
+
+
 
 /**
  * Premium sport tile with vibrant per-sport gradient, animated emoji + lucide
