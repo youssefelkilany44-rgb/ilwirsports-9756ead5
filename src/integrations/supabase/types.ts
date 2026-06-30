@@ -4587,6 +4587,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          ai_call_trial_session_id: string | null
+          allow_ai_calls: boolean
           arena_pro_trial_session_id: string | null
           avatar_url: string | null
           bio: string | null
@@ -4620,6 +4622,8 @@ export type Database = {
           verified_trigger: string | null
         }
         Insert: {
+          ai_call_trial_session_id?: string | null
+          allow_ai_calls?: boolean
           arena_pro_trial_session_id?: string | null
           avatar_url?: string | null
           bio?: string | null
@@ -4653,6 +4657,8 @@ export type Database = {
           verified_trigger?: string | null
         }
         Update: {
+          ai_call_trial_session_id?: string | null
+          allow_ai_calls?: boolean
           arena_pro_trial_session_id?: string | null
           avatar_url?: string | null
           bio?: string | null
@@ -5481,6 +5487,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "session_access_requests_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      session_call_attempts: {
+        Row: {
+          answer: string | null
+          bland_call_id: string | null
+          created_at: string
+          id: string
+          session_id: string
+          status: string
+          summary: string | null
+          try_number: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answer?: string | null
+          bland_call_id?: string | null
+          created_at?: string
+          id?: string
+          session_id: string
+          status: string
+          summary?: string | null
+          try_number?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answer?: string | null
+          bland_call_id?: string | null
+          created_at?: string
+          id?: string
+          session_id?: string
+          status?: string
+          summary?: string | null
+          try_number?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_call_attempts_session_id_fkey"
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
@@ -6725,6 +6778,7 @@ export type Database = {
       sessions: {
         Row: {
           access: string
+          ai_calls_enabled: boolean
           auto_release_unconfirmed: boolean
           capacity: number
           chat_archived_at: string | null
@@ -6784,6 +6838,7 @@ export type Database = {
         }
         Insert: {
           access?: string
+          ai_calls_enabled?: boolean
           auto_release_unconfirmed?: boolean
           capacity?: number
           chat_archived_at?: string | null
@@ -6843,6 +6898,7 @@ export type Database = {
         }
         Update: {
           access?: string
+          ai_calls_enabled?: boolean
           auto_release_unconfirmed?: boolean
           capacity?: number
           chat_archived_at?: string | null
