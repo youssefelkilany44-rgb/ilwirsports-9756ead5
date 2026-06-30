@@ -494,6 +494,25 @@ function OnboardingPage() {
     const savedDiag = loadDiagState();
     if (savedDiag) setDiag(savedDiag);
     hydrated.current = true;
+    // Hydrate gender + phone from DB so re-entry pre-fills (phone via RPC —
+    // direct column is revoked from authenticated; see get_my_phone).
+    (async () => {
+      try {
+        const uid = getClientUserId();
+        if (!uid) return;
+        const [{ data: prof }, { data: rpcPhone }] = await Promise.all([
+          supabase.from("profiles").select("gender").eq("id", uid).maybeSingle(),
+          supabase.rpc("get_my_phone"),
+        ]);
+        const g = (prof as any)?.gender;
+        const phoneRow = Array.isArray(rpcPhone) ? (rpcPhone[0] as any) : (rpcPhone as any);
+        setPicked((p) => ({
+          ...p,
+          gender: g === "male" || g === "female" ? g : p.gender,
+          phone: typeof phoneRow?.phone === "string" && !p.phone ? phoneRow.phone : p.phone,
+        }));
+      } catch { /* ignore */ }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
