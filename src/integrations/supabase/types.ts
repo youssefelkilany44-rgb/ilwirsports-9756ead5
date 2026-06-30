@@ -9169,6 +9169,21 @@ export type Database = {
       }
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
+      get_my_payout_fields: {
+        Args: never
+        Returns: {
+          payout_bank_account_last4: string
+          payout_bank_name: string
+          payout_holder_name: string
+        }[]
+      }
+      get_my_phone: {
+        Args: never
+        Returns: {
+          phone: string
+          phone_verified_at: string
+        }[]
+      }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
       get_payout_bank_account: { Args: { _user_id: string }; Returns: string }
       get_session_by_invite_token: {
