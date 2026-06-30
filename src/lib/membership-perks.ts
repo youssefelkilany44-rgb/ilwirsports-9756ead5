@@ -92,6 +92,7 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "barakahFund": "elite", "vip": "elite",
   "fixtures.balanced": "plus", "fixtures.ai_balance": "pro", "fixtures.elite_team_names": "elite",
   "arena.proMode": "pro",
+  "calls.aiConfirm": "pro",
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */
