@@ -9,9 +9,10 @@
  *
  * Reduced-motion safe, no looping animations.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon } from "lucide-react";
+import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon, RefreshCw } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
 import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
@@ -103,15 +104,28 @@ export function AiConfirmCallsPanel({
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [stats, setStats] = useState<{ fired: number; skipped: number } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoPoll, setAutoPoll] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const refresh = useCallback(() => {
-    loadReport({ data: { session_id: sessionId } })
-      .then((r) => {
-        setPlayers(r.players as ReportPlayer[]);
-        setAllowance((r as any).allowance ?? null);
-      })
-      .catch((e) => setError(e?.message ?? "Couldn't load call report."));
-  }, [loadReport, sessionId]);
+  const refresh = useCallback(
+    (opts?: { manual?: boolean }) => {
+      if (opts?.manual) setRefreshing(true);
+      return loadReport({ data: { session_id: sessionId } })
+        .then((r) => {
+          setPlayers(r.players as ReportPlayer[]);
+          setAllowance((r as any).allowance ?? null);
+          setLastRefreshedAt(Date.now());
+        })
+        .catch((e) => setError(e?.message ?? "Couldn't load call report."))
+        .finally(() => {
+          if (opts?.manual) setRefreshing(false);
+        });
+    },
+    [loadReport, sessionId],
+  );
+
 
 
   useEffect(() => {
