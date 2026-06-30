@@ -207,8 +207,9 @@ function AuditPanel() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void refresh();
+              if (e.key === "Enter") applyFilters();
             }}
+
           />
           <Input
             placeholder="Session ID (UUID)"
