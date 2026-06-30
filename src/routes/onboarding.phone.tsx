@@ -17,13 +17,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { Loader2, ShieldCheck, Phone as PhoneIcon, ChevronRight, Sparkles } from "lucide-react";
+import { Loader2, ShieldCheck, Phone as PhoneIcon, ChevronRight, Sparkles, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { track } from "@/lib/analytics";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
+
 
 /** Single config flag — flip to false to make the step skippable everywhere. */
 export const PHONE_REQUIRED_AT_ONBOARDING = true;
@@ -49,12 +51,12 @@ export const Route = createFileRoute("/onboarding/phone")({
 
 const SKIP_KEY = "ilwir:phone-skipped";
 
-function normalizePhone(raw: string): string | null {
-  const trimmed = raw.replace(/[\s()-]/g, "");
-  if (/^\+[1-9]\d{6,14}$/.test(trimmed)) return trimmed;
-  if (/^0?\d{8,11}$/.test(trimmed)) return "+60" + trimmed.replace(/^0/, "");
-  return null;
-}
+/**
+ * Canonical normalizer is `normalizeToE164` from src/lib/phone-e164.ts —
+ * same code path the Bland call pipeline uses, so what you see here is
+ * exactly what will/won't dial.
+ */
+
 
 function PhoneOnboardingPage() {
   const navigate = useNavigate();
