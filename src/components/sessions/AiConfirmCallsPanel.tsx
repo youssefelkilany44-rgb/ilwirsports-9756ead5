@@ -286,6 +286,30 @@ export function AiConfirmCallsPanel({
           {calling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Phone className="h-3 w-3" />}
           Call now
         </button>
+        <button
+          type="button"
+          onClick={() => void refresh({ manual: true })}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 rounded-full border border-pearl/15 bg-pearl/[0.04] px-3 py-1.5 text-[11px] font-semibold text-pearl hover:bg-pearl/10 disabled:opacity-50"
+          title="Re-fetch status from the server (waiting webhook / retry scheduled rows will update)"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "motion-safe:animate-spin" : ""}`} />
+          Refresh statuses
+        </button>
+        <label className="inline-flex items-center gap-1.5 text-[11px] text-mist">
+          <input
+            type="checkbox"
+            checked={autoPoll}
+            onChange={(e) => setAutoPoll(e.target.checked)}
+          />
+          Auto every 10s
+        </label>
+        {lastRefreshedAt && (
+          <span className="text-[10px] text-mist/70">
+            updated {new Date(lastRefreshedAt).toLocaleTimeString()}
+          </span>
+        )}
+
         {stats && (
           <p className="text-[11px] text-mist">
             Placed {stats.fired} · skipped {stats.skipped}
