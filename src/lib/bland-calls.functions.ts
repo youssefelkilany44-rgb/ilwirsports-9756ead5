@@ -1,0 +1,421 @@
+/**
+ * ILWIR AI Confirm Calls — Bland integration.
+ *
+ * Final escalation rung. When a player ignores every free nudge we place a
+ * short warm AI voice call (Bland) to confirm them. Calls are placed by:
+ *  - the host (manually, via "Call now"), or
+ *  - the T-30m branch of the session-reminders cron.
+ *
+ * Strict cost guardrails:
+ *  - MAX_TRIES_PER_PLAYER = 3
+ *  - MAX_CALLS_PER_SESSION = 8
+ * Calls are never placed to confirmed/en-route players, players without a
+ * phone, or players who set profiles.allow_ai_calls = false.
+ *
+ * BLAND_API_KEY is read inside handlers only — never client.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+
+export const MAX_TRIES_PER_PLAYER = 3;
+export const MAX_CALLS_PER_SESSION = 8;
+
+const BLAND_BASE = "https://api.bland.ai/v1/calls";
+
+function buildTask(args: {
+  playerName: string;
+  sport: string;
+  time: string;
+  venue: string;
+}) {
+  // SHORT warm task: greet by name with salam, ask if they're playing,
+  // capture yes/no/late, one ILWIR brand touch, end.
+  return [
+    `You are ILWIR's friendly assistant. Start with "Assalamu alaikum ${args.playerName}".`,
+    `Ask in a warm, short way: "Are you playing ${args.sport} at ${args.time} tonight at ${args.venue}? Say yes, no, or running late."`,
+    `Wait for their answer, then say: "Come 5 minutes early — no ego, just ILWIR." Then end the call politely.`,
+    `Respond in the language you are spoken to (English or Malay — code-switch naturally).`,
+    `Keep the whole call under 45 seconds.`,
+  ].join(" ");
+}
+
+async function callBland(args: {
+  apiKey: string;
+  phone: string;
+  task: string;
+  webhookUrl: string;
+  metadata: Record<string, string>;
+}): Promise<{ ok: boolean; call_id: string | null; error?: string }> {
+  try {
+    const res = await fetch(BLAND_BASE, {
+      method: "POST",
+      headers: {
+        Authorization: args.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        phone_number: args.phone,
+        task: args.task,
+        language: "fluent", // auto-detect + Malay/English code-switch
+        voice: "maya",
+        max_duration: 2,
+        webhook: args.webhookUrl,
+        metadata: args.metadata,
+        // Ask Bland to extract structured outcome.
+        analysis_schema: {
+          answer: "string (one of: yes, no, late)",
+          summary: "string (one short sentence summarising what the player said)",
+        },
+      }),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return { ok: false, call_id: null, error: `bland ${res.status}: ${text.slice(0, 200)}` };
+    }
+    const json = (await res.json()) as { call_id?: string; status?: string };
+    return { ok: true, call_id: json.call_id ?? null };
+  } catch (e) {
+    return { ok: false, call_id: null, error: (e as Error).message };
+  }
+}
+
+async function tierFor(supabase: any, userId: string): Promise<MembershipTier> {
+  const { data } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
+  return ((data as MembershipTier | null) ?? "free") as MembershipTier;
+}
+
+/**
+ * Place one AI confirm call. Authorised: session host OR scorekeeper.
+ * Cron path uses `placeConfirmCallAdmin` (no auth gate, but only fires
+ * from inside the trusted reminder hook).
+ */
+export const placeConfirmCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        session_id: z.string().uuid(),
+        user_id: z.string().uuid(),
+        try_number: z.number().int().min(1).max(MAX_TRIES_PER_PLAYER).default(1),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: callerId } = context;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("id, host_id, title, start_at, sport_id, venue_name, ai_calls_enabled")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!session) throw new Error("Session not found");
+
+    const isHost = (session as any).host_id === callerId;
+    let isScorekeeper = false;
+    if (!isHost) {
+      const { data: sk } = await supabase
+        .from("session_scorekeepers")
+        .select("user_id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", callerId)
+        .maybeSingle();
+      isScorekeeper = !!sk;
+    }
+    if (!isHost && !isScorekeeper) throw new Error("Forbidden");
+
+    // Perk / trial gate.
+    const hostTier = await tierFor(supabase, (session as any).host_id);
+    if (!hasPerk(hostTier, "calls.aiConfirm")) {
+      // free trial check
+      const { data: hostProf } = await supabase
+        .from("profiles")
+        .select("ai_call_trial_session_id")
+        .eq("id", (session as any).host_id)
+        .maybeSingle();
+      const trialSession = (hostProf as any)?.ai_call_trial_session_id ?? null;
+      if (trialSession && trialSession !== data.session_id) {
+        throw new Error("AI Confirm Calls require Pro+. Your free trial was already used.");
+      }
+      if (!trialSession) {
+        // claim trial on this session
+        await supabase
+          .from("profiles")
+          .update({ ai_call_trial_session_id: data.session_id })
+          .eq("id", (session as any).host_id);
+      }
+    }
+
+    return runPlaceConfirmCall(data.session_id, data.user_id, data.try_number);
+  });
+
+/**
+ * Internal — caller-trust assumed (cron + placeConfirmCall already gated).
+ */
+export async function runPlaceConfirmCall(
+  session_id: string,
+  user_id: string,
+  try_number: number,
+): Promise<{
+  ok: boolean;
+  attempt_id?: string;
+  bland_call_id?: string | null;
+  skipped?: "no_phone" | "opted_out" | "already_confirmed" | "cap_player" | "cap_session" | "no_api_key" | "failed";
+  reason?: string;
+}> {
+  const apiKey = process.env.BLAND_API_KEY;
+  if (!apiKey) return { ok: false, skipped: "no_api_key" };
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  // Per-player cap
+  if (try_number > MAX_TRIES_PER_PLAYER) {
+    return { ok: false, skipped: "cap_player" };
+  }
+  const { count: existingTries } = await supabaseAdmin
+    .from("session_call_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", session_id)
+    .eq("user_id", user_id);
+  if ((existingTries ?? 0) >= MAX_TRIES_PER_PLAYER) {
+    return { ok: false, skipped: "cap_player" };
+  }
+
+  // Per-session cap (distinct players is fine; we count rows ≤ cap)
+  const { count: sessionTotal } = await supabaseAdmin
+    .from("session_call_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", session_id);
+  if ((sessionTotal ?? 0) >= MAX_CALLS_PER_SESSION) {
+    return { ok: false, skipped: "cap_session" };
+  }
+
+  // Don't call confirmed/en-route players.
+  const { data: part } = await supabaseAdmin
+    .from("session_participants")
+    .select("rsvp_status, reconfirmed_at")
+    .eq("session_id", session_id)
+    .eq("user_id", user_id)
+    .maybeSingle();
+  if (part && (part as any).rsvp_status && ((part as any).rsvp_status === "in" || (part as any).rsvp_status === "late") && (part as any).reconfirmed_at) {
+    return { ok: false, skipped: "already_confirmed" };
+  }
+
+  // Phone + consent
+  const { data: prof } = await supabaseAdmin
+    .from("profiles")
+    .select("display_name, phone, allow_ai_calls")
+    .eq("id", user_id)
+    .maybeSingle();
+  if (!prof) return { ok: false, skipped: "no_phone" };
+  const profAny = prof as any;
+  if (!profAny.phone) return { ok: false, skipped: "no_phone" };
+  if (profAny.allow_ai_calls === false) return { ok: false, skipped: "opted_out" };
+
+  // Session context
+  const { data: session } = await supabaseAdmin
+    .from("sessions")
+    .select("title, start_at, sport_id, venue_name")
+    .eq("id", session_id)
+    .maybeSingle();
+  const sessAny = (session ?? {}) as any;
+  let sportName = "your match";
+  if (sessAny.sport_id) {
+    const { data: sp } = await supabaseAdmin
+      .from("sports")
+      .select("name")
+      .eq("id", sessAny.sport_id)
+      .maybeSingle();
+    if (sp && (sp as any).name) sportName = (sp as any).name;
+  }
+  const startAt = sessAny.start_at ? new Date(sessAny.start_at) : new Date();
+  const timeStr = startAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+  // Insert attempt as "calling"
+  const { data: ins, error: insErr } = await supabaseAdmin
+    .from("session_call_attempts")
+    .insert({
+      session_id,
+      user_id,
+      status: "calling",
+      try_number,
+    })
+    .select("id")
+    .single();
+  if (insErr || !ins) return { ok: false, skipped: "failed", reason: insErr?.message };
+  const attemptId = (ins as any).id as string;
+
+  // Pre-call push (foreign-number answer-rate booster) — best-effort.
+  try {
+    const { enqueueNotification } = await import("@/lib/notify.server");
+    await enqueueNotification({
+      userId: user_id,
+      category: "session_reminder",
+      type: "ai_call_incoming",
+      title: `📞 ILWIR is calling now`,
+      body: `Quick call to confirm your ${timeStr} match. Pick up — under 30 seconds.`,
+      link: `/sessions/${session_id}`,
+      dedupKey: `ai-call-incoming:${session_id}:${user_id}:${try_number}`,
+      priority: 9,
+      metadata: { session_id, ai_call_try: try_number },
+    });
+  } catch {
+    /* best-effort */
+  }
+
+  const origin = process.env.SITE_URL ?? "https://ilwirsports.app";
+  const task = buildTask({
+    playerName: profAny.display_name ?? "brother",
+    sport: sportName,
+    time: timeStr,
+    venue: sessAny.venue_name ?? "your venue",
+  });
+
+  const res = await callBland({
+    apiKey,
+    phone: profAny.phone,
+    task,
+    webhookUrl: `${origin}/api/public/hooks/bland-call`,
+    metadata: { attempt_id: attemptId, session_id, user_id, try_number: String(try_number) },
+  });
+
+  if (!res.ok) {
+    await supabaseAdmin
+      .from("session_call_attempts")
+      .update({ status: "failed", summary: res.error ?? null })
+      .eq("id", attemptId);
+    return { ok: false, attempt_id: attemptId, skipped: "failed", reason: res.error };
+  }
+  if (res.call_id) {
+    await supabaseAdmin
+      .from("session_call_attempts")
+      .update({ bland_call_id: res.call_id })
+      .eq("id", attemptId);
+  }
+  return { ok: true, attempt_id: attemptId, bland_call_id: res.call_id };
+}
+
+/**
+ * Host-facing report: latest attempt per player + counts.
+ */
+export const getCallReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ session_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!session) throw new Error("Session not found");
+    if ((session as any).host_id !== userId) {
+      const { data: sk } = await supabase
+        .from("session_scorekeepers")
+        .select("user_id")
+        .eq("session_id", data.session_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!sk) throw new Error("Forbidden");
+    }
+
+    const { data: rows } = await supabase
+      .from("session_call_attempts")
+      .select("id, user_id, status, try_number, answer, summary, created_at, updated_at")
+      .eq("session_id", data.session_id)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    // latest per user_id
+    const latest = new Map<string, any>();
+    for (const r of rows ?? []) {
+      const uid = (r as any).user_id;
+      if (!latest.has(uid)) latest.set(uid, r);
+    }
+    const userIds = Array.from(latest.keys());
+    let names = new Map<string, string>();
+    if (userIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", userIds);
+      for (const p of profs ?? []) names.set((p as any).id, (p as any).display_name ?? "Player");
+    }
+    const players = userIds.map((uid) => {
+      const a = latest.get(uid);
+      return {
+        user_id: uid,
+        display_name: names.get(uid) ?? "Player",
+        latest_status: a.status as string,
+        try_number: a.try_number as number,
+        answer: (a.answer as string | null) ?? null,
+        summary: (a.summary as string | null) ?? null,
+        updated_at: a.updated_at as string,
+      };
+    });
+    return { players, total_attempts: rows?.length ?? 0 };
+  });
+
+/**
+ * Player toggle — allow/deny AI calls.
+ */
+export const setAllowAiCalls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ allow: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await supabase
+      .from("profiles")
+      .update({ allow_ai_calls: data.allow })
+      .eq("id", userId);
+    if (error) throw error;
+    return { ok: true, allow: data.allow };
+  });
+
+/**
+ * Host toggle — turn AI Confirm Calls on/off per session.
+ * Pro+ gate or one-session trial (matches Arena trial pattern).
+ */
+export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({ session_id: z.string().uuid(), enabled: z.boolean() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (!session) throw new Error("Session not found");
+    if ((session as any).host_id !== userId) throw new Error("Forbidden");
+
+    if (data.enabled) {
+      const tier = await tierFor(supabase, userId);
+      if (!hasPerk(tier, "calls.aiConfirm")) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("ai_call_trial_session_id")
+          .eq("id", userId)
+          .maybeSingle();
+        const trialUsed = (prof as any)?.ai_call_trial_session_id ?? null;
+        if (trialUsed && trialUsed !== data.session_id) {
+          throw new Error("AI Confirm Calls require Pro+. Your free trial was already used on another session.");
+        }
+        if (!trialUsed) {
+          await supabase
+            .from("profiles")
+            .update({ ai_call_trial_session_id: data.session_id })
+            .eq("id", userId);
+        }
+      }
+    }
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({ ai_calls_enabled: data.enabled })
+      .eq("id", data.session_id);
+    if (error) throw error;
+    return { ok: true, enabled: data.enabled };
+  });
