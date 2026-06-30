@@ -389,8 +389,49 @@ export const getCallReport = createServerFn({ method: "GET" })
         updated_at: a.updated_at as string,
       };
     });
-    return { players, total_attempts: rows?.length ?? 0 };
+
+    // Allowance — session cap remaining + per-player cap + tier/trial info.
+    const sessionTotal = rows?.length ?? 0;
+    const sessionRemaining = Math.max(0, MAX_CALLS_PER_SESSION - sessionTotal);
+
+    const { data: sessForHost } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    const hostId = (sessForHost as any)?.host_id ?? userId;
+    const hostTier = await tierFor(supabase, hostId);
+    const hasPro = hasPerk(hostTier, "calls.aiConfirm");
+    let trialAvailable = false;
+    let trialClaimedHere = false;
+    if (!hasPro) {
+      const { data: hostProf } = await supabase
+        .from("profiles")
+        .select("ai_call_trial_session_id")
+        .eq("id", hostId)
+        .maybeSingle();
+      const trial = (hostProf as any)?.ai_call_trial_session_id ?? null;
+      trialClaimedHere = trial === data.session_id;
+      trialAvailable = !trial || trialClaimedHere;
+    }
+
+    return {
+      players,
+      total_attempts: sessionTotal,
+      allowance: {
+        tier: hostTier,
+        has_pro: hasPro,
+        trial_available: trialAvailable,
+        trial_claimed_here: trialClaimedHere,
+        session_cap: MAX_CALLS_PER_SESSION,
+        session_used: sessionTotal,
+        session_remaining: sessionRemaining,
+        per_player_cap: MAX_TRIES_PER_PLAYER,
+        can_call_now: (hasPro || trialAvailable) && sessionRemaining > 0,
+      },
+    };
   });
+
 
 /**
  * Player toggle — allow/deny AI calls.
