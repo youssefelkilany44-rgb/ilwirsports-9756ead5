@@ -357,16 +357,18 @@ export const getCallReport = createServerFn({ method: "GET" })
 
     const { data: rows } = await supabase
       .from("session_call_attempts")
-      .select("id, user_id, status, try_number, answer, summary, created_at, updated_at")
+      .select("id, user_id, status, try_number, answer, summary, bland_call_id, created_at, updated_at")
       .eq("session_id", data.session_id)
       .order("created_at", { ascending: false })
       .limit(200);
 
-    // latest per user_id
+    // latest per user_id + retries used per user.
     const latest = new Map<string, any>();
+    const triesByUser = new Map<string, number>();
     for (const r of rows ?? []) {
       const uid = (r as any).user_id;
       if (!latest.has(uid)) latest.set(uid, r);
+      triesByUser.set(uid, (triesByUser.get(uid) ?? 0) + 1);
     }
     const userIds = Array.from(latest.keys());
     let names = new Map<string, string>();
@@ -379,16 +381,26 @@ export const getCallReport = createServerFn({ method: "GET" })
     }
     const players = userIds.map((uid) => {
       const a = latest.get(uid);
+      const tries_used = triesByUser.get(uid) ?? 0;
+      const status = a.status as string;
+      const retry_scheduled = status === "no_answer" && tries_used < MAX_TRIES_PER_PLAYER;
+      const skip_reason = status === "failed" ? ((a.summary as string | null) ?? "failed") : null;
       return {
         user_id: uid,
         display_name: names.get(uid) ?? "Player",
-        latest_status: a.status as string,
+        latest_status: status,
         try_number: a.try_number as number,
+        tries_used,
+        tries_remaining: Math.max(0, MAX_TRIES_PER_PLAYER - tries_used),
+        retry_scheduled,
+        skip_reason,
+        bland_call_id: (a.bland_call_id as string | null) ?? null,
         answer: (a.answer as string | null) ?? null,
         summary: (a.summary as string | null) ?? null,
         updated_at: a.updated_at as string,
       };
     });
+
 
     // Allowance — session cap remaining + per-player cap + tier/trial info.
     const sessionTotal = rows?.length ?? 0;
