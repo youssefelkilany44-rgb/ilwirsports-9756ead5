@@ -282,11 +282,37 @@ export async function runPlaceConfirmCall(
 
   const res = await callBland({
     apiKey,
-    phone: profAny.phone,
+    phone: e164Phone,
     task,
     webhookUrl: `${origin}/api/public/hooks/bland-call`,
     metadata: { attempt_id: attemptId, session_id, user_id, try_number: String(try_number) },
   });
+
+  // Best-effort audit. Actor = session host.
+  try {
+    const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+    const { data: hostRow } = await supabaseAdmin
+      .from("sessions")
+      .select("host_id")
+      .eq("id", session_id)
+      .maybeSingle();
+    const hostId = (hostRow as any)?.host_id ?? user_id;
+    await logAiCallAudit({
+      actorId: hostId,
+      sessionId: session_id,
+      action: res.ok ? "ai_call.placed" : "ai_call.skipped",
+      resourceId: attemptId,
+      metadata: {
+        user_id,
+        try_number,
+        bland_call_id: res.call_id ?? null,
+        error: res.ok ? null : res.error ?? null,
+        phone_masked: e164Phone.replace(/.(?=.{4})/g, "•"),
+      },
+    });
+  } catch {
+    /* best-effort */
+  }
 
   if (!res.ok) {
     await supabaseAdmin
@@ -303,6 +329,7 @@ export async function runPlaceConfirmCall(
   }
   return { ok: true, attempt_id: attemptId, bland_call_id: res.call_id };
 }
+
 
 /**
  * Host-facing report: latest attempt per player + counts.
