@@ -153,6 +153,28 @@ export function AiConfirmCallsPanel({
     };
   }, [sessionId, refresh]);
 
+  // Optional 10s polling when toggled on — covers waiting-webhook windows where
+  // realtime didn't fire (e.g. Bland queued the call but DB hasn't updated yet).
+  useEffect(() => {
+    if (!autoPoll) {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      return;
+    }
+    pollRef.current = setInterval(() => {
+      void refresh();
+    }, 10_000);
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [autoPoll, refresh]);
+
+
   const onToggle = async () => {
     setToggling(true);
     setError(null);
