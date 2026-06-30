@@ -28,6 +28,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { listAiCallAudits, simulateAiConfirm } from "@/lib/ai-call-admin.functions";
 
@@ -101,18 +108,24 @@ function AuditPanel() {
   const [q, setQ] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [userId, setUserId] = useState("");
+  const [actorId, setActorId] = useState("");
+  const [blandCallId, setBlandCallId] = useState("");
   const [action, setAction] = useState<string>("any");
   const [whStatus, setWhStatus] = useState<string>("any");
   const [sort, setSort] = useState<"newest" | "oldest">("newest");
   const [fromLocal, setFromLocal] = useState(""); // datetime-local string
   const [toLocal, setToLocal] = useState("");
   const [page, setPage] = useState(0);
+  const [detailRow, setDetailRow] = useState<AuditRow | null>(null);
+  const [exporting, setExporting] = useState(false);
   const PAGE_SIZE = 50;
 
   const buildFilters = () => ({
     q: q.trim() || undefined,
     session_id: isUuid(sessionId) ? sessionId : undefined,
     user_id: isUuid(userId) ? userId : undefined,
+    actor_id: isUuid(actorId) ? actorId : undefined,
+    bland_call_id: blandCallId.trim() || undefined,
     action: action !== "any" ? (action as any) : undefined,
     webhook_status: whStatus !== "any" ? whStatus : undefined,
     from_iso: fromLocal ? new Date(fromLocal).toISOString() : undefined,
@@ -142,7 +155,7 @@ function AuditPanel() {
     void refresh(0);
   };
 
-  const exportCsv = () => {
+  const rowsToCsv = (data: AuditRow[]) => {
     const headers = [
       "created_at", "action", "actor_id", "actor_email", "actor_name",
       "session_id", "user_id", "bland_call_id", "status", "answer",
@@ -154,7 +167,7 @@ function AuditPanel() {
       return /[",\n]/.test(s) ? `"${s}"` : s;
     };
     const lines = [headers.join(",")];
-    for (const r of rows) {
+    for (const r of data) {
       const m = r.metadata ?? {};
       lines.push([
         r.created_at, r.action, r.actor_id ?? "", r.actor_email ?? "",
@@ -169,7 +182,11 @@ function AuditPanel() {
         JSON.stringify(m),
       ].map(esc).join(","));
     }
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    return lines.join("\n");
+  };
+
+  const downloadCsv = (csv: string, count: number) => {
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -178,7 +195,31 @@ function AuditPanel() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    toast.success(`Exported ${rows.length} rows`);
+    toast.success(`Exported ${count} rows`);
+  };
+
+  const exportAllCsv = async () => {
+    setExporting(true);
+    try {
+      const PAGE = 500;
+      const all: AuditRow[] = [];
+      let offset = 0;
+      let totalCount = Infinity;
+      while (offset < totalCount && all.length < 10000) {
+        const res = await load({
+          data: { ...buildFilters(), limit: PAGE, offset },
+        });
+        all.push(...(res.rows as AuditRow[]));
+        totalCount = res.total ?? all.length;
+        if (!res.rows || res.rows.length < PAGE) break;
+        offset += PAGE;
+      }
+      downloadCsv(rowsToCsv(all), all.length);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Export failed");
+    } finally {
+      setExporting(false);
+    }
   };
 
   useEffect(() => {
@@ -222,6 +263,17 @@ function AuditPanel() {
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             aria-invalid={!!userId && !isUuid(userId)}
+          />
+          <Input
+            placeholder="Actor ID (UUID)"
+            value={actorId}
+            onChange={(e) => setActorId(e.target.value)}
+            aria-invalid={!!actorId && !isUuid(actorId)}
+          />
+          <Input
+            placeholder="Bland call ID"
+            value={blandCallId}
+            onChange={(e) => setBlandCallId(e.target.value)}
           />
           <Select value={action} onValueChange={setAction}>
             <SelectTrigger>
@@ -284,6 +336,8 @@ function AuditPanel() {
               setQ("");
               setSessionId("");
               setUserId("");
+              setActorId("");
+              setBlandCallId("");
               setAction("any");
               setWhStatus("any");
               setSort("newest");
@@ -295,8 +349,9 @@ function AuditPanel() {
           >
             Reset
           </Button>
-          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="mr-2 h-4 w-4" /> Export CSV ({rows.length})
+          <Button variant="outline" onClick={exportAllCsv} disabled={exporting || total === 0}>
+            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+            Export all matching ({total})
           </Button>
           <div className="ml-auto flex items-center gap-2 text-xs text-mist">
             <Button
@@ -367,7 +422,18 @@ function AuditPanel() {
                 const status = (meta.status as string) ?? null;
                 const answer = (meta.answer as string) ?? null;
                 return (
-                  <tr key={r.id} className="align-top">
+                  <tr
+                    key={r.id}
+                    className="align-top cursor-pointer hover:bg-pearl/[0.03] focus:bg-pearl/[0.06] outline-none"
+                    tabIndex={0}
+                    onClick={() => setDetailRow(r)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setDetailRow(r);
+                      }
+                    }}
+                  >
                     <td className="px-3 py-2 text-mist">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
@@ -398,7 +464,98 @@ function AuditPanel() {
           </table>
         </div>
       </CardContent>
+      <AuditDetailDialog row={detailRow} onClose={() => setDetailRow(null)} />
     </Card>
+  );
+}
+
+function AuditDetailDialog({
+  row,
+  onClose,
+}: {
+  row: AuditRow | null;
+  onClose: () => void;
+}) {
+  const meta = row?.metadata ?? {};
+  const json = row ? JSON.stringify(row.metadata ?? {}, null, 2) : "";
+  const copyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(json);
+      toast.success("Metadata copied");
+    } catch {
+      toast.error("Copy failed");
+    }
+  };
+  return (
+    <Dialog open={!!row} onOpenChange={(o) => (!o ? onClose() : null)}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {row ? <ActionBadge action={row.action} status={(meta.status as string) ?? null} /> : null}
+            <span>Audit event</span>
+          </DialogTitle>
+          <DialogDescription>
+            {row ? new Date(row.created_at).toLocaleString() : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {row && (
+          <div className="space-y-4 text-sm">
+            <dl className="grid grid-cols-3 gap-2 text-xs">
+              <DT label="Actor">
+                {row.actor?.display_name ?? row.actor_email ?? row.actor_id ?? "—"}
+              </DT>
+              <DT label="Session">
+                <code className="font-mono text-[11px]">
+                  {(meta.session_id as string) ?? row.resource_id ?? "—"}
+                </code>
+              </DT>
+              <DT label="Player">
+                <code className="font-mono text-[11px]">{(meta.user_id as string) ?? "—"}</code>
+              </DT>
+              <DT label="Bland call ID">
+                <code className="font-mono text-[11px]">
+                  {(meta.bland_call_id as string) ?? "—"}
+                </code>
+              </DT>
+              <DT label="Try">
+                {meta.try_number ? `${meta.try_number} / 3` : "—"}
+              </DT>
+              <DT label="Retry scheduled">{meta.retry_scheduled ? "yes" : "no"}</DT>
+              <DT label="Webhook status">{(meta.status as string) ?? "—"}</DT>
+              <DT label="Answer">{(meta.answer as string) ?? "—"}</DT>
+              <DT label="Skip reason">{(meta.skip_reason as string) ?? (meta.reason as string) ?? "—"}</DT>
+            </dl>
+            {meta.error ? (
+              <p className="rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {String(meta.error)}
+              </p>
+            ) : null}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-wide text-mist">
+                  Full metadata
+                </span>
+                <Button size="sm" variant="ghost" onClick={copyJson}>
+                  <Copy className="mr-1 h-3 w-3" /> Copy JSON
+                </Button>
+              </div>
+              <pre className="max-h-72 overflow-auto rounded-md bg-pearl/[0.04] p-3 text-[11px] font-mono text-pearl">
+                {json}
+              </pre>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DT({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase tracking-wide text-mist">{label}</dt>
+      <dd className="text-pearl">{children}</dd>
+    </div>
   );
 }
 
