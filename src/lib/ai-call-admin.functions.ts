@@ -76,6 +76,7 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
     }
     if (data.user_id) q = q.eq("metadata->>user_id", data.user_id);
     if (data.webhook_status) q = q.eq("metadata->>status", data.webhook_status);
+    if (data.bland_call_id) q = q.eq("metadata->>bland_call_id", data.bland_call_id);
     if (data.q) {
       const needle = data.q.replace(/[%_]/g, "\\$&");
       q = q.or(
