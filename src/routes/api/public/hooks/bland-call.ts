@@ -143,15 +143,42 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
           }
         }
 
+        // Audit the webhook outcome (actor = host).
+        try {
+          const { data: hostRow } = await supabaseAdmin
+            .from("sessions")
+            .select("host_id")
+            .eq("id", sessionId)
+            .maybeSingle();
+          const hostId = (hostRow as any)?.host_id ?? userId;
+          const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+          await logAiCallAudit({
+            actorId: hostId,
+            sessionId,
+            action: "ai_call.webhook",
+            resourceId: attemptId,
+            metadata: {
+              user_id: userId,
+              try_number: tryNumber,
+              status: nextStatus,
+              answer,
+              bland_call_id: blandCallId,
+              completed: !!completed,
+            },
+          });
+        } catch {
+          /* best-effort */
+        }
+
         // Retry ladder on no_answer.
         if (nextStatus === "no_answer" && tryNumber < MAX_TRIES_PER_PLAYER) {
-          // Fire-and-forget (cost-capped + idempotent inside runPlaceConfirmCall).
           setTimeout(() => {
             runPlaceConfirmCall(sessionId, userId, tryNumber + 1).catch(() => {});
           }, 60_000);
         }
 
         return Response.json({ ok: true, status: nextStatus, answer });
+
       },
     },
   },
