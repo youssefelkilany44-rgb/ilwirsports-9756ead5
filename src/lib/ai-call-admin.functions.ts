@@ -31,10 +31,13 @@ const AuditFilterSchema = z.object({
     ])
     .optional(),
   webhook_status: z.string().trim().max(40).optional(),
+  from_iso: z.string().datetime().optional(),
+  to_iso: z.string().datetime().optional(),
   sort: z.enum(["newest", "oldest"]).default("newest"),
-  limit: z.number().int().min(1).max(200).default(50),
+  limit: z.number().int().min(1).max(500).default(50),
   offset: z.number().int().min(0).default(0),
 });
+
 
 export const listAiCallAudits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -59,6 +62,9 @@ export const listAiCallAudits = createServerFn({ method: "POST" })
 
     if (data.action) q = q.eq("action", data.action);
     if (data.actor_id) q = q.eq("actor_id", data.actor_id);
+    if (data.from_iso) q = q.gte("created_at", data.from_iso);
+    if (data.to_iso) q = q.lte("created_at", data.to_iso);
+
 
     // session_id is stored in metadata.session_id and also resource_id when
     // it's a session-level event; user_id only lives in metadata.user_id.
