@@ -1685,6 +1685,93 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
 }
 
 /**
+ * Phone step — required, E.164 normalize via the canonical normalizeToE164
+ * helper (same path the Bland AI confirm-call pipeline uses), with live
+ * border, green check celebration when valid, and the AI-call expectation +
+ * consent copy. Writes profiles.phone on finish (handled in finish()).
+ */
+function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const validation = useMemo(() => {
+    if (!value.trim()) return { state: "empty" as const };
+    const r = normalizeToE164(value);
+    if (r.ok) return { state: "valid" as const, e164: r.e164 };
+    return { state: "invalid" as const, message: describeNormalizeError(r) };
+  }, [value]);
+
+  return (
+    <Step
+      title="Add your number"
+      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
+    >
+      <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-wider text-mist">
+            Mobile number
+          </span>
+          <motion.div
+            animate={
+              validation.state === "valid"
+                ? { boxShadow: "0 0 0 1px oklch(0.78 0.18 160 / 0.55), 0 18px 40px -22px oklch(0.78 0.18 160 / 0.55)" }
+                : { boxShadow: "0 0 0 0 transparent" }
+            }
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              "mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors",
+              validation.state === "invalid"
+                ? "border-rose-500/40"
+                : validation.state === "valid"
+                  ? "border-emerald-500/50"
+                  : "border-white/10",
+            )}
+          >
+            <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
+            <Input
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+60 12 345 6789"
+              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              aria-invalid={validation.state === "invalid"}
+            />
+            {validation.state === "valid" && (
+              <motion.span
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 420, damping: 20 }}
+              >
+                <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+              </motion.span>
+            )}
+          </motion.div>
+          <span className="mt-1 block text-[11px] text-mist/70">
+            Default country: Malaysia (+60). Use full international format for others.
+          </span>
+          {validation.state === "valid" && (
+            <p className="mt-1 text-[11px] text-emerald-300">
+              Will dial as <span className="font-mono">{validation.e164}</span>
+            </p>
+          )}
+          {validation.state === "invalid" && (
+            <p role="alert" className="mt-1 text-[11px] text-rose-300">
+              {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
+            </p>
+          )}
+        </label>
+
+        <p className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <span>
+            ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss
+            a game or play short. Only your captain and ILWIR see it. Never shared. You can
+            turn AI calls off anytime in Settings → Notifications (allow_ai_calls).
+          </span>
+        </p>
+      </section>
+    </Step>
+  );
+
+/**
  * Premium sport tile with vibrant per-sport gradient, animated emoji + lucide
  * icon stack, ripple tap feedback, glow pulse on select, and spring scale.
  */
