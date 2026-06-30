@@ -39,10 +39,6 @@ type Allowance = {
   can_call_now: boolean;
 };
 
-  answer: string | null;
-  summary: string | null;
-  updated_at: string;
-};
 
 function StatusBadge({ status, tries }: { status: string; tries: number }) {
   if (status === "calling") {
