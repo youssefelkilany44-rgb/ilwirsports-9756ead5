@@ -317,6 +317,7 @@ import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/a
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
+import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
@@ -1934,6 +1935,11 @@ const ApiPublicHooksBroadcastDispatchRoute =
     path: '/api/public/hooks/broadcast-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksBlandCallRoute = ApiPublicHooksBlandCallRouteImport.update({
+  id: '/api/public/hooks/bland-call',
+  path: '/api/public/hooks/bland-call',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminStorePreviewCheckoutRoute =
   AdminStorePreviewCheckoutRouteImport.update({
     id: '/checkout',
@@ -2295,6 +2301,7 @@ export interface FileRoutesByFullPath {
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -2613,6 +2620,7 @@ export interface FileRoutesByTo {
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -2938,6 +2946,7 @@ export interface FileRoutesById {
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
+  '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -3262,6 +3271,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
@@ -3580,6 +3590,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
@@ -3904,6 +3915,7 @@ export interface FileRouteTypes {
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
+    | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
@@ -4068,6 +4080,7 @@ export interface RootRouteChildren {
   SessionsSessionIdSettingsRoute: typeof SessionsSessionIdSettingsRoute
   TournamentsTournamentIdManageRoute: typeof TournamentsTournamentIdManageRoute
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
+  ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
@@ -6262,6 +6275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksBroadcastDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/bland-call': {
+      id: '/api/public/hooks/bland-call'
+      path: '/api/public/hooks/bland-call'
+      fullPath: '/api/public/hooks/bland-call'
+      preLoaderRoute: typeof ApiPublicHooksBlandCallRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/store/preview/checkout': {
       id: '/admin/store/preview/checkout'
       path: '/checkout'
@@ -7079,6 +7099,7 @@ const rootRouteChildren: RootRouteChildren = {
   SessionsSessionIdSettingsRoute: SessionsSessionIdSettingsRoute,
   TournamentsTournamentIdManageRoute: TournamentsTournamentIdManageRoute,
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
+  ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
