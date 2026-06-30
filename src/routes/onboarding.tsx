@@ -992,7 +992,7 @@ function OnboardingPage() {
     }
     {
       const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
-      navigate({ to: "/onboarding/gender", search: { next: dest } as never });
+      navigate({ to: dest as never, replace: true });
     }
   };
 
