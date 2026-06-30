@@ -592,14 +592,60 @@ function SimulatePanel() {
 
         {result ? (
           <div className="rounded-lg border border-pearl/10 bg-onyx/40 p-3">
-            <p className="mb-2 text-xs text-mist">
-              <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
-              <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
-              usage after:{" "}
-              <strong className="text-pearl">
-                {result.summary.session_used_after}/{result.summary.session_cap}
-              </strong>
-            </p>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-mist">
+                <strong className="text-pearl">{result.summary.will_call}</strong> would call ·{" "}
+                <strong className="text-pearl">{result.summary.will_skip}</strong> would skip · session
+                usage after:{" "}
+                <strong className="text-pearl">
+                  {result.summary.session_used_after}/{result.summary.session_cap}
+                </strong>
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  // Synthetic "session_id" + per-decision fake bland_call_id so the
+                  // copied blob mirrors a real session_call_attempts shape — useful
+                  // for pasting into bug reports or grepping against audit log.
+                  const sessionId = `sim-${Date.now().toString(36)}`;
+                  const diag = {
+                    kind: "ai_confirm.dry_run",
+                    generated_at: new Date().toISOString(),
+                    synthetic_session_id: sessionId,
+                    inputs: {
+                      players,
+                      already_placed_in_session: placedAlready,
+                      host_has_pro: hasPro,
+                    },
+                    summary: result.summary,
+                    decisions: result.decisions.map((d: any, i: number) => ({
+                      ...d,
+                      bland_call_id:
+                        d.decision.action === "call"
+                          ? `sim_call_${sessionId}_${i}`
+                          : null,
+                    })),
+                  };
+                  const text = JSON.stringify(diag, null, 2);
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    toast.success("Diagnostics copied to clipboard");
+                  } catch {
+                    // Fallback for browsers without clipboard permission.
+                    const ta = document.createElement("textarea");
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand("copy");
+                    ta.remove();
+                    toast.success("Diagnostics copied");
+                  }
+                }}
+              >
+                <Copy className="mr-1 h-3 w-3" /> Copy diagnostics
+              </Button>
+            </div>
             <ul className="space-y-1 text-xs">
               {result.decisions.map((d: any, i: number) => (
                 <li key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-pearl/[0.02] px-2 py-1.5">
@@ -623,6 +669,7 @@ function SimulatePanel() {
             </ul>
           </div>
         ) : null}
+
       </CardContent>
     </Card>
   );
