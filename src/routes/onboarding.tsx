@@ -1609,22 +1609,50 @@ function OnboardingPage() {
               Back
             </button>
           )}
-          {step < total - 1 ? (
-            <button
-              onClick={() => setStep((s) => s + 1)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
-            >
-              Continue <ArrowRight className="h-4 w-4" />
-            </button>
-          ) : (
-            <FinaleCTA
-              busy={busy}
-              ready={
-                picked.sports.length > 0 && Boolean(picked.skill) && Boolean(picked.size)
-              }
-              onClick={finish}
-            />
-          )}
+          {(() => {
+            const phoneValid = normalizeToE164(picked.phone).ok;
+            const stepReady =
+              step === 0 ? true :
+              step === 1 ? picked.sports.length > 0 :
+              step === 2 ? Boolean(picked.skill) :
+              step === 3 ? true :
+              step === 4 ? Boolean(picked.size) :
+              step === 5 ? picked.gender === "male" || picked.gender === "female" :
+              /* step 6 */ phoneValid;
+            const stepGuidance =
+              step === 1 && picked.sports.length === 0
+                ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                : null;
+            if (step < total - 1) {
+              return (
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <button
+                    onClick={() => setStep((s) => s + 1)}
+                    disabled={!stepReady}
+                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Continue <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {stepGuidance && (
+                    <p className="text-center text-[11px] text-amber-200/80">{stepGuidance}</p>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <FinaleCTA
+                busy={busy}
+                ready={
+                  picked.sports.length > 0 &&
+                  Boolean(picked.skill) &&
+                  Boolean(picked.size) &&
+                  (picked.gender === "male" || picked.gender === "female") &&
+                  phoneValid
+                }
+                onClick={finish}
+              />
+            );
+          })()}
         </div>
       </main>
 
