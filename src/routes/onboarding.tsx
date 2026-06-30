@@ -895,6 +895,9 @@ function OnboardingPage() {
         {
           id: userId,
           onboarded: true,
+          gender: picked.gender,
+          phone: phoneE164,
+          phone_verified_at: null,
           ...(avatarUrl
             ? { avatar_url: avatarUrl }
             : fallbackAvatar
