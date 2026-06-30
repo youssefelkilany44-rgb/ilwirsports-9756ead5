@@ -1,0 +1,158 @@
+/**
+ * Bland AI call result webhook.
+ *
+ * Verified via shared secret in the `x-bland-secret` header (BLAND_WEBHOOK_SECRET).
+ * Parses Bland's outcome, updates session_call_attempts AND session_participants:
+ *  - answered + yes/late → rsvp_status set, reconfirmed_at = now (en route)
+ *  - answered + no       → rsvp_status='out' + waitlist promote
+ *  - voicemail           → status='voicemail'
+ *  - no_answer/busy      → status='no_answer'; if try_number < MAX_TRIES, requeue
+ */
+import { createFileRoute } from "@tanstack/react-router";
+import { timingSafeEqual } from "crypto";
+import { MAX_TRIES_PER_PLAYER, runPlaceConfirmCall } from "@/lib/bland-calls.functions";
+
+function safeEqual(a: string, b: string) {
+  const A = Buffer.from(a);
+  const B = Buffer.from(b);
+  if (A.length !== B.length) return false;
+  return timingSafeEqual(A, B);
+}
+
+export const Route = createFileRoute("/api/public/hooks/bland-call")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const secret = process.env.BLAND_WEBHOOK_SECRET;
+        if (!secret) return new Response("missing secret", { status: 500 });
+
+        const presented =
+          request.headers.get("x-bland-secret") ??
+          request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ??
+          "";
+        if (!presented || !safeEqual(presented, secret)) {
+          return new Response("invalid signature", { status: 401 });
+        }
+
+        let body: any;
+        try {
+          body = await request.json();
+        } catch {
+          return new Response("bad json", { status: 400 });
+        }
+
+        const blandCallId: string | null = body.call_id ?? body.id ?? null;
+        const md = body.metadata ?? {};
+        const attemptId: string | null = md.attempt_id ?? null;
+        const sessionId: string | null = md.session_id ?? null;
+        const userId: string | null = md.user_id ?? null;
+        const tryNumber = Number(md.try_number ?? 1) || 1;
+        if (!sessionId || !userId) {
+          return Response.json({ ok: false, error: "missing metadata" }, { status: 400 });
+        }
+
+        // Bland's completion fields vary by config; tolerate several shapes.
+        const completed = body.completed ?? body.status === "completed";
+        const answeredBy = body.answered_by ?? body.call_status ?? null;
+        const transcript: string = body.concatenated_transcript ?? body.transcript ?? "";
+        const analysis = body.analysis ?? body.extracted ?? {};
+        let answer: "yes" | "no" | "late" | null = null;
+        const rawAnswer = String(analysis.answer ?? "").toLowerCase().trim();
+        if (rawAnswer === "yes" || rawAnswer === "no" || rawAnswer === "late") answer = rawAnswer;
+        else if (/\b(yes|coming|on my way|insha|in shaa|i'?m in)\b/i.test(transcript)) answer = "yes";
+        else if (/\b(no|can'?t|cannot|not coming|out)\b/i.test(transcript)) answer = "no";
+        else if (/\b(late|running late|delayed)\b/i.test(transcript)) answer = "late";
+
+        const summary: string | null =
+          analysis.summary ??
+          (transcript ? String(transcript).slice(0, 200) : null) ??
+          null;
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+        // Determine outcome bucket
+        let nextStatus: "answered" | "voicemail" | "no_answer" | "failed" = "no_answer";
+        if (answer) nextStatus = "answered";
+        else if (typeof answeredBy === "string" && /voicemail|machine/i.test(answeredBy)) nextStatus = "voicemail";
+        else if (completed && transcript) nextStatus = "answered";
+        else if (body.error || body.status === "failed") nextStatus = "failed";
+
+        // Update attempt row (find by attempt_id, fallback to bland_call_id).
+        const updatePayload: any = {
+          status: nextStatus,
+          answer: answer ?? null,
+          summary,
+        };
+        if (blandCallId) updatePayload.bland_call_id = blandCallId;
+
+        let updated = false;
+        if (attemptId) {
+          const { error } = await supabaseAdmin
+            .from("session_call_attempts")
+            .update(updatePayload)
+            .eq("id", attemptId);
+          updated = !error;
+        }
+        if (!updated && blandCallId) {
+          await supabaseAdmin
+            .from("session_call_attempts")
+            .update(updatePayload)
+            .eq("bland_call_id", blandCallId);
+        }
+
+        // Apply RSVP side-effects.
+        if (nextStatus === "answered" && answer) {
+          const nowIso = new Date().toISOString();
+          if (answer === "yes" || answer === "late") {
+            await supabaseAdmin
+              .from("session_participants")
+              .update({
+                rsvp_status: answer === "late" ? "late" : "in",
+                rsvp_at: nowIso,
+                reconfirmed_at: nowIso,
+              } as any)
+              .eq("session_id", sessionId)
+              .eq("user_id", userId);
+          } else if (answer === "no") {
+            await supabaseAdmin
+              .from("session_participants")
+              .update({
+                rsvp_status: "out",
+                rsvp_at: nowIso,
+                status: "cancelled",
+              } as any)
+              .eq("session_id", sessionId)
+              .eq("user_id", userId);
+            // Promote first waiter (best-effort).
+            const { data: waiter } = await supabaseAdmin
+              .from("session_participants")
+              .select("user_id")
+              .eq("session_id", sessionId)
+              .eq("status", "waitlist")
+              .order("joined_at", { ascending: true, nullsFirst: false })
+              .limit(1)
+              .maybeSingle();
+            if (waiter && (waiter as any).user_id) {
+              await supabaseAdmin
+                .from("session_participants")
+                .update({ status: "joined" } as any)
+                .eq("session_id", sessionId)
+                .eq("user_id", (waiter as any).user_id)
+                .eq("status", "waitlist");
+            }
+          }
+        }
+
+        // Retry ladder on no_answer.
+        if (nextStatus === "no_answer" && tryNumber < MAX_TRIES_PER_PLAYER) {
+          // Fire-and-forget (cost-capped + idempotent inside runPlaceConfirmCall).
+          setTimeout(() => {
+            runPlaceConfirmCall(sessionId, userId, tryNumber + 1).catch(() => {});
+          }, 60_000);
+        }
+
+        return Response.json({ ok: true, status: nextStatus, answer });
+      },
+    },
+  },
+});

@@ -68,7 +68,8 @@ export type PerkKey =
   | "boost.24hMonthly" | "boost.7dMonthly"
   | "barakahFund" | "vip"
   | "fixtures.balanced" | "fixtures.ai_balance" | "fixtures.elite_team_names"
-  | "arena.proMode";
+  | "arena.proMode"
+  | "calls.aiConfirm";
 
 const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
 
@@ -91,6 +92,7 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "barakahFund": "elite", "vip": "elite",
   "fixtures.balanced": "plus", "fixtures.ai_balance": "pro", "fixtures.elite_team_names": "elite",
   "arena.proMode": "pro",
+  "calls.aiConfirm": "pro",
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */

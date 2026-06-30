@@ -6,6 +6,7 @@ import { GoldenBadge } from "@/components/sessions/GoldenBadge";
 import { RsvpCard } from "@/components/sessions/RsvpCard";
 import { HostAttendanceSettings } from "@/components/sessions/HostAttendanceSettings";
 import { HostAttendanceOverview } from "@/components/sessions/HostAttendanceOverview";
+import { AiConfirmCallsPanel } from "@/components/sessions/AiConfirmCallsPanel";
 import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
@@ -1071,6 +1072,10 @@ function SessionDetailPageInner() {
             initialAutoRelease={Boolean((s as any).auto_release_unconfirmed)}
           />
           <PrayerContextPanel sessionId={sessionId} />
+          <AiConfirmCallsPanel
+            sessionId={sessionId}
+            initialEnabled={Boolean((s as any).ai_calls_enabled)}
+          />
           <RsvpAuditTrail sessionId={sessionId} />
         </section>
       )}

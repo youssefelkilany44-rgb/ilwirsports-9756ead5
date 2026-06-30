@@ -476,6 +476,11 @@ function NotificationsSettingsPage() {
           <ChatSystemNotifsRow />
         </SettingsGroup>
 
+        {/* AI Confirm Calls — player consent */}
+        <SettingsGroup title="AI Confirm Calls" icon={Bell}>
+          <AllowAiCallsRow />
+        </SettingsGroup>
+
         {/* Test push */}
         <SettingsGroup title="Try it" icon={Send}>
           <TestPushRow />
@@ -484,6 +489,60 @@ function NotificationsSettingsPage() {
     </div>
   );
 }
+
+function AllowAiCallsRow() {
+  const userId = useUserId();
+  const [allow, setAllow] = useState<boolean>(true);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    supabase
+      .from("profiles")
+      .select("allow_ai_calls")
+      .eq("id", userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return;
+        setAllow((data as any)?.allow_ai_calls ?? true);
+        setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+  const onToggle = async (v: boolean) => {
+    if (!userId) return;
+    setSaving(true);
+    const prev = allow;
+    setAllow(v);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ allow_ai_calls: v } as any)
+      .eq("id", userId);
+    setSaving(false);
+    if (error) {
+      setAllow(prev);
+      toast.error("Couldn't save preference");
+    } else {
+      toast.success(v ? "We'll call only if you ghost every nudge" : "AI calls turned off");
+    }
+  };
+  return (
+    <div className="flex items-start justify-between gap-3 px-5 py-4">
+      <div className="flex-1">
+        <p className="text-sm font-semibold text-pearl">Let ILWIR call me if I haven't replied</p>
+        <p className="mt-1 text-[11px] text-mist">
+          A short, warm voice call — only when you've ignored every reminder before kickoff. Helps your host plan.
+          You can always tap yes/no in the app instead.
+        </p>
+      </div>
+      <Switch checked={allow} onCheckedChange={onToggle} disabled={!loaded || saving} aria-label="Allow AI calls" />
+    </div>
+  );
+}
+
 
 function ChatSystemNotifsRow() {
   const enabled = useChatSystemNotifEnabled();

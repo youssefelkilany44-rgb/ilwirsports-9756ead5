@@ -1,0 +1,261 @@
+/**
+ * AiConfirmCallsPanel — host dashboard panel for the AI Confirm Calls feature.
+ *
+ * - Pro+ toggle to enable AI calls for this session (free/Plus see locked
+ *   card with "try once free" trial).
+ * - "Call now" button to fire calls to unconfirmed players immediately.
+ * - LIVE status list (realtime on session_call_attempts).
+ * - Per-player report with answer + summary.
+ *
+ * Reduced-motion safe, no looping animations.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XIcon } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useMembership } from "@/hooks/use-membership";
+import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
+import { callNowForSession } from "@/lib/bland-call-now.functions";
+
+type ReportPlayer = {
+  user_id: string;
+  display_name: string;
+  latest_status: string;
+  try_number: number;
+  answer: string | null;
+  summary: string | null;
+  updated_at: string;
+};
+
+function StatusBadge({ status, tries }: { status: string; tries: number }) {
+  if (status === "calling") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">
+        <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> ringing…
+      </span>
+    );
+  }
+  if (status === "answered") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
+        <Check className="h-3 w-3" /> answered
+      </span>
+    );
+  }
+  if (status === "voicemail") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-semibold text-sky-200">
+        <Voicemail className="h-3 w-3" /> voicemail
+      </span>
+    );
+  }
+  if (status === "no_answer") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
+        <PhoneMissed className="h-3 w-3" /> no answer ({tries}/3)
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-mist/10 px-2 py-0.5 text-[11px] font-semibold text-mist">
+      <XIcon className="h-3 w-3" /> {status}
+    </span>
+  );
+}
+
+export function AiConfirmCallsPanel({
+  sessionId,
+  initialEnabled,
+}: {
+  sessionId: string;
+  initialEnabled: boolean;
+}) {
+  const { tier, has } = useMembership();
+  const proPlus = has("calls.aiConfirm");
+  const setEnabled = useServerFn(setSessionAiCallsEnabled);
+  const callNow = useServerFn(callNowForSession);
+  const loadReport = useServerFn(getCallReport);
+
+  const [enabled, setEnabledState] = useState(initialEnabled);
+  const [toggling, setToggling] = useState(false);
+  const [calling, setCalling] = useState(false);
+  const [players, setPlayers] = useState<ReportPlayer[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [stats, setStats] = useState<{ fired: number; skipped: number } | null>(null);
+
+  const refresh = useCallback(() => {
+    loadReport({ data: { session_id: sessionId } })
+      .then((r) => setPlayers(r.players as ReportPlayer[]))
+      .catch((e) => setError(e?.message ?? "Couldn't load call report."));
+  }, [loadReport, sessionId]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  // Realtime: any insert/update on session_call_attempts for this session
+  // refreshes the report.
+  useEffect(() => {
+    const channel = supabase
+      .channel(`ai-calls:${sessionId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "session_call_attempts",
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => refresh(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId, refresh]);
+
+  const onToggle = async () => {
+    setToggling(true);
+    setError(null);
+    try {
+      const res = await setEnabled({ data: { session_id: sessionId, enabled: !enabled } });
+      setEnabledState(res.enabled);
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't update setting.");
+    } finally {
+      setToggling(false);
+    }
+  };
+
+  const onCallNow = async () => {
+    setCalling(true);
+    setError(null);
+    setStats(null);
+    try {
+      const res = await callNow({ data: { session_id: sessionId } });
+      setStats({ fired: res.fired, skipped: res.skipped });
+      refresh();
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't place calls.");
+    } finally {
+      setCalling(false);
+    }
+  };
+
+  const summary = useMemo(() => {
+    const answered = players.filter((p) => p.latest_status === "answered").length;
+    const noAns = players.filter((p) => p.latest_status === "no_answer").length;
+    const vm = players.filter((p) => p.latest_status === "voicemail").length;
+    return { answered, noAns, vm, total: players.length };
+  }, [players]);
+
+  // Locked state for free / plus hosts who haven't used their trial.
+  if (!proPlus && tier !== "pro" && tier !== "elite") {
+    // still show enable button — it'll claim the trial server-side.
+  }
+
+  return (
+    <div className="rounded-2xl border border-pearl/10 bg-onyx/40 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <PhoneCall className="h-4 w-4 text-gold" />
+          <div>
+            <div className="font-display text-sm font-bold text-pearl">
+              AI Confirm Calls
+              {!proPlus && (
+                <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-gold">
+                  <Lock className="h-3 w-3" /> Pro+ · 1 free try
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-mist">
+              When players ignore every nudge, ILWIR calls them — warm, short, in their language.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          disabled={toggling}
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.15em] transition-colors ${
+            enabled
+              ? "bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
+              : "bg-pearl/10 text-pearl hover:bg-pearl/15"
+          }`}
+          aria-pressed={enabled}
+        >
+          {toggling ? "…" : enabled ? "ON" : "OFF"}
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[12px] text-rose-200">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onCallNow}
+          disabled={calling}
+          className="inline-flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx hover:bg-gold/90 disabled:opacity-50"
+        >
+          {calling ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : <Phone className="h-3 w-3" />}
+          Call now
+        </button>
+        {stats && (
+          <p className="text-[11px] text-mist">
+            Placed {stats.fired} · skipped {stats.skipped}
+          </p>
+        )}
+      </div>
+
+      {players.length > 0 ? (
+        <div className="mt-4 space-y-2">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-mist">
+            Live status — {summary.answered} answered · {summary.vm} voicemail · {summary.noAns} no answer
+          </p>
+          <ul className="space-y-1">
+            {players.map((p) => (
+              <li key={p.user_id} className="rounded-lg bg-pearl/[0.03] px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => setExpanded(expanded === p.user_id ? null : p.user_id)}
+                  className="flex w-full items-center justify-between gap-3 text-left"
+                >
+                  <span className="truncate text-[13px] font-medium text-pearl">
+                    {p.display_name}
+                    {p.answer && (
+                      <span className="ml-2 text-[11px] text-mist">
+                        — said{" "}
+                        <span className="font-semibold text-pearl">
+                          {p.answer === "yes" ? "on the way" : p.answer === "late" ? "running late" : "can't make it"}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                  <StatusBadge status={p.latest_status} tries={p.try_number} />
+                </button>
+                {expanded === p.user_id && p.summary && (
+                  <p className="mt-2 rounded-md bg-onyx/60 px-3 py-2 text-[12px] text-mist">
+                    "{p.summary}"
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="mt-4 text-[12px] text-mist">
+          No calls placed yet. Toggle on + "Call now" to confirm players who haven't replied.
+        </p>
+      )}
+
+      <p className="mt-4 text-[10px] text-mist/70">
+        Max 3 tries per player · 8 calls per session. We never call confirmed players.
+      </p>
+    </div>
+  );
+}

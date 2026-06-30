@@ -474,14 +474,105 @@ async function handler() {
     perSession.push({ id: s.id, window: match.key, sent, skipped });
   }
 
+  // ── T-30m AI Confirm Calls pass (final escalation rung).
+  // For sessions with ai_calls_enabled = true whose start is ~30 min out,
+  // fire one Bland call per still-unconfirmed player who has phone +
+  // allow_ai_calls. Cost caps + perk gate enforced inside runPlaceConfirmCall.
+  const aiCallsFired = await runAiConfirmCallsPass(sessions, now);
+
   return Response.json({
     ok: true,
     sessions: sessions.length,
     sent: totalSent,
     skipped: totalSkipped,
+    ai_calls_fired: aiCallsFired,
     details: perSession,
   });
 }
+
+const AI_CALL_OFFSET_MIN = 30;
+const AI_CALL_TOLERANCE_MIN = 5;
+
+async function runAiConfirmCallsPass(
+  sessions: Array<{ id: string; start_at: string; host_id: string | null }>,
+  now: number,
+): Promise<number> {
+  let fired = 0;
+  const candidates = sessions.filter((s) => {
+    const mins = (new Date(s.start_at).getTime() - now) / 60_000;
+    return Math.abs(mins - AI_CALL_OFFSET_MIN) <= AI_CALL_TOLERANCE_MIN;
+  });
+  if (!candidates.length) return 0;
+
+  const ids = candidates.map((s) => s.id);
+  const { data: flagRows } = await supabaseAdmin
+    .from("sessions")
+    .select("id, host_id, ai_calls_enabled")
+    .in("id", ids);
+  const enabled = new Map<string, string | null>();
+  for (const r of flagRows ?? []) {
+    if ((r as any).ai_calls_enabled) enabled.set((r as any).id, (r as any).host_id ?? null);
+  }
+  if (enabled.size === 0) return 0;
+
+  const { hasPerk } = await import("@/lib/membership-perks");
+  const { runPlaceConfirmCall } = await import("@/lib/bland-calls.functions");
+
+  for (const [sessionId, hostId] of enabled.entries()) {
+    if (!hostId) continue;
+
+    // Pro+ OR active trial on THIS session.
+    const { data: tierData } = await supabaseAdmin.rpc("get_active_membership_tier", { _user_id: hostId });
+    const tier = ((tierData as any) ?? "free") as any;
+    let allowed = hasPerk(tier, "calls.aiConfirm");
+    if (!allowed) {
+      const { data: prof } = await supabaseAdmin
+        .from("profiles")
+        .select("ai_call_trial_session_id")
+        .eq("id", hostId)
+        .maybeSingle();
+      if ((prof as any)?.ai_call_trial_session_id === sessionId) allowed = true;
+    }
+    if (!allowed) continue;
+
+    const { data: parts } = await supabaseAdmin
+      .from("session_participants")
+      .select("user_id, status, moderation_status, rsvp_status, reconfirmed_at")
+      .eq("session_id", sessionId);
+
+    const targets: string[] = [];
+    for (const p of parts ?? []) {
+      const pa = p as any;
+      if (!pa.user_id) continue;
+      if (pa.moderation_status && pa.moderation_status !== "active") continue;
+      if (pa.status !== "joined" && pa.status !== "attended") continue;
+      const rsvp = (pa.rsvp_status as string) ?? "pending";
+      const confirmed = rsvp === "in" || rsvp === "late";
+      // unconfirmed = pending OR confirmed-without-reconfirmation
+      if (rsvp === "pending" || (confirmed && !pa.reconfirmed_at)) {
+        targets.push(pa.user_id);
+      }
+    }
+    if (!targets.length) continue;
+
+    // Skip players who already had a call attempt for this session.
+    const { data: already } = await supabaseAdmin
+      .from("session_call_attempts")
+      .select("user_id")
+      .eq("session_id", sessionId)
+      .in("user_id", targets);
+    const alreadySet = new Set((already ?? []).map((r: any) => r.user_id));
+
+    for (const uid of targets) {
+      if (alreadySet.has(uid)) continue;
+      const res = await runPlaceConfirmCall(sessionId, uid, 1);
+      if (res.ok) fired += 1;
+    }
+  }
+  return fired;
+}
+
+
 
 
 /**
