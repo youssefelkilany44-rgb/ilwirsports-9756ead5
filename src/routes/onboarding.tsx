@@ -404,7 +404,9 @@ function OnboardingPage() {
     position: string;
     positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+    gender: "" | "male" | "female";
+    phone: string;
+  }>({ sports: [], skill: "", position: "", positionSport: "", size: "", gender: "", phone: "" });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
