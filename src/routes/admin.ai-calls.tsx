@@ -28,6 +28,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { listAiCallAudits, simulateAiConfirm } from "@/lib/ai-call-admin.functions";
 
