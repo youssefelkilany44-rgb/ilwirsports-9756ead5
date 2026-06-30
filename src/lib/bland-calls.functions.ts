@@ -18,9 +18,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 
 export const MAX_TRIES_PER_PLAYER = 3;
 export const MAX_CALLS_PER_SESSION = 8;
+
 
 const BLAND_BASE = "https://api.bland.ai/v1/calls";
 
