@@ -422,7 +422,18 @@ function AuditPanel() {
                 const status = (meta.status as string) ?? null;
                 const answer = (meta.answer as string) ?? null;
                 return (
-                  <tr key={r.id} className="align-top">
+                  <tr
+                    key={r.id}
+                    className="align-top cursor-pointer hover:bg-pearl/[0.03] focus:bg-pearl/[0.06] outline-none"
+                    tabIndex={0}
+                    onClick={() => setDetailRow(r)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setDetailRow(r);
+                      }
+                    }}
+                  >
                     <td className="px-3 py-2 text-mist">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
