@@ -28,15 +28,16 @@ function PhoneSettingsPage() {
     (async () => {
       const uid = getClientUserId();
       if (!uid) { setLoading(false); return; }
-      const { data } = await supabase
-        .from("profiles")
-        .select("phone, phone_verified_at")
-        .eq("id", uid)
-        .maybeSingle();
+      // Sensitive columns (phone, phone_verified_at) are revoked from anon/authenticated
+      // on `profiles`; read self-row via SECURITY DEFINER RPC instead.
+      const { data } = await supabase.rpc("get_my_phone");
+      const row = Array.isArray(data) ? (data[0] as any) : (data as any);
+
       if (cancelled) return;
-      setPhone((data as any)?.phone ?? null);
-      setVerifiedAt((data as any)?.phone_verified_at ?? null);
+      setPhone(row?.phone ?? null);
+      setVerifiedAt(row?.phone_verified_at ?? null);
       setLoading(false);
+
     })();
     return () => { cancelled = true; };
   }, []);

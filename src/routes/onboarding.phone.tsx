@@ -87,16 +87,15 @@ function PhoneOnboardingPage() {
       const { data: u } = await supabase.auth.getUser();
       const uid = u.user?.id;
       if (!uid) { setHydrating(false); return; }
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("phone")
-        .eq("id", uid)
-        .maybeSingle();
+      // Phone column is revoked from anon/authenticated on `profiles`; use RPC.
+      const { data: rpc } = await supabase.rpc("get_my_phone");
+      const prof = Array.isArray(rpc) ? (rpc[0] as any) : (rpc as any);
       if (cancelled) return;
-      if ((prof as any)?.phone) {
+      if (prof?.phone) {
         navigate({ to: next as never, replace: true });
         return;
       }
+
       setHydrating(false);
     })();
     return () => { cancelled = true; };
