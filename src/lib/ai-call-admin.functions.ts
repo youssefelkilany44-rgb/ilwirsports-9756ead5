@@ -31,10 +31,11 @@ const AuditFilterSchema = z.object({
     ])
     .optional(),
   webhook_status: z.string().trim().max(40).optional(),
+  bland_call_id: z.string().trim().max(80).optional(),
   from_iso: z.string().datetime().optional(),
   to_iso: z.string().datetime().optional(),
   sort: z.enum(["newest", "oldest"]).default("newest"),
-  limit: z.number().int().min(1).max(500).default(50),
+  limit: z.number().int().min(1).max(1000).default(50),
   offset: z.number().int().min(0).default(0),
 });
 
