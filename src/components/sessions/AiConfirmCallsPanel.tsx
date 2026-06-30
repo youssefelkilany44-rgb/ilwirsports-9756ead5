@@ -27,6 +27,23 @@ type ReportPlayer = {
   updated_at: string;
 };
 
+type Allowance = {
+  tier: string;
+  has_pro: boolean;
+  trial_available: boolean;
+  trial_claimed_here: boolean;
+  session_cap: number;
+  session_used: number;
+  session_remaining: number;
+  per_player_cap: number;
+  can_call_now: boolean;
+};
+
+  answer: string | null;
+  summary: string | null;
+  updated_at: string;
+};
+
 function StatusBadge({ status, tries }: { status: string; tries: number }) {
   if (status === "calling") {
     return (
