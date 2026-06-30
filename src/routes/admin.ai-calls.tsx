@@ -336,6 +336,8 @@ function AuditPanel() {
               setQ("");
               setSessionId("");
               setUserId("");
+              setActorId("");
+              setBlandCallId("");
               setAction("any");
               setWhStatus("any");
               setSort("newest");
@@ -347,8 +349,9 @@ function AuditPanel() {
           >
             Reset
           </Button>
-          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
-            <Download className="mr-2 h-4 w-4" /> Export CSV ({rows.length})
+          <Button variant="outline" onClick={exportAllCsv} disabled={exporting || total === 0}>
+            {exporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+            Export all matching ({total})
           </Button>
           <div className="ml-auto flex items-center gap-2 text-xs text-mist">
             <Button
