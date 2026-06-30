@@ -464,7 +464,98 @@ function AuditPanel() {
           </table>
         </div>
       </CardContent>
+      <AuditDetailDialog row={detailRow} onClose={() => setDetailRow(null)} />
     </Card>
+  );
+}
+
+function AuditDetailDialog({
+  row,
+  onClose,
+}: {
+  row: AuditRow | null;
+  onClose: () => void;
+}) {
+  const meta = row?.metadata ?? {};
+  const json = row ? JSON.stringify(row.metadata ?? {}, null, 2) : "";
+  const copyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(json);
+      toast.success("Metadata copied");
+    } catch {
+      toast.error("Copy failed");
+    }
+  };
+  return (
+    <Dialog open={!!row} onOpenChange={(o) => (!o ? onClose() : null)}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {row ? <ActionBadge action={row.action} status={(meta.status as string) ?? null} /> : null}
+            <span>Audit event</span>
+          </DialogTitle>
+          <DialogDescription>
+            {row ? new Date(row.created_at).toLocaleString() : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {row && (
+          <div className="space-y-4 text-sm">
+            <dl className="grid grid-cols-3 gap-2 text-xs">
+              <DT label="Actor">
+                {row.actor?.display_name ?? row.actor_email ?? row.actor_id ?? "—"}
+              </DT>
+              <DT label="Session">
+                <code className="font-mono text-[11px]">
+                  {(meta.session_id as string) ?? row.resource_id ?? "—"}
+                </code>
+              </DT>
+              <DT label="Player">
+                <code className="font-mono text-[11px]">{(meta.user_id as string) ?? "—"}</code>
+              </DT>
+              <DT label="Bland call ID">
+                <code className="font-mono text-[11px]">
+                  {(meta.bland_call_id as string) ?? "—"}
+                </code>
+              </DT>
+              <DT label="Try">
+                {meta.try_number ? `${meta.try_number} / 3` : "—"}
+              </DT>
+              <DT label="Retry scheduled">{meta.retry_scheduled ? "yes" : "no"}</DT>
+              <DT label="Webhook status">{(meta.status as string) ?? "—"}</DT>
+              <DT label="Answer">{(meta.answer as string) ?? "—"}</DT>
+              <DT label="Skip reason">{(meta.skip_reason as string) ?? (meta.reason as string) ?? "—"}</DT>
+            </dl>
+            {meta.error ? (
+              <p className="rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {String(meta.error)}
+              </p>
+            ) : null}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-wide text-mist">
+                  Full metadata
+                </span>
+                <Button size="sm" variant="ghost" onClick={copyJson}>
+                  <Copy className="mr-1 h-3 w-3" /> Copy JSON
+                </Button>
+              </div>
+              <pre className="max-h-72 overflow-auto rounded-md bg-pearl/[0.04] p-3 text-[11px] font-mono text-pearl">
+                {json}
+              </pre>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DT({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase tracking-wide text-mist">{label}</dt>
+      <dd className="text-pearl">{children}</dd>
+    </div>
   );
 }
 
