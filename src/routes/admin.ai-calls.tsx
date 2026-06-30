@@ -255,9 +255,25 @@ function AuditPanel() {
               <SelectItem value="oldest">Oldest first</SelectItem>
             </SelectContent>
           </Select>
+          <label className="flex flex-col text-[10px] uppercase tracking-wide text-mist">
+            From
+            <Input
+              type="datetime-local"
+              value={fromLocal}
+              onChange={(e) => setFromLocal(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wide text-mist">
+            To
+            <Input
+              type="datetime-local"
+              value={toLocal}
+              onChange={(e) => setToLocal(e.target.value)}
+            />
+          </label>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={refresh} disabled={loading}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={applyFilters} disabled={loading}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
             Apply filters
           </Button>
@@ -270,12 +286,51 @@ function AuditPanel() {
               setAction("any");
               setWhStatus("any");
               setSort("newest");
-              setTimeout(refresh, 0);
+              setFromLocal("");
+              setToLocal("");
+              setPage(0);
+              setTimeout(() => void refresh(0), 0);
             }}
           >
             Reset
           </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={rows.length === 0}>
+            <Download className="mr-2 h-4 w-4" /> Export CSV ({rows.length})
+          </Button>
+          <div className="ml-auto flex items-center gap-2 text-xs text-mist">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                const next = Math.max(0, page - 1);
+                setPage(next);
+                void refresh(next);
+              }}
+              disabled={loading || page === 0}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span>
+              Page {page + 1} / {totalPages}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                const next = page + 1;
+                if (next >= totalPages) return;
+                setPage(next);
+                void refresh(next);
+              }}
+              disabled={loading || page + 1 >= totalPages}
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
+
 
         {error && (
           <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
