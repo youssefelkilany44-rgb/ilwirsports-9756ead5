@@ -6,8 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Check, Loader2, Camera, Sparkles, X,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
-  Volleyball,
+  Volleyball, Phone as PhoneIcon, ShieldCheck, Users2,
   type LucideIcon } from "lucide-react";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
@@ -37,6 +39,8 @@ type ResumeState = {
     position: string;
     positionSport: string;
     size: string;
+    gender: string;
+    phone: string;
   };
   avatarPreview: string | null;
 };
@@ -49,13 +53,15 @@ function loadResumeState(): ResumeState | null {
     if (typeof parsed.step !== "number") return null;
     const p = parsed.picked ?? ({} as ResumeState["picked"]);
     return {
-      step: Math.max(0, Math.min(4, parsed.step)),
+      step: Math.max(0, Math.min(6, parsed.step)),
       picked: {
         sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
         skill: typeof p.skill === "string" ? p.skill : "",
         position: typeof p.position === "string" ? p.position : "",
         positionSport: typeof p.positionSport === "string" ? p.positionSport : "",
-        size: typeof p.size === "string" ? p.size : "" },
+        size: typeof p.size === "string" ? p.size : "",
+        gender: typeof p.gender === "string" ? p.gender : "",
+        phone: typeof p.phone === "string" ? p.phone : "" },
       avatarPreview: typeof parsed.avatarPreview === "string" ? parsed.avatarPreview : null };
   } catch {
     return null;
@@ -398,7 +404,9 @@ function OnboardingPage() {
     position: string;
     positionSport: string;
     size: string;
-  }>({ sports: [], skill: "", position: "", positionSport: "", size: "" });
+    gender: "" | "male" | "female";
+    phone: string;
+  }>({ sports: [], skill: "", position: "", positionSport: "", size: "", gender: "", phone: "" });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -486,6 +494,25 @@ function OnboardingPage() {
     const savedDiag = loadDiagState();
     if (savedDiag) setDiag(savedDiag);
     hydrated.current = true;
+    // Hydrate gender + phone from DB so re-entry pre-fills (phone via RPC —
+    // direct column is revoked from authenticated; see get_my_phone).
+    (async () => {
+      try {
+        const uid = getClientUserId();
+        if (!uid) return;
+        const [{ data: prof }, { data: rpcPhone }] = await Promise.all([
+          supabase.from("profiles").select("gender").eq("id", uid).maybeSingle(),
+          supabase.rpc("get_my_phone"),
+        ]);
+        const g = (prof as any)?.gender;
+        const phoneRow = Array.isArray(rpcPhone) ? (rpcPhone[0] as any) : (rpcPhone as any);
+        setPicked((p) => ({
+          ...p,
+          gender: g === "male" || g === "female" ? g : p.gender,
+          phone: typeof phoneRow?.phone === "string" && !p.phone ? phoneRow.phone : p.phone,
+        }));
+      } catch { /* ignore */ }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -564,7 +591,7 @@ function OnboardingPage() {
     }
   }, []);
 
-  const total = 5;
+  const total = 7;
   const progress = ((step + 1) / total) * 100;
 
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
@@ -635,6 +662,18 @@ function OnboardingPage() {
       toast.error("Complete every step first.");
       return;
     }
+    if (picked.gender !== "male" && picked.gender !== "female") {
+      toast.error("Pick men's or women's category to continue.");
+      setStep(5);
+      return;
+    }
+    const phoneNorm = normalizeToE164(picked.phone);
+    if (!phoneNorm.ok) {
+      toast.error(`${describeNormalizeError(phoneNorm)} Try +60 12 345 6789.`);
+      setStep(6);
+      return;
+    }
+    const phoneE164 = phoneNorm.e164;
     completing.current = true;
     setBusy(true);
 
@@ -709,7 +748,7 @@ function OnboardingPage() {
       setBusy(false);
       {
         const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
-        navigate({ to: "/onboarding/gender", search: { next: dest } as never });
+        navigate({ to: dest as never, replace: true });
       }
       return;
     }
@@ -856,6 +895,9 @@ function OnboardingPage() {
         {
           id: userId,
           onboarded: true,
+          gender: picked.gender,
+          phone: phoneE164,
+          phone_verified_at: null,
           ...(avatarUrl
             ? { avatar_url: avatarUrl }
             : fallbackAvatar
@@ -950,7 +992,7 @@ function OnboardingPage() {
     }
     {
       const dest = resolveNextStep({ redirect: search.redirect ?? null, onboardingComplete: true });
-      navigate({ to: "/onboarding/gender", search: { next: dest } as never });
+      navigate({ to: dest as never, replace: true });
     }
   };
 
@@ -1497,6 +1539,64 @@ function OnboardingPage() {
                 <LocationBenefitCard variant="block" />
               </Step>
             )}
+
+            {step === 5 && (
+              <Step title="Men's or women's sessions?" sub="We use this to match you to men's and women's sessions — so you only see games you can actually play.">
+                <div className="grid grid-cols-2 gap-3">
+                  {(["male", "female"] as const).map((g) => {
+                    const selected = picked.gender === g;
+                    return (
+                      <motion.button
+                        key={g}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        animate={selected ? { scale: 1.02 } : { scale: 1 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                        onClick={() => {
+                          setPicked((p) => ({ ...p, gender: g }));
+                          haptic(10);
+                          track("onboarding_gender_selected" as any, { gender: g });
+                        }}
+                        aria-pressed={selected}
+                        className={cn(
+                          "group relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border p-5 text-left transition",
+                          selected
+                            ? "border-emerald-400/60 bg-emerald-500/10 shadow-[0_0_0_1px_oklch(0.78_0.18_160_/_0.35)_inset,_0_18px_40px_-20px_oklch(0.78_0.18_160_/_0.55)]"
+                            : "border-white/10 bg-white/5 hover:border-white/20",
+                        )}
+                      >
+                        <Users2 className={cn("h-6 w-6", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
+                        <span className="font-display text-lg font-bold capitalize text-pearl">{g}</span>
+                        <span className="text-[11px] uppercase tracking-[0.2em] text-mist/80">
+                          {g === "male" ? "Brother" : "Sister"}
+                        </span>
+                        {selected && (
+                          <motion.span
+                            initial={{ scale: 0, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                            className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </motion.span>
+                        )}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                <p className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                  <span>Stored privately on your profile. Editable anytime in Settings → Edit profile.</span>
+                </p>
+              </Step>
+            )}
+
+            {step === 6 && (
+              <PhoneStep
+                value={picked.phone}
+                onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
@@ -1509,22 +1609,50 @@ function OnboardingPage() {
               Back
             </button>
           )}
-          {step < total - 1 ? (
-            <button
-              onClick={() => setStep((s) => s + 1)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98]"
-            >
-              Continue <ArrowRight className="h-4 w-4" />
-            </button>
-          ) : (
-            <FinaleCTA
-              busy={busy}
-              ready={
-                picked.sports.length > 0 && Boolean(picked.skill) && Boolean(picked.size)
-              }
-              onClick={finish}
-            />
-          )}
+          {(() => {
+            const phoneValid = normalizeToE164(picked.phone).ok;
+            const stepReady =
+              step === 0 ? true :
+              step === 1 ? picked.sports.length > 0 :
+              step === 2 ? Boolean(picked.skill) :
+              step === 3 ? true :
+              step === 4 ? Boolean(picked.size) :
+              step === 5 ? picked.gender === "male" || picked.gender === "female" :
+              /* step 6 */ phoneValid;
+            const stepGuidance =
+              step === 1 && picked.sports.length === 0
+                ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                : null;
+            if (step < total - 1) {
+              return (
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <button
+                    onClick={() => setStep((s) => s + 1)}
+                    disabled={!stepReady}
+                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Continue <ArrowRight className="h-4 w-4" />
+                  </button>
+                  {stepGuidance && (
+                    <p className="text-center text-[11px] text-amber-200/80">{stepGuidance}</p>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <FinaleCTA
+                busy={busy}
+                ready={
+                  picked.sports.length > 0 &&
+                  Boolean(picked.skill) &&
+                  Boolean(picked.size) &&
+                  (picked.gender === "male" || picked.gender === "female") &&
+                  phoneValid
+                }
+                onClick={finish}
+              />
+            );
+          })()}
         </div>
       </main>
 
@@ -1555,6 +1683,96 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
     </>
   );
 }
+
+/**
+ * Phone step — required, E.164 normalize via the canonical normalizeToE164
+ * helper (same path the Bland AI confirm-call pipeline uses), with live
+ * border, green check celebration when valid, and the AI-call expectation +
+ * consent copy. Writes profiles.phone on finish (handled in finish()).
+ */
+function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const validation = useMemo(() => {
+    if (!value.trim()) return { state: "empty" as const };
+    const r = normalizeToE164(value);
+    if (r.ok) return { state: "valid" as const, e164: r.e164 };
+    return { state: "invalid" as const, message: describeNormalizeError(r) };
+  }, [value]);
+
+  return (
+    <Step
+      title="Add your number"
+      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
+    >
+      <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+        <label className="block">
+          <span className="text-xs font-semibold uppercase tracking-wider text-mist">
+            Mobile number
+          </span>
+          <motion.div
+            animate={
+              validation.state === "valid"
+                ? { boxShadow: "0 0 0 1px oklch(0.78 0.18 160 / 0.55), 0 18px 40px -22px oklch(0.78 0.18 160 / 0.55)" }
+                : { boxShadow: "0 0 0 0 transparent" }
+            }
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className={cn(
+              "mt-2 flex items-center gap-2 rounded-xl border bg-background px-3 transition-colors",
+              validation.state === "invalid"
+                ? "border-rose-500/40"
+                : validation.state === "valid"
+                  ? "border-emerald-500/50"
+                  : "border-white/10",
+            )}
+          >
+            <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
+            <Input
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="+60 12 345 6789"
+              className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              aria-invalid={validation.state === "invalid"}
+            />
+            {validation.state === "valid" && (
+              <motion.span
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 420, damping: 20 }}
+              >
+                <Check className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden />
+              </motion.span>
+            )}
+          </motion.div>
+          <span className="mt-1 block text-[11px] text-mist/70">
+            Default country: Malaysia (+60). Use full international format for others.
+          </span>
+          {validation.state === "valid" && (
+            <p className="mt-1 text-[11px] text-emerald-300">
+              Will dial as <span className="font-mono">{validation.e164}</span>
+            </p>
+          )}
+          {validation.state === "invalid" && (
+            <p role="alert" className="mt-1 text-[11px] text-rose-300">
+              {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
+            </p>
+          )}
+        </label>
+
+        <p className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+          <span>
+            ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss
+            a game or play short. Only your captain and ILWIR see it. Never shared. You can
+            turn AI calls off anytime in Settings → Notifications (allow_ai_calls).
+          </span>
+        </p>
+      </section>
+    </Step>
+  );
+}
+
+
 
 /**
  * Premium sport tile with vibrant per-sport gradient, animated emoji + lucide
