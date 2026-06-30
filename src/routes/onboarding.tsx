@@ -6,8 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight, Check, Loader2, Camera, Sparkles, X,
   Trophy, Goal, CircleDot, Target, Dribbble, Hand,
-  Volleyball,
+  Volleyball, Phone as PhoneIcon, ShieldCheck, Users2,
   type LucideIcon } from "lucide-react";
+import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { getClientUserId } from "@/lib/require-auth-client";
