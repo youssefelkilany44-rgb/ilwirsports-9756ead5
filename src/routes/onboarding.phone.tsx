@@ -71,6 +71,15 @@ function PhoneOnboardingPage() {
   const [err, setErr] = useState<string | null>(null);
   const [hydrating, setHydrating] = useState(true);
 
+  // Live E.164 validation — same normalizer as the Bland call pipeline.
+  const validation = useMemo(() => {
+    if (!phoneRaw.trim()) return { state: "empty" as const };
+    const r = normalizeToE164(phoneRaw);
+    if (r.ok) return { state: "valid" as const, e164: r.e164 };
+    return { state: "invalid" as const, message: describeNormalizeError(r) };
+  }, [phoneRaw]);
+
+
   // If a number is already saved, skip straight through.
   useEffect(() => {
     let cancelled = false;
@@ -95,11 +104,16 @@ function PhoneOnboardingPage() {
 
   const save = async () => {
     setErr(null);
-    const e164 = normalizePhone(phoneRaw);
-    if (!e164) {
-      setErr("Enter a valid number, e.g. +60 12 345 6789");
+    if (validation.state !== "valid") {
+      setErr(
+        validation.state === "empty"
+          ? "Enter your number first."
+          : `${validation.message} Try +60 12 345 6789.`,
+      );
       return;
     }
+    const e164 = validation.e164;
+
     setBusy(true);
     try {
       const { data: u } = await supabase.auth.getUser();
