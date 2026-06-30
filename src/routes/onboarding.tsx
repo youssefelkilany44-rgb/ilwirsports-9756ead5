@@ -662,6 +662,18 @@ function OnboardingPage() {
       toast.error("Complete every step first.");
       return;
     }
+    if (picked.gender !== "male" && picked.gender !== "female") {
+      toast.error("Pick men's or women's category to continue.");
+      setStep(5);
+      return;
+    }
+    const phoneNorm = normalizeToE164(picked.phone);
+    if (!phoneNorm.ok) {
+      toast.error(`${describeNormalizeError(phoneNorm)} Try +60 12 345 6789.`);
+      setStep(6);
+      return;
+    }
+    const phoneE164 = phoneNorm.e164;
     completing.current = true;
     setBusy(true);
 
