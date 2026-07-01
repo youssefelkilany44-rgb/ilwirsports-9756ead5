@@ -43,11 +43,13 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
 
         const blandCallId: string | null = body.call_id ?? body.id ?? null;
         const md = body.metadata ?? {};
+        const testMode = String(md.test_mode ?? "") === "1";
+        const adminTestId: string | null = md.admin_test_id ?? null;
         const attemptId: string | null = md.attempt_id ?? null;
         const sessionId: string | null = md.session_id ?? null;
         const userId: string | null = md.user_id ?? null;
         const tryNumber = Number(md.try_number ?? 1) || 1;
-        if (!sessionId || !userId) {
+        if (!testMode && (!sessionId || !userId)) {
           return Response.json({ ok: false, error: "missing metadata" }, { status: 400 });
         }
 
@@ -76,6 +78,28 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
         else if (typeof answeredBy === "string" && /voicemail|machine/i.test(answeredBy)) nextStatus = "voicemail";
         else if (completed && transcript) nextStatus = "answered";
         else if (body.error || body.status === "failed") nextStatus = "failed";
+
+        // ── TEST MODE: isolated bucket, no RSVP writes, no retry ladder.
+        if (testMode && adminTestId) {
+          await supabaseAdmin
+            .from("admin_test_calls")
+            .update({
+              status: nextStatus,
+              answer: answer ?? null,
+              summary,
+              transcript: transcript ? String(transcript).slice(0, 4000) : null,
+              bland_call_id: blandCallId,
+              duration_seconds:
+                typeof body.call_length === "number"
+                  ? Math.round(body.call_length)
+                  : typeof body.corrected_duration === "number"
+                    ? Math.round(body.corrected_duration)
+                    : null,
+              error: nextStatus === "failed" ? (body.error ?? "failed") : null,
+            } as any)
+            .eq("id", adminTestId);
+          return Response.json({ ok: true, test_mode: true, status: nextStatus, answer });
+        }
 
         // Update attempt row (find by attempt_id, fallback to bland_call_id).
         const updatePayload: any = {
