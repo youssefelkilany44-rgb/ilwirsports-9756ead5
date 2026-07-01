@@ -119,7 +119,7 @@ export function PushPromptBanner() {
       <div className="min-w-0 flex-1">
         <p className="font-medium text-pearl">Turn on notifications</p>
         <p className="truncate text-[11px] text-mist">
-          Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR.
+          {status ?? "Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR."}
         </p>
       </div>
       <Button size="sm" onClick={enable} disabled={busy} className="shrink-0">
