@@ -257,6 +257,13 @@ function PushDiagnosticsScreen() {
             <table className="w-full text-sm">
               <thead className="bg-white/5 text-[11px] uppercase tracking-wider text-mist">
                 <tr>
+                  <th className="w-8 px-3 py-2 text-left">
+                    <Checkbox
+                      checked={allVisibleSelected}
+                      onCheckedChange={(v) => toggleAllVisible(!!v)}
+                      aria-label="Select all visible"
+                    />
+                  </th>
                   <th className="px-3 py-2 text-left">User</th>
                   <th className="px-3 py-2 text-left">Platform</th>
                   <th className="px-3 py-2 text-left">Token</th>
