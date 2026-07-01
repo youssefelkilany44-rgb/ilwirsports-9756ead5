@@ -20,6 +20,7 @@ import {
   XCircle,
   Pencil,
   Plus,
+  PhoneCall,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
