@@ -56,10 +56,16 @@ function formatTime(iso: string | null) {
 function PushDiagnosticsScreen() {
   const listTokens = useServerFn(listUserFcmTokens);
   const listAttempts = useServerFn(listPushDispatchAttempts);
+  const bulkDelete = useServerFn(bulkDeleteFcmTokens);
+  const probe = useServerFn(probeFcmTokens);
+  const retry = useServerFn(retryDispatchAttempts);
 
   const [tokenSearch, setTokenSearch] = useState("");
   const [onlyFailed, setOnlyFailed] = useState(false);
   const [attemptLimit, setAttemptLimit] = useState(100);
+  const [selectedTokens, setSelectedTokens] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<null | "delete" | "probe">(null);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const tokensQ = useQuery({
     queryKey: ["admin", "fcm-tokens"],
@@ -90,6 +96,106 @@ function PushDiagnosticsScreen() {
   const attempts = attemptsQ.data ?? [];
   const deliveredCount = attempts.filter((a) => a.ok).length;
   const failedCount = attempts.length - deliveredCount;
+
+  const selectedIds = useMemo(
+    () => filteredTokens.filter((r) => selectedTokens.has(r.id)).map((r) => r.id),
+    [filteredTokens, selectedTokens],
+  );
+  const allVisibleSelected =
+    filteredTokens.length > 0 && filteredTokens.every((r) => selectedTokens.has(r.id));
+  function toggleAllVisible(next: boolean) {
+    setSelectedTokens((prev) => {
+      const s = new Set(prev);
+      for (const r of filteredTokens) {
+        if (next) s.add(r.id);
+        else s.delete(r.id);
+      }
+      return s;
+    });
+  }
+  function toggleOne(id: string, next: boolean) {
+    setSelectedTokens((prev) => {
+      const s = new Set(prev);
+      if (next) s.add(id); else s.delete(id);
+      return s;
+    });
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Delete ${selectedIds.length} FCM token(s)? Users will need to re-enable notifications.`)) return;
+    setBulkBusy("delete");
+    try {
+      const r = await bulkDelete({ data: { ids: selectedIds } });
+      toast.success(`Deleted ${r.deleted} token(s).`);
+      setSelectedTokens(new Set());
+      await tokensQ.refetch();
+    } catch (e) {
+      toast.error((e as Error)?.message ?? "Delete failed");
+    } finally {
+      setBulkBusy(null);
+    }
+  }
+
+  async function handleBulkProbe() {
+    if (selectedIds.length === 0) return;
+    setBulkBusy("probe");
+    try {
+      const r = await probe({ data: { ids: selectedIds.slice(0, 50) } });
+      toast.success(`Probed ${r.probed} · ${r.ok} ok · ${r.failed} failed`);
+      await Promise.all([tokensQ.refetch(), attemptsQ.refetch()]);
+    } catch (e) {
+      toast.error((e as Error)?.message ?? "Probe failed");
+    } finally {
+      setBulkBusy(null);
+    }
+  }
+
+  async function handleRetryAttempt(id: string) {
+    setRetryingId(id);
+    try {
+      const r = await retry({ data: { ids: [id] } });
+      if (r.missingToken > 0) toast.warning("Token no longer registered.");
+      else if (r.ok > 0) toast.success("Retry delivered.");
+      else toast.error(r.results[0]?.error ?? "Retry failed");
+      await attemptsQ.refetch();
+    } catch (e) {
+      toast.error((e as Error)?.message ?? "Retry failed");
+    } finally {
+      setRetryingId(null);
+    }
+  }
+
+  function handleExportCsv() {
+    if (attempts.length === 0) {
+      toast.info("Nothing to export.");
+      return;
+    }
+    const header = [
+      "created_at","user_id","handle","token_tail","platform","category",
+      "title","source","ok","status_code","invalid_token","error",
+    ];
+    const esc = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [header.join(",")];
+    for (const a of attempts as AdminAttemptRow[]) {
+      lines.push([
+        a.created_at, a.user_id, a.handle ?? "", a.token_tail, a.platform ?? "",
+        a.category ?? "", a.title ?? "", a.source ?? "", a.ok, a.status_code ?? "",
+        a.invalid_token, a.error ?? "",
+      ].map(esc).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `push-dispatch-attempts-${new Date().toISOString().slice(0, 19)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
