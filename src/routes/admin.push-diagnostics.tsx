@@ -235,6 +235,24 @@ function PushDiagnosticsScreen() {
               className="pl-8"
             />
           </div>
+          {selectedIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-glow/30 bg-emerald-glow/5 px-3 py-2 text-xs text-pearl">
+              <span className="font-medium">{selectedIds.length} selected</span>
+              <div className="ml-auto flex items-center gap-2">
+                <Button size="sm" variant="outline" onClick={handleBulkProbe} disabled={bulkBusy !== null}>
+                  <Radar className={`mr-1.5 h-3.5 w-3.5 ${bulkBusy === "probe" ? "animate-pulse" : ""}`} />
+                  Re-run diagnostics
+                </Button>
+                <Button size="sm" variant="destructive" onClick={handleBulkDelete} disabled={bulkBusy !== null}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  Delete tokens
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedTokens(new Set())}>
+                  Clear
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead className="bg-white/5 text-[11px] uppercase tracking-wider text-mist">
