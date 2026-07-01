@@ -318,17 +318,20 @@ export async function runPlaceConfirmCall(
   }
 
   const origin = process.env.SITE_URL ?? "https://ilwirsports.app";
+  const config = await loadAiCallConfig();
   const task = buildTask({
     playerName: profAny.display_name ?? "brother",
     sport: sportName,
     time: timeStr,
     venue: sessAny.venue_name ?? "your venue",
+    config,
   });
 
   const res = await callBland({
     apiKey,
     phone: e164Phone,
     task,
+    voice: config.voice,
     webhookUrl: `${origin}/api/public/hooks/bland-call`,
     metadata: { attempt_id: attemptId, session_id, user_id, try_number: String(try_number) },
   });
