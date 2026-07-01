@@ -59,7 +59,11 @@ export function HomeTopMoversRail() {
     enabled: !!user,
     staleTime: 60_000,
   });
-  const movers = data ?? [];
+  const movers: TopMover[] = Array.isArray(data)
+    ? data
+    : Array.isArray((data as any)?.movers)
+      ? (data as any).movers
+      : [];
   if (movers.length === 0) return null;
 
   return (
