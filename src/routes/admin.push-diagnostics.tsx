@@ -274,13 +274,20 @@ function PushDiagnosticsScreen() {
               </thead>
               <tbody>
                 {tokensQ.isLoading && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
                 )}
                 {!tokensQ.isLoading && filteredTokens.length === 0 && (
-                  <tr><td colSpan={6} className="px-3 py-6 text-center text-mist">No devices.</td></tr>
+                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">No devices.</td></tr>
                 )}
                 {filteredTokens.map((r) => (
                   <tr key={r.id} className="border-t border-border/60">
+                    <td className="px-3 py-2">
+                      <Checkbox
+                        checked={selectedTokens.has(r.id)}
+                        onCheckedChange={(v) => toggleOne(r.id, !!v)}
+                        aria-label={`Select ${r.token_tail}`}
+                      />
+                    </td>
                     <td className="px-3 py-2">
                       <div className="text-pearl">{r.display_name ?? r.handle ?? "—"}</div>
                       <div className="text-[10px] text-mist">{r.handle ? `@${r.handle}` : r.user_id.slice(0, 8)}</div>
