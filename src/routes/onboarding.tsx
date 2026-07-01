@@ -503,7 +503,8 @@ function OnboardingPage() {
     // direct column is revoked from authenticated; see get_my_phone).
     (async () => {
       try {
-        const uid = getClientUserId();
+        const { currentUserId } = await import("@/lib/current-user");
+        const uid = await currentUserId();
         if (!uid) return;
         const [{ data: prof }, { data: rpcPhone }] = await Promise.all([
           supabase.from("profiles").select("gender").eq("id", uid).maybeSingle(),
@@ -518,6 +519,7 @@ function OnboardingPage() {
         }));
       } catch { /* ignore */ }
     })();
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
