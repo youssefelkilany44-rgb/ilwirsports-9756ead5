@@ -881,13 +881,25 @@ function TestPushRow() {
     }
     setSending(true);
     try {
-      new Notification("ILWIR", {
-        body: "No Ego. Just ILWIR. — This is how your alerts will look.",
-        icon: "/favicon.ico",
-        tag: "ilwir-test",
-      });
-      toast.success("Test notification sent");
-      track("settings.test_notification_sent", {});
+      // Ensure a device token exists on the server before the push fires,
+      // otherwise notifyUser has nowhere to send.
+      await getDeviceToken();
+      const r = await sendTestPushFn({});
+      if (r.ok && r.pushed > 0) {
+        toast.success(
+          `Test push delivered to ${r.pushed} device${r.pushed === 1 ? "" : "s"}`,
+          { description: "Lock your screen — it should still arrive out-of-app." },
+        );
+        track("settings.test_notification_sent", { pushed: r.pushed });
+      } else if (r.reason === "no_devices_registered" || r.tokens === 0) {
+        toast.error("No device registered yet", {
+          description: "Tap Re-register device, then try again.",
+        });
+      } else {
+        toast.error("Test push failed", {
+          description: r.reason ?? "Check /admin/errors for details.",
+        });
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't send");
     } finally {
