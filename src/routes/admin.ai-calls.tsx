@@ -701,6 +701,66 @@ function PhoneIconWrap() {
   return <span aria-hidden><Wand2 className="h-4 w-4" /></span>;
 }
 
+function downloadTestArtifact(
+  result: any,
+  testId: string | null,
+  kind: "json" | "txt",
+) {
+  if (!result) {
+    toast.error("Nothing to export yet.");
+    return;
+  }
+  const ts = new Date().toISOString().replace(/[:.]/g, "-");
+  const idPart = (result?.bland_call_id ?? testId ?? "unknown").slice(0, 12);
+  const fname = `ilwir-ai-call-${idPart}-${ts}.${kind}`;
+  let body = "";
+  let mime = "";
+  if (kind === "json") {
+    body = JSON.stringify(
+      {
+        exported_at: new Date().toISOString(),
+        test_id: testId,
+        bland_call_id: result?.bland_call_id ?? null,
+        status: result?.status ?? null,
+        answer: result?.answer ?? null,
+        duration_seconds: result?.duration_seconds ?? null,
+        voice: result?.voice ?? null,
+        summary: result?.summary ?? null,
+        transcript: result?.transcript ?? null,
+        error: result?.error ?? null,
+      },
+      null,
+      2,
+    );
+    mime = "application/json";
+  } else {
+    body = [
+      `ILWIR AI Confirm Call — test transcript`,
+      `Exported: ${new Date().toISOString()}`,
+      `Test ID: ${testId ?? "—"}`,
+      `Bland call ID: ${result?.bland_call_id ?? "—"}`,
+      `Status: ${result?.status ?? "—"} · Answer: ${result?.answer ?? "—"} · Duration: ${result?.duration_seconds ?? "—"}s`,
+      "",
+      `--- Summary ---`,
+      result?.summary ?? "(no summary)",
+      "",
+      `--- Transcript ---`,
+      result?.transcript ?? "(no transcript)",
+    ].join("\n");
+    mime = "text/plain";
+  }
+  const blob = new Blob([body], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  toast.success(`Downloaded ${fname}`);
+}
+
 
 /* ───────────────────────── Audit panel ───────────────────────── */
 
