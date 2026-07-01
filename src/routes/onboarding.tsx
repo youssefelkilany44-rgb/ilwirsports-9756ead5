@@ -1831,9 +1831,16 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
     let cancelled = false;
     (async () => {
       try {
+        const { currentUserId } = await import("@/lib/current-user");
+        const uid = await currentUserId();
+        if (cancelled || !uid) {
+          if (!cancelled) setSavedLoaded(true);
+          return;
+        }
         const { data } = await supabase.rpc("get_my_phone");
         if (cancelled) return;
-        const p = typeof data === "string" ? data : (data as any)?.phone ?? null;
+        const row = Array.isArray(data) ? (data[0] as any) : (data as any);
+        const p = typeof row === "string" ? row : row?.phone ?? null;
         if (p) setSavedPhone(p);
       } catch {
         /* ignore */
@@ -1845,6 +1852,7 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
       cancelled = true;
     };
   }, []);
+
 
   const validation = useMemo(() => {
     if (!value.trim()) return { state: "empty" as const };
