@@ -1448,20 +1448,113 @@ function OnboardingPage() {
             )}
 
             {step === 1 && (
-              <Step title="Pick your sports" sub="Tap the sports you play. They light up just for you.">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {sportsList.map((s, i) => (
-                    <SportTile
-                      key={s.name}
-                      sport={s}
-                      selected={picked.sports.includes(s.name)}
-                      onToggle={() => toggleSport(s.name)}
-                      index={i}
-                      insight={getSportInsight(s.name, picked.skill)}
-                    />
-                  ))}
+              <>
+                <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">Build your player profile</h1>
+                <p className="mt-2 text-sm text-mist">Three quick picks — sports, sessions, and how we reach you. Keep scrolling.</p>
+
+                {/* Section 1 — Sports */}
+                <div className="mt-6">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</p>
+                  <p className="mt-1 text-[12px] text-mist">Tap every sport you play. They light up just for you.</p>
+                  <div className="relative mt-3">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {sportsList.map((s, i) => (
+                        <SportTile
+                          key={s.name}
+                          sport={s}
+                          selected={picked.sports.includes(s.name)}
+                          onToggle={() => toggleSport(s.name)}
+                          index={i}
+                          insight={getSportInsight(s.name, picked.skill)}
+                        />
+                      ))}
+                    </div>
+                    {/* Bottom scroll-fade affordance — subtle hint there's more below */}
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />
+                  </div>
+                  {picked.sports.length === 0 && (
+                    <p className="mt-2 text-[11px] text-amber-200/80">Pick at least 1 sport to unlock the next section.</p>
+                  )}
                 </div>
-              </Step>
+
+                {/* Divider */}
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+
+                {/* Section 2 — Gender */}
+                <div ref={mergedGenderRef}>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</p>
+                  <p className="mt-1 text-[12px] text-mist">We use this to match you to men's or women's sessions — so you only see games you can actually play.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    {(["male", "female"] as const).map((g) => {
+                      const selected = picked.gender === g;
+                      return (
+                        <motion.button
+                          key={g}
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          animate={selected ? { scale: 1.03 } : { scale: 1 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                          onClick={() => {
+                            setPicked((p) => ({ ...p, gender: g }));
+                            haptic(10);
+                            track("onboarding_gender_selected" as any, { gender: g });
+                          }}
+                          aria-pressed={selected}
+                          className={cn(
+                            "group relative flex items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left transition",
+                            selected
+                              ? "border-emerald-400/60 bg-emerald-500/10 shadow-[0_0_0_1px_oklch(0.78_0.18_160_/_0.35)_inset,_0_18px_40px_-20px_oklch(0.78_0.18_160_/_0.55)]"
+                              : "border-white/10 bg-white/5 hover:border-white/20",
+                          )}
+                        >
+                          {selected && !prefersReducedMotion && (
+                            <motion.span
+                              aria-hidden
+                              initial={{ scale: 0, opacity: 0.6 }}
+                              animate={{ scale: 6, opacity: 0 }}
+                              transition={{ duration: 0.5, ease: "easeOut" }}
+                              className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/30"
+                            />
+                          )}
+                          <Users2 className={cn("h-5 w-5 shrink-0", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
+                          <div className="min-w-0">
+                            <p className="font-display text-base font-bold capitalize text-pearl">{g}</p>
+                            <p className="text-[10px] uppercase tracking-[0.2em] text-mist/80">
+                              {g === "male" ? "Brother" : "Sister"}
+                            </p>
+                          </div>
+                          {selected && (
+                            <motion.span
+                              initial={{ scale: 0, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                              className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </motion.span>
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Divider */}
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+
+                {/* Section 3 — Phone */}
+                <div ref={mergedPhoneRef}>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</p>
+                  <p className="mt-1 text-[12px] text-mist">So your captain and ILWIR can reach you when the match is on.</p>
+                  <div className="mt-3">
+                    <PhoneStep
+                      value={picked.phone}
+                      onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
+                      compact
+                    />
+                  </div>
+                </div>
+              </>
             )}
 
             {step === 2 && (
