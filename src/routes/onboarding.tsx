@@ -1481,8 +1481,14 @@ function OnboardingPage() {
                 <p className="mt-2 text-sm text-mist">Three quick picks — sports, sessions, and how we reach you. Keep scrolling.</p>
 
                 {/* Section 1 — Sports */}
-                <div className="mt-6">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</p>
+                <section
+                  ref={mergedSportsRef}
+                  id="onb-section-sports"
+                  aria-labelledby="onb-section-sports-heading"
+                  tabIndex={-1}
+                  className="mt-6 scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-sports-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</h2>
                   <p className="mt-1 text-[12px] text-mist">Tap every sport you play. They light up just for you.</p>
                   <div className="relative mt-3">
                     <div className="grid grid-cols-2 gap-2.5">
