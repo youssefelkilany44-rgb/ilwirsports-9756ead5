@@ -380,11 +380,12 @@ function PushDiagnosticsScreen() {
                   <th className="px-3 py-2 text-left">Category</th>
                   <th className="px-3 py-2 text-left">Result</th>
                   <th className="px-3 py-2 text-left">Reason</th>
+                  <th className="px-3 py-2 text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {attemptsQ.isLoading && (
-                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                  <tr><td colSpan={8} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
                 )}
                 {!attemptsQ.isLoading && attempts.length === 0 && (
                   <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">No attempts recorded yet.</td></tr>
