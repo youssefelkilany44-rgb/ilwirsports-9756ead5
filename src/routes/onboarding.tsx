@@ -1597,6 +1597,17 @@ function OnboardingPage() {
                 onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
               />
             )}
+
+            {step === 7 && (
+              <ReviewPanel
+                sports={picked.sports}
+                gender={picked.gender}
+                phone={picked.phone}
+                onEditSports={() => setStep(1)}
+                onEditGender={() => setStep(5)}
+                onEditPhone={() => setStep(6)}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
 
@@ -1618,7 +1629,14 @@ function OnboardingPage() {
               step === 3 ? true :
               step === 4 ? Boolean(picked.size) :
               step === 5 ? picked.gender === "male" || picked.gender === "female" :
-              /* step 6 */ phoneValid;
+              step === 6 ? phoneValid :
+              /* step 7 review */ (
+                picked.sports.length > 0 &&
+                Boolean(picked.skill) &&
+                Boolean(picked.size) &&
+                (picked.gender === "male" || picked.gender === "female") &&
+                phoneValid
+              );
             const stepGuidance =
               step === 1 && picked.sports.length === 0
                 ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
@@ -1642,19 +1660,14 @@ function OnboardingPage() {
             return (
               <FinaleCTA
                 busy={busy}
-                ready={
-                  picked.sports.length > 0 &&
-                  Boolean(picked.skill) &&
-                  Boolean(picked.size) &&
-                  (picked.gender === "male" || picked.gender === "female") &&
-                  phoneValid
-                }
+                ready={stepReady}
                 onClick={finish}
               />
             );
           })()}
         </div>
       </main>
+
 
       {/* Avatar crop modal — square frame, zoom + drag, 512×512 JPEG output. */}
       <AvatarCropModal
