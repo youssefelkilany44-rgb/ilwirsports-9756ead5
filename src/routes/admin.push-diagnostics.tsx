@@ -353,6 +353,10 @@ function PushDiagnosticsScreen() {
               <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
               Only failed
             </Button>
+            <Button variant="outline" size="sm" onClick={handleExportCsv}>
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Export CSV
+            </Button>
             <Button
               variant="outline"
               size="sm"
