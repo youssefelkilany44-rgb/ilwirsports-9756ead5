@@ -50,21 +50,108 @@ function MoverCard({ m }: { m: TopMover }) {
   );
 }
 
+/**
+ * Normalizes anything `getTopMovers` (or a misbehaving cache) could
+ * return into a `TopMover[]`. The server contract is `TopMover[]`, but
+ * we defend against `{ items|movers|data: [...] }` wrappers and log a
+ * one-off warning if the payload shape is unexpected.
+ */
+function normalizeMovers(raw: unknown): TopMover[] {
+  if (raw == null) return [];
+  if (Array.isArray(raw)) return raw as TopMover[];
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    for (const key of ["items", "movers", "data", "result"]) {
+      if (Array.isArray(obj[key])) return obj[key] as TopMover[];
+    }
+  }
+  if (typeof console !== "undefined") {
+    console.warn("[HomeTopMoversRail] Unexpected getTopMovers payload:", {
+      type: typeof raw,
+      value: raw,
+    });
+  }
+  return [];
+}
+
+function MoversSkeleton() {
+  return (
+    <div
+      className="flex gap-3 overflow-hidden px-5 pb-3"
+      aria-hidden
+      role="presentation"
+    >
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div
+          key={i}
+          className="flex w-[160px] shrink-0 flex-col items-center gap-2 rounded-2xl border border-border bg-card p-3"
+        >
+          <div className="h-14 w-14 rounded-full bg-white/5" />
+          <div className="h-3 w-24 rounded bg-white/5" />
+          <div className="h-3 w-16 rounded bg-white/5" />
+          <div className="h-3 w-12 rounded bg-white/5" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RailHeader() {
+  return (
+    <header className="mx-5 mb-3 flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
+          <TrendingUp className="h-3 w-3" /> Top Movers
+        </p>
+        <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
+          Climbing fastest this week
+        </h2>
+        <span aria-hidden className="mt-1.5 block h-px w-10 rounded-full bg-gradient-emerald" />
+      </div>
+      <Link
+        to="/leaderboards"
+        className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+      >
+        All ranks
+      </Link>
+    </header>
+  );
+}
+
 export function HomeTopMoversRail() {
   const { user } = useAuth();
   const fn = useServerFn(getTopMovers);
-  const { data } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["home-top-movers", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
     staleTime: 60_000,
   });
-  const movers: TopMover[] = Array.isArray(data)
-    ? data
-    : Array.isArray((data as any)?.movers)
-      ? (data as any).movers
-      : [];
-  if (movers.length === 0) return null;
+
+  if (!user) return null;
+
+  if (isLoading) {
+    return (
+      <section className="mt-8">
+        <RailHeader />
+        <MoversSkeleton />
+      </section>
+    );
+  }
+
+  const movers = normalizeMovers(data);
+
+  if (isError || movers.length === 0) {
+    return (
+      <section className="mt-8">
+        <RailHeader />
+        <p className="mx-5 rounded-2xl border border-border bg-card px-4 py-6 text-center text-[12px] text-mist">
+          No movers to celebrate this week yet — check back after the next matches.
+        </p>
+      </section>
+    );
+  }
+
 
   return (
     <section className="mt-8">
