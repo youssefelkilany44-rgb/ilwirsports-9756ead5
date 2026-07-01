@@ -29,6 +29,7 @@ const DISMISS_KEY = "ilwir-push-prompt-dismissed";
 export function PushPromptBanner() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -58,8 +59,13 @@ export function PushPromptBanner() {
     setVisible(false);
   };
 
+  const MAX_ATTEMPTS = 6;
+  const BASE_DELAY_MS = 500;
+  const MAX_DELAY_MS = 8_000;
+
   const enable = async () => {
     setBusy(true);
+    setStatus("Requesting permission…");
     try {
       const perm = await requestPushPermission();
       if (perm === "denied") {
@@ -70,24 +76,30 @@ export function PushPromptBanner() {
         return;
       }
       if (perm !== "granted") {
-        // User dismissed the prompt.
+        setStatus(null);
         return;
       }
-      // Poll briefly for the token to arrive.
+      // Exponential backoff: 0.5s → 1s → 2s → 4s → 8s → 8s (capped).
       let token: string | null = null;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < MAX_ATTEMPTS; i++) {
+        setStatus(`Registering device… (attempt ${i + 1} of ${MAX_ATTEMPTS})`);
         token = getCachedFcmToken() ?? (await getDeviceToken());
         if (token) break;
-        await new Promise((r) => setTimeout(r, 500));
+        if (i < MAX_ATTEMPTS - 1) {
+          const delay = Math.min(BASE_DELAY_MS * 2 ** i, MAX_DELAY_MS);
+          await new Promise((r) => setTimeout(r, delay));
+        }
       }
       if (token) {
         toast.success("Notifications on", {
           description: "This device is now registered for ILWIR pushes.",
         });
+        setStatus(null);
         setVisible(false);
       } else {
+        setStatus("Registration failed — you can retry, or open Settings → Notifications.");
         toast.error("Couldn't register this device", {
-          description: "Check network + reload. If it persists, see Settings → Notifications.",
+          description: `Gave up after ${MAX_ATTEMPTS} attempts. Check network and try again.`,
         });
       }
     } finally {
@@ -107,7 +119,7 @@ export function PushPromptBanner() {
       <div className="min-w-0 flex-1">
         <p className="font-medium text-pearl">Turn on notifications</p>
         <p className="truncate text-[11px] text-mist">
-          Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR.
+          {status ?? "Get session confirmations, MVP alerts, and reminders — no ego, just ILWIR."}
         </p>
       </div>
       <Button size="sm" onClick={enable} disabled={busy} className="shrink-0">

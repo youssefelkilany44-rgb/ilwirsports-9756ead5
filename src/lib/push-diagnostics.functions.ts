@@ -11,6 +11,7 @@
  *     token tail, platform, category, ok/failed, status, and reason.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertAdmin(ctx: unknown) {
@@ -148,3 +149,150 @@ export const listPushDispatchAttempts = createServerFn({ method: "GET" })
     );
     return rows.map((r) => ({ ...r, handle: pmap.get(r.user_id) ?? null }));
   });
+
+/** Bulk delete FCM tokens by id. Used by the admin diagnostics bulk-action bar. */
+export const bulkDeleteFcmTokens = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((raw: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(200) }).parse(raw),
+  )
+  .handler(async ({ data, context }): Promise<{ deleted: number }> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error, count } = await supabaseAdmin
+      .from("fcm_tokens")
+      .delete({ count: "exact" })
+      .in("id", data.ids);
+    if (error) throw new Error(error.message);
+    return { deleted: count ?? 0 };
+  });
+
+/**
+ * Re-run diagnostics for a set of tokens: send a silent low-priority probe
+ * push via FCM to each token. Invalid tokens are surfaced as failed attempts
+ * (and auto-pruned on the next real send). Returns per-token outcomes.
+ */
+export const probeFcmTokens = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((raw: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(50) }).parse(raw),
+  )
+  .handler(async ({ data, context }): Promise<{
+    probed: number; ok: number; failed: number;
+    results: Array<{ id: string; ok: boolean; error?: string | null }>;
+  }> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendFcmMessage } = await import("@/lib/fcm.server");
+
+    const { data: tokens } = await supabaseAdmin
+      .from("fcm_tokens")
+      .select("id,user_id,token,platform")
+      .in("id", data.ids);
+    const rows = (tokens ?? []) as Array<{ id: string; user_id: string; token: string; platform: string | null }>;
+
+    const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
+    const attemptRows: Array<Record<string, unknown>> = [];
+    for (const r of rows) {
+      const res = await sendFcmMessage({
+        token: r.token,
+        title: "ILWIR diagnostics",
+        body: "Admin probe — verifying delivery.",
+        category: "system",
+      });
+      results.push({ id: r.id, ok: res.ok, error: res.error ?? null });
+      attemptRows.push({
+        user_id: r.user_id, token_tail: r.token.slice(-12),
+        platform: r.platform, category: "system", title: "ILWIR diagnostics",
+        source: "admin.probe", ok: res.ok, status_code: res.status ?? null,
+        error: res.error ? String(res.error).slice(0, 400) : null,
+        invalid_token: !!res.invalidToken,
+      });
+      if (res.invalidToken) {
+        await supabaseAdmin.from("fcm_tokens").delete().eq("token", r.token);
+      }
+    }
+    if (attemptRows.length > 0) {
+      await supabaseAdmin.from("push_dispatch_attempts").insert(attemptRows as never).then(() => undefined, () => undefined);
+    }
+    return {
+      probed: rows.length,
+      ok: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
+    };
+  });
+
+/**
+ * Retry specific failed dispatch attempts. For each attempt row we resolve
+ * the still-registered token by (user_id, token_tail) and re-send using the
+ * original title/category. Body isn't stored — use a generic retry body.
+ */
+export const retryDispatchAttempts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((raw: unknown) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(50) }).parse(raw),
+  )
+  .handler(async ({ data, context }): Promise<{
+    retried: number; ok: number; failed: number; missingToken: number;
+    results: Array<{ id: string; ok: boolean; error?: string | null }>;
+  }> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendFcmMessage } = await import("@/lib/fcm.server");
+
+    const { data: attempts } = await supabaseAdmin
+      .from("push_dispatch_attempts")
+      .select("id,user_id,token_tail,title,category")
+      .in("id", data.ids);
+    const rows = (attempts ?? []) as Array<{
+      id: string; user_id: string; token_tail: string;
+      title: string | null; category: string | null;
+    }>;
+
+    let missing = 0;
+    const results: Array<{ id: string; ok: boolean; error?: string | null }> = [];
+    const attemptLogs: Array<Record<string, unknown>> = [];
+    for (const a of rows) {
+      const { data: tks } = await supabaseAdmin
+        .from("fcm_tokens")
+        .select("token,platform")
+        .eq("user_id", a.user_id)
+        .like("token", `%${a.token_tail}`)
+        .limit(1);
+      const tk = (tks ?? [])[0] as { token: string; platform: string | null } | undefined;
+      if (!tk) {
+        missing += 1;
+        results.push({ id: a.id, ok: false, error: "token_not_registered" });
+        continue;
+      }
+      const res = await sendFcmMessage({
+        token: tk.token,
+        title: a.title ?? "ILWIR notification",
+        body: "Retry from admin diagnostics.",
+        category: a.category ?? "system",
+      });
+      results.push({ id: a.id, ok: res.ok, error: res.error ?? null });
+      attemptLogs.push({
+        user_id: a.user_id, token_tail: a.token_tail, platform: tk.platform,
+        category: a.category ?? "system", title: a.title,
+        source: "admin.retry", ok: res.ok, status_code: res.status ?? null,
+        error: res.error ? String(res.error).slice(0, 400) : null,
+        invalid_token: !!res.invalidToken,
+      });
+      if (res.invalidToken) {
+        await supabaseAdmin.from("fcm_tokens").delete().eq("token", tk.token);
+      }
+    }
+    if (attemptLogs.length > 0) {
+      await supabaseAdmin.from("push_dispatch_attempts").insert(attemptLogs as never).then(() => undefined, () => undefined);
+    }
+    return {
+      retried: rows.length,
+      ok: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      missingToken: missing,
+      results,
+    };
+  });
+
