@@ -92,6 +92,7 @@ export function AiConfirmCallsPanel({
   initialEnabled: boolean;
 }) {
   const { tier, has } = useMembership();
+  const aiCallsFlag = useFeatureFlag("ai_calls");
   const proPlus = has("calls.aiConfirm");
   const setEnabled = useServerFn(setSessionAiCallsEnabled);
   const callNow = useServerFn(callNowForSession);
