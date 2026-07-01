@@ -53,7 +53,7 @@ function loadResumeState(): ResumeState | null {
     if (typeof parsed.step !== "number") return null;
     const p = parsed.picked ?? ({} as ResumeState["picked"]);
     return {
-      step: Math.max(0, Math.min(6, parsed.step)),
+      step: Math.max(0, Math.min(5, parsed.step)),
       picked: {
         sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
         skill: typeof p.skill === "string" ? p.skill : "",
@@ -591,8 +591,41 @@ function OnboardingPage() {
     }
   }, []);
 
-  const total = 8;
-  const progress = ((step + 1) / total) * 100;
+  const total = 6;
+  const mergedSubCount =
+    (picked.sports.length > 0 ? 1 : 0) +
+    (picked.gender === "male" || picked.gender === "female" ? 1 : 0) +
+    (normalizeToE164(picked.phone).ok ? 1 : 0);
+  const progress =
+    step === 1
+      ? ((step + mergedSubCount / 3) / total) * 100
+      : ((step + 1) / total) * 100;
+  // Reduced-motion preference for skipping auto-scroll + heavy springs on the merged step.
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mergedGenderRef = useRef<HTMLDivElement | null>(null);
+  const mergedPhoneRef = useRef<HTMLDivElement | null>(null);
+  const prevSportsCount = useRef(0);
+  const prevGender = useRef<string>("");
+  const prevMergedReady = useRef(false);
+  useEffect(() => {
+    if (step !== 1) return;
+    if (prefersReducedMotion) return;
+    const wentFromZero = prevSportsCount.current === 0 && picked.sports.length > 0;
+    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    prevSportsCount.current = picked.sports.length;
+    const genderJustPicked = !prevGender.current && (picked.gender === "male" || picked.gender === "female");
+    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    prevGender.current = picked.gender;
+  }, [step, picked.sports.length, picked.gender, prefersReducedMotion]);
+  useEffect(() => {
+    if (step !== 1) return;
+    const nowReady = mergedSubCount === 3;
+    if (nowReady && !prevMergedReady.current) haptic([12, 30, 18]);
+    prevMergedReady.current = nowReady;
+  }, [step, mergedSubCount]);
 
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
   const seenSteps = useRef<Set<number>>(new Set());
@@ -1415,20 +1448,113 @@ function OnboardingPage() {
             )}
 
             {step === 1 && (
-              <Step title="Pick your sports" sub="Tap the sports you play. They light up just for you.">
-                <div className="grid grid-cols-2 gap-2.5">
-                  {sportsList.map((s, i) => (
-                    <SportTile
-                      key={s.name}
-                      sport={s}
-                      selected={picked.sports.includes(s.name)}
-                      onToggle={() => toggleSport(s.name)}
-                      index={i}
-                      insight={getSportInsight(s.name, picked.skill)}
-                    />
-                  ))}
+              <>
+                <h1 className="font-display text-[28px] font-bold leading-tight text-pearl">Build your player profile</h1>
+                <p className="mt-2 text-sm text-mist">Three quick picks — sports, sessions, and how we reach you. Keep scrolling.</p>
+
+                {/* Section 1 — Sports */}
+                <div className="mt-6">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</p>
+                  <p className="mt-1 text-[12px] text-mist">Tap every sport you play. They light up just for you.</p>
+                  <div className="relative mt-3">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {sportsList.map((s, i) => (
+                        <SportTile
+                          key={s.name}
+                          sport={s}
+                          selected={picked.sports.includes(s.name)}
+                          onToggle={() => toggleSport(s.name)}
+                          index={i}
+                          insight={getSportInsight(s.name, picked.skill)}
+                        />
+                      ))}
+                    </div>
+                    {/* Bottom scroll-fade affordance — subtle hint there's more below */}
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent" />
+                  </div>
+                  {picked.sports.length === 0 && (
+                    <p className="mt-2 text-[11px] text-amber-200/80">Pick at least 1 sport to unlock the next section.</p>
+                  )}
                 </div>
-              </Step>
+
+                {/* Divider */}
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+
+                {/* Section 2 — Gender */}
+                <div ref={mergedGenderRef}>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</p>
+                  <p className="mt-1 text-[12px] text-mist">We use this to match you to men's or women's sessions — so you only see games you can actually play.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    {(["male", "female"] as const).map((g) => {
+                      const selected = picked.gender === g;
+                      return (
+                        <motion.button
+                          key={g}
+                          type="button"
+                          whileTap={{ scale: 0.95 }}
+                          animate={selected ? { scale: 1.03 } : { scale: 1 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                          onClick={() => {
+                            setPicked((p) => ({ ...p, gender: g }));
+                            haptic(10);
+                            track("onboarding_gender_selected" as any, { gender: g });
+                          }}
+                          aria-pressed={selected}
+                          className={cn(
+                            "group relative flex items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left transition",
+                            selected
+                              ? "border-emerald-400/60 bg-emerald-500/10 shadow-[0_0_0_1px_oklch(0.78_0.18_160_/_0.35)_inset,_0_18px_40px_-20px_oklch(0.78_0.18_160_/_0.55)]"
+                              : "border-white/10 bg-white/5 hover:border-white/20",
+                          )}
+                        >
+                          {selected && !prefersReducedMotion && (
+                            <motion.span
+                              aria-hidden
+                              initial={{ scale: 0, opacity: 0.6 }}
+                              animate={{ scale: 6, opacity: 0 }}
+                              transition={{ duration: 0.5, ease: "easeOut" }}
+                              className="absolute left-1/2 top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-400/30"
+                            />
+                          )}
+                          <Users2 className={cn("h-5 w-5 shrink-0", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
+                          <div className="min-w-0">
+                            <p className="font-display text-base font-bold capitalize text-pearl">{g}</p>
+                            <p className="text-[10px] uppercase tracking-[0.2em] text-mist/80">
+                              {g === "male" ? "Brother" : "Sister"}
+                            </p>
+                          </div>
+                          {selected && (
+                            <motion.span
+                              initial={{ scale: 0, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                              className="ml-auto grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </motion.span>
+                          )}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Divider */}
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+
+                {/* Section 3 — Phone */}
+                <div ref={mergedPhoneRef}>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</p>
+                  <p className="mt-1 text-[12px] text-mist">So your captain and ILWIR can reach you when the match is on.</p>
+                  <div className="mt-3">
+                    <PhoneStep
+                      value={picked.phone}
+                      onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
+                      compact
+                    />
+                  </div>
+                </div>
+              </>
             )}
 
             {step === 2 && (
@@ -1541,71 +1667,13 @@ function OnboardingPage() {
             )}
 
             {step === 5 && (
-              <Step title="Men's or women's sessions?" sub="We use this to match you to men's and women's sessions — so you only see games you can actually play.">
-                <div className="grid grid-cols-2 gap-3">
-                  {(["male", "female"] as const).map((g) => {
-                    const selected = picked.gender === g;
-                    return (
-                      <motion.button
-                        key={g}
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        animate={selected ? { scale: 1.02 } : { scale: 1 }}
-                        transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                        onClick={() => {
-                          setPicked((p) => ({ ...p, gender: g }));
-                          haptic(10);
-                          track("onboarding_gender_selected" as any, { gender: g });
-                        }}
-                        aria-pressed={selected}
-                        className={cn(
-                          "group relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border p-5 text-left transition",
-                          selected
-                            ? "border-emerald-400/60 bg-emerald-500/10 shadow-[0_0_0_1px_oklch(0.78_0.18_160_/_0.35)_inset,_0_18px_40px_-20px_oklch(0.78_0.18_160_/_0.55)]"
-                            : "border-white/10 bg-white/5 hover:border-white/20",
-                        )}
-                      >
-                        <Users2 className={cn("h-6 w-6", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
-                        <span className="font-display text-lg font-bold capitalize text-pearl">{g}</span>
-                        <span className="text-[11px] uppercase tracking-[0.2em] text-mist/80">
-                          {g === "male" ? "Brother" : "Sister"}
-                        </span>
-                        {selected && (
-                          <motion.span
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                            className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </motion.span>
-                        )}
-                      </motion.button>
-                    );
-                  })}
-                </div>
-                <p className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>Stored privately on your profile. Editable anytime in Settings → Edit profile.</span>
-                </p>
-              </Step>
-            )}
-
-            {step === 6 && (
-              <PhoneStep
-                value={picked.phone}
-                onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
-              />
-            )}
-
-            {step === 7 && (
               <ReviewPanel
                 sports={picked.sports}
                 gender={picked.gender}
                 phone={picked.phone}
                 onEditSports={() => setStep(1)}
-                onEditGender={() => setStep(5)}
-                onEditPhone={() => setStep(6)}
+                onEditGender={() => setStep(1)}
+                onEditPhone={() => setStep(1)}
               />
             )}
           </motion.div>
@@ -1622,24 +1690,27 @@ function OnboardingPage() {
           )}
           {(() => {
             const phoneValid = normalizeToE164(picked.phone).ok;
+            const genderValid = picked.gender === "male" || picked.gender === "female";
             const stepReady =
               step === 0 ? true :
-              step === 1 ? picked.sports.length > 0 :
+              step === 1 ? (picked.sports.length > 0 && genderValid && phoneValid) :
               step === 2 ? Boolean(picked.skill) :
               step === 3 ? true :
               step === 4 ? Boolean(picked.size) :
-              step === 5 ? picked.gender === "male" || picked.gender === "female" :
-              step === 6 ? phoneValid :
-              /* step 7 review */ (
+              /* step 5 review */ (
                 picked.sports.length > 0 &&
                 Boolean(picked.skill) &&
                 Boolean(picked.size) &&
-                (picked.gender === "male" || picked.gender === "female") &&
+                genderValid &&
                 phoneValid
               );
             const stepGuidance =
-              step === 1 && picked.sports.length === 0
-                ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+              step === 1 && !(picked.sports.length > 0 && genderValid && phoneValid)
+                ? (picked.sports.length === 0
+                    ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                    : !genderValid
+                      ? "Pick men's or women's so we match you to the right sessions."
+                      : "Add a valid mobile number so your captain can reach you.")
                 : null;
             if (step < total - 1) {
               return (
@@ -1703,7 +1774,7 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * border, green check celebration when valid, and the AI-call expectation +
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
-function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function PhoneStep({ value, onChange, compact = false }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
   const [savedPhone, setSavedPhone] = useState<string | null>(null);
   const [savedLoaded, setSavedLoaded] = useState(false);
 
@@ -1736,11 +1807,7 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
   const savedNormalized = savedPhone ? normalizeToE164(savedPhone) : null;
   const hasSaved = savedLoaded && savedNormalized?.ok && savedNormalized.e164 !== (validation.state === "valid" ? validation.e164 : "");
 
-  return (
-    <Step
-      title="Add your number"
-      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
-    >
+  const body = (
       <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
         {hasSaved && savedNormalized?.ok && (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-100/90">
@@ -1778,7 +1845,7 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
                   : "border-white/10",
             )}
           >
-            <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
+            <PhoneIcon className={cn("h-4 w-4", validation.state === "valid" ? "text-emerald-300" : "text-emerald-300/70")} />
             <Input
               inputMode="tel"
               autoComplete="tel"
@@ -1803,7 +1870,7 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
           </span>
           {validation.state === "valid" && (
             <p className="mt-1 text-[11px] text-emerald-300">
-              Dialing as <span className="font-mono">{validation.e164}</span>
+              Will dial as <span className="font-mono">{validation.e164}</span>
             </p>
           )}
           {validation.state === "invalid" && (
@@ -1811,6 +1878,9 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
               {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
             </p>
           )}
+          <p className="mt-2 text-[11px] text-mist/80">
+            We'll only WhatsApp/call you for match updates — never spam, never shared.
+          </p>
         </label>
 
         <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
@@ -1829,6 +1899,14 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
           </Link>
         </div>
       </section>
+  );
+  if (compact) return body;
+  return (
+    <Step
+      title="Add your number"
+      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
+    >
+      {body}
     </Step>
   );
 }
