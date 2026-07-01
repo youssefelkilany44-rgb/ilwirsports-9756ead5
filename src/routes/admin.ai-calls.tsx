@@ -457,7 +457,72 @@ function AiCallConfigPanel() {
   );
 }
 
-/* ─────────── Self-test call panel ─────────── */
+/* ─────────── Script preview (exact text Bland will speak) ─────────── */
+
+const PREVIEW_PLACEHOLDERS = {
+  playerName: "Ahmad",
+  sport: "football",
+  time: "9:00 PM",
+  venue: "Padang Merbok",
+};
+
+function ScriptPreviewBlock({ config }: { config: AiCallConfig }) {
+  const [preview, setPreview] = useState<{ raw: string; rendered: string }>({
+    raw: "",
+    rendered: "",
+  });
+  useEffect(() => {
+    try {
+      const rendered = previewCallScript(config, PREVIEW_PLACEHOLDERS);
+      setPreview({ raw: config.script_template, rendered });
+    } catch { /* noop */ }
+  }, [config.script_template, config.voice, config.marketing_enabled, config.marketing_line]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(preview.rendered);
+      toast.success("Rendered script copied.");
+    } catch {
+      toast.error("Copy failed.");
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] p-3">
+      <div className="flex items-center justify-between">
+        <Label className="text-emerald-200">Live script preview</Label>
+        <Button variant="outline" size="sm" onClick={copy}>
+          <Copy className="mr-1 h-3 w-3" /> Copy
+        </Button>
+      </div>
+      <p className="text-[11px] text-mist">
+        Voice: <span className="font-mono">{config.voice}</span> · placeholders filled with{" "}
+        <span className="font-mono">
+          {PREVIEW_PLACEHOLDERS.playerName} / {PREVIEW_PLACEHOLDERS.sport} /{" "}
+          {PREVIEW_PLACEHOLDERS.time} / {PREVIEW_PLACEHOLDERS.venue}
+        </span>
+      </p>
+      <div className="grid gap-2 md:grid-cols-2">
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-[0.15em] text-mist">Template</div>
+          <pre className="max-h-40 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-mist whitespace-pre-wrap">
+            {preview.raw}
+          </pre>
+        </div>
+        <div>
+          <div className="mb-1 text-[10px] uppercase tracking-[0.15em] text-emerald-200">
+            What Bland will speak
+          </div>
+          <pre className="max-h-40 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-pearl whitespace-pre-wrap">
+            {preview.rendered}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 
 function AiCallTestPanel() {
   const place = useServerFn(placeAdminTestCall);
