@@ -41,7 +41,8 @@ function PhoneSettingsPage() {
   }, [raw]);
 
   const load = async () => {
-    const uid = getClientUserId();
+    const { currentUserId } = await import("@/lib/current-user");
+    const uid = await currentUserId();
     if (!uid) { setLoading(false); return; }
     const { data } = await supabase.rpc("get_my_phone");
     const row = Array.isArray(data) ? (data[0] as any) : (data as any);
@@ -50,6 +51,7 @@ function PhoneSettingsPage() {
     setRaw(row?.phone ?? "");
     setLoading(false);
   };
+
 
   useEffect(() => {
     let cancelled = false;
