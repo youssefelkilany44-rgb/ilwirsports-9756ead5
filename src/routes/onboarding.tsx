@@ -1704,6 +1704,28 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
 function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [savedPhone, setSavedPhone] = useState<string | null>(null);
+  const [savedLoaded, setSavedLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase.rpc("get_my_phone");
+        if (cancelled) return;
+        const p = typeof data === "string" ? data : (data as any)?.phone ?? null;
+        if (p) setSavedPhone(p);
+      } catch {
+        /* ignore */
+      } finally {
+        if (!cancelled) setSavedLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const validation = useMemo(() => {
     if (!value.trim()) return { state: "empty" as const };
     const r = normalizeToE164(value);
@@ -1711,12 +1733,31 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
     return { state: "invalid" as const, message: describeNormalizeError(r) };
   }, [value]);
 
+  const savedNormalized = savedPhone ? normalizeToE164(savedPhone) : null;
+  const hasSaved = savedLoaded && savedNormalized?.ok && savedNormalized.e164 !== (validation.state === "valid" ? validation.e164 : "");
+
   return (
     <Step
       title="Add your number"
       sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
     >
       <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+        {hasSaved && savedNormalized?.ok && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-100/90">
+            <span>
+              Saved on your profile:{" "}
+              <span className="font-mono text-emerald-200">{savedNormalized.e164}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => onChange(savedNormalized.e164)}
+              className="rounded-full border border-emerald-400/40 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 hover:bg-emerald-400/10"
+            >
+              Use saved
+            </button>
+          </div>
+        )}
+
         <label className="block">
           <span className="text-xs font-semibold uppercase tracking-wider text-mist">
             Mobile number
@@ -1762,7 +1803,7 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
           </span>
           {validation.state === "valid" && (
             <p className="mt-1 text-[11px] text-emerald-300">
-              Will dial as <span className="font-mono">{validation.e164}</span>
+              Dialing as <span className="font-mono">{validation.e164}</span>
             </p>
           )}
           {validation.state === "invalid" && (
@@ -1772,18 +1813,178 @@ function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) =
           )}
         </label>
 
-        <p className="flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-          <span>
-            ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss
-            a game or play short. Only your captain and ILWIR see it. Never shared. You can
-            turn AI calls off anytime in Settings → Notifications (allow_ai_calls).
-          </span>
-        </p>
+        <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
+          <p className="flex items-start gap-2 text-xs text-emerald-100/85">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+            <span>
+              ILWIR's assistant may WhatsApp or call you to confirm your spot — so you never miss
+              a game or play short. Only your captain and ILWIR see it. Never shared.
+            </span>
+          </p>
+          <Link
+            to="/settings/notifications"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20"
+          >
+            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
       </section>
     </Step>
   );
 }
+
+/**
+ * ReviewPanel — cinematic final review of the user's onboarding picks
+ * (sports · gender · normalized phone). Motion-safe: static premium glow
+ * with subtle spring-in stagger; every row has an Edit button that jumps
+ * back to the relevant step for re-validation.
+ */
+function ReviewPanel({
+  sports,
+  gender,
+  phone,
+  onEditSports,
+  onEditGender,
+  onEditPhone,
+}: {
+  sports: string[];
+  gender: string;
+  phone: string;
+  onEditSports: () => void;
+  onEditGender: () => void;
+  onEditPhone: () => void;
+}) {
+  const phoneNorm = normalizeToE164(phone);
+  const phoneDisplay = phoneNorm.ok ? phoneNorm.e164 : phone || "—";
+  const phoneOk = phoneNorm.ok;
+
+  const rows: Array<{
+    key: string;
+    label: string;
+    value: React.ReactNode;
+    onEdit: () => void;
+    ok: boolean;
+  }> = [
+    {
+      key: "sports",
+      label: "Sports",
+      value:
+        sports.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {sports.map((s) => (
+              <span
+                key={s}
+                className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100"
+              >
+                {s}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-rose-300/80 text-xs">Pick at least 1</span>
+        ),
+      onEdit: onEditSports,
+      ok: sports.length > 0,
+    },
+    {
+      key: "gender",
+      label: "Gender",
+      value: (
+        <span className={cn("font-display text-sm font-bold capitalize", gender ? "text-pearl" : "text-rose-300/80")}>
+          {gender || "Not set"}
+        </span>
+      ),
+      onEdit: onEditGender,
+      ok: gender === "male" || gender === "female",
+    },
+    {
+      key: "phone",
+      label: "Phone",
+      value: (
+        <span className={cn("font-mono text-sm", phoneOk ? "text-emerald-200" : "text-rose-300/80")}>
+          {phoneDisplay}
+        </span>
+      ),
+      onEdit: onEditPhone,
+      ok: phoneOk,
+    },
+  ];
+
+  return (
+    <Step
+      title="Review your identity"
+      sub="A quick look before we light it up. Tap Edit on any row to re-validate."
+    >
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className="relative overflow-hidden rounded-3xl border border-emerald-500/25 bg-gradient-to-b from-emerald-500/10 via-white/5 to-transparent p-5 shadow-[0_30px_80px_-40px_oklch(0.78_0.18_160_/_0.55)]"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 right-[-20%] h-64 w-64 rounded-full bg-emerald-400/20 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-24 left-[-10%] h-56 w-56 rounded-full bg-amber-300/10 blur-3xl"
+        />
+
+        <div className="relative flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-emerald-300" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-200">
+            Final review · 5 Pillars
+          </span>
+        </div>
+
+        <ul className="relative mt-4 divide-y divide-white/5">
+          {rows.map((row, i) => (
+            <motion.li
+              key={row.key}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.08 + i * 0.06, type: "spring", stiffness: 340, damping: 26 }}
+              className="flex items-start justify-between gap-3 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
+                  {row.label}
+                </p>
+                <div className="mt-1">{row.value}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                {row.ok ? (
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx">
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                ) : (
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-rose-400/80 text-onyx">
+                    <X className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={row.onEdit}
+                  className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-pearl transition hover:border-emerald-400/40 hover:text-emerald-200"
+                >
+                  Edit
+                </button>
+              </div>
+            </motion.li>
+          ))}
+        </ul>
+
+        <p className="relative mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-[11px] text-emerald-100/80">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+          <span>
+            Sport. Brotherhood. Community. Identity. Deen. Tap Complete to enter ILWIR.
+          </span>
+        </p>
+      </motion.section>
+    </Step>
+  );
+}
+
 
 
 
