@@ -201,9 +201,14 @@ export const Route = createFileRoute("/onboarding")({
   beforeLoad: () => requireAuthClient(),
   // Normalize the deferred `?redirect=` so post-onboarding navigation
   // always lands on a safe internal path (or "/" fallback).
-  validateSearch: (search): { redirect?: string } => {
-    const r = (search as Record<string, unknown>).redirect;
-    return isSafeInternalPath(r) ? { redirect: r } : {};
+  validateSearch: (search): { redirect?: string; section?: "sports" | "gender" | "phone" } => {
+    const raw = search as Record<string, unknown>;
+    const r = raw.redirect;
+    const s = raw.section;
+    const out: { redirect?: string; section?: "sports" | "gender" | "phone" } = {};
+    if (isSafeInternalPath(r)) out.redirect = r;
+    if (s === "sports" || s === "gender" || s === "phone") out.section = s;
+    return out;
   },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
   component: OnboardingPageGated });
@@ -605,27 +610,50 @@ function OnboardingPage() {
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mergedSportsRef = useRef<HTMLDivElement | null>(null);
   const mergedGenderRef = useRef<HTMLDivElement | null>(null);
   const mergedPhoneRef = useRef<HTMLDivElement | null>(null);
   const prevSportsCount = useRef(0);
   const prevGender = useRef<string>("");
   const prevMergedReady = useRef(false);
+  const scrollBehavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
   useEffect(() => {
     if (step !== 1) return;
     if (prefersReducedMotion) return;
     const wentFromZero = prevSportsCount.current === 0 && picked.sports.length > 0;
-    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevSportsCount.current = picked.sports.length;
     const genderJustPicked = !prevGender.current && (picked.gender === "male" || picked.gender === "female");
-    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevGender.current = picked.gender;
-  }, [step, picked.sports.length, picked.gender, prefersReducedMotion]);
+  }, [step, picked.sports.length, picked.gender, prefersReducedMotion, scrollBehavior]);
   useEffect(() => {
     if (step !== 1) return;
     const nowReady = mergedSubCount === 3;
     if (nowReady && !prevMergedReady.current) haptic([12, 30, 18]);
     prevMergedReady.current = nowReady;
   }, [step, mergedSubCount]);
+
+  // Legacy deep-link handler: /onboarding?section=gender|phone|sports lands on
+  // Step 1 and scrolls/focuses the correct mini-section header (motion-safe).
+  const deepLinkedRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkedRef.current) return;
+    const section = (search as { section?: "sports" | "gender" | "phone" }).section;
+    if (!section) return;
+    deepLinkedRef.current = true;
+    setStep(1);
+    // Defer until Step 1 mounts.
+    const t = window.setTimeout(() => {
+      const target =
+        section === "gender" ? mergedGenderRef.current :
+        section === "phone" ? mergedPhoneRef.current :
+        mergedSportsRef.current;
+      target?.scrollIntoView({ behavior: scrollBehavior, block: "start" });
+      target?.focus?.();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [search, scrollBehavior]);
 
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
   const seenSteps = useRef<Set<number>>(new Set());
@@ -1046,8 +1074,9 @@ function OnboardingPage() {
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
         </div>
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-emerald transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-gradient-emerald transition-all motion-reduce:transition-none" style={{ width: `${progress}%` }} aria-hidden />
         </div>
+        <div className="sr-only" role="status" aria-live="polite">Step {step + 1} of {total}{step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}</div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
         <button
           type="button"
@@ -1453,8 +1482,14 @@ function OnboardingPage() {
                 <p className="mt-2 text-sm text-mist">Three quick picks — sports, sessions, and how we reach you. Keep scrolling.</p>
 
                 {/* Section 1 — Sports */}
-                <div className="mt-6">
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</p>
+                <section
+                  ref={mergedSportsRef}
+                  id="onb-section-sports"
+                  aria-labelledby="onb-section-sports-heading"
+                  tabIndex={-1}
+                  className="mt-6 scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-sports-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">01 · What do you play?</h2>
                   <p className="mt-1 text-[12px] text-mist">Tap every sport you play. They light up just for you.</p>
                   <div className="relative mt-3">
                     <div className="grid grid-cols-2 gap-2.5">
@@ -1475,14 +1510,20 @@ function OnboardingPage() {
                   {picked.sports.length === 0 && (
                     <p className="mt-2 text-[11px] text-amber-200/80">Pick at least 1 sport to unlock the next section.</p>
                   )}
-                </div>
+                </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
 
                 {/* Section 2 — Gender */}
-                <div ref={mergedGenderRef}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</p>
+                <section
+                  ref={mergedGenderRef}
+                  id="onb-section-gender"
+                  aria-labelledby="onb-section-gender-heading"
+                  tabIndex={-1}
+                  className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-gender-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</h2>
                   <p className="mt-1 text-[12px] text-mist">We use this to match you to men's or women's sessions — so you only see games you can actually play.</p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {(["male", "female"] as const).map((g) => {
@@ -1537,14 +1578,20 @@ function OnboardingPage() {
                       );
                     })}
                   </div>
-                </div>
+                </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
 
                 {/* Section 3 — Phone */}
-                <div ref={mergedPhoneRef}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</p>
+                <section
+                  ref={mergedPhoneRef}
+                  id="onb-section-phone"
+                  aria-labelledby="onb-section-phone-heading"
+                  tabIndex={-1}
+                  className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-phone-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</h2>
                   <p className="mt-1 text-[12px] text-mist">So your captain and ILWIR can reach you when the match is on.</p>
                   <div className="mt-3">
                     <PhoneStep
@@ -1553,7 +1600,7 @@ function OnboardingPage() {
                       compact
                     />
                   </div>
-                </div>
+                </section>
               </>
             )}
 
@@ -1718,7 +1765,7 @@ function OnboardingPage() {
                   <button
                     onClick={() => setStep((s) => s + 1)}
                     disabled={!stepReady}
-                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition motion-reduce:transition-none active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50"
                   >
                     Continue <ArrowRight className="h-4 w-4" />
                   </button>
@@ -1893,9 +1940,10 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
           </p>
           <Link
             to="/settings/notifications"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20"
+            search={{ returnTo: "/onboarding?section=phone" } as never}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
           >
-            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" />
+            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" aria-hidden />
           </Link>
         </div>
       </section>

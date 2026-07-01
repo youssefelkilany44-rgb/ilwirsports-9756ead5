@@ -13,7 +13,7 @@ export const Route = createFileRoute("/onboarding/phone")({
       // Re-verify / change number from Settings → keep landing on Settings.
       throw redirect({ to: next as never });
     }
-    throw redirect({ to: "/onboarding" });
+    throw redirect({ to: "/onboarding", search: { section: "phone" } });
   },
   head: () => ({
     meta: [
