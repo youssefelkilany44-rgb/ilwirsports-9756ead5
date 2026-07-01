@@ -26,21 +26,66 @@ export const MAX_CALLS_PER_SESSION = 8;
 
 const BLAND_BASE = "https://api.bland.ai/v1/calls";
 
+const DEFAULT_SCRIPT =
+  'You are ILWIR\'s friendly assistant. Start with "Assalamu alaikum {playerName}". Ask warmly: "Are you playing {sport} at {time} tonight at {venue}? Say yes, no, or running late." Wait for their answer, then say: "Come 5 minutes early — no ego, just ILWIR." Respond in the language you are spoken to (English or Malay — code-switch naturally). Keep the whole call under 45 seconds.';
+
+export type AiCallConfig = {
+  voice: string;
+  script_template: string;
+  marketing_line: string;
+  marketing_enabled: boolean;
+};
+
+const DEFAULT_CONFIG: AiCallConfig = {
+  voice: "maya",
+  script_template: DEFAULT_SCRIPT,
+  marketing_line: "",
+  marketing_enabled: false,
+};
+
+async function loadAiCallConfig(): Promise<AiCallConfig> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("ai_call_config")
+      .select("voice, script_template, marketing_line, marketing_enabled")
+      .eq("id", "default")
+      .maybeSingle();
+    if (!data) return DEFAULT_CONFIG;
+    return {
+      voice: (data as any).voice || DEFAULT_CONFIG.voice,
+      script_template: (data as any).script_template || DEFAULT_CONFIG.script_template,
+      marketing_line: (data as any).marketing_line || "",
+      marketing_enabled: !!(data as any).marketing_enabled,
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+function renderTemplate(
+  template: string,
+  vars: { playerName: string; sport: string; time: string; venue: string },
+): string {
+  return template
+    .replaceAll("{playerName}", vars.playerName)
+    .replaceAll("{sport}", vars.sport)
+    .replaceAll("{time}", vars.time)
+    .replaceAll("{venue}", vars.venue);
+}
+
 function buildTask(args: {
   playerName: string;
   sport: string;
   time: string;
   venue: string;
+  config: AiCallConfig;
 }) {
-  // SHORT warm task: greet by name with salam, ask if they're playing,
-  // capture yes/no/late, one ILWIR brand touch, end.
-  return [
-    `You are ILWIR's friendly assistant. Start with "Assalamu alaikum ${args.playerName}".`,
-    `Ask in a warm, short way: "Are you playing ${args.sport} at ${args.time} tonight at ${args.venue}? Say yes, no, or running late."`,
-    `Wait for their answer, then say: "Come 5 minutes early — no ego, just ILWIR." Then end the call politely.`,
-    `Respond in the language you are spoken to (English or Malay — code-switch naturally).`,
-    `Keep the whole call under 45 seconds.`,
-  ].join(" ");
+  const base = renderTemplate(args.config.script_template || DEFAULT_SCRIPT, args);
+  if (args.config.marketing_enabled && args.config.marketing_line.trim()) {
+    return `${base} After they confirm, add one short line: "${args.config.marketing_line.trim()}"`;
+  }
+  return base;
 }
 
 async function callBland(args: {
@@ -48,6 +93,7 @@ async function callBland(args: {
   phone: string;
   task: string;
   webhookUrl: string;
+  voice: string;
   metadata: Record<string, string>;
 }): Promise<{ ok: boolean; call_id: string | null; error?: string }> {
   try {
@@ -60,12 +106,11 @@ async function callBland(args: {
       body: JSON.stringify({
         phone_number: args.phone,
         task: args.task,
-        language: "fluent", // auto-detect + Malay/English code-switch
-        voice: "maya",
+        language: "fluent",
+        voice: args.voice || "maya",
         max_duration: 2,
         webhook: args.webhookUrl,
         metadata: args.metadata,
-        // Ask Bland to extract structured outcome.
         analysis_schema: {
           answer: "string (one of: yes, no, late)",
           summary: "string (one short sentence summarising what the player said)",
@@ -273,17 +318,20 @@ export async function runPlaceConfirmCall(
   }
 
   const origin = process.env.SITE_URL ?? "https://ilwirsports.app";
+  const config = await loadAiCallConfig();
   const task = buildTask({
     playerName: profAny.display_name ?? "brother",
     sport: sportName,
     time: timeStr,
     venue: sessAny.venue_name ?? "your venue",
+    config,
   });
 
   const res = await callBland({
     apiKey,
     phone: e164Phone,
     task,
+    voice: config.voice,
     webhookUrl: `${origin}/api/public/hooks/bland-call`,
     metadata: { attempt_id: attemptId, session_id, user_id, try_number: String(try_number) },
   });
@@ -508,3 +556,190 @@ export const setSessionAiCallsEnabled = createServerFn({ method: "POST" })
     if (error) throw error;
     return { ok: true, enabled: data.enabled };
   });
+
+// ─────────────────────────────────────────────────────────────
+// Admin-only: AI Call config + self-test call
+// ─────────────────────────────────────────────────────────────
+
+async function assertAdmin(supabase: any, userId: string): Promise<void> {
+  const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (!isAdmin) throw new Error("Forbidden: admin only.");
+}
+
+export const getAiCallConfig = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const cfg = await loadAiCallConfig();
+    return cfg;
+  });
+
+export const updateAiCallConfig = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        voice: z.string().min(1).max(64),
+        script_template: z.string().min(20).max(2000),
+        marketing_line: z.string().max(140).default(""),
+        marketing_enabled: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("ai_call_config")
+      .upsert({
+        id: "default",
+        voice: data.voice,
+        script_template: data.script_template,
+        marketing_line: data.marketing_line,
+        marketing_enabled: data.marketing_enabled,
+        updated_by: context.userId,
+      });
+    if (error) throw error;
+    try {
+      const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+      await logAiCallAudit({
+        actorId: context.userId,
+        sessionId: null,
+        action: "ai_call.config_update",
+        resourceId: null,
+        metadata: {
+          voice: data.voice,
+          marketing_enabled: data.marketing_enabled,
+          marketing_len: data.marketing_line.length,
+        },
+      });
+    } catch { /* best-effort */ }
+    return { ok: true, config: await loadAiCallConfig() };
+  });
+
+export const placeAdminTestCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        phone: z.string().min(4).max(32),
+        voice: z.string().min(1).max(64).optional(),
+        player_name: z.string().max(64).default("brother"),
+        sport: z.string().max(64).default("football"),
+        time: z.string().max(32).default("9:00 PM"),
+        venue: z.string().max(120).default("your usual pitch"),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const apiKey = process.env.BLAND_API_KEY;
+    if (!apiKey) throw new Error("BLAND_API_KEY missing on server.");
+
+    const normalized = normalizeToE164(data.phone);
+    if (!normalized.ok) throw new Error(describeNormalizeError(normalized));
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const config = await loadAiCallConfig();
+    const voice = data.voice || config.voice;
+
+    // Per-admin cost cap: 5 test calls / rolling 24h.
+    const sinceIso = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+    const { count: recent } = await supabaseAdmin
+      .from("admin_test_calls")
+      .select("id", { count: "exact", head: true })
+      .eq("admin_id", context.userId)
+      .gte("created_at", sinceIso);
+    if ((recent ?? 0) >= 5) {
+      throw new Error("Test-call cap reached (5 / 24h). Wait before another test.");
+    }
+
+    const { data: ins, error: insErr } = await supabaseAdmin
+      .from("admin_test_calls")
+      .insert({
+        admin_id: context.userId,
+        phone: normalized.e164,
+        voice,
+        status: "calling",
+      })
+      .select("id")
+      .single();
+    if (insErr || !ins) throw new Error(insErr?.message ?? "Couldn't record test call.");
+    const testId = (ins as any).id as string;
+
+    const origin = process.env.SITE_URL ?? "https://ilwirsports.app";
+    const task = buildTask({
+      playerName: data.player_name,
+      sport: data.sport,
+      time: data.time,
+      venue: data.venue,
+      config: { ...config, voice },
+    });
+
+    const res = await callBland({
+      apiKey,
+      phone: normalized.e164,
+      task,
+      voice,
+      webhookUrl: `${origin}/api/public/hooks/bland-call`,
+      metadata: {
+        test_mode: "1",
+        admin_test_id: testId,
+        session_id: testId, // required by webhook schema; distinguishable via test_mode
+        user_id: context.userId,
+        try_number: "1",
+      },
+    });
+
+    if (!res.ok) {
+      await supabaseAdmin
+        .from("admin_test_calls")
+        .update({ status: "failed", error: res.error ?? "bland error" })
+        .eq("id", testId);
+    } else if (res.call_id) {
+      await supabaseAdmin
+        .from("admin_test_calls")
+        .update({ bland_call_id: res.call_id })
+        .eq("id", testId);
+    }
+
+    try {
+      const { logAiCallAudit } = await import("@/lib/ai-call-audit.server");
+      await logAiCallAudit({
+        actorId: context.userId,
+        sessionId: null,
+        action: "ai_call.test",
+        resourceId: testId,
+        metadata: {
+          bland_call_id: res.call_id ?? null,
+          voice,
+          ok: res.ok,
+          error: res.error ?? null,
+          phone_masked: normalized.e164.replace(/.(?=.{4})/g, "•"),
+        },
+      });
+    } catch { /* best-effort */ }
+
+    return {
+      ok: res.ok,
+      test_id: testId,
+      bland_call_id: res.call_id ?? null,
+      error: res.error ?? null,
+    };
+  });
+
+export const getAdminTestCall = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ test_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("admin_test_calls")
+      .select("id, admin_id, phone, voice, status, answer, summary, transcript, bland_call_id, duration_seconds, error, created_at, updated_at")
+      .eq("id", data.test_id)
+      .maybeSingle();
+    if (!row) throw new Error("Test call not found.");
+    return row as any;
+  });
+

@@ -111,6 +111,14 @@ const THEMES: Record<FeatureKey, Theme> = {
     accent: "gold",
     scene: "store",
   },
+  ai_calls: {
+    Icon: MessageCircle,
+    eyebrow: "AI Confirm Calls · Coming Soon",
+    defaultTitle: "ILWIR Will Call Players Who Don't Reply",
+    defaultMessage: "A short warm AI voice call confirms your roster before kickoff. Launching shortly.",
+    accent: "gold",
+    scene: "default",
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

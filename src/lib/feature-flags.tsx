@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
-export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships" | "home_store_drops";
+export type FeatureKey = "home" | "sessions" | "chats" | "clubs" | "store" | "tournaments" | "memberships" | "home_store_drops" | "ai_calls";
 
 export const FEATURE_KEYS: FeatureKey[] = [
   "home",
@@ -14,6 +14,7 @@ export const FEATURE_KEYS: FeatureKey[] = [
   "tournaments",
   "memberships",
   "home_store_drops",
+  "ai_calls",
 ];
 
 export type FeatureFlag = {
@@ -44,6 +45,13 @@ DEFAULTS.home_store_drops = {
   status: "coming_soon",
   title: "Store Drops Coming Soon",
   message: "Jersey drops and merchandise will appear here when the store launches.",
+};
+DEFAULTS.ai_calls = {
+  key: "ai_calls",
+  enabled: false,
+  status: "coming_soon",
+  title: "AI Confirm Calls",
+  message: "ILWIR will call players who don't reply, so you never chase anyone.",
 };
 
 const Ctx = createContext<FlagMap>(DEFAULTS);

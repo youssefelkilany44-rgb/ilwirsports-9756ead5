@@ -15,6 +15,7 @@ import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XI
 
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
 import { callNowForSession } from "@/lib/bland-call-now.functions";
 
@@ -91,6 +92,7 @@ export function AiConfirmCallsPanel({
   initialEnabled: boolean;
 }) {
   const { tier, has } = useMembership();
+  const aiCallsFlag = useFeatureFlag("ai_calls");
   const proPlus = has("calls.aiConfirm");
   const setEnabled = useServerFn(setSessionAiCallsEnabled);
   const callNow = useServerFn(callNowForSession);
@@ -209,6 +211,24 @@ export function AiConfirmCallsPanel({
     const vm = players.filter((p) => p.latest_status === "voicemail").length;
     return { answered, noAns, vm, total: players.length };
   }, [players]);
+
+  // Global kill switch (feature_flags.ai_calls). When OFF, render tasteful notice.
+  if (!aiCallsFlag?.enabled) {
+    return (
+      <div className="rounded-2xl border border-gold/25 bg-gradient-to-br from-onyx/60 via-onyx/40 to-emerald-500/[0.04] p-4">
+        <div className="flex items-center gap-2">
+          <PhoneCall className="h-4 w-4 text-gold" />
+          <div className="font-display text-sm font-bold text-pearl">
+            🎙️ AI Confirm Calls — coming soon
+          </div>
+        </div>
+        <p className="mt-1 text-[12px] leading-relaxed text-mist">
+          ILWIR will call players who don't reply, so you never chase anyone.
+          Warm, short, in their language. Enabling for hosts shortly.
+        </p>
+      </div>
+    );
+  }
 
   // Locked state for free / plus hosts who haven't used their trial.
   if (!proPlus && tier !== "pro" && tier !== "elite") {

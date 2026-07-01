@@ -20,6 +20,7 @@ import {
   XCircle,
   Pencil,
   Plus,
+  PhoneCall,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
@@ -55,6 +56,7 @@ const META: Record<FeatureKey, { label: string; desc: string; Icon: typeof HomeI
   tournaments: { label: "Tournaments", desc: "Tournament discovery and joining", Icon: Trophy },
   memberships: { label: "Memberships", desc: "ILWIR+/Pro/Elite paid tiers", Icon: Trophy },
   home_store_drops: { label: "Home Store Drops", desc: "Jersey drops section on the home page", Icon: ShoppingBag },
+  ai_calls: { label: "AI Confirm Calls", desc: "Bland-powered voice call to unconfirmed players near kickoff", Icon: PhoneCall },
 };
 
 type Draft = Record<FeatureKey, FeatureFlag>;

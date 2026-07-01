@@ -214,6 +214,84 @@ export type Database = {
           },
         ]
       }
+      admin_test_calls: {
+        Row: {
+          admin_id: string
+          answer: string | null
+          bland_call_id: string | null
+          created_at: string
+          duration_seconds: number | null
+          error: string | null
+          id: string
+          phone: string
+          status: string
+          summary: string | null
+          transcript: string | null
+          updated_at: string
+          voice: string | null
+        }
+        Insert: {
+          admin_id: string
+          answer?: string | null
+          bland_call_id?: string | null
+          created_at?: string
+          duration_seconds?: number | null
+          error?: string | null
+          id?: string
+          phone: string
+          status?: string
+          summary?: string | null
+          transcript?: string | null
+          updated_at?: string
+          voice?: string | null
+        }
+        Update: {
+          admin_id?: string
+          answer?: string | null
+          bland_call_id?: string | null
+          created_at?: string
+          duration_seconds?: number | null
+          error?: string | null
+          id?: string
+          phone?: string
+          status?: string
+          summary?: string | null
+          transcript?: string | null
+          updated_at?: string
+          voice?: string | null
+        }
+        Relationships: []
+      }
+      ai_call_config: {
+        Row: {
+          id: string
+          marketing_enabled: boolean
+          marketing_line: string
+          script_template: string
+          updated_at: string
+          updated_by: string | null
+          voice: string
+        }
+        Insert: {
+          id?: string
+          marketing_enabled?: boolean
+          marketing_line?: string
+          script_template?: string
+          updated_at?: string
+          updated_by?: string | null
+          voice?: string
+        }
+        Update: {
+          id?: string
+          marketing_enabled?: boolean
+          marketing_line?: string
+          script_template?: string
+          updated_at?: string
+          updated_by?: string | null
+          voice?: string
+        }
+        Relationships: []
+      }
       ai_coach_snapshots: {
         Row: {
           generated_at: string
