@@ -909,8 +909,7 @@ function downloadTestArtifact(
   kind: "json" | "txt",
 ) {
   if (!result) {
-    toast.error("Nothing to export yet.");
-    return;
+    throw new Error("Nothing to export yet — wait for Bland to return the transcript.");
   }
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const idPart = (result?.bland_call_id ?? testId ?? "unknown").slice(0, 12);
