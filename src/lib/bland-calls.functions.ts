@@ -26,21 +26,66 @@ export const MAX_CALLS_PER_SESSION = 8;
 
 const BLAND_BASE = "https://api.bland.ai/v1/calls";
 
+const DEFAULT_SCRIPT =
+  'You are ILWIR\'s friendly assistant. Start with "Assalamu alaikum {playerName}". Ask warmly: "Are you playing {sport} at {time} tonight at {venue}? Say yes, no, or running late." Wait for their answer, then say: "Come 5 minutes early — no ego, just ILWIR." Respond in the language you are spoken to (English or Malay — code-switch naturally). Keep the whole call under 45 seconds.';
+
+export type AiCallConfig = {
+  voice: string;
+  script_template: string;
+  marketing_line: string;
+  marketing_enabled: boolean;
+};
+
+const DEFAULT_CONFIG: AiCallConfig = {
+  voice: "maya",
+  script_template: DEFAULT_SCRIPT,
+  marketing_line: "",
+  marketing_enabled: false,
+};
+
+async function loadAiCallConfig(): Promise<AiCallConfig> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("ai_call_config")
+      .select("voice, script_template, marketing_line, marketing_enabled")
+      .eq("id", "default")
+      .maybeSingle();
+    if (!data) return DEFAULT_CONFIG;
+    return {
+      voice: (data as any).voice || DEFAULT_CONFIG.voice,
+      script_template: (data as any).script_template || DEFAULT_CONFIG.script_template,
+      marketing_line: (data as any).marketing_line || "",
+      marketing_enabled: !!(data as any).marketing_enabled,
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+function renderTemplate(
+  template: string,
+  vars: { playerName: string; sport: string; time: string; venue: string },
+): string {
+  return template
+    .replaceAll("{playerName}", vars.playerName)
+    .replaceAll("{sport}", vars.sport)
+    .replaceAll("{time}", vars.time)
+    .replaceAll("{venue}", vars.venue);
+}
+
 function buildTask(args: {
   playerName: string;
   sport: string;
   time: string;
   venue: string;
+  config: AiCallConfig;
 }) {
-  // SHORT warm task: greet by name with salam, ask if they're playing,
-  // capture yes/no/late, one ILWIR brand touch, end.
-  return [
-    `You are ILWIR's friendly assistant. Start with "Assalamu alaikum ${args.playerName}".`,
-    `Ask in a warm, short way: "Are you playing ${args.sport} at ${args.time} tonight at ${args.venue}? Say yes, no, or running late."`,
-    `Wait for their answer, then say: "Come 5 minutes early — no ego, just ILWIR." Then end the call politely.`,
-    `Respond in the language you are spoken to (English or Malay — code-switch naturally).`,
-    `Keep the whole call under 45 seconds.`,
-  ].join(" ");
+  const base = renderTemplate(args.config.script_template || DEFAULT_SCRIPT, args);
+  if (args.config.marketing_enabled && args.config.marketing_line.trim()) {
+    return `${base} After they confirm, add one short line: "${args.config.marketing_line.trim()}"`;
+  }
+  return base;
 }
 
 async function callBland(args: {
@@ -48,6 +93,7 @@ async function callBland(args: {
   phone: string;
   task: string;
   webhookUrl: string;
+  voice: string;
   metadata: Record<string, string>;
 }): Promise<{ ok: boolean; call_id: string | null; error?: string }> {
   try {
@@ -60,12 +106,11 @@ async function callBland(args: {
       body: JSON.stringify({
         phone_number: args.phone,
         task: args.task,
-        language: "fluent", // auto-detect + Malay/English code-switch
-        voice: "maya",
+        language: "fluent",
+        voice: args.voice || "maya",
         max_duration: 2,
         webhook: args.webhookUrl,
         metadata: args.metadata,
-        // Ask Bland to extract structured outcome.
         analysis_schema: {
           answer: "string (one of: yes, no, late)",
           summary: "string (one short sentence summarising what the player said)",
