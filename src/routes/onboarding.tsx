@@ -201,9 +201,14 @@ export const Route = createFileRoute("/onboarding")({
   beforeLoad: () => requireAuthClient(),
   // Normalize the deferred `?redirect=` so post-onboarding navigation
   // always lands on a safe internal path (or "/" fallback).
-  validateSearch: (search): { redirect?: string } => {
-    const r = (search as Record<string, unknown>).redirect;
-    return isSafeInternalPath(r) ? { redirect: r } : {};
+  validateSearch: (search): { redirect?: string; section?: "sports" | "gender" | "phone" } => {
+    const raw = search as Record<string, unknown>;
+    const r = raw.redirect;
+    const s = raw.section;
+    const out: { redirect?: string; section?: "sports" | "gender" | "phone" } = {};
+    if (isSafeInternalPath(r)) out.redirect = r;
+    if (s === "sports" || s === "gender" || s === "phone") out.section = s;
+    return out;
   },
   head: () => ({ meta: [{ title: "Welcome — ILWIR" }] }),
   component: OnboardingPageGated });
