@@ -504,6 +504,14 @@ async function runAiConfirmCallsPass(
   });
   if (!candidates.length) return 0;
 
+  // Global kill switch — feature_flags.ai_calls must be enabled.
+  const { data: flagRow } = await supabaseAdmin
+    .from("feature_flags")
+    .select("enabled")
+    .eq("key", "ai_calls")
+    .maybeSingle();
+  if (!(flagRow as any)?.enabled) return 0;
+
   const ids = candidates.map((s) => s.id);
   const { data: flagRows } = await supabaseAdmin
     .from("sessions")
