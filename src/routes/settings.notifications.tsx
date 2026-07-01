@@ -533,8 +533,26 @@ function AllowAiCallsRow() {
       toast.success(v ? "We'll call only if you ghost every nudge" : "AI calls turned off");
     }
   };
+  // If the user arrived from onboarding (?returnTo=/onboarding?section=phone),
+  // scroll & focus this row so the toggle is immediately visible.
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const search = Route.useSearch();
+  useEffect(() => {
+    if (!search?.returnTo) return;
+    const prefersReduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const t = window.setTimeout(() => {
+      rowRef.current?.scrollIntoView({ behavior: prefersReduced ? "auto" : "smooth", block: "center" });
+      rowRef.current?.focus?.();
+    }, 80);
+    return () => window.clearTimeout(t);
+  }, [search?.returnTo]);
   return (
-    <div className="flex items-start justify-between gap-3 px-5 py-4">
+    <div
+      ref={rowRef}
+      id="allow-ai-calls-row"
+      tabIndex={-1}
+      className="flex items-start justify-between gap-3 px-5 py-4 scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-xl"
+    >
       <div className="flex-1">
         <p className="text-sm font-semibold text-pearl">Let ILWIR call me if I haven't replied</p>
         <p className="mt-1 text-[11px] text-mist">
