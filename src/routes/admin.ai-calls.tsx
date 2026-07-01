@@ -96,14 +96,292 @@ function AiCallsAdminScreen() {
           AI Confirm Calls
         </h1>
         <p className="text-sm text-mist">
-          Audit log + dry-run simulator. No real calls are placed from this page.
+          Global kill switch lives at{" "}
+          <a href="/admin/features" className="underline">/admin/features</a>{" "}
+          (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling for hosts.
         </p>
       </header>
+      <AiCallConfigPanel />
+      <AiCallTestPanel />
       <SimulatePanel />
       <AuditPanel />
     </div>
   );
 }
+
+/* ─────────── Config panel (voice + script + marketing line) ─────────── */
+
+const VOICE_OPTIONS = [
+  { value: "maya", label: "Maya — warm female (default)" },
+  { value: "matt", label: "Matt — warm male" },
+  { value: "june", label: "June — bright female" },
+  { value: "ryan", label: "Ryan — calm male" },
+  { value: "nat", label: "Nat — neutral" },
+];
+
+function AiCallConfigPanel() {
+  const load = useServerFn(getAiCallConfig);
+  const save = useServerFn(updateAiCallConfig);
+  const [voice, setVoice] = useState("maya");
+  const [script, setScript] = useState("");
+  const [marketing, setMarketing] = useState("");
+  const [marketingOn, setMarketingOn] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    load()
+      .then((cfg: any) => {
+        setVoice(cfg.voice);
+        setScript(cfg.script_template);
+        setMarketing(cfg.marketing_line ?? "");
+        setMarketingOn(!!cfg.marketing_enabled);
+      })
+      .catch((e: any) => toast.error(e?.message ?? "Couldn't load config"))
+      .finally(() => setLoading(false));
+  }, [load]);
+
+  const onSave = async () => {
+    if (script.length < 20) return toast.error("Script must be at least 20 characters.");
+    if (marketing.length > 140) return toast.error("Marketing line must be ≤ 140 chars.");
+    setSaving(true);
+    try {
+      await save({
+        data: {
+          voice,
+          script_template: script,
+          marketing_line: marketing,
+          marketing_enabled: marketingOn,
+        },
+      });
+      toast.success("AI Call config saved. Applies to test + production calls.");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Save failed");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Wand2 className="h-4 w-4" /> AI Call settings
+        </CardTitle>
+        <CardDescription>
+          Voice, confirmation script and optional marketing line. One source of truth
+          for both self-test calls and production reminders. Placeholders:
+          <span className="font-mono"> {"{playerName} {sport} {time} {venue}"}</span>
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {loading ? (
+          <div className="flex items-center gap-2 text-sm text-mist">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading config…
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-2 md:grid-cols-[220px_1fr]">
+              <Label>Voice</Label>
+              <Select value={voice} onValueChange={setVoice}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {VOICE_OPTIONS.map((v) => (
+                    <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Script template</Label>
+              <Textarea
+                rows={5}
+                value={script}
+                onChange={(e) => setScript(e.target.value)}
+                className="font-mono text-xs"
+              />
+              <p className="text-[11px] text-mist">
+                Keep the &lbrace;placeholders&rbrace; intact. Aim for a warm, ≤ 45s call.
+              </p>
+            </div>
+            <div className="space-y-2 rounded-lg border border-pearl/10 bg-pearl/[0.02] p-3">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="mk-on">Optional marketing line (spoken after confirm)</Label>
+                <Switch id="mk-on" checked={marketingOn} onCheckedChange={setMarketingOn} />
+              </div>
+              <Input
+                value={marketing}
+                onChange={(e) => setMarketing(e.target.value.slice(0, 140))}
+                placeholder='e.g. "By the way — ILWIR Pro unlocks golden week. Check the app."'
+                maxLength={140}
+                disabled={!marketingOn}
+              />
+              <p className="text-[11px] text-mist">
+                {marketing.length}/140 chars · one short line only, appended to the end of the call.
+              </p>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={onSave} disabled={saving}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save config
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/* ─────────── Self-test call panel ─────────── */
+
+function AiCallTestPanel() {
+  const place = useServerFn(placeAdminTestCall);
+  const load = useServerFn(getAdminTestCall);
+  const cfgLoad = useServerFn(getAiCallConfig);
+  const [phone, setPhone] = useState("");
+  const [voice, setVoice] = useState("maya");
+  const [playerName, setPlayerName] = useState("brother");
+  const [sport, setSport] = useState("football");
+  const [time, setTime] = useState("9:00 PM");
+  const [venue, setVenue] = useState("your usual pitch");
+  const [placing, setPlacing] = useState(false);
+  const [testId, setTestId] = useState<string | null>(null);
+  const [result, setResult] = useState<any>(null);
+  const [polling, setPolling] = useState(false);
+
+  useEffect(() => {
+    cfgLoad().then((cfg: any) => setVoice(cfg.voice)).catch(() => {});
+    // Prefill phone via get_my_phone.
+    (async () => {
+      try {
+        const mod = await import("@/integrations/supabase/client");
+        const { data } = await mod.supabase.rpc("get_my_phone");
+        if (data && typeof data === "string") setPhone(data);
+      } catch { /* ignore */ }
+    })();
+  }, [cfgLoad]);
+
+  useEffect(() => {
+    if (!testId) return;
+    setPolling(true);
+    const iv = setInterval(async () => {
+      try {
+        const r = await load({ data: { test_id: testId } });
+        setResult(r);
+        if (r && (r.status === "answered" || r.status === "voicemail" || r.status === "no_answer" || r.status === "failed")) {
+          clearInterval(iv);
+          setPolling(false);
+        }
+      } catch { /* keep polling */ }
+    }, 4000);
+    return () => { clearInterval(iv); setPolling(false); };
+  }, [testId, load]);
+
+  const onPlace = async () => {
+    setPlacing(true);
+    setResult(null);
+    setTestId(null);
+    try {
+      const res = await place({
+        data: { phone, voice, player_name: playerName, sport, time, venue },
+      });
+      setTestId(res.test_id);
+      toast.success("Test call placed. You'll receive it shortly.");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Test call failed");
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <PhoneIconWrap /> Test call (to yourself)
+        </CardTitle>
+        <CardDescription>
+          Places a REAL Bland call using the production script + selected voice.
+          Test mode isolates the outcome — no session RSVP is ever touched. Capped at 5 tests / 24h per admin.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-2">
+          <div>
+            <Label>Phone (E.164, e.g. +60123456789)</Label>
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+60…" />
+          </div>
+          <div>
+            <Label>Voice override</Label>
+            <Select value={voice} onValueChange={setVoice}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {VOICE_OPTIONS.map((v) => (
+                  <SelectItem key={v.value} value={v.value}>{v.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Player name</Label>
+            <Input value={playerName} onChange={(e) => setPlayerName(e.target.value)} />
+          </div>
+          <div>
+            <Label>Sport</Label>
+            <Input value={sport} onChange={(e) => setSport(e.target.value)} />
+          </div>
+          <div>
+            <Label>Time</Label>
+            <Input value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          <div>
+            <Label>Venue</Label>
+            <Input value={venue} onChange={(e) => setVenue(e.target.value)} />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={onPlace} disabled={placing || !phone.trim()}>
+            {placing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Place test call
+          </Button>
+        </div>
+
+        {(testId || result) && (
+          <div className="mt-2 rounded-lg border border-pearl/10 bg-pearl/[0.03] p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge>Status: {result?.status ?? "calling"}</Badge>
+              {result?.answer && <Badge>Answer: {result.answer}</Badge>}
+              {result?.duration_seconds != null && <Badge>Duration: {result.duration_seconds}s</Badge>}
+              {(result?.bland_call_id || testId) && (
+                <span className="font-mono text-[11px] text-mist">
+                  bland: {result?.bland_call_id ?? "—"} · test: {testId ?? "—"}
+                </span>
+              )}
+              {polling && <span className="text-[11px] text-mist">Polling for outcome…</span>}
+            </div>
+            {result?.summary && (
+              <p className="mt-2 text-[12px] text-pearl">{result.summary}</p>
+            )}
+            {result?.transcript && (
+              <pre className="mt-2 max-h-64 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-mist">
+                {result.transcript}
+              </pre>
+            )}
+            {result?.error && (
+              <p className="mt-2 text-[12px] text-rose-300">Error: {result.error}</p>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PhoneIconWrap() {
+  return <span aria-hidden><Wand2 className="h-4 w-4" /></span>;
+}
+
 
 /* ───────────────────────── Audit panel ───────────────────────── */
 
