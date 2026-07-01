@@ -29,6 +29,7 @@ const DISMISS_KEY = "ilwir-push-prompt-dismissed";
 export function PushPromptBanner() {
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
