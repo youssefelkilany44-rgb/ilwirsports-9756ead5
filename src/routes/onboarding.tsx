@@ -1667,71 +1667,13 @@ function OnboardingPage() {
             )}
 
             {step === 5 && (
-              <Step title="Men's or women's sessions?" sub="We use this to match you to men's and women's sessions — so you only see games you can actually play.">
-                <div className="grid grid-cols-2 gap-3">
-                  {(["male", "female"] as const).map((g) => {
-                    const selected = picked.gender === g;
-                    return (
-                      <motion.button
-                        key={g}
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        animate={selected ? { scale: 1.02 } : { scale: 1 }}
-                        transition={{ type: "spring", stiffness: 380, damping: 26 }}
-                        onClick={() => {
-                          setPicked((p) => ({ ...p, gender: g }));
-                          haptic(10);
-                          track("onboarding_gender_selected" as any, { gender: g });
-                        }}
-                        aria-pressed={selected}
-                        className={cn(
-                          "group relative flex flex-col items-center gap-2 overflow-hidden rounded-2xl border p-5 text-left transition",
-                          selected
-                            ? "border-emerald-400/60 bg-emerald-500/10 shadow-[0_0_0_1px_oklch(0.78_0.18_160_/_0.35)_inset,_0_18px_40px_-20px_oklch(0.78_0.18_160_/_0.55)]"
-                            : "border-white/10 bg-white/5 hover:border-white/20",
-                        )}
-                      >
-                        <Users2 className={cn("h-6 w-6", selected ? "text-emerald-300" : "text-mist")} aria-hidden />
-                        <span className="font-display text-lg font-bold capitalize text-pearl">{g}</span>
-                        <span className="text-[11px] uppercase tracking-[0.2em] text-mist/80">
-                          {g === "male" ? "Brother" : "Sister"}
-                        </span>
-                        {selected && (
-                          <motion.span
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                            className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-emerald-400/90 text-onyx"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </motion.span>
-                        )}
-                      </motion.button>
-                    );
-                  })}
-                </div>
-                <p className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-xs text-emerald-100/80">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                  <span>Stored privately on your profile. Editable anytime in Settings → Edit profile.</span>
-                </p>
-              </Step>
-            )}
-
-            {step === 6 && (
-              <PhoneStep
-                value={picked.phone}
-                onChange={(v) => setPicked((p) => ({ ...p, phone: v }))}
-              />
-            )}
-
-            {step === 7 && (
               <ReviewPanel
                 sports={picked.sports}
                 gender={picked.gender}
                 phone={picked.phone}
                 onEditSports={() => setStep(1)}
-                onEditGender={() => setStep(5)}
-                onEditPhone={() => setStep(6)}
+                onEditGender={() => setStep(1)}
+                onEditPhone={() => setStep(1)}
               />
             )}
           </motion.div>
