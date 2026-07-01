@@ -1077,7 +1077,6 @@ function OnboardingPage() {
           <div className="h-full rounded-full bg-gradient-emerald transition-all motion-reduce:transition-none" style={{ width: `${progress}%` }} aria-hidden />
         </div>
         <div className="sr-only" role="status" aria-live="polite">Step {step + 1} of {total}{step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}</div>
-        </div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
         <button
           type="button"
