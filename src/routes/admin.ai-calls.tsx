@@ -660,6 +660,36 @@ function AiCallTestPanel() {
             {result?.error && (
               <p className="mt-2 text-[12px] text-rose-300">Error: {result.error}</p>
             )}
+            {(result?.transcript || result?.summary) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadTestArtifact(result, testId, "json")}
+                >
+                  <Download className="mr-1 h-3 w-3" /> Download JSON
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadTestArtifact(result, testId, "txt")}
+                >
+                  <Download className="mr-1 h-3 w-3" /> Download transcript (.txt)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(result?.transcript ?? result?.summary ?? "");
+                      toast.success("Transcript copied.");
+                    } catch { toast.error("Copy failed."); }
+                  }}
+                >
+                  <Copy className="mr-1 h-3 w-3" /> Copy transcript
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </CardContent>
