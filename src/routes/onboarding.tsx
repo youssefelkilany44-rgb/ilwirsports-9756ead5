@@ -1765,7 +1765,7 @@ function OnboardingPage() {
                   <button
                     onClick={() => setStep((s) => s + 1)}
                     disabled={!stepReady}
-                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 rounded-full bg-gradient-emerald px-6 py-3.5 font-display text-sm font-bold uppercase tracking-[0.2em] text-primary-foreground shadow-emerald-soft transition motion-reduce:transition-none active:scale-[0.98] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-400/50"
                   >
                     Continue <ArrowRight className="h-4 w-4" />
                   </button>
