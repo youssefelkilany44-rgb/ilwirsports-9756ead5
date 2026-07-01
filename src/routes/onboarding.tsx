@@ -1509,14 +1509,20 @@ function OnboardingPage() {
                   {picked.sports.length === 0 && (
                     <p className="mt-2 text-[11px] text-amber-200/80">Pick at least 1 sport to unlock the next section.</p>
                   )}
-                </div>
+                </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
 
                 {/* Section 2 — Gender */}
-                <div ref={mergedGenderRef}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</p>
+                <section
+                  ref={mergedGenderRef}
+                  id="onb-section-gender"
+                  aria-labelledby="onb-section-gender-heading"
+                  tabIndex={-1}
+                  className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-gender-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">02 · How should we address you?</h2>
                   <p className="mt-1 text-[12px] text-mist">We use this to match you to men's or women's sessions — so you only see games you can actually play.</p>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     {(["male", "female"] as const).map((g) => {
