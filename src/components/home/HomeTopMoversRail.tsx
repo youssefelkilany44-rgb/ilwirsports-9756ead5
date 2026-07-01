@@ -155,23 +155,7 @@ export function HomeTopMoversRail() {
 
   return (
     <section className="mt-8">
-      <header className="mx-5 mb-3 flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-emerald-glow">
-            <TrendingUp className="h-3 w-3" /> Top Movers
-          </p>
-          <h2 className="mt-0.5 font-display text-[20px] font-bold leading-tight text-pearl">
-            Climbing fastest this week
-          </h2>
-          <span aria-hidden className="mt-1.5 block h-px w-10 rounded-full bg-gradient-emerald" />
-        </div>
-        <Link
-          to="/leaderboards"
-          className="shrink-0 rounded-full border border-border bg-card px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
-        >
-          All ranks
-        </Link>
-      </header>
+      <RailHeader />
       <ScrollableRail
         ariaLabel="Top movers this week"
         storageKey="scrollable-rail-top-movers"
