@@ -1074,7 +1074,9 @@ function OnboardingPage() {
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
         </div>
         <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-gradient-emerald transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-gradient-emerald transition-all motion-reduce:transition-none" style={{ width: `${progress}%` }} aria-hidden />
+        </div>
+        <div className="sr-only" role="status" aria-live="polite">Step {step + 1} of {total}{step === 1 ? `, ${mergedSubCount} of 3 sections complete` : ""}</div>
         </div>
         <span className="text-[10px] uppercase tracking-[0.3em] text-mist">{step + 1}/{total}</span>
         <button
@@ -1939,9 +1941,10 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
           </p>
           <Link
             to="/settings/notifications"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20"
+            search={{ returnTo: "/onboarding?section=phone" } as never}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-200 transition hover:bg-emerald-500/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
           >
-            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" />
+            Manage AI calls (allow_ai_calls) <ArrowRight className="h-3 w-3" aria-hidden />
           </Link>
         </div>
       </section>
