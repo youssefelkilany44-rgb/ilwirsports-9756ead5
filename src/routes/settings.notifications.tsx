@@ -818,6 +818,7 @@ function TestPushRow() {
   const push = usePushState();
   const [sending, setSending] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const sendTestPushFn = useServerFn(sendTestPushToSelf);
 
   async function enableAndRegister() {
     if (!push.supported) {
