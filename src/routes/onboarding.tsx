@@ -1577,14 +1577,20 @@ function OnboardingPage() {
                       );
                     })}
                   </div>
-                </div>
+                </section>
 
                 {/* Divider */}
-                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" />
+                <div className="my-10 h-px w-full bg-gradient-to-r from-transparent via-border to-transparent" aria-hidden />
 
                 {/* Section 3 — Phone */}
-                <div ref={mergedPhoneRef}>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</p>
+                <section
+                  ref={mergedPhoneRef}
+                  id="onb-section-phone"
+                  aria-labelledby="onb-section-phone-heading"
+                  tabIndex={-1}
+                  className="scroll-mt-24 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-2xl"
+                >
+                  <h2 id="onb-section-phone-heading" className="text-[11px] font-bold uppercase tracking-[0.3em] text-emerald-glow">03 · Stay in the loop</h2>
                   <p className="mt-1 text-[12px] text-mist">So your captain and ILWIR can reach you when the match is on.</p>
                   <div className="mt-3">
                     <PhoneStep
@@ -1593,7 +1599,7 @@ function OnboardingPage() {
                       compact
                     />
                   </div>
-                </div>
+                </section>
               </>
             )}
 
