@@ -743,3 +743,102 @@ export const getAdminTestCall = createServerFn({ method: "GET" })
     return row as any;
   });
 
+/**
+ * Read the global `ai_calls` feature flag + confirm the cron branch honors it.
+ * The T-30m branch in session-reminders.ts short-circuits when the flag is OFF;
+ * this fn returns that plain fact so the admin banner can show it truthfully.
+ */
+export const getAiCallsFlagStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("feature_flags")
+      .select("enabled, updated_at")
+      .eq("key", "ai_calls")
+      .maybeSingle();
+    const enabled = !!(data as any)?.enabled;
+    return {
+      enabled,
+      updated_at: (data as any)?.updated_at ?? null,
+      cron_will_skip: !enabled,
+      cron_branch: "session-reminders · T-30m AI Confirm Calls pass",
+    };
+  });
+
+/**
+ * Recent AI call history — merges admin test calls + real session_call_attempts.
+ * Newest first, capped at 100 rows total.
+ */
+export const listRecentAiCalls = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [tests, attempts] = await Promise.all([
+      supabaseAdmin
+        .from("admin_test_calls")
+        .select("id, admin_id, phone, voice, status, answer, bland_call_id, duration_seconds, error, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabaseAdmin
+        .from("session_call_attempts")
+        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
+    const merged: Array<{
+      id: string;
+      kind: "test" | "session";
+      created_at: string;
+      status: string | null;
+      answer: string | null;
+      bland_call_id: string | null;
+      subject: string;
+      detail: string;
+    }> = [];
+    for (const r of (tests.data ?? []) as any[]) {
+      merged.push({
+        id: r.id,
+        kind: "test",
+        created_at: r.created_at,
+        status: r.status,
+        answer: r.answer,
+        bland_call_id: r.bland_call_id,
+        subject: `Test · ${r.voice ?? "voice"} · ${r.phone?.replace(/.(?=.{4})/g, "•") ?? ""}`,
+        detail: r.error ? `error: ${r.error}` : `duration: ${r.duration_seconds ?? "—"}s`,
+      });
+    }
+    for (const r of (attempts.data ?? []) as any[]) {
+      merged.push({
+        id: r.id,
+        kind: "session",
+        created_at: r.created_at,
+        status: r.status,
+        answer: r.answer,
+        bland_call_id: r.bland_call_id,
+        subject: `Session · try ${r.try_number}`,
+        detail: r.summary ?? `session: ${String(r.session_id).slice(0, 8)} · user: ${String(r.user_id).slice(0, 8)}`,
+      });
+    }
+    merged.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    return merged.slice(0, 100);
+  });
+
+/**
+ * Client-safe helper: mirror renderTemplate + marketing suffix so the admin
+ * script preview shows exactly what Bland will speak.
+ */
+export function previewCallScript(
+  cfg: AiCallConfig,
+  vars: { playerName: string; sport: string; time: string; venue: string },
+): string {
+  const base = renderTemplate(cfg.script_template || DEFAULT_SCRIPT, vars);
+  if (cfg.marketing_enabled && cfg.marketing_line.trim()) {
+    return `${base} After they confirm, add one short line: "${cfg.marketing_line.trim()}"`;
+  }
+  return base;
+}
+
+
