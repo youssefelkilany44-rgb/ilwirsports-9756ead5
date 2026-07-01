@@ -610,27 +610,50 @@ function OnboardingPage() {
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mergedSportsRef = useRef<HTMLDivElement | null>(null);
   const mergedGenderRef = useRef<HTMLDivElement | null>(null);
   const mergedPhoneRef = useRef<HTMLDivElement | null>(null);
   const prevSportsCount = useRef(0);
   const prevGender = useRef<string>("");
   const prevMergedReady = useRef(false);
+  const scrollBehavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
   useEffect(() => {
     if (step !== 1) return;
     if (prefersReducedMotion) return;
     const wentFromZero = prevSportsCount.current === 0 && picked.sports.length > 0;
-    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (wentFromZero) mergedGenderRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevSportsCount.current = picked.sports.length;
     const genderJustPicked = !prevGender.current && (picked.gender === "male" || picked.gender === "female");
-    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (genderJustPicked) mergedPhoneRef.current?.scrollIntoView({ behavior: scrollBehavior, block: "center" });
     prevGender.current = picked.gender;
-  }, [step, picked.sports.length, picked.gender, prefersReducedMotion]);
+  }, [step, picked.sports.length, picked.gender, prefersReducedMotion, scrollBehavior]);
   useEffect(() => {
     if (step !== 1) return;
     const nowReady = mergedSubCount === 3;
     if (nowReady && !prevMergedReady.current) haptic([12, 30, 18]);
     prevMergedReady.current = nowReady;
   }, [step, mergedSubCount]);
+
+  // Legacy deep-link handler: /onboarding?section=gender|phone|sports lands on
+  // Step 1 and scrolls/focuses the correct mini-section header (motion-safe).
+  const deepLinkedRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkedRef.current) return;
+    const section = (search as { section?: "sports" | "gender" | "phone" }).section;
+    if (!section) return;
+    deepLinkedRef.current = true;
+    setStep(1);
+    // Defer until Step 1 mounts.
+    const t = window.setTimeout(() => {
+      const target =
+        section === "gender" ? mergedGenderRef.current :
+        section === "phone" ? mergedPhoneRef.current :
+        mergedSportsRef.current;
+      target?.scrollIntoView({ behavior: scrollBehavior, block: "start" });
+      target?.focus?.();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [search, scrollBehavior]);
 
   // Dedupe step views and sports_shown across re-renders/back-forward navs.
   const seenSteps = useRef<Set<number>>(new Set());
