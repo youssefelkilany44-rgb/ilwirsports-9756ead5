@@ -15,6 +15,7 @@ import { Loader2, Lock, Phone, PhoneCall, PhoneMissed, Voicemail, Check, X as XI
 
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
+import { useFeatureFlag } from "@/lib/feature-flags";
 import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
 import { callNowForSession } from "@/lib/bland-call-now.functions";
 
