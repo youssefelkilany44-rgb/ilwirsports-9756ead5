@@ -164,6 +164,7 @@ function TabsLayout() {
   return (
     <AppShell>
       <VerificationJourneyStrip />
+      <PushPromptBanner />
       <PageTransition key={pathname}>
         <Outlet />
       </PageTransition>
