@@ -776,17 +776,22 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [tests, attempts] = await Promise.all([
+    const [tests, attempts, cfg] = await Promise.all([
       supabaseAdmin
         .from("admin_test_calls")
-        .select("id, admin_id, phone, voice, status, answer, bland_call_id, duration_seconds, error, created_at")
+        .select("id, admin_id, phone, voice, status, answer, bland_call_id, duration_seconds, error, summary, transcript, created_at")
         .order("created_at", { ascending: false })
         .limit(50),
       supabaseAdmin
         .from("session_call_attempts")
-        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, created_at")
+        .select("id, session_id, user_id, try_number, status, answer, bland_call_id, summary, transcript, error, duration_seconds, created_at")
         .order("created_at", { ascending: false })
         .limit(50),
+      supabaseAdmin
+        .from("ai_call_config")
+        .select("script_template, voice, marketing_enabled, marketing_line")
+        .limit(1)
+        .maybeSingle(),
     ]);
     const merged: Array<{
       id: string;
@@ -797,6 +802,7 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
       bland_call_id: string | null;
       subject: string;
       detail: string;
+      raw: Record<string, any>;
     }> = [];
     for (const r of (tests.data ?? []) as any[]) {
       merged.push({
@@ -808,6 +814,7 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
         bland_call_id: r.bland_call_id,
         subject: `Test · ${r.voice ?? "voice"} · ${r.phone?.replace(/.(?=.{4})/g, "•") ?? ""}`,
         detail: r.error ? `error: ${r.error}` : `duration: ${r.duration_seconds ?? "—"}s`,
+        raw: r,
       });
     }
     for (const r of (attempts.data ?? []) as any[]) {
@@ -820,10 +827,15 @@ export const listRecentAiCalls = createServerFn({ method: "GET" })
         bland_call_id: r.bland_call_id,
         subject: `Session · try ${r.try_number}`,
         detail: r.summary ?? `session: ${String(r.session_id).slice(0, 8)} · user: ${String(r.user_id).slice(0, 8)}`,
+        raw: r,
       });
     }
     merged.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-    return merged.slice(0, 100);
+    return {
+      rows: merged.slice(0, 100),
+      script_template: (cfg.data as any)?.script_template ?? DEFAULT_SCRIPT,
+      config: (cfg.data as any) ?? null,
+    };
   });
 
 /**

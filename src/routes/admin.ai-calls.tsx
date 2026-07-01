@@ -50,6 +50,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 
 export const Route = createFileRoute("/admin/ai-calls")({
   beforeLoad: ({ location }) =>
@@ -105,6 +106,19 @@ function AiCallsAdminScreen() {
           (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling for hosts.
         </p>
       </header>
+      <AdminTabGuide
+        title="How to use this panel"
+        summary="ILWIR places short, warm AI voice calls to players who ignore every nudge. Use this screen to configure the voice + script, test a call to yourself, watch live history, and audit every attempt."
+        bullets={[
+          "Live banner shows the ai_calls flag (auto-polls every 15s). When OFF, the T-30m cron skips and hosts see a tasteful notice.",
+          "‘AI Call settings’ is the single source of truth — the same voice + script powers self-test calls AND real host confirmations.",
+          "‘Test call (to yourself)’ places a real Bland call but never touches RSVP. Capped at 5/24h per admin.",
+          "‘Recent history’ auto-refreshes every 20s. Filter by kind / outcome / Bland ID; click any row to see full payload, transcript, and script template.",
+          "‘Audit log’ is the immutable trail — filter, paginate, export CSV, and click rows for full metadata.",
+          "‘Simulate pending players’ is a dry-run only. No calls, no RSVP writes — just the exact call/skip decision the pipeline would take.",
+        ]}
+        storageKey="ai-calls-overview"
+      />
       <FlagStatusBanner />
       <AiCallConfigPanel />
       <AiCallTestPanel />
@@ -134,7 +148,15 @@ function FlagStatusBanner() {
       .catch(() => setState(null))
       .finally(() => setLoading(false));
   };
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    refresh();
+    // Live poll every 15s so admins see flag flips without reloading.
+    const iv = setInterval(refresh, 15_000);
+    const onVis = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (loading && !state) {
     return (
@@ -212,27 +234,62 @@ type HistoryRow = {
   bland_call_id: string | null;
   subject: string;
   detail: string;
+  raw: Record<string, any>;
 };
+
+const HISTORY_OUTCOMES = [
+  { value: "any", label: "Any outcome" },
+  { value: "answered", label: "Answered" },
+  { value: "no_answer", label: "No answer" },
+  { value: "voicemail", label: "Voicemail" },
+  { value: "failed", label: "Failed" },
+  { value: "calling", label: "Calling / in-flight" },
+];
 
 function AiCallHistoryPanel() {
   const load = useServerFn(listRecentAiCalls);
   const [rows, setRows] = useState<HistoryRow[]>([]);
+  const [scriptTemplate, setScriptTemplate] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "test" | "session">("all");
+  const [outcome, setOutcome] = useState<string>("any");
+  const [q, setQ] = useState("");
+  const [detail, setDetail] = useState<HistoryRow | null>(null);
 
   const refresh = () => {
     setLoading(true);
+    setErr(null);
     load()
-      .then((r: any) => setRows(r as HistoryRow[]))
-      .catch((e: any) => toast.error(e?.message ?? "Couldn't load history"))
+      .then((r: any) => {
+        setRows((r?.rows ?? []) as HistoryRow[]);
+        setScriptTemplate(r?.script_template ?? "");
+      })
+      .catch((e: any) => {
+        const msg = e?.message ?? "Couldn't load history";
+        setErr(msg);
+        toast.error(msg);
+      })
       .finally(() => setLoading(false));
   };
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    refresh();
+    // Poll every 20s so new rows appear without a manual refresh.
+    const iv = setInterval(refresh, 20_000);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const filtered = useMemo(
-    () => (filter === "all" ? rows : rows.filter((r) => r.kind === filter)),
-    [rows, filter],
-  );
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (filter !== "all" && r.kind !== filter) return false;
+      if (outcome !== "any" && (r.status ?? "calling") !== outcome) return false;
+      if (!needle) return true;
+      const hay = `${r.subject} ${r.detail} ${r.bland_call_id ?? ""} ${r.status ?? ""} ${r.answer ?? ""}`.toLowerCase();
+      return hay.includes(needle);
+    });
+  }, [rows, filter, outcome, q]);
 
   return (
     <Card>
@@ -241,32 +298,54 @@ function AiCallHistoryPanel() {
           <div>
             <CardTitle>Recent AI call history</CardTitle>
             <CardDescription>
-              Last 100 rows across placed, skipped, and self-test calls.
-              Latest first, with Bland call IDs for traceability.
+              Last 100 rows across placed, skipped, and self-test calls — auto-refreshes every 20s.
+              Filter by kind / outcome / Bland ID, then click any row for the full payload + script + transcript.
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Select value={filter} onValueChange={(v: any) => setFilter(v)}>
-              <SelectTrigger className="h-8 w-[140px]"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All calls</SelectItem>
-                <SelectItem value="session">Session only</SelectItem>
-                <SelectItem value="test">Test only</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="sm" onClick={refresh}>
-              <RefreshCw className="mr-1 h-3 w-3" /> Refresh
+            <Button variant="outline" size="sm" onClick={refresh} disabled={loading}>
+              {loading ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />} Refresh
             </Button>
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        {loading ? (
+      <CardContent className="space-y-3">
+        <div className="grid gap-2 md:grid-cols-[1fr_160px_160px]">
+          <Input
+            placeholder="Search subject, Bland call ID, status, answer…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <Select value={filter} onValueChange={(v: any) => setFilter(v)}>
+            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All calls</SelectItem>
+              <SelectItem value="session">Session only</SelectItem>
+              <SelectItem value="test">Test only</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={outcome} onValueChange={setOutcome}>
+            <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {HISTORY_OUTCOMES.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {err && (
+          <p role="alert" className="rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {err}
+          </p>
+        )}
+        {loading && rows.length === 0 ? (
           <div className="flex items-center gap-2 text-sm text-mist">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-mist">No calls yet.</p>
+          <p className="text-sm text-mist">
+            {rows.length === 0 ? "No calls yet." : "No calls match these filters."}
+          </p>
         ) : (
           <div className="max-h-[420px] overflow-auto">
             <table className="w-full text-left text-[12px]">
@@ -283,7 +362,16 @@ function AiCallHistoryPanel() {
               </thead>
               <tbody className="divide-y divide-pearl/5">
                 {filtered.map((r) => (
-                  <tr key={`${r.kind}-${r.id}`} className="align-top hover:bg-pearl/[0.03]">
+                  <tr
+                    key={`${r.kind}-${r.id}`}
+                    className="align-top cursor-pointer hover:bg-pearl/[0.03] focus:bg-pearl/[0.06] outline-none"
+                    tabIndex={0}
+                    onClick={() => setDetail(r)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetail(r); }
+                    }}
+                    aria-label={`Open details for ${r.subject}`}
+                  >
                     <td className="px-2 py-2 whitespace-nowrap text-mist">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
@@ -318,9 +406,104 @@ function AiCallHistoryPanel() {
           </div>
         )}
       </CardContent>
+      <HistoryDetailDialog row={detail} scriptTemplate={scriptTemplate} onClose={() => setDetail(null)} />
     </Card>
   );
 }
+
+function HistoryDetailDialog({
+  row,
+  scriptTemplate,
+  onClose,
+}: {
+  row: HistoryRow | null;
+  scriptTemplate: string;
+  onClose: () => void;
+}) {
+  const json = row ? JSON.stringify(row.raw ?? {}, null, 2) : "";
+  const transcript = (row?.raw?.transcript as string) ?? "";
+  const summary = (row?.raw?.summary as string) ?? "";
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(`${label} copied.`);
+    } catch {
+      toast.error(`Couldn't copy ${label.toLowerCase()}.`);
+    }
+  };
+  return (
+    <Dialog open={!!row} onOpenChange={(o) => (!o ? onClose() : null)}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {row ? <Badge variant={row.kind === "test" ? "outline" : "secondary"}>{row.kind}</Badge> : null}
+            <span>{row?.subject ?? "Call detail"}</span>
+          </DialogTitle>
+          <DialogDescription>
+            {row ? new Date(row.created_at).toLocaleString() : ""}
+            {row?.bland_call_id ? <> · <span className="font-mono">{row.bland_call_id}</span></> : null}
+          </DialogDescription>
+        </DialogHeader>
+        {row && (
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap gap-2">
+              <Badge>Status: {row.status ?? "—"}</Badge>
+              {row.answer ? <Badge>Answer: {row.answer}</Badge> : null}
+              {row.raw?.duration_seconds != null ? <Badge>Duration: {row.raw.duration_seconds}s</Badge> : null}
+              {row.raw?.try_number ? <Badge>Try: {row.raw.try_number}/3</Badge> : null}
+            </div>
+            {summary && (
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wide text-mist">Summary</div>
+                <p className="rounded bg-pearl/[0.04] p-2 text-[12px] text-pearl">{summary}</p>
+              </div>
+            )}
+            {transcript && (
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wide text-mist">Transcript</span>
+                  <Button size="sm" variant="ghost" onClick={() => copy(transcript, "Transcript")}>
+                    <Copy className="mr-1 h-3 w-3" /> Copy
+                  </Button>
+                </div>
+                <pre className="max-h-64 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-mist whitespace-pre-wrap">
+                  {transcript}
+                </pre>
+              </div>
+            )}
+            {scriptTemplate && (
+              <div>
+                <div className="mb-1 text-[10px] uppercase tracking-wide text-mist">
+                  Script template (live config)
+                </div>
+                <pre className="max-h-40 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-mist whitespace-pre-wrap">
+                  {scriptTemplate}
+                </pre>
+              </div>
+            )}
+            {row.raw?.error ? (
+              <p className="rounded-md bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {String(row.raw.error)}
+              </p>
+            ) : null}
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[10px] uppercase tracking-wide text-mist">Full payload</span>
+                <Button size="sm" variant="ghost" onClick={() => copy(json, "Payload")}>
+                  <Copy className="mr-1 h-3 w-3" /> Copy JSON
+                </Button>
+              </div>
+              <pre className="max-h-72 overflow-auto rounded bg-pearl/[0.04] p-3 text-[11px] font-mono text-pearl">
+                {json}
+              </pre>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 
 /* ─────────── Config panel (voice + script + marketing line) ─────────── */
@@ -661,34 +844,7 @@ function AiCallTestPanel() {
               <p className="mt-2 text-[12px] text-rose-300">Error: {result.error}</p>
             )}
             {(result?.transcript || result?.summary) && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => downloadTestArtifact(result, testId, "json")}
-                >
-                  <Download className="mr-1 h-3 w-3" /> Download JSON
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => downloadTestArtifact(result, testId, "txt")}
-                >
-                  <Download className="mr-1 h-3 w-3" /> Download transcript (.txt)
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(result?.transcript ?? result?.summary ?? "");
-                      toast.success("Transcript copied.");
-                    } catch { toast.error("Copy failed."); }
-                  }}
-                >
-                  <Copy className="mr-1 h-3 w-3" /> Copy transcript
-                </Button>
-              </div>
+              <TestExportButtons result={result} testId={testId} />
             )}
           </div>
         )}
@@ -701,14 +857,73 @@ function PhoneIconWrap() {
   return <span aria-hidden><Wand2 className="h-4 w-4" /></span>;
 }
 
+function TestExportButtons({ result, testId }: { result: any; testId: string | null }) {
+  const [busy, setBusy] = useState<"json" | "txt" | "copy" | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+
+  const run = async (kind: "json" | "txt") => {
+    setBusy(kind);
+    setLastError(null);
+    try {
+      await downloadTestArtifact(result, testId, kind);
+    } catch (e: any) {
+      const msg = e?.message ?? `Couldn't download ${kind.toUpperCase()} — try again.`;
+      setLastError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copy = async () => {
+    setBusy("copy");
+    setLastError(null);
+    try {
+      const text = result?.transcript ?? result?.summary ?? "";
+      if (!text) throw new Error("Nothing to copy yet.");
+      await navigator.clipboard.writeText(text);
+      toast.success("Transcript copied.");
+    } catch (e: any) {
+      const msg = e?.message ?? "Copy failed — check clipboard permissions.";
+      setLastError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => run("json")} disabled={busy !== null}>
+          {busy === "json" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          Download JSON
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => run("txt")} disabled={busy !== null}>
+          {busy === "txt" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          Download transcript (.txt)
+        </Button>
+        <Button variant="outline" size="sm" onClick={copy} disabled={busy !== null}>
+          {busy === "copy" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Copy className="mr-1 h-3 w-3" />}
+          Copy transcript
+        </Button>
+      </div>
+      {lastError && (
+        <p role="alert" className="text-[11px] text-rose-300">
+          {lastError}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function downloadTestArtifact(
   result: any,
   testId: string | null,
   kind: "json" | "txt",
 ) {
   if (!result) {
-    toast.error("Nothing to export yet.");
-    return;
+    throw new Error("Nothing to export yet — wait for Bland to return the transcript.");
   }
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
   const idPart = (result?.bland_call_id ?? testId ?? "unknown").slice(0, 12);
