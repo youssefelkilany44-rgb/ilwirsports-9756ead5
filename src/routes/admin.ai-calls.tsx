@@ -105,13 +105,223 @@ function AiCallsAdminScreen() {
           (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling for hosts.
         </p>
       </header>
+      <FlagStatusBanner />
       <AiCallConfigPanel />
       <AiCallTestPanel />
+      <AiCallHistoryPanel />
       <SimulatePanel />
       <AuditPanel />
     </div>
   );
 }
+
+/* ─────────── Live flag status banner + cron truth ─────────── */
+
+function FlagStatusBanner() {
+  const load = useServerFn(getAiCallsFlagStatus);
+  const [state, setState] = useState<{
+    enabled: boolean;
+    updated_at: string | null;
+    cron_will_skip: boolean;
+    cron_branch: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = () => {
+    setLoading(true);
+    load()
+      .then((s: any) => setState(s))
+      .catch(() => setState(null))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, []);
+
+  if (loading && !state) {
+    return (
+      <div className="rounded-2xl border border-pearl/10 bg-onyx/40 px-4 py-3 text-sm text-mist">
+        <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
+        Checking global <span className="font-mono">ai_calls</span> flag…
+      </div>
+    );
+  }
+  if (!state) return null;
+
+  const on = state.enabled;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`rounded-2xl border p-4 ${
+        on
+          ? "border-emerald-500/40 bg-emerald-500/[0.06]"
+          : "border-amber-500/40 bg-amber-500/[0.06]"
+      }`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-block h-2.5 w-2.5 rounded-full ${
+                on ? "bg-emerald-400" : "bg-amber-400"
+              }`}
+              aria-hidden
+            />
+            <span className="font-display text-sm font-bold text-pearl">
+              ai_calls flag: {on ? "ON" : "OFF"}
+            </span>
+          </div>
+          <p className="mt-1 text-[12px] text-mist">
+            {on
+              ? "Hosts can trigger AI calls; the T-30m cron will place calls for enabled sessions."
+              : "Host panel is hidden and the T-30m cron branch is being skipped."}{" "}
+            <span className="font-mono">{state.cron_branch}</span>
+            {state.updated_at && (
+              <> · updated {new Date(state.updated_at).toLocaleString()}</>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <a
+            href="/admin/features"
+            className="rounded-full border border-pearl/20 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.15em] text-pearl hover:bg-pearl/5"
+          >
+            {on ? "Disable" : "Enable"} in flags
+          </a>
+          <button
+            type="button"
+            onClick={refresh}
+            className="rounded-full border border-pearl/20 px-2 py-1 text-[11px] text-mist hover:bg-pearl/5"
+            aria-label="Refresh flag status"
+          >
+            <RefreshCw className="h-3 w-3" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────── Recent AI call history (tests + real attempts) ─────────── */
+
+type HistoryRow = {
+  id: string;
+  kind: "test" | "session";
+  created_at: string;
+  status: string | null;
+  answer: string | null;
+  bland_call_id: string | null;
+  subject: string;
+  detail: string;
+};
+
+function AiCallHistoryPanel() {
+  const load = useServerFn(listRecentAiCalls);
+  const [rows, setRows] = useState<HistoryRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<"all" | "test" | "session">("all");
+
+  const refresh = () => {
+    setLoading(true);
+    load()
+      .then((r: any) => setRows(r as HistoryRow[]))
+      .catch((e: any) => toast.error(e?.message ?? "Couldn't load history"))
+      .finally(() => setLoading(false));
+  };
+  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, []);
+
+  const filtered = useMemo(
+    () => (filter === "all" ? rows : rows.filter((r) => r.kind === filter)),
+    [rows, filter],
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <CardTitle>Recent AI call history</CardTitle>
+            <CardDescription>
+              Last 100 rows across placed, skipped, and self-test calls.
+              Latest first, with Bland call IDs for traceability.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={filter} onValueChange={(v: any) => setFilter(v)}>
+              <SelectTrigger className="h-8 w-[140px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All calls</SelectItem>
+                <SelectItem value="session">Session only</SelectItem>
+                <SelectItem value="test">Test only</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={refresh}>
+              <RefreshCw className="mr-1 h-3 w-3" /> Refresh
+            </Button>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {loading ? (
+          <div className="flex items-center gap-2 text-sm text-mist">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+          </div>
+        ) : filtered.length === 0 ? (
+          <p className="text-sm text-mist">No calls yet.</p>
+        ) : (
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-left text-[12px]">
+              <thead className="sticky top-0 bg-onyx/70 text-[11px] uppercase tracking-[0.15em] text-mist">
+                <tr>
+                  <th className="px-2 py-2">When</th>
+                  <th className="px-2 py-2">Kind</th>
+                  <th className="px-2 py-2">Subject</th>
+                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">Answer</th>
+                  <th className="px-2 py-2">Bland ID</th>
+                  <th className="px-2 py-2">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-pearl/5">
+                {filtered.map((r) => (
+                  <tr key={`${r.kind}-${r.id}`} className="align-top hover:bg-pearl/[0.03]">
+                    <td className="px-2 py-2 whitespace-nowrap text-mist">
+                      {new Date(r.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-2 py-2">
+                      <Badge variant={r.kind === "test" ? "outline" : "secondary"}>
+                        {r.kind}
+                      </Badge>
+                    </td>
+                    <td className="px-2 py-2 text-pearl">{r.subject}</td>
+                    <td className="px-2 py-2">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          r.status === "answered"
+                            ? "bg-emerald-500/15 text-emerald-200"
+                            : r.status === "failed"
+                              ? "bg-rose-500/15 text-rose-200"
+                              : "bg-pearl/10 text-mist"
+                        }`}
+                      >
+                        {r.status ?? "—"}
+                      </span>
+                    </td>
+                    <td className="px-2 py-2 text-mist">{r.answer ?? "—"}</td>
+                    <td className="px-2 py-2 font-mono text-[11px] text-mist">
+                      {r.bland_call_id ?? "—"}
+                    </td>
+                    <td className="px-2 py-2 text-mist">{r.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 
 /* ─────────── Config panel (voice + script + marketing line) ─────────── */
 
