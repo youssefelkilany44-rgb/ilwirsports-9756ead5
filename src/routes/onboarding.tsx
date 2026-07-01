@@ -1736,7 +1736,7 @@ function Step({ title, sub, children }: { title: string; sub: string; children: 
  * border, green check celebration when valid, and the AI-call expectation +
  * consent copy. Writes profiles.phone on finish (handled in finish()).
  */
-function PhoneStep({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function PhoneStep({ value, onChange, compact = false }: { value: string; onChange: (v: string) => void; compact?: boolean }) {
   const [savedPhone, setSavedPhone] = useState<string | null>(null);
   const [savedLoaded, setSavedLoaded] = useState(false);
 
