@@ -434,6 +434,16 @@ function AiCallConfigPanel() {
                 {marketing.length}/140 chars · one short line only, appended to the end of the call.
               </p>
             </div>
+
+            <ScriptPreviewBlock
+              config={{
+                voice,
+                script_template: script,
+                marketing_line: marketing,
+                marketing_enabled: marketingOn,
+              }}
+            />
+
             <div className="flex justify-end">
               <Button onClick={onSave} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
