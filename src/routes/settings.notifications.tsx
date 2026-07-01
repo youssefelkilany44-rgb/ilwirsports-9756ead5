@@ -40,6 +40,10 @@ import {
 
 export const Route = createFileRoute("/settings/notifications")({
   beforeLoad: () => requireAuthClient(),
+  validateSearch: (search): { returnTo?: string } => {
+    const r = (search as Record<string, unknown>).returnTo;
+    return typeof r === "string" && r.startsWith("/") && !r.startsWith("//") ? { returnTo: r } : {};
+  },
   head: () => ({ meta: [{ title: "Notifications · Settings — ILWIR" }] }),
   component: NotificationsSettingsPage });
 
