@@ -1690,24 +1690,27 @@ function OnboardingPage() {
           )}
           {(() => {
             const phoneValid = normalizeToE164(picked.phone).ok;
+            const genderValid = picked.gender === "male" || picked.gender === "female";
             const stepReady =
               step === 0 ? true :
-              step === 1 ? picked.sports.length > 0 :
+              step === 1 ? (picked.sports.length > 0 && genderValid && phoneValid) :
               step === 2 ? Boolean(picked.skill) :
               step === 3 ? true :
               step === 4 ? Boolean(picked.size) :
-              step === 5 ? picked.gender === "male" || picked.gender === "female" :
-              step === 6 ? phoneValid :
-              /* step 7 review */ (
+              /* step 5 review */ (
                 picked.sports.length > 0 &&
                 Boolean(picked.skill) &&
                 Boolean(picked.size) &&
-                (picked.gender === "male" || picked.gender === "female") &&
+                genderValid &&
                 phoneValid
               );
             const stepGuidance =
-              step === 1 && picked.sports.length === 0
-                ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+              step === 1 && !(picked.sports.length > 0 && genderValid && phoneValid)
+                ? (picked.sports.length === 0
+                    ? "Pick at least 1 sport to continue — this tailors your sessions and player card."
+                    : !genderValid
+                      ? "Pick men's or women's so we match you to the right sessions."
+                      : "Add a valid mobile number so your captain can reach you.")
                 : null;
             if (step < total - 1) {
               return (
