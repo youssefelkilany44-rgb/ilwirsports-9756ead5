@@ -11,6 +11,7 @@
  *     token tail, platform, category, ok/failed, status, and reason.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 async function assertAdmin(ctx: unknown) {
