@@ -105,6 +105,19 @@ function AiCallsAdminScreen() {
           (the <span className="font-mono">ai_calls</span> flag). Test to yourself before enabling for hosts.
         </p>
       </header>
+      <AdminTabGuide
+        title="How to use this panel"
+        summary="ILWIR places short, warm AI voice calls to players who ignore every nudge. Use this screen to configure the voice + script, test a call to yourself, watch live history, and audit every attempt."
+        bullets={[
+          "Live banner shows the ai_calls flag (auto-polls every 15s). When OFF, the T-30m cron skips and hosts see a tasteful notice.",
+          "‘AI Call settings’ is the single source of truth — the same voice + script powers self-test calls AND real host confirmations.",
+          "‘Test call (to yourself)’ places a real Bland call but never touches RSVP. Capped at 5/24h per admin.",
+          "‘Recent history’ auto-refreshes every 20s. Filter by kind / outcome / Bland ID; click any row to see full payload, transcript, and script template.",
+          "‘Audit log’ is the immutable trail — filter, paginate, export CSV, and click rows for full metadata.",
+          "‘Simulate pending players’ is a dry-run only. No calls, no RSVP writes — just the exact call/skip decision the pipeline would take.",
+        ]}
+        storageKey="ai-calls-overview"
+      />
       <FlagStatusBanner />
       <AiCallConfigPanel />
       <AiCallTestPanel />
