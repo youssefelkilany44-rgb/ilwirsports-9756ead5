@@ -8,6 +8,7 @@ import { useGeoStore } from "@/lib/geo";
 import { withTimeout } from "@/lib/timeout";
 import { bootFcmAfterAuth } from "@/lib/fcm";
 import { VerificationJourneyStrip } from "@/components/identity/VerificationJourneyStrip";
+import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 
 export const Route = createFileRoute("/_tabs")({
   // Synchronous, optimistic guard. We do NOT await authBoot here — that
