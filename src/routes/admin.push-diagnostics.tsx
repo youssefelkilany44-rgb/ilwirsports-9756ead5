@@ -388,7 +388,7 @@ function PushDiagnosticsScreen() {
                   <tr><td colSpan={8} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
                 )}
                 {!attemptsQ.isLoading && attempts.length === 0 && (
-                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">No attempts recorded yet.</td></tr>
+                  <tr><td colSpan={8} className="px-3 py-6 text-center text-mist">No attempts recorded yet.</td></tr>
                 )}
                 {attempts.map((a) => (
                   <tr key={a.id} className="border-t border-border/60">
@@ -407,6 +407,19 @@ function PushDiagnosticsScreen() {
                     <td className="px-3 py-2 text-[11px] text-mist max-w-[260px] truncate" title={a.error ?? ""}>
                       {a.error ?? (a.ok ? "—" : "unknown")}
                       {a.status_code ? <span className="text-mist/60"> · {a.status_code}</span> : null}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {!a.ok && !a.invalid_token && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleRetryAttempt(a.id)}
+                          disabled={retryingId === a.id}
+                        >
+                          <RotateCcw className={`mr-1 h-3 w-3 ${retryingId === a.id ? "animate-spin" : ""}`} />
+                          Retry
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
