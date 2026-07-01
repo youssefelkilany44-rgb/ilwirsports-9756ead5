@@ -53,7 +53,7 @@ function loadResumeState(): ResumeState | null {
     if (typeof parsed.step !== "number") return null;
     const p = parsed.picked ?? ({} as ResumeState["picked"]);
     return {
-      step: Math.max(0, Math.min(6, parsed.step)),
+      step: Math.max(0, Math.min(5, parsed.step)),
       picked: {
         sports: Array.isArray(p.sports) ? p.sports.filter((x) => typeof x === "string") : [],
         skill: typeof p.skill === "string" ? p.skill : "",
