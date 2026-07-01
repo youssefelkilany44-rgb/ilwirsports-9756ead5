@@ -28,6 +28,8 @@ import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
 import { requestPushPermission, getDeviceToken, unregisterDevice } from "@/lib/fcm";
+import { useServerFn } from "@tanstack/react-start";
+import { sendTestPushToSelf } from "@/lib/push-test.functions";
 import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
@@ -816,6 +818,7 @@ function TestPushRow() {
   const push = usePushState();
   const [sending, setSending] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const sendTestPushFn = useServerFn(sendTestPushToSelf);
 
   async function enableAndRegister() {
     if (!push.supported) {
@@ -878,13 +881,25 @@ function TestPushRow() {
     }
     setSending(true);
     try {
-      new Notification("ILWIR", {
-        body: "No Ego. Just ILWIR. — This is how your alerts will look.",
-        icon: "/favicon.ico",
-        tag: "ilwir-test",
-      });
-      toast.success("Test notification sent");
-      track("settings.test_notification_sent", {});
+      // Ensure a device token exists on the server before the push fires,
+      // otherwise notifyUser has nowhere to send.
+      await getDeviceToken();
+      const r = await sendTestPushFn({});
+      if (r.ok && r.pushed > 0) {
+        toast.success(
+          `Test push delivered to ${r.pushed} device${r.pushed === 1 ? "" : "s"}`,
+          { description: "Lock your screen — it should still arrive out-of-app." },
+        );
+        track("settings.test_notification_sent", { pushed: r.pushed });
+      } else if (r.reason === "no_devices_registered" || r.tokens === 0) {
+        toast.error("No device registered yet", {
+          description: "Tap Re-register device, then try again.",
+        });
+      } else {
+        toast.error("Test push failed", {
+          description: r.reason ?? "Check /admin/errors for details.",
+        });
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't send");
     } finally {
