@@ -111,9 +111,6 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
           answer: answer ?? null,
           summary,
         };
-          answer: answer ?? null,
-          summary,
-        };
         if (blandCallId) updatePayload.bland_call_id = blandCallId;
 
         let updated = false;
