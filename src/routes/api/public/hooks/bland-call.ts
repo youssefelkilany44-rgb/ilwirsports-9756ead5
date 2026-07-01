@@ -101,9 +101,16 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
           return Response.json({ ok: true, test_mode: true, status: nextStatus, answer });
         }
 
+        if (!sessionId || !userId) {
+          return Response.json({ ok: false, error: "missing metadata" }, { status: 400 });
+        }
+
         // Update attempt row (find by attempt_id, fallback to bland_call_id).
         const updatePayload: any = {
           status: nextStatus,
+          answer: answer ?? null,
+          summary,
+        };
           answer: answer ?? null,
           summary,
         };
