@@ -134,7 +134,15 @@ function FlagStatusBanner() {
       .catch(() => setState(null))
       .finally(() => setLoading(false));
   };
-  useEffect(() => { refresh(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    refresh();
+    // Live poll every 15s so admins see flag flips without reloading.
+    const iv = setInterval(refresh, 15_000);
+    const onVis = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (loading && !state) {
     return (
