@@ -327,14 +327,14 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
   }
 
   // -------- Step 3: tokens ------------------------------------------------
-  let tokens: Array<{ user_id: string; token: string }> = [];
+  let tokens: Array<{ user_id: string; token: string; platform: string | null }> = [];
   try {
     const { data, error } = await supabaseAdmin
       .from("fcm_tokens")
-      .select("user_id,token")
+      .select("user_id,token,platform")
       .in("user_id", eligibleIds);
     if (error) throw new Error(error.message);
-    tokens = (data ?? []) as Array<{ user_id: string; token: string }>;
+    tokens = (data ?? []) as Array<{ user_id: string; token: string; platform: string | null }>;
     result.tokens = tokens.length;
     result.steps.push({
       step: "load_tokens",
@@ -432,6 +432,7 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
           })),
       ),
     );
+    const attemptRows: Array<Record<string, unknown>> = [];
     for (const { row, r } of sendResults) {
       if (r.ok) {
         result.pushed += 1;
@@ -441,6 +442,26 @@ export async function notifyUsers(args: NotifyArgs): Promise<NotifyResult> {
         const hid = historyByUser.get(row.user_id);
         if (hid) failedHistoryIds.push(hid);
       }
+      const rr = r as { ok: boolean; status?: number; error?: string; invalidToken?: boolean };
+      attemptRows.push({
+        user_id: row.user_id,
+        token_tail: row.token.slice(-12),
+        platform: row.platform ?? null,
+        category: args.category,
+        title: args.title?.slice(0, 200) ?? null,
+        source,
+        ok: rr.ok,
+        status_code: rr.status ?? null,
+        error: rr.error ? String(rr.error).slice(0, 400) : null,
+        invalid_token: !!rr.invalidToken,
+        notification_id: historyByUser.get(row.user_id) ?? null,
+      });
+    }
+    if (attemptRows.length > 0) {
+      await supabaseAdmin
+        .from("push_dispatch_attempts")
+        .insert(attemptRows as never)
+        .then(() => undefined, () => undefined);
     }
   }
 

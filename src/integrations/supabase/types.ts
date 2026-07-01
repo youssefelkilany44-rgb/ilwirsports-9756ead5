@@ -5071,6 +5071,54 @@ export type Database = {
         }
         Relationships: []
       }
+      push_dispatch_attempts: {
+        Row: {
+          category: string | null
+          created_at: string
+          error: string | null
+          id: string
+          invalid_token: boolean
+          notification_id: string | null
+          ok: boolean
+          platform: string | null
+          source: string | null
+          status_code: number | null
+          title: string | null
+          token_tail: string
+          user_id: string
+        }
+        Insert: {
+          category?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          invalid_token?: boolean
+          notification_id?: string | null
+          ok: boolean
+          platform?: string | null
+          source?: string | null
+          status_code?: number | null
+          title?: string | null
+          token_tail: string
+          user_id: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          invalid_token?: boolean
+          notification_id?: string | null
+          ok?: boolean
+          platform?: string | null
+          source?: string | null
+          status_code?: number | null
+          title?: string | null
+          token_tail?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           auth: string

@@ -1,0 +1,271 @@
+/**
+ * Admin · Push Diagnostics
+ *
+ * Two side-by-side panels for debugging FCM delivery:
+ *   1. Registered devices — every fcm_tokens row (last 200), the user, the
+ *      platform / user agent / last_seen_at, and the outcome of the most
+ *      recent push_dispatch_attempts row for that token. Presence in
+ *      fcm_tokens = valid (invalid tokens are auto-purged by push-dispatch).
+ *   2. Dispatch attempt log — last N push_dispatch_attempts rows with
+ *      delivered / failed / invalid-token status and the FCM error string.
+ *
+ * Both queries run in admin-guarded server functions with RLS enforced.
+ */
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { RefreshCw, Search, ShieldAlert, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireAdminSession } from "@/lib/admin-guard";
+import {
+  listUserFcmTokens,
+  listPushDispatchAttempts,
+} from "@/lib/push-diagnostics.functions";
+
+export const Route = createFileRoute("/admin/push-diagnostics")({
+  beforeLoad: ({ location }) =>
+    requireAdminSession("/admin/push-diagnostics", location.pathname),
+  head: () => ({
+    meta: [
+      { title: "Push Diagnostics · ILWIR Admin" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
+  component: PushDiagnosticsScreen,
+});
+
+function formatTime(iso: string | null) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    });
+  } catch { return iso; }
+}
+
+function PushDiagnosticsScreen() {
+  const listTokens = useServerFn(listUserFcmTokens);
+  const listAttempts = useServerFn(listPushDispatchAttempts);
+
+  const [tokenSearch, setTokenSearch] = useState("");
+  const [onlyFailed, setOnlyFailed] = useState(false);
+  const [attemptLimit, setAttemptLimit] = useState(100);
+
+  const tokensQ = useQuery({
+    queryKey: ["admin", "fcm-tokens"],
+    queryFn: () => listTokens({}),
+    staleTime: 30_000,
+  });
+
+  const attemptsQ = useQuery({
+    queryKey: ["admin", "push-attempts", attemptLimit, onlyFailed],
+    queryFn: () => listAttempts({ data: { limit: attemptLimit, onlyFailed } }),
+    staleTime: 15_000,
+  });
+
+  const filteredTokens = useMemo(() => {
+    const q = tokenSearch.trim().toLowerCase();
+    const rows = tokensQ.data ?? [];
+    if (!q) return rows;
+    return rows.filter(
+      (r) =>
+        (r.handle ?? "").toLowerCase().includes(q) ||
+        (r.display_name ?? "").toLowerCase().includes(q) ||
+        r.user_id.toLowerCase().includes(q) ||
+        r.token_tail.toLowerCase().includes(q) ||
+        r.platform.toLowerCase().includes(q),
+    );
+  }, [tokensQ.data, tokenSearch]);
+
+  const attempts = attemptsQ.data ?? [];
+  const deliveredCount = attempts.filter((a) => a.ok).length;
+  const failedCount = attempts.length - deliveredCount;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+      <header>
+        <h1 className="font-display text-2xl font-bold text-pearl">Push Diagnostics</h1>
+        <p className="mt-1 text-sm text-mist">
+          FCM registration + dispatch attempt log. Use this when a user reports missing pushes:
+          confirm a token exists, then check the last attempt for delivery status and FCM error.
+        </p>
+      </header>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Registered devices</CardTitle>
+            <CardDescription>
+              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span> while it's still in the table — push-dispatch deletes invalid tokens automatically.
+            </CardDescription>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => tokensQ.refetch()}
+            disabled={tokensQ.isFetching}
+          >
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${tokensQ.isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist" />
+            <Input
+              value={tokenSearch}
+              onChange={(e) => setTokenSearch(e.target.value)}
+              placeholder="Search user, token tail, platform…"
+              className="pl-8"
+            />
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-white/5 text-[11px] uppercase tracking-wider text-mist">
+                <tr>
+                  <th className="px-3 py-2 text-left">User</th>
+                  <th className="px-3 py-2 text-left">Platform</th>
+                  <th className="px-3 py-2 text-left">Token</th>
+                  <th className="px-3 py-2 text-left">Last seen</th>
+                  <th className="px-3 py-2 text-left">Valid</th>
+                  <th className="px-3 py-2 text-left">Last attempt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tokensQ.isLoading && (
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                )}
+                {!tokensQ.isLoading && filteredTokens.length === 0 && (
+                  <tr><td colSpan={6} className="px-3 py-6 text-center text-mist">No devices.</td></tr>
+                )}
+                {filteredTokens.map((r) => (
+                  <tr key={r.id} className="border-t border-border/60">
+                    <td className="px-3 py-2">
+                      <div className="text-pearl">{r.display_name ?? r.handle ?? "—"}</div>
+                      <div className="text-[10px] text-mist">{r.handle ? `@${r.handle}` : r.user_id.slice(0, 8)}</div>
+                    </td>
+                    <td className="px-3 py-2">
+                      <Badge variant="outline" className="uppercase text-[10px]">{r.platform}</Badge>
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-mist">…{r.token_tail}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist">{formatTime(r.last_seen_at)}</td>
+                    <td className="px-3 py-2">
+                      {r.valid
+                        ? <CheckCircle2 className="h-4 w-4 text-emerald-glow" />
+                        : <ShieldAlert className="h-4 w-4 text-rose-300" />}
+                    </td>
+                    <td className="px-3 py-2 text-[11px]">
+                      {r.last_attempt_at ? (
+                        <div>
+                          <span className={r.last_attempt_ok ? "text-emerald-glow" : "text-rose-300"}>
+                            {r.last_attempt_ok ? "delivered" : "failed"}
+                          </span>
+                          <span className="text-mist"> · {formatTime(r.last_attempt_at)}</span>
+                          {r.last_attempt_error && (
+                            <div className="text-mist/70 truncate max-w-[240px]" title={r.last_attempt_error}>
+                              {r.last_attempt_error}
+                            </div>
+                          )}
+                        </div>
+                      ) : <span className="text-mist">—</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Dispatch attempts</CardTitle>
+            <CardDescription>
+              Per-token FCM send results. <span className="text-emerald-glow">{deliveredCount} delivered</span>
+              {" · "}<span className="text-rose-300">{failedCount} failed</span> in the current view.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={attemptLimit}
+              onChange={(e) => setAttemptLimit(Number(e.target.value))}
+              className="rounded-md border border-border bg-transparent px-2 py-1 text-xs text-pearl"
+            >
+              <option value={50}>Last 50</option>
+              <option value={100}>Last 100</option>
+              <option value={250}>Last 250</option>
+              <option value={500}>Last 500</option>
+            </select>
+            <Button
+              variant={onlyFailed ? "default" : "outline"}
+              size="sm"
+              onClick={() => setOnlyFailed((v) => !v)}
+            >
+              <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
+              Only failed
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => attemptsQ.refetch()}
+              disabled={attemptsQ.isFetching}
+            >
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${attemptsQ.isFetching ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full text-sm">
+              <thead className="bg-white/5 text-[11px] uppercase tracking-wider text-mist">
+                <tr>
+                  <th className="px-3 py-2 text-left">When</th>
+                  <th className="px-3 py-2 text-left">User</th>
+                  <th className="px-3 py-2 text-left">Token</th>
+                  <th className="px-3 py-2 text-left">Platform</th>
+                  <th className="px-3 py-2 text-left">Category</th>
+                  <th className="px-3 py-2 text-left">Result</th>
+                  <th className="px-3 py-2 text-left">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {attemptsQ.isLoading && (
+                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">Loading…</td></tr>
+                )}
+                {!attemptsQ.isLoading && attempts.length === 0 && (
+                  <tr><td colSpan={7} className="px-3 py-6 text-center text-mist">No attempts recorded yet.</td></tr>
+                )}
+                {attempts.map((a) => (
+                  <tr key={a.id} className="border-t border-border/60">
+                    <td className="px-3 py-2 text-[11px] text-mist whitespace-nowrap">{formatTime(a.created_at)}</td>
+                    <td className="px-3 py-2 text-[11px] text-pearl">{a.handle ? `@${a.handle}` : a.user_id.slice(0, 8)}</td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-mist">…{a.token_tail}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist uppercase">{a.platform ?? "—"}</td>
+                    <td className="px-3 py-2 text-[11px] text-mist">{a.category ?? "—"}</td>
+                    <td className="px-3 py-2">
+                      {a.ok
+                        ? <Badge className="bg-emerald-glow/20 text-emerald-glow border-emerald-glow/40">delivered</Badge>
+                        : a.invalid_token
+                          ? <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40">invalid token</Badge>
+                          : <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">failed</Badge>}
+                    </td>
+                    <td className="px-3 py-2 text-[11px] text-mist max-w-[260px] truncate" title={a.error ?? ""}>
+                      {a.error ?? (a.ok ? "—" : "unknown")}
+                      {a.status_code ? <span className="text-mist/60"> · {a.status_code}</span> : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
