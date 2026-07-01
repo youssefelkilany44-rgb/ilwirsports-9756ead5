@@ -50,6 +50,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 
 export const Route = createFileRoute("/admin/ai-calls")({
   beforeLoad: ({ location }) =>
