@@ -843,6 +843,66 @@ function PhoneIconWrap() {
   return <span aria-hidden><Wand2 className="h-4 w-4" /></span>;
 }
 
+function TestExportButtons({ result, testId }: { result: any; testId: string | null }) {
+  const [busy, setBusy] = useState<"json" | "txt" | "copy" | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+
+  const run = async (kind: "json" | "txt") => {
+    setBusy(kind);
+    setLastError(null);
+    try {
+      await downloadTestArtifact(result, testId, kind);
+    } catch (e: any) {
+      const msg = e?.message ?? `Couldn't download ${kind.toUpperCase()} — try again.`;
+      setLastError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copy = async () => {
+    setBusy("copy");
+    setLastError(null);
+    try {
+      const text = result?.transcript ?? result?.summary ?? "";
+      if (!text) throw new Error("Nothing to copy yet.");
+      await navigator.clipboard.writeText(text);
+      toast.success("Transcript copied.");
+    } catch (e: any) {
+      const msg = e?.message ?? "Copy failed — check clipboard permissions.";
+      setLastError(msg);
+      toast.error(msg);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={() => run("json")} disabled={busy !== null}>
+          {busy === "json" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          Download JSON
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => run("txt")} disabled={busy !== null}>
+          {busy === "txt" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Download className="mr-1 h-3 w-3" />}
+          Download transcript (.txt)
+        </Button>
+        <Button variant="outline" size="sm" onClick={copy} disabled={busy !== null}>
+          {busy === "copy" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Copy className="mr-1 h-3 w-3" />}
+          Copy transcript
+        </Button>
+      </div>
+      {lastError && (
+        <p role="alert" className="text-[11px] text-rose-300">
+          {lastError}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function downloadTestArtifact(
   result: any,
   testId: string | null,
