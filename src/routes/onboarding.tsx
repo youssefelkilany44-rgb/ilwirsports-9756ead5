@@ -1769,11 +1769,7 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
   const savedNormalized = savedPhone ? normalizeToE164(savedPhone) : null;
   const hasSaved = savedLoaded && savedNormalized?.ok && savedNormalized.e164 !== (validation.state === "valid" ? validation.e164 : "");
 
-  return (
-    <Step
-      title="Add your number"
-      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
-    >
+  const body = (
       <section className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
         {hasSaved && savedNormalized?.ok && (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-100/90">
@@ -1811,7 +1807,7 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
                   : "border-white/10",
             )}
           >
-            <PhoneIcon className="h-4 w-4 text-emerald-300/70" />
+            <PhoneIcon className={cn("h-4 w-4", validation.state === "valid" ? "text-emerald-300" : "text-emerald-300/70")} />
             <Input
               inputMode="tel"
               autoComplete="tel"
@@ -1836,7 +1832,7 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
           </span>
           {validation.state === "valid" && (
             <p className="mt-1 text-[11px] text-emerald-300">
-              Dialing as <span className="font-mono">{validation.e164}</span>
+              Will dial as <span className="font-mono">{validation.e164}</span>
             </p>
           )}
           {validation.state === "invalid" && (
@@ -1844,6 +1840,9 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
               {validation.message} — try <span className="font-mono">+60 12 345 6789</span>
             </p>
           )}
+          <p className="mt-2 text-[11px] text-mist/80">
+            We'll only WhatsApp/call you for match updates — never spam, never shared.
+          </p>
         </label>
 
         <div className="space-y-2 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3">
@@ -1862,6 +1861,14 @@ function PhoneStep({ value, onChange, compact = false }: { value: string; onChan
           </Link>
         </div>
       </section>
+  );
+  if (compact) return body;
+  return (
+    <Step
+      title="Add your number"
+      sub="Your number is how your squad and ILWIR reach you for matches — so you never miss a game or play short."
+    >
+      {body}
     </Step>
   );
 }
