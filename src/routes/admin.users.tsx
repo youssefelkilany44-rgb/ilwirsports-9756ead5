@@ -370,6 +370,54 @@ function PlayerCommandCenterPage() {
             ) : null}
           </div>
 
+          {integrityQ.data && integrityQ.data.orphanCount > 0 ? (
+            <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-100/80">
+              <div className="flex items-center justify-between gap-3">
+                <span>
+                  <strong>Profile integrity:</strong> {integrityQ.data.orphanCount} historical profile record(s)
+                  have no active auth identity and are excluded from real-player metrics.
+                  These records need controlled retention/remediation review; nothing is auto-modified.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIntegrityOpen((v) => !v)}
+                  className="rounded-md border border-amber-800/60 px-2 py-1 text-[11px] text-amber-100 hover:bg-amber-900/30"
+                >
+                  {integrityOpen ? "Hide" : "View"} details
+                </button>
+              </div>
+              {integrityOpen ? (
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead className="text-amber-200/60">
+                      <tr>
+                        <th className="px-2 py-1 text-left">Profile ID</th>
+                        <th className="px-2 py-1 text-left">Created</th>
+                        <th className="px-2 py-1 text-left">Auth identity</th>
+                        <th className="px-2 py-1 text-left">Sessions hosted</th>
+                        <th className="px-2 py-1 text-left">Participations</th>
+                        <th className="px-2 py-1 text-left">Support threads</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {integrityQ.data.orphans.map((o) => (
+                        <tr key={o.profile_id} className="border-t border-amber-900/30">
+                          <td className="px-2 py-1 font-mono text-amber-100/80">{o.profile_id.slice(0, 8)}…</td>
+                          <td className="px-2 py-1">{new Date(o.created_at).toISOString().slice(0, 10)}</td>
+                          <td className="px-2 py-1">{o.has_auth_identity ? "linked" : "missing"}</td>
+                          <td className="px-2 py-1">{o.related_sessions}</td>
+                          <td className="px-2 py-1">{o.related_participations}</td>
+                          <td className="px-2 py-1">{o.related_support_threads}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+
 
           <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
             <Table data-testid="admin-users-table">
