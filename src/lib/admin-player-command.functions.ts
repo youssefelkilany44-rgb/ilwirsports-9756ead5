@@ -646,12 +646,9 @@ export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
     await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Check for the UNIQUE constraint by name.
-    const { data: constraintRows } = await supabaseAdmin.rpc("exec_readonly_sql" as any, {
-      _sql: "SELECT 1",
-    }).then(() => ({ data: null }))
-      .catch(() => ({ data: null }));
-    // Fallback: infer from live rows. Group by user_id and detect duplicates.
+    // Group live rows by user_id and detect duplicates. The DB also enforces
+    // UNIQUE(user_id) via `support_threads_user_id_key`, so this list is
+    // expected to be empty; any row here means the invariant was breached.
     const { data: rows, error } = await supabaseAdmin
       .from("support_threads")
       .select("id, user_id, created_at, updated_at, status");
