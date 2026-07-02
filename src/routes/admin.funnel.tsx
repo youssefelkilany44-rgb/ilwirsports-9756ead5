@@ -15,9 +15,11 @@ import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getAdminJoinFunnelTruth } from "@/lib/admin-truth.functions";
-import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw } from "lucide-react";
+import { getAdminJoinFunnelTruth, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
+import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw, Download } from "lucide-react";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
+import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
+
 
 export const Route = createFileRoute("/admin/funnel")({
   head: () => ({ meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
