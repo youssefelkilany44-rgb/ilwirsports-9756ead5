@@ -356,7 +356,7 @@ function PlayerCommandCenterPage() {
             Review unclassified accounts before using growth screenshots or Showcase Mode.
             {countsQ.data ? (
               <span className="ml-2 text-emerald-200/50">
-                (Real {countsQ.data.real ?? 0} · Internal {countsQ.data.internal ?? 0} · Test {countsQ.data.test ?? 0} · Needs {countsQ.data.needs_classification ?? 0})
+                (Real {countsQ.data.counts.real} · Internal {countsQ.data.counts.internal} · Test {countsQ.data.counts.test} · Needs {countsQ.data.counts.needs_classification})
               </span>
             ) : null}
           </div>
