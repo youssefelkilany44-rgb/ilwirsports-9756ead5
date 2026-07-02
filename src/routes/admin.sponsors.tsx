@@ -1260,7 +1260,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </div>
       </div>
 
+      {/* GUIDE — Google AdSense */}
+      <AdminTabGuide
+        title="Google AdSense — how to get a slot ID"
+        summary="Google AdSense is Google's publisher ad network. Once your AdSense account is approved and a slot is created here, real ads render on /play; until then a premium ILWIR placeholder is shown."
+        storageKey="play-adsense-guide"
+        bullets={[
+          "Sign in to your Google AdSense dashboard (adsense.google.com).",
+          "Go to Ads → By ad unit → Create new ad unit → choose 'Display ads'.",
+          "Pick 'Responsive' size, name the unit, then click 'Create'.",
+          "In the generated code, copy the numeric value inside data-ad-slot=\"…\" — that is the slot ID.",
+          "Paste it into the Google AdSense Slot ID field below and save.",
+          "Nothing will render until your AdSense account itself is approved by Google — this is normal.",
+        ]}
+      />
+
       {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
+
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
