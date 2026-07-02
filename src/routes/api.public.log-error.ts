@@ -20,10 +20,23 @@ export const Route = createFileRoute("/api/public/log-error")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const recordDrop = async (reason: string, dedupeKey: string) => {
+          try {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            await supabaseAdmin.rpc("record_error_ingest_drop", {
+              _reason: reason,
+              _dedupe_key: dedupeKey.slice(0, 400),
+            } as never);
+          } catch {
+            /* swallow */
+          }
+        };
+
         let body: unknown;
         try {
           body = await request.json();
         } catch {
+          await recordDrop("bad_json", "");
           return new Response("Bad request", { status: 400 });
         }
         const parsed = z
@@ -39,7 +52,15 @@ export const Route = createFileRoute("/api/public/log-error")({
             context: z.record(z.string(), z.unknown()).optional(),
           })
           .safeParse(body);
-        if (!parsed.success) return new Response("Bad request", { status: 400 });
+        if (!parsed.success) {
+          const preview = typeof (body as any)?.dedupeKey === "string"
+            ? String((body as any).dedupeKey).slice(0, 200)
+            : typeof (body as any)?.source === "string"
+              ? `src:${String((body as any).source).slice(0, 100)}`
+              : "";
+          await recordDrop("validation_failed", preview);
+          return new Response("Bad request", { status: 400 });
+        }
 
         const d = parsed.data;
         const source = d.source ?? (d.phase === "runtime" ? "guest-runtime" : "module-init");
@@ -64,15 +85,17 @@ export const Route = createFileRoute("/api/public/log-error")({
         for (const [k, v] of Object.entries(d.context ?? {})) {
           if (SENSITIVE.test(k)) continue;
           if (typeof v === "string" && v.length > 500) safeCtx[k] = v.slice(0, 500) + "…";
-          else if (typeof v === "object" && v !== null) continue; // no nested objects
+          else if (typeof v === "object" && v !== null) continue;
           else safeCtx[k] = v;
         }
 
         const now = Date.now();
         const last = recent.get(dedupeKey);
-        if (last && now - last < DEDUPE_MS) return Response.json({ ok: true, deduped: true });
+        if (last && now - last < DEDUPE_MS) {
+          await recordDrop("rate_limited", dedupeKey);
+          return Response.json({ ok: true, deduped: true });
+        }
         recent.set(dedupeKey, now);
-        // Cap the map so it can't grow unbounded.
         if (recent.size > 500) {
           const keys = Array.from(recent.keys()).slice(0, 250);
           for (const k of keys) recent.delete(k);
