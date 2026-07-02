@@ -9720,6 +9720,13 @@ export type Database = {
           tier: string
         }[]
       }
+      open_or_reuse_support_thread: {
+        Args: { _user_id: string }
+        Returns: {
+          created: boolean
+          thread_id: string
+        }[]
+      }
       permission_denied_breakdown: {
         Args: { _days?: number }
         Returns: {
