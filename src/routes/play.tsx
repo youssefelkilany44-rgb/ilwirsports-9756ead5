@@ -859,114 +859,73 @@ function PlayPage() {
         </div>
       </section>
 
-      {/* SECTION 5 — ACTION GRID */}
+      {/* SECTION 5 — ACTION GRID (admin-editable via play_page_config.play_links) */}
       <section style={{ padding: 24 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <ActionCard
-            id="card-shop"
-            href="/store"
-            stripeBackground="var(--accent)"
-            icon={<ShoppingBag size={22} color="var(--accent)" />}
-            title="SHOP THE KIT"
-            subtitle="Members only"
-            chevronColor="var(--accent)"
-          />
-          <ActionCard
-            id="card-sessions"
-            href="/sessions"
-            stripeBackground="var(--primary)"
-            icon={<Calendar size={22} color="var(--primary)" />}
-            title="FIND A SESSION"
-            subtitle="Near you in KL"
-            chevronColor="var(--primary)"
-          />
-          <ActionCard
-            id="card-whatsapp"
-            href="https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3"
-            external
-            stripeBackground="#25D366"
-            icon={<MessageCircle size={22} color="#25D366" />}
-            title="WHATSAPP"
-            subtitle="Join the group"
-            chevronColor="#25D366"
-          />
-          <ActionCard
-            id="card-instagram"
-            href="https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo"
-            external
-            stripeBackground="linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)"
-            icon={<Camera size={22} color="#E1306C" />}
-            title="INSTAGRAM"
-            subtitle="@ilwirsports"
-            chevronColor="#E1306C"
-          />
-          <ActionCard
-            id="card-youtube"
-            href="https://youtube.com/@ilwirsports"
-            external
-            stripeBackground="#FF0000"
-            icon={<Youtube size={22} color="#FF0000" />}
-            title="YOUTUBE"
-            subtitle="Watch & subscribe"
-            chevronColor="#FF0000"
-          />
-          <ActionCard
-            id="card-facebook"
-            href="https://facebook.com/ilwirsports"
-            external
-            stripeBackground="#1877F2"
-            icon={<Facebook size={22} color="#1877F2" />}
-            title="FACEBOOK"
-            subtitle="Follow our page"
-            chevronColor="#1877F2"
-          />
+          {gridLinks.map((l) => {
+            const IconFn = ICON_MAP[l.icon_key] ?? ICON_MAP.calendar;
+            return (
+              <ActionCard
+                key={l.id}
+                id={l.id}
+                href={l.href}
+                external={l.external}
+                stripeBackground={l.stripe_color}
+                icon={<IconFn size={22} color={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color} />}
+                title={l.label}
+                subtitle={l.subtitle}
+                chevronColor={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color}
+              />
+            );
+          })}
         </div>
 
-        {/* TikTok full-width */}
-        <a
-          id="card-tiktok"
-          href="https://tiktok.com/@ilwirsports"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="play-card"
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 16,
-            padding: "14px 18px",
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 16,
-            textDecoration: "none",
-            marginTop: 12,
-            position: "relative",
-            overflow: "hidden",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <Stripe background="linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)" />
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="white" aria-hidden>
-            <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.52V6.77a4.85 4.85 0 01-1.02-.08z" />
-          </svg>
-          <div>
-            <div
-              style={{
-                fontFamily: '"Space Grotesk", sans-serif',
-                fontSize: "0.85rem",
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.12em",
-                color: "var(--foreground)",
-              }}
-            >
-              TIKTOK
+        {wideLinks.map((l) => (
+          <a
+            key={l.id}
+            id={l.id}
+            href={l.href}
+            target={l.external ? "_blank" : undefined}
+            rel={l.external ? "noopener noreferrer" : undefined}
+            className="play-card"
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 16,
+              padding: "14px 18px",
+              background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: 16,
+              textDecoration: "none",
+              marginTop: 12,
+              position: "relative",
+              overflow: "hidden",
+              transition: "all 0.2s ease",
+            }}
+          >
+            <Stripe background={l.stripe_color} />
+            {ICON_MAP[l.icon_key]?.({ size: 28, color: "white" })}
+            <div>
+              <div
+                style={{
+                  fontFamily: '"Space Grotesk", sans-serif',
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.12em",
+                  color: "var(--foreground)",
+                }}
+              >
+                {l.label}
+              </div>
+              <div style={CARD_SUB}>{l.subtitle}</div>
             </div>
-            <div style={CARD_SUB}>@ilwirsports</div>
-          </div>
-          <ChevronRight size={16} color="white" style={{ marginLeft: "auto" }} />
-        </a>
+            <ChevronRight size={16} color="white" style={{ marginLeft: "auto" }} />
+          </a>
+        ))}
       </section>
+
 
       {/* SECTION 6 — FAQ */}
       <section className="play-faq" style={{ padding: "28px 24px 8px" }}>
