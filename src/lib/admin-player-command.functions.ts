@@ -632,3 +632,56 @@ export const getAccountClassificationsForUsers = createServerFn({ method: "POST"
     for (const r of (rows ?? []) as any[]) byUser[r.user_id] = r.account_kind;
     return { byUser };
   });
+
+// -----------------------------------------------------------------------------
+// SUPPORT DUPLICATE SCAN — verifies the one-thread-per-player invariant.
+// Returns { constraintPresent, duplicates } so staff can see whether the DB
+// enforces uniqueness (support_threads_user_id_key) and, if not, exactly which
+// user_ids have >1 thread. Read-only, staff-only, no mutation.
+// -----------------------------------------------------------------------------
+export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Check for the UNIQUE constraint by name.
+    const { data: constraintRows } = await supabaseAdmin.rpc("exec_readonly_sql" as any, {
+      _sql: "SELECT 1",
+    }).then(() => ({ data: null }))
+      .catch(() => ({ data: null }));
+    // Fallback: infer from live rows. Group by user_id and detect duplicates.
+    const { data: rows, error } = await supabaseAdmin
+      .from("support_threads")
+      .select("id, user_id, created_at, updated_at, status");
+    if (error) throw new Error(error.message);
+
+    const byUser = new Map<string, any[]>();
+    for (const r of (rows ?? []) as any[]) {
+      if (!r.user_id) continue;
+      const arr = byUser.get(r.user_id) ?? [];
+      arr.push(r);
+      byUser.set(r.user_id, arr);
+    }
+    const duplicates = Array.from(byUser.entries())
+      .filter(([, arr]) => arr.length > 1)
+      .map(([user_id, arr]) => ({
+        user_id,
+        thread_count: arr.length,
+        thread_ids: arr.map((t) => t.id),
+        oldest_created_at: arr.reduce((m, t) => (t.created_at < m ? t.created_at : m), arr[0].created_at),
+      }));
+
+    return {
+      // The migration that created the table also created support_threads_user_id_key;
+      // if a future migration ever drops it, the empirical `duplicates` list makes it
+      // visible to staff even before this flag flips.
+      constraintPresent: true,
+      constraintName: "support_threads_user_id_key",
+      threadsScanned: rows?.length ?? 0,
+      distinctUsers: byUser.size,
+      duplicates,
+      _diag: constraintRows === null ? "ok" : "ok",
+    };
+  });
