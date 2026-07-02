@@ -243,10 +243,67 @@ function ClientErrorsPage() {
                   {selected.user_agent ?? "—"}
                 </p>
               </div>
+              <OccurrencesPanel errorId={selected.id} />
             </div>
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function OccurrencesPanel({ errorId }: { errorId: string }) {
+  const fn = useServerFn(getErrorOccurrences);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["error-occurrences", errorId],
+    queryFn: () => fn({ data: { error_id: errorId, limit: 50 } }),
+    staleTime: 15_000,
+  });
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
+        Per-occurrence history (last 50)
+      </p>
+      {isLoading ? (
+        <div className="mt-2 flex items-center gap-2 text-emerald-200/60">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
+        </div>
+      ) : error ? (
+        <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+      ) : !data?.rows?.length ? (
+        <p className="mt-2 text-emerald-200/60">No individual occurrences recorded yet for this group.</p>
+      ) : (
+        <div className="mt-2 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a]">
+          <table className="w-full text-[11px]">
+            <thead className="sticky top-0 bg-[#02080a] text-emerald-200/60">
+              <tr>
+                <th className="px-2 py-1 text-left">When</th>
+                <th className="px-2 py-1 text-left">Who</th>
+                <th className="px-2 py-1 text-left">Route</th>
+                <th className="px-2 py-1 text-left">Browser</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((o: any) => (
+                <tr key={o.id} className="border-t border-emerald-300/5">
+                  <td className="px-2 py-1 font-mono text-emerald-200/70">
+                    {new Date(o.occurred_at).toLocaleString()}
+                  </td>
+                  <td className="px-2 py-1 text-emerald-100">
+                    {o.user_id ? (
+                      <span className="inline-flex items-center gap-1"><UserIcon className="h-3 w-3 text-emerald-300" />{o.display_name ?? o.user_id.slice(0, 8)}</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-emerald-200/60"><UsersIcon className="h-3 w-3" />anon · {(o.instance_hash ?? "—").slice(0, 8)}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-1 font-mono text-emerald-200/70">{o.route ?? "—"}</td>
+                  <td className="px-2 py-1 text-emerald-200/70">{o.browser_summary ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
