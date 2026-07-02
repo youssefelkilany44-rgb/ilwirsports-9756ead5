@@ -754,7 +754,7 @@ function UserDebugPanel({
   });
 
   return (
-    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+    <section id="user-debug-panel" className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 scroll-mt-4">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
@@ -782,7 +782,33 @@ function UserDebugPanel({
         >
           Inspect
         </button>
+        {target && (
+          <div className="flex flex-wrap items-center gap-1 text-[10px]">
+            <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
+            <a
+              href="#user-debug-client-errors"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("user-debug-client-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+            >
+              client_errors
+            </a>
+            <a
+              href="#user-debug-motivation-errors"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("user-debug-motivation-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+            >
+              motivation_errors
+            </a>
+          </div>
+        )}
       </div>
+
       {error && (
         <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
       )}
