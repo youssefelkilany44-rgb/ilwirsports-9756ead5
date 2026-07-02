@@ -99,9 +99,31 @@ function SecurityFindingsScreen() {
   const fnDelW = useServerFn(deleteLinterWarning);
   const fnMeta = useServerFn(setSecurityScanMeta);
 
+  const [fPage, setFPage] = useState(1);
+  const [fSort, setFSort] = useState<"added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name">("added_at");
+  const [fDir, setFDir] = useState<"asc" | "desc">("desc");
+  const [fStatus, setFStatus] = useState<"all" | "open" | "fixed" | "ignored">("all");
+  const [wPage, setWPage] = useState(1);
+  const [wSort, setWSort] = useState<"seen_at" | "code" | "label" | "target">("seen_at");
+  const [wDir, setWDir] = useState<"asc" | "desc">("desc");
+  const PAGE_SIZE = 50;
+
   const { data, isFetching, refetch } = useQuery({
-    queryKey: ["admin", "security-findings"],
-    queryFn: () => fnList(),
+    queryKey: ["admin", "security-findings", fPage, fSort, fDir, fStatus, wPage, wSort, wDir],
+    queryFn: () =>
+      fnList({
+        data: {
+          findingsPage: fPage,
+          findingsPageSize: PAGE_SIZE,
+          findingsSort: fSort,
+          findingsDir: fDir,
+          findingsStatus: fStatus,
+          warningsPage: wPage,
+          warningsPageSize: PAGE_SIZE,
+          warningsSort: wSort,
+          warningsDir: wDir,
+        },
+      }),
     staleTime: 15_000,
   });
 
@@ -111,6 +133,8 @@ function SecurityFindingsScreen() {
 
   const findings = data?.findings ?? [];
   const warnings = data?.warnings ?? [];
+  const findingsTotal = data?.findingsTotal ?? findings.length;
+  const warningsTotal = data?.warningsTotal ?? warnings.length;
   const meta: ScanMetaRow =
     data?.meta ?? { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" };
 
