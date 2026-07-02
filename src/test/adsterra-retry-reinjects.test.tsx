@@ -31,6 +31,16 @@ function installScriptInterceptor(): { scripts: FakeScript[]; restore: () => voi
     const el = realCreate(tag) as HTMLElement;
     if (tag.toLowerCase() === "script") {
       const s = el as FakeScript;
+      // Break happy-dom's auto-fetch on appendChild: store src as a plain
+      // property so setting it never enqueues a network request.
+      let srcVal = "";
+      Object.defineProperty(s, "src", {
+        configurable: true,
+        get: () => srcVal,
+        set: (v: string) => {
+          srcVal = String(v);
+        },
+      });
       s.triggerLoad = () => s.onload?.(new Event("load"));
       s.triggerError = () => s.onerror?.(new Event("error"));
       scripts.push(s);
