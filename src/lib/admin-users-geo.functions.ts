@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -15,43 +16,52 @@ async function assertAdmin(supabase: any, userId: string) {
  */
 export const getAdminUsersGeo = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d?: { includeInternalTest?: boolean }) =>
+    z.object({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const includeInternalTest = !!data?.includeInternalTest;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { lookupCity } = await import("@/lib/admin-cities");
 
     const now = Date.now();
-    // "Online now" = presence heartbeat within the last 5 minutes.
-    // "Active 7d"  = presence heartbeat within the last 7 days.
-    // These are DIFFERENT metrics — never conflate them in UI labels.
     const ONLINE_NOW_WINDOW_MS = 5 * 60 * 1000;
     const online = new Date(now - ONLINE_NOW_WINDOW_MS).toISOString();
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [profilesRes, sportsRes, prefsRes, presenceRes] = await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select("id, city, created_at")
-        .limit(50000),
+    const [profilesRes, sportsRes, prefsRes, presenceRes, classRes] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
       supabaseAdmin.from("sports").select("id, name"),
-      supabaseAdmin
-        .from("user_sport_prefs")
-        .select("user_id, favorite_sport_ids")
-        .limit(50000),
+      supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids").limit(50000),
       supabaseAdmin
         .from("user_presence")
         .select("user_id, last_seen_at")
         .gte("last_seen_at", d7)
         .limit(50000),
+      supabaseAdmin.from("account_classifications").select("user_id, account_kind").limit(50000),
     ]);
 
-    const profiles = profilesRes.data ?? [];
+
+    const rawProfiles = profilesRes.data ?? [];
+    // Default metric scope: `real` only. Internal/test/needs_classification and
+    // unclassified (orphaned/no row) accounts are excluded unless the caller
+    // explicitly passes includeInternalTest=true.
+    const kindByUser = new Map<string, string>(
+      ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
+    );
+    const profiles = includeInternalTest
+      ? rawProfiles
+      : rawProfiles.filter((p: any) => kindByUser.get(p.id) === "real");
+    const excludedByClassification = rawProfiles.length - profiles.length;
+
     const sportsById = new Map<string, string>(
       (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
     );
+
     const userTopSport = new Map<string, string>();
     for (const p of prefsRes.data ?? []) {
       const ids: string[] = (p.favorite_sport_ids as any) ?? [];
@@ -165,6 +175,8 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         // `onlineNow` (5-minute heartbeat) or `active7d` (7-day) explicitly.
         activeNow: active7d,
         unmapped,
+        excludedByClassification,
+        scope: includeInternalTest ? "all_accounts" : "real_only",
       },
       growth,
       topSports,

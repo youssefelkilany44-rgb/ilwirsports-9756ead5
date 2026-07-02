@@ -12,6 +12,11 @@ import {
   revokeAdminRole,
   grantAdminByEmail,
 } from "@/lib/admin-users.functions";
+import {
+  getAccountClassificationCounts,
+  getAccountClassificationsForUsers,
+  classifyAccount,
+} from "@/lib/admin-player-command.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -103,6 +108,8 @@ function PlayerCommandCenterPage() {
   const [city, setCity] = useState("");
   const [signupSince, setSignupSince] = useState("");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
+  const [includeInternalTest, setIncludeInternalTest] = useState(false);
+  const [kindFilter, setKindFilter] = useState<"" | "real" | "internal" | "test" | "needs_classification">("");
   const [page, setPage] = useState(0);
 
   const openUserId = search.userId ?? null;
@@ -122,6 +129,9 @@ function PlayerCommandCenterPage() {
   const suspendFn = useServerFn(setUserSuspension);
   const revokeFn = useServerFn(revokeAdminRole);
   const grantFn = useServerFn(grantAdminByEmail);
+  const classificationsFn = useServerFn(getAccountClassificationsForUsers);
+  const classCountsFn = useServerFn(getAccountClassificationCounts);
+  const classifyFn = useServerFn(classifyAccount);
 
   const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, page];
   const listQ = useQuery({
@@ -180,6 +190,62 @@ function PlayerCommandCenterPage() {
   const rows: any[] = listQ.data?.rows ?? [];
   const total: number = listQ.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const rowIds = useMemo(() => rows.map((r: any) => r.id).filter(Boolean), [rows]);
+  const classQ = useQuery({
+    queryKey: ["admin-users-classifications", rowIds],
+    queryFn: () => classificationsFn({ data: { userIds: rowIds } }),
+    enabled: rowIds.length > 0,
+  });
+  const kindByUser: Record<string, string> = classQ.data?.byUser ?? {};
+
+  const countsQ = useQuery({
+    queryKey: ["admin-classification-counts"],
+    queryFn: () => classCountsFn(),
+  });
+
+  const classifyMut = useMutation({
+    mutationFn: (vars: { userId: string; kind: any; reason?: string | null }) =>
+      classifyFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Classification updated");
+      qc.invalidateQueries({ queryKey: ["admin-users-classifications"] });
+      qc.invalidateQueries({ queryKey: ["admin-classification-counts"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to classify"),
+  });
+
+  const visibleRows = useMemo(() => {
+    let out = rows;
+    if (!includeInternalTest) {
+      out = out.filter((r: any) => (kindByUser[r.id] ?? "real") === "real");
+    }
+    if (kindFilter) {
+      out = out.filter((r: any) => (kindByUser[r.id] ?? "real") === kindFilter);
+    }
+    return out;
+  }, [rows, kindByUser, includeInternalTest, kindFilter]);
+
+  const kindBadge = (k: string) => {
+    const map: Record<string, string> = {
+      real: "bg-emerald-900/40 text-emerald-200",
+      internal: "bg-sky-900/40 text-sky-200",
+      test: "bg-amber-900/40 text-amber-200",
+      needs_classification: "bg-fuchsia-900/40 text-fuchsia-200",
+    };
+    const label: Record<string, string> = {
+      real: "Real",
+      internal: "Internal",
+      test: "Test",
+      needs_classification: "Needs classification",
+    };
+    return (
+      <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-emerald-950/40 text-emerald-300/60"}`}>
+        {label[k] ?? "Unclassified"}
+      </span>
+    );
+  };
+
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
@@ -261,13 +327,47 @@ function PlayerCommandCenterPage() {
               />
               Suspended only
             </label>
+            <label className="flex flex-col text-xs text-emerald-200/60">
+              Account kind
+              <select
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value as any)}
+                className="h-9 rounded-md border border-emerald-900/40 bg-emerald-950/40 px-2 text-sm text-emerald-100"
+              >
+                <option value="">Any</option>
+                <option value="real">Real</option>
+                <option value="internal">Internal</option>
+                <option value="test">Test</option>
+                <option value="needs_classification">Needs classification</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-emerald-200/80">
+              <input
+                type="checkbox"
+                checked={includeInternalTest}
+                onChange={(e) => setIncludeInternalTest(e.target.checked)}
+              />
+              Include internal/test
+            </label>
           </div>
+
+          <div className="rounded-lg border border-emerald-900/30 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200/70">
+            Real-player metrics exclude Internal, Test and Needs classification accounts by default.
+            Review unclassified accounts before using growth screenshots or Showcase Mode.
+            {countsQ.data ? (
+              <span className="ml-2 text-emerald-200/50">
+                (Real {countsQ.data.counts.real} · Internal {countsQ.data.counts.internal} · Test {countsQ.data.counts.test} · Needs {countsQ.data.counts.needs_classification})
+              </span>
+            ) : null}
+          </div>
+
 
           <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
             <Table data-testid="admin-users-table">
               <TableHeader>
                 <TableRow>
                   <TableHead>Player</TableHead>
+                  <TableHead>Account kind</TableHead>
                   <TableHead>City</TableHead>
                   <TableHead>Roles</TableHead>
                   <TableHead>Account state</TableHead>
@@ -278,21 +378,22 @@ function PlayerCommandCenterPage() {
               <TableBody>
                 {listQ.isLoading && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
                       Loading…
                     </TableCell>
                   </TableRow>
                 )}
-                {!listQ.isLoading && rows.length === 0 && (
+                {!listQ.isLoading && visibleRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
                       No players match.
                     </TableCell>
                   </TableRow>
                 )}
-                {rows.map((r) => {
+                {visibleRows.map((r) => {
                   const handle = r.username || r.id;
                   const suspended = !!r.suspension;
+                  const kind = kindByUser[r.id] ?? "needs_classification";
                   return (
                     <TableRow
                       key={r.id}
@@ -318,6 +419,35 @@ function PlayerCommandCenterPage() {
                               @{r.username ?? r.id.slice(0, 8)}
                             </div>
                           </div>
+                        </div>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex flex-col items-start gap-1">
+                          {kindBadge(kind)}
+                          <select
+                            value={kind}
+                            disabled={classifyMut.isPending}
+                            onChange={(e) => {
+                              const next = e.target.value as any;
+                              if (next === kind) return;
+                              const reason = window.prompt(
+                                `Reclassify ${r.display_name || r.username || r.id.slice(0, 8)} as "${next}". Optional short reason:`,
+                                "",
+                              );
+                              if (reason === null) return;
+                              classifyMut.mutate({
+                                userId: r.id,
+                                kind: next,
+                                reason: reason.trim() || null,
+                              });
+                            }}
+                            className="h-6 rounded border border-emerald-900/40 bg-emerald-950/40 px-1 text-[10px] text-emerald-100"
+                          >
+                            <option value="real">Real</option>
+                            <option value="internal">Internal</option>
+                            <option value="test">Test</option>
+                            <option value="needs_classification">Needs classification</option>
+                          </select>
                         </div>
                       </TableCell>
                       <TableCell className="text-sm text-emerald-200/70">{r.city ?? "—"}</TableCell>

@@ -521,32 +521,30 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
     await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Reuse existing thread if any (UNIQUE user_id guarantees at most one).
-    const { data: existing, error: selErr } = await supabaseAdmin
+    // Atomic reuse-or-create. `support_threads.user_id` has a UNIQUE constraint
+    // (support_threads_user_id_key). We attempt an insert that is a no-op on
+    // conflict, then SELECT — concurrent staff clicks converge on the same
+    // row without duplicate thread creation and without a fragile
+    // select-then-insert race window. No message is inserted, so the player
+    // notification pipeline is never triggered.
+    const { error: upsertErr } = await supabaseAdmin
       .from("support_threads")
-      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
+      .upsert({ user_id: data.userId }, { onConflict: "user_id", ignoreDuplicates: true })
+      .select("id");
+    if (upsertErr && upsertErr.code !== "23505") throw new Error(upsertErr.message);
+
+    const { data: thread, error: selErr } = await supabaseAdmin
+      .from("support_threads")
+      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at, updated_at")
       .eq("user_id", data.userId)
-      .maybeSingle();
+      .single();
     if (selErr) throw new Error(selErr.message);
 
-    let reused = false;
-    let thread = existing;
-    if (existing) {
-      reused = true;
-    } else {
-      // 2. Create empty thread. No message inserted → notification pipeline is
-      //    never triggered (the player only gets notified when a real reply
-      //    is sent via the existing SupportChat composer).
-      const { data: created, error: insErr } = await supabaseAdmin
-        .from("support_threads")
-        .insert({ user_id: data.userId })
-        .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
-        .single();
-      if (insErr) throw new Error(insErr.message);
-      thread = created;
-    }
+    // Brand-new rows have updated_at ≈ created_at; reused rows have prior activity.
+    const reused = thread.created_at && thread.updated_at
+      ? new Date(thread.updated_at).getTime() - new Date(thread.created_at).getTime() > 500
+      : true;
 
-    // 3. Audit — never logs message content (there are no messages yet).
     const { recordAdminAudit } = await import("@/lib/admin-audit.server");
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(actorId);
     await recordAdminAudit({
@@ -554,13 +552,83 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
       actorEmail: userRow?.user?.email ?? null,
       action: reused ? "support_thread_reused" : "support_thread_created",
       resourceType: "support_thread",
-      resourceId: thread!.id,
-      metadata: {
-        target_user_id: data.userId,
-        reused,
-        opened_from: "player_command_sheet",
-      },
+      resourceId: thread.id,
+      metadata: { target_user_id: data.userId, reused, opened_from: "player_command_sheet" },
     });
 
     return { thread, reused };
+  });
+
+// -----------------------------------------------------------------------------
+// ACCOUNT CLASSIFICATION — real / internal / test / needs_classification.
+// All reads/writes are staff-gated. Writes go through the SECURITY DEFINER RPC
+// `public.classify_account` which re-checks the actor's role server-side and
+// writes an admin_audit_log row atomically.
+// -----------------------------------------------------------------------------
+
+export const getAccountClassificationCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: classes } = await supabaseAdmin
+      .from("account_classifications")
+      .select("account_kind");
+    const { count: profilesTotal } = await supabaseAdmin
+      .from("profiles")
+      .select("id", { count: "exact", head: true });
+
+    const counts = { real: 0, internal: 0, test: 0, needs_classification: 0 };
+    for (const r of (classes ?? []) as any[]) {
+      const k = r.account_kind as keyof typeof counts;
+      if (k in counts) counts[k]++;
+    }
+    const unclassified = Math.max(0, (profilesTotal ?? 0) - (classes?.length ?? 0));
+    return { counts, unclassified, profilesTotal: profilesTotal ?? 0 };
+  });
+
+export const classifyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; kind: "real" | "internal" | "test" | "needs_classification"; reason?: string | null }) =>
+    z.object({
+      userId: uuid,
+      kind: z.enum(["real", "internal", "test", "needs_classification"]),
+      reason: z.string().max(500).nullish(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    // Server-side role gate in addition to the RPC's SECURITY DEFINER check.
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { data: row, error } = await supabase.rpc("classify_account", {
+      _user_id: data.userId,
+      _kind: data.kind,
+      _reason: data.reason ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { classification: row };
+  });
+
+// Fetches classifications for a batch of user ids (staff-only). Used by the
+// Directory table to render the Account kind column without changing the
+// canonical `listAdminUsers` shape.
+export const getAccountClassificationsForUsers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userIds: string[] }) =>
+    z.object({ userIds: z.array(uuid).max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    if (data.userIds.length === 0) return { byUser: {} as Record<string, string> };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("account_classifications")
+      .select("user_id, account_kind")
+      .in("user_id", data.userIds);
+    const byUser: Record<string, string> = {};
+    for (const r of (rows ?? []) as any[]) byUser[r.user_id] = r.account_kind;
+    return { byUser };
   });
