@@ -1101,7 +1101,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const config = (cfg.data ?? {}) as Record<string, unknown>;
   const adEnabled = config.ad_enabled === true;
   const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
-  const adPosition = typeof config.ad_position === "number" ? (config.ad_position as number) : 2;
+  
 
   // Google AdSense (rendered above Adsterra on /play)
   const gAdEnabled = config.google_ad_enabled === true;
