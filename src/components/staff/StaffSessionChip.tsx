@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Ban, UserMinus } from "lucide-react";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import {
   getStaffSessionDetail,
