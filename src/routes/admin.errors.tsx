@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, RefreshCw, ChevronRight } from "lucide-react";
+import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
