@@ -163,8 +163,25 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
 
 /* ─────────────────────────────────────────────────────────────────────
  * JOIN FUNNEL TRUTH
- * Unique journey key = (user_id, session_id). Repeated taps cannot inflate.
- * Attendance is confirmed only via `session_participants.attended_at`.
+ * Unique journey key = (user_id, session_id) from `session_participants`
+ * — a persisted record, NOT a browser tap. Repeated browser `join_attempt`
+ * events cannot inflate: we key on the participant row, not the event.
+ *
+ * Free vs Paid is decided by the session's actual fee (`sessions.fee_cents`),
+ * NOT by the presence of a `participant_payments` row. A paid-session
+ * participant with no payment row is a "paid, payment not started" case
+ * — a real friction signal, not a free journey.
+ *
+ * Payment sub-states (paid flow only):
+ *   not_started = no participant_payments row
+ *   pending     = row.status ∈ { pending, reupload_requested }
+ *   approved    = row.status = approved
+ *   rejected    = row.status = rejected
+ *
+ * Attendance canonical field = `session_participants.attended_at` (written
+ * by the QR / manual check-in mutation, corroborated by
+ * `attendance_audit_log.new_status = 'attended'`). `status = 'attended'`
+ * alone (without attended_at) is treated as attended for legacy rows.
  * ────────────────────────────────────────────────────────────────── */
 export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -190,55 +207,89 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const parts = (participants ?? []) as any[];
 
-    // Unique journey key.
     const key = (r: any) => `${r.user_id}::${r.session_id}`;
+    const rosterStatuses = new Set(["joined", "waitlist", "attended"]);
     const uniqueMap = new Map<string, any>();
     for (const r of parts) {
       const k = key(r);
       const cur = uniqueMap.get(k);
-      // Prefer the row with the strongest lifecycle state.
-      // Real session_participants.status enum values: joined | waitlist | attended.
-      if (!cur) uniqueMap.set(k, r);
-      else {
-        const rank = (row: any) =>
-          (row.attended_at || row.status === "attended" ? 4 : 0) +
-          (row.confirmed_at ? 2 : 0) +
-          (row.status === "joined" ? 1 : 0);
-        if (rank(r) > rank(cur)) uniqueMap.set(k, r);
-      }
+      const rank = (row: any) =>
+        (row.attended_at || row.status === "attended" ? 4 : 0) +
+        (row.confirmed_at ? 2 : 0) +
+        (row.status === "joined" ? 1 : 0);
+      if (!cur || rank(r) > rank(cur)) uniqueMap.set(k, r);
     }
     const unique = Array.from(uniqueMap.values());
 
-    // Optional payments enrichment for paid/free split.
-    const pairs = unique.map((r) => ({ s: r.session_id, u: r.user_id }));
-    const paidKeys = new Set<string>();
-    const paidConfirmedKeys = new Set<string>();
-    if (pairs.length) {
-      const sessionIds = Array.from(new Set(pairs.map((p) => p.s)));
-      const { data: pays } = await supabaseAdmin
-        .from("participant_payments")
-        .select("session_id, user_id, status")
-        .in("session_id", sessionIds);
-      for (const p of (pays ?? []) as any[]) {
-        paidKeys.add(`${p.user_id}::${p.session_id}`);
-        if (p.status === "approved") paidConfirmedKeys.add(`${p.user_id}::${p.session_id}`);
+    // Fee lookup drives Free vs Paid.
+    const sessionIds = Array.from(new Set(unique.map((r) => r.session_id)));
+    const feeMap = new Map<string, { fee_cents: number; payment_required: boolean }>();
+    if (sessionIds.length) {
+      const { data: sess } = await supabaseAdmin
+        .from("sessions")
+        .select("id, fee_cents")
+        .in("id", sessionIds);
+      for (const s of (sess ?? []) as any[]) {
+        const fee = Number(s.fee_cents ?? 0);
+        feeMap.set(s.id, { fee_cents: fee, payment_required: fee > 0 });
       }
     }
 
-    // Real enum values are joined | waitlist | attended. Anyone with one of
-    // these statuses has moved past pure "intent" into a real roster state.
-    const rosterStatuses = new Set(["joined", "waitlist", "attended"]);
-    const stage = {
-      join_intent: unique.length,
-      join_confirmed_or_waitlist: unique.filter((r) => rosterStatuses.has(r.status)).length,
-      payment_pending: unique.filter((r) => paidKeys.has(key(r)) && !paidConfirmedKeys.has(key(r))).length,
-      payment_confirmed: unique.filter((r) => paidConfirmedKeys.has(key(r))).length,
-      attended: unique.filter((r) => !!r.attended_at || r.status === "attended").length,
-    };
+    // Newest payment status per (user, session).
+    const paymentStatus = new Map<string, "pending" | "approved" | "rejected">();
+    if (sessionIds.length) {
+      const { data: pays } = await supabaseAdmin
+        .from("participant_payments")
+        .select("session_id, user_id, status, created_at")
+        .in("session_id", sessionIds)
+        .order("created_at", { ascending: false });
+      for (const p of (pays ?? []) as any[]) {
+        const k = `${p.user_id}::${p.session_id}`;
+        if (paymentStatus.has(k)) continue;
+        if (p.status === "approved") paymentStatus.set(k, "approved");
+        else if (p.status === "rejected") paymentStatus.set(k, "rejected");
+        else paymentStatus.set(k, "pending"); // pending | reupload_requested
+      }
+    }
 
-    // Free vs paid split (paid = has a participant_payments row for the pair).
-    const free = unique.filter((r) => !paidKeys.has(key(r)));
-    const paid = unique.filter((r) => paidKeys.has(key(r)));
+    // Advisory-only browser telemetry.
+    let browserJoinTaps = 0;
+    {
+      let ev = supabaseAdmin
+        .from("analytics_events")
+        .select("id", { count: "exact", head: true })
+        .eq("name", "join_attempt");
+      if (fromIso) ev = ev.gte("created_at", fromIso);
+      if (toIso) ev = ev.lte("created_at", toIso);
+      const { count } = await ev;
+      browserJoinTaps = count ?? 0;
+    }
+
+    // Attendance-audit corroboration (evidence, not canonical).
+    let attendanceAuditCheckins = 0;
+    {
+      let a = supabaseAdmin
+        .from("attendance_audit_log")
+        .select("id", { count: "exact", head: true })
+        .eq("new_status", "attended");
+      if (fromIso) a = a.gte("created_at", fromIso);
+      if (toIso) a = a.lte("created_at", toIso);
+      const { count } = await a;
+      attendanceAuditCheckins = count ?? 0;
+    }
+
+    const isPaid = (r: any) => !!feeMap.get(r.session_id)?.payment_required;
+    const isAttended = (r: any) => !!r.attended_at || r.status === "attended";
+
+    const free = unique.filter((r) => !isPaid(r));
+    const paid = unique.filter((r) => isPaid(r));
+
+    const paidWith = (state: "not_started" | "pending" | "approved" | "rejected") =>
+      paid.filter((r) => {
+        const s = paymentStatus.get(key(r));
+        if (state === "not_started") return !s;
+        return s === state;
+      }).length;
 
     return {
       generated_at: new Date().toISOString(),
@@ -246,19 +297,32 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       totals: {
         raw_participant_rows: parts.length,
         unique_journeys: unique.length,
+        sessions_in_scope: sessionIds.length,
       },
-      all: stage,
+      all: {
+        participant_record: unique.length,
+        on_roster_or_waitlist: unique.filter((r) => rosterStatuses.has(r.status)).length,
+        attended: unique.filter(isAttended).length,
+      },
       free: {
-        join_intent: free.length,
-        join_confirmed_or_waitlist: free.filter((r) => rosterStatuses.has(r.status)).length,
-        attended: free.filter((r) => !!r.attended_at || r.status === "attended").length,
+        participant_record: free.length,
+        on_roster_or_waitlist: free.filter((r) => rosterStatuses.has(r.status)).length,
+        attended: free.filter(isAttended).length,
       },
       paid: {
-        join_intent: paid.length,
-        join_confirmed_or_waitlist: paid.filter((r) => rosterStatuses.has(r.status)).length,
-        payment_pending: paid.filter((r) => !paidConfirmedKeys.has(key(r))).length,
-        payment_confirmed: paid.filter((r) => paidConfirmedKeys.has(key(r))).length,
-        attended: paid.filter((r) => !!r.attended_at || r.status === "attended").length,
+        participant_record: paid.length,
+        on_roster_or_waitlist: paid.filter((r) => rosterStatuses.has(r.status)).length,
+        payment_not_started: paidWith("not_started"),
+        payment_pending: paidWith("pending"),
+        payment_approved: paidWith("approved"),
+        payment_rejected: paidWith("rejected"),
+        attended: paid.filter(isAttended).length,
+      },
+      supporting: {
+        browser_join_taps: browserJoinTaps,
+        attendance_audit_checkins: attendanceAuditCheckins,
+        note:
+          "Browser taps are advisory telemetry only. Participant records are the real join journey. Canonical attendance = session_participants.attended_at; attendance_audit_log corroborates.",
       },
     };
   });
