@@ -9455,6 +9455,10 @@ export type Database = {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
+      delete_empty_staff_support_thread: {
+        Args: { _reason: string; _thread_id: string }
+        Returns: boolean
+      }
       deploy_store_live: {
         Args: { _label: string; _notes?: string }
         Returns: Json
@@ -9549,6 +9553,18 @@ export type Database = {
       }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
       get_payout_bank_account: { Args: { _user_id: string }; Returns: string }
+      get_profile_integrity_report: {
+        Args: never
+        Returns: {
+          account_kind: Database["public"]["Enums"]["account_kind"]
+          created_at: string
+          has_auth_identity: boolean
+          profile_id: string
+          related_participations: number
+          related_sessions: number
+          related_support_threads: number
+        }[]
+      }
       get_session_by_invite_token: {
         Args: { _token: string }
         Returns: {
