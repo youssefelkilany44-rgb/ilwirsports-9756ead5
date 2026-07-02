@@ -102,12 +102,12 @@ function PlayerCommandCenterPage() {
   const openUserId = search.userId ?? null;
   const setOpenUserId = (id: string | null) => {
     navigate({
-      search: (prev) => ({ ...prev, userId: id ?? undefined }),
+      search: (prev: any) => ({ ...prev, userId: id ?? undefined }),
       replace: true,
     });
   };
   const setTab = (tab: PccTab) => {
-    navigate({ search: (prev) => ({ ...prev, tab }), replace: true });
+    navigate({ search: (prev: any) => ({ ...prev, tab }), replace: true });
   };
 
   const listFn = useServerFn(listAdminUsers);
