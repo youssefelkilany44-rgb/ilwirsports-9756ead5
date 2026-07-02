@@ -160,7 +160,9 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
     z.object({ key: z.string().min(1).max(64), value: z.unknown() }).parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPlayPageAdmin(supabase, userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("play_page_config")
@@ -170,6 +172,14 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
         updated_at: new Date().toISOString(),
       });
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: userId,
+      actorEmail: null,
+      action: "play_page.config.update",
+      resourceType: "play_page_config",
+      resourceId: data.key,
+      metadata: { value: data.value },
+    }).catch(() => {});
     return { ok: true as const };
   });
 
@@ -185,7 +195,9 @@ export const updateSponsorPlayPage = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPlayPageAdmin(supabase, userId);
     const patch: { show_on_play_page?: boolean; play_page_order?: number } = {};
     if (data.show_on_play_page !== undefined) patch.show_on_play_page = data.show_on_play_page;
     if (data.play_page_order !== undefined) patch.play_page_order = data.play_page_order;
@@ -196,5 +208,14 @@ export const updateSponsorPlayPage = createServerFn({ method: "POST" })
       .update(patch)
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: userId,
+      actorEmail: null,
+      action: "play_page.sponsor.update",
+      resourceType: "sponsor",
+      resourceId: data.id,
+      metadata: patch,
+    }).catch(() => {});
     return { ok: true as const };
   });
+
