@@ -160,6 +160,7 @@ import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminQrRouteImport } from './routes/admin.qr'
 import { Route as AdminPwaRouteImport } from './routes/admin.pwa'
 import { Route as AdminPushDiagnosticsRouteImport } from './routes/admin.push-diagnostics'
+import { Route as AdminPlayPageAuditRouteImport } from './routes/admin.play-page-audit'
 import { Route as AdminPersonalMotivationErrorsRouteImport } from './routes/admin.personal-motivation-errors'
 import { Route as AdminPermissionsTestRouteImport } from './routes/admin.permissions-test'
 import { Route as AdminPermissionDeniedAnalyticsRouteImport } from './routes/admin.permission-denied-analytics'
@@ -1096,6 +1097,11 @@ const AdminPwaRoute = AdminPwaRouteImport.update({
 const AdminPushDiagnosticsRoute = AdminPushDiagnosticsRouteImport.update({
   id: '/push-diagnostics',
   path: '/push-diagnostics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPlayPageAuditRoute = AdminPlayPageAuditRouteImport.update({
+  id: '/play-page-audit',
+  path: '/play-page-audit',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPersonalMotivationErrorsRoute =
@@ -2144,6 +2150,7 @@ export interface FileRoutesByFullPath {
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
+  '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -2466,6 +2473,7 @@ export interface FileRoutesByTo {
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
+  '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -2792,6 +2800,7 @@ export interface FileRoutesById {
   '/admin/permission-denied-analytics': typeof AdminPermissionDeniedAnalyticsRoute
   '/admin/permissions-test': typeof AdminPermissionsTestRoute
   '/admin/personal-motivation-errors': typeof AdminPersonalMotivationErrorsRoute
+  '/admin/play-page-audit': typeof AdminPlayPageAuditRoute
   '/admin/push-diagnostics': typeof AdminPushDiagnosticsRoute
   '/admin/pwa': typeof AdminPwaRoute
   '/admin/qr': typeof AdminQrRoute
@@ -3120,6 +3129,7 @@ export interface FileRouteTypes {
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
+    | '/admin/play-page-audit'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -3442,6 +3452,7 @@ export interface FileRouteTypes {
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
+    | '/admin/play-page-audit'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -3767,6 +3778,7 @@ export interface FileRouteTypes {
     | '/admin/permission-denied-analytics'
     | '/admin/permissions-test'
     | '/admin/personal-motivation-errors'
+    | '/admin/play-page-audit'
     | '/admin/push-diagnostics'
     | '/admin/pwa'
     | '/admin/qr'
@@ -5198,6 +5210,13 @@ declare module '@tanstack/react-router' {
       path: '/push-diagnostics'
       fullPath: '/admin/push-diagnostics'
       preLoaderRoute: typeof AdminPushDiagnosticsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/play-page-audit': {
+      id: '/admin/play-page-audit'
+      path: '/play-page-audit'
+      fullPath: '/admin/play-page-audit'
+      preLoaderRoute: typeof AdminPlayPageAuditRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/personal-motivation-errors': {
@@ -6657,6 +6676,7 @@ interface AdminRouteChildren {
   AdminPermissionDeniedAnalyticsRoute: typeof AdminPermissionDeniedAnalyticsRoute
   AdminPermissionsTestRoute: typeof AdminPermissionsTestRoute
   AdminPersonalMotivationErrorsRoute: typeof AdminPersonalMotivationErrorsRoute
+  AdminPlayPageAuditRoute: typeof AdminPlayPageAuditRoute
   AdminPushDiagnosticsRoute: typeof AdminPushDiagnosticsRoute
   AdminPwaRoute: typeof AdminPwaRoute
   AdminQrRoute: typeof AdminQrRoute
@@ -6735,6 +6755,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPermissionDeniedAnalyticsRoute: AdminPermissionDeniedAnalyticsRoute,
   AdminPermissionsTestRoute: AdminPermissionsTestRoute,
   AdminPersonalMotivationErrorsRoute: AdminPersonalMotivationErrorsRoute,
+  AdminPlayPageAuditRoute: AdminPlayPageAuditRoute,
   AdminPushDiagnosticsRoute: AdminPushDiagnosticsRoute,
   AdminPwaRoute: AdminPwaRoute,
   AdminQrRoute: AdminQrRoute,

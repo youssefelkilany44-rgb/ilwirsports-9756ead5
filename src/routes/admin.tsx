@@ -215,6 +215,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/splash", label: "Splash Screen", icon: Sparkles },
       { to: "/admin/diagnostics", label: "Admin Diagnostics", icon: ShieldCheck },
       { to: "/admin/audit-log", label: "Audit Log", icon: ShieldCheck },
+      { to: "/admin/play-page-audit", label: "Play Page Audit", icon: ShieldCheck },
       { to: "/admin/errors", label: "Client Errors", icon: Bell },
       { to: "/admin/email-health", label: "Email Health", icon: Bell },
       { to: "/admin/email-domains", label: "Email Domains", icon: Bell },
