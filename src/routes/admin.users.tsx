@@ -59,7 +59,13 @@ import {
 } from "lucide-react";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
-import { SupportChat } from "@/components/support/SupportChat";
+import {
+  PccActivityTab,
+  PccSessionsTab,
+  PccPaymentsTab,
+  PccSupportTab,
+} from "@/components/admin/PlayerCommandSheetTabs";
+import { Activity, CalendarDays, CreditCard } from "lucide-react";
 
 type PccTab = "directory" | "live" | "atlas" | "insights";
 const TAB_VALUES: readonly PccTab[] = ["directory", "live", "atlas", "insights"] as const;
@@ -490,7 +496,14 @@ function PlayerCommandSheet({
 }) {
   const open = !!userId;
   const [sheetTab, setSheetTab] = useState<
-    "overview" | "support" | "errors" | "safety" | "roles"
+    | "overview"
+    | "activity"
+    | "sessions"
+    | "payments"
+    | "support"
+    | "errors"
+    | "safety"
+    | "roles"
   >("overview");
   const [suspendOpen, setSuspendOpen] = useState(false);
 
@@ -561,6 +574,15 @@ function PlayerCommandSheet({
             <Tabs value={sheetTab} onValueChange={(v) => setSheetTab(v as any)} className="mt-4">
               <TabsList className="w-full justify-start overflow-x-auto bg-emerald-950/40">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="activity">
+                  <Activity className="mr-1 h-3 w-3" /> Activity
+                </TabsTrigger>
+                <TabsTrigger value="sessions">
+                  <CalendarDays className="mr-1 h-3 w-3" /> Sessions & Clubs
+                </TabsTrigger>
+                <TabsTrigger value="payments">
+                  <CreditCard className="mr-1 h-3 w-3" /> Payments & Orders
+                </TabsTrigger>
                 <TabsTrigger value="support">
                   <MessageSquare className="mr-1 h-3 w-3" /> Support
                 </TabsTrigger>
@@ -611,24 +633,20 @@ function PlayerCommandSheet({
                 </div>
               </TabsContent>
 
+              <TabsContent value="activity" className="mt-0">
+                <PccActivityTab userId={userId!} />
+              </TabsContent>
+
+              <TabsContent value="sessions" className="mt-0">
+                <PccSessionsTab userId={userId!} />
+              </TabsContent>
+
+              <TabsContent value="payments" className="mt-0">
+                <PccPaymentsTab userId={userId!} />
+              </TabsContent>
+
               <TabsContent value="support" className="mt-4">
-                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/20">
-                  <div className="border-b border-emerald-900/40 px-3 py-2 text-xs text-emerald-200/60">
-                    Support conversations use the existing <code>support_threads</code> model. Threads are created client-side when the player taps Help; this admin view opens the existing thread.
-                  </div>
-                  <div className="p-2">
-                    {/* Reuse existing SupportChat in admin mode. If the player has no thread yet, SupportChat shows its own empty state. */}
-                    <SupportChat asRole="admin" />
-                  </div>
-                  <div className="border-t border-emerald-900/40 px-3 py-2 text-right">
-                    <Link
-                      to={"/admin/support" as any}
-                      className="text-xs text-emerald-300 underline underline-offset-2"
-                    >
-                      Open full support inbox →
-                    </Link>
-                  </div>
-                </div>
+                <PccSupportTab userId={userId!} />
               </TabsContent>
 
               <TabsContent value="errors" className="mt-4 space-y-3">
