@@ -1456,29 +1456,36 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           </div>
         )}
 
-        <div>
-          <label
-            htmlFor="ad-position-select"
-            className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
-          >
-            Position in carousel
-          </label>
-          <select
-            id="ad-position-select"
-            value={adPosition}
-            onChange={(e) => saveKey("ad_position", Number(e.target.value))}
-            className="mt-1 h-9 w-32 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-sm text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
-          >
-            {[1, 2, 3, 4].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-[11px] text-emerald-200/50">
-            The ad appears at position {adPosition} in the sponsor carousel, styled exactly like a sponsor card.
-          </p>
-        </div>
+        {/* Live /play Adsterra preview — mirrors the Google AdSense preview */}
+        <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
+          <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-emerald-200/60">
+            Live /play Adsterra preview
+          </summary>
+          <div className="mt-3 space-y-2">
+            <label className="flex items-center gap-2 text-[11px] text-emerald-100">
+              <input
+                type="checkbox"
+                checked={adEnabled}
+                onChange={(e) => saveKey("ad_enabled", e.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              Toggle ad_enabled (live)
+            </label>
+            <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+              <AdsterraBlock
+                enabled={adEnabled}
+                scriptId={scriptDraft.trim() || adScriptId}
+                paddingX={12}
+              />
+            </div>
+            <p className="text-[10px] text-emerald-200/40">
+              {adEnabled && /^[A-Za-z0-9_-]{4,}$/.test((scriptDraft.trim() || adScriptId).trim())
+                ? "Rendering the real Adsterra script (may take a moment to fill)."
+                : "Rendering the shared premium placeholder — same card /play shows today."}
+            </p>
+          </div>
+        </details>
+
 
         <button
           type="button"
