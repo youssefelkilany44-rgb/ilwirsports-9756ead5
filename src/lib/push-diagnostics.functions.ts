@@ -307,7 +307,7 @@ export const testPushDispatch = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<{
     ok: boolean;
     status: number;
-    body: unknown;
+    body: unknown | null;
     endpoint: string;
     secretPresent: boolean;
     error?: string;
@@ -339,7 +339,7 @@ export const testPushDispatch = createServerFn({ method: "POST" })
         },
       });
       const text = await res.text();
-      let body: unknown = text;
+      let body: unknown | null = text;
       try { body = JSON.parse(text); } catch { /* keep text */ }
       return {
         ok: res.ok,
