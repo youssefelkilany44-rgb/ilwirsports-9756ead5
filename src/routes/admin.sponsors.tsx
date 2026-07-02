@@ -1513,6 +1513,39 @@ function PlayLinksAdminSection({
           </tbody>
         </table>
       </div>
+
+      {/* Live preview — reflects reorder / enable / label edits immediately */}
+      <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="text-[11px] uppercase tracking-wider text-emerald-200/60">Live preview — /play action grid</div>
+          <div className="text-[10px] text-emerald-200/40">reflects current edits</div>
+        </div>
+        {(() => {
+          const visible = [...rows].filter((r) => r.enabled).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+          if (visible.length === 0) {
+            return <div className="py-6 text-center text-xs text-emerald-200/40">No enabled links — /play grid would be empty.</div>;
+          }
+          return (
+            <div className="grid grid-cols-2 gap-2">
+              {visible.map((l) => (
+                <div key={l.id} className="relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                  <div
+                    aria-hidden
+                    className="absolute left-0 top-0 h-full w-1"
+                    style={{ background: l.stripe_color }}
+                  />
+                  <div className="pl-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">{l.label || "(no label)"}</div>
+                    <div className="text-[10px] text-emerald-200/50">{l.subtitle || "\u00A0"}</div>
+                    <div className="mt-1 truncate text-[9px] text-emerald-200/30">{l.href}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
     </div>
   );
 }
+
