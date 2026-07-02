@@ -16,6 +16,7 @@ import {
   debugUserOnboarding,
 } from "@/lib/admin.functions";
 import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
 
 function defaultFromDate(): string {
