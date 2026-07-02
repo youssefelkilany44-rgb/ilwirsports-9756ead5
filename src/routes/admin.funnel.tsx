@@ -71,26 +71,44 @@ function FunnelPage() {
 
   const cols = data
     ? [
-        { title: "All", tone: "emerald" as const, counts: data.all as Record<string, number> },
+        {
+          title: "All",
+          tone: "emerald" as const,
+          counts: {
+            participant_record: data.all.participant_record,
+            on_roster_or_waitlist: data.all.on_roster_or_waitlist,
+            payment_not_started: data.paid.payment_not_started,
+            payment_pending: data.paid.payment_pending,
+            payment_approved: data.paid.payment_approved,
+            payment_rejected: data.paid.payment_rejected,
+            attended: data.all.attended,
+          } as Record<string, number>,
+        },
         {
           title: "Free flow",
           tone: "cyan" as const,
           counts: {
-            join_intent: data.free.join_intent,
-            join_confirmed_or_waitlist: data.free.join_confirmed_or_waitlist,
-            payment_confirmed: 0,
+            participant_record: data.free.participant_record,
+            on_roster_or_waitlist: data.free.on_roster_or_waitlist,
+            payment_not_started: 0,
+            payment_pending: 0,
+            payment_approved: 0,
+            payment_rejected: 0,
             attended: data.free.attended,
-          },
+          } as Record<string, number>,
         },
         {
           title: "Paid flow",
           tone: "gold" as const,
           counts: {
-            join_intent: data.paid.join_intent,
-            join_confirmed_or_waitlist: data.paid.join_confirmed_or_waitlist,
-            payment_confirmed: data.paid.payment_confirmed,
+            participant_record: data.paid.participant_record,
+            on_roster_or_waitlist: data.paid.on_roster_or_waitlist,
+            payment_not_started: data.paid.payment_not_started,
+            payment_pending: data.paid.payment_pending,
+            payment_approved: data.paid.payment_approved,
+            payment_rejected: data.paid.payment_rejected,
             attended: data.paid.attended,
-          },
+          } as Record<string, number>,
         },
       ]
     : [];
