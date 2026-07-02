@@ -450,6 +450,8 @@ function RootComponent() {
         }
         const path = window.location.pathname;
         const isPublic =
+          path === "/" ||
+          path === "/play" ||
           path === "/login" ||
           path === "/forgot-password" ||
           path === "/reset-password" ||
