@@ -1,0 +1,79 @@
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, XCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { useStaffLens } from "@/hooks/use-staff-lens";
+import { getHomeFeedDiagnostics } from "@/lib/home-feed-diagnostics.functions";
+import { Button } from "@/components/ui/button";
+
+/**
+ * Admin-only diagnostics panel for the Home tab carousels.
+ * Reports per-table success or the exact permission/RLS error so future
+ * "empty carousel" regressions surface at a glance.
+ */
+export function HomeFeedDiagnosticsPanel() {
+  const { isAdmin } = useStaffLens();
+  const run = useServerFn(getHomeFeedDiagnostics);
+  const q = useQuery({
+    queryKey: ["home-feed-diagnostics"],
+    queryFn: () => run(),
+    enabled: !!isAdmin,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  if (!isAdmin) return null;
+
+  const rows = q.data?.rows ?? [];
+
+  return (
+    <section className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 font-medium text-amber-200">
+          <ShieldAlert className="h-4 w-4" />
+          Home feed diagnostics (admin)
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => q.refetch()}
+          disabled={q.isFetching}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} />
+        </Button>
+      </div>
+
+      {q.isLoading ? (
+        <p className="mt-2 text-muted-foreground">Running probes…</p>
+      ) : q.error ? (
+        <p className="mt-2 text-destructive">{(q.error as Error).message}</p>
+      ) : (
+        <ul className="mt-3 grid gap-1.5">
+          {rows.map((r) => (
+            <li
+              key={r.table}
+              className="flex items-start justify-between gap-3 rounded-lg bg-background/40 px-3 py-2"
+            >
+              <div className="flex items-center gap-2">
+                {r.ok ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                ) : (
+                  <XCircle className="h-4 w-4 text-destructive" />
+                )}
+                <span className="font-mono">{r.table}</span>
+              </div>
+              <div className="text-right text-xs text-muted-foreground">
+                {r.ok ? (
+                  <span>{r.count} row{r.count === 1 ? "" : "s"}</span>
+                ) : (
+                  <span className="text-destructive">
+                    {r.code ? `${r.code}: ` : ""}{r.message ?? "failed"}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
