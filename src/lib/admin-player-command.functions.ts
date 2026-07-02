@@ -684,3 +684,48 @@ export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
       duplicates,
     };
   });
+
+// -----------------------------------------------------------------------------
+// PROFILE INTEGRITY — legacy profile rows with no matching auth.users identity.
+// These are a data-integrity condition, NOT an account_kind. They are excluded
+// from default real-player metrics because they cannot authenticate and cannot
+// have an account_classification (FK to auth.users blocks the insert).
+// Read-only. No auto-remediation.
+// -----------------------------------------------------------------------------
+export const getProfileIntegrityReport = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { data, error } = await supabase.rpc("get_profile_integrity_report");
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Array<{
+      profile_id: string;
+      created_at: string;
+      has_auth_identity: boolean;
+      account_kind: string | null;
+      related_sessions: number;
+      related_participations: number;
+      related_support_threads: number;
+    }>;
+    return { orphanCount: rows.length, orphans: rows };
+  });
+
+// Narrowly-scoped, audited cleanup of an empty staff-opened support shell
+// (0 messages, no player-visible activity). Refuses otherwise.
+export const deleteEmptyStaffSupportThread = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { threadId: string; reason: string }) =>
+    z.object({ threadId: uuid, reason: z.string().min(8).max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin"]);
+    const { data: ok, error } = await supabase.rpc("delete_empty_staff_support_thread", {
+      _thread_id: data.threadId,
+      _reason: data.reason,
+    });
+    if (error) throw new Error(error.message);
+    return { deleted: ok === true };
+  });
+
