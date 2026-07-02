@@ -15,7 +15,7 @@ import {
   getOnboardingFunnelHealth,
   debugUserOnboarding,
 } from "@/lib/admin.functions";
-import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
+import { getAdminAccountsTruth, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
 
