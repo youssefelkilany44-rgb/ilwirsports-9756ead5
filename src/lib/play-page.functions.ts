@@ -178,6 +178,25 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       data = { ...data, value: raw };
     }
 
+    // Server-side validation for Adsterra script ID — same 4–64 [A-Za-z0-9_-]
+    // contract as the admin client. Empty clears the value; anything else must
+    // match the vendor ID shape and not be an obvious placeholder.
+    if (data.key === "ad_script_id") {
+      const raw = typeof data.value === "string" ? data.value.trim() : "";
+      if (raw.length > 0) {
+        const isPlaceholder =
+          raw.startsWith("REPLACE_") || /^(your|paste|xxx+|abc123)/i.test(raw);
+        const isFormatOk = /^[A-Za-z0-9_-]{4,64}$/.test(raw);
+        if (isPlaceholder || !isFormatOk) {
+          throw new Error(
+            "Invalid Adsterra Script ID — expected 4–64 chars of A–Z, a–z, 0–9, '-' or '_' and not a placeholder.",
+          );
+        }
+      }
+      data = { ...data, value: raw };
+    }
+
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("play_page_config")
