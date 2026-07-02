@@ -277,7 +277,7 @@ const plateDims: Record<PlateSize, { wrap: string; logoH: number; logoMaxWPct: n
   hero: { wrap: "h-[168px] w-full max-w-[300px]", logoH: 148, logoMaxWPct: 90, pad: "px-5 py-3" },
 };
 
-function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
+export function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: PlateSize }) {
   const dims = plateDims[size];
   const glow = haloColor(sponsor.glow_color);
   const [broken, setBroken] = useState(false);
