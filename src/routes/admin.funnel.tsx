@@ -96,11 +96,24 @@ function FunnelPage() {
             payment_approved: data.paid.payment_approved,
             payment_rejected: data.paid.payment_rejected,
             attended: data.all.attended,
-          } as Record<string, number>,
+  const cols: { title: string; tone: "emerald" | "cyan" | "gold"; counts: StageCounts }[] = data
+    ? [
+        {
+          title: "All",
+          tone: "emerald",
+          counts: {
+            participant_record: data.all.participant_record,
+            on_roster_or_waitlist: data.all.on_roster_or_waitlist,
+            payment_not_started: data.paid.payment_not_started,
+            payment_pending: data.paid.payment_pending,
+            payment_approved: data.paid.payment_approved,
+            payment_rejected: data.paid.payment_rejected,
+            attended: data.all.attended,
+          },
         },
         {
           title: "Free flow",
-          tone: "cyan" as const,
+          tone: "cyan",
           counts: {
             participant_record: data.free.participant_record,
             on_roster_or_waitlist: data.free.on_roster_or_waitlist,
@@ -109,11 +122,11 @@ function FunnelPage() {
             payment_approved: 0,
             payment_rejected: 0,
             attended: data.free.attended,
-          } as Record<string, number>,
+          },
         },
         {
           title: "Paid flow",
-          tone: "gold" as const,
+          tone: "gold",
           counts: {
             participant_record: data.paid.participant_record,
             on_roster_or_waitlist: data.paid.on_roster_or_waitlist,
@@ -122,7 +135,7 @@ function FunnelPage() {
             payment_approved: data.paid.payment_approved,
             payment_rejected: data.paid.payment_rejected,
             attended: data.paid.attended,
-          } as Record<string, number>,
+          },
         },
       ]
     : [];
