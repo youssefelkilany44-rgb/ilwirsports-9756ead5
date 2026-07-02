@@ -226,6 +226,7 @@ function AdminAnalyticsPage() {
       }
       return true;
     });
+    if (!confirmExport("Events CSV", filtered.length)) return;
     const data: (string | number)[][] = [
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
