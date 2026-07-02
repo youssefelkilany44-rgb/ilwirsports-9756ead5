@@ -53,11 +53,18 @@ function FunnelPage() {
   }, [range]);
 
   const fn = useServerFn(getAdminJoinFunnelTruth);
+  const logDenial = useServerFn(logAdminUnauthorizedAttempt);
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-join-funnel-truth", from, to],
     queryFn: () => fn({ data: { from, to } }),
     staleTime: 30_000,
+    retry: false,
   });
+  useEffect(() => {
+    if (error && isAdminDenied(error)) {
+      logDenial({ data: { surface: "join_funnel_truth", action: "unauthorized_page_view", metadata: { from, to } } }).catch(() => {});
+    }
+  }, [error, from, to, logDenial]);
 
   const cols = data
     ? [
