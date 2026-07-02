@@ -16,38 +16,35 @@ async function assertAdmin(supabase: any, userId: string) {
  */
 export const getAdminUsersGeo = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d?: { includeInternalTest?: boolean }) =>
+    z.object({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+    const includeInternalTest = !!data?.includeInternalTest;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { lookupCity } = await import("@/lib/admin-cities");
 
     const now = Date.now();
-    // "Online now" = presence heartbeat within the last 5 minutes.
-    // "Active 7d"  = presence heartbeat within the last 7 days.
-    // These are DIFFERENT metrics — never conflate them in UI labels.
     const ONLINE_NOW_WINDOW_MS = 5 * 60 * 1000;
     const online = new Date(now - ONLINE_NOW_WINDOW_MS).toISOString();
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [profilesRes, sportsRes, prefsRes, presenceRes] = await Promise.all([
-      supabaseAdmin
-        .from("profiles")
-        .select("id, city, created_at")
-        .limit(50000),
+    const [profilesRes, sportsRes, prefsRes, presenceRes, classRes] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
       supabaseAdmin.from("sports").select("id, name"),
-      supabaseAdmin
-        .from("user_sport_prefs")
-        .select("user_id, favorite_sport_ids")
-        .limit(50000),
+      supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids").limit(50000),
       supabaseAdmin
         .from("user_presence")
         .select("user_id, last_seen_at")
         .gte("last_seen_at", d7)
         .limit(50000),
+      supabaseAdmin.from("account_classifications").select("user_id, account_kind").limit(50000),
     ]);
+
 
     const profiles = profilesRes.data ?? [];
     const sportsById = new Map<string, string>(
