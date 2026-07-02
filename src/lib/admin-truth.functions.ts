@@ -173,6 +173,10 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
         observed_event_coverage: observedEvents,
         telemetry_gap: telemetryGap,
       },
+      classification: {
+        scope: includeInternalTest ? "all_accounts" : "real_only",
+        excluded_by_classification: excludedByClassification,
+      },
       recent,
     };
   });
