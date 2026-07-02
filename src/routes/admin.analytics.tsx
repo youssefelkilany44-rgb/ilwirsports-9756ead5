@@ -541,7 +541,7 @@ function DebugOverlayToggle() {
   );
 }
 
-function FunnelHealthPanel() {
+function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void }) {
   const qc = useQueryClient();
   const healthFn = useServerFn(getOnboardingFunnelHealth);
   const backfillFn = useServerFn(runOnboardingBackfill);
@@ -554,6 +554,7 @@ function FunnelHealthPanel() {
     mutationFn: () => backfillFn({}),
     onSuccess: (r: any) => {
       toast.success(
+
         r.inserted
           ? `Backfilled ${r.inserted} of ${r.candidates} missing completion event(s).`
           : "No missing completion events found.",
