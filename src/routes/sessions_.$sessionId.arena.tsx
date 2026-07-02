@@ -215,7 +215,20 @@ function ArenaPage() {
           filter: `session_id=eq.${sessionId}`,
         },
         () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
+      )
+      // Live golden-session flag: admin can flip sessions.is_golden / golden_source
+      // mid-match; reflect it without a manual refetch.
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "sessions",
+          filter: `id=eq.${sessionId}`,
+        },
+        () => qc.invalidateQueries({ queryKey: ["arena-state", sessionId] }),
       );
+
     safeSubscribe(ch);
     return () => {
       safeRemoveChannel(ch);
