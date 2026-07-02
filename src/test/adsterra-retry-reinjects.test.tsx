@@ -108,7 +108,7 @@ describe("AdsterraNativeBanner — retry re-injects + clears error", () => {
         vi.advanceTimersByTime(8500);
       });
 
-      const errCard = await screen.findByTestId("play-adsterra-error");
+      const errCard = screen.getByTestId("play-adsterra-error");
       expect(errCard.getAttribute("data-adsterra-failure-kind")).toBe("timeout");
       const kind = screen.getByTestId("play-adsterra-diag-kind").textContent ?? "";
       expect(kind).toMatch(/timeout/i);
