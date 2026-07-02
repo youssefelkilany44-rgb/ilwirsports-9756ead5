@@ -235,6 +235,49 @@ function PushDiagnosticsScreen() {
               Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span> while it's still in the table — push-dispatch deletes invalid tokens automatically.
             </CardDescription>
           </div>
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Test FCM dispatch</CardTitle>
+            <CardDescription>
+              Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the canonical
+              cron Bearer token. Verifies the endpoint responds; delivery outcome shows in the attempts log below.
+            </CardDescription>
+          </div>
+          <Button size="sm" onClick={handleTestDispatch} disabled={dispatchBusy}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${dispatchBusy ? "animate-spin" : ""}`} />
+            {dispatchBusy ? "Dispatching…" : "Run test dispatch"}
+          </Button>
+        </CardHeader>
+        {dispatchResult && (
+          <CardContent>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant={dispatchResult.ok ? "default" : "destructive"}>
+                HTTP {dispatchResult.status || "—"}
+              </Badge>
+              <Badge variant="outline">
+                cron_secret: {dispatchResult.secretPresent ? "present" : "missing"}
+              </Badge>
+              <code className="truncate text-mist">{dispatchResult.endpoint}</code>
+            </div>
+            {dispatchResult.error && (
+              <p className="mt-2 text-xs text-rose-300">{dispatchResult.error}</p>
+            )}
+            <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-border bg-black/40 p-2 text-[11px] text-emerald-100/80">
+              {dispatchResult.body || "(empty response body)"}
+            </pre>
+          </CardContent>
+        )}
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Registered devices</CardTitle>
+            <CardDescription>
+              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span> while it's still in the table — push-dispatch deletes invalid tokens automatically.
+            </CardDescription>
+          </div>
           <Button
             variant="outline"
             size="sm"
