@@ -319,7 +319,25 @@ function AdminAnalyticsPage() {
         </div>
       </header>
 
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-emerald-100"
+      >
+        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-emerald-100">
+          Range in sync
+        </span>
+        <span className="text-emerald-200/80">
+          On-screen funnel + all CSV exports use <b>{filterFrom || "—"}</b> → <b>{filterTo || "—"}</b>
+          {filterSport !== "all" && <> · sport = <b>{filterSport}</b></>}
+          {filterStep !== "all" && <> · step filter (events CSV) = <b>{filterStep}</b></>}
+          {" · "}
+          <b>{filteredRows?.length ?? 0}</b> events in window
+        </span>
+      </div>
+
       <Tabs defaultValue="onboarding">
+
         <TabsList>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
