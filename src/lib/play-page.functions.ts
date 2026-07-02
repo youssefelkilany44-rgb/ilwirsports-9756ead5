@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { recordAdminAudit } from "@/lib/admin-audit.server";
+import { parseAdsterraSnippet } from "@/lib/play-page-helpers";
 
 /** Throws "Forbidden: admin only" if user lacks admin role. */
 async function assertPlayPageAdmin(supabase: any, userId: string) {
@@ -178,9 +179,31 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       data = { ...data, value: raw };
     }
 
-    // Server-side validation for Adsterra script ID — same 4–64 [A-Za-z0-9_-]
-    // contract as the admin client. Empty clears the value; anything else must
-    // match the vendor ID shape and not be an obvious placeholder.
+    // Server-side validation for Adsterra fields. Snippet paste flow writes
+    // BOTH `adsterra_script_url` and `adsterra_container_id` atomically via
+    // `saveAdsterraSnippet` below; direct writes to those keys are gated to
+    // the exact vendor shape (or empty to clear).
+    if (data.key === "adsterra_script_url") {
+      const raw = typeof data.value === "string" ? data.value.trim() : "";
+      if (raw.length > 0) {
+        try {
+          const u = new URL(raw);
+          if (!/^https?:$/.test(u.protocol)) throw new Error("bad-proto");
+        } catch {
+          throw new Error("Invalid Adsterra script URL — must be a full https:// URL from Adsterra's snippet.");
+        }
+      }
+      data = { ...data, value: raw };
+    }
+    if (data.key === "adsterra_container_id") {
+      const raw = typeof data.value === "string" ? data.value.trim() : "";
+      if (raw.length > 0 && !/^container-[A-Za-z0-9_-]{4,}$/.test(raw)) {
+        throw new Error("Invalid Adsterra container id — expected `container-<hash>` from Adsterra's snippet.");
+      }
+      data = { ...data, value: raw };
+    }
+    // Legacy: bare `ad_script_id` — kept for back-compat with previously-saved
+    // configs. New saves should use the snippet flow (`saveAdsterraSnippet`).
     if (data.key === "ad_script_id") {
       const raw = typeof data.value === "string" ? data.value.trim() : "";
       if (raw.length > 0) {
@@ -195,6 +218,7 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
       }
       data = { ...data, value: raw };
     }
+
 
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
