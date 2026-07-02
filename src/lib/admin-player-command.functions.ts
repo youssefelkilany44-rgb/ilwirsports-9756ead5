@@ -124,7 +124,8 @@ export const getPlayerActivity = createServerFn({ method: "POST" })
         ? supabaseAdmin
             .from("reports")
             .select("id, reason, created_at, status")
-            .eq("reported_user_id", uid)
+            .eq("target_type", "user")
+            .eq("target_id", uid)
             .order("created_at", { ascending: false })
             .limit(limit)
         : Promise.resolve({ data: [] as any[] }),
