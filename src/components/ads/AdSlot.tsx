@@ -14,7 +14,7 @@ type AdSlotProps = {
  * /play hero visual language so the layout never collapses or shows a
  * blank white box.
  */
-const AD_SLOT_ID = "REPLACE_WITH_REAL_SLOT_ID";
+const AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
 const HAS_REAL_SLOT =
   !!AD_SLOT_ID &&
   AD_SLOT_ID !== "REPLACE_WITH_REAL_SLOT_ID" &&
