@@ -46,19 +46,60 @@ export type ScanMetaRow = {
   last_scan_note: string;
 };
 
-export const listSecurityFindings = createServerFn({ method: "GET" })
+const FindingSort = z.enum(["added_at", "updated_at", "severity", "status", "title", "scanner_name"]);
+const WarningSort = z.enum(["seen_at", "code", "label", "target"]);
+const SortDir = z.enum(["asc", "desc"]);
+
+export const listSecurityFindings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        findingsPage: z.number().int().min(1).max(10_000).optional().default(1),
+        findingsPageSize: z.number().int().min(1).max(200).optional().default(50),
+        findingsSort: FindingSort.optional().default("added_at"),
+        findingsDir: SortDir.optional().default("desc"),
+        findingsStatus: z.enum(["all", "open", "fixed", "ignored"]).optional().default("all"),
+        warningsPage: z.number().int().min(1).max(10_000).optional().default(1),
+        warningsPageSize: z.number().int().min(1).max(200).optional().default(50),
+        warningsSort: WarningSort.optional().default("seen_at"),
+        warningsDir: SortDir.optional().default("desc"),
+      })
+      .partial()
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
     await assertAdmin((context as any).supabase, (context as any).userId);
-    const [{ data: findings }, { data: warnings }, { data: meta }] = await Promise.all([
-      supabaseAdmin
-        .from("admin_security_findings" as any)
-        .select("*")
-        .order("added_at", { ascending: false }),
-      supabaseAdmin
-        .from("admin_linter_warnings" as any)
-        .select("*")
-        .order("seen_at", { ascending: false }),
+    const fPage = data.findingsPage ?? 1;
+    const fSize = data.findingsPageSize ?? 50;
+    const fSort = data.findingsSort ?? "added_at";
+    const fDir = (data.findingsDir ?? "desc") === "asc";
+    const fStatus = data.findingsStatus ?? "all";
+    const wPage = data.warningsPage ?? 1;
+    const wSize = data.warningsPageSize ?? 50;
+    const wSort = data.warningsSort ?? "seen_at";
+    const wDir = (data.warningsDir ?? "desc") === "asc";
+
+    let findingsQ = supabaseAdmin
+      .from("admin_security_findings" as any)
+      .select("*", { count: "exact" })
+      .order(fSort, { ascending: fDir })
+      .range((fPage - 1) * fSize, fPage * fSize - 1);
+    if (fStatus !== "all") findingsQ = findingsQ.eq("status", fStatus);
+
+    const warningsQ = supabaseAdmin
+      .from("admin_linter_warnings" as any)
+      .select("*", { count: "exact" })
+      .order(wSort, { ascending: wDir })
+      .range((wPage - 1) * wSize, wPage * wSize - 1);
+
+    const [
+      { data: findings, count: findingsTotal },
+      { data: warnings, count: warningsTotal },
+      { data: meta },
+    ] = await Promise.all([
+      findingsQ,
+      warningsQ,
       supabaseAdmin
         .from("admin_security_scan_meta" as any)
         .select("last_scan_at,last_scan_status,last_scan_note")
@@ -68,11 +109,18 @@ export const listSecurityFindings = createServerFn({ method: "GET" })
     return {
       findings: (findings ?? []) as unknown as FindingRow[],
       warnings: (warnings ?? []) as unknown as LinterWarningRow[],
+      findingsTotal: findingsTotal ?? 0,
+      warningsTotal: warningsTotal ?? 0,
+      findingsPage: fPage,
+      findingsPageSize: fSize,
+      warningsPage: wPage,
+      warningsPageSize: wSize,
       meta:
         (meta as ScanMetaRow | null) ??
         { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" },
     };
   });
+
 
 export const addSecurityFinding = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
