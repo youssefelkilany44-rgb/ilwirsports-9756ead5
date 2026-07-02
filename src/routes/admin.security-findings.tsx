@@ -338,6 +338,16 @@ function SecurityFindingsScreen() {
 
       <FindingsSection
         findings={findings}
+        total={findingsTotal}
+        page={fPage}
+        pageSize={PAGE_SIZE}
+        sort={fSort}
+        dir={fDir}
+        status={fStatus}
+        onPageChange={setFPage}
+        onSortChange={(s) => { setFSort(s); setFPage(1); }}
+        onDirChange={(d) => { setFDir(d); setFPage(1); }}
+        onStatusChange={(s) => { setFStatus(s); setFPage(1); }}
         onAdd={(f) => addM.mutate(f)}
         onUpdate={(id, patch) => updM.mutate({ id, ...patch })}
         onRemove={(id) => delM.mutate(id)}
@@ -346,9 +356,18 @@ function SecurityFindingsScreen() {
 
       <LinterSection
         warnings={warnings}
+        total={warningsTotal}
+        page={wPage}
+        pageSize={PAGE_SIZE}
+        sort={wSort}
+        dir={wDir}
+        onPageChange={setWPage}
+        onSortChange={(s) => { setWSort(s); setWPage(1); }}
+        onDirChange={(d) => { setWDir(d); setWPage(1); }}
         onAdd={(w) => addWM.mutate(w)}
         onRemove={(id) => delWM.mutate(id)}
       />
+
 
       <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
     </div>
