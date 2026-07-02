@@ -1215,6 +1215,57 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </div>
       </div>
 
+      {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
+      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Renders directly above the Adsterra sponsor block on /play. If left disabled or without a slot ID, a premium placeholder card is shown instead.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="gad-enabled-toggle" className="text-sm text-emerald-100">
+            Enable Google AdSense
+          </label>
+          <input
+            id="gad-enabled-toggle"
+            type="checkbox"
+            checked={gAdEnabled}
+            disabled={cfg.isLoading}
+            onChange={(e) => saveKey("google_ad_enabled", e.target.checked)}
+            className="h-5 w-5 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+          />
+        </div>
+
+        {gAdEnabled && (
+          <div>
+            <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+              Google AdSense Slot ID
+            </label>
+            <input
+              id="gad-slot-id-input"
+              type="text"
+              value={gAdSlotDraft}
+              placeholder="e.g. 1234567890"
+              onChange={(e) => setGAdSlotDraft(e.target.value)}
+              onBlur={(e) => { if (e.target.value !== gAdSlotId) saveKey("google_ad_slot_id", e.target.value); }}
+              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            {(() => {
+              const trimmed = gAdSlotDraft.trim();
+              const invalid = gAdEnabled && (!trimmed || trimmed.startsWith("REPLACE_"));
+              if (!invalid) return null;
+              return (
+                <p role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                  ⚠️ Google AdSense is enabled but the slot ID is missing or a placeholder. The premium fallback card will render until a real slot ID is saved.
+                </p>
+              );
+            })()}
+          </div>
+        )}
+      </div>
+
       {/* SECTION B — Adsterra Ad Slot */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
