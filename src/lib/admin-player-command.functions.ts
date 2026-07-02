@@ -558,3 +558,55 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
 
     return { thread, reused };
   });
+
+// -----------------------------------------------------------------------------
+// ACCOUNT CLASSIFICATION — real / internal / test / needs_classification.
+// All reads/writes are staff-gated. Writes go through the SECURITY DEFINER RPC
+// `public.classify_account` which re-checks the actor's role server-side and
+// writes an admin_audit_log row atomically.
+// -----------------------------------------------------------------------------
+
+export const getAccountClassificationCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: classes } = await supabaseAdmin
+      .from("account_classifications")
+      .select("account_kind");
+    const { count: profilesTotal } = await supabaseAdmin
+      .from("profiles")
+      .select("id", { count: "exact", head: true });
+
+    const counts = { real: 0, internal: 0, test: 0, needs_classification: 0 };
+    for (const r of (classes ?? []) as any[]) {
+      const k = r.account_kind as keyof typeof counts;
+      if (k in counts) counts[k]++;
+    }
+    const unclassified = Math.max(0, (profilesTotal ?? 0) - (classes?.length ?? 0));
+    return { counts, unclassified, profilesTotal: profilesTotal ?? 0 };
+  });
+
+export const classifyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; kind: "real" | "internal" | "test" | "needs_classification"; reason?: string | null }) =>
+    z.object({
+      userId: uuid,
+      kind: z.enum(["real", "internal", "test", "needs_classification"]),
+      reason: z.string().max(500).nullish(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    // Server-side role gate in addition to the RPC's SECURITY DEFINER check.
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { data: row, error } = await supabase.rpc("classify_account", {
+      _user_id: data.userId,
+      _kind: data.kind,
+      _reason: data.reason ?? null,
+    });
+    if (error) throw new Error(error.message);
+    return { classification: row };
+  });
