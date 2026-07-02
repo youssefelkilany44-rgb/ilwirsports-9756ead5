@@ -14,6 +14,7 @@ export type HomeFeedDiagRow = {
   table: string;
   ok: boolean;
   count: number;
+  latencyMs: number;
   code?: string | null;
   message?: string | null;
 };
