@@ -37,9 +37,9 @@ type RangeKey = (typeof RANGES)[number]["key"];
 
 const STAGES = [
   { key: "join_intent", label: "Join intent", sub: "session_participants row exists" },
-  { key: "join_confirmed_or_waitlist", label: "Confirmed / waitlist", sub: "status = confirmed or waitlist" },
-  { key: "payment_confirmed", label: "Payment confirmed", sub: "paid flow only · approved receipt" },
-  { key: "attended", label: "Attended", sub: "attended_at written by check-in" },
+  { key: "join_confirmed_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
+  { key: "payment_confirmed", label: "Payment confirmed", sub: "paid flow only · participant_payments.status = approved" },
+  { key: "attended", label: "Attended", sub: "attended_at written / status = attended" },
 ] as const;
 
 function FunnelPage() {
