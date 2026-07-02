@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { recordAdminAudit } from "@/lib/admin-audit.server";
+
+/** Throws "Forbidden: admin only" if user lacks admin role. */
+async function assertPlayPageAdmin(supabase: any, userId: string) {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (error || data !== true) throw new Error("Forbidden: admin only");
+}
+
 
 export type PlayPageStats = {
   playerCount: number | null;
