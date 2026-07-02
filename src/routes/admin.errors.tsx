@@ -142,9 +142,14 @@ function ClientErrorsPage() {
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
         title="Client errors"
-        storageKey="errors"
-        summary="Frontend crashes captured from the app, grouped by source, message, and normalized stack. A spike usually correlates with a recent deploy or a third-party SDK outage."
-        bullets={["Click a group to see affected users, browsers, and recent occurrences."]}
+        storageKey="errors-v2"
+        summary="Grouped issues (client_errors) + per-occurrence forensic trail (client_error_occurrences). Guest / pre-login errors reach the DB via /api/public/log-error → report_client_occurrence RPC. Individual occurrences are pruned after 60 days; grouped totals are kept."
+        bullets={[
+          "Click a group to see per-occurrence history — display_name for signed-in players, 'Anonymous device XXXX' for guests.",
+          "Anonymous device labels are opaque random hashes; they never identify a person.",
+          "Retention: individual occurrences 60 days · grouped aggregates kept.",
+          "Reads go through the admin-role RLS policy — non-admins get zero rows.",
+        ]}
       />
       {error && <AdminAccessDeniedNotice surface="Client errors read" error={error} />}
       <header className="flex flex-wrap items-end justify-between gap-3">
