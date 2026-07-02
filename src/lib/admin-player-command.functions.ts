@@ -521,32 +521,30 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
     await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Reuse existing thread if any (UNIQUE user_id guarantees at most one).
-    const { data: existing, error: selErr } = await supabaseAdmin
+    // Atomic reuse-or-create. `support_threads.user_id` has a UNIQUE constraint
+    // (support_threads_user_id_key). We attempt an insert that is a no-op on
+    // conflict, then SELECT — concurrent staff clicks converge on the same
+    // row without duplicate thread creation and without a fragile
+    // select-then-insert race window. No message is inserted, so the player
+    // notification pipeline is never triggered.
+    const { error: upsertErr } = await supabaseAdmin
       .from("support_threads")
-      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
+      .upsert({ user_id: data.userId }, { onConflict: "user_id", ignoreDuplicates: true })
+      .select("id");
+    if (upsertErr && upsertErr.code !== "23505") throw new Error(upsertErr.message);
+
+    const { data: thread, error: selErr } = await supabaseAdmin
+      .from("support_threads")
+      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at, updated_at")
       .eq("user_id", data.userId)
-      .maybeSingle();
+      .single();
     if (selErr) throw new Error(selErr.message);
 
-    let reused = false;
-    let thread = existing;
-    if (existing) {
-      reused = true;
-    } else {
-      // 2. Create empty thread. No message inserted → notification pipeline is
-      //    never triggered (the player only gets notified when a real reply
-      //    is sent via the existing SupportChat composer).
-      const { data: created, error: insErr } = await supabaseAdmin
-        .from("support_threads")
-        .insert({ user_id: data.userId })
-        .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
-        .single();
-      if (insErr) throw new Error(insErr.message);
-      thread = created;
-    }
+    // Brand-new rows have updated_at ≈ created_at; reused rows have prior activity.
+    const reused = thread.created_at && thread.updated_at
+      ? new Date(thread.updated_at).getTime() - new Date(thread.created_at).getTime() > 500
+      : true;
 
-    // 3. Audit — never logs message content (there are no messages yet).
     const { recordAdminAudit } = await import("@/lib/admin-audit.server");
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(actorId);
     await recordAdminAudit({
@@ -554,12 +552,8 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
       actorEmail: userRow?.user?.email ?? null,
       action: reused ? "support_thread_reused" : "support_thread_created",
       resourceType: "support_thread",
-      resourceId: thread!.id,
-      metadata: {
-        target_user_id: data.userId,
-        reused,
-        opened_from: "player_command_sheet",
-      },
+      resourceId: thread.id,
+      metadata: { target_user_id: data.userId, reused, opened_from: "player_command_sheet" },
     });
 
     return { thread, reused };
