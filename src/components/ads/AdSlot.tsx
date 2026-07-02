@@ -8,15 +8,17 @@ type AdSlotProps = {
 };
 
 /**
- * Real Google AdSense display ad unit, gated on consent + blocked-flag.
- * Renders a premium styled card matching PlaySponsorSection so the layout
- * doesn't jump and an unfilled/blocked ad reads as intentional whitespace.
- *
- * NOTE: `data-ad-slot` is the placeholder "REPLACE_WITH_REAL_SLOT_ID".
- * The real numeric slot ID must be generated in the AdSense dashboard
- * (Ads → By ad unit → Display ads) AFTER the account is approved.
+ * ILWIR AdSlot — renders a real Google AdSense unit ONLY when a real slot
+ * ID is configured AND consent is granted AND ads are not blocked.
+ * Otherwise renders a premium branded placeholder card that matches the
+ * /play hero visual language so the layout never collapses or shows a
+ * blank white box.
  */
-type BlockReason = "consent" | "blocked" | null;
+const AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
+const HAS_REAL_SLOT =
+  !!AD_SLOT_ID &&
+  AD_SLOT_ID !== "REPLACE_WITH_REAL_SLOT_ID" &&
+  !AD_SLOT_ID.startsWith("REPLACE_");
 
 function isDebugEnabled(): boolean {
   if (typeof window === "undefined") return false;
@@ -36,17 +38,137 @@ function debugLog(where: string, payload: Record<string, unknown>) {
   console.log(`[AdSlot:${where}]`, payload);
 }
 
+function PlaceholderCard({
+  paddingX,
+  className,
+  state,
+  debug,
+}: {
+  paddingX?: number;
+  className?: string;
+  state: string;
+  debug: boolean;
+}) {
+  const wrapperStyle: React.CSSProperties = {
+    paddingLeft: paddingX,
+    paddingRight: paddingX,
+    paddingTop: 20,
+    paddingBottom: 20,
+    width: "100%",
+    boxSizing: "border-box",
+    display: "flex",
+    justifyContent: "center",
+  };
+
+  const cardStyle: React.CSSProperties = {
+    position: "relative",
+    width: "100%",
+    maxWidth: 480,
+    minHeight: 110,
+    height: 120,
+    borderRadius: 20,
+    boxSizing: "border-box",
+    overflow: "hidden",
+    background:
+      "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
+    border: "1px solid rgba(212, 175, 55, 0.28)",
+    boxShadow:
+      "0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(16,185,129,0.08) inset, 0 0 24px rgba(16,185,129,0.08)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  };
+
+  const glowStyle: React.CSSProperties = {
+    position: "absolute",
+    inset: 0,
+    background:
+      "radial-gradient(circle at 50% 50%, rgba(16,185,129,0.12) 0%, transparent 70%)",
+    pointerEvents: "none",
+  };
+
+  const shimmerStyle: React.CSSProperties = {
+    position: "absolute",
+    top: 0,
+    left: "-60%",
+    width: "40%",
+    height: "100%",
+    background:
+      "linear-gradient(120deg, transparent 0%, rgba(255,255,255,0.06) 50%, transparent 100%)",
+    animation: "ilwirAdShimmer 3.6s ease-in-out infinite",
+    pointerEvents: "none",
+  };
+
+  const markStyle: React.CSSProperties = {
+    position: "relative",
+    fontFamily: '"Space Grotesk", sans-serif',
+    fontWeight: 800,
+    fontSize: "1.05rem",
+    letterSpacing: "0.42em",
+    color: "rgba(255,255,255,0.92)",
+    textShadow: "0 0 18px rgba(212,175,55,0.35)",
+  };
+
+  const dotStyle: React.CSSProperties = {
+    display: "inline-block",
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+    background: "#d4af37",
+    boxShadow: "0 0 10px rgba(212,175,55,0.9)",
+    margin: "0 10px",
+    verticalAlign: "middle",
+  };
+
+  return (
+    <div className={className} style={wrapperStyle} data-adslot-state={state}>
+      <style>{`@keyframes ilwirAdShimmer { 0% { transform: translateX(0); } 100% { transform: translateX(420%); } }`}</style>
+      <div style={cardStyle}>
+        <div style={glowStyle} aria-hidden />
+        <div style={shimmerStyle} aria-hidden />
+        <div style={markStyle}>
+          ILWIR<span style={dotStyle} aria-hidden />SPORTS
+        </div>
+        {debug && (
+          <div
+            style={{
+              position: "absolute",
+              bottom: 6,
+              right: 10,
+              fontSize: "0.6rem",
+              opacity: 0.5,
+              color: "#fff",
+            }}
+          >
+            debug: {state}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type BlockReason = "no-slot" | "consent" | "blocked" | null;
+
 export function AdSlot({ paddingX, className }: AdSlotProps) {
   const [ready, setReady] = useState(false);
-  const [blockReason, setBlockReason] = useState<BlockReason>(null);
+  const [blockReason, setBlockReason] = useState<BlockReason>(
+    HAS_REAL_SLOT ? null : "no-slot",
+  );
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
   const debug = typeof window !== "undefined" && isDebugEnabled();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!HAS_REAL_SLOT) {
+      debugLog("mount", { state: "no-slot" });
+      setBlockReason("no-slot");
+      return;
+    }
     const consent = getAdsConsent();
-    const blocked = !!(window as unknown as { __ilwirAdsBlocked?: boolean }).__ilwirAdsBlocked;
+    const blocked = !!(window as unknown as { __ilwirAdsBlocked?: boolean })
+      .__ilwirAdsBlocked;
     debugLog("mount", { consent, blocked, path: window.location.pathname });
     if (consent !== "granted") {
       setBlockReason("consent");
@@ -69,84 +191,60 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
       debugLog("push", { ok: true });
     } catch (err) {
       debugLog("push", { ok: false, err: String(err) });
-      /* AdSense push errors are non-fatal; silent per SDK guidance. */
     }
   }, [ready]);
 
-  const wrapperStyle: React.CSSProperties = {
-    paddingLeft: paddingX,
-    paddingRight: paddingX,
-    paddingTop: 26,
-    paddingBottom: 26,
-  };
-  const cardStyle: React.CSSProperties = {
-    border: "1px solid rgba(255,255,255,0.08)",
-    background: "rgba(255,255,255,0.03)",
-    borderRadius: 16,
-    padding: "18px 16px",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: 120,
-  };
-  const labelStyle: React.CSSProperties = {
-    fontFamily: '"Space Grotesk", sans-serif',
-    fontSize: "0.6rem",
-    letterSpacing: "0.3em",
-    textTransform: "uppercase",
-    color: "rgba(212, 175, 55, 0.55)",
-    marginBottom: 12,
-  };
-
-  // Graceful fallback: consent not granted OR ads blocked → keep the card
-  // visible with a soft ILWIR house message so layout doesn't collapse.
+  // Default state: no real slot ID, no consent, or blocked → premium card.
   if (blockReason) {
     return (
-      <div className={className} style={wrapperStyle} data-adslot-state={blockReason}>
-        <div style={cardStyle}>
-          <div style={labelStyle}>ILWIR</div>
-          <div
-            style={{
-              fontFamily: '"Space Grotesk", sans-serif',
-              fontSize: "0.85rem",
-              color: "rgba(255,255,255,0.7)",
-              textAlign: "center",
-              lineHeight: 1.5,
-            }}
-          >
-            {blockReason === "consent"
-              ? "Ads are hidden until you accept cookies. Your experience stays clean either way."
-              : "Ad blocker detected — no ads shown. Support ILWIR by allowing ads on this site."}
-          </div>
-          {debug && (
-            <div style={{ marginTop: 8, fontSize: "0.65rem", opacity: 0.5 }}>
-              debug: {blockReason}
-            </div>
-          )}
-        </div>
-      </div>
+      <PlaceholderCard
+        paddingX={paddingX}
+        className={className}
+        state={blockReason}
+        debug={debug}
+      />
     );
   }
 
   if (!ready) return null;
 
+  // Real ad render — only when a real slot ID exists AND consent granted.
+  const wrapperStyle: React.CSSProperties = {
+    paddingLeft: paddingX,
+    paddingRight: paddingX,
+    paddingTop: 20,
+    paddingBottom: 20,
+    width: "100%",
+    boxSizing: "border-box",
+    display: "flex",
+    justifyContent: "center",
+  };
+  const cardStyle: React.CSSProperties = {
+    width: "100%",
+    maxWidth: 480,
+    minHeight: 110,
+    borderRadius: 20,
+    boxSizing: "border-box",
+    overflow: "hidden",
+    background: "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
+    border: "1px solid rgba(212, 175, 55, 0.28)",
+    padding: 12,
+  };
   return (
     <div className={className} style={wrapperStyle} data-adslot-state="ready">
       <div style={cardStyle}>
-        <div style={labelStyle}>Advertisement</div>
         <ins
           ref={insRef}
           className="adsbygoogle"
           style={{ display: "block", width: "100%" }}
           data-ad-client="ca-pub-8601180242474373"
-          data-ad-slot="REPLACE_WITH_REAL_SLOT_ID"
+          data-ad-slot={AD_SLOT_ID}
           data-ad-format="auto"
           data-full-width-responsive="true"
         />
         {debug && (
-          <div style={{ marginTop: 8, fontSize: "0.65rem", opacity: 0.5 }}>
-            debug: ready · path {typeof window !== "undefined" ? window.location.pathname : ""}
+          <div style={{ marginTop: 8, fontSize: "0.65rem", opacity: 0.5, color: "#fff" }}>
+            debug: ready
           </div>
         )}
       </div>
