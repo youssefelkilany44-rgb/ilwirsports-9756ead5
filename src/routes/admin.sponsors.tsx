@@ -1068,6 +1068,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
   const adPosition = typeof config.ad_position === "number" ? (config.ad_position as number) : 2;
 
+  // Google AdSense (rendered above Adsterra on /play)
+  const gAdEnabled = config.google_ad_enabled === true;
+  const gAdSlotId = typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
+  const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
+  useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
+
+  // /play action-grid links (admin-editable)
+  const playLinks: PlayLinkAdmin[] = Array.isArray(config.play_links)
+    ? (config.play_links as PlayLinkAdmin[])
+    : DEFAULT_PLAY_LINKS_ADMIN;
+
   const [scriptDraft, setScriptDraft] = useState<string>("");
   useEffect(() => {
     setScriptDraft(adScriptId);
