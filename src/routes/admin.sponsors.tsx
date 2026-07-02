@@ -1495,14 +1495,28 @@ function PlayLinksAdminSection({
             Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled, or delete.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={addRow}
-          disabled={loading}
-          className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
-        >
-          + Add link
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && !window.confirm("Reset /play links to the 7 defaults? Custom links will be removed.")) return;
+              commit(DEFAULT_PLAY_LINKS_ADMIN.map((l) => ({ ...l })));
+              toast.success("Play links reset to defaults.");
+            }}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-amber-100 transition hover:bg-amber-500/20"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset to defaults
+          </button>
+          <button
+            type="button"
+            onClick={addRow}
+            disabled={loading}
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+          >
+            + Add link
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
