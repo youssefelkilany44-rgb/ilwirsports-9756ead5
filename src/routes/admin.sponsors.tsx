@@ -1360,6 +1360,124 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
         </button>
       </div>
+
+      {/* SECTION — /play Links (admin-editable action grid) */}
+      <PlayLinksAdminSection
+        links={playLinks}
+        loading={cfg.isLoading}
+        onSave={(next) => saveKey("play_links", next)}
+      />
+    </div>
+  );
+}
+
+// ---- /play Links editor ----------------------------------------------------
+function PlayLinksAdminSection({
+  links,
+  loading,
+  onSave,
+}: {
+  links: PlayLinkAdmin[];
+  loading: boolean;
+  onSave: (next: PlayLinkAdmin[]) => void;
+}) {
+  const [rows, setRows] = useState<PlayLinkAdmin[]>(links);
+  useEffect(() => { setRows(links); }, [links]);
+
+  const patch = (idx: number, partial: Partial<PlayLinkAdmin>) => {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...partial } : r)));
+  };
+  const commit = (next: PlayLinkAdmin[]) => { setRows(next); onSave(next); };
+  const addRow = () => {
+    const id = `link-${Date.now().toString(36)}`;
+    const nextOrder = rows.reduce((m, r) => Math.max(m, r.order), 0) + 1;
+    commit([
+      ...rows,
+      { id, label: "NEW LINK", subtitle: "", href: "https://", external: true, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: nextOrder },
+    ]);
+  };
+  const deleteRow = (idx: number) => commit(rows.filter((_, i) => i !== idx));
+
+  return (
+    <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-emerald-50">/play Links</h2>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled, or delete.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={addRow}
+          disabled={loading}
+          className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+        >
+          + Add link
+        </button>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-emerald-100">
+          <thead>
+            <tr className="border-b border-emerald-900/40 text-left text-[10px] uppercase tracking-wider text-emerald-200/50">
+              <th className="py-2 pr-2">On</th>
+              <th className="py-2 pr-2">Order</th>
+              <th className="py-2 pr-2">Label</th>
+              <th className="py-2 pr-2">Subtitle</th>
+              <th className="py-2 pr-2">Href</th>
+              <th className="py-2 pr-2">Ext</th>
+              <th className="py-2 pr-2">Icon</th>
+              <th className="py-2 pr-2">Stripe</th>
+              <th className="py-2 pr-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => (
+              <tr key={r.id} className="border-b border-emerald-900/20 align-top">
+                <td className="py-2 pr-2">
+                  <input type="checkbox" checked={r.enabled} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, enabled: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input
+                    type="number" min={1} max={999}
+                    value={r.order}
+                    onChange={(e) => patch(idx, { order: Number(e.target.value) || 0 })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-16 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.label} onChange={(e) => patch(idx, { label: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-32 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.subtitle} onChange={(e) => patch(idx, { subtitle: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.href} onChange={(e) => patch(idx, { href: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-56 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input type="checkbox" checked={r.external} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, external: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                </td>
+                <td className="py-2 pr-2">
+                  <select value={r.icon_key} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, icon_key: e.target.value } : x))} className="h-8 rounded border border-emerald-900/40 bg-black/40 px-2">
+                    {PLAY_ICON_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.stripe_color} onChange={(e) => patch(idx, { stripe_color: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <button type="button" onClick={() => deleteRow(idx)} className="rounded border border-red-400/40 bg-red-500/10 px-2 py-1 text-[10px] uppercase tracking-wider text-red-200 hover:bg-red-500/20">Delete</button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr><td colSpan={9} className="py-6 text-center text-emerald-200/40">No links yet. Click “Add link”.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
