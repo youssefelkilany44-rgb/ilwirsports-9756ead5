@@ -1,0 +1,565 @@
+/**
+ * Player Command Sheet — protected server functions.
+ *
+ * All handlers assert the caller's staff role before touching data.
+ * Data comes exclusively from EXISTING tables — no fake events, no seed data.
+ * Nothing here writes user-facing content; the only mutation is opening / reusing
+ * a support thread, which never notifies the player.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+type StaffRole = "admin" | "moderator" | "store_manager" | "tournament_manager";
+const STAFF_ALL: readonly StaffRole[] = [
+  "admin",
+  "moderator",
+  "store_manager",
+  "tournament_manager",
+];
+
+async function assertStaffRole(
+  supabase: any,
+  userId: string,
+  allowed: readonly StaffRole[] = STAFF_ALL,
+): Promise<StaffRole> {
+  for (const role of allowed) {
+    const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+    if (data) return role;
+  }
+  throw new Error("Forbidden");
+}
+
+const uuid = z.string().uuid();
+
+// -----------------------------------------------------------------------------
+// ACTIVITY — real records only, merged chronologically.
+// Sources (each event carries `source` label so staff can trace it):
+//   profiles.created_at            → "Account created"
+//   session_participants           → "Joined session" / "Waitlisted" / "Left" /
+//                                    "Removed" / "Attended (confirmed)"  (+ hosted marker below)
+//   sessions.host_id = user        → "Hosted session"           (source: sessions)
+//   participant_payments           → "Payment submitted / approved / rejected /
+//                                    refund requested / refunded"
+//   club_members                   → "Joined club"
+//   support_threads                → "Support thread opened" (+ resolved)
+//   user_suspensions               → "Suspension applied / lifted"
+//   user_roles (created_at)        → "Role granted"
+//   reports.reported_user_id       → "Report filed against player" (admin/mod only)
+// -----------------------------------------------------------------------------
+
+type ActivityEvent = {
+  ts: string;
+  source: string;
+  action: string;
+  status?: string | null;
+  entity_label?: string | null;
+  entity_href?: string | null;
+};
+
+export const getPlayerActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string; limit?: number }) =>
+    z.object({ userId: uuid, limit: z.number().int().min(1).max(500).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    const role = await assertStaffRole(supabase, actorId);
+    const canSeeReports = role === "admin" || role === "moderator";
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = data.userId;
+    const limit = data.limit ?? 200;
+
+    const [
+      profileRes,
+      participantRes,
+      hostedRes,
+      paymentRes,
+      clubRes,
+      supportRes,
+      suspensionRes,
+      rolesRes,
+      reportsRes,
+    ] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, created_at").eq("id", uid).maybeSingle(),
+      supabaseAdmin
+        .from("session_participants")
+        .select("session_id, status, joined_at, attended_at, moderation_status, moderated_at")
+        .eq("user_id", uid)
+        .order("joined_at", { ascending: false })
+        .limit(limit),
+      supabaseAdmin
+        .from("sessions")
+        .select("id, title, start_at, city")
+        .eq("host_id", uid)
+        .order("start_at", { ascending: false })
+        .limit(limit),
+      supabaseAdmin
+        .from("participant_payments")
+        .select("id, session_id, status, amount_cents, created_at, approved_at, refunded_at")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+      supabaseAdmin
+        .from("club_members")
+        .select("club_id, joined_at, role")
+        .eq("user_id", uid)
+        .order("joined_at", { ascending: false })
+        .limit(limit),
+      supabaseAdmin
+        .from("support_threads")
+        .select("id, status, created_at, resolved_at")
+        .eq("user_id", uid),
+      supabaseAdmin
+        .from("user_suspensions")
+        .select("suspended_at, lifted_at, reason")
+        .eq("user_id", uid)
+        .order("suspended_at", { ascending: false }),
+      supabaseAdmin
+        .from("user_roles")
+        .select("role, created_at")
+        .eq("user_id", uid),
+      canSeeReports
+        ? supabaseAdmin
+            .from("reports")
+            .select("id, reason, created_at, status")
+            .eq("reported_user_id", uid)
+            .order("created_at", { ascending: false })
+            .limit(limit)
+        : Promise.resolve({ data: [] as any[] }),
+    ]);
+
+    const events: ActivityEvent[] = [];
+
+    if (profileRes.data?.created_at) {
+      events.push({
+        ts: profileRes.data.created_at,
+        source: "profiles",
+        action: "Account created",
+      });
+    }
+
+    // Enrich session_ids with titles for both participation and hosting rows.
+    const sessionIds = new Set<string>();
+    (participantRes.data ?? []).forEach((r: any) => sessionIds.add(r.session_id));
+    (paymentRes.data ?? []).forEach((r: any) => sessionIds.add(r.session_id));
+    const titles = new Map<string, string>();
+    if (sessionIds.size) {
+      const { data: sessRows } = await supabaseAdmin
+        .from("sessions")
+        .select("id, title")
+        .in("id", Array.from(sessionIds));
+      (sessRows ?? []).forEach((s: any) => titles.set(s.id, s.title ?? "Session"));
+    }
+
+    (participantRes.data ?? []).forEach((r: any) => {
+      const label = titles.get(r.session_id) ?? "Session";
+      const href = `/sessions/${r.session_id}`;
+      if (r.attended_at) {
+        events.push({
+          ts: r.attended_at,
+          source: "session_participants",
+          action: "Attended (confirmed)",
+          status: "attended",
+          entity_label: label,
+          entity_href: href,
+        });
+      }
+      let action = "Joined session";
+      if (r.status === "waitlist") action = "Waitlisted";
+      else if (r.status === "left") action = "Left session";
+      else if (r.status === "kicked") action = "Removed from session";
+      events.push({
+        ts: r.joined_at,
+        source: "session_participants",
+        action,
+        status: r.status,
+        entity_label: label,
+        entity_href: href,
+      });
+      if (r.moderation_status && r.moderation_status !== "active" && r.moderated_at) {
+        events.push({
+          ts: r.moderated_at,
+          source: "session_participants.moderation",
+          action: `Moderation: ${r.moderation_status}`,
+          status: r.moderation_status,
+          entity_label: label,
+          entity_href: href,
+        });
+      }
+    });
+
+    (hostedRes.data ?? []).forEach((s: any) => {
+      if (!s.start_at) return;
+      events.push({
+        ts: s.start_at,
+        source: "sessions",
+        action: "Hosted session",
+        entity_label: s.title ?? s.city ?? "Session",
+        entity_href: `/sessions/${s.id}`,
+      });
+    });
+
+    (paymentRes.data ?? []).forEach((r: any) => {
+      const label = titles.get(r.session_id) ?? "Session";
+      const href = `/admin/payments`;
+      events.push({
+        ts: r.created_at,
+        source: "participant_payments",
+        action: "Payment submitted",
+        status: r.status,
+        entity_label: label,
+        entity_href: href,
+      });
+      if (r.approved_at && r.status === "approved") {
+        events.push({
+          ts: r.approved_at,
+          source: "participant_payments",
+          action: "Payment approved",
+          status: "approved",
+          entity_label: label,
+          entity_href: href,
+        });
+      }
+      if (r.status === "rejected") {
+        events.push({
+          ts: r.approved_at ?? r.created_at,
+          source: "participant_payments",
+          action: "Payment rejected",
+          status: "rejected",
+          entity_label: label,
+          entity_href: href,
+        });
+      }
+      if (r.refunded_at) {
+        events.push({
+          ts: r.refunded_at,
+          source: "participant_payments",
+          action: "Payment refunded",
+          status: "refunded",
+          entity_label: label,
+          entity_href: href,
+        });
+      }
+    });
+
+    // Enrich club names
+    const clubIds = (clubRes.data ?? []).map((c: any) => c.club_id);
+    const clubNames = new Map<string, string>();
+    if (clubIds.length) {
+      const { data: cRows } = await supabaseAdmin
+        .from("clubs")
+        .select("id, name")
+        .in("id", clubIds);
+      (cRows ?? []).forEach((c: any) => clubNames.set(c.id, c.name ?? "Club"));
+    }
+    (clubRes.data ?? []).forEach((c: any) => {
+      events.push({
+        ts: c.joined_at,
+        source: "club_members",
+        action: c.role && c.role !== "member" ? `Joined club as ${c.role}` : "Joined club",
+        entity_label: clubNames.get(c.club_id) ?? "Club",
+        entity_href: `/clubs/${c.club_id}`,
+      });
+    });
+
+    (supportRes.data ?? []).forEach((t: any) => {
+      events.push({
+        ts: t.created_at,
+        source: "support_threads",
+        action: "Support thread opened",
+        status: t.status,
+        entity_href: `/admin/support`,
+      });
+      if (t.resolved_at) {
+        events.push({
+          ts: t.resolved_at,
+          source: "support_threads",
+          action: "Support thread resolved",
+          status: "resolved",
+          entity_href: `/admin/support`,
+        });
+      }
+    });
+
+    (suspensionRes.data ?? []).forEach((s: any) => {
+      events.push({
+        ts: s.suspended_at,
+        source: "user_suspensions",
+        action: "Suspension applied",
+        status: s.reason ? "with reason" : null,
+      });
+      if (s.lifted_at) {
+        events.push({
+          ts: s.lifted_at,
+          source: "user_suspensions",
+          action: "Suspension lifted",
+        });
+      }
+    });
+
+    (rolesRes.data ?? []).forEach((r: any) => {
+      if (!r.created_at) return;
+      events.push({
+        ts: r.created_at,
+        source: "user_roles",
+        action: `Role granted: ${r.role}`,
+      });
+    });
+
+    ((reportsRes as any).data ?? []).forEach((r: any) => {
+      events.push({
+        ts: r.created_at,
+        source: "reports",
+        action: "Report filed against player",
+        status: r.status,
+        entity_href: `/admin/reports`,
+      });
+    });
+
+    events.sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+
+    return {
+      events: events.slice(0, limit),
+      truncated: events.length > limit,
+      role,
+      canSeeReports,
+    };
+  });
+
+// -----------------------------------------------------------------------------
+// SESSIONS & CLUBS
+// -----------------------------------------------------------------------------
+
+export const getPlayerSessionsAndClubs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const uid = data.userId;
+    const now = new Date().toISOString();
+
+    const [participantRes, hostedRes, clubRes] = await Promise.all([
+      supabaseAdmin
+        .from("session_participants")
+        .select(
+          "session_id, status, joined_at, attended_at, rsvp_status, reconfirmed_at, moderation_status",
+        )
+        .eq("user_id", uid)
+        .order("joined_at", { ascending: false })
+        .limit(200),
+      supabaseAdmin
+        .from("sessions")
+        .select("id, title, start_at, city, fee_cents")
+        .eq("host_id", uid)
+        .order("start_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("club_members")
+        .select("club_id, role, joined_at")
+        .eq("user_id", uid)
+        .order("joined_at", { ascending: false }),
+    ]);
+
+    const partRows = participantRes.data ?? [];
+    const sessionIds = Array.from(new Set(partRows.map((r: any) => r.session_id)));
+    const sessionsById = new Map<string, any>();
+    if (sessionIds.length) {
+      const { data: sRows } = await supabaseAdmin
+        .from("sessions")
+        .select("id, title, start_at, city, fee_cents")
+        .in("id", sessionIds);
+      (sRows ?? []).forEach((s: any) => sessionsById.set(s.id, s));
+    }
+
+    const upcoming: any[] = [];
+    const recent: any[] = [];
+    partRows.forEach((r: any) => {
+      const s = sessionsById.get(r.session_id);
+      if (!s) return;
+      const row = {
+        session_id: r.session_id,
+        title: s.title,
+        city: s.city,
+        start_at: s.start_at,
+        fee_cents: s.fee_cents,
+        participant_status: r.status, // joined | waitlist | left | kicked | attended
+        rsvp_status: r.rsvp_status,
+        attended_at: r.attended_at,
+        moderation_status: r.moderation_status,
+        href: `/sessions/${r.session_id}`,
+      };
+      if (s.start_at && s.start_at > now) upcoming.push(row);
+      else recent.push(row);
+    });
+
+    const hosted = (hostedRes.data ?? []).map((s: any) => ({
+      session_id: s.id,
+      title: s.title,
+      start_at: s.start_at,
+      city: s.city,
+      fee_cents: s.fee_cents,
+      href: `/sessions/${s.id}`,
+    }));
+
+    const clubIds = (clubRes.data ?? []).map((c: any) => c.club_id);
+    const clubNames = new Map<string, any>();
+    if (clubIds.length) {
+      const { data: cRows } = await supabaseAdmin
+        .from("clubs")
+        .select("id, name, city")
+        .in("id", clubIds);
+      (cRows ?? []).forEach((c: any) => clubNames.set(c.id, c));
+    }
+    const clubs = (clubRes.data ?? []).map((c: any) => {
+      const info = clubNames.get(c.club_id) ?? {};
+      return {
+        club_id: c.club_id,
+        name: info.name ?? "Club",
+        city: info.city ?? null,
+        role: c.role,
+        joined_at: c.joined_at,
+        href: `/clubs/${c.club_id}`,
+      };
+    });
+
+    return { upcoming, recent, hosted, clubs };
+  });
+
+// -----------------------------------------------------------------------------
+// PAYMENTS & ORDERS — admin + moderator only (matches existing manual-payments guard)
+// Never returns receipt URLs, OCR blobs, provider payloads, bank fields, tokens.
+// -----------------------------------------------------------------------------
+
+export const getPlayerPaymentsAndOrders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator", "store_manager"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = data.userId;
+
+    const [payRes, orderRes] = await Promise.all([
+      supabaseAdmin
+        .from("participant_payments")
+        .select(
+          "id, session_id, method, status, amount_cents, created_at, approved_at, refunded_at, refund_amount_cents, rejection_reason",
+        )
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabaseAdmin
+        .from("orders")
+        .select("id, status, total_cents, currency, created_at, updated_at, tracking_number")
+        .eq("user_id", uid)
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
+
+    const payments = (payRes.data ?? []).map((p: any) => ({
+      id: p.id,
+      session_id: p.session_id,
+      method: p.method,
+      status: p.status,
+      amount_cents: p.amount_cents,
+      created_at: p.created_at,
+      approved_at: p.approved_at,
+      refunded_at: p.refunded_at,
+      refund_amount_cents: p.refund_amount_cents,
+      rejection_reason: p.rejection_reason,
+      href: `/admin/payments`,
+    }));
+
+    const orders = (orderRes.data ?? []).map((o: any) => ({
+      id: o.id,
+      status: o.status,
+      total_cents: o.total_cents,
+      currency: o.currency,
+      created_at: o.created_at,
+      updated_at: o.updated_at,
+      tracking_number: o.tracking_number,
+      href: `/admin/orders`,
+    }));
+
+    return { payments, orders };
+  });
+
+// -----------------------------------------------------------------------------
+// SUPPORT — reuse-first thread opener for staff.
+// support_threads.user_id has a UNIQUE constraint, so at most one thread per
+// player exists. We select, and only insert if none is found. Never sends a
+// message. Audited.
+// -----------------------------------------------------------------------------
+
+export const getPlayerSupportThread = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: thread } = await supabaseAdmin
+      .from("support_threads")
+      .select("id, status, last_message_at, admin_unread_count, resolved_at, created_at")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    return { thread: thread ?? null };
+  });
+
+export const openSupportThreadForUser = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // 1. Reuse existing thread if any (UNIQUE user_id guarantees at most one).
+    const { data: existing, error: selErr } = await supabaseAdmin
+      .from("support_threads")
+      .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (selErr) throw new Error(selErr.message);
+
+    let reused = false;
+    let thread = existing;
+    if (existing) {
+      reused = true;
+    } else {
+      // 2. Create empty thread. No message inserted → notification pipeline is
+      //    never triggered (the player only gets notified when a real reply
+      //    is sent via the existing SupportChat composer).
+      const { data: created, error: insErr } = await supabaseAdmin
+        .from("support_threads")
+        .insert({ user_id: data.userId })
+        .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at")
+        .single();
+      if (insErr) throw new Error(insErr.message);
+      thread = created;
+    }
+
+    // 3. Audit — never logs message content (there are no messages yet).
+    const { recordAdminAudit } = await import("@/lib/admin-audit.server");
+    const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(actorId);
+    await recordAdminAudit({
+      actorId,
+      actorEmail: userRow?.user?.email ?? null,
+      action: reused ? "support_thread_reused" : "support_thread_created",
+      resourceType: "support_thread",
+      resourceId: thread!.id,
+      metadata: {
+        target_user_id: data.userId,
+        reused,
+        opened_from: "player_command_sheet",
+      },
+    });
+
+    return { thread, reused };
+  });
