@@ -697,14 +697,25 @@ function Metric({
   );
 }
 
-function UserDebugPanel() {
+function UserDebugPanel({
+  target,
+  setTarget,
+  initialInput,
+}: {
+  target: string | null;
+  setTarget: (id: string | null) => void;
+  initialInput?: string;
+}) {
   const debugFn = useServerFn(debugUserOnboarding);
-  const [input, setInput] = useState("");
-  const [target, setTarget] = useState<string | null>(null);
+  const [input, setInput] = useState(initialInput ?? "");
+  useEffect(() => {
+    if (initialInput) setInput(initialInput);
+  }, [initialInput]);
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       input.trim(),
     );
+
 
   const { data, isFetching, error } = useQuery({
     queryKey: ["onboarding-user-debug", target],
