@@ -63,7 +63,7 @@ export const SponsorDock = memo(SponsorDockInner);
 
 /* ───────────────────────── Partner wall ───────────────────────── */
 
-function PartnerWall({
+export function PartnerWall({
   sponsors,
   className,
   label,
