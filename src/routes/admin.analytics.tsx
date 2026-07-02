@@ -783,9 +783,20 @@ function UserDebugPanel({
 }) {
   const debugFn = useServerFn(debugUserOnboarding);
   const [input, setInput] = useState(initialInput ?? "");
+  const [highlight, setHighlight] = useState<null | "client" | "motivation">(null);
   useEffect(() => {
     if (initialInput) setInput(initialInput);
   }, [initialInput]);
+  const jumpTo = (kind: "client" | "motivation") => {
+    const id = kind === "client" ? "user-debug-client-errors" : "user-debug-motivation-errors";
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setHighlight(kind);
+    window.setTimeout(() => setHighlight((h) => (h === kind ? null : h)), 2200);
+  };
+  const highlightCls = (kind: "client" | "motivation") =>
+    highlight === kind
+      ? "ring-2 ring-emerald-400/70 shadow-[0_0_0_4px_rgba(16,185,129,0.15)] transition-shadow duration-500"
+      : "transition-shadow duration-500";
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       input.trim(),
