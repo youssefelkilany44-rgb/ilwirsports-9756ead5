@@ -367,6 +367,7 @@ function PlayerCommandCenterPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Player</TableHead>
+                  <TableHead>Account kind</TableHead>
                   <TableHead>City</TableHead>
                   <TableHead>Roles</TableHead>
                   <TableHead>Account state</TableHead>
