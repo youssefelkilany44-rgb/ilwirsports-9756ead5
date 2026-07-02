@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin-users.functions";
 import {
   getAccountClassificationCounts,
+  getProfileIntegrityReport,
   getAccountClassificationsForUsers,
   classifyAccount,
 } from "@/lib/admin-player-command.functions";
