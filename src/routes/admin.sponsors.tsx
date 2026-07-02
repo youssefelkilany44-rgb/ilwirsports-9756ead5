@@ -1161,9 +1161,22 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   return (
     <div className="mt-6 space-y-6">
+      {/* GUIDE — adding a sponsor logo */}
+      <AdminTabGuide
+        title="Adding a sponsor logo to /play"
+        summary="Sponsor artwork is uploaded once in the All Sponsors tab, then made visible on /play from this tab."
+        storageKey="play-sponsors-guide"
+        bullets={[
+          "Open the 'All Sponsors' tab (top of this page) and click '+ New sponsor' — upload the logo (SVG or transparent PNG) and fill in the sponsor name, tier and website.",
+          "Return to the 'Play Page' tab (this tab) — the new sponsor now appears in the table below.",
+          "Tick 'Show on /play' and set the order number (lower numbers show first). Saves automatically.",
+        ]}
+      />
+
       {/* SECTION A — Sponsors on /play */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 backdrop-blur-sm">
         <h2 className="font-display text-lg font-bold text-emerald-50">Sponsors on /play</h2>
+
         <p className="mt-1 text-xs text-emerald-200/50">
           Toggle visibility and order of sponsors shown on the public /play landing page.
         </p>
