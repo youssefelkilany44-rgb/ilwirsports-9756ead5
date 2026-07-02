@@ -250,7 +250,7 @@ function FunnelColumn({
 }: {
   title: string;
   tone: "emerald" | "cyan" | "gold";
-  counts: Record<string, number>;
+  counts: StageCounts;
   icon?: React.ReactNode;
 }) {
   const top = counts[STAGES[0].key] || 0;
