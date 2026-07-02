@@ -456,6 +456,13 @@ function PlayPage() {
     >
       <style>{`
         @keyframes ilwir-play-shimmer { from { left: -60%; } to { left: 130%; } }
+        @keyframes ilwir-celebrate-pop { 0% { transform: scale(0.7); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes ilwir-celebrate-check { 0% { transform: scale(0); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
+        .play-celebrate { animation: ilwir-celebrate-pop 420ms cubic-bezier(.22,1,.36,1); }
+        .play-celebrate-check { animation: ilwir-celebrate-check 520ms cubic-bezier(.22,1,.36,1); }
+        @media (prefers-reduced-motion: reduce) {
+          .play-celebrate, .play-celebrate-check { animation: none !important; }
+        }
         .play-shimmer::before {
           content: "";
           position: absolute;
