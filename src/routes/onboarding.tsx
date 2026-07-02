@@ -598,7 +598,7 @@ function OnboardingPage() {
     }
   }, []);
 
-  const total = 6;
+  const total = ONBOARDING_TOTAL_STEPS;
   const mergedSubCount =
     (picked.sports.length > 0 ? 1 : 0) +
     (picked.gender === "male" || picked.gender === "female" ? 1 : 0) +
