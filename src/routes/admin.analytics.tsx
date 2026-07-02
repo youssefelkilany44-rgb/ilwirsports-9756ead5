@@ -377,9 +377,53 @@ function AdminAnalyticsPage() {
       </section>
 
       <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+            Per-step unique users {filterSport !== "all" && <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">sport: {filterSport}</span>}
+          </h2>
+          <span className="text-[10px] text-emerald-200/50">Same date range as CSV exports</span>
+        </div>
+        <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+          {funnel.steps.map((s) => {
+            const max = Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed);
+            const h = (s.count / max) * 100;
+            return (
+              <div key={s.step} className="flex flex-1 flex-col items-center gap-1">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-t bg-gradient-to-t from-emerald-600 to-emerald-300 transition-all"
+                    style={{ height: `${h}%`, minHeight: s.count > 0 ? "2px" : "0" }}
+                    title={`${s.label}: ${s.count} users`}
+                  />
+                </div>
+                <div className="text-[9px] text-emerald-100">{s.count}</div>
+                <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-emerald-200/50">
+                  {s.step + 1}
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex flex-1 flex-col items-center gap-1">
+            <div className="flex w-full flex-1 items-end">
+              <div
+                className="w-full rounded-t bg-gradient-to-t from-amber-600 to-amber-300"
+                style={{
+                  height: `${(funnel.completed / Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed)) * 100}%`,
+                  minHeight: funnel.completed > 0 ? "2px" : "0",
+                }}
+                title={`Completed: ${funnel.completed}`}
+              />
+            </div>
+            <div className="text-[9px] text-amber-100">{funnel.completed}</div>
+            <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-amber-200/70">
+              done
+            </div>
+          </div>
+        </div>
         <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
           Funnel
         </h2>
+
         <div className="space-y-2">
           {funnel.steps.map((s, i) => {
             const prev = i === 0 ? s.count : funnel.steps[i - 1].count;
