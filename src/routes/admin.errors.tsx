@@ -350,9 +350,23 @@ function ClientErrorsPage() {
 
 function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   const fn = useServerFn(getErrorOccurrences);
+  const [routeFilter, setRouteFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [windowH, setWindowH] = useState<"1" | "24" | "168" | "720" | "">("");
+  const [sort, setSort] = useState<"occurred_desc" | "occurred_asc">("occurred_desc");
+  const fromIso = useMemo(() => {
+    if (!windowH) return undefined;
+    return new Date(Date.now() - Number(windowH) * 3600_000).toISOString();
+  }, [windowH]);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["error-occurrences", dedupeKey],
-    queryFn: () => fn({ data: { dedupe_key: dedupeKey, limit: 50 } }),
+    queryKey: ["error-occurrences", dedupeKey, routeFilter, sourceFilter, windowH, sort],
+    queryFn: () => fn({ data: {
+      dedupe_key: dedupeKey, limit: 100,
+      route: routeFilter || undefined,
+      source: sourceFilter || undefined,
+      from: fromIso,
+      sort,
+    } }),
     staleTime: 15_000,
   });
   return (
