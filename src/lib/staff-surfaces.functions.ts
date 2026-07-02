@@ -422,6 +422,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
           displayName: prof?.display_name ?? prof?.username ?? "Player",
           username: prof?.username ?? null,
           avatarUrl: prof?.avatar_url ?? null,
+          isVerified: !!prof?.is_verified,
         };
       }),
     };
