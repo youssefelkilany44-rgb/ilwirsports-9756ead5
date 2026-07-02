@@ -239,7 +239,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
           className="adsbygoogle"
           style={{ display: "block", width: "100%" }}
           data-ad-client="ca-pub-8601180242474373"
-          data-ad-slot={AD_SLOT_ID}
+          data-ad-slot={effectiveSlotId}
           data-ad-format="auto"
           data-full-width-responsive="true"
         />
