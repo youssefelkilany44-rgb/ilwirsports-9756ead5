@@ -241,6 +241,46 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+/**
+ * Admin: parse a pasted Adsterra Native Banner snippet and atomically upsert
+ * BOTH `adsterra_script_url` and `adsterra_container_id`. Rejects the write
+ * with a clear error if the snippet doesn't contain a recognizable
+ * `<script src="…">` and matching `<div id="container-…">`.
+ */
+export const saveAdsterraSnippet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ snippet: z.string().max(4000) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPlayPageAdmin(supabase, userId);
+    const parsed = parseAdsterraSnippet(data.snippet);
+    if (!parsed) {
+      throw new Error(
+        'Invalid Adsterra snippet — paste the FULL code from your Adsterra dashboard (a <script src="…invoke.js"> tag AND a matching <div id="container-…">).',
+      );
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const now = new Date().toISOString();
+    const { error } = await supabaseAdmin.from("play_page_config").upsert([
+      { key: "adsterra_script_url", value: parsed.scriptUrl as never, updated_at: now },
+      { key: "adsterra_container_id", value: parsed.containerId as never, updated_at: now },
+    ]);
+    if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: userId,
+      actorEmail: null,
+      action: "play_page.adsterra.snippet",
+      resourceType: "play_page_config",
+      resourceId: "adsterra",
+      metadata: parsed,
+    }).catch(() => {});
+    return { ok: true as const, ...parsed };
+  });
+
+
+
 /** Admin: update a sponsor's /play-page visibility and order. */
 export const updateSponsorPlayPage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
