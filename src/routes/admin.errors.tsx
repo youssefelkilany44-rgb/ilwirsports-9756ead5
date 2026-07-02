@@ -1,18 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { getErrorOccurrences, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
-import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
+import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon, Download, ExternalLink } from "lucide-react";
+import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 
 export const Route = createFileRoute("/admin/errors")({
   head: () => ({
