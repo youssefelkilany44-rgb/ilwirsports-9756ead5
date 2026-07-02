@@ -7,17 +7,14 @@
  *   3) Create <script async data-cfasync="false" src="<stored script URL>">
  *      via document.createElement (never inline JSX) and append to host.
  *
- * A dataset-flag on the host guards against double-injection on re-render.
- * On unmount the host is cleared. While the vendor script hasn't loaded (or
- * a config value is missing / consent denied / ad-blocker detected) we show
- * the SAME premium placeholder card AdSlot.tsx uses for Google AdSense —
- * the placeholder disappears the moment the real script loads.
+ * On failure or timeout, a small on-page error card is shown with the last
+ * error / timeout info and a Retry button that re-injects the script.
  *
- * Debug: shares the AdSlot debug surface (`?adDebug=1`, `window.__ilwirAdDebug`,
- * `localStorage["ilwir:adDebug"] === "1"`). Logs: saved URL, resolved container
- * id, script load / fail, blocker/consent state.
+ * Accessibility: the outer wrapper is a labelled region ("Sponsored advertisement"),
+ * status updates ride on a polite live region so screen readers hear loading /
+ * failure transitions.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AdSlot } from "@/components/ads/AdSlot";
 
 type Props = {
@@ -27,7 +24,9 @@ type Props = {
   paddingX?: number;
 };
 
-type State = "idle" | "loading" | "loaded" | "error" | "blocked";
+type State = "idle" | "loading" | "loaded" | "error" | "blocked" | "timeout";
+
+const LOAD_TIMEOUT_MS = 8000;
 
 function isAdDebug(): boolean {
   if (typeof window === "undefined") return false;
@@ -55,6 +54,9 @@ export function AdsterraNativeBanner({
 }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState<State>("idle");
+  const [lastError, setLastError] = useState<string>("");
+  const [lastEventAt, setLastEventAt] = useState<string>("");
+  const [retryTick, setRetryTick] = useState(0);
 
   const configured = enabled && !!scriptUrl && !!containerId;
 
@@ -72,11 +74,13 @@ export function AdsterraNativeBanner({
       !!(window as unknown as { __ilwirAdsBlocked?: boolean }).__ilwirAdsBlocked;
     if (blocked) {
       setState("blocked");
+      setLastError("Ad blocker detected");
+      setLastEventAt(new Date().toISOString());
       debugLog("blocked", { scriptUrl, containerId });
       return;
     }
 
-    // Clear any prior content on this host (back/forward nav re-mount path).
+    // Clear any prior content on this host (back/forward nav or retry re-mount).
     host.innerHTML = "";
     delete host.dataset.injected;
 
@@ -86,29 +90,50 @@ export function AdsterraNativeBanner({
     container.style.width = "100%";
     host.appendChild(container);
 
-    // Guard against re-injection racing in StrictMode.
     if (host.dataset.injected === "1") return;
     host.dataset.injected = "1";
 
     setState("loading");
-    debugLog("inject", { scriptUrl, containerId });
+    setLastError("");
+    setLastEventAt(new Date().toISOString());
+    debugLog("inject", { scriptUrl, containerId, retry: retryTick });
 
     // 2) Script.
     const s = document.createElement("script");
     s.async = true;
     s.setAttribute("data-cfasync", "false");
     s.src = scriptUrl!;
+
+    const timeoutId = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev === "loading") {
+          setLastError(`Script did not load within ${Math.round(LOAD_TIMEOUT_MS / 1000)}s`);
+          setLastEventAt(new Date().toISOString());
+          debugLog("timeout", { scriptUrl, containerId });
+          return "timeout";
+        }
+        return prev;
+      });
+    }, LOAD_TIMEOUT_MS);
+
     s.onload = () => {
+      window.clearTimeout(timeoutId);
       setState("loaded");
+      setLastError("");
+      setLastEventAt(new Date().toISOString());
       debugLog("loaded", { scriptUrl, containerId });
     };
     s.onerror = (ev) => {
+      window.clearTimeout(timeoutId);
       setState("error");
+      setLastError(`Script failed to load (${String(ev) || "network error"})`);
+      setLastEventAt(new Date().toISOString());
       debugLog("error", { scriptUrl, containerId, ev: String(ev) });
     };
     host.appendChild(s);
 
     return () => {
+      window.clearTimeout(timeoutId);
       try {
         host.innerHTML = "";
         delete host.dataset.injected;
@@ -116,12 +141,32 @@ export function AdsterraNativeBanner({
         /* no-op */
       }
     };
-  }, [configured, scriptUrl, containerId, enabled]);
+  }, [configured, scriptUrl, containerId, enabled, retryTick]);
+
+  const handleRetry = useCallback(() => {
+    setRetryTick((n) => n + 1);
+  }, []);
 
   const showPlaceholder = state !== "loaded";
+  const isFailure = state === "error" || state === "timeout" || state === "blocked";
+
+  const statusMsg =
+    state === "loaded"
+      ? "Sponsored advertisement loaded."
+      : state === "loading"
+        ? "Loading sponsored advertisement…"
+        : state === "timeout"
+          ? "Sponsored advertisement timed out."
+          : state === "error"
+            ? "Sponsored advertisement failed to load."
+            : state === "blocked"
+              ? "Sponsored advertisement blocked."
+              : "Sponsored advertisement placeholder shown.";
 
   return (
-    <div
+    <section
+      role="region"
+      aria-label="Sponsored advertisement"
       style={{
         paddingLeft: paddingX,
         paddingRight: paddingX,
@@ -137,6 +182,7 @@ export function AdsterraNativeBanner({
       data-adsterra-state={state}
     >
       <div
+        aria-hidden="true"
         style={{
           fontSize: 10,
           letterSpacing: "0.28em",
@@ -148,18 +194,31 @@ export function AdsterraNativeBanner({
       >
         Sponsored
       </div>
+
+      {/* Polite live region — announces state transitions to assistive tech. */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="play-adsterra-status"
+      >
+        {statusMsg}
+      </div>
+
       <div style={{ position: "relative", width: "100%", maxWidth: 480 }}>
         {/* Host stays mounted so the vendor script can find its container. */}
         <div
           ref={hostRef}
           data-testid="play-adsterra-slot"
+          aria-label="Sponsored advertisement content"
           style={{
             width: "100%",
             minHeight: state === "loaded" ? 110 : 0,
             visibility: state === "loaded" ? "visible" : "hidden",
           }}
         />
-        {showPlaceholder && (
+        {showPlaceholder && !isFailure && (
           <div
             style={{
               position: state === "idle" ? "relative" : "absolute",
@@ -170,8 +229,38 @@ export function AdsterraNativeBanner({
             <AdSlot paddingX={0} />
           </div>
         )}
+        {isFailure && (
+          <div
+            role="alert"
+            data-testid="play-adsterra-error"
+            className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] px-4 py-3 text-[12px] text-amber-100"
+            style={{ width: "100%" }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-semibold uppercase tracking-wider text-[10px] text-amber-200/80">
+                Sponsored slot unavailable
+              </div>
+              <button
+                type="button"
+                onClick={handleRetry}
+                aria-label="Retry loading sponsored advertisement"
+                className="rounded-md border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-50 transition hover:bg-amber-500/20 focus:outline-none focus:ring-2 focus:ring-amber-400/60"
+              >
+                Retry
+              </button>
+            </div>
+            <div className="mt-1.5 text-amber-100/90">
+              {lastError || "The ad script could not be loaded."}
+            </div>
+            {lastEventAt && (
+              <div className="mt-0.5 text-[10px] text-amber-200/60">
+                Last event: {lastEventAt}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }
 
