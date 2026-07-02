@@ -232,15 +232,17 @@ function AdminAnalyticsPage() {
   return (
     <div className="p-6 space-y-8">
       <AdminTabGuide
-        title="Onboarding Analytics — sign-up wizard funnel"
-        storageKey="analytics"
-        summary="This page tracks the sign-up onboarding wizard only (Welcome → Pick Sports → Skill → Position → Jersey Size). It is NOT session-joining — for that, see the separate Join Funnel page. Numbers below are computed from the date range in the header; adjust From/To to change the on-screen funnel, stats, drop-off table, and CSV exports together."
+        title="Account & Onboarding Analytics"
+        storageKey="analytics-truth-v2"
+        summary="TRUTH LAYER: Accounts are counted from profiles.created_at. Onboarding-complete is profiles.onboarded = true. Browser events help diagnose which onboarding SCREEN a user got stuck on, but missing events do NOT mean the user did not sign up. The synthetic-event backfill is retired."
         bullets={[
-          "Funnel & drop-off count unique users per step and per sport pick (not raw event clicks).",
-          "‘Funnel health check’ compares users marked onboarded in profiles against those who actually emitted the onboarding_completed event.",
-          "Click ‘Re-run backfill’ only when Missing completion > 0 — it emits the missing completion event for those users so charts stop under-counting; safe to re-run.",
+          "Top cards = real profile data. Everything below is best-effort browser telemetry.",
+          "Amber ‘Telemetry coverage gap’ means the browser event was dropped — investigate the step, don’t fabricate events.",
+          "Date range controls all cards and CSVs together.",
         ]}
       />
+      <AccountsTruthCards from={filterFrom} to={filterTo} />
+
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">
