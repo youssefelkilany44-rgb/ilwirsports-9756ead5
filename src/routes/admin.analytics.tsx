@@ -62,6 +62,10 @@ function AdminAnalyticsPage() {
   const [filterFrom, setFilterFrom] = useState<string>(defaultFromDate);
   const [filterTo, setFilterTo] = useState<string>(defaultToDate);
   const [filterStep, setFilterStep] = useState<string>("all");
+  const [filterSport, setFilterSport] = useState<string>("all");
+  const [debugTarget, setDebugTarget] = useState<string | null>(null);
+  const [pendingInspect, setPendingInspect] = useState<string>("");
+
 
   useEffect(() => {
     (async () => {
@@ -134,14 +138,25 @@ function AdminAnalyticsPage() {
       sportPicks[sport] = users.size;
     }
 
-    const steps = STEPS.map((s) => ({
-      ...s,
-      count: stepUsers[s.step].size,
-    }));
-    const completed = completedUsers.size;
+    const steps = STEPS.map((s) => {
+      const users = stepUsers[s.step];
+      const filtered =
+        filterSport === "all"
+          ? users
+          : new Set(
+              [...users].filter((uid) => pickedByUser.get(uid)?.has(filterSport)),
+            );
+      return { ...s, count: filtered.size };
+    });
+    const completed =
+      filterSport === "all"
+        ? completedUsers.size
+        : [...completedUsers].filter((uid) => pickedByUser.get(uid)?.has(filterSport)).length;
 
-    return { steps, completed, sportPicks, droppedAfterPick };
-  }, [filteredRows]);
+    const allSports = Object.keys(sportPickers).sort();
+    return { steps, completed, sportPicks, droppedAfterPick, allSports };
+  }, [filteredRows, filterSport]);
+
 
   if (err) {
     return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
@@ -269,8 +284,22 @@ function AdminAnalyticsPage() {
               ))}
             </select>
           </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Sport
+            <select
+              value={filterSport}
+              onChange={(e) => setFilterSport(e.target.value)}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            >
+              <option value="all">All sports</option>
+              {funnel.allSports.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </label>
           <button
             onClick={exportEvents}
+
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
           >
             <Download className="h-3.5 w-3.5" /> Events CSV
@@ -290,7 +319,25 @@ function AdminAnalyticsPage() {
         </div>
       </header>
 
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-emerald-100"
+      >
+        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-emerald-100">
+          Range in sync
+        </span>
+        <span className="text-emerald-200/80">
+          On-screen funnel + all CSV exports use <b>{filterFrom || "—"}</b> → <b>{filterTo || "—"}</b>
+          {filterSport !== "all" && <> · sport = <b>{filterSport}</b></>}
+          {filterStep !== "all" && <> · step filter (events CSV) = <b>{filterStep}</b></>}
+          {" · "}
+          <b>{filteredRows?.length ?? 0}</b> events in window
+        </span>
+      </div>
+
       <Tabs defaultValue="onboarding">
+
         <TabsList>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           <TabsTrigger value="users">Users</TabsTrigger>
@@ -299,9 +346,24 @@ function AdminAnalyticsPage() {
         <TabsContent value="onboarding" className="space-y-8">
           <DebugOverlayToggle />
 
-          <FunnelHealthPanel />
+          <FunnelHealthPanel
+            onInspect={(id) => {
+              setDebugTarget(id);
+              setPendingInspect(id);
+              requestAnimationFrame(() => {
+                document
+                  .getElementById("user-debug-panel")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              });
+            }}
+          />
 
-          <UserDebugPanel />
+          <UserDebugPanel
+            target={debugTarget}
+            setTarget={setDebugTarget}
+            initialInput={pendingInspect}
+          />
+
 
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -315,9 +377,53 @@ function AdminAnalyticsPage() {
       </section>
 
       <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+            Per-step unique users {filterSport !== "all" && <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">sport: {filterSport}</span>}
+          </h2>
+          <span className="text-[10px] text-emerald-200/50">Same date range as CSV exports</span>
+        </div>
+        <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+          {funnel.steps.map((s) => {
+            const max = Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed);
+            const h = (s.count / max) * 100;
+            return (
+              <div key={s.step} className="flex flex-1 flex-col items-center gap-1">
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-t bg-gradient-to-t from-emerald-600 to-emerald-300 transition-all"
+                    style={{ height: `${h}%`, minHeight: s.count > 0 ? "2px" : "0" }}
+                    title={`${s.label}: ${s.count} users`}
+                  />
+                </div>
+                <div className="text-[9px] text-emerald-100">{s.count}</div>
+                <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-emerald-200/50">
+                  {s.step + 1}
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex flex-1 flex-col items-center gap-1">
+            <div className="flex w-full flex-1 items-end">
+              <div
+                className="w-full rounded-t bg-gradient-to-t from-amber-600 to-amber-300"
+                style={{
+                  height: `${(funnel.completed / Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed)) * 100}%`,
+                  minHeight: funnel.completed > 0 ? "2px" : "0",
+                }}
+                title={`Completed: ${funnel.completed}`}
+              />
+            </div>
+            <div className="text-[9px] text-amber-100">{funnel.completed}</div>
+            <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-amber-200/70">
+              done
+            </div>
+          </div>
+        </div>
         <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
           Funnel
         </h2>
+
         <div className="space-y-2">
           {funnel.steps.map((s, i) => {
             const prev = i === 0 ? s.count : funnel.steps[i - 1].count;
@@ -479,7 +585,7 @@ function DebugOverlayToggle() {
   );
 }
 
-function FunnelHealthPanel() {
+function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void }) {
   const qc = useQueryClient();
   const healthFn = useServerFn(getOnboardingFunnelHealth);
   const backfillFn = useServerFn(runOnboardingBackfill);
@@ -492,6 +598,7 @@ function FunnelHealthPanel() {
     mutationFn: () => backfillFn({}),
     onSuccess: (r: any) => {
       toast.success(
+
         r.inserted
           ? `Backfilled ${r.inserted} of ${r.candidates} missing completion event(s).`
           : "No missing completion events found.",
@@ -548,13 +655,24 @@ function FunnelHealthPanel() {
               <summary className="cursor-pointer text-amber-200">
                 {data.sample_missing_user_ids.length} sample user_id(s)
               </summary>
-              <ul className="mt-2 space-y-0.5 font-mono text-[10px]">
+              <ul className="mt-2 space-y-1 font-mono text-[10px]">
                 {data.sample_missing_user_ids.map((id: string) => (
-                  <li key={id} className="truncate text-emerald-200/70">
-                    {id}
+                  <li
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1"
+                  >
+                    <span className="truncate text-emerald-200/70">{id}</span>
+                    <button
+                      type="button"
+                      onClick={() => onInspect(id)}
+                      className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] uppercase tracking-widest text-emerald-100 hover:bg-emerald-500/20"
+                    >
+                      View details
+                    </button>
                   </li>
                 ))}
               </ul>
+
             </details>
           )}
         </div>
@@ -566,7 +684,20 @@ function FunnelHealthPanel() {
             <RefreshCw className="h-3.5 w-3.5" /> Recheck
           </button>
           <button
-            onClick={() => m.mutate()}
+            onClick={() => {
+              const missing = data?.missing_completed_count ?? 0;
+              const sample = data?.sample_missing_user_ids?.length ?? 0;
+              const ok = window.confirm(
+                `Re-run onboarding backfill?\n\n` +
+                  `This will emit a synthetic onboarding_completed event for approximately ${missing} user(s) ` +
+                  `(sample shows ${sample} id(s)) who are marked onboarded in profiles but never fired the event.\n\n` +
+                  `• Writes to analytics_events (INSERT only, never deletes)\n` +
+                  `• Backfilled events are timestamped now, not historically\n` +
+                  `• Safe to re-run — duplicates are prevented server-side\n\n` +
+                  `Continue?`,
+              );
+              if (ok) m.mutate();
+            }}
             disabled={m.isPending || !drift}
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -577,6 +708,7 @@ function FunnelHealthPanel() {
             )}
             Re-run backfill
           </button>
+
         </div>
       </div>
     </section>
@@ -609,14 +741,25 @@ function Metric({
   );
 }
 
-function UserDebugPanel() {
+function UserDebugPanel({
+  target,
+  setTarget,
+  initialInput,
+}: {
+  target: string | null;
+  setTarget: (id: string | null) => void;
+  initialInput?: string;
+}) {
   const debugFn = useServerFn(debugUserOnboarding);
-  const [input, setInput] = useState("");
-  const [target, setTarget] = useState<string | null>(null);
+  const [input, setInput] = useState(initialInput ?? "");
+  useEffect(() => {
+    if (initialInput) setInput(initialInput);
+  }, [initialInput]);
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       input.trim(),
     );
+
 
   const { data, isFetching, error } = useQuery({
     queryKey: ["onboarding-user-debug", target],
@@ -655,7 +798,7 @@ function UserDebugPanel() {
   });
 
   return (
-    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+    <section id="user-debug-panel" className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 scroll-mt-4">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
@@ -683,7 +826,33 @@ function UserDebugPanel() {
         >
           Inspect
         </button>
+        {target && (
+          <div className="flex flex-wrap items-center gap-1 text-[10px]">
+            <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
+            <a
+              href="#user-debug-client-errors"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("user-debug-client-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+            >
+              client_errors
+            </a>
+            <a
+              href="#user-debug-motivation-errors"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("user-debug-motivation-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+            >
+              motivation_errors
+            </a>
+          </div>
+        )}
       </div>
+
       {error && (
         <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
       )}
@@ -768,7 +937,8 @@ function UserDebugPanel() {
       )}
       {target && (
         <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
-          <div>
+          <div id="user-debug-client-errors" className="scroll-mt-4">
+
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Client errors ({clientErrs?.length ?? 0}) — from client_errors
             </div>
@@ -801,7 +971,8 @@ function UserDebugPanel() {
               </table>
             </div>
           </div>
-          <div>
+          <div id="user-debug-motivation-errors" className="scroll-mt-4">
+
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
             </div>
