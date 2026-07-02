@@ -1005,6 +1005,38 @@ type PlaySponsor = {
   play_page_order: number;
 };
 
+type PlayLinkAdmin = {
+  id: string;
+  label: string;
+  subtitle: string;
+  href: string;
+  external: boolean;
+  enabled: boolean;
+  icon_key: string;
+  stripe_color: string;
+  order: number;
+};
+
+const PLAY_ICON_KEYS = [
+  "shopping-bag",
+  "calendar",
+  "message-circle",
+  "camera",
+  "youtube",
+  "facebook",
+  "tiktok",
+];
+
+const DEFAULT_PLAY_LINKS_ADMIN: PlayLinkAdmin[] = [
+  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
+  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
+  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
+  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
+  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
+  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
+  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: "tiktok", stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+];
+
 function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const qc = useQueryClient();
   const updateSponsor = useServerFn(updateSponsorPlayPage);
@@ -1067,6 +1099,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const adEnabled = config.ad_enabled === true;
   const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
   const adPosition = typeof config.ad_position === "number" ? (config.ad_position as number) : 2;
+
+  // Google AdSense (rendered above Adsterra on /play)
+  const gAdEnabled = config.google_ad_enabled === true;
+  const gAdSlotId = typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
+  const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
+  useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
+
+  // /play action-grid links (admin-editable)
+  const playLinks: PlayLinkAdmin[] = Array.isArray(config.play_links)
+    ? (config.play_links as PlayLinkAdmin[])
+    : DEFAULT_PLAY_LINKS_ADMIN;
 
   const [scriptDraft, setScriptDraft] = useState<string>("");
   useEffect(() => {
@@ -1172,6 +1215,57 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </div>
       </div>
 
+      {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
+      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Renders directly above the Adsterra sponsor block on /play. If left disabled or without a slot ID, a premium placeholder card is shown instead.
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="gad-enabled-toggle" className="text-sm text-emerald-100">
+            Enable Google AdSense
+          </label>
+          <input
+            id="gad-enabled-toggle"
+            type="checkbox"
+            checked={gAdEnabled}
+            disabled={cfg.isLoading}
+            onChange={(e) => saveKey("google_ad_enabled", e.target.checked)}
+            className="h-5 w-5 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+          />
+        </div>
+
+        {gAdEnabled && (
+          <div>
+            <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+              Google AdSense Slot ID
+            </label>
+            <input
+              id="gad-slot-id-input"
+              type="text"
+              value={gAdSlotDraft}
+              placeholder="e.g. 1234567890"
+              onChange={(e) => setGAdSlotDraft(e.target.value)}
+              onBlur={(e) => { if (e.target.value !== gAdSlotId) saveKey("google_ad_slot_id", e.target.value); }}
+              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
+            />
+            {(() => {
+              const trimmed = gAdSlotDraft.trim();
+              const invalid = gAdEnabled && (!trimmed || trimmed.startsWith("REPLACE_"));
+              if (!invalid) return null;
+              return (
+                <p role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                  ⚠️ Google AdSense is enabled but the slot ID is missing or a placeholder. The premium fallback card will render until a real slot ID is saved.
+                </p>
+              );
+            })()}
+          </div>
+        )}
+      </div>
+
       {/* SECTION B — Adsterra Ad Slot */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
@@ -1265,6 +1359,124 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         >
           <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
         </button>
+      </div>
+
+      {/* SECTION — /play Links (admin-editable action grid) */}
+      <PlayLinksAdminSection
+        links={playLinks}
+        loading={cfg.isLoading}
+        onSave={(next) => saveKey("play_links", next)}
+      />
+    </div>
+  );
+}
+
+// ---- /play Links editor ----------------------------------------------------
+function PlayLinksAdminSection({
+  links,
+  loading,
+  onSave,
+}: {
+  links: PlayLinkAdmin[];
+  loading: boolean;
+  onSave: (next: PlayLinkAdmin[]) => void;
+}) {
+  const [rows, setRows] = useState<PlayLinkAdmin[]>(links);
+  useEffect(() => { setRows(links); }, [links]);
+
+  const patch = (idx: number, partial: Partial<PlayLinkAdmin>) => {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...partial } : r)));
+  };
+  const commit = (next: PlayLinkAdmin[]) => { setRows(next); onSave(next); };
+  const addRow = () => {
+    const id = `link-${Date.now().toString(36)}`;
+    const nextOrder = rows.reduce((m, r) => Math.max(m, r.order), 0) + 1;
+    commit([
+      ...rows,
+      { id, label: "NEW LINK", subtitle: "", href: "https://", external: true, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: nextOrder },
+    ]);
+  };
+  const deleteRow = (idx: number) => commit(rows.filter((_, i) => i !== idx));
+
+  return (
+    <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold text-emerald-50">/play Links</h2>
+          <p className="mt-1 text-xs text-emerald-200/50">
+            Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled, or delete.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={addRow}
+          disabled={loading}
+          className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+        >
+          + Add link
+        </button>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-emerald-100">
+          <thead>
+            <tr className="border-b border-emerald-900/40 text-left text-[10px] uppercase tracking-wider text-emerald-200/50">
+              <th className="py-2 pr-2">On</th>
+              <th className="py-2 pr-2">Order</th>
+              <th className="py-2 pr-2">Label</th>
+              <th className="py-2 pr-2">Subtitle</th>
+              <th className="py-2 pr-2">Href</th>
+              <th className="py-2 pr-2">Ext</th>
+              <th className="py-2 pr-2">Icon</th>
+              <th className="py-2 pr-2">Stripe</th>
+              <th className="py-2 pr-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => (
+              <tr key={r.id} className="border-b border-emerald-900/20 align-top">
+                <td className="py-2 pr-2">
+                  <input type="checkbox" checked={r.enabled} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, enabled: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input
+                    type="number" min={1} max={999}
+                    value={r.order}
+                    onChange={(e) => patch(idx, { order: Number(e.target.value) || 0 })}
+                    onBlur={() => commit(rows)}
+                    className="h-8 w-16 rounded border border-emerald-900/40 bg-black/40 px-2"
+                  />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.label} onChange={(e) => patch(idx, { label: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-32 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.subtitle} onChange={(e) => patch(idx, { subtitle: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.href} onChange={(e) => patch(idx, { href: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-56 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <input type="checkbox" checked={r.external} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, external: e.target.checked } : x))} className="h-4 w-4 accent-emerald-500" />
+                </td>
+                <td className="py-2 pr-2">
+                  <select value={r.icon_key} onChange={(e) => commit(rows.map((x, i) => i === idx ? { ...x, icon_key: e.target.value } : x))} className="h-8 rounded border border-emerald-900/40 bg-black/40 px-2">
+                    {PLAY_ICON_KEYS.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                </td>
+                <td className="py-2 pr-2">
+                  <input value={r.stripe_color} onChange={(e) => patch(idx, { stripe_color: e.target.value })} onBlur={() => commit(rows)} className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2" />
+                </td>
+                <td className="py-2 pr-2">
+                  <button type="button" onClick={() => deleteRow(idx)} className="rounded border border-red-400/40 bg-red-500/10 px-2 py-1 text-[10px] uppercase tracking-wider text-red-200 hover:bg-red-500/20">Delete</button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr><td colSpan={9} className="py-6 text-center text-emerald-200/40">No links yet. Click “Add link”.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

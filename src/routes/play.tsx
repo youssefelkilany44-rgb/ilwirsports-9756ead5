@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ShoppingBag,
   Calendar,
@@ -10,13 +10,81 @@ import {
   Youtube,
   Facebook,
   ChevronRight,
+  Check,
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 import { AdSlot } from "@/components/ads/AdSlot";
 
-import { getPlayPageStats } from "@/lib/play-page.functions";
+import { getPlayPageStats, getPlayPageConfig } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
+
+// ---- /play action grid: icon key → lucide component -----------------------
+type PlayLink = {
+  id: string;
+  label: string;
+  subtitle: string;
+  href: string;
+  external: boolean;
+  enabled: boolean;
+  icon_key: string;
+  stripe_color: string;
+  order: number;
+};
+
+const TIKTOK_SVG_KEY = "tiktok";
+
+const ICON_MAP: Record<string, (props: { size?: number; color?: string }) => React.ReactElement> = {
+  "shopping-bag": (p) => <ShoppingBag size={p.size ?? 22} color={p.color} />,
+  calendar: (p) => <Calendar size={p.size ?? 22} color={p.color} />,
+  "message-circle": (p) => <MessageCircle size={p.size ?? 22} color={p.color} />,
+  camera: (p) => <Camera size={p.size ?? 22} color={p.color} />,
+  youtube: (p) => <Youtube size={p.size ?? 22} color={p.color} />,
+  facebook: (p) => <Facebook size={p.size ?? 22} color={p.color} />,
+  [TIKTOK_SVG_KEY]: () => (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden>
+      <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.52V6.77a4.85 4.85 0 01-1.02-.08z" />
+    </svg>
+  ),
+};
+
+export const PLAY_LINK_ICON_KEYS = Object.keys(ICON_MAP);
+
+export const DEFAULT_PLAY_LINKS: PlayLink[] = [
+  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
+  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
+  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
+  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
+  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
+  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
+  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: TIKTOK_SVG_KEY, stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+];
+
+export function normalizePlayLinks(raw: unknown): PlayLink[] {
+  if (!Array.isArray(raw)) return DEFAULT_PLAY_LINKS;
+  const cleaned: PlayLink[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const id = typeof o.id === "string" && o.id ? o.id : null;
+    const href = typeof o.href === "string" && o.href ? o.href : null;
+    const label = typeof o.label === "string" && o.label ? o.label : null;
+    if (!id || !href || !label) continue;
+    cleaned.push({
+      id,
+      label,
+      subtitle: typeof o.subtitle === "string" ? o.subtitle : "",
+      href,
+      external: !!o.external,
+      enabled: o.enabled !== false,
+      icon_key: typeof o.icon_key === "string" && ICON_MAP[o.icon_key] ? o.icon_key : "calendar",
+      stripe_color: typeof o.stripe_color === "string" ? o.stripe_color : "var(--primary)",
+      order: typeof o.order === "number" ? o.order : 99,
+    });
+  }
+  return cleaned.length > 0 ? cleaned : DEFAULT_PLAY_LINKS;
+}
+
 
 export const Route = createFileRoute("/play")({
   head: () => ({
@@ -306,25 +374,74 @@ function PlayPage() {
     refetchOnWindowFocus: false,
   });
 
+  // Load admin-editable /play config (google adsense slot + play links).
+  const fetchConfig = useServerFn(getPlayPageConfig);
+  const configQ = useQuery({
+    queryKey: ["play-page-config"],
+    queryFn: async () => {
+      try { return await fetchConfig(); } catch { return {} as Record<string, unknown>; }
+    },
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const cfg = (configQ.data ?? {}) as Record<string, unknown>;
+  const googleAdEnabled = cfg.google_ad_enabled === true;
+  const googleAdSlotId = typeof cfg.google_ad_slot_id === "string" ? cfg.google_ad_slot_id : "";
+  const links = useMemo(
+    () =>
+      normalizePlayLinks(cfg.play_links)
+        .filter((l) => l.enabled)
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
+    [cfg.play_links],
+  );
+  const gridLinks = links.filter((l) => l.icon_key !== TIKTOK_SVG_KEY);
+  const wideLinks = links.filter((l) => l.icon_key === TIKTOK_SVG_KEY);
+
+  // Install celebration: fires on the REAL completion of the real action.
+  const [celebrate, setCelebrate] = useState(false);
+  const triggerCelebrate = () => {
+    setCelebrate(false);
+    // next tick so the animation restarts if fired twice
+    window.requestAnimationFrame(() => setCelebrate(true));
+    window.setTimeout(() => setCelebrate(false), 1800);
+  };
+
   // Install button logic
   const standalone = typeof window !== "undefined" ? isStandalone() : false;
   const platform = typeof window !== "undefined" ? detectPlatform() : "other";
   let installLabel = "📲 Install App — Free";
-  let installOnClick: () => void = () => window.open("https://ilwirsports.app", "_blank");
+  let installOnClick: () => void = () => {
+    triggerCelebrate();
+    window.open("https://ilwirsports.app", "_blank");
+  };
   if (standalone) {
     installLabel = "Open ILWIR →";
     installOnClick = () => {
+      triggerCelebrate();
       window.location.href = "https://ilwirsports.app";
     };
   } else if (platform === "android") {
-    installOnClick = () => {
-      const bip = (window as unknown as { __ilwir_bip?: { prompt: () => void } }).__ilwir_bip;
-      if (bip) bip.prompt();
-      else window.open("https://ilwirsports.app", "_blank");
+    installOnClick = async () => {
+      const bip = (window as unknown as {
+        __ilwir_bip?: { prompt: () => void; userChoice?: Promise<{ outcome: string }> };
+      }).__ilwir_bip;
+      if (bip) {
+        try {
+          bip.prompt();
+          const choice = await bip.userChoice;
+          if (choice?.outcome === "accepted") triggerCelebrate();
+        } catch {
+          /* silent */
+        }
+      } else {
+        triggerCelebrate();
+        window.open("https://ilwirsports.app", "_blank");
+      }
     };
   } else if (platform === "ios") {
     installOnClick = () => setShowIosModal(true);
   }
+
 
   return (
     <div
@@ -339,6 +456,13 @@ function PlayPage() {
     >
       <style>{`
         @keyframes ilwir-play-shimmer { from { left: -60%; } to { left: 130%; } }
+        @keyframes ilwir-celebrate-pop { 0% { transform: scale(0.7); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes ilwir-celebrate-check { 0% { transform: scale(0); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
+        .play-celebrate { animation: ilwir-celebrate-pop 420ms cubic-bezier(.22,1,.36,1); }
+        .play-celebrate-check { animation: ilwir-celebrate-check 520ms cubic-bezier(.22,1,.36,1); }
+        @media (prefers-reduced-motion: reduce) {
+          .play-celebrate, .play-celebrate-check { animation: none !important; }
+        }
         .play-shimmer::before {
           content: "";
           position: absolute;
@@ -609,7 +733,36 @@ function PlayPage() {
             position: "relative",
           }}
         >
-          {installLabel}
+          {celebrate ? (
+            <span
+              data-testid="play-install-celebration"
+              className="play-celebrate"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+              }}
+              aria-live="polite"
+            >
+              <span
+                className="play-celebrate-check"
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 26,
+                  height: 26,
+                  borderRadius: 999,
+                  background: "#000",
+                  color: "var(--primary)",
+                }}
+              >
+                <Check size={16} strokeWidth={3} />
+              </span>
+              Installed — welcome to ILWIR
+            </span>
+          ) : (
+            installLabel
+          )}
         </button>
         <p
           style={{
@@ -706,114 +859,73 @@ function PlayPage() {
         </div>
       </section>
 
-      {/* SECTION 5 — ACTION GRID */}
+      {/* SECTION 5 — ACTION GRID (admin-editable via play_page_config.play_links) */}
       <section style={{ padding: 24 }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-          <ActionCard
-            id="card-shop"
-            href="/store"
-            stripeBackground="var(--accent)"
-            icon={<ShoppingBag size={22} color="var(--accent)" />}
-            title="SHOP THE KIT"
-            subtitle="Members only"
-            chevronColor="var(--accent)"
-          />
-          <ActionCard
-            id="card-sessions"
-            href="/sessions"
-            stripeBackground="var(--primary)"
-            icon={<Calendar size={22} color="var(--primary)" />}
-            title="FIND A SESSION"
-            subtitle="Near you in KL"
-            chevronColor="var(--primary)"
-          />
-          <ActionCard
-            id="card-whatsapp"
-            href="https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3"
-            external
-            stripeBackground="#25D366"
-            icon={<MessageCircle size={22} color="#25D366" />}
-            title="WHATSAPP"
-            subtitle="Join the group"
-            chevronColor="#25D366"
-          />
-          <ActionCard
-            id="card-instagram"
-            href="https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo"
-            external
-            stripeBackground="linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)"
-            icon={<Camera size={22} color="#E1306C" />}
-            title="INSTAGRAM"
-            subtitle="@ilwirsports"
-            chevronColor="#E1306C"
-          />
-          <ActionCard
-            id="card-youtube"
-            href="https://youtube.com/@ilwirsports"
-            external
-            stripeBackground="#FF0000"
-            icon={<Youtube size={22} color="#FF0000" />}
-            title="YOUTUBE"
-            subtitle="Watch & subscribe"
-            chevronColor="#FF0000"
-          />
-          <ActionCard
-            id="card-facebook"
-            href="https://facebook.com/ilwirsports"
-            external
-            stripeBackground="#1877F2"
-            icon={<Facebook size={22} color="#1877F2" />}
-            title="FACEBOOK"
-            subtitle="Follow our page"
-            chevronColor="#1877F2"
-          />
+          {gridLinks.map((l) => {
+            const IconFn = ICON_MAP[l.icon_key] ?? ICON_MAP.calendar;
+            return (
+              <ActionCard
+                key={l.id}
+                id={l.id}
+                href={l.href}
+                external={l.external}
+                stripeBackground={l.stripe_color}
+                icon={<IconFn size={22} color={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color} />}
+                title={l.label}
+                subtitle={l.subtitle}
+                chevronColor={l.stripe_color.startsWith("linear-gradient") ? "white" : l.stripe_color}
+              />
+            );
+          })}
         </div>
 
-        {/* TikTok full-width */}
-        <a
-          id="card-tiktok"
-          href="https://tiktok.com/@ilwirsports"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="play-card"
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 16,
-            padding: "14px 18px",
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.08)",
-            borderRadius: 16,
-            textDecoration: "none",
-            marginTop: 12,
-            position: "relative",
-            overflow: "hidden",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <Stripe background="linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)" />
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="white" aria-hidden>
-            <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.52V6.77a4.85 4.85 0 01-1.02-.08z" />
-          </svg>
-          <div>
-            <div
-              style={{
-                fontFamily: '"Space Grotesk", sans-serif',
-                fontSize: "0.85rem",
-                fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.12em",
-                color: "var(--foreground)",
-              }}
-            >
-              TIKTOK
+        {wideLinks.map((l) => (
+          <a
+            key={l.id}
+            id={l.id}
+            href={l.href}
+            target={l.external ? "_blank" : undefined}
+            rel={l.external ? "noopener noreferrer" : undefined}
+            className="play-card"
+            style={{
+              display: "flex",
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 16,
+              padding: "14px 18px",
+              background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.08)",
+              borderRadius: 16,
+              textDecoration: "none",
+              marginTop: 12,
+              position: "relative",
+              overflow: "hidden",
+              transition: "all 0.2s ease",
+            }}
+          >
+            <Stripe background={l.stripe_color} />
+            {ICON_MAP[l.icon_key]?.({ size: 28, color: "white" })}
+            <div>
+              <div
+                style={{
+                  fontFamily: '"Space Grotesk", sans-serif',
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.12em",
+                  color: "var(--foreground)",
+                }}
+              >
+                {l.label}
+              </div>
+              <div style={CARD_SUB}>{l.subtitle}</div>
             </div>
-            <div style={CARD_SUB}>@ilwirsports</div>
-          </div>
-          <ChevronRight size={16} color="white" style={{ marginLeft: "auto" }} />
-        </a>
+            <ChevronRight size={16} color="white" style={{ marginLeft: "auto" }} />
+          </a>
+        ))}
       </section>
+
 
       {/* SECTION 6 — FAQ */}
       <section className="play-faq" style={{ padding: "28px 24px 8px" }}>
@@ -892,11 +1004,14 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7 — SPONSORS + ADSTERRA */}
+      {/* SECTION 7a — GOOGLE ADSENSE (admin-configurable, rendered ABOVE Adsterra) */}
+      {googleAdEnabled && (
+        <AdSlot paddingX={24} slotId={googleAdSlotId} />
+      )}
+
+      {/* SECTION 7b — SPONSORS + ADSTERRA */}
       <PlaySponsorSection />
 
-      {/* SECTION 7b — GOOGLE ADSENSE (in-page placement, in addition to global) */}
-      <AdSlot paddingX={24} />
 
       {/* SECTION 8 — FOOTER */}
 
@@ -1007,7 +1122,7 @@ function PlayPage() {
             ))}
             <button
               type="button"
-              onClick={() => setShowIosModal(false)}
+              onClick={() => { setShowIosModal(false); triggerCelebrate(); }}
               style={{
                 width: "100%",
                 height: 48,

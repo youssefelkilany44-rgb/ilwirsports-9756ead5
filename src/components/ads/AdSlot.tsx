@@ -5,20 +5,18 @@ type AdSlotProps = {
   /** Horizontal padding override (e.g. 24 to match a page's section padding). */
   paddingX?: number;
   className?: string;
+  /** Optional runtime override (e.g. admin-configured slot ID from play_page_config). */
+  slotId?: string;
 };
 
-/**
- * ILWIR AdSlot — renders a real Google AdSense unit ONLY when a real slot
- * ID is configured AND consent is granted AND ads are not blocked.
- * Otherwise renders a premium branded placeholder card that matches the
- * /play hero visual language so the layout never collapses or shows a
- * blank white box.
- */
-const AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
-const HAS_REAL_SLOT =
-  !!AD_SLOT_ID &&
-  AD_SLOT_ID !== "REPLACE_WITH_REAL_SLOT_ID" &&
-  !AD_SLOT_ID.startsWith("REPLACE_");
+const DEFAULT_AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
+function isRealSlot(id: string | undefined | null): boolean {
+  const s = typeof id === "string" ? id.trim() : "";
+  if (!s) return false;
+  if (s === DEFAULT_AD_SLOT_ID) return false;
+  if (s.startsWith("REPLACE_")) return false;
+  return true;
+}
 
 function isDebugEnabled(): boolean {
   if (typeof window === "undefined") return false;
@@ -150,10 +148,12 @@ function PlaceholderCard({
 
 type BlockReason = "no-slot" | "consent" | "blocked" | null;
 
-export function AdSlot({ paddingX, className }: AdSlotProps) {
+export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
+  const effectiveSlotId = isRealSlot(slotId) ? (slotId as string) : DEFAULT_AD_SLOT_ID;
+  const hasRealSlot = isRealSlot(slotId);
   const [ready, setReady] = useState(false);
   const [blockReason, setBlockReason] = useState<BlockReason>(
-    HAS_REAL_SLOT ? null : "no-slot",
+    hasRealSlot ? null : "no-slot",
   );
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
@@ -161,7 +161,7 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!HAS_REAL_SLOT) {
+    if (!hasRealSlot) {
       debugLog("mount", { state: "no-slot" });
       setBlockReason("no-slot");
       return;
@@ -178,8 +178,9 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
       setBlockReason("blocked");
       return;
     }
+    setBlockReason(null);
     setReady(true);
-  }, []);
+  }, [hasRealSlot]);
 
   useEffect(() => {
     if (!ready || pushedRef.current) return;
@@ -238,7 +239,7 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
           className="adsbygoogle"
           style={{ display: "block", width: "100%" }}
           data-ad-client="ca-pub-8601180242474373"
-          data-ad-slot={AD_SLOT_ID}
+          data-ad-slot={effectiveSlotId}
           data-ad-format="auto"
           data-full-width-responsive="true"
         />
