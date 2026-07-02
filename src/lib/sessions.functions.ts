@@ -934,7 +934,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
           .eq("session_id", data.id),
         supabase
           .from("profiles")
-          .select("id, display_name, avatar_url, username")
+          .select("id, display_name, avatar_url, username, is_verified, display_tier")
           .eq("id", session.host_id)
           .maybeSingle(),
       ]);
