@@ -23,6 +23,8 @@ import {
 } from "@/lib/pending-uploads";
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink, RotateCcw } from "lucide-react";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { AdsterraBlock } from "@/components/play/PlaySponsorSection";
 
 
 type UploadKind = "logo" | "banner";
@@ -1099,7 +1101,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const config = (cfg.data ?? {}) as Record<string, unknown>;
   const adEnabled = config.ad_enabled === true;
   const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
-  const adPosition = typeof config.ad_position === "number" ? (config.ad_position as number) : 2;
+  
 
   // Google AdSense (rendered above Adsterra on /play)
   const gAdEnabled = config.google_ad_enabled === true;
@@ -1159,9 +1161,22 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   return (
     <div className="mt-6 space-y-6">
+      {/* GUIDE — adding a sponsor logo */}
+      <AdminTabGuide
+        title="Adding a sponsor logo to /play"
+        summary="Sponsor artwork is uploaded once in the All Sponsors tab, then made visible on /play from this tab."
+        storageKey="play-sponsors-guide"
+        bullets={[
+          "Open the 'All Sponsors' tab (top of this page) and click '+ New sponsor' — upload the logo (SVG or transparent PNG) and fill in the sponsor name, tier and website.",
+          "Return to the 'Play Page' tab (this tab) — the new sponsor now appears in the table below.",
+          "Tick 'Show on /play' and set the order number (lower numbers show first). Saves automatically.",
+        ]}
+      />
+
       {/* SECTION A — Sponsors on /play */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 backdrop-blur-sm">
         <h2 className="font-display text-lg font-bold text-emerald-50">Sponsors on /play</h2>
+
         <p className="mt-1 text-xs text-emerald-200/50">
           Toggle visibility and order of sponsors shown on the public /play landing page.
         </p>
@@ -1245,7 +1260,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         </div>
       </div>
 
+      {/* GUIDE — Google AdSense */}
+      <AdminTabGuide
+        title="Google AdSense — how to get a slot ID"
+        summary="Google AdSense is Google's publisher ad network. Once your AdSense account is approved and a slot is created here, real ads render on /play; until then a premium ILWIR placeholder is shown."
+        storageKey="play-adsense-guide"
+        bullets={[
+          "Sign in to your Google AdSense dashboard (adsense.google.com).",
+          "Go to Ads → By ad unit → Create new ad unit → choose 'Display ads'.",
+          "Pick 'Responsive' size, name the unit, then click 'Create'.",
+          "In the generated code, copy the numeric value inside data-ad-slot=\"…\" — that is the slot ID.",
+          "Paste it into the Google AdSense Slot ID field below and save.",
+          "Nothing will render until your AdSense account itself is approved by Google — this is normal.",
+        ]}
+      />
+
       {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
+
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
@@ -1379,7 +1410,22 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
 
 
+      {/* GUIDE — Adsterra */}
+      <AdminTabGuide
+        title="Adsterra Native Banner — how to get a script ID"
+        summary="Adsterra is a self-serve ad network we run alongside AdSense. Unlike AdSense, it works immediately without any approval wait — as soon as you paste a valid script ID here, ads start filling on /play."
+        storageKey="play-adsterra-guide"
+        bullets={[
+          "Sign in to your Adsterra publisher dashboard.",
+          "Open your site → find the existing 'Native Banner' ad unit (or create one).",
+          "Click 'Get code' — Adsterra shows a <script> snippet whose src looks like //plXXXXXX.profitableratecpm.com/XXXXXX/invoke.js.",
+          "Copy just the numeric/alphanumeric ID portion (the 'XXXXXX' part) and paste it into the Adsterra Script ID field below.",
+          "No approval wait — the ad slot goes live on /play the moment the ID is saved.",
+        ]}
+      />
+
       {/* SECTION B — Adsterra Ad Slot */}
+
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">Adsterra Native Banner</h2>
@@ -1441,29 +1487,36 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           </div>
         )}
 
-        <div>
-          <label
-            htmlFor="ad-position-select"
-            className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
-          >
-            Position in carousel
-          </label>
-          <select
-            id="ad-position-select"
-            value={adPosition}
-            onChange={(e) => saveKey("ad_position", Number(e.target.value))}
-            className="mt-1 h-9 w-32 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-sm text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
-          >
-            {[1, 2, 3, 4].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <p className="mt-2 text-[11px] text-emerald-200/50">
-            The ad appears at position {adPosition} in the sponsor carousel, styled exactly like a sponsor card.
-          </p>
-        </div>
+        {/* Live /play Adsterra preview — mirrors the Google AdSense preview */}
+        <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
+          <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-emerald-200/60">
+            Live /play Adsterra preview
+          </summary>
+          <div className="mt-3 space-y-2">
+            <label className="flex items-center gap-2 text-[11px] text-emerald-100">
+              <input
+                type="checkbox"
+                checked={adEnabled}
+                onChange={(e) => saveKey("ad_enabled", e.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              Toggle ad_enabled (live)
+            </label>
+            <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+              <AdsterraBlock
+                enabled={adEnabled}
+                scriptId={scriptDraft.trim() || adScriptId}
+                paddingX={12}
+              />
+            </div>
+            <p className="text-[10px] text-emerald-200/40">
+              {adEnabled && /^[A-Za-z0-9_-]{4,}$/.test((scriptDraft.trim() || adScriptId).trim())
+                ? "Rendering the real Adsterra script (may take a moment to fill)."
+                : "Rendering the shared premium placeholder — same card /play shows today."}
+            </p>
+          </div>
+        </details>
+
 
         <button
           type="button"
