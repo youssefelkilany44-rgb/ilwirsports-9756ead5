@@ -554,15 +554,49 @@ function FindingsSection({
     setDraft({ ...draft, internal_id: "", title: "", description: "" });
   };
 
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Persisted findings ({findings.length})</CardTitle>
+        <CardTitle className="text-base">Persisted findings ({total})</CardTitle>
         <CardDescription>
           Tracked by <code className="text-emerald-300">internal_id</code> in the database so they survive across devices and admins.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
+          <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
+          <Select value={sort} onValueChange={(v) => onSortChange(v as FindingSortKey)}>
+            <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["added_at","updated_at","severity","status","title","scanner_name"] as FindingSortKey[]).map((k) => (
+                <SelectItem key={k} value={k}>{k}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={dir} onValueChange={(v) => onDirChange(v as SortDir)}>
+            <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">desc</SelectItem>
+              <SelectItem value="asc">asc</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={(v) => onStatusChange(v as FindingStatusFilter)}>
+            <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["all","open","fixed","ignored"] as FindingStatusFilter[]).map((s) => (
+                <SelectItem key={s} value={s}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Prev</Button>
+            <span className="px-2">Page {page} / {pageCount}</span>
+            <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+          </div>
+        </div>
+
         <div className="grid gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3 sm:grid-cols-2">
           <Input
             placeholder="internal_id (e.g. profiles_payout_fields_public)"
