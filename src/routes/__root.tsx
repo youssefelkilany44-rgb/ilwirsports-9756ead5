@@ -576,7 +576,9 @@ function RootComponent() {
           }}
         >
           <main id="main-content"><Outlet /></main>
+          {!hideBottomNav && <AdSlot />}
           <SiteFooterLinks />
+
 
         </QueryErrorBoundary>
         </ReportingErrorBoundary>
