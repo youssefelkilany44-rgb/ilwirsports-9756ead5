@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_classifications: {
+        Row: {
+          account_kind: Database["public"]["Enums"]["account_kind"]
+          classified_at: string
+          classified_by: string | null
+          reason: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_kind?: Database["public"]["Enums"]["account_kind"]
+          classified_at?: string
+          classified_by?: string | null
+          reason?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_kind?: Database["public"]["Enums"]["account_kind"]
+          classified_at?: string
+          classified_by?: string | null
+          reason?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       achievements: {
         Row: {
           category: Database["public"]["Enums"]["xp_category"]
@@ -9378,6 +9405,27 @@ export type Database = {
       }
       check_email_send_failures: { Args: never; Returns: undefined }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
+      classify_account: {
+        Args: {
+          _kind: Database["public"]["Enums"]["account_kind"]
+          _reason?: string
+          _user_id: string
+        }
+        Returns: {
+          account_kind: Database["public"]["Enums"]["account_kind"]
+          classified_at: string
+          classified_by: string | null
+          reason: string | null
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "account_classifications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
       create_notification: {
         Args: {
@@ -9834,6 +9882,7 @@ export type Database = {
       }
     }
     Enums: {
+      account_kind: "real" | "internal" | "test" | "needs_classification"
       album_visibility:
         | "private"
         | "session_only"
@@ -10118,6 +10167,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      account_kind: ["real", "internal", "test", "needs_classification"],
       album_visibility: [
         "private",
         "session_only",
