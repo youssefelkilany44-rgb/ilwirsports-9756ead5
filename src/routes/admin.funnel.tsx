@@ -83,19 +83,6 @@ function FunnelPage() {
     }
   }, [error, from, to, logDenial]);
 
-  const cols = data
-    ? [
-        {
-          title: "All",
-          tone: "emerald" as const,
-          counts: {
-            participant_record: data.all.participant_record,
-            on_roster_or_waitlist: data.all.on_roster_or_waitlist,
-            payment_not_started: data.paid.payment_not_started,
-            payment_pending: data.paid.payment_pending,
-            payment_approved: data.paid.payment_approved,
-            payment_rejected: data.paid.payment_rejected,
-            attended: data.all.attended,
   const cols: { title: string; tone: "emerald" | "cyan" | "gold"; counts: StageCounts }[] = data
     ? [
         {
