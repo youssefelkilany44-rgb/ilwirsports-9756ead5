@@ -218,7 +218,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       const { count } = await supabaseAdmin
         .from("participant_payments")
         .select("id", { count: "exact", head: true })
-        .eq("status", "pending_review");
+        .eq("status", "pending");
       openPayments = count ?? 0;
     }
 
