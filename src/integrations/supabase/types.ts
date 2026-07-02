@@ -691,6 +691,30 @@ export type Database = {
         }
         Relationships: []
       }
+      client_error_ingest_drops: {
+        Row: {
+          dedupe_key: string
+          drop_count: number
+          first_dropped_at: string
+          last_dropped_at: string
+          reason: string
+        }
+        Insert: {
+          dedupe_key?: string
+          drop_count?: number
+          first_dropped_at?: string
+          last_dropped_at?: string
+          reason: string
+        }
+        Update: {
+          dedupe_key?: string
+          drop_count?: number
+          first_dropped_at?: string
+          last_dropped_at?: string
+          reason?: string
+        }
+        Relationships: []
+      }
       client_error_occurrences: {
         Row: {
           browser_instance_hash: string | null
@@ -740,6 +764,27 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      client_error_prune_runs: {
+        Row: {
+          deleted_count: number
+          id: string
+          ran_at: string
+          triggered_by: string
+        }
+        Insert: {
+          deleted_count?: number
+          id?: string
+          ran_at?: string
+          triggered_by?: string
+        }
+        Update: {
+          deleted_count?: number
+          id?: string
+          ran_at?: string
+          triggered_by?: string
+        }
+        Relationships: []
       }
       client_errors: {
         Row: {
@@ -9662,6 +9707,10 @@ export type Database = {
         Returns: undefined
       }
       record_card_referral: { Args: { _sharer_handle: string }; Returns: Json }
+      record_error_ingest_drop: {
+        Args: { _dedupe_key: string; _reason: string }
+        Returns: undefined
+      }
       record_player_share: {
         Args: {
           _caption?: string
@@ -9773,6 +9822,7 @@ export type Database = {
           total: number
         }[]
       }
+      verify_error_pipeline: { Args: { _label: string }; Returns: Json }
       verify_payout_bank: { Args: { _user_id: string }; Returns: undefined }
       verify_qr_scan: {
         Args: { _nonce: string; _participant_id: string; _session_id: string }
