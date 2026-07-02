@@ -610,3 +610,25 @@ export const classifyAccount = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { classification: row };
   });
+
+// Fetches classifications for a batch of user ids (staff-only). Used by the
+// Directory table to render the Account kind column without changing the
+// canonical `listAdminUsers` shape.
+export const getAccountClassificationsForUsers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userIds: string[] }) =>
+    z.object({ userIds: z.array(uuid).max(500) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    if (data.userIds.length === 0) return { byUser: {} as Record<string, string> };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows } = await supabaseAdmin
+      .from("account_classifications")
+      .select("user_id, account_kind")
+      .in("user_id", data.userIds);
+    const byUser: Record<string, string> = {};
+    for (const r of (rows ?? []) as any[]) byUser[r.user_id] = r.account_kind;
+    return { byUser };
+  });
