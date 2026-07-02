@@ -138,14 +138,25 @@ function AdminAnalyticsPage() {
       sportPicks[sport] = users.size;
     }
 
-    const steps = STEPS.map((s) => ({
-      ...s,
-      count: stepUsers[s.step].size,
-    }));
-    const completed = completedUsers.size;
+    const steps = STEPS.map((s) => {
+      const users = stepUsers[s.step];
+      const filtered =
+        filterSport === "all"
+          ? users
+          : new Set(
+              [...users].filter((uid) => pickedByUser.get(uid)?.has(filterSport)),
+            );
+      return { ...s, count: filtered.size };
+    });
+    const completed =
+      filterSport === "all"
+        ? completedUsers.size
+        : [...completedUsers].filter((uid) => pickedByUser.get(uid)?.has(filterSport)).length;
 
-    return { steps, completed, sportPicks, droppedAfterPick };
-  }, [filteredRows]);
+    const allSports = Object.keys(sportPickers).sort();
+    return { steps, completed, sportPicks, droppedAfterPick, allSports };
+  }, [filteredRows, filterSport]);
+
 
   if (err) {
     return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
