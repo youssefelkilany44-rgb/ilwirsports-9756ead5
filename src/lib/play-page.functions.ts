@@ -163,6 +163,21 @@ export const updatePlayPageConfig = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertPlayPageAdmin(supabase, userId);
+
+    // Server-side validation for AdSense slot ID — reject placeholders / bad formats
+    // even if the client is bypassed. Empty string is allowed (clears the value).
+    if (data.key === "google_ad_slot_id") {
+      const raw = typeof data.value === "string" ? data.value.trim() : "";
+      if (raw.length > 0) {
+        const isPlaceholder = raw.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(raw);
+        const isFormatOk = /^\d{9,11}$/.test(raw);
+        if (isPlaceholder || !isFormatOk) {
+          throw new Error("Invalid AdSense slot ID — must be 9–11 numeric digits and not a placeholder.");
+        }
+      }
+      data = { ...data, value: raw };
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin
       .from("play_page_config")
