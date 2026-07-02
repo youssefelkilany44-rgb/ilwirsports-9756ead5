@@ -181,7 +181,19 @@ function AdminAnalyticsPage() {
     }))
     .sort((a, b) => b.picks - a.picks);
 
+  const confirmExport = (label: string, rowCount: number) => {
+    const summary =
+      `Export "${label}"\n\n` +
+      `Date range: ${filterFrom || "—"} → ${filterTo || "—"}\n` +
+      `Sport filter: ${filterSport}\n` +
+      `Step filter (events CSV only): ${filterStep}\n` +
+      `Rows to be written: ${rowCount}\n\n` +
+      `The on-screen funnel and this CSV use the SAME date range. Proceed?`;
+    return typeof window === "undefined" ? true : window.confirm(summary);
+  };
+
   const exportFunnel = () => {
+    if (!confirmExport("Funnel CSV", funnel.steps.length + 1)) return;
     const data: (string | number)[][] = [
       ["Step", "Label", "Users", "Drop", "Drop %"],
     ];
@@ -196,6 +208,7 @@ function AdminAnalyticsPage() {
   };
 
   const exportDropoff = () => {
+    if (!confirmExport("Drop-off CSV", sportRows.length)) return;
     const data: (string | number)[][] = [["Sport", "Picks", "Dropped", "Drop rate %"]];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
@@ -213,6 +226,7 @@ function AdminAnalyticsPage() {
       }
       return true;
     });
+    if (!confirmExport("Events CSV", filtered.length)) return;
     const data: (string | number)[][] = [
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
@@ -769,9 +783,20 @@ function UserDebugPanel({
 }) {
   const debugFn = useServerFn(debugUserOnboarding);
   const [input, setInput] = useState(initialInput ?? "");
+  const [highlight, setHighlight] = useState<null | "client" | "motivation">(null);
   useEffect(() => {
     if (initialInput) setInput(initialInput);
   }, [initialInput]);
+  const jumpTo = (kind: "client" | "motivation") => {
+    const id = kind === "client" ? "user-debug-client-errors" : "user-debug-motivation-errors";
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setHighlight(kind);
+    window.setTimeout(() => setHighlight((h) => (h === kind ? null : h)), 2200);
+  };
+  const highlightCls = (kind: "client" | "motivation") =>
+    highlight === kind
+      ? "ring-2 ring-emerald-400/70 shadow-[0_0_0_4px_rgba(16,185,129,0.15)] transition-shadow duration-500"
+      : "transition-shadow duration-500";
   const isUuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       input.trim(),
@@ -848,20 +873,14 @@ function UserDebugPanel({
             <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
             <a
               href="#user-debug-client-errors"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("user-debug-client-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              onClick={(e) => { e.preventDefault(); jumpTo("client"); }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               client_errors
             </a>
             <a
               href="#user-debug-motivation-errors"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("user-debug-motivation-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              onClick={(e) => { e.preventDefault(); jumpTo("motivation"); }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               motivation_errors
@@ -869,6 +888,8 @@ function UserDebugPanel({
           </div>
         )}
       </div>
+
+
 
       {error && (
         <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
@@ -954,7 +975,7 @@ function UserDebugPanel({
       )}
       {target && (
         <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
-          <div id="user-debug-client-errors" className="scroll-mt-4">
+          <div id="user-debug-client-errors" className={`scroll-mt-4 rounded-md ${highlightCls("client")}`}>
 
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Client errors ({clientErrs?.length ?? 0}) — from client_errors
@@ -988,7 +1009,7 @@ function UserDebugPanel({
               </table>
             </div>
           </div>
-          <div id="user-debug-motivation-errors" className="scroll-mt-4">
+          <div id="user-debug-motivation-errors" className={`scroll-mt-4 rounded-md ${highlightCls("motivation")}`}>
 
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
