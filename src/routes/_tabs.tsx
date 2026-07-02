@@ -21,11 +21,15 @@ export const Route = createFileRoute("/_tabs")({
   //   - Otherwise → redirect to /login with the intended destination.
   beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
+    // Homepage "/" is public — never redirect guests away from it. Google's
+    // AdSense crawler and first-time visitors must be able to see real content.
+    if (location.pathname === "/") return;
     const { user } = authBoot.getState();
     if (user) return;
     if (authBoot.hasOptimisticUser()) return;
     throw redirect({ to: "/login", search: { redirect: location.href } as never });
   },
+
   component: TabsLayout,
 });
 
