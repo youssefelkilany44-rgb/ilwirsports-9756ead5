@@ -1394,7 +1394,22 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
 
 
+      {/* GUIDE — Adsterra */}
+      <AdminTabGuide
+        title="Adsterra Native Banner — how to get a script ID"
+        summary="Adsterra is a self-serve ad network we run alongside AdSense. Unlike AdSense, it works immediately without any approval wait — as soon as you paste a valid script ID here, ads start filling on /play."
+        storageKey="play-adsterra-guide"
+        bullets={[
+          "Sign in to your Adsterra publisher dashboard.",
+          "Open your site → find the existing 'Native Banner' ad unit (or create one).",
+          "Click 'Get code' — Adsterra shows a <script> snippet whose src looks like //plXXXXXX.profitableratecpm.com/XXXXXX/invoke.js.",
+          "Copy just the numeric/alphanumeric ID portion (the 'XXXXXX' part) and paste it into the Adsterra Script ID field below.",
+          "No approval wait — the ad slot goes live on /play the moment the ID is saved.",
+        ]}
+      />
+
       {/* SECTION B — Adsterra Ad Slot */}
+
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
         <div>
           <h2 className="font-display text-lg font-bold text-emerald-50">Adsterra Native Banner</h2>
