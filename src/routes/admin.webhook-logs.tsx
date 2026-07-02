@@ -1,11 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { listWebhookEvents, listPaymentAuditLogs } from "@/lib/payment-debug.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { CheckCircle2, XCircle, Webhook, ScrollText, Download, Radio } from "lucide-react";
+import { CheckCircle2, XCircle, Webhook, ScrollText, Download, RefreshCw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/webhook-logs")({
   head: () => ({ meta: [{ title: "Webhook Logs — Admin" }] }),
