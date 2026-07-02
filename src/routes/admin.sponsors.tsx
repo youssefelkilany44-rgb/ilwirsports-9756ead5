@@ -23,6 +23,8 @@ import {
 } from "@/lib/pending-uploads";
 import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink, RotateCcw } from "lucide-react";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { AdsterraBlock } from "@/components/play/PlaySponsorSection";
 
 
 type UploadKind = "logo" | "banner";
