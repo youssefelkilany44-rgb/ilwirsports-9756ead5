@@ -39,23 +39,28 @@ export const getHomeFeedDiagnostics = createServerFn({ method: "GET" })
       { table: "whatsapp_groups", run: () => supabase.from("whatsapp_groups").select("id", { count: "exact", head: true }) },
     ];
 
-    const settled = await Promise.allSettled(probes.map((p) => p.run()));
-    const rows: HomeFeedDiagRow[] = settled.map((r, i) => {
-      const table = probes[i].table;
-      if (r.status === "rejected") {
-        return { table, ok: false, count: 0, message: String((r.reason as any)?.message ?? r.reason) };
+    const timedProbes = probes.map(async (p) => {
+      const started = Date.now();
+      try {
+        const value: any = await p.run();
+        return { table: p.table, latencyMs: Date.now() - started, value, error: null as any };
+      } catch (err) {
+        return { table: p.table, latencyMs: Date.now() - started, value: null as any, error: err };
       }
-      const v: any = r.value;
-      if (v?.error) {
+    });
+    const settled = await Promise.all(timedProbes);
+    const rows: HomeFeedDiagRow[] = settled.map(({ table, latencyMs, value, error }) => {
+      if (error) {
+        return { table, ok: false, count: 0, latencyMs, message: String((error as any)?.message ?? error) };
+      }
+      if (value?.error) {
         return {
-          table,
-          ok: false,
-          count: 0,
-          code: v.error.code ?? null,
-          message: v.error.message ?? String(v.error),
+          table, ok: false, count: 0, latencyMs,
+          code: value.error.code ?? null,
+          message: value.error.message ?? String(value.error),
         };
       }
-      return { table, ok: true, count: Number(v?.count ?? 0) };
+      return { table, ok: true, count: Number(value?.count ?? 0), latencyMs };
     });
 
     return { rows };
