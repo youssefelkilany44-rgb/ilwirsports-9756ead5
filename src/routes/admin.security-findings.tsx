@@ -120,12 +120,12 @@ function SecurityFindingsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const addM = useMutation({
-    mutationFn: (input: Parameters<typeof fnAdd>[0]["data"]) => fnAdd({ data: input }),
+    mutationFn: (input: any) => fnAdd({ data: input }),
     onSuccess: () => { invalidate(); toast.success("Finding tracked"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed to add finding"),
   });
   const updM = useMutation({
-    mutationFn: (input: Parameters<typeof fnUpd>[0]["data"]) => fnUpd({ data: input }),
+    mutationFn: (input: any) => fnUpd({ data: input }),
     onSuccess: invalidate,
     onError: (e: any) => toast.error(e?.message ?? "Failed to update finding"),
   });
@@ -135,7 +135,7 @@ function SecurityFindingsScreen() {
     onError: (e: any) => toast.error(e?.message ?? "Failed to delete finding"),
   });
   const addWM = useMutation({
-    mutationFn: (input: Parameters<typeof fnAddW>[0]["data"]) => fnAddW({ data: input }),
+    mutationFn: (input: any) => fnAddW({ data: input }),
     onSuccess: () => { invalidate(); toast.success("Linter warning tracked"); },
     onError: (e: any) => toast.error(e?.message ?? "Failed to add warning"),
   });
