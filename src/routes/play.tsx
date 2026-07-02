@@ -374,25 +374,74 @@ function PlayPage() {
     refetchOnWindowFocus: false,
   });
 
+  // Load admin-editable /play config (google adsense slot + play links).
+  const fetchConfig = useServerFn(getPlayPageConfig);
+  const configQ = useQuery({
+    queryKey: ["play-page-config"],
+    queryFn: async () => {
+      try { return await fetchConfig(); } catch { return {} as Record<string, unknown>; }
+    },
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const cfg = (configQ.data ?? {}) as Record<string, unknown>;
+  const googleAdEnabled = cfg.google_ad_enabled === true;
+  const googleAdSlotId = typeof cfg.google_ad_slot_id === "string" ? cfg.google_ad_slot_id : "";
+  const links = useMemo(
+    () =>
+      normalizePlayLinks(cfg.play_links)
+        .filter((l) => l.enabled)
+        .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
+    [cfg.play_links],
+  );
+  const gridLinks = links.filter((l) => l.icon_key !== TIKTOK_SVG_KEY);
+  const wideLinks = links.filter((l) => l.icon_key === TIKTOK_SVG_KEY);
+
+  // Install celebration: fires on the REAL completion of the real action.
+  const [celebrate, setCelebrate] = useState(false);
+  const triggerCelebrate = () => {
+    setCelebrate(false);
+    // next tick so the animation restarts if fired twice
+    window.requestAnimationFrame(() => setCelebrate(true));
+    window.setTimeout(() => setCelebrate(false), 1800);
+  };
+
   // Install button logic
   const standalone = typeof window !== "undefined" ? isStandalone() : false;
   const platform = typeof window !== "undefined" ? detectPlatform() : "other";
   let installLabel = "📲 Install App — Free";
-  let installOnClick: () => void = () => window.open("https://ilwirsports.app", "_blank");
+  let installOnClick: () => void = () => {
+    triggerCelebrate();
+    window.open("https://ilwirsports.app", "_blank");
+  };
   if (standalone) {
     installLabel = "Open ILWIR →";
     installOnClick = () => {
+      triggerCelebrate();
       window.location.href = "https://ilwirsports.app";
     };
   } else if (platform === "android") {
-    installOnClick = () => {
-      const bip = (window as unknown as { __ilwir_bip?: { prompt: () => void } }).__ilwir_bip;
-      if (bip) bip.prompt();
-      else window.open("https://ilwirsports.app", "_blank");
+    installOnClick = async () => {
+      const bip = (window as unknown as {
+        __ilwir_bip?: { prompt: () => void; userChoice?: Promise<{ outcome: string }> };
+      }).__ilwir_bip;
+      if (bip) {
+        try {
+          bip.prompt();
+          const choice = await bip.userChoice;
+          if (choice?.outcome === "accepted") triggerCelebrate();
+        } catch {
+          /* silent */
+        }
+      } else {
+        triggerCelebrate();
+        window.open("https://ilwirsports.app", "_blank");
+      }
     };
   } else if (platform === "ios") {
     installOnClick = () => setShowIosModal(true);
   }
+
 
   return (
     <div
