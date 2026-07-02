@@ -1005,6 +1005,38 @@ type PlaySponsor = {
   play_page_order: number;
 };
 
+type PlayLinkAdmin = {
+  id: string;
+  label: string;
+  subtitle: string;
+  href: string;
+  external: boolean;
+  enabled: boolean;
+  icon_key: string;
+  stripe_color: string;
+  order: number;
+};
+
+const PLAY_ICON_KEYS = [
+  "shopping-bag",
+  "calendar",
+  "message-circle",
+  "camera",
+  "youtube",
+  "facebook",
+  "tiktok",
+];
+
+const DEFAULT_PLAY_LINKS_ADMIN: PlayLinkAdmin[] = [
+  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
+  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
+  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
+  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
+  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
+  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
+  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: "tiktok", stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+];
+
 function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const qc = useQueryClient();
   const updateSponsor = useServerFn(updateSponsorPlayPage);
