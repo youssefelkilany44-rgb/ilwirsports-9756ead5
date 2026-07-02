@@ -250,19 +250,15 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       all: stage,
       free: {
         join_intent: free.length,
-        join_confirmed_or_waitlist: free.filter((r) =>
-          ["confirmed", "waitlist"].includes(r.status),
-        ).length,
-        attended: free.filter((r) => !!r.attended_at).length,
+        join_confirmed_or_waitlist: free.filter((r) => rosterStatuses.has(r.status)).length,
+        attended: free.filter((r) => !!r.attended_at || r.status === "attended").length,
       },
       paid: {
         join_intent: paid.length,
-        join_confirmed_or_waitlist: paid.filter((r) =>
-          ["confirmed", "waitlist"].includes(r.status),
-        ).length,
+        join_confirmed_or_waitlist: paid.filter((r) => rosterStatuses.has(r.status)).length,
         payment_pending: paid.filter((r) => !paidConfirmedKeys.has(key(r))).length,
         payment_confirmed: paid.filter((r) => paidConfirmedKeys.has(key(r))).length,
-        attended: paid.filter((r) => !!r.attended_at).length,
+        attended: paid.filter((r) => !!r.attended_at || r.status === "attended").length,
       },
     };
   });
