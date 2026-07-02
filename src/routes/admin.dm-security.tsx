@@ -7,11 +7,12 @@ import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-c
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
 import { evaluateDmMediaPolicy, parseDmMediaPath, type DmMediaOperation } from "@/lib/dm-media-policy";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/admin/dm-security")({
-  beforeLoad: async () => requireAuthClient(),
+  beforeLoad: ({ location }) =>
+    requireAdminSession("admin.dm-security", location.pathname),
   head: () => ({ meta: [{ title: "DM & Realtime Security — Admin" }] }),
   component: DmSecurityPage,
 });
