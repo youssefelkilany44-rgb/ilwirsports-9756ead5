@@ -1105,7 +1105,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const gAdEnabled = config.google_ad_enabled === true;
   const gAdSlotId = typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
   const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
+  const [gAdServerError, setGAdServerError] = useState<string>("");
   useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
+  useEffect(() => { setGAdServerError(""); }, [gAdSlotDraft]);
 
   // /play action-grid links (admin-editable)
   // Normalize: merge stored links with defaults so missing fields backfill
