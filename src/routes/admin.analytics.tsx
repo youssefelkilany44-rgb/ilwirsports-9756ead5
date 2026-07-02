@@ -624,6 +624,36 @@ function UserDebugPanel() {
     enabled: !!target,
   });
 
+  const { data: clientErrs } = useQuery({
+    queryKey: ["user-debug-client-errors", target],
+    enabled: !!target,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_errors")
+        .select("id, source, message, route, occurrences, last_seen_at")
+        .eq("user_id", target as string)
+        .order("last_seen_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const { data: motivationErrs } = useQuery({
+    queryKey: ["user-debug-motivation-errors", target],
+    enabled: !!target,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("personal_motivation_errors")
+        .select("at, reason, surface, path, message, request_id")
+        .eq("user_id", target as string)
+        .order("at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   return (
     <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
       <div className="flex items-center justify-between gap-4">
