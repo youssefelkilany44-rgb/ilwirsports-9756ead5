@@ -873,20 +873,14 @@ function UserDebugPanel({
             <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
             <a
               href="#user-debug-client-errors"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("user-debug-client-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              onClick={(e) => { e.preventDefault(); jumpTo("client"); }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               client_errors
             </a>
             <a
               href="#user-debug-motivation-errors"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("user-debug-motivation-errors")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
+              onClick={(e) => { e.preventDefault(); jumpTo("motivation"); }}
               className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
             >
               motivation_errors
@@ -894,6 +888,8 @@ function UserDebugPanel({
           </div>
         )}
       </div>
+
+
 
       {error && (
         <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>
