@@ -611,13 +611,24 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
               <summary className="cursor-pointer text-amber-200">
                 {data.sample_missing_user_ids.length} sample user_id(s)
               </summary>
-              <ul className="mt-2 space-y-0.5 font-mono text-[10px]">
+              <ul className="mt-2 space-y-1 font-mono text-[10px]">
                 {data.sample_missing_user_ids.map((id: string) => (
-                  <li key={id} className="truncate text-emerald-200/70">
-                    {id}
+                  <li
+                    key={id}
+                    className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1"
+                  >
+                    <span className="truncate text-emerald-200/70">{id}</span>
+                    <button
+                      type="button"
+                      onClick={() => onInspect(id)}
+                      className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] uppercase tracking-widest text-emerald-100 hover:bg-emerald-500/20"
+                    >
+                      View details
+                    </button>
                   </li>
                 ))}
               </ul>
+
             </details>
           )}
         </div>
