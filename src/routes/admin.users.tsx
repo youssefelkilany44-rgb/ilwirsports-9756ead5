@@ -378,21 +378,22 @@ function PlayerCommandCenterPage() {
               <TableBody>
                 {listQ.isLoading && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
                       Loading…
                     </TableCell>
                   </TableRow>
                 )}
-                {!listQ.isLoading && rows.length === 0 && (
+                {!listQ.isLoading && visibleRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
                       No players match.
                     </TableCell>
                   </TableRow>
                 )}
-                {rows.map((r) => {
+                {visibleRows.map((r) => {
                   const handle = r.username || r.id;
                   const suspended = !!r.suspension;
+                  const kind = kindByUser[r.id] ?? "needs_classification";
                   return (
                     <TableRow
                       key={r.id}
