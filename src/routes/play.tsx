@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
+import { AdSlot } from "@/components/ads/AdSlot";
+
 import { getPlayPageStats } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
 
