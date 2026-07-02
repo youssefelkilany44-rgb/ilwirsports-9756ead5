@@ -318,6 +318,35 @@ function DmSecurityPage() {
             Live auth + RLS-rejection feed. {counts.failures}/{counts.total} failing events loaded.
             <span className="ml-1 text-amber-300/80">Browser-session tool — spike detection &amp; webhook alerts only fire while this tab is open.</span>
           </p>
+          {(() => {
+            const total = history.length;
+            const unacked = history.filter((h) => !h.ackAt).length;
+            const last = history[0];
+            const lastWebhook = history.find((h) => h.webhookStatus !== "pending");
+            const wStatus = lastWebhook?.webhookStatus ?? "none yet";
+            const wColor =
+              wStatus === "sent" ? "text-emerald-300"
+              : wStatus === "failed" ? "text-red-300"
+              : wStatus === "skipped" ? "text-mist"
+              : "text-amber-300/80";
+            return (
+              <p className="mt-0.5 text-[10.5px] text-mist">
+                Spikes this session: <span className="text-pearl font-semibold">{total}</span>
+                {unacked > 0 && <span className="ml-1 text-red-300">({unacked} unacked)</span>}
+                {last && (
+                  <span className="ml-2">
+                    · last {last.source === "dm_media" ? "dm-media" : "auth/RLS"} spike{" "}
+                    {new Date(last.detectedAt).toLocaleTimeString()} ({last.recent} failures, {last.ratio.toFixed(1)}× baseline)
+                  </span>
+                )}
+                <span className="ml-2">· last webhook: <span className={wColor}>{wStatus}</span>
+                  {lastWebhook && (
+                    <span className="text-mist"> · {new Date(lastWebhook.detectedAt).toLocaleTimeString()}</span>
+                  )}
+                </span>
+              </p>
+            );
+          })()}
         </div>
         <button onClick={() => setSettingsOpen((v) => !v)} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Alert settings">
           <Settings2 className="h-4 w-4" />
