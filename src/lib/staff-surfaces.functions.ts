@@ -364,7 +364,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
     const [hostRes, partsRes, memRes] = await Promise.all([
       supabaseAdmin
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, is_verified")
         .eq("id", (s as any).host_id)
         .maybeSingle(),
       supabaseAdmin
@@ -389,7 +389,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
     if (joinerIds.length) {
       const { data: profs } = await supabaseAdmin
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, is_verified")
         .in("id", joinerIds);
       joinerProfiles = profs ?? [];
     }
@@ -422,6 +422,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
           displayName: prof?.display_name ?? prof?.username ?? "Player",
           username: prof?.username ?? null,
           avatarUrl: prof?.avatar_url ?? null,
+          isVerified: !!prof?.is_verified,
         };
       }),
     };

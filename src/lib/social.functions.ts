@@ -252,6 +252,8 @@ export type FriendListEntry = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  is_verified: boolean;
+  display_tier: string | null;
   status: FriendshipStatus;
   direction: "out" | "in" | "mutual";
   last_seen_at: string | null;
@@ -290,7 +292,7 @@ export const listFriends = createServerFn({ method: "POST" })
     const [profilesRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, is_verified, display_tier")
         .in("id", otherIds),
       supabase
         .from("user_presence")
@@ -314,6 +316,8 @@ export const listFriends = createServerFn({ method: "POST" })
           display_name: p.display_name ?? null,
           username: p.username ?? null,
           avatar_url: p.avatar_url ?? null,
+          is_verified: !!p.is_verified,
+          display_tier: p.display_tier ?? null,
           status: r.status,
           direction:
             r.status === "accepted"

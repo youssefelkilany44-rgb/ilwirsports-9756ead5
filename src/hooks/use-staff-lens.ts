@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getMyStaffStatus, derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
 import { useAuth } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
+
 
 
 const LS_KEY = "ilwir.staff_lens";
@@ -53,8 +55,10 @@ const SAFE_FALLBACK = {
 export function useStaffLens(): StaffLensState {
   const fetchStatus = useServerFn(getMyStaffStatus);
   const { user } = useAuth();
+  const qc = useQueryClient();
+  const queryKey = ["staff-lens", "status", user?.id ?? null] as const;
   const { data, isLoading } = useQuery({
-    queryKey: ["staff-lens", "status", user?.id ?? null],
+    queryKey,
     queryFn: async () => {
       try {
         return await fetchStatus();
@@ -64,10 +68,32 @@ export function useStaffLens(): StaffLensState {
       }
     },
     enabled: !!user?.id,
+    // Realtime subscription below invalidates instantly on flag flip; keep a
+    // long staleTime so we don't over-fetch between flips.
     staleTime: 60_000,
     retry: false,
     refetchOnWindowFocus: false,
   });
+
+  // Live-refresh when an admin toggles the staff_lens_enabled feature flag.
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase
+      .channel("staff-lens-flag")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "feature_flags", filter: "key=eq.staff_lens_enabled" },
+        () => {
+          qc.invalidateQueries({ queryKey });
+        },
+      )
+      .subscribe();
+    return () => {
+      try { supabase.removeChannel(ch); } catch { /* noop */ }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
 
 
 

@@ -15,6 +15,7 @@ import { HelpCircle } from "lucide-react";
 
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
@@ -1595,8 +1596,9 @@ function ParticipantsSection({
               <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
                 {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
               </div>
-              <span className="text-[11px] text-pearl">
+              <span className="inline-flex items-center gap-0.5 text-[11px] text-pearl">
                 {p.profiles?.display_name ?? "Player"}
+                {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}
               </span>
               {p.status === "waitlist" && (
                 <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">

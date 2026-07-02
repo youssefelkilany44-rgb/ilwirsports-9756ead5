@@ -182,6 +182,33 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_linter_warnings: {
+        Row: {
+          code: string
+          id: string
+          label: string
+          note: string | null
+          seen_at: string
+          target: string
+        }
+        Insert: {
+          code: string
+          id?: string
+          label: string
+          note?: string | null
+          seen_at?: string
+          target: string
+        }
+        Update: {
+          code?: string
+          id?: string
+          label?: string
+          note?: string | null
+          seen_at?: string
+          target?: string
+        }
+        Relationships: []
+      }
       admin_preview_prefs: {
         Row: {
           diagnostics_collapsed: boolean
@@ -213,6 +240,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      admin_security_findings: {
+        Row: {
+          added_at: string
+          description: string
+          id: string
+          internal_id: string
+          scanner_name: string
+          severity: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          added_at?: string
+          description?: string
+          id?: string
+          internal_id: string
+          scanner_name?: string
+          severity: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          added_at?: string
+          description?: string
+          id?: string
+          internal_id?: string
+          scanner_name?: string
+          severity?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      admin_security_scan_meta: {
+        Row: {
+          id: number
+          last_scan_at: string | null
+          last_scan_note: string
+          last_scan_status: string
+        }
+        Insert: {
+          id?: number
+          last_scan_at?: string | null
+          last_scan_note?: string
+          last_scan_status?: string
+        }
+        Update: {
+          id?: number
+          last_scan_at?: string | null
+          last_scan_note?: string
+          last_scan_status?: string
+        }
+        Relationships: []
       }
       admin_test_calls: {
         Row: {
@@ -5115,42 +5199,6 @@ export type Database = {
           status_code?: number | null
           title?: string | null
           token_tail?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      push_subscriptions: {
-        Row: {
-          auth: string
-          created_at: string
-          endpoint: string
-          id: string
-          last_used_at: string
-          p256dh: string
-          platform: string | null
-          user_agent: string | null
-          user_id: string
-        }
-        Insert: {
-          auth: string
-          created_at?: string
-          endpoint: string
-          id?: string
-          last_used_at?: string
-          p256dh: string
-          platform?: string | null
-          user_agent?: string | null
-          user_id: string
-        }
-        Update: {
-          auth?: string
-          created_at?: string
-          endpoint?: string
-          id?: string
-          last_used_at?: string
-          p256dh?: string
-          platform?: string | null
-          user_agent?: string | null
           user_id?: string
         }
         Relationships: []

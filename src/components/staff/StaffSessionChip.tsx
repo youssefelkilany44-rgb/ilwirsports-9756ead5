@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Ban, UserMinus } from "lucide-react";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
+import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import {
   getStaffSessionDetail,
@@ -87,8 +88,9 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
           <StaffChipMetaRow
             k="Host"
             v={
-              <span>
+              <span className="inline-flex items-center gap-1">
                 {data.host?.display_name ?? data.host?.username ?? "—"}
+                {(data.host as any)?.is_verified ? <VerifiedTick size="xs" /> : null}
                 <span className="ml-2 text-mist/60">({data.hostTier})</span>
               </span>
             }
@@ -160,6 +162,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
               >
                 <span className="truncate">
                   {r.displayName}
+                  {(r as any).isVerified ? <VerifiedTick size="xs" className="ml-0.5 inline-block align-[-2px]" /> : null}
                   {r.username && <span className="ml-1 text-mist/50">@{r.username}</span>}
                 </span>
                 <button

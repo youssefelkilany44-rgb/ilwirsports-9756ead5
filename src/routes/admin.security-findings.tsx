@@ -1,14 +1,16 @@
 /**
  * Admin · Security Findings
  *
- * Operator console for tracking the latest security scan status, persisted
- * internal_id findings, and non-persisted linter warnings (e.g. "RLS Policy
- * Always True", "Extension in Public") across refreshes via localStorage.
+ * Manually-maintained tracker (DB-backed, admin-only) for findings + linter
+ * warnings surfaced by the external security scanner tool.
  *
- * Admin gate: inherited from /admin parent (has_role 'admin').
+ * Admin gate: inherited from /admin parent (has_role 'admin'), and every
+ * server function re-checks the role before touching the DB.
  */
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +50,18 @@ import {
 } from "lucide-react";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { logSecurityFindingsAccess } from "@/lib/admin-security-access.functions";
+import {
+  listSecurityFindings,
+  addSecurityFinding,
+  updateSecurityFinding,
+  deleteSecurityFinding,
+  addLinterWarning,
+  deleteLinterWarning,
+  setSecurityScanMeta,
+  type FindingRow,
+  type LinterWarningRow,
+  type ScanMetaRow,
+} from "@/lib/admin-security-findings.functions";
 
 export const Route = createFileRoute("/admin/security-findings")({
   beforeLoad: ({ location }) =>
@@ -61,38 +75,7 @@ export const Route = createFileRoute("/admin/security-findings")({
   component: SecurityFindingsScreen,
 });
 
-type Severity = "critical" | "high" | "medium" | "low" | "info";
-
-type Finding = {
-  id: string;
-  internal_id: string;
-  scanner_name: string;
-  severity: Severity;
-  title: string;
-  description: string;
-  status: "open" | "fixed" | "ignored";
-  added_at: string;
-  updated_at: string;
-};
-
-type LinterWarning = {
-  id: string;
-  code: string; // e.g. "rls_policy_always_true"
-  label: string; // e.g. "RLS Policy Always True"
-  target: string; // table/extension name
-  note?: string;
-  seen_at: string;
-};
-
-type ScanMeta = {
-  last_scan_at: string | null;
-  last_scan_status: "idle" | "running" | "ok" | "failed";
-  last_scan_note: string;
-};
-
-const KEY_FINDINGS = "ilwir:admin:security-findings:v1";
-const KEY_LINTER = "ilwir:admin:linter-warnings:v1";
-const KEY_META = "ilwir:admin:security-scan-meta:v1";
+type Severity = FindingRow["severity"];
 
 const SEVERITY_TONE: Record<Severity, string> = {
   critical: "bg-rose-500/15 text-rose-300 border-rose-500/30",
@@ -102,71 +85,78 @@ const SEVERITY_TONE: Record<Severity, string> = {
   info: "bg-slate-500/15 text-slate-300 border-slate-500/30",
 };
 
-function readJSON<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function writeJSON<T>(key: string, value: T) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* noop */
-  }
-}
-
 function nowIso() {
   return new Date().toISOString();
 }
 
-function uid() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 function SecurityFindingsScreen() {
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [warnings, setWarnings] = useState<LinterWarning[]>([]);
-  const [detail, setDetail] = useState<Finding | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [meta, setMeta] = useState<ScanMeta>({
-    last_scan_at: null,
-    last_scan_status: "idle",
-    last_scan_note: "",
+  const qc = useQueryClient();
+  const fnList = useServerFn(listSecurityFindings);
+  const fnAdd = useServerFn(addSecurityFinding);
+  const fnUpd = useServerFn(updateSecurityFinding);
+  const fnDel = useServerFn(deleteSecurityFinding);
+  const fnAddW = useServerFn(addLinterWarning);
+  const fnDelW = useServerFn(deleteLinterWarning);
+  const fnMeta = useServerFn(setSecurityScanMeta);
+
+  const { data, isFetching, refetch } = useQuery({
+    queryKey: ["admin", "security-findings"],
+    queryFn: () => fnList(),
+    staleTime: 15_000,
   });
 
-  // Audit page access (best-effort).
   useEffect(() => {
     logSecurityFindingsAccess({ data: { outcome: "granted" } }).catch(() => {});
   }, []);
 
+  const findings = data?.findings ?? [];
+  const warnings = data?.warnings ?? [];
+  const meta: ScanMetaRow =
+    data?.meta ?? { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" };
 
-  // Hydrate from localStorage
-  useEffect(() => {
-    setFindings(readJSON<Finding[]>(KEY_FINDINGS, []));
-    setWarnings(readJSON<LinterWarning[]>(KEY_LINTER, []));
-    setMeta(
-      readJSON<ScanMeta>(KEY_META, {
-        last_scan_at: null,
-        last_scan_status: "idle",
-        last_scan_note: "",
-      }),
-    );
-  }, []);
+  const invalidate = () => qc.invalidateQueries({ queryKey: ["admin", "security-findings"] });
 
-  // Persist
-  useEffect(() => writeJSON(KEY_FINDINGS, findings), [findings]);
-  useEffect(() => writeJSON(KEY_LINTER, warnings), [warnings]);
-  useEffect(() => writeJSON(KEY_META, meta), [meta]);
+  const [detail, setDetail] = useState<FindingRow | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const markScan = (status: ScanMeta["last_scan_status"], note = "") => {
-    setMeta({ last_scan_at: nowIso(), last_scan_status: status, last_scan_note: note });
+  const addM = useMutation({
+    mutationFn: (input: any) => fnAdd({ data: input }),
+    onSuccess: () => { invalidate(); toast.success("Finding tracked"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to add finding"),
+  });
+  const updM = useMutation({
+    mutationFn: (input: any) => fnUpd({ data: input }),
+    onSuccess: invalidate,
+    onError: (e: any) => toast.error(e?.message ?? "Failed to update finding"),
+  });
+  const delM = useMutation({
+    mutationFn: (id: string) => fnDel({ data: { id } }),
+    onSuccess: invalidate,
+    onError: (e: any) => toast.error(e?.message ?? "Failed to delete finding"),
+  });
+  const addWM = useMutation({
+    mutationFn: (input: any) => fnAddW({ data: input }),
+    onSuccess: () => { invalidate(); toast.success("Linter warning tracked"); },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to add warning"),
+  });
+  const delWM = useMutation({
+    mutationFn: (id: string) => fnDelW({ data: { id } }),
+    onSuccess: invalidate,
+    onError: (e: any) => toast.error(e?.message ?? "Failed to delete warning"),
+  });
+
+  const markScan = async (
+    status: ScanMetaRow["last_scan_status"],
+    note = "",
+  ) => {
+    try {
+      await fnMeta({ data: { last_scan_status: status, last_scan_note: note } });
+      invalidate();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to update scan marker");
+    }
   };
 
-  // Counts
   const counts = useMemo(() => {
     const open = findings.filter((f) => f.status === "open");
     return {
@@ -178,14 +168,13 @@ function SecurityFindingsScreen() {
     };
   }, [findings, warnings]);
 
-  // Export full JSON report (includes all details even when empty)
   const exportReport = useCallback(() => {
     const report = {
       generated_at: nowIso(),
       app: "ILWIR Sports",
       scan_meta: meta,
       counts,
-      findings, // full detail, never truncated
+      findings,
       linter_warnings: warnings,
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], {
@@ -204,7 +193,6 @@ function SecurityFindingsScreen() {
     });
   }, [findings, warnings, counts, meta]);
 
-  // CSV export — flat row per finding plus linter warnings appended.
   const exportCsv = useCallback(() => {
     const esc = (v: unknown) => {
       const s = v == null ? "" : String(v);
@@ -212,8 +200,10 @@ function SecurityFindingsScreen() {
     };
     const rows: string[] = [];
     rows.push(
-      ["kind", "id", "internal_id", "scanner_name", "severity", "status", "title", "description", "target", "added_at", "updated_at"]
-        .join(","),
+      [
+        "kind", "id", "internal_id", "scanner_name", "severity", "status",
+        "title", "description", "target", "added_at", "updated_at",
+      ].join(","),
     );
     for (const f of findings) {
       rows.push([
@@ -244,24 +234,20 @@ function SecurityFindingsScreen() {
     });
   }, [findings, warnings]);
 
-  // Manual "Refresh scan" — re-hydrates state from localStorage so other tabs
-  // / scanner runs are picked up without a full page reload.
   const refreshScan = useCallback(async () => {
     setRefreshing(true);
-    markScan("running", "Manual refresh requested");
+    await markScan("running", "Manual refetch from database");
     try {
-      setFindings(readJSON<Finding[]>(KEY_FINDINGS, []));
-      setWarnings(readJSON<LinterWarning[]>(KEY_LINTER, []));
-      const fresh = readJSON<ScanMeta>(KEY_META, meta);
-      setMeta({ ...fresh, last_scan_at: nowIso(), last_scan_status: "ok", last_scan_note: "Refreshed from storage" });
-      toast.success("Scan status refreshed");
-    } catch (e) {
-      markScan("failed", e instanceof Error ? e.message : "Refresh failed");
+      await refetch();
+      await markScan("ok", "Refetched from database");
+      toast.success("Reloaded from database");
+    } catch (e: any) {
+      await markScan("failed", e?.message ?? "Refetch failed");
       toast.error("Refresh failed");
     } finally {
       setRefreshing(false);
     }
-  }, [meta]);
+  }, [refetch]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
@@ -273,26 +259,28 @@ function SecurityFindingsScreen() {
           <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">
             Security Findings
           </h1>
-          <p className="mt-1 text-sm text-emerald-100/60">
-            Latest scan status, persisted findings, and live linter warnings.
+          <p className="mt-1 max-w-2xl text-sm text-emerald-100/60">
+            Manually-maintained tracker. This page is <strong>not</strong> an in-app scanner —
+            paste findings from the external Supabase security tool, mark them fixed as they're
+            resolved. All rows are stored in the database and shared across admin devices.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={refreshScan} disabled={refreshing}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            {refreshing ? "Refreshing…" : "Refresh scan"}
+          <Button
+            variant="outline"
+            onClick={refreshScan}
+            disabled={refreshing || isFetching}
+            title="Reload findings and warnings from the database"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing || isFetching ? "animate-spin" : ""}`} />
+            {refreshing || isFetching ? "Reloading…" : "Reload from DB"}
           </Button>
           <Button
             variant="outline"
-            onClick={() => {
-              markScan("running", "Manual scan started from admin console");
-              setTimeout(() => markScan("ok", "Manual scan acknowledged"), 600);
-              toast.message("Scan marker updated", {
-                description: "Trigger the security scanner tool to ingest fresh data.",
-              });
-            }}
+            onClick={() => markScan("ok", "Manual marker: external scan reviewed")}
+            title="Record a marker that an external scan was reviewed"
           >
-            <ShieldCheck className="mr-2 h-4 w-4" /> Mark scan
+            <ShieldCheck className="mr-2 h-4 w-4" /> Mark scan reviewed
           </Button>
           <Button variant="outline" onClick={exportCsv}>
             <FileText className="mr-2 h-4 w-4" /> Export CSV
@@ -303,15 +291,14 @@ function SecurityFindingsScreen() {
         </div>
       </header>
 
-      {/* Scan status */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
           <div>
-            <CardTitle className="text-base">Latest scan</CardTitle>
+            <CardTitle className="text-base">Latest scan marker</CardTitle>
             <CardDescription>
               {meta.last_scan_at
-                ? `Last marker: ${new Date(meta.last_scan_at).toLocaleString()}`
-                : "No scan recorded yet."}
+                ? `Last marker: ${new Date(meta.last_scan_at).toLocaleString()}${meta.last_scan_note ? ` — ${meta.last_scan_note}` : ""}`
+                : "No scan marker recorded yet."}
             </CardDescription>
           </div>
           <ScanStatusBadge status={meta.last_scan_status} />
@@ -325,26 +312,18 @@ function SecurityFindingsScreen() {
         </CardContent>
       </Card>
 
-      {/* Findings */}
       <FindingsSection
         findings={findings}
-        onAdd={(f) => setFindings((prev) => [f, ...prev])}
-        onUpdate={(id, patch) =>
-          setFindings((prev) =>
-            prev.map((f) =>
-              f.id === id ? { ...f, ...patch, updated_at: nowIso() } : f,
-            ),
-          )
-        }
-        onRemove={(id) => setFindings((prev) => prev.filter((f) => f.id !== id))}
+        onAdd={(f) => addM.mutate(f)}
+        onUpdate={(id, patch) => updM.mutate({ id, ...patch })}
+        onRemove={(id) => delM.mutate(id)}
         onView={setDetail}
       />
 
-      {/* Linter diagnostics */}
       <LinterSection
         warnings={warnings}
-        onAdd={(w) => setWarnings((prev) => [w, ...prev])}
-        onRemove={(id) => setWarnings((prev) => prev.filter((w) => w.id !== id))}
+        onAdd={(w) => addWM.mutate(w)}
+        onRemove={(id) => delWM.mutate(id)}
       />
 
       <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
@@ -356,7 +335,7 @@ function FindingDetailDialog({
   finding,
   onClose,
 }: {
-  finding: Finding | null;
+  finding: FindingRow | null;
   onClose: () => void;
 }) {
   return (
@@ -389,10 +368,10 @@ function FindingDetailDialog({
               <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
                 <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">Remediation guidance</div>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 text-emerald-50/90">
-                  <li>Confirm the finding is still reproducible in the latest scan.</li>
+                  <li>Confirm the finding is still reproducible in the latest external scan.</li>
                   <li>Apply the fix (RLS policy, GRANT, edge function check, etc.).</li>
-                  <li>Mark <code>{finding.internal_id}</code> as fixed via the security tool with a short note.</li>
-                  <li>Rerun the scanner and verify the finding no longer appears.</li>
+                  <li>Mark <code>{finding.internal_id}</code> as fixed here and in the external scanner.</li>
+                  <li>Rerun the external scanner and verify the finding no longer appears.</li>
                 </ol>
               </div>
               <Button
@@ -413,7 +392,7 @@ function FindingDetailDialog({
   );
 }
 
-function ScanStatusBadge({ status }: { status: ScanMeta["last_scan_status"] }) {
+function ScanStatusBadge({ status }: { status: ScanMetaRow["last_scan_status"] }) {
   if (status === "ok")
     return (
       <Badge className="border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
@@ -464,6 +443,14 @@ function Stat({
   );
 }
 
+type NewFindingDraft = {
+  internal_id: string;
+  scanner_name: string;
+  severity: Severity;
+  title: string;
+  description: string;
+};
+
 function FindingsSection({
   findings,
   onAdd,
@@ -471,16 +458,16 @@ function FindingsSection({
   onRemove,
   onView,
 }: {
-  findings: Finding[];
-  onAdd: (f: Finding) => void;
-  onUpdate: (id: string, patch: Partial<Finding>) => void;
+  findings: FindingRow[];
+  onAdd: (f: NewFindingDraft) => void;
+  onUpdate: (id: string, patch: Partial<Pick<FindingRow, "status">>) => void;
   onRemove: (id: string) => void;
-  onView: (f: Finding) => void;
+  onView: (f: FindingRow) => void;
 }) {
-  const [draft, setDraft] = useState({
+  const [draft, setDraft] = useState<NewFindingDraft>({
     internal_id: "",
     scanner_name: "supabase_security_scanner",
-    severity: "medium" as Severity,
+    severity: "medium",
     title: "",
     description: "",
   });
@@ -490,20 +477,14 @@ function FindingsSection({
       toast.error("internal_id and title are required");
       return;
     }
-    const f: Finding = {
-      id: uid(),
+    onAdd({
       internal_id: draft.internal_id.trim(),
       scanner_name: draft.scanner_name.trim() || "supabase_security_scanner",
       severity: draft.severity,
       title: draft.title.trim(),
       description: draft.description.trim(),
-      status: "open",
-      added_at: nowIso(),
-      updated_at: nowIso(),
-    };
-    onAdd(f);
+    });
     setDraft({ ...draft, internal_id: "", title: "", description: "" });
-    toast.success("Finding tracked");
   };
 
   return (
@@ -511,7 +492,7 @@ function FindingsSection({
       <CardHeader>
         <CardTitle className="text-base">Persisted findings ({findings.length})</CardTitle>
         <CardDescription>
-          Track by <code className="text-emerald-300">internal_id</code> so they survive scans and refreshes.
+          Tracked by <code className="text-emerald-300">internal_id</code> in the database so they survive across devices and admins.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -588,9 +569,7 @@ function FindingsSection({
                   <div className="flex gap-1">
                     <Select
                       value={f.status}
-                      onValueChange={(v) =>
-                        onUpdate(f.id, { status: v as Finding["status"] })
-                      }
+                      onValueChange={(v) => onUpdate(f.id, { status: v as FindingRow["status"] })}
                     >
                       <SelectTrigger className="h-8 w-28">
                         <SelectValue />
@@ -628,13 +607,15 @@ function FindingsSection({
   );
 }
 
+type NewLinterDraft = { code: string; label: string; target: string; note?: string };
+
 function LinterSection({
   warnings,
   onAdd,
   onRemove,
 }: {
-  warnings: LinterWarning[];
-  onAdd: (w: LinterWarning) => void;
+  warnings: LinterWarningRow[];
+  onAdd: (w: NewLinterDraft) => void;
   onRemove: (id: string) => void;
 }) {
   const [draft, setDraft] = useState({
@@ -657,15 +638,12 @@ function LinterSection({
       return;
     }
     onAdd({
-      id: uid(),
       code: draft.code,
       label: draft.label,
       target: draft.target.trim(),
       note: draft.note.trim() || undefined,
-      seen_at: nowIso(),
     });
     setDraft({ ...draft, target: "", note: "" });
-    toast.success("Linter warning tracked");
   };
 
   return (
@@ -676,8 +654,7 @@ function LinterSection({
           Linter diagnostics ({warnings.length})
         </CardTitle>
         <CardDescription>
-          Non-persisted warnings (e.g. RLS Policy Always True, Extension in Public). Tracked across
-          refreshes so they don't get lost between scans.
+          Non-persisted warnings (e.g. RLS Policy Always True, Extension in Public) captured from the external linter.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
