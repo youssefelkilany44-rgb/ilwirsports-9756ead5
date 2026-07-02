@@ -62,6 +62,10 @@ function AdminAnalyticsPage() {
   const [filterFrom, setFilterFrom] = useState<string>(defaultFromDate);
   const [filterTo, setFilterTo] = useState<string>(defaultToDate);
   const [filterStep, setFilterStep] = useState<string>("all");
+  const [filterSport, setFilterSport] = useState<string>("all");
+  const [debugTarget, setDebugTarget] = useState<string | null>(null);
+  const [pendingInspect, setPendingInspect] = useState<string>("");
+
 
   useEffect(() => {
     (async () => {
