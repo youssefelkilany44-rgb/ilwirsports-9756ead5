@@ -371,9 +371,44 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   });
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
-        Per-occurrence history (last 50) {data ? `· ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
+          Per-occurrence history {data ? `· ${data.total} shown · ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            value={routeFilter}
+            onChange={(e) => setRouteFilter(e.target.value)}
+            placeholder="route contains…"
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+          />
+          <input
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            placeholder="source ="
+            className="w-28 rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+          />
+          <select
+            value={windowH}
+            onChange={(e) => setWindowH(e.target.value as any)}
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+          >
+            <option value="">All time</option>
+            <option value="1">Last 1h</option>
+            <option value="24">Last 24h</option>
+            <option value="168">Last 7d</option>
+            <option value="720">Last 30d</option>
+          </select>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as any)}
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+          >
+            <option value="occurred_desc">Newest first</option>
+            <option value="occurred_asc">Oldest first</option>
+          </select>
+        </div>
+      </div>
       {isLoading ? (
         <div className="mt-2 flex items-center gap-2 text-emerald-200/60">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
