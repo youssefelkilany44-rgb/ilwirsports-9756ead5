@@ -316,6 +316,8 @@ export const listFriends = createServerFn({ method: "POST" })
           display_name: p.display_name ?? null,
           username: p.username ?? null,
           avatar_url: p.avatar_url ?? null,
+          is_verified: !!p.is_verified,
+          display_tier: p.display_tier ?? null,
           status: r.status,
           direction:
             r.status === "accepted"
