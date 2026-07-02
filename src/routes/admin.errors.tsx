@@ -271,7 +271,11 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
         </div>
       ) : error ? (
-        <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+        isAdminDenied(error) ? (
+          <div className="mt-2"><AdminAccessDeniedNotice surface="Error occurrences read" error={error} /></div>
+        ) : (
+          <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+        )
       ) : !data?.rows?.length ? (
         <p className="mt-2 text-emerald-200/60">No individual occurrences recorded yet for this group.</p>
       ) : (
