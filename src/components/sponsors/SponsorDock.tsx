@@ -324,7 +324,16 @@ export function SponsorPlate({ sponsor, size }: { sponsor: SponsorDTO; size: Pla
           quality={88}
           loading="lazy"
           surface="sponsor-dock"
-          onError={() => setBroken(true)}
+          onError={(e) => {
+            // eslint-disable-next-line no-console
+            console.warn("[SponsorPlate] logo failed", {
+              sponsor: sponsor.name,
+              id: sponsor.id,
+              logo_url: sponsor.logo_url,
+              error: (e as any)?.type ?? "error",
+            });
+            setBroken(true);
+          }}
           className="relative block h-auto w-auto object-contain"
           style={{
             backgroundColor: "transparent",
