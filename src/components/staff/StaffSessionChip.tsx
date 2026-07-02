@@ -88,8 +88,9 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
           <StaffChipMetaRow
             k="Host"
             v={
-              <span>
+              <span className="inline-flex items-center gap-1">
                 {data.host?.display_name ?? data.host?.username ?? "—"}
+                {(data.host as any)?.is_verified ? <VerifiedTick size="xs" /> : null}
                 <span className="ml-2 text-mist/60">({data.hostTier})</span>
               </span>
             }
