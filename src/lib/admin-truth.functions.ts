@@ -98,7 +98,7 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
   .inputValidator((d: { from?: string | null; to?: string | null }) => RangeInput.parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
-    await assertAdmin(userId);
+    await assertAdmin(userId, "accounts_truth");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
@@ -171,7 +171,7 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
   .inputValidator((d: { from?: string | null; to?: string | null }) => RangeInput.parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
-    await assertAdmin(userId);
+    await assertAdmin(userId, "accounts_truth");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
@@ -275,7 +275,7 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
-    await assertAdmin(userId);
+    await assertAdmin(userId, "accounts_truth");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: occ, error } = await supabaseAdmin
