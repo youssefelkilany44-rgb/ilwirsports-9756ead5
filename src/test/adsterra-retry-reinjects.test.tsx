@@ -72,7 +72,7 @@ describe("AdsterraNativeBanner — retry re-injects + clears error", () => {
 
       // 2) Simulate script FAIL → error card visible with retry button + diagnostics.
       act(() => scripts[0].triggerError());
-      const errCard = await screen.findByTestId("play-adsterra-error");
+      const errCard = screen.getByTestId("play-adsterra-error");
       expect(errCard.getAttribute("data-adsterra-failure-kind")).toBe("error");
       expect(errCard.getAttribute("data-retry-count")).toBe("0");
       expect(screen.getByTestId("play-adsterra-diag-url").textContent).toBe(URL);
