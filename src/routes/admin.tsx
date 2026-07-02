@@ -227,6 +227,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/import-verify", label: "Import Verify", icon: LineChart },
       { to: "/admin/import-audit", label: "Import Audit", icon: Receipt },
       { to: "/admin/permissions-test", label: "Permissions Test", icon: ShieldCheck },
+      { to: "/admin/authorization-outcomes", label: "Authorization Outcomes", icon: ShieldCheck },
+      { to: "/admin/permission-denied-analytics", label: "Permission Denied Analytics", icon: BarChart3 },
       { to: "/admin/onboarding-diagnostics", label: "Onboarding & Grants", icon: ShieldCheck },
       { to: "/admin/auth-email-diagnostics", label: "Auth Email Diagnostics", icon: Bell },
       { to: "/admin/debug", label: "Debug Panel", icon: ShieldCheck },
@@ -235,6 +237,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/dm-security", label: "DM Security", icon: ShieldCheck },
     ],
   },
+
 ];
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
