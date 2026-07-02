@@ -1693,50 +1693,19 @@ export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
   });
 
 /**
- * Manually re-run the onboarding `onboarding_completed` backfill.
- * Inserts a synthetic event for any `profiles.onboarded = true` user that
- * has no `onboarding_completed` row yet.
+ * RETIRED — kept only so historic imports do not break. This used to insert
+ * synthetic `onboarding_completed` rows for `profiles.onboarded = true` users,
+ * which masked the true telemetry coverage gap. It is now a hard no-op that
+ * throws. Callers must use `getAdminAccountsTruth` (profiles-based) instead.
  */
 export const runOnboardingBackfill = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin"]);
-
-    const [completed, onboardedProfiles] = await Promise.all([
-      supabaseAdmin
-        .from("analytics_events")
-        .select("user_id")
-        .eq("name", "onboarding_completed")
-        .not("user_id", "is", null),
-      supabaseAdmin
-        .from("profiles")
-        .select("id, updated_at, created_at")
-        .eq("onboarded", true),
-    ]);
-
-    const completedSet = new Set(
-      ((completed.data ?? []) as any[]).map((r) => r.user_id),
+    throw new Error(
+      "runOnboardingBackfill is retired. Use getAdminAccountsTruth (profiles.created_at / profiles.onboarded) for real numbers; do not create synthetic onboarding_completed events.",
     );
-    const candidates = ((onboardedProfiles.data ?? []) as any[]).filter(
-      (p) => !completedSet.has(p.id),
-    );
-
-    if (candidates.length === 0) {
-      return { inserted: 0, candidates: 0 };
-    }
-
-    const rows = candidates.map((p) => ({
-      name: "onboarding_completed",
-      props: { backfilled: true, source: "manual_admin_backfill" } as any,
-      user_id: p.id,
-      created_at: p.updated_at ?? p.created_at ?? new Date().toISOString(),
-    }));
-
-    const { error } = await supabaseAdmin.from("analytics_events").insert(rows);
-    if (error) throw new Error(error.message);
-
-    return { inserted: rows.length, candidates: candidates.length };
   });
 
 /**

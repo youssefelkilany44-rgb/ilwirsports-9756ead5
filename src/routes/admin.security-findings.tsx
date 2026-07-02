@@ -281,12 +281,13 @@ function SecurityFindingsScreen() {
             ILWIR Admin
           </p>
           <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">
-            Security Findings
+            Security Register
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-emerald-100/60">
-            Manually-maintained tracker. This page is <strong>not</strong> an in-app scanner —
-            paste findings from the external Supabase security tool, mark them fixed as they're
-            resolved. All rows are stored in the database and shared across admin devices.
+            Manual security register — <strong>not</strong> an automated scanner. Paste findings
+            from the external Supabase security tool or pen-tests, and mark them fixed as
+            they're resolved. An empty list means <strong>nothing has been recorded</strong> — it
+            is <strong>not</strong> proof that the app has no vulnerabilities.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -314,6 +315,16 @@ function SecurityFindingsScreen() {
           </Button>
         </div>
       </header>
+
+      {counts.total === 0 && counts.warnings === 0 && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/[0.05] p-4 text-sm text-amber-100">
+          <p className="font-semibold">No findings recorded.</p>
+          <p className="mt-1 text-[12px] text-amber-100/80">
+            This is a manual security register, not proof that the app has no vulnerabilities.
+            Run the external scanner and paste results here, or record any pen-test findings.
+          </p>
+        </div>
+      )}
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">

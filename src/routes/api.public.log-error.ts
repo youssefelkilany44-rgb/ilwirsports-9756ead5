@@ -1,11 +1,20 @@
 /**
- * Fallback ingestion endpoint for pre-React module-init crashes. The
- * client-side capture in `src/lib/error-capture.ts` POSTs here when the
- * normal `reportClientError` (which itself imports app code) isn't loadable
- * yet. Mirrors `/api/public/sw-error` — no auth, strict Zod, fire-and-forget.
+ * Public error-ingestion endpoint. Two use-cases:
+ *  1. Pre-React module-init crashes (bootstrap capture in src/lib/error-capture.ts).
+ *  2. Guest / pre-login runtime errors routed here by src/lib/error-reporter.ts
+ *     when there is no authenticated session (the browser client can't call
+ *     the authenticated RPC without a bearer).
+ *
+ * Strict Zod allowlist. Fire-and-forget. Uses the new `report_client_occurrence`
+ * RPC so grouped totals AND a per-occurrence forensic row are written.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+
+// Small in-memory dedupe/rate limit — safe on stateless workers because it's
+// per-instance only, and the DB RPC itself does the real dedupe.
+const recent = new Map<string, number>();
+const DEDUPE_MS = 15_000;
 
 export const Route = createFileRoute("/api/public/log-error")({
   server: {
@@ -25,24 +34,49 @@ export const Route = createFileRoute("/api/public/log-error")({
             url: z.string().max(500).optional(),
             userAgent: z.string().max(500).optional(),
             phase: z.string().max(120).optional(),
+            dedupeKey: z.string().max(400).optional(),
+            browserInstanceHash: z.string().max(64).optional().nullable(),
+            context: z.record(z.string(), z.unknown()).optional(),
           })
           .safeParse(body);
         if (!parsed.success) return new Response("Bad request", { status: 400 });
 
+        const d = parsed.data;
+        const source = d.source ?? (d.phase === "runtime" ? "guest-runtime" : "module-init");
+        const dedupeKey =
+          d.dedupeKey ??
+          `${source}:${d.message.slice(0, 120)}`;
+
+        const now = Date.now();
+        const last = recent.get(dedupeKey);
+        if (last && now - last < DEDUPE_MS) return Response.json({ ok: true, deduped: true });
+        recent.set(dedupeKey, now);
+        // Cap the map so it can't grow unbounded.
+        if (recent.size > 500) {
+          const keys = Array.from(recent.keys()).slice(0, 250);
+          for (const k of keys) recent.delete(k);
+        }
+
         try {
-          const { supabaseAdmin } = await import(
-            "@/integrations/supabase/client.server"
-          );
-          await supabaseAdmin.rpc("report_client_error", {
-            _source: parsed.data.source ?? "module-init",
-            _message: parsed.data.message.slice(0, 2000),
-            _stack: parsed.data.stack ? parsed.data.stack.slice(0, 8000) : null,
-            _route: parsed.data.url ?? null,
-            _user_agent: parsed.data.userAgent ?? "browser",
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          // Try new occurrence RPC first, fall back to legacy grouped RPC.
+          const args = {
+            _source: source,
+            _message: d.message.slice(0, 2000),
+            _stack: d.stack ? d.stack.slice(0, 8000) : null,
+            _route: d.url ?? null,
+            _user_agent: d.userAgent ?? "browser",
             _session_id: null,
-            _context: { phase: parsed.data.phase ?? null } as never,
-            _dedupe_key: `module-init:${parsed.data.message.slice(0, 120)}`,
-          } as never);
+            _context: { phase: d.phase ?? null, ...(d.context ?? {}) } as never,
+            _dedupe_key: dedupeKey,
+          };
+          const { error } = await supabaseAdmin.rpc(
+            "report_client_occurrence",
+            { ...args, _browser_instance_hash: d.browserInstanceHash ?? null } as never,
+          );
+          if (error) {
+            await supabaseAdmin.rpc("report_client_error", args as never);
+          }
         } catch (e) {
           console.warn("[log-error] failed to persist", e);
         }

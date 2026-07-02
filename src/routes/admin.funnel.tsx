@@ -1,107 +1,132 @@
+/**
+ * Admin · Join Funnel — REAL session lifecycle.
+ *
+ * Source of truth: `session_participants` + `participant_payments`.
+ * Unique journey key = (user_id, session_id). Repeated taps cannot inflate.
+ * QR / chat / XP are supporting diagnostics, NEVER canonical funnel stages.
+ * `attendance_audit_log` writes the row we read as `attended_at`.
+ *
+ * Reads go through `getAdminJoinFunnelTruth`, a role-checked server fn using
+ * the admin client — the browser cannot read cross-user rows because RLS on
+ * these tables (correctly) scopes to hosts/self.
+ */
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { Loader2, ArrowDown, TrendingDown, Users } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { getAdminJoinFunnelTruth } from "@/lib/admin-truth.functions";
+import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/funnel")({
   head: () => ({ meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: FunnelPage,
 });
 
-const STEPS: { key: string; label: string; sub: string }[] = [
-  { key: "join_attempt", label: "Join attempt", sub: "User tapped Join" },
-  { key: "join_success", label: "Join success", sub: "Slot/waitlist confirmed" },
-  { key: "qr_unlocked", label: "QR unlocked", sub: "Pass live for scan" },
-  { key: "chat_unlocked", label: "Chat unlocked", sub: "Group chat available" },
-  { key: "xp_granted", label: "XP granted", sub: "Attendance scanned" },
-];
-
 const RANGES = [
-  { key: "24h", label: "24h", hours: 24 },
-  { key: "7d", label: "7d", hours: 24 * 7 },
-  { key: "30d", label: "30d", hours: 24 * 30 },
+  { key: "24h", label: "24h", days: 1 },
+  { key: "7d", label: "7d", days: 7 },
+  { key: "30d", label: "30d", days: 30 },
+  { key: "all", label: "All", days: null as number | null },
 ] as const;
 
-type Row = { name: string; props: any };
+type RangeKey = (typeof RANGES)[number]["key"];
+
+const STAGES = [
+  { key: "join_intent", label: "Join intent", sub: "session_participants row exists" },
+  { key: "join_confirmed_or_waitlist", label: "Confirmed / waitlist", sub: "status = confirmed or waitlist" },
+  { key: "payment_confirmed", label: "Payment confirmed", sub: "paid flow only · approved receipt" },
+  { key: "attended", label: "Attended", sub: "attended_at written by check-in" },
+] as const;
 
 function FunnelPage() {
-  const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("7d");
-  const sinceMs = useMemo(() => {
-    const r = RANGES.find((x) => x.key === range)!;
-    return Date.now() - r.hours * 3600_000;
+  const [range, setRange] = useState<RangeKey>("7d");
+  const { from, to } = useMemo(() => {
+    const cfg = RANGES.find((r) => r.key === range)!;
+    if (cfg.days == null) return { from: null as string | null, to: null as string | null };
+    const to = new Date();
+    const from = new Date(Date.now() - cfg.days * 86_400_000);
+    return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
   }, [range]);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["admin-funnel", range],
-    queryFn: async (): Promise<Row[]> => {
-      const since = new Date(sinceMs).toISOString();
-      const { data, error } = await supabase
-        .from("analytics_events")
-        .select("name, props")
-        .in("name", STEPS.map((s) => s.key))
-        .gte("created_at", since)
-        .limit(10000);
-      if (error) throw error;
-      return (data ?? []) as Row[];
-    },
+  const fn = useServerFn(getAdminJoinFunnelTruth);
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ["admin-join-funnel-truth", from, to],
+    queryFn: () => fn({ data: { from, to } }),
+    staleTime: 30_000,
   });
 
-  const counts = useMemo(() => {
-    const all: Record<string, number> = {};
-    const free: Record<string, number> = {};
-    const paid: Record<string, number> = {};
-    for (const s of STEPS) {
-      all[s.key] = 0;
-      free[s.key] = 0;
-      paid[s.key] = 0;
-    }
-    for (const row of data ?? []) {
-      if (!(row.name in all)) continue;
-      all[row.name]++;
-      const flow = row.props?.flow ?? row.props?.outcome;
-      const fee = row.props?.fee_cents;
-      const isPaid = flow === "paid" || (typeof fee === "number" && fee > 0);
-      const isFree = flow === "free" || flow === "waitlist" || (typeof fee === "number" && fee === 0);
-      if (isPaid) paid[row.name]++;
-      else if (isFree) free[row.name]++;
-    }
-    return { all, free, paid };
-  }, [data]);
+  const cols = data
+    ? [
+        { title: "All", tone: "emerald" as const, counts: data.all as Record<string, number> },
+        {
+          title: "Free flow",
+          tone: "cyan" as const,
+          counts: {
+            join_intent: data.free.join_intent,
+            join_confirmed_or_waitlist: data.free.join_confirmed_or_waitlist,
+            payment_confirmed: 0,
+            attended: data.free.attended,
+          },
+        },
+        {
+          title: "Paid flow",
+          tone: "gold" as const,
+          counts: {
+            join_intent: data.paid.join_intent,
+            join_confirmed_or_waitlist: data.paid.join_confirmed_or_waitlist,
+            payment_confirmed: data.paid.payment_confirmed,
+            attended: data.paid.attended,
+          },
+        },
+      ]
+    : [];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
-        title="Join Funnel — session joining, not sign-up"
-        storageKey="funnel"
-        summary="This tracks what happens AFTER a user joins a session: Join attempt → Join success → QR unlocked → Chat unlocked → XP granted. It is NOT the sign-up onboarding wizard — that lives on the Analytics page. A sharp drop between two steps here usually means a bug or UX regression on that specific screen."
-        bullets={["Use the range buttons to compare 24h / 7d / 30d.", "Free vs paid split shows whether payment friction is the bottleneck."]}
+        title="Join Funnel — REAL session-joining lifecycle"
+        storageKey="funnel-truth-v2"
+        summary="Unique-journey funnel keyed on (user, session). Repeated Join taps CANNOT inflate these numbers. Sources: session_participants (intent + confirmed/waitlist + attended_at) and participant_payments (payment_confirmed). QR/chat/XP are NOT stages here — they are supporting diagnostics only."
+        bullets={[
+          "Intent high, confirmed low → joining/slot/payment friction on that specific screen.",
+          "Confirmed high, attended low → reminder/RSVP/venue/check-in friction.",
+          "Attendance healthy but browser events missing = telemetry gap, not player drop-off.",
+        ]}
       />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/40">
-            Conversion intelligence
+            Session lifecycle · unique (user, session) journeys
           </p>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Join Funnel</h1>
-          <p className="mt-1 text-sm text-emerald-200/60">
-            Step-by-step drop-off across the join → QR → chat → XP journey.
-          </p>
+          {data && (
+            <p className="mt-1 text-[11px] text-emerald-200/50">
+              {data.totals.unique_journeys.toLocaleString()} unique journeys · {data.totals.raw_participant_rows.toLocaleString()} raw participant rows in range
+              {data.generated_at ? ` · updated ${new Date(data.generated_at).toLocaleTimeString()}` : ""}
+            </p>
+          )}
         </div>
-        <div className="inline-flex rounded-lg border border-emerald-900/40 bg-black/40 p-1">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              onClick={() => setRange(r.key)}
-              className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                range === r.key
-                  ? "bg-emerald-500/20 text-emerald-50"
-                  : "text-emerald-200/50 hover:text-emerald-100"
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-emerald-900/40 bg-black/40 p-1">
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                onClick={() => setRange(r.key)}
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                  range === r.key ? "bg-emerald-500/20 text-emerald-50" : "text-emerald-200/50 hover:text-emerald-100"
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </button>
         </div>
       </header>
 
@@ -117,9 +142,9 @@ function FunnelPage() {
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
-          <FunnelColumn title="All" tone="emerald" counts={counts.all} icon={<Users className="h-4 w-4" />} />
-          <FunnelColumn title="Free flow" tone="cyan" counts={counts.free} />
-          <FunnelColumn title="Paid flow" tone="gold" counts={counts.paid} />
+          {cols.map((c) => (
+            <FunnelColumn key={c.title} title={c.title} tone={c.tone} counts={c.counts} icon={c.title === "All" ? <Users className="h-4 w-4" /> : undefined} />
+          ))}
         </div>
       )}
     </div>
@@ -137,7 +162,7 @@ function FunnelColumn({
   counts: Record<string, number>;
   icon?: React.ReactNode;
 }) {
-  const top = counts[STEPS[0].key] || 0;
+  const top = counts[STAGES[0].key] || 0;
   const accent =
     tone === "emerald"
       ? "from-emerald-500/30 to-emerald-500/5 text-emerald-200 border-emerald-400/20"
@@ -150,24 +175,20 @@ function FunnelColumn({
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100">
-            {title}
-          </h2>
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100">{title}</h2>
         </div>
-        <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
-          n = {top}
-        </span>
+        <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">n = {top}</span>
       </div>
-
       <div className="space-y-2">
-        {STEPS.map((s, i) => {
+        {STAGES.map((s, i) => {
           const value = counts[s.key] || 0;
           const pctOfTop = top > 0 ? (value / top) * 100 : 0;
-          const prev = i > 0 ? counts[STEPS[i - 1].key] || 0 : value;
+          const prev = i > 0 ? counts[STAGES[i - 1].key] || 0 : value;
           const drop = i > 0 && prev > 0 ? ((prev - value) / prev) * 100 : 0;
+          const isPaymentRowForFree = title === "Free flow" && s.key === "payment_confirmed";
           return (
             <div key={s.key}>
-              {i > 0 && (
+              {i > 0 && !isPaymentRowForFree && (
                 <div className="ml-4 flex items-center gap-1 py-0.5 text-[10px] text-rose-300/70">
                   <ArrowDown className="h-3 w-3" />
                   {drop > 0 ? (
@@ -180,17 +201,11 @@ function FunnelColumn({
                   )}
                 </div>
               )}
-              <div
-                className={`relative overflow-hidden rounded-lg border bg-gradient-to-r ${accent} p-3`}
-              >
-                <div
-                  className="absolute inset-y-0 left-0 bg-white/5"
-                  style={{ width: `${pctOfTop}%` }}
-                  aria-hidden
-                />
+              <div className={`relative overflow-hidden rounded-lg border bg-gradient-to-r ${accent} p-3 ${isPaymentRowForFree ? "opacity-40" : ""}`}>
+                <div className="absolute inset-y-0 left-0 bg-white/5" style={{ width: `${pctOfTop}%` }} aria-hidden />
                 <div className="relative flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-semibold">{s.label}</p>
+                    <p className="text-xs font-semibold">{s.label}{isPaymentRowForFree ? " (n/a for free flow)" : ""}</p>
                     <p className="text-[10px] opacity-60">{s.sub}</p>
                   </div>
                   <div className="text-right">

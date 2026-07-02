@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { Loader2, Search, RefreshCw, ChevronRight } from "lucide-react";
+import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +34,7 @@ type ErrRow = {
   first_seen_at: string;
   last_seen_at: string;
   created_at: string;
+  dedupe_key: string | null;
 };
 
 function todayMinus(days: number) {
@@ -55,7 +58,7 @@ function ClientErrorsPage() {
       let query = supabase
         .from("client_errors")
         .select(
-          "id,source,message,stack,route,user_id,session_id,user_agent,context,occurrences,first_seen_at,last_seen_at,created_at",
+          "id,source,message,stack,route,user_id,session_id,user_agent,context,occurrences,first_seen_at,last_seen_at,created_at,dedupe_key",
         )
         .order("last_seen_at", { ascending: false })
         .limit(500);
@@ -241,10 +244,67 @@ function ClientErrorsPage() {
                   {selected.user_agent ?? "—"}
                 </p>
               </div>
+              <OccurrencesPanel dedupeKey={selected.dedupe_key ?? selected.id} />
             </div>
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
+  const fn = useServerFn(getErrorOccurrences);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["error-occurrences", dedupeKey],
+    queryFn: () => fn({ data: { dedupe_key: dedupeKey, limit: 50 } }),
+    staleTime: 15_000,
+  });
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
+        Per-occurrence history (last 50) {data ? `· ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
+      </p>
+      {isLoading ? (
+        <div className="mt-2 flex items-center gap-2 text-emerald-200/60">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
+        </div>
+      ) : error ? (
+        <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+      ) : !data?.rows?.length ? (
+        <p className="mt-2 text-emerald-200/60">No individual occurrences recorded yet for this group.</p>
+      ) : (
+        <div className="mt-2 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a]">
+          <table className="w-full text-[11px]">
+            <thead className="sticky top-0 bg-[#02080a] text-emerald-200/60">
+              <tr>
+                <th className="px-2 py-1 text-left">When</th>
+                <th className="px-2 py-1 text-left">Who</th>
+                <th className="px-2 py-1 text-left">Route</th>
+                <th className="px-2 py-1 text-left">Browser</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((o: any) => (
+                <tr key={o.id} className="border-t border-emerald-300/5">
+                  <td className="px-2 py-1 font-mono text-emerald-200/70">
+                    {new Date(o.occurred_at).toLocaleString()}
+                  </td>
+                  <td className="px-2 py-1 text-emerald-100">
+                    {o.who?.kind === "user" ? (
+                      <span className="inline-flex items-center gap-1"><UserIcon className="h-3 w-3 text-emerald-300" />{o.who.label}</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-emerald-200/60"><UsersIcon className="h-3 w-3" />{o.who?.label ?? "anon"}</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-1 font-mono text-emerald-200/70">{o.route ?? "—"}</td>
+                  <td className="px-2 py-1 text-emerald-200/70">{o.user_agent_summary ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

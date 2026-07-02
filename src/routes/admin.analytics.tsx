@@ -13,9 +13,9 @@ import {
 } from "@/components/AnalyticsDebugOverlay";
 import {
   getOnboardingFunnelHealth,
-  runOnboardingBackfill,
   debugUserOnboarding,
 } from "@/lib/admin.functions";
+import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
 import { toast } from "sonner";
 
 function defaultFromDate(): string {
@@ -232,15 +232,17 @@ function AdminAnalyticsPage() {
   return (
     <div className="p-6 space-y-8">
       <AdminTabGuide
-        title="Onboarding Analytics — sign-up wizard funnel"
-        storageKey="analytics"
-        summary="This page tracks the sign-up onboarding wizard only (Welcome → Pick Sports → Skill → Position → Jersey Size). It is NOT session-joining — for that, see the separate Join Funnel page. Numbers below are computed from the date range in the header; adjust From/To to change the on-screen funnel, stats, drop-off table, and CSV exports together."
+        title="Account & Onboarding Analytics"
+        storageKey="analytics-truth-v2"
+        summary="TRUTH LAYER: Accounts are counted from profiles.created_at. Onboarding-complete is profiles.onboarded = true. Browser events help diagnose which onboarding SCREEN a user got stuck on, but missing events do NOT mean the user did not sign up. The synthetic-event backfill is retired."
         bullets={[
-          "Funnel & drop-off count unique users per step and per sport pick (not raw event clicks).",
-          "‘Funnel health check’ compares users marked onboarded in profiles against those who actually emitted the onboarding_completed event.",
-          "Click ‘Re-run backfill’ only when Missing completion > 0 — it emits the missing completion event for those users so charts stop under-counting; safe to re-run.",
+          "Top cards = real profile data. Everything below is best-effort browser telemetry.",
+          "Amber ‘Telemetry coverage gap’ means the browser event was dropped — investigate the step, don’t fabricate events.",
+          "Date range controls all cards and CSVs together.",
         ]}
       />
+      <AccountsTruthCards from={filterFrom} to={filterTo} />
+
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">
@@ -585,30 +587,77 @@ function DebugOverlayToggle() {
   );
 }
 
+function AccountsTruthCards({ from, to }: { from: string; to: string }) {
+  const fn = useServerFn(getAdminAccountsTruth);
+  const { data, isLoading, refetch, isFetching, dataUpdatedAt, error } = useQuery({
+    queryKey: ["admin-accounts-truth", from, to],
+    queryFn: () => fn({ data: { from: from || null, to: to || null } }),
+    staleTime: 30_000,
+  });
+  const c = data?.cards;
+  return (
+    <section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-sm font-bold text-emerald-50">Truth cards — real profile data</h2>
+          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+            Source: <code>profiles.created_at</code> · <code>profiles.onboarded</code>. Range: <b>{from || "all-time"}</b> → <b>{to || "now"}</b>.
+            {dataUpdatedAt ? ` · updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ""}
+          </p>
+        </div>
+        <button
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+        </button>
+      </div>
+      {error && <p className="text-xs text-rose-300">{(error as Error).message}</p>}
+      {isLoading || !c ? (
+        <div className="grid gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-20 animate-pulse rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02]" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-4">
+          <TruthCard label="Accounts created" value={c.accounts_created} hint="profiles.created_at" />
+          <TruthCard label="Onboarding complete" value={c.onboarding_complete} hint="profiles.onboarded = true" />
+          <TruthCard label="Still onboarding" value={c.still_onboarding} hint="created − onboarded" />
+          <TruthCard
+            label="Browser event coverage"
+            value={c.observed_event_coverage}
+            hint={c.telemetry_gap > 0 ? `Gap: ${c.telemetry_gap} onboarded users with no event` : "In sync"}
+            tone={c.telemetry_gap > 0 ? "warn" : "ok"}
+          />
+        </div>
+      )}
+      {c && c.telemetry_gap > 0 && (
+        <p className="mt-3 rounded border border-amber-500/25 bg-amber-500/[0.03] px-2 py-1.5 text-[11px] text-amber-100">
+          Telemetry coverage gap detected. Investigate the onboarding step that dropped the event —
+          do NOT emit synthetic events. Retired backfill enforced server-side.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function TruthCard({ label, value, hint, tone = "ok" }: { label: string; value: number; hint: string; tone?: "ok" | "warn" }) {
+  return (
+    <div className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-black/30"}`}>
+      <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">{label}</p>
+      <p className="mt-1 font-display text-2xl font-bold text-emerald-50">{value.toLocaleString()}</p>
+      <p className="mt-0.5 truncate text-[10px] text-emerald-200/50">{hint}</p>
+    </div>
+  );
+}
+
 function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void }) {
-  const qc = useQueryClient();
   const healthFn = useServerFn(getOnboardingFunnelHealth);
-  const backfillFn = useServerFn(runOnboardingBackfill);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["onboarding-funnel-health"],
     queryFn: () => healthFn(),
     refetchInterval: 60_000,
-  });
-  const m = useMutation({
-    mutationFn: () => backfillFn({}),
-    onSuccess: (r: any) => {
-      toast.success(
-
-        r.inserted
-          ? `Backfilled ${r.inserted} of ${r.candidates} missing completion event(s).`
-          : "No missing completion events found.",
-      );
-      qc.invalidateQueries({ queryKey: ["onboarding-funnel-health"] });
-      // The funnel is computed client-side from `rows` — reload the page-level
-      // analytics_events fetch by forcing a remount of the page query.
-      window.location.reload();
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Backfill failed"),
   });
 
   const drift = (data?.missing_completed_count ?? 0) > 0;
@@ -617,50 +666,39 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
     <section
       className={
         "rounded-xl border p-4 " +
-        (drift
-          ? "border-amber-500/40 bg-amber-500/[0.04]"
-          : "border-emerald-900/40 bg-black/30")
+        (drift ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-emerald-900/40 bg-black/30")
       }
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
-            {drift ? (
-              <AlertTriangle className="h-4 w-4 text-amber-300" />
-            ) : (
-              <Trophy className="h-4 w-4 text-emerald-300" />
-            )}
-            Funnel health check
+            {drift ? <AlertTriangle className="h-4 w-4 text-amber-300" /> : <Trophy className="h-4 w-4 text-emerald-300" />}
+            Telemetry coverage gap (read-only)
           </h2>
           <p className="mt-1 text-xs text-emerald-200/60">
-            Flags users marked onboarded (or who reached profile-fields-completed)
-            but never recorded an <code className="text-emerald-200">onboarding_completed</code> event.
+            Compares real onboarded profiles against the observed
+            <code className="mx-1 text-emerald-200">onboarding_completed</code> browser events.
+            A gap means the browser event was dropped — <b>not</b> that the user failed to sign up.
+            Backfill has been retired; the source of truth for accounts is <code className="text-emerald-200">profiles.created_at</code>.
           </p>
           {isLoading ? (
             <p className="mt-3 text-xs text-emerald-200/50">Checking…</p>
           ) : data ? (
             <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-emerald-200/80 sm:grid-cols-4">
-              <Metric label="Completed users" value={data.completed_user_count} />
-              <Metric label="PFC users" value={data.profile_fields_completed_user_count} />
+              <Metric label="Completed events" value={data.completed_user_count} />
+              <Metric label="PFC events" value={data.profile_fields_completed_user_count} />
               <Metric label="Onboarded profiles" value={data.onboarded_profile_count} />
-              <Metric
-                label="Missing completion"
-                value={data.missing_completed_count}
-                tone={drift ? "warn" : "ok"}
-              />
+              <Metric label="Telemetry gap" value={data.missing_completed_count} tone={drift ? "warn" : "ok"} />
             </div>
           ) : null}
           {data && data.sample_missing_user_ids.length > 0 && (
             <details className="mt-3 text-[11px] text-emerald-200/60">
               <summary className="cursor-pointer text-amber-200">
-                {data.sample_missing_user_ids.length} sample user_id(s)
+                {data.sample_missing_user_ids.length} sample user_id(s) with no browser event
               </summary>
               <ul className="mt-2 space-y-1 font-mono text-[10px]">
                 {data.sample_missing_user_ids.map((id: string) => (
-                  <li
-                    key={id}
-                    className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1"
-                  >
+                  <li key={id} className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1">
                     <span className="truncate text-emerald-200/70">{id}</span>
                     <button
                       type="button"
@@ -672,9 +710,12 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
                   </li>
                 ))}
               </ul>
-
             </details>
           )}
+          <p className="mt-3 rounded border border-amber-500/20 bg-amber-500/[0.03] px-2 py-1.5 text-[10px] text-amber-200/80">
+            Recommended action for a gap: investigate the onboarding step where the event is missing.
+            Do NOT emit synthetic events. The retired backfill button has been removed.
+          </p>
         </div>
         <div className="flex flex-col gap-2">
           <button
@@ -683,32 +724,6 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
           >
             <RefreshCw className="h-3.5 w-3.5" /> Recheck
           </button>
-          <button
-            onClick={() => {
-              const missing = data?.missing_completed_count ?? 0;
-              const sample = data?.sample_missing_user_ids?.length ?? 0;
-              const ok = window.confirm(
-                `Re-run onboarding backfill?\n\n` +
-                  `This will emit a synthetic onboarding_completed event for approximately ${missing} user(s) ` +
-                  `(sample shows ${sample} id(s)) who are marked onboarded in profiles but never fired the event.\n\n` +
-                  `• Writes to analytics_events (INSERT only, never deletes)\n` +
-                  `• Backfilled events are timestamped now, not historically\n` +
-                  `• Safe to re-run — duplicates are prevented server-side\n\n` +
-                  `Continue?`,
-              );
-              if (ok) m.mutate();
-            }}
-            disabled={m.isPending || !drift}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {m.isPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <RefreshCw className="h-3.5 w-3.5" />
-            )}
-            Re-run backfill
-          </button>
-
         </div>
       </div>
     </section>
