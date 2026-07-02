@@ -12,12 +12,14 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getAdminJoinFunnelTruth } from "@/lib/admin-truth.functions";
-import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw } from "lucide-react";
+import { getAdminJoinFunnelTruth, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
+import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw, Download } from "lucide-react";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
+import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
+
 
 export const Route = createFileRoute("/admin/funnel")({
   head: () => ({ meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -51,11 +53,18 @@ function FunnelPage() {
   }, [range]);
 
   const fn = useServerFn(getAdminJoinFunnelTruth);
+  const logDenial = useServerFn(logAdminUnauthorizedAttempt);
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-join-funnel-truth", from, to],
     queryFn: () => fn({ data: { from, to } }),
     staleTime: 30_000,
+    retry: false,
   });
+  useEffect(() => {
+    if (error && isAdminDenied(error)) {
+      logDenial({ data: { surface: "join_funnel_truth", action: "unauthorized_page_view", metadata: { from, to } } }).catch(() => {});
+    }
+  }, [error, from, to, logDenial]);
 
   const cols = data
     ? [
@@ -128,6 +137,28 @@ function FunnelPage() {
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
+          <button
+            onClick={() => {
+              if (!data) return;
+              const rows: (string | number)[][] = [
+                ["Flow", "Stage", "Count"],
+                ...cols.flatMap((c) => STAGES.map((s) => [c.title, s.label, c.counts[s.key] ?? 0])),
+              ];
+              if (!confirmAdminExport({
+                label: "Join Funnel CSV",
+                rowCount: rows.length - 1,
+                from,
+                to,
+                filters: { "Range": range },
+              })) return;
+              downloadCSV(`join-funnel-${range}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+            }}
+            disabled={!data}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+
         </div>
       </header>
 

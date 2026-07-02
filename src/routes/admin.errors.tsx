@@ -1,18 +1,20 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { getErrorOccurrences, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
-import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
+import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon, Download, ExternalLink } from "lucide-react";
+import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
 
 export const Route = createFileRoute("/admin/errors")({
   head: () => ({
@@ -52,8 +54,10 @@ function ClientErrorsPage() {
   const [to, setTo] = useState(todayMinus(0));
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<ErrRow | null>(null);
+  const tableRef = useRef<HTMLElement | null>(null);
+  const [highlightUser, setHighlightUser] = useState<string | null>(null);
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["client_errors", { route, userId, sessionId, from, to, q }],
     queryFn: async () => {
       let query = supabase
@@ -73,7 +77,15 @@ function ClientErrorsPage() {
       if (error) throw error;
       return (data ?? []) as ErrRow[];
     },
+    retry: false,
   });
+
+  const logDenial = useServerFn(logAdminUnauthorizedAttempt);
+  useEffect(() => {
+    if (error && isAdminDenied(error)) {
+      logDenial({ data: { surface: "client_errors_read", action: "unauthorized_page_view", metadata: { from, to } } }).catch(() => {});
+    }
+  }, [error, from, to, logDenial]);
 
   const totals = useMemo(() => {
     const rows = data ?? [];
@@ -92,6 +104,40 @@ function ClientErrorsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const jumpToUser = (uid: string) => {
+    setSelected(null);
+    setUserId(uid);
+    setHighlightUser(uid);
+    setTimeout(() => {
+      tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    setTimeout(() => setHighlightUser(null), 2200);
+  };
+
+  const exportCsv = () => {
+    const rows = data ?? [];
+    if (!confirmAdminExport({
+      label: "Client errors CSV",
+      rowCount: rows.length,
+      from,
+      to,
+      filters: {
+        "Route filter": route || "—",
+        "User filter": userId || "—",
+        "Session filter": sessionId || "—",
+        "Message search": q || "—",
+      },
+    })) return;
+    const csv: (string | number)[][] = [
+      ["Last seen", "First seen", "Source", "Message", "Route", "User", "Session", "Occurrences", "Dedupe key"],
+      ...rows.map((r) => [
+        r.last_seen_at, r.first_seen_at, r.source ?? "", r.message, r.route ?? "",
+        r.user_id ?? "", r.session_id ?? "", r.occurrences, r.dedupe_key ?? "",
+      ]),
+    ];
+    downloadCSV(`client-errors-${from}_${to}.csv`, csv);
+  };
+
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
@@ -100,6 +146,7 @@ function ClientErrorsPage() {
         summary="Frontend crashes captured from the app, grouped by source, message, and normalized stack. A spike usually correlates with a recent deploy or a third-party SDK outage."
         bullets={["Click a group to see affected users, browsers, and recent occurrences."]}
       />
+      {error && <AdminAccessDeniedNotice surface="Client errors read" error={error} />}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Client errors</h1>
@@ -107,14 +154,24 @@ function ClientErrorsPage() {
             Frontend crashes captured from the app — grouped by source + message + normalized stack.
           </p>
         </div>
-        <button
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={exportCsv}
+            disabled={!(data && data.length)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </header>
+
 
       {/* Filters */}
       <section className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 md:grid-cols-6">
@@ -167,7 +224,7 @@ function ClientErrorsPage() {
       </section>
 
       {/* Table */}
-      <section className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
+      <section ref={tableRef as any} id="client-errors-table" className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
         {isLoading ? (
           <div className="grid place-items-center py-16 text-emerald-200/60">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -182,33 +239,63 @@ function ClientErrorsPage() {
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Message</th>
                 <th className="px-3 py-2">Route</th>
+                <th className="px-3 py-2">User</th>
                 <th className="px-3 py-2 text-right">Count</th>
                 <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
-              {(data ?? []).map((r) => (
-                <tr
-                  key={r.id}
-                  className="cursor-pointer border-t border-emerald-300/5 hover:bg-emerald-300/5"
-                  onClick={() => setSelected(r)}
-                >
-                  <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
-                    {new Date(r.last_seen_at).toLocaleString()}
-                  </td>
-                  <td className="px-3 py-2 text-emerald-300">{r.source ?? "—"}</td>
-                  <td className="max-w-[420px] truncate px-3 py-2 text-emerald-50">{r.message}</td>
-                  <td className="px-3 py-2 font-mono text-emerald-200/70">{r.route ?? "—"}</td>
-                  <td className="px-3 py-2 text-right font-mono text-emerald-50">{r.occurrences}</td>
-                  <td className="px-3 py-2 text-emerald-200/40">
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </td>
-                </tr>
-              ))}
+              {(data ?? []).map((r) => {
+                const highlighted = !!r.user_id && r.user_id === highlightUser;
+                return (
+                  <tr
+                    key={r.id}
+                    data-user-id={r.user_id ?? ""}
+                    className={`cursor-pointer border-t border-emerald-300/5 hover:bg-emerald-300/5 transition-shadow duration-500 ${highlighted ? "ring-2 ring-emerald-400/70 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" : ""}`}
+                    onClick={() => setSelected(r)}
+                  >
+                    <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
+                      {new Date(r.last_seen_at).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2 text-emerald-300">{r.source ?? "—"}</td>
+                    <td className="max-w-[380px] truncate px-3 py-2 text-emerald-50">{r.message}</td>
+                    <td className="px-3 py-2 font-mono text-emerald-200/70">{r.route ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
+                      {r.user_id ? (
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <span title={r.user_id}>{r.user_id.slice(0, 8)}…</span>
+                          <button
+                            onClick={() => jumpToUser(r.user_id!)}
+                            className="rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-emerald-100 hover:bg-emerald-300/20"
+                            title="Filter client_errors to this user and scroll"
+                          >
+                            client_errors
+                          </button>
+                          <Link
+                            to="/admin/personal-motivation-errors"
+                            search={{ userId: r.user_id } as any}
+                            className="inline-flex items-center gap-0.5 rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-emerald-100 hover:bg-emerald-300/20"
+                            title="Open personal_motivation_errors for this user"
+                          >
+                            motivation <ExternalLink className="h-2.5 w-2.5" />
+                          </Link>
+                        </div>
+                      ) : (
+                        <span className="text-emerald-200/40">anon</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-emerald-50">{r.occurrences}</td>
+                    <td className="px-3 py-2 text-emerald-200/40">
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
       </section>
+
 
       <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
         <DialogContent className="max-w-2xl">

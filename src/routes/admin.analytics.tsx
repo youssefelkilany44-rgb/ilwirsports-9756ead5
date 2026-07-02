@@ -18,6 +18,7 @@ import {
 import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
+import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
 
 function defaultFromDate(): string {
   const d = new Date(Date.now() - 30 * 86_400_000);
@@ -27,20 +28,6 @@ function defaultToDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function downloadCSV(filename: string, rows: (string | number)[][]) {
-  const esc = (v: string | number) => {
-    const s = String(v ?? "");
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = rows.map((r) => r.map(esc).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [{ title: "Onboarding Analytics · ILWIR" }] }),
@@ -181,19 +168,19 @@ function AdminAnalyticsPage() {
     }))
     .sort((a, b) => b.picks - a.picks);
 
-  const confirmExport = (label: string, rowCount: number) => {
-    const summary =
-      `Export "${label}"\n\n` +
-      `Date range: ${filterFrom || "—"} → ${filterTo || "—"}\n` +
-      `Sport filter: ${filterSport}\n` +
-      `Step filter (events CSV only): ${filterStep}\n` +
-      `Rows to be written: ${rowCount}\n\n` +
-      `The on-screen funnel and this CSV use the SAME date range. Proceed?`;
-    return typeof window === "undefined" ? true : window.confirm(summary);
+  const sharedFilters = {
+    "Sport filter": filterSport,
+    "Step filter (events CSV only)": filterStep,
   };
 
   const exportFunnel = () => {
-    if (!confirmExport("Funnel CSV", funnel.steps.length + 1)) return;
+    if (!confirmAdminExport({
+      label: "Funnel CSV",
+      rowCount: funnel.steps.length + 1,
+      from: filterFrom,
+      to: filterTo,
+      filters: sharedFilters,
+    })) return;
     const data: (string | number)[][] = [
       ["Step", "Label", "Users", "Drop", "Drop %"],
     ];
@@ -208,13 +195,20 @@ function AdminAnalyticsPage() {
   };
 
   const exportDropoff = () => {
-    if (!confirmExport("Drop-off CSV", sportRows.length)) return;
+    if (!confirmAdminExport({
+      label: "Drop-off CSV",
+      rowCount: sportRows.length,
+      from: filterFrom,
+      to: filterTo,
+      filters: sharedFilters,
+    })) return;
     const data: (string | number)[][] = [["Sport", "Picks", "Dropped", "Drop rate %"]];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
     );
     downloadCSV(`onboarding-dropoff-${new Date().toISOString().slice(0, 10)}.csv`, data);
   };
+
 
   const exportEvents = () => {
     if (!filteredRows) return;
@@ -226,7 +220,13 @@ function AdminAnalyticsPage() {
       }
       return true;
     });
-    if (!confirmExport("Events CSV", filtered.length)) return;
+    if (!confirmAdminExport({
+      label: "Events CSV",
+      rowCount: filtered.length,
+      from: filterFrom,
+      to: filterTo,
+      filters: sharedFilters,
+    })) return;
     const data: (string | number)[][] = [
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
