@@ -587,6 +587,71 @@ function DebugOverlayToggle() {
   );
 }
 
+function AccountsTruthCards({ from, to }: { from: string; to: string }) {
+  const fn = useServerFn(getAdminAccountsTruth);
+  const { data, isLoading, refetch, isFetching, dataUpdatedAt, error } = useQuery({
+    queryKey: ["admin-accounts-truth", from, to],
+    queryFn: () => fn({ data: { from: from || null, to: to || null } }),
+    staleTime: 30_000,
+  });
+  const c = data?.cards;
+  return (
+    <section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h2 className="font-display text-sm font-bold text-emerald-50">Truth cards — real profile data</h2>
+          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+            Source: <code>profiles.created_at</code> · <code>profiles.onboarded</code>. Range: <b>{from || "all-time"}</b> → <b>{to || "now"}</b>.
+            {dataUpdatedAt ? ` · updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ""}
+          </p>
+        </div>
+        <button
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+        </button>
+      </div>
+      {error && <p className="text-xs text-rose-300">{(error as Error).message}</p>}
+      {isLoading || !c ? (
+        <div className="grid gap-3 sm:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-20 animate-pulse rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02]" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-4">
+          <TruthCard label="Accounts created" value={c.accounts_created} hint="profiles.created_at" />
+          <TruthCard label="Onboarding complete" value={c.onboarding_complete} hint="profiles.onboarded = true" />
+          <TruthCard label="Still onboarding" value={c.still_onboarding} hint="created − onboarded" />
+          <TruthCard
+            label="Browser event coverage"
+            value={c.observed_event_coverage}
+            hint={c.telemetry_gap > 0 ? `Gap: ${c.telemetry_gap} onboarded users with no event` : "In sync"}
+            tone={c.telemetry_gap > 0 ? "warn" : "ok"}
+          />
+        </div>
+      )}
+      {c && c.telemetry_gap > 0 && (
+        <p className="mt-3 rounded border border-amber-500/25 bg-amber-500/[0.03] px-2 py-1.5 text-[11px] text-amber-100">
+          Telemetry coverage gap detected. Investigate the onboarding step that dropped the event —
+          do NOT emit synthetic events. Retired backfill enforced server-side.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function TruthCard({ label, value, hint, tone = "ok" }: { label: string; value: number; hint: string; tone?: "ok" | "warn" }) {
+  return (
+    <div className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-black/30"}`}>
+      <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">{label}</p>
+      <p className="mt-1 font-display text-2xl font-bold text-emerald-50">{value.toLocaleString()}</p>
+      <p className="mt-0.5 truncate text-[10px] text-emerald-200/50">{hint}</p>
+    </div>
+  );
+}
+
 function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void }) {
   const healthFn = useServerFn(getOnboardingFunnelHealth);
   const { data, isLoading, refetch } = useQuery({
