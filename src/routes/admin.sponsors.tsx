@@ -1107,9 +1107,27 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
 
   // /play action-grid links (admin-editable)
-  const playLinks: PlayLinkAdmin[] = Array.isArray(config.play_links)
-    ? (config.play_links as PlayLinkAdmin[])
-    : DEFAULT_PLAY_LINKS_ADMIN;
+  // Normalize: merge stored links with defaults so missing fields backfill
+  // and any newly-added default link (by id) shows up automatically.
+  const playLinks: PlayLinkAdmin[] = useMemo(() => {
+    const stored = Array.isArray(config.play_links)
+      ? (config.play_links as Partial<PlayLinkAdmin>[])
+      : [];
+    const byId = new Map<string, PlayLinkAdmin>();
+    for (const d of DEFAULT_PLAY_LINKS_ADMIN) byId.set(d.id, { ...d });
+    for (const s of stored) {
+      if (!s || typeof s !== "object" || typeof s.id !== "string") continue;
+      const base = byId.get(s.id) ?? {
+        id: s.id, label: "", subtitle: "", href: "", external: true,
+        enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 99,
+      } as PlayLinkAdmin;
+      byId.set(s.id, {
+        ...base,
+        ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined && v !== null)),
+      } as PlayLinkAdmin);
+    }
+    return Array.from(byId.values()).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  }, [config.play_links]);
 
   const [scriptDraft, setScriptDraft] = useState<string>("");
   useEffect(() => {
