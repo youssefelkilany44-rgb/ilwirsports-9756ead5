@@ -21,7 +21,8 @@ import {
   putWithProgress,
   savePendingFile,
 } from "@/lib/pending-uploads";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink, RotateCcw } from "lucide-react";
+import { AdSlot } from "@/components/ads/AdSlot";
 
 
 type UploadKind = "logo" | "banner";
@@ -1256,45 +1257,97 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           />
         </div>
 
-        {gAdEnabled && (() => {
+        {(() => {
           const trimmed = gAdSlotDraft.trim();
-          // AdSense slot IDs are numeric strings, typically 9-11 digits.
           const isPlaceholder = !trimmed || trimmed.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(trimmed);
           const isFormatOk = /^\d{9,11}$/.test(trimmed);
           const valid = !isPlaceholder && isFormatOk;
+          const dirty = trimmed !== gAdSlotId.trim();
+          const savedValid = !!gAdSlotId && /^\d{9,11}$/.test(gAdSlotId) && !gAdSlotId.startsWith("REPLACE_");
+          const errMsg = !trimmed
+            ? "Slot ID is required."
+            : isPlaceholder
+              ? "Slot ID looks like a placeholder — enter your real AdSense slot ID."
+              : !isFormatOk
+                ? "Slot ID must be 9–11 numeric digits."
+                : "";
           return (
-            <div>
-              <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
-                Google AdSense Slot ID
-              </label>
-              <input
-                id="gad-slot-id-input"
-                type="text"
-                inputMode="numeric"
-                value={gAdSlotDraft}
-                placeholder="e.g. 1234567890"
-                aria-invalid={!valid}
-                onChange={(e) => setGAdSlotDraft(e.target.value)}
-                onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v === gAdSlotId) return;
-                  const okPlaceholder = !v || v.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(v);
-                  const okFormat = /^\d{9,11}$/.test(v);
-                  if (!okPlaceholder && okFormat) {
-                    saveKey("google_ad_slot_id", v);
-                  } else {
-                    toast.error("Invalid AdSense slot ID — must be 9–11 digits, not a placeholder.");
-                    setGAdSlotDraft(gAdSlotId);
-                  }
-                }}
-                className={`mt-1 h-9 w-full rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/40 focus:border-amber-400/60"}`}
-              />
-              {!valid && (
-                <p role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                  ⚠️ {isPlaceholder ? "Slot ID is empty or a placeholder." : "Slot ID must be 9–11 digits (numeric only)."} The premium fallback card renders until a valid ID is saved.
-                </p>
+            <>
+              {gAdEnabled && (
+                <div>
+                  <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+                    Google AdSense Slot ID
+                  </label>
+                  <div className="mt-1 flex gap-2">
+                    <input
+                      id="gad-slot-id-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={gAdSlotDraft}
+                      placeholder="e.g. 1234567890"
+                      aria-invalid={!valid}
+                      aria-describedby={!valid ? "gad-slot-id-error" : undefined}
+                      onChange={(e) => setGAdSlotDraft(e.target.value)}
+                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/60 focus:border-amber-400/80"}`}
+                    />
+                    <button
+                      type="button"
+                      disabled={!valid || !dirty || cfg.isLoading}
+                      onClick={() => { saveKey("google_ad_slot_id", trimmed); toast.success("AdSense slot ID saved."); }}
+                      className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Save
+                    </button>
+                  </div>
+                  {!valid && (
+                    <p id="gad-slot-id-error" role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
+                      ⚠️ {errMsg} The premium fallback card renders until a valid ID is saved.
+                    </p>
+                  )}
+                </div>
               )}
-            </div>
+
+              {/* Current AdSense configuration summary */}
+              <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-3 text-[11px] text-emerald-100">
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-emerald-200/60">Current AdSense configuration</div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>Enabled: <b className={gAdEnabled ? "text-emerald-300" : "text-amber-300"}>{gAdEnabled ? "ON" : "OFF"}</b></span>
+                  <span>Saved slot ID: <b className="font-mono text-emerald-50">{gAdSlotId || "—"}</b></span>
+                  <span>Status: <b className={savedValid ? "text-emerald-300" : "text-amber-300"}>{savedValid ? "real slot" : "placeholder / missing"}</b></span>
+                </div>
+                <div className="mt-1 text-emerald-200/50">
+                  {gAdEnabled && savedValid
+                    ? "Real AdSense will render on /play."
+                    : "Premium fallback placeholder renders on /play."}
+                </div>
+              </div>
+
+              {/* Live /play AdSlot preview */}
+              <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
+                <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-emerald-200/60">
+                  Live /play AdSlot preview
+                </summary>
+                <div className="mt-3 space-y-2">
+                  <label className="flex items-center gap-2 text-[11px] text-emerald-100">
+                    <input
+                      type="checkbox"
+                      checked={gAdEnabled}
+                      onChange={(e) => saveKey("google_ad_enabled", e.target.checked)}
+                      className="h-4 w-4 accent-emerald-500"
+                    />
+                    Toggle google_ad_enabled (live)
+                  </label>
+                  <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
+                    <AdSlot slotId={gAdEnabled && savedValid ? gAdSlotId : undefined} />
+                  </div>
+                  <p className="text-[10px] text-emerald-200/40">
+                    {gAdEnabled && savedValid
+                      ? "Rendering the real AdSense unit (may show blank until Google fills it)."
+                      : "Rendering the premium fallback placeholder — same card /play shows today."}
+                  </p>
+                </div>
+              </details>
+            </>
           );
         })()}
       </div>
@@ -1442,14 +1495,28 @@ function PlayLinksAdminSection({
             Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled, or delete.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={addRow}
-          disabled={loading}
-          className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
-        >
-          + Add link
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && !window.confirm("Reset /play links to the 7 defaults? Custom links will be removed.")) return;
+              commit(DEFAULT_PLAY_LINKS_ADMIN.map((l) => ({ ...l })));
+              toast.success("Play links reset to defaults.");
+            }}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-amber-100 transition hover:bg-amber-500/20"
+          >
+            <RotateCcw className="h-3.5 w-3.5" /> Reset to defaults
+          </button>
+          <button
+            type="button"
+            onClick={addRow}
+            disabled={loading}
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+          >
+            + Add link
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
