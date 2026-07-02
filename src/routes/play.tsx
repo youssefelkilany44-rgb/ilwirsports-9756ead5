@@ -726,7 +726,36 @@ function PlayPage() {
             position: "relative",
           }}
         >
-          {installLabel}
+          {celebrate ? (
+            <span
+              data-testid="play-install-celebration"
+              className="play-celebrate"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+              }}
+              aria-live="polite"
+            >
+              <span
+                className="play-celebrate-check"
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: 26,
+                  height: 26,
+                  borderRadius: 999,
+                  background: "#000",
+                  color: "var(--primary)",
+                }}
+              >
+                <Check size={16} strokeWidth={3} />
+              </span>
+              Installed — welcome to ILWIR
+            </span>
+          ) : (
+            installLabel
+          )}
         </button>
         <p
           style={{
