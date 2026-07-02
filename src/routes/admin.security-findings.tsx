@@ -676,12 +676,30 @@ function FindingsSection({
 
 type NewLinterDraft = { code: string; label: string; target: string; note?: string };
 
+type WarningSortKey = "seen_at" | "code" | "label" | "target";
+
 function LinterSection({
   warnings,
+  total,
+  page,
+  pageSize,
+  sort,
+  dir,
+  onPageChange,
+  onSortChange,
+  onDirChange,
   onAdd,
   onRemove,
 }: {
   warnings: LinterWarningRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  sort: WarningSortKey;
+  dir: SortDir;
+  onPageChange: (p: number) => void;
+  onSortChange: (s: WarningSortKey) => void;
+  onDirChange: (d: SortDir) => void;
   onAdd: (w: NewLinterDraft) => void;
   onRemove: (id: string) => void;
 }) {
