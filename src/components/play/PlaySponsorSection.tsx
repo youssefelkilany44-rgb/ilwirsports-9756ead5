@@ -179,19 +179,16 @@ export function PlaySponsorSection() {
         <span aria-hidden className="h-px w-8" style={{ background: goldHairRev }} />
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 12,
-          justifyItems: "center",
-        }}
-      >
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5 [&>*]:w-full">
         {items.map((it, i) =>
           it.kind === "ad" ? (
-            <AdsterraSlot key={`ad-${i}`} scriptId={cfg.adScriptId!} />
+            <div key={`ad-${i}`} className="col-span-2 sm:col-span-3 lg:col-span-4">
+              <AdsterraSlot scriptId={cfg.adScriptId!} />
+            </div>
           ) : (
-            <SponsorPlate key={it.s.id} sponsor={toSponsorDTO(it.s)} size="md" />
+            <SafePlate key={it.s.id} name={it.s.name}>
+              <SponsorPlate sponsor={toSponsorDTO(it.s)} size="md" />
+            </SafePlate>
           ),
         )}
       </div>
