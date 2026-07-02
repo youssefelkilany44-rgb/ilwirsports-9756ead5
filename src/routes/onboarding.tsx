@@ -24,7 +24,7 @@ import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
-import { ONBOARDING_STEPS, ONBOARDING_TOTAL_STEPS } from "@/lib/onboarding-manifest";
+import { ONBOARDING_STEPS, ONBOARDING_TOTAL_STEPS, ONBOARDING_VERSION } from "@/lib/onboarding-manifest";
 
 /* ============================================================
  * Resume persistence: serialize {step, picked, avatarPreview}
@@ -674,13 +674,23 @@ function OnboardingPage() {
   const prevStep = useRef<number>(0);
 
   useEffect(() => {
+    const manifestStep = ONBOARDING_STEPS[step];
     if (!seenSteps.current.has(step)) {
       seenSteps.current.add(step);
-      track("onboarding_step_viewed", { step });
+      track("onboarding_step_viewed", {
+        step,
+        step_key: manifestStep?.key ?? null,
+        onboarding_version: ONBOARDING_VERSION,
+      });
     }
     if (step === 1 && !shownSports.current) {
       shownSports.current = true;
-      track("onboarding_sports_shown", { sports: sportsList.map((s) => s.name) });
+      track("onboarding_sports_shown", {
+        sports: sportsList.map((s) => s.name),
+        step,
+        step_key: manifestStep?.key ?? "sport_gender_phone",
+        onboarding_version: ONBOARDING_VERSION,
+      });
     }
     if (step === 1 && !sportSelectionStarted.current) {
       sportSelectionStarted.current = true;
@@ -746,6 +756,8 @@ function OnboardingPage() {
     // onboarding funnel actually has a "completed" stage to compare against.
     const completedFields = [
       picked.sports.length > 0 ? "sports" : null,
+      picked.gender ? "gender" : null,
+      phoneNorm.ok ? "phone" : null,
       picked.skill ? "skill" : null,
       picked.position ? "position" : null,
       picked.size ? "jersey_size" : null,
@@ -754,7 +766,8 @@ function OnboardingPage() {
       fields: completedFields,
       field_count: completedFields.length,
       sports_count: picked.sports.length,
-      has_position: Boolean(picked.position) });
+      has_position: Boolean(picked.position),
+      onboarding_version: ONBOARDING_VERSION });
 
     // Final manifest step timing — `setStep` never fires for the last step,
     // so we record it here at submission time.
@@ -796,7 +809,9 @@ function OnboardingPage() {
       sport_count: picked.sports.length,
       skill: picked.skill,
       position: picked.position || null,
-      jersey_size: picked.size };
+      jersey_size: picked.size,
+      onboarding_version: ONBOARDING_VERSION,
+      step_key: "review_finish" };
 
     // If the user is somehow already onboarded, skip the DB work but still
     // record the funnel completion (idempotent via trackOnce key).
