@@ -14,6 +14,7 @@ import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
+import { CarouselDeniedNotice, isPermissionError } from "@/components/home/CarouselDeniedNotice";
 
 // PlayerChip exception: vertical 160px card (avatar-on-top, centered name/rank/XP
 // stack). PlayerChip is a horizontal row primitive; migrating here would break
@@ -121,7 +122,7 @@ function RailHeader() {
 export function HomeTopMoversRail() {
   const { user } = useAuth();
   const fn = useServerFn(getTopMovers);
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["home-top-movers", user?.id],
     queryFn: () => fn({}),
     enabled: !!user,
@@ -140,14 +141,19 @@ export function HomeTopMoversRail() {
   }
 
   const movers = normalizeMovers(data);
+  const denied = isError && isPermissionError(error);
 
   if (isError || movers.length === 0) {
     return (
       <section className="mt-8">
         <RailHeader />
-        <p className="mx-5 rounded-2xl border border-border bg-card px-4 py-6 text-center text-[12px] text-mist">
-          No movers to celebrate this week yet — check back after the next matches.
-        </p>
+        {denied ? (
+          <CarouselDeniedNotice error={error} label="Top Movers" />
+        ) : (
+          <p className="mx-5 rounded-2xl border border-border bg-card px-4 py-6 text-center text-[12px] text-mist">
+            No movers to celebrate this week yet — check back after the next matches.
+          </p>
+        )}
       </section>
     );
   }

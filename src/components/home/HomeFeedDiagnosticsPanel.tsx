@@ -18,7 +18,13 @@ export function HomeFeedDiagnosticsPanel() {
     queryKey: ["home-feed-diagnostics"],
     queryFn: () => run(),
     enabled: !!isAdmin,
-    staleTime: 30_000,
+    // Short-lived cache: dedupe rapid re-renders and tab focus refetches
+    // (repeated per-table probes are expensive) while still surfacing
+    // regressions within a couple of minutes.
+    staleTime: 120_000,
+    gcTime: 300_000,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
     retry: false,
   });
 
