@@ -60,27 +60,70 @@ function toSponsorDTO(s: PlayPageSponsor): SponsorDTO {
 /** Adsterra native banner — injects the vendor script inside a bordered card. */
 function AdsterraSlot({ scriptId }: { scriptId: string }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading");
+
   useEffect(() => {
     const el = ref.current;
     if (!el || !scriptId) return;
     if (el.dataset.injected === "1") return;
+
+    const src = `//pl${scriptId}.profitableratecpm.com/${scriptId}/invoke.js`;
+    // eslint-disable-next-line no-console
+    console.info("[adsterra] injecting", { scriptId, src });
+
+    // Timeout guard — if the vendor script never fires load/error (blocked by an
+    // ad-blocker, DNS failure, network stall), surface that to console so the
+    // host can diagnose why the tile stays empty.
+    const timeout = window.setTimeout(() => {
+      if (loadState === "loading") {
+        // eslint-disable-next-line no-console
+        console.warn("[adsterra] script did not load within 8s", { scriptId, src });
+      }
+    }, 8000);
+
     try {
       const s = document.createElement("script");
       s.async = true;
       s.setAttribute("data-cfasync", "false");
-      s.src = `//pl${scriptId}.profitableratecpm.com/${scriptId}/invoke.js`;
+      s.src = src;
+      s.onload = () => {
+        // eslint-disable-next-line no-console
+        console.info("[adsterra] script loaded", { scriptId });
+        setLoadState("loaded");
+        // Verify the vendor actually populated the container in a few frames.
+        window.setTimeout(() => {
+          const container = document.getElementById(`container-${scriptId}`);
+          if (container && container.childElementCount === 0) {
+            // eslint-disable-next-line no-console
+            console.warn("[adsterra] script loaded but container is empty — vendor may have no fill", { scriptId });
+          }
+        }, 2500);
+      };
+      s.onerror = (ev) => {
+        // eslint-disable-next-line no-console
+        console.warn("[adsterra] script failed to load", { scriptId, src, event: String(ev) });
+        setLoadState("error");
+      };
       el.appendChild(s);
       el.dataset.injected = "1";
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.warn("[adsterra] inject failed", err);
+      console.warn("[adsterra] inject threw", err);
+      setLoadState("error");
     }
+
+    return () => window.clearTimeout(timeout);
+    // scriptId is stable per mount; loadState intentionally omitted to avoid re-inject.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scriptId]);
+
   return (
     <div
       data-testid="play-adsterra-slot"
+      data-adsterra-state={loadState}
       ref={ref}
       style={{
+        position: "relative",
         minHeight: 110,
         display: "flex",
         alignItems: "center",
@@ -92,12 +135,71 @@ function AdsterraSlot({ scriptId }: { scriptId: string }) {
         width: "100%",
         maxWidth: 480,
         boxSizing: "border-box",
+        overflow: "hidden",
       }}
     >
-      <div id={`container-${scriptId}`} />
+      <div id={`container-${scriptId}`} style={{ width: "100%" }} />
+      {loadState === "loading" && <Shimmer tint={14} />}
     </div>
   );
 }
+
+/** Skeleton block matching the AdSlot/Adsterra premium card footprint. */
+function AdBlockSkeleton({ paddingX = 24 }: { paddingX?: number }) {
+  return (
+    <div
+      aria-hidden
+      style={{
+        paddingLeft: paddingX,
+        paddingRight: paddingX,
+        paddingTop: 20,
+        paddingBottom: 20,
+        width: "100%",
+        boxSizing: "border-box",
+        display: "flex",
+        justifyContent: "center",
+      }}
+    >
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: 480,
+          height: 120,
+          borderRadius: 20,
+          overflow: "hidden",
+          background: "linear-gradient(135deg, #000 0%, #031a0a 50%, #000 100%)",
+          border: "1px solid rgba(212, 175, 55, 0.18)",
+        }}
+      >
+        <Shimmer tint={16} />
+      </div>
+    </div>
+  );
+}
+
+/** Skeleton grid matching the PartnerWall tile footprint (2/3/4 cols). */
+function PartnerWallSkeleton() {
+  return (
+    <section aria-hidden style={{ padding: "28px 24px 8px" }}>
+      <div className="mb-4 h-3 w-32 mx-auto rounded bg-white/[0.04] relative overflow-hidden">
+        <Shimmer tint={12} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02]"
+            style={{ height: 112 }}
+          >
+            <Shimmer tint={14} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 
 /**
  * AdsterraBlock — standalone premium block.
