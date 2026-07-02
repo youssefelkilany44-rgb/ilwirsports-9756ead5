@@ -79,7 +79,7 @@ export function useStaffLens(): StaffLensState {
   useEffect(() => {
     if (!user?.id) return;
     const ch = supabase
-      .channel("staff-lens-flag")
+      .channel(`staff-lens-flag:${user.id}:${Math.random().toString(36).slice(2, 8)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "feature_flags", filter: "key=eq.staff_lens_enabled" },
