@@ -559,6 +559,12 @@ export function PccSupportTab({ userId }: { userId: string }) {
         </Link>
       </div>
 
+      <div className="mx-3 mb-3 rounded-md border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-100/80">
+        <strong>Account lifecycle:</strong> Auth identity deletion may cascade the profile record
+        and bypass grace-period, financial retention, dispute and audit workflows.
+        Use the account-lifecycle workflow; do not directly remove the auth identity from staff tools.
+      </div>
+
       <Guide
         title="Support"
         rows={[
