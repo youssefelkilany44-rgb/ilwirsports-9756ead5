@@ -148,10 +148,12 @@ function PlaceholderCard({
 
 type BlockReason = "no-slot" | "consent" | "blocked" | null;
 
-export function AdSlot({ paddingX, className }: AdSlotProps) {
+export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
+  const effectiveSlotId = isRealSlot(slotId) ? (slotId as string) : DEFAULT_AD_SLOT_ID;
+  const hasRealSlot = isRealSlot(slotId);
   const [ready, setReady] = useState(false);
   const [blockReason, setBlockReason] = useState<BlockReason>(
-    HAS_REAL_SLOT ? null : "no-slot",
+    hasRealSlot ? null : "no-slot",
   );
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
@@ -159,7 +161,7 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!HAS_REAL_SLOT) {
+    if (!hasRealSlot) {
       debugLog("mount", { state: "no-slot" });
       setBlockReason("no-slot");
       return;
@@ -176,8 +178,9 @@ export function AdSlot({ paddingX, className }: AdSlotProps) {
       setBlockReason("blocked");
       return;
     }
+    setBlockReason(null);
     setReady(true);
-  }, []);
+  }, [hasRealSlot]);
 
   useEffect(() => {
     if (!ready || pushedRef.current) return;
