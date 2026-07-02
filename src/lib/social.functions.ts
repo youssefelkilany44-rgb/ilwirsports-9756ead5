@@ -292,7 +292,7 @@ export const listFriends = createServerFn({ method: "POST" })
     const [profilesRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, username, avatar_url")
+        .select("id, display_name, username, avatar_url, is_verified, display_tier")
         .in("id", otherIds),
       supabase
         .from("user_presence")
