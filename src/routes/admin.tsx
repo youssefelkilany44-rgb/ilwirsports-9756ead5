@@ -155,6 +155,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
     label: "Play",
     items: [
       { to: "/admin/leagues", label: "Leagues", icon: Star },
+      { to: "/admin/organizers", label: "Organizers", icon: Users },
+      { to: "/admin/competitions-queue", label: "Competitions Queue", icon: Star },
       { to: "/admin/venues", label: "Venues", icon: Building2 },
       { to: "/admin/venue-signals", label: "Venue Signals", icon: Building2 },
       { to: "/admin/venue-coverage", label: "Venue Coverage", icon: Building2 },
@@ -163,6 +165,7 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/mvp", label: "MVP Audit", icon: Star },
     ],
   },
+
   {
     label: "Revenue",
     items: [
