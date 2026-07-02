@@ -181,7 +181,19 @@ function AdminAnalyticsPage() {
     }))
     .sort((a, b) => b.picks - a.picks);
 
+  const confirmExport = (label: string, rowCount: number) => {
+    const summary =
+      `Export "${label}"\n\n` +
+      `Date range: ${filterFrom || "—"} → ${filterTo || "—"}\n` +
+      `Sport filter: ${filterSport}\n` +
+      `Step filter (events CSV only): ${filterStep}\n` +
+      `Rows to be written: ${rowCount}\n\n` +
+      `The on-screen funnel and this CSV use the SAME date range. Proceed?`;
+    return typeof window === "undefined" ? true : window.confirm(summary);
+  };
+
   const exportFunnel = () => {
+    if (!confirmExport("Funnel CSV", funnel.steps.length + 1)) return;
     const data: (string | number)[][] = [
       ["Step", "Label", "Users", "Drop", "Drop %"],
     ];
