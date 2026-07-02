@@ -117,12 +117,15 @@ function FunnelPage() {
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
         title="Join Funnel — REAL session-joining lifecycle"
-        storageKey="funnel-truth-v2"
-        summary="Unique-journey funnel keyed on (user, session). Repeated Join taps CANNOT inflate these numbers. Sources: session_participants (intent + confirmed/waitlist + attended_at) and participant_payments (payment_confirmed). QR/chat/XP are NOT stages here — they are supporting diagnostics only."
+        storageKey="funnel-truth-v3"
+        summary="Unique-journey funnel keyed on (user, session) from session_participants — a persisted record, NOT a browser tap. Free vs Paid is set by the session's actual fee (sessions.fee_cents), never by the presence of a payment row. Paid participants with no payment_payments row are 'Paid — payment not started' (checkout friction), not free."
         bullets={[
-          "Intent high, confirmed low → joining/slot/payment friction on that specific screen.",
-          "Confirmed high, attended low → reminder/RSVP/venue/check-in friction.",
-          "Attendance healthy but browser events missing = telemetry gap, not player drop-off.",
+          "Paid, payment not started ↑ → checkout / receipt / payment-choice friction.",
+          "Payment pending ↑ → review queue or provider delay (pending + reupload_requested).",
+          "Payment rejected ↑ → failed receipt / payment resolution flow.",
+          "Attendance = session_participants.attended_at (QR / manual check-in). attendance_audit_log corroborates.",
+          "Zero attendance in range = no server-confirmed check-ins recorded — NOT proof players dropped off.",
+          "Browser join taps are advisory telemetry only; they never drive stage counts.",
         ]}
       />
       <header className="flex flex-wrap items-end justify-between gap-3">
