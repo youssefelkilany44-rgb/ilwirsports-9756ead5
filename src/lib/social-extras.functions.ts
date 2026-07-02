@@ -36,7 +36,7 @@ export const listIncomingFriendRequests = createServerFn({ method: "GET" })
     if (!ids.length) return [];
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url, display_tier")
+      .select("id, display_name, username, avatar_url, display_tier, is_verified")
       .in("id", ids);
     const pmap = new Map<string, any>((profiles ?? []).map((p: any) => [p.id, p]));
     return (rows ?? []).map((r: any) => {
@@ -48,6 +48,7 @@ export const listIncomingFriendRequests = createServerFn({ method: "GET" })
         username: p?.username ?? null,
         avatar_url: p?.avatar_url ?? null,
         display_tier: p?.display_tier ?? null,
+        is_verified: !!p?.is_verified,
         created_at: r.created_at,
       } satisfies FriendRequestRow;
     });
