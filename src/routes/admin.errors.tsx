@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
 import {
   Dialog,
@@ -270,7 +271,11 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
         </div>
       ) : error ? (
-        <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+        isAdminDenied(error) ? (
+          <div className="mt-2"><AdminAccessDeniedNotice surface="Error occurrences read" error={error} /></div>
+        ) : (
+          <p className="mt-2 text-rose-300">{(error as Error).message}</p>
+        )
       ) : !data?.rows?.length ? (
         <p className="mt-2 text-emerald-200/60">No individual occurrences recorded yet for this group.</p>
       ) : (

@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminJoinFunnelTruth } from "@/lib/admin-truth.functions";
 import { Loader2, ArrowDown, TrendingDown, Users, RefreshCw } from "lucide-react";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 
 export const Route = createFileRoute("/admin/funnel")({
   head: () => ({ meta: [{ title: "Join funnel · Admin" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -131,9 +132,14 @@ function FunnelPage() {
       </header>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
-          {(error as Error).message}
-        </div>
+        <>
+          <AdminAccessDeniedNotice surface="Join Funnel truth read" error={error} />
+          {!isAdminDenied(error) && (
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+              {(error as Error).message}
+            </div>
+          )}
+        </>
       )}
 
       {isLoading ? (

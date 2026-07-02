@@ -16,6 +16,7 @@ import {
   debugUserOnboarding,
 } from "@/lib/admin.functions";
 import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
 
 function defaultFromDate(): string {
@@ -612,7 +613,8 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
-      {error && <p className="text-xs text-rose-300">{(error as Error).message}</p>}
+      {error && <AdminAccessDeniedNotice surface="Accounts truth read" error={error} />}
+      {error && !isAdminDenied(error) && <p className="text-xs text-rose-300">{(error as Error).message}</p>}
       {isLoading || !c ? (
         <div className="grid gap-3 sm:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
