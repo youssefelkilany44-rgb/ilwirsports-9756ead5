@@ -5,20 +5,18 @@ type AdSlotProps = {
   /** Horizontal padding override (e.g. 24 to match a page's section padding). */
   paddingX?: number;
   className?: string;
+  /** Optional runtime override (e.g. admin-configured slot ID from play_page_config). */
+  slotId?: string;
 };
 
-/**
- * ILWIR AdSlot — renders a real Google AdSense unit ONLY when a real slot
- * ID is configured AND consent is granted AND ads are not blocked.
- * Otherwise renders a premium branded placeholder card that matches the
- * /play hero visual language so the layout never collapses or shows a
- * blank white box.
- */
-const AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
-const HAS_REAL_SLOT =
-  !!AD_SLOT_ID &&
-  AD_SLOT_ID !== "REPLACE_WITH_REAL_SLOT_ID" &&
-  !AD_SLOT_ID.startsWith("REPLACE_");
+const DEFAULT_AD_SLOT_ID: string = "REPLACE_WITH_REAL_SLOT_ID";
+function isRealSlot(id: string | undefined | null): boolean {
+  const s = typeof id === "string" ? id.trim() : "";
+  if (!s) return false;
+  if (s === DEFAULT_AD_SLOT_ID) return false;
+  if (s.startsWith("REPLACE_")) return false;
+  return true;
+}
 
 function isDebugEnabled(): boolean {
   if (typeof window === "undefined") return false;
