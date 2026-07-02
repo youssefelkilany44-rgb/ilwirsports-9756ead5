@@ -679,6 +679,5 @@ export const scanSupportThreadDuplicates = createServerFn({ method: "GET" })
       threadsScanned: rows?.length ?? 0,
       distinctUsers: byUser.size,
       duplicates,
-      _diag: constraintRows === null ? "ok" : "ok",
     };
   });
