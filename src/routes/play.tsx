@@ -1004,18 +1004,9 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7a — GOOGLE ADSENSE (admin-configurable, rendered ABOVE Adsterra).
-          Always mount AdSlot so the premium placeholder shows when disabled or slot invalid;
-          the real AdSense unit only renders when enabled AND the slot ID is a real (non-placeholder) numeric ID. */}
-      {(() => {
-        const trimmed = googleAdSlotId.trim();
-        const isRealSlot = /^\d{9,11}$/.test(trimmed) && !trimmed.startsWith("REPLACE_") && !/^(your|slot|xxx+)/i.test(trimmed);
-        const passSlot = googleAdEnabled && isRealSlot ? googleAdSlotId : undefined;
-        return <AdSlot paddingX={24} slotId={passSlot} />;
-      })()}
-
-      {/* SECTION 7b — SPONSORS + ADSTERRA */}
+      {/* SECTION 7 — SPONSORS → GOOGLE ADSENSE → ADSTERRA (three stacked blocks) */}
       <PlaySponsorSection />
+
 
 
       {/* SECTION 8 — FOOTER */}
