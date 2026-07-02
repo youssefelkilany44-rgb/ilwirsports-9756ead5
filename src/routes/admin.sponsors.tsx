@@ -1461,15 +1461,36 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               type="text"
               value={scriptDraft}
               placeholder="e.g. abc123def456"
-              onChange={(e) => setScriptDraft(e.target.value)}
-              onBlur={(e) => {
-                if (e.target.value !== adScriptId) saveKey("ad_script_id", e.target.value);
+              maxLength={64}
+              aria-invalid={(() => {
+                const t = scriptDraft.trim();
+                return !!t && !/^[A-Za-z0-9_-]{4,64}$/.test(t);
+              })()}
+              onChange={(e) => {
+                // Strip whitespace + any characters outside the Adsterra ID charset
+                // as the user types, so obviously bad pastes never reach the server.
+                const cleaned = e.target.value.replace(/[^A-Za-z0-9_-]/g, "");
+                setScriptDraft(cleaned);
               }}
-              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
+              onBlur={(e) => {
+                const trimmed = e.target.value.trim();
+                // Client-side gate: only persist if the value is empty (clearing)
+                // OR matches the Adsterra ID format. Otherwise show a toast and
+                // keep the previously-saved value untouched.
+                if (trimmed === adScriptId.trim()) return;
+                if (trimmed && !/^[A-Za-z0-9_-]{4,64}$/.test(trimmed)) {
+                  toast.error(
+                    "Adsterra Script ID looks invalid — expected 4–64 letters, numbers, '-' or '_'. Not saved.",
+                  );
+                  return;
+                }
+                saveKey("ad_script_id", trimmed);
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none aria-invalid:border-amber-400/60"
             />
             {(() => {
               const trimmed = scriptDraft.trim();
-              const invalid = adEnabled && (!trimmed || !/^[A-Za-z0-9_-]{4,}$/.test(trimmed));
+              const invalid = adEnabled && (!trimmed || !/^[A-Za-z0-9_-]{4,64}$/.test(trimmed));
               if (!invalid) return null;
               return (
                 <p
@@ -1478,14 +1499,16 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                   className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
                 >
                   ⚠️ Ad slot is enabled but the script ID is{" "}
-                  {trimmed ? "invalid" : "missing"}. The Adsterra slot will
-                  stay hidden on /play until a valid ID is saved — the public
-                  page will not break.
+                  {trimmed ? "invalid" : "missing"}. Expected 4–64 characters
+                  from A–Z, a–z, 0–9, '-' or '_'. The Adsterra slot will stay
+                  hidden on /play until a valid ID is saved — the public page
+                  will not break.
                 </p>
               );
             })()}
           </div>
         )}
+
 
         {/* Live /play Adsterra preview — mirrors the Google AdSense preview */}
         <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
