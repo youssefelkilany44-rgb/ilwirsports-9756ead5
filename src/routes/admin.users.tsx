@@ -327,7 +327,40 @@ function PlayerCommandCenterPage() {
               />
               Suspended only
             </label>
+            <label className="flex flex-col text-xs text-emerald-200/60">
+              Account kind
+              <select
+                value={kindFilter}
+                onChange={(e) => setKindFilter(e.target.value as any)}
+                className="h-9 rounded-md border border-emerald-900/40 bg-emerald-950/40 px-2 text-sm text-emerald-100"
+              >
+                <option value="">Any</option>
+                <option value="real">Real</option>
+                <option value="internal">Internal</option>
+                <option value="test">Test</option>
+                <option value="needs_classification">Needs classification</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-emerald-200/80">
+              <input
+                type="checkbox"
+                checked={includeInternalTest}
+                onChange={(e) => setIncludeInternalTest(e.target.checked)}
+              />
+              Include internal/test
+            </label>
           </div>
+
+          <div className="rounded-lg border border-emerald-900/30 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200/70">
+            Real-player metrics exclude Internal, Test and Needs classification accounts by default.
+            Review unclassified accounts before using growth screenshots or Showcase Mode.
+            {countsQ.data ? (
+              <span className="ml-2 text-emerald-200/50">
+                (Real {countsQ.data.real ?? 0} · Internal {countsQ.data.internal ?? 0} · Test {countsQ.data.test ?? 0} · Needs {countsQ.data.needs_classification ?? 0})
+              </span>
+            ) : null}
+          </div>
+
 
           <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
             <Table data-testid="admin-users-table">
