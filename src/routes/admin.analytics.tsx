@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,14 @@ import {
   debugUserOnboarding,
 } from "@/lib/admin.functions";
 import { toast } from "sonner";
+
+function defaultFromDate(): string {
+  const d = new Date(Date.now() - 30 * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+function defaultToDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {
