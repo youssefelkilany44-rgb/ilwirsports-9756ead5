@@ -307,7 +307,7 @@ export const testPushDispatch = createServerFn({ method: "POST" })
   .handler(async ({ context }): Promise<{
     ok: boolean;
     status: number;
-    body: string | Record<string, unknown> | null;
+    body: string;
     endpoint: string;
     secretPresent: boolean;
     error?: string;
