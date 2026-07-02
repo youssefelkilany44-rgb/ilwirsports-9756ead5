@@ -62,13 +62,33 @@ export function HomeFeedDiagnosticsPanel() {
                 )}
                 <span className="font-mono">{r.table}</span>
               </div>
-              <div className="text-right text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 text-right text-xs text-muted-foreground">
+                <span className="tabular-nums">{r.latencyMs}ms</span>
                 {r.ok ? (
-                  <span>{r.count} row{r.count === 1 ? "" : "s"}</span>
+                  <span>· {r.count} row{r.count === 1 ? "" : "s"}</span>
                 ) : (
-                  <span className="text-destructive">
-                    {r.code ? `${r.code}: ` : ""}{r.message ?? "failed"}
-                  </span>
+                  <>
+                    <span className="max-w-[220px] truncate text-destructive" title={r.message ?? ""}>
+                      · {r.code ? `${r.code}: ` : ""}{r.message ?? "failed"}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      onClick={async () => {
+                        const text = `${r.table} ${r.code ?? ""} ${r.message ?? ""}`.trim();
+                        try {
+                          await navigator.clipboard.writeText(text);
+                          toast.success("Error copied");
+                        } catch {
+                          toast.error("Copy failed");
+                        }
+                      }}
+                      aria-label={`Copy ${r.table} error`}
+                    >
+                      <Copy className="h-3 w-3" />
+                    </Button>
+                  </>
                 )}
               </div>
             </li>
