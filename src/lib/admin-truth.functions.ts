@@ -19,7 +19,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-async function assertAdmin(userId: string) {
+async function assertAdmin(userId: string, surface: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
     .from("user_roles")
@@ -27,8 +27,55 @@ async function assertAdmin(userId: string) {
     .eq("user_id", userId);
   if (error) throw new Error("Role check failed");
   const roles = (data ?? []).map((r: any) => r.role);
-  if (!roles.includes("admin")) throw new Error("Admin access required");
+  if (!roles.includes("admin")) {
+    // Best-effort audit of the unauthorized attempt. Never throw from logging.
+    try {
+      await supabaseAdmin.from("admin_audit_log").insert({
+        actor_id: userId,
+        action: "unauthorized_access_attempt",
+        resource_type: "admin_dashboard",
+        resource_id: surface,
+        metadata: { surface, roles, at: new Date().toISOString() },
+      } as any);
+    } catch {
+      /* swallow */
+    }
+    throw new Error("Admin access required");
+  }
 }
+
+/**
+ * Records an unauthorized attempt to export admin data. Called from the client
+ * before a CSV download when the server-side truth read has already denied.
+ * Also usable to log attempted recompute actions.
+ */
+export const logAdminUnauthorizedAttempt = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { surface: string; action: string; metadata?: Record<string, unknown> }) =>
+    z.object({
+      surface: z.string().min(1).max(200),
+      action: z.string().min(1).max(80),
+      metadata: z.record(z.any()).optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: roleRows } = await supabaseAdmin
+      .from("user_roles").select("role").eq("user_id", userId);
+    const roles = (roleRows ?? []).map((r: any) => r.role);
+    if (roles.includes("admin")) return { logged: false, reason: "is_admin" };
+    try {
+      await supabaseAdmin.from("admin_audit_log").insert({
+        actor_id: userId,
+        action: data.action,
+        resource_type: "admin_dashboard",
+        resource_id: data.surface,
+        metadata: { ...(data.metadata ?? {}), roles, at: new Date().toISOString() },
+      } as any);
+    } catch { /* swallow */ }
+    return { logged: true };
+  });
 
 const RangeInput = z.object({
   from: z.string().optional().nullable(),
