@@ -66,6 +66,8 @@ import {
 } from "lucide-react";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
+import { LivePlayerPulse } from "@/components/admin/LivePlayerPulse";
+import { GrowthAtlas } from "@/components/admin/GrowthAtlas";
 import {
   PccActivityTab,
   PccSessionsTab,
