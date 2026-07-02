@@ -11,7 +11,8 @@
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { SmartImage } from "@/components/SmartImage";
+import { SponsorPlate } from "@/components/sponsors/SponsorDock";
+import type { SponsorDTO } from "@/lib/sponsors.functions";
 import {
   listPlayPageSponsors,
   getPlayPageConfig,
@@ -22,6 +23,22 @@ import {
   computeAdInsertIndex,
   filterAndSortPlaySponsors,
 } from "@/lib/play-page-helpers";
+
+// Map /play's PlayPageSponsor shape into the SponsorDTO shape SponsorPlate expects.
+// Structurally identical apart from the ordering field (play_page_order → sort_order).
+function toSponsorDTO(s: PlayPageSponsor): SponsorDTO {
+  return {
+    id: s.id,
+    name: s.name,
+    tagline: s.tagline,
+    description: s.description,
+    logo_url: s.logo_url,
+    website: s.website,
+    tier: s.tier,
+    glow_color: s.glow_color,
+    sort_order: s.play_page_order,
+  };
+}
 
 
 function AdsterraSlot({ scriptId }: { scriptId: string }) {
