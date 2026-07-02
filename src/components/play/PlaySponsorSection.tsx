@@ -80,58 +80,6 @@ function AdsterraSlot({ scriptId }: { scriptId: string }) {
   );
 }
 
-function SponsorTile({ s }: { s: PlayPageSponsor }) {
-  const inner = (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(255,255,255,0.04)",
-        border: "1px solid rgba(255,255,255,0.08)",
-        borderRadius: 16,
-        padding: 16,
-        minHeight: 90,
-      }}
-    >
-      {s.logo_url ? (
-        <SmartImage
-          src={s.logo_url}
-          alt={s.name}
-          style={{ maxHeight: 56, maxWidth: "100%", objectFit: "contain" }}
-        />
-      ) : (
-        <span
-          style={{
-            fontFamily: '"Space Grotesk", sans-serif',
-            fontSize: "0.8rem",
-            fontWeight: 700,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
-            color: "var(--foreground)",
-          }}
-        >
-          {s.name}
-        </span>
-      )}
-    </div>
-  );
-  if (s.website) {
-    return (
-      <a
-        href={s.website}
-        target="_blank"
-        rel="noopener noreferrer"
-        style={{ textDecoration: "none" }}
-        aria-label={s.name}
-      >
-        {inner}
-      </a>
-    );
-  }
-  return inner;
-}
-
 export function PlaySponsorSection() {
   const fetchSponsors = useServerFn(listPlayPageSponsors);
   const fetchConfig = useServerFn(getPlayPageConfig);
@@ -177,37 +125,45 @@ export function PlaySponsorSection() {
     items.splice(computeAdInsertIndex(items.length, cfg.adPosition), 0, { kind: "ad" });
   }
 
+  const goldHair =
+    "linear-gradient(90deg, transparent, color-mix(in oklab, var(--gold,#d4af37) 60%, transparent))";
+  const goldHairRev =
+    "linear-gradient(90deg, color-mix(in oklab, var(--gold,#d4af37) 60%, transparent), transparent)";
+
   return (
     <section
       data-testid="play-sponsor-section"
       aria-label="ILWIR partners"
       style={{ padding: "28px 24px 16px" }}
     >
-      <div
-        style={{
-          fontFamily: '"Space Grotesk", sans-serif',
-          fontSize: "0.62rem",
-          textTransform: "uppercase",
-          letterSpacing: "0.32em",
-          color: "color-mix(in oklab, var(--accent) 75%, white 25%)",
-          textAlign: "center",
-          marginBottom: 14,
-        }}
-      >
-        Powered by
+      {/* Header — matches SponsorDock's "Trusted partners" + gold-hairline "Powered by" */}
+      <p className="mb-1 text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-mist/70">
+        Trusted partners
+      </p>
+      <div className="mb-4 flex items-center justify-center gap-3">
+        <span aria-hidden className="h-px w-8" style={{ background: goldHair }} />
+        <p
+          className="text-center text-[10px] font-semibold uppercase tracking-[0.42em]"
+          style={{ color: "color-mix(in oklab, var(--gold,#d4af37) 80%, white 20%)" }}
+        >
+          Powered by
+        </p>
+        <span aria-hidden className="h-px w-8" style={{ background: goldHairRev }} />
       </div>
+
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
           gap: 12,
+          justifyItems: "center",
         }}
       >
         {items.map((it, i) =>
           it.kind === "ad" ? (
             <AdsterraSlot key={`ad-${i}`} scriptId={cfg.adScriptId!} />
           ) : (
-            <SponsorTile key={it.s.id} s={it.s} />
+            <SponsorPlate key={it.s.id} sponsor={toSponsorDTO(it.s)} size="md" />
           ),
         )}
       </div>
