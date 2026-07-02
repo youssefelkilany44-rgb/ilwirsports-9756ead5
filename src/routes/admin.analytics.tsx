@@ -220,7 +220,13 @@ function AdminAnalyticsPage() {
       }
       return true;
     });
-    if (!confirmExport("Events CSV", filtered.length)) return;
+    if (!confirmAdminExport({
+      label: "Events CSV",
+      rowCount: filtered.length,
+      from: filterFrom,
+      to: filterTo,
+      filters: sharedFilters,
+    })) return;
     const data: (string | number)[][] = [
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
