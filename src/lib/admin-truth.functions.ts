@@ -332,24 +332,44 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
  * ────────────────────────────────────────────────────────────────── */
 export const getErrorOccurrences = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { dedupe_key: string; limit?: number }) =>
-    z.object({ dedupe_key: z.string().min(1).max(400), limit: z.number().int().min(1).max(200).optional() }).parse(d),
+  .inputValidator((d: {
+    dedupe_key: string;
+    limit?: number;
+    route?: string;
+    source?: string;
+    from?: string;
+    to?: string;
+    sort?: "occurred_desc" | "occurred_asc";
+  }) =>
+    z.object({
+      dedupe_key: z.string().min(1).max(400),
+      limit: z.number().int().min(1).max(200).optional(),
+      route: z.string().max(300).optional(),
+      source: z.string().max(120).optional(),
+      from: z.string().optional(),
+      to: z.string().optional(),
+      sort: z.enum(["occurred_desc", "occurred_asc"]).optional(),
+    }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     await assertAdmin(userId, "error_occurrences");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: occ, error } = await supabaseAdmin
+    let q = supabaseAdmin
       .from("client_error_occurrences")
       .select("id, user_id, browser_instance_hash, route, source, message, user_agent_summary, context, occurred_at")
-      .eq("dedupe_key", data.dedupe_key)
-      .order("occurred_at", { ascending: false })
-      .limit(data.limit ?? 100);
+      .eq("dedupe_key", data.dedupe_key);
+    if (data.route) q = q.ilike("route", `%${data.route}%`);
+    if (data.source) q = q.eq("source", data.source);
+    if (data.from) q = q.gte("occurred_at", data.from);
+    if (data.to) q = q.lte("occurred_at", data.to);
+    q = q.order("occurred_at", { ascending: data.sort === "occurred_asc" }).limit(data.limit ?? 100);
+
+    const { data: occ, error } = await q;
     if (error) throw new Error(error.message);
     const rows = (occ ?? []) as any[];
 
-    // Enrich authenticated users with display_name (display_name first).
     const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
     const nameMap = new Map<string, string>();
     if (userIds.length) {
@@ -386,3 +406,67 @@ export const getErrorOccurrences = createServerFn({ method: "GET" })
       })),
     };
   });
+
+/* ─────────────────────────────────────────────────────────────────────
+ * ERROR PIPELINE HEALTH — prune runs + guest ingest drops
+ * ────────────────────────────────────────────────────────────────── */
+export const getErrorPipelineHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({}).parse(d ?? {}))
+  .handler(async ({ context }) => {
+    const { userId } = context as any;
+    await assertAdmin(userId, "error_pipeline_health");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [runs, dropsAll, dropsTop] = await Promise.all([
+      supabaseAdmin
+        .from("client_error_prune_runs")
+        .select("id, ran_at, deleted_count, triggered_by")
+        .order("ran_at", { ascending: false })
+        .limit(10),
+      supabaseAdmin
+        .from("client_error_ingest_drops")
+        .select("reason, drop_count"),
+      supabaseAdmin
+        .from("client_error_ingest_drops")
+        .select("reason, dedupe_key, drop_count, first_dropped_at, last_dropped_at")
+        .order("last_dropped_at", { ascending: false })
+        .limit(25),
+    ]);
+
+    const totals: Record<string, number> = {};
+    let grand = 0;
+    for (const r of (dropsAll.data ?? []) as any[]) {
+      totals[r.reason] = (totals[r.reason] ?? 0) + (r.drop_count ?? 0);
+      grand += r.drop_count ?? 0;
+    }
+
+    return {
+      generated_at: new Date().toISOString(),
+      last_prune_runs: (runs.data ?? []) as Array<{
+        id: string; ran_at: string; deleted_count: number; triggered_by: string;
+      }>,
+      drop_totals: totals,
+      drop_total_count: grand,
+      recent_drops: (dropsTop.data ?? []) as Array<{
+        reason: string; dedupe_key: string; drop_count: number;
+        first_dropped_at: string; last_dropped_at: string;
+      }>,
+    };
+  });
+
+export const runErrorPipelineVerification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { label?: string }) =>
+    z.object({ label: z.string().min(3).max(40).regex(/^[a-zA-Z0-9-]+$/).optional() }).parse(d ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    await assertAdmin(userId, "error_pipeline_verify");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const label = data.label ?? `verify-${Date.now().toString(36)}`;
+    const { data: res, error } = await supabaseAdmin.rpc("verify_error_pipeline", { _label: label } as never);
+    if (error) throw new Error(error.message);
+    return res as { label: string; inserted: number; deleted: number; verified_at: string };
+  });
+

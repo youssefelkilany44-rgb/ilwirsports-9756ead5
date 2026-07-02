@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { getErrorOccurrences, logAdminUnauthorizedAttempt } from "@/lib/admin-truth.functions";
+import { getErrorOccurrences, logAdminUnauthorizedAttempt, getErrorPipelineHealth, runErrorPipelineVerification } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon, Download, ExternalLink } from "lucide-react";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
@@ -228,6 +228,8 @@ function ClientErrorsPage() {
         <Stat label="Affected users" value={totals.affectedUsers} />
       </section>
 
+      <PipelineHealthPanel />
+
       {/* Table */}
       <section ref={tableRef as any} id="client-errors-table" className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
         {isLoading ? (
@@ -348,16 +350,65 @@ function ClientErrorsPage() {
 
 function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   const fn = useServerFn(getErrorOccurrences);
+  const [routeFilter, setRouteFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [windowH, setWindowH] = useState<"1" | "24" | "168" | "720" | "">("");
+  const [sort, setSort] = useState<"occurred_desc" | "occurred_asc">("occurred_desc");
+  const fromIso = useMemo(() => {
+    if (!windowH) return undefined;
+    return new Date(Date.now() - Number(windowH) * 3600_000).toISOString();
+  }, [windowH]);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["error-occurrences", dedupeKey],
-    queryFn: () => fn({ data: { dedupe_key: dedupeKey, limit: 50 } }),
+    queryKey: ["error-occurrences", dedupeKey, routeFilter, sourceFilter, windowH, sort],
+    queryFn: () => fn({ data: {
+      dedupe_key: dedupeKey, limit: 100,
+      route: routeFilter || undefined,
+      source: sourceFilter || undefined,
+      from: fromIso,
+      sort,
+    } }),
     staleTime: 15_000,
   });
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
-        Per-occurrence history (last 50) {data ? `· ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
+          Per-occurrence history {data ? `· ${data.total} shown · ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <input
+            value={routeFilter}
+            onChange={(e) => setRouteFilter(e.target.value)}
+            placeholder="route contains…"
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+          />
+          <input
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            placeholder="source ="
+            className="w-28 rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+          />
+          <select
+            value={windowH}
+            onChange={(e) => setWindowH(e.target.value as any)}
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+          >
+            <option value="">All time</option>
+            <option value="1">Last 1h</option>
+            <option value="24">Last 24h</option>
+            <option value="168">Last 7d</option>
+            <option value="720">Last 30d</option>
+          </select>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as any)}
+            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+          >
+            <option value="occurred_desc">Newest first</option>
+            <option value="occurred_asc">Oldest first</option>
+          </select>
+        </div>
+      </div>
       {isLoading ? (
         <div className="mt-2 flex items-center gap-2 text-emerald-200/60">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> loading occurrences…
@@ -423,3 +474,150 @@ function Field({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
     </div>
   );
 }
+
+function PipelineHealthPanel() {
+  const healthFn = useServerFn(getErrorPipelineHealth);
+  const verifyFn = useServerFn(runErrorPipelineVerification);
+  const [verifyResult, setVerifyResult] = useState<null | {
+    label: string; inserted: number; deleted: number; verified_at: string;
+  }>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [verifyErr, setVerifyErr] = useState<string | null>(null);
+
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
+    queryKey: ["error-pipeline-health"],
+    queryFn: () => healthFn({ data: {} }),
+    staleTime: 30_000,
+  });
+
+  const runVerify = async () => {
+    setVerifying(true); setVerifyErr(null); setVerifyResult(null);
+    try {
+      const res = await verifyFn({ data: {} });
+      setVerifyResult(res);
+      refetch();
+    } catch (e: any) {
+      setVerifyErr(e?.message ?? "Verification failed");
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (error && isAdminDenied(error)) {
+    return <AdminAccessDeniedNotice surface="Error pipeline health" error={error} />;
+  }
+
+  const lastRun = data?.last_prune_runs?.[0];
+  const dropTotals = data?.drop_totals ?? {};
+
+  return (
+    <section className="rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 space-y-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-emerald-50">Error pipeline health</h2>
+          <p className="text-[11px] text-emerald-200/60">
+            Last prune run, guest-ingest drop counters, and one-shot verification (inserts a labelled marker row then deletes it).
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-emerald-300/20"
+          >
+            <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </button>
+          <button
+            onClick={runVerify}
+            disabled={verifying}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/30 bg-emerald-300/20 px-2.5 py-1 text-[11px] font-medium text-emerald-50 hover:bg-emerald-300/30 disabled:opacity-40"
+          >
+            {verifying ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+            Run one-shot verify
+          </button>
+        </div>
+      </header>
+
+      {isLoading ? (
+        <div className="flex items-center gap-2 text-emerald-200/60"><Loader2 className="h-3.5 w-3.5 animate-spin" /> loading…</div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="rounded-md border border-emerald-300/10 bg-[#02080a] p-2.5">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">Last prune run</p>
+            {lastRun ? (
+              <>
+                <p className="mt-1 font-mono text-[12px] text-emerald-50">
+                  {new Date(lastRun.ran_at).toLocaleString()} · {lastRun.deleted_count} rows deleted · {lastRun.triggered_by}
+                </p>
+                {data!.last_prune_runs.length > 1 && (
+                  <details className="mt-1.5">
+                    <summary className="cursor-pointer text-[11px] text-emerald-200/60">History ({data!.last_prune_runs.length})</summary>
+                    <ul className="mt-1 space-y-0.5 font-mono text-[10.5px] text-emerald-200/70">
+                      {data!.last_prune_runs.slice(1).map((r) => (
+                        <li key={r.id}>{new Date(r.ran_at).toLocaleString()} · {r.deleted_count} · {r.triggered_by}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            ) : (
+              <p className="mt-1 text-[12px] text-emerald-200/60">No prune runs recorded yet.</p>
+            )}
+          </div>
+
+          <div className="rounded-md border border-emerald-300/10 bg-[#02080a] p-2.5">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">Guest ingest drops (total: {data?.drop_total_count ?? 0})</p>
+            {Object.keys(dropTotals).length === 0 ? (
+              <p className="mt-1 text-[12px] text-emerald-200/60">No drops recorded.</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5 font-mono text-[11.5px] text-emerald-100">
+                {Object.entries(dropTotals).map(([reason, n]) => (
+                  <li key={reason}><span className="text-emerald-300">{reason}</span> · {n}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {data && data.recent_drops.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-[11px] text-emerald-200/70">Recent dropped reports by dedupe key ({data.recent_drops.length})</summary>
+          <div className="mt-2 max-h-56 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a]">
+            <table className="w-full text-left text-[11px]">
+              <thead className="sticky top-0 bg-[#02080a] text-emerald-200/60">
+                <tr>
+                  <th className="px-2 py-1">Reason</th>
+                  <th className="px-2 py-1">Dedupe key</th>
+                  <th className="px-2 py-1 text-right">Count</th>
+                  <th className="px-2 py-1">Last dropped</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.recent_drops.map((d) => (
+                  <tr key={d.reason + "::" + d.dedupe_key} className="border-t border-emerald-300/5">
+                    <td className="px-2 py-1 text-emerald-300">{d.reason}</td>
+                    <td className="max-w-[280px] truncate px-2 py-1 font-mono text-emerald-100">{d.dedupe_key || "—"}</td>
+                    <td className="px-2 py-1 text-right font-mono text-emerald-50">{d.drop_count}</td>
+                    <td className="px-2 py-1 font-mono text-emerald-200/70">{new Date(d.last_dropped_at).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+
+      {verifyResult && (
+        <div className="rounded-md border border-emerald-300/30 bg-emerald-300/10 px-2.5 py-2 text-[12px] text-emerald-50">
+          ✓ Verified <span className="font-mono">{verifyResult.label}</span> — inserted {verifyResult.inserted}, deleted {verifyResult.deleted} at {new Date(verifyResult.verified_at).toLocaleTimeString()}.
+        </div>
+      )}
+      {verifyErr && (
+        <div className="rounded-md border border-rose-300/30 bg-rose-300/10 px-2.5 py-2 text-[12px] text-rose-100">
+          {verifyErr}
+        </div>
+      )}
+    </section>
+  );
+}
+
