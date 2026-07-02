@@ -35,6 +35,18 @@ const RANGES = [
 
 type RangeKey = (typeof RANGES)[number]["key"];
 
+type StageKey =
+  | "participant_record"
+  | "on_roster_or_waitlist"
+  | "payment_not_started"
+  | "payment_pending"
+  | "payment_approved"
+  | "payment_rejected"
+  | "attended";
+
+type StageDef = { key: StageKey; label: string; sub: string };
+
+// Exhaustive: adding/removing a StageKey without updating STAGES fails to compile.
 const STAGES = [
   { key: "participant_record", label: "Participant record created", sub: "session_participants persisted row (real journey, not a browser tap)" },
   { key: "on_roster_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
@@ -43,7 +55,9 @@ const STAGES = [
   { key: "payment_approved", label: "Payment approved", sub: "participant_payments.status = approved" },
   { key: "payment_rejected", label: "Payment rejected", sub: "participant_payments.status = rejected" },
   { key: "attended", label: "Attendance confirmed", sub: "session_participants.attended_at (QR / manual check-in)" },
-] as const;
+] as const satisfies ReadonlyArray<StageDef>;
+
+type StageCounts = Record<StageKey, number>;
 
 function FunnelPage() {
   const [range, setRange] = useState<RangeKey>("7d");
