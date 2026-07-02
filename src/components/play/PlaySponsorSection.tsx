@@ -8,11 +8,39 @@
  * Hardened: any malformed config falls back to safe defaults; missing
  * data hides the section silently without breaking /play.
  */
-import { useEffect, useRef } from "react";
+import { Component, useEffect, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { SponsorPlate } from "@/components/sponsors/SponsorDock";
 import type { SponsorDTO } from "@/lib/sponsors.functions";
+
+/**
+ * SafePlate — swallows render errors from SponsorPlate (e.g. SmartImage missing
+ * or an unexpected sponsor payload) so /play never blanks out on one bad tile.
+ */
+class SafePlate extends Component<{ children: ReactNode; name: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(err: unknown) {
+    // eslint-disable-next-line no-console
+    console.warn("[PlaySponsorSection] tile render failed", this.props.name, err);
+  }
+  render() {
+    if (this.state.failed) {
+      return (
+        <div
+          aria-label={this.props.name}
+          className="flex h-[112px] w-full items-center justify-center rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 text-center text-[11px] uppercase tracking-[0.28em] text-pearl/60"
+        >
+          {this.props.name}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import {
   listPlayPageSponsors,
   getPlayPageConfig,
