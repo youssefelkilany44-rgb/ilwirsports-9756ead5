@@ -36,10 +36,13 @@ const RANGES = [
 type RangeKey = (typeof RANGES)[number]["key"];
 
 const STAGES = [
-  { key: "join_intent", label: "Join intent", sub: "session_participants row exists" },
-  { key: "join_confirmed_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
-  { key: "payment_confirmed", label: "Payment confirmed", sub: "paid flow only · participant_payments.status = approved" },
-  { key: "attended", label: "Attended", sub: "attended_at written / status = attended" },
+  { key: "participant_record", label: "Participant record created", sub: "session_participants persisted row (real journey, not a browser tap)" },
+  { key: "on_roster_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
+  { key: "payment_not_started", label: "Paid — payment not started", sub: "paid session, no participant_payments row (checkout friction)" },
+  { key: "payment_pending", label: "Payment pending", sub: "status ∈ pending · reupload_requested (review/provider delay)" },
+  { key: "payment_approved", label: "Payment approved", sub: "participant_payments.status = approved" },
+  { key: "payment_rejected", label: "Payment rejected", sub: "participant_payments.status = rejected" },
+  { key: "attended", label: "Attendance confirmed", sub: "session_participants.attended_at (QR / manual check-in)" },
 ] as const;
 
 function FunnelPage() {
