@@ -50,8 +50,9 @@ function todayMinus(days: number) {
 }
 
 function ClientErrorsPage() {
+  const search = Route.useSearch();
   const [route, setRoute] = useState("");
-  const [userId, setUserId] = useState("");
+  const [userId, setUserId] = useState(search.userId ?? "");
   const [sessionId, setSessionId] = useState("");
   const [from, setFrom] = useState(todayMinus(7));
   const [to, setTo] = useState(todayMinus(0));
