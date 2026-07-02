@@ -14,6 +14,7 @@ import { getTopMovers, type TopMover } from "@/lib/leaderboards.functions";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
 import { ScrollableRail } from "@/components/home/ScrollableRail";
+import { CarouselDeniedNotice, isPermissionError } from "@/components/home/CarouselDeniedNotice";
 
 // PlayerChip exception: vertical 160px card (avatar-on-top, centered name/rank/XP
 // stack). PlayerChip is a horizontal row primitive; migrating here would break
