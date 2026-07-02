@@ -46,10 +46,18 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     ]);
 
 
-    const profiles = profilesRes.data ?? [];
-    const sportsById = new Map<string, string>(
-      (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
+    const rawProfiles = profilesRes.data ?? [];
+    // Default metric scope: `real` only. Internal/test/needs_classification and
+    // unclassified (orphaned/no row) accounts are excluded unless the caller
+    // explicitly passes includeInternalTest=true.
+    const kindByUser = new Map<string, string>(
+      ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
     );
+    const profiles = includeInternalTest
+      ? rawProfiles
+      : rawProfiles.filter((p: any) => kindByUser.get(p.id) === "real");
+    const excludedByClassification = rawProfiles.length - profiles.length;
+
     const userTopSport = new Map<string, string>();
     for (const p of prefsRes.data ?? []) {
       const ids: string[] = (p.favorite_sport_ids as any) ?? [];
