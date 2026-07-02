@@ -17,7 +17,6 @@ import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchC
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
 import {
   Trophy,
-  Swords,
   Building2,
   ShoppingBag,
   CreditCard,
@@ -26,7 +25,6 @@ import {
   Megaphone,
   Bell,
   ArrowUpRight,
-  Sparkles,
   ScrollText,
   BadgeCheck,
   Gavel,
@@ -56,8 +54,6 @@ type Tile = {
 
 const TILES: Tile[] = [
   { to: "/admin/leagues", title: "Leagues", desc: "Create leagues, manage seasons, set entry fees.", icon: Trophy, status: "live" },
-  { to: "/admin/tournaments", title: "Tournaments", desc: "Brackets, fixtures, prize pools.", icon: Swords, status: "soon" },
-  { to: "/admin/clubs", title: "Clubs", desc: "Verify, suspend, manage club ownership.", icon: Building2, status: "soon" },
   { to: "/admin/orders", title: "Store", desc: "Products, orders, fulfilment.", icon: ShoppingBag, status: "live" },
   { to: "/admin/memberships", title: "Memberships", desc: "Tiers, subscribers, expiries.", icon: CreditCard, status: "live" },
   { to: "/admin/payments", title: "Payments", desc: "HitPay events, refunds, reconciliation.", icon: Receipt, status: "live" },
@@ -65,8 +61,8 @@ const TILES: Tile[] = [
   { to: "/admin/organizers", title: "Organizers", desc: "Review applications, approve verified hosts.", icon: BadgeCheck, status: "live" },
   { to: "/admin/competitions-queue", title: "Review queue", desc: "Approve community-organized leagues & tournaments.", icon: Gavel, status: "live" },
   { to: "/admin/announcements", title: "Announcements", desc: "Broadcast updates to the app.", icon: Megaphone, status: "live" },
-  { to: "/admin/notifications", title: "Notifications", desc: "Push campaigns and segments.", icon: Bell, status: "live" },
-  { to: "/admin/audit", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },
+  { to: "/admin/notifications/campaigns", title: "Notifications", desc: "Push campaigns and segments.", icon: Bell, status: "live" },
+  { to: "/admin/audit-log", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },
 ];
 
 function fmt(n: number) {

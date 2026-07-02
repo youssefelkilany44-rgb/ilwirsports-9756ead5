@@ -12,18 +12,29 @@ export type ReportPayload = {
 
 const recent = new Map<string, number>();
 const DEDUPE_MS = 30_000;
+const BROWSER_INSTANCE_KEY = "ilwir.err.instance";
 
 /**
- * Normalize a stack trace for fingerprinting:
- *  - drop the leading message line
- *  - strip URLs, query strings, and line:col suffixes
- *  - keep only the top 5 frames
- *  - lower-case + collapse whitespace
+ * Random, non-identifying browser-instance hash used only to correlate error
+ * occurrences from the same tab across time. Never contains user data.
  */
+function getBrowserInstanceHash(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    let h = localStorage.getItem(BROWSER_INSTANCE_KEY);
+    if (!h) {
+      h = (crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 24);
+      localStorage.setItem(BROWSER_INSTANCE_KEY, h);
+    }
+    return h;
+  } catch {
+    return null;
+  }
+}
+
 export function normalizeStack(stack?: string | null): string {
   if (!stack) return "";
   const lines = stack.split("\n").map((l) => l.trim()).filter(Boolean);
-  // Drop the first line if it looks like a message ("TypeError: ...")
   const frames = lines[0]?.match(/^[A-Z][\w]*Error/) ? lines.slice(1) : lines;
   return frames
     .slice(0, 5)
@@ -44,6 +55,29 @@ export function buildDedupeKey(source: string, message: string, stack?: string |
   return `${source}::${msg}::${norm}`;
 }
 
+async function postFallback(p: ReportPayload, dedupeKey: string, hash: string | null): Promise<void> {
+  try {
+    await fetch("/api/public/log-error", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        source: p.source,
+        message: p.message.slice(0, 2000),
+        stack: p.stack ? p.stack.slice(0, 8000) : undefined,
+        url: p.route ?? (typeof window !== "undefined" ? window.location.pathname : undefined),
+        userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+        phase: "runtime",
+        dedupeKey,
+        browserInstanceHash: hash,
+        context: p.context ?? {},
+      }),
+    });
+  } catch {
+    // best-effort only
+  }
+}
+
 export async function reportClientError(p: ReportPayload): Promise<void> {
   try {
     const dedupeKey = buildDedupeKey(p.source, p.message, p.stack);
@@ -52,19 +86,23 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
     if (last && now - last < DEDUPE_MS) return;
     recent.set(dedupeKey, now);
 
+    const hash = getBrowserInstanceHash();
     const sess = await currentSession();
+
+    // Anonymous / pre-login path: route through the hardened public endpoint
+    // so guest errors are no longer silently dropped.
     if (!sess?.access_token) {
-      // No live session → the RPC will 401 and recurse. Drop silently.
+      await postFallback(p, dedupeKey, hash);
       return;
     }
+
     const sessionId = sess.access_token.slice(-12);
-
-
     const breadcrumb = getLastServerFnBreadcrumb();
-    if (breadcrumb) {
-      console.warn("[blank-screen-serverfn-breadcrumb]", breadcrumb);
-    }
-    await supabase.rpc("report_client_error", {
+    if (breadcrumb) console.warn("[blank-screen-serverfn-breadcrumb]", breadcrumb);
+
+    // Prefer the enhanced RPC (grouped + per-occurrence). Fall back to the
+    // legacy RPC if the new one isn't reachable for any reason.
+    const args = {
       _source: p.source,
       _message: p.message.slice(0, 2000),
       _stack: p.stack ? p.stack.slice(0, 8000) : null,
@@ -73,7 +111,11 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       _session_id: sessionId,
       _context: { ...(p.context ?? {}), lastServerFnBreadcrumb: breadcrumb } as any,
       _dedupe_key: dedupeKey,
-    } as any);
+    };
+    const { error } = await supabase.rpc("report_client_occurrence", { ...args, _browser_instance_hash: hash } as any);
+    if (error) {
+      await supabase.rpc("report_client_error", args as any);
+    }
   } catch (e) {
     console.warn("[error-reporter] failed", e);
   }

@@ -691,6 +691,56 @@ export type Database = {
         }
         Relationships: []
       }
+      client_error_occurrences: {
+        Row: {
+          browser_instance_hash: string | null
+          context: Json
+          dedupe_key: string
+          error_id: string | null
+          id: string
+          message: string | null
+          occurred_at: string
+          route: string | null
+          source: string | null
+          user_agent_summary: string | null
+          user_id: string | null
+        }
+        Insert: {
+          browser_instance_hash?: string | null
+          context?: Json
+          dedupe_key: string
+          error_id?: string | null
+          id?: string
+          message?: string | null
+          occurred_at?: string
+          route?: string | null
+          source?: string | null
+          user_agent_summary?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          browser_instance_hash?: string | null
+          context?: Json
+          dedupe_key?: string
+          error_id?: string | null
+          id?: string
+          message?: string | null
+          occurred_at?: string
+          route?: string | null
+          source?: string | null
+          user_agent_summary?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_error_occurrences_error_id_fkey"
+            columns: ["error_id"]
+            isOneToOne: false
+            referencedRelation: "client_errors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_errors: {
         Row: {
           context: Json | null
@@ -9595,6 +9645,7 @@ export type Database = {
       process_membership_grace: { Args: never; Returns: number }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
+      prune_client_error_occurrences: { Args: never; Returns: number }
       prune_personal_motivation_errors: { Args: never; Returns: undefined }
       purge_expired_albums: { Args: never; Returns: number }
       read_email_batch: {
@@ -9633,6 +9684,20 @@ export type Database = {
         | { Args: { _triggered_by?: string }; Returns: number }
       report_client_error: {
         Args: {
+          _context?: Json
+          _dedupe_key?: string
+          _message: string
+          _route?: string
+          _session_id?: string
+          _source: string
+          _stack?: string
+          _user_agent?: string
+        }
+        Returns: string
+      }
+      report_client_occurrence: {
+        Args: {
+          _browser_instance_hash?: string
           _context?: Json
           _dedupe_key?: string
           _message: string
