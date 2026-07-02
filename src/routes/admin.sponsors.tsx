@@ -1275,15 +1275,29 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           const valid = !isPlaceholder && isFormatOk;
           const dirty = trimmed !== gAdSlotId.trim();
           const savedValid = !!gAdSlotId && /^\d{9,11}$/.test(gAdSlotId) && !gAdSlotId.startsWith("REPLACE_");
-          const errMsg = !trimmed
-            ? "Slot ID is required."
-            : isPlaceholder
-              ? "Slot ID looks like a placeholder — enter your real AdSense slot ID."
-              : !isFormatOk
-                ? "Slot ID must be 9–11 numeric digits."
-                : "";
+          // Live status reflects the *current* toggle + draft (not just saved value)
+          const liveReal = gAdEnabled && valid;
+          const errMsg = gAdServerError
+            ? gAdServerError
+            : !trimmed
+              ? "Slot ID is required."
+              : isPlaceholder
+                ? "Slot ID looks like a placeholder — enter your real AdSense slot ID."
+                : !isFormatOk
+                  ? "Slot ID must be 9–11 numeric digits."
+                  : "";
+          const showErr = !valid || !!gAdServerError;
           return (
             <>
+              {/* Live AdSlot status pill */}
+              <div
+                aria-live="polite"
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${liveReal ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200" : "border-amber-400/50 bg-amber-500/10 text-amber-100"}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${liveReal ? "bg-emerald-400" : "bg-amber-400"}`} />
+                AdSlot status: {liveReal ? "Real" : "Placeholder"}
+              </div>
+
               {gAdEnabled && (
                 <div>
                   <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
