@@ -208,6 +208,22 @@ function FunnelPage() {
           ))}
         </div>
       )}
+
+      {data && (
+        <section className="rounded-xl border border-emerald-900/40 bg-black/20 p-3 text-[11px] text-emerald-200/70">
+          <p className="mb-1 font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+            Supporting diagnostics (advisory, not funnel stages)
+          </p>
+          <ul className="space-y-0.5">
+            <li>Observed browser join taps in range: <span className="tabular-nums text-emerald-100">{data.supporting.browser_join_taps.toLocaleString()}</span></li>
+            <li>attendance_audit_log server-confirmed check-ins: <span className="tabular-nums text-emerald-100">{data.supporting.attendance_audit_checkins.toLocaleString()}</span></li>
+            {data.all.attended === 0 && (
+              <li className="text-amber-200/80">No server-confirmed check-ins recorded in this range.</li>
+            )}
+          </ul>
+          <p className="mt-1 text-[10px] text-emerald-200/40">{data.supporting.note}</p>
+        </section>
+      )}
     </div>
   );
 }
