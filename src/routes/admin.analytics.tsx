@@ -297,8 +297,9 @@ function AdminAnalyticsPage() {
               ))}
             </select>
           </label>
-
+          <button
             onClick={exportEvents}
+
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
           >
             <Download className="h-3.5 w-3.5" /> Events CSV
