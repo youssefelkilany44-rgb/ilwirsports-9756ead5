@@ -228,6 +228,8 @@ function ClientErrorsPage() {
         <Stat label="Affected users" value={totals.affectedUsers} />
       </section>
 
+      <PipelineHealthPanel />
+
       {/* Table */}
       <section ref={tableRef as any} id="client-errors-table" className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
         {isLoading ? (
