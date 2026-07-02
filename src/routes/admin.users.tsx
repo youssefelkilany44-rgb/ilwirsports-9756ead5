@@ -66,6 +66,8 @@ import {
 } from "lucide-react";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
+import { LivePlayerPulse } from "@/components/admin/LivePlayerPulse";
+import { GrowthAtlas } from "@/components/admin/GrowthAtlas";
 import {
   PccActivityTab,
   PccSessionsTab,
@@ -90,7 +92,8 @@ export const Route = createFileRoute("/admin/users")({
       ? (raw as PccTab)
       : "directory";
     const userId = typeof s.userId === "string" ? s.userId : undefined;
-    return { tab, userId };
+    const cityParam = typeof s.city === "string" ? s.city : undefined;
+    return { tab, userId, city: cityParam };
   },
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.users.beforeLoad", location.pathname);
@@ -107,7 +110,12 @@ function PlayerCommandCenterPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [searchApplied, setSearchApplied] = useState("");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(search.city ?? "");
+  // Sync city URL param → local state when navigated from Growth Atlas drill.
+  React.useEffect(() => {
+    if (search.city && search.city !== city) setCity(search.city);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.city]);
   const [signupSince, setSignupSince] = useState("");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
   const [includeInternalTest, setIncludeInternalTest] = useState(false);
@@ -594,21 +602,18 @@ function PlayerCommandCenterPage() {
         </TabsContent>
 
         <TabsContent value="live">
-          <PendingTabNotice
-            title="Live Player Pulse"
-            reason="Wiring to real signup / onboarding / attendance / support event streams (with realtime subscription authorization checks) lands in the next slice."
+          <LivePlayerPulse
+            includeInternalTest={includeInternalTest}
+            onToggleInternalTest={setIncludeInternalTest}
+            onOpenPlayer={(id) => setOpenUserId(id)}
           />
         </TabsContent>
 
         <TabsContent value="atlas">
-          <PendingTabNotice
-            title="Growth Atlas — Operations Map"
-            reason="A safe Leaflet operations map with city-level aggregate clusters replaces the demo globe in the next slice. Below is the existing globe (aggregate-only, no PII). It never shows exact home coordinates."
-          >
-            <div className="mt-4">
-              <UsersGlobe />
-            </div>
-          </PendingTabNotice>
+          <GrowthAtlas
+            includeInternalTest={includeInternalTest}
+            onToggleInternalTest={setIncludeInternalTest}
+          />
         </TabsContent>
 
         <TabsContent value="insights">
