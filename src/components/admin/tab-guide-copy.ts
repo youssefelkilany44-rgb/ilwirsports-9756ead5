@@ -161,4 +161,57 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
       "Read-only inspection surfaces for debugging platform health. Data may be sampled, cached, provider-reported or manually maintained — see each panel's badge for exact source and freshness.",
     bullets: ["Never treat an empty diagnostics panel as a healthy result."],
   },
+  "live-pulse": {
+    title: "Live Player Pulse",
+    summary:
+      "See real player movement, current presence and operational attention across ILWIR. Composed live from profiles + session_participants + support_threads + user_suspensions (+ reports for admin/moderator). No synthetic events.",
+    bullets: [
+      "Freshness: polling every 30 seconds. Realtime is not falsely labelled Live.",
+      "Online now = user_presence.last_seen_at within the last 5 minutes. Active 7d is a separate metric.",
+      "Scope defaults to eligible real players. Internal, Test, Needs classification and orphaned accounts are excluded unless you explicitly toggle Include internal/test.",
+      "Empty means no eligible real-player events in the window — not a health issue.",
+      "Audited: opening a player from a pulse row records the same admin_audit_log breadcrumb as directory access.",
+    ],
+  },
+  "growth-atlas": {
+    title: "Growth Atlas — Operations Map",
+    summary:
+      "City-level aggregate of ILWIR reach. Reuses the existing aggregate globe with truthful real-player-only data — no fake markers, no fake arcs, no invented cities.",
+    bullets: [
+      "Source: profiles.city + user_presence + account_classifications, aggregated server-side.",
+      "Privacy: cities with fewer than 3 eligible real players are hidden by name.",
+      "Never exposes exact home coordinates or individual-player markers.",
+      "Empty = no city aggregates cleared the privacy threshold yet, not a fault.",
+      "Click a city to open the City Operations Panel, then jump into Directory filtered by that city.",
+    ],
+  },
+  "city-panel": {
+    title: "City Operations Panel",
+    summary:
+      "Aggregate operational metrics for a single city. Real players only by default, no names, no exact locations.",
+    bullets: [
+      "Source: same aggregate query as the Atlas — profiles + user_presence + support_threads.",
+      "Support and safety counters are gated to admin/moderator roles.",
+      "Directory jump preserves the Player Command Center URL state (?tab=directory&city=…).",
+    ],
+  },
+  "showcase-globe": {
+    title: "Showcase Globe",
+    summary:
+      "Secondary visual mode of Growth Atlas. Uses only truthful eligible aggregate data. If real data is insufficient, an honest empty state is shown — no fake activity.",
+    bullets: [
+      "Reduced-motion safe. No auto-looping arcs or fake growth animation.",
+      "Screenshot-safe framing: no names, no exact timestamps, no low-count cities.",
+    ],
+  },
+  "showcase-mode": {
+    title: "Showcase Mode",
+    summary:
+      "Screenshot-safe view of ILWIR reach. Identities, exact timestamps, support/error detail, payment detail, internal/test/orphaned accounts and low-count cities are hidden.",
+    bullets: [
+      "Data source remains identical to the Operations Map — only the presentation is redacted.",
+      "Never claim Live, Verified, Global or Active unless the underlying source proves it.",
+      "Numbers reflect eligible real players only.",
+    ],
+  },
 };
