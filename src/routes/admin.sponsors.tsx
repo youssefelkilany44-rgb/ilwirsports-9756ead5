@@ -1310,23 +1310,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                       inputMode="numeric"
                       value={gAdSlotDraft}
                       placeholder="e.g. 1234567890"
-                      aria-invalid={!valid}
-                      aria-describedby={!valid ? "gad-slot-id-error" : undefined}
+                      aria-invalid={showErr}
+                      aria-describedby={showErr ? "gad-slot-id-error" : undefined}
                       onChange={(e) => setGAdSlotDraft(e.target.value)}
-                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/60 focus:border-amber-400/80"}`}
+                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${showErr ? "border-amber-400/60 focus:border-amber-400/80" : "border-emerald-900/40 focus:border-emerald-400/40"}`}
                     />
                     <button
                       type="button"
-                      disabled={!valid || !dirty || cfg.isLoading}
-                      onClick={() => { saveKey("google_ad_slot_id", trimmed); toast.success("AdSense slot ID saved."); }}
+                      disabled={!valid || !dirty || cfg.isLoading || configMutation.isPending}
+                      onClick={() => saveKey("google_ad_slot_id", trimmed)}
                       className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Save
+                      {configMutation.isPending ? "Saving…" : "Save"}
                     </button>
                   </div>
-                  {!valid && (
+                  {showErr && (
                     <p id="gad-slot-id-error" role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                      ⚠️ {errMsg} The premium fallback card renders until a valid ID is saved.
+                      ⚠️ {errMsg} {gAdServerError ? "Server rejected the value — fix and save again." : "The premium fallback card renders until a valid ID is saved."}
                     </p>
                   )}
                 </div>
