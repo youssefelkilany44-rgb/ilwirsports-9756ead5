@@ -90,7 +90,8 @@ export const Route = createFileRoute("/admin/users")({
       ? (raw as PccTab)
       : "directory";
     const userId = typeof s.userId === "string" ? s.userId : undefined;
-    return { tab, userId };
+    const cityParam = typeof s.city === "string" ? s.city : undefined;
+    return { tab, userId, city: cityParam };
   },
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.users.beforeLoad", location.pathname);
