@@ -24,6 +24,7 @@ import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
+import { ONBOARDING_TOTAL_STEPS } from "@/lib/onboarding-manifest";
 
 /* ============================================================
  * Resume persistence: serialize {step, picked, avatarPreview}
