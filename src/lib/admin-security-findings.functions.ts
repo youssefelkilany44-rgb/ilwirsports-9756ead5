@@ -66,8 +66,8 @@ export const listSecurityFindings = createServerFn({ method: "GET" })
         .maybeSingle(),
     ]);
     return {
-      findings: (findings ?? []) as FindingRow[],
-      warnings: (warnings ?? []) as LinterWarningRow[],
+      findings: (findings ?? []) as unknown as FindingRow[],
+      warnings: (warnings ?? []) as unknown as LinterWarningRow[],
       meta:
         (meta as ScanMetaRow | null) ??
         { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" },
@@ -105,7 +105,7 @@ export const addSecurityFinding = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    return row as FindingRow;
+    return row as unknown as FindingRow;
   });
 
 export const updateSecurityFinding = createServerFn({ method: "POST" })
@@ -175,7 +175,7 @@ export const addLinterWarning = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    return row as LinterWarningRow;
+    return row as unknown as LinterWarningRow;
   });
 
 export const deleteLinterWarning = createServerFn({ method: "POST" })
