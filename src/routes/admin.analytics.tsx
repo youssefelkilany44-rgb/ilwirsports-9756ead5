@@ -766,6 +766,76 @@ function UserDebugPanel() {
           </div>
         </div>
       )}
+      {target && (
+        <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+              Client errors ({clientErrs?.length ?? 0}) — from client_errors
+            </div>
+            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+              <table className="w-full text-left font-mono text-[10px]">
+                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                  <tr>
+                    <th className="px-2 py-1">Last seen</th>
+                    <th className="px-2 py-1">Source</th>
+                    <th className="px-2 py-1">Route</th>
+                    <th className="px-2 py-1">Message</th>
+                    <th className="px-2 py-1 text-right">×</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(clientErrs ?? []).length === 0 ? (
+                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No client errors for this user.</td></tr>
+                  ) : (
+                    (clientErrs ?? []).map((e: any) => (
+                      <tr key={e.id} className="border-t border-emerald-900/30">
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.last_seen_at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="px-2 py-1 text-emerald-100">{e.source ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.route ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
+                        <td className="px-2 py-1 text-right text-emerald-200/60">{e.occurrences ?? 1}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+              Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
+            </div>
+            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+              <table className="w-full text-left font-mono text-[10px]">
+                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                  <tr>
+                    <th className="px-2 py-1">When</th>
+                    <th className="px-2 py-1">Reason</th>
+                    <th className="px-2 py-1">Surface</th>
+                    <th className="px-2 py-1">Path</th>
+                    <th className="px-2 py-1">Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(motivationErrs ?? []).length === 0 ? (
+                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No personal-motivation errors for this user.</td></tr>
+                  ) : (
+                    (motivationErrs ?? []).map((e: any, i: number) => (
+                      <tr key={i} className="border-t border-emerald-900/30">
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="px-2 py-1 text-emerald-100">{e.reason ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.surface ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.path ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
