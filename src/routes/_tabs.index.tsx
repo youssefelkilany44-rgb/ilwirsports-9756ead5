@@ -28,6 +28,7 @@ import { FriendActivityRail } from "@/components/social/FriendActivityRail";
 import { HomeLeaderboardCard } from "@/components/home/HomeLeaderboardCard";
 import { GlobalProofTiles } from "@/components/home/GlobalProofTiles";
 import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
+import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
@@ -645,6 +646,9 @@ function HomePage() {
 
       {/* Weekly Top Movers — players climbing the XP board fastest */}
       <HomeTopMoversRail />
+
+      <HomeFeedDiagnosticsPanel />
+
 
 
 
