@@ -34,7 +34,7 @@ type PlayLink = {
 
 const TIKTOK_SVG_KEY = "tiktok";
 
-const ICON_MAP: Record<string, (props: { size?: number; color?: string }) => JSX.Element> = {
+const ICON_MAP: Record<string, (props: { size?: number; color?: string }) => React.ReactElement> = {
   "shopping-bag": (p) => <ShoppingBag size={p.size ?? 22} color={p.color} />,
   calendar: (p) => <Calendar size={p.size ?? 22} color={p.color} />,
   "message-circle": (p) => <MessageCircle size={p.size ?? 22} color={p.color} />,
