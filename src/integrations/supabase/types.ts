@@ -4259,6 +4259,51 @@ export type Database = {
           },
         ]
       }
+      personal_motivation_errors: {
+        Row: {
+          at: string
+          created_at: string
+          id: string
+          message: string | null
+          method: string | null
+          path: string | null
+          reason: string
+          request_id: string | null
+          session_id: string | null
+          surface: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        Insert: {
+          at?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          method?: string | null
+          path?: string | null
+          reason: string
+          request_id?: string | null
+          session_id?: string | null
+          surface?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          at?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          method?: string | null
+          path?: string | null
+          reason?: string
+          request_id?: string | null
+          session_id?: string | null
+          surface?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       plan_item_completions: {
         Row: {
           category: string
@@ -9550,6 +9595,7 @@ export type Database = {
       process_membership_grace: { Args: never; Returns: number }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
+      prune_personal_motivation_errors: { Args: never; Returns: undefined }
       purge_expired_albums: { Args: never; Returns: number }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
