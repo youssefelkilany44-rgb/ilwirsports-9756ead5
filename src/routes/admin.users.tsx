@@ -191,6 +191,62 @@ function PlayerCommandCenterPage() {
   const total: number = listQ.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const rowIds = useMemo(() => rows.map((r: any) => r.id).filter(Boolean), [rows]);
+  const classQ = useQuery({
+    queryKey: ["admin-users-classifications", rowIds],
+    queryFn: () => classificationsFn({ data: { userIds: rowIds } }),
+    enabled: rowIds.length > 0,
+  });
+  const kindByUser: Record<string, string> = classQ.data?.byUser ?? {};
+
+  const countsQ = useQuery({
+    queryKey: ["admin-classification-counts"],
+    queryFn: () => classCountsFn(),
+  });
+
+  const classifyMut = useMutation({
+    mutationFn: (vars: { userId: string; kind: any; reason?: string | null }) =>
+      classifyFn({ data: vars }),
+    onSuccess: () => {
+      toast.success("Classification updated");
+      qc.invalidateQueries({ queryKey: ["admin-users-classifications"] });
+      qc.invalidateQueries({ queryKey: ["admin-classification-counts"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Failed to classify"),
+  });
+
+  const visibleRows = useMemo(() => {
+    let out = rows;
+    if (!includeInternalTest) {
+      out = out.filter((r: any) => (kindByUser[r.id] ?? "real") === "real");
+    }
+    if (kindFilter) {
+      out = out.filter((r: any) => (kindByUser[r.id] ?? "real") === kindFilter);
+    }
+    return out;
+  }, [rows, kindByUser, includeInternalTest, kindFilter]);
+
+  const kindBadge = (k: string) => {
+    const map: Record<string, string> = {
+      real: "bg-emerald-900/40 text-emerald-200",
+      internal: "bg-sky-900/40 text-sky-200",
+      test: "bg-amber-900/40 text-amber-200",
+      needs_classification: "bg-fuchsia-900/40 text-fuchsia-200",
+    };
+    const label: Record<string, string> = {
+      real: "Real",
+      internal: "Internal",
+      test: "Test",
+      needs_classification: "Needs classification",
+    };
+    return (
+      <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-emerald-950/40 text-emerald-300/60"}`}>
+        {label[k] ?? "Unclassified"}
+      </span>
+    );
+  };
+
+
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
       <div>
