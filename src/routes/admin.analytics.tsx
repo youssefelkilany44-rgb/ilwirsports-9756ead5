@@ -36,13 +36,12 @@ export const Route = createFileRoute("/admin/analytics")({
 
 type Row = { name: string; props: any; user_id: string | null; created_at: string };
 
-const STEPS = [
-  { step: 0, label: "Welcome" },
-  { step: 1, label: "Pick Sports" },
-  { step: 2, label: "Skill Level" },
-  { step: 3, label: "Position" },
-  { step: 4, label: "Jersey Size" },
-];
+import { ONBOARDING_STEPS, ONBOARDING_VERSION, ONBOARDING_OUTCOME } from "@/lib/onboarding-manifest";
+
+// Manifest-driven — never hard-code onboarding steps here again.
+const STEPS = ONBOARDING_STEPS.map((s) => ({ step: s.index, label: s.founderLabel }));
+void ONBOARDING_VERSION;
+void ONBOARDING_OUTCOME;
 
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);

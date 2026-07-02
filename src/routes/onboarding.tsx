@@ -24,6 +24,7 @@ import { isSafeInternalPath } from "@/lib/redirect-allowlist";
 import { resolveNextStep } from "@/lib/next-step";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
 import { LocationBenefitCard } from "@/components/location/LocationBenefitCard";
+import { ONBOARDING_TOTAL_STEPS } from "@/lib/onboarding-manifest";
 
 /* ============================================================
  * Resume persistence: serialize {step, picked, avatarPreview}
@@ -598,7 +599,7 @@ function OnboardingPage() {
     }
   }, []);
 
-  const total = 6;
+  const total = ONBOARDING_TOTAL_STEPS;
   const mergedSubCount =
     (picked.sports.length > 0 ? 1 : 0) +
     (picked.gender === "male" || picked.gender === "female" ? 1 : 0) +
