@@ -494,14 +494,38 @@ type NewFindingDraft = {
   description: string;
 };
 
+type FindingSortKey = "added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name";
+type SortDir = "asc" | "desc";
+type FindingStatusFilter = "all" | "open" | "fixed" | "ignored";
+
 function FindingsSection({
   findings,
+  total,
+  page,
+  pageSize,
+  sort,
+  dir,
+  status,
+  onPageChange,
+  onSortChange,
+  onDirChange,
+  onStatusChange,
   onAdd,
   onUpdate,
   onRemove,
   onView,
 }: {
   findings: FindingRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  sort: FindingSortKey;
+  dir: SortDir;
+  status: FindingStatusFilter;
+  onPageChange: (p: number) => void;
+  onSortChange: (s: FindingSortKey) => void;
+  onDirChange: (d: SortDir) => void;
+  onStatusChange: (s: FindingStatusFilter) => void;
   onAdd: (f: NewFindingDraft) => void;
   onUpdate: (id: string, patch: Partial<Pick<FindingRow, "status">>) => void;
   onRemove: (id: string) => void;
