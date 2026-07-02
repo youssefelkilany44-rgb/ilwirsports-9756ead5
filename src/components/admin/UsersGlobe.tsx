@@ -196,7 +196,8 @@ function StatsOverlay({ totals }: { totals?: any }) {
     { label: "Total users", value: totals.users },
     { label: "Countries", value: totals.countries },
     { label: "Top city", value: totals.topCity },
-    { label: "Active now", value: totals.activeNow },
+    { label: "Online now", value: totals.onlineNow ?? 0 },
+    { label: "Active (7d)", value: totals.active7d ?? totals.activeNow ?? 0 },
   ];
   return (
     <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-wrap gap-2">
