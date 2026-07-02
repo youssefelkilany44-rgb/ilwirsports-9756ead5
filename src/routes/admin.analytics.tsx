@@ -19,6 +19,12 @@ import { getAdminAccountsTruth } from "@/lib/admin-truth.functions";
 import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { toast } from "sonner";
 import { confirmAdminExport, downloadCSV } from "@/lib/admin-export";
+import {
+  ONBOARDING_OUTCOME,
+  ONBOARDING_STEPS,
+  ONBOARDING_TOTAL_STEPS,
+  ONBOARDING_VERSION,
+} from "@/lib/onboarding-manifest";
 
 function defaultFromDate(): string {
   const d = new Date(Date.now() - 30 * 86_400_000);
@@ -35,13 +41,6 @@ export const Route = createFileRoute("/admin/analytics")({
 });
 
 type Row = { name: string; props: any; user_id: string | null; created_at: string };
-
-import { ONBOARDING_STEPS, ONBOARDING_VERSION, ONBOARDING_OUTCOME } from "@/lib/onboarding-manifest";
-
-// Manifest-driven — never hard-code onboarding steps here again.
-const STEPS = ONBOARDING_STEPS.map((s) => ({ step: s.index, label: s.founderLabel }));
-void ONBOARDING_VERSION;
-void ONBOARDING_OUTCOME;
 
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -86,7 +85,7 @@ function AdminAnalyticsPage() {
   const funnel = useMemo(() => {
     if (!filteredRows) return null;
     const stepUsers: Record<number, Set<string>> = {};
-    for (const s of STEPS) stepUsers[s.step] = new Set();
+    for (const s of ONBOARDING_STEPS) stepUsers[s.index] = new Set();
     const completedUsers = new Set<string>();
     // Unique-user sport picks: each user counted once per sport, no matter how
     // many times they toggle. Matches how the main funnel counts step users.
@@ -125,15 +124,15 @@ function AdminAnalyticsPage() {
       sportPicks[sport] = users.size;
     }
 
-    const steps = STEPS.map((s) => {
-      const users = stepUsers[s.step];
+    const steps = ONBOARDING_STEPS.map((s) => {
+      const users = stepUsers[s.index];
       const filtered =
         filterSport === "all"
           ? users
           : new Set(
               [...users].filter((uid) => pickedByUser.get(uid)?.has(filterSport)),
             );
-      return { ...s, count: filtered.size };
+      return { step: s.index, key: s.key, label: s.founderLabel, count: filtered.size };
     });
     const completed =
       filterSport === "all"
@@ -174,8 +173,8 @@ function AdminAnalyticsPage() {
 
   const exportFunnel = () => {
     if (!confirmAdminExport({
-      label: "Funnel CSV",
-      rowCount: funnel.steps.length + 1,
+      label: "Wizard funnel CSV",
+      rowCount: funnel.steps.length,
       from: filterFrom,
       to: filterTo,
       filters: sharedFilters,
@@ -189,7 +188,6 @@ function AdminAnalyticsPage() {
       const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
       data.push([s.step + 1, s.label, s.count, i === 0 ? 0 : drop, i === 0 ? 0 : dropPct]);
     });
-    data.push(["", "Completed", funnel.completed, "", ""]);
     downloadCSV(`onboarding-funnel-${new Date().toISOString().slice(0, 10)}.csv`, data);
   };
 
@@ -255,6 +253,18 @@ function AdminAnalyticsPage() {
           "Date range controls all cards and CSVs together.",
         ]}
       />
+      <div
+        role="status"
+        aria-live="polite"
+        className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-emerald-100"
+      >
+        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-emerald-100">
+          Manifest locked
+        </span>
+        <span className="text-emerald-200/80">
+          Onboarding flow: <b>{ONBOARDING_TOTAL_STEPS} steps</b> · Manifest version: <b>{ONBOARDING_VERSION}</b>
+        </span>
+      </div>
       <AccountsTruthCards from={filterFrom} to={filterTo} />
 
       <header className="flex items-start justify-between gap-3">
@@ -293,9 +303,9 @@ function AdminAnalyticsPage() {
               className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
             >
               <option value="all">All</option>
-              {STEPS.map((s) => (
-                <option key={s.step} value={s.step}>
-                  {s.step + 1}. {s.label}
+              {ONBOARDING_STEPS.map((s) => (
+                <option key={s.key} value={s.index}>
+                  {s.index + 1}. {s.founderLabel}
                 </option>
               ))}
             </select>
@@ -349,6 +359,8 @@ function AdminAnalyticsPage() {
           {filterStep !== "all" && <> · step filter (events CSV) = <b>{filterStep}</b></>}
           {" · "}
           <b>{filteredRows?.length ?? 0}</b> events in window
+          {" · "}
+          Browser telemetry without <b>{ONBOARDING_VERSION}</b> is legacy advisory data matched by step index only
         </span>
       </div>
 
@@ -384,10 +396,10 @@ function AdminAnalyticsPage() {
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Stat icon={Users} label="Started (Step 1)" value={stepStart} />
-        <Stat icon={Trophy} label="Completed" value={funnel.completed} />
+        <Stat icon={Trophy} label="Browser finish events" value={funnel.completed} />
         <Stat
           icon={TrendingDown}
-          label="Completion rate"
+          label="Browser finish rate"
           value={`${stepStart ? Math.round((funnel.completed / stepStart) * 100) : 0}%`}
         />
       </section>
@@ -401,7 +413,7 @@ function AdminAnalyticsPage() {
         </div>
         <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
           {funnel.steps.map((s) => {
-            const max = Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed);
+            const max = Math.max(1, ...funnel.steps.map((x) => x.count));
             const h = (s.count / max) * 100;
             return (
               <div key={s.step} className="flex flex-1 flex-col items-center gap-1">
@@ -419,22 +431,6 @@ function AdminAnalyticsPage() {
               </div>
             );
           })}
-          <div className="flex flex-1 flex-col items-center gap-1">
-            <div className="flex w-full flex-1 items-end">
-              <div
-                className="w-full rounded-t bg-gradient-to-t from-amber-600 to-amber-300"
-                style={{
-                  height: `${(funnel.completed / Math.max(1, ...funnel.steps.map((x) => x.count), funnel.completed)) * 100}%`,
-                  minHeight: funnel.completed > 0 ? "2px" : "0",
-                }}
-                title={`Completed: ${funnel.completed}`}
-              />
-            </div>
-            <div className="text-[9px] text-amber-100">{funnel.completed}</div>
-            <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-amber-200/70">
-              done
-            </div>
-          </div>
         </div>
         <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
           Funnel
@@ -473,20 +469,15 @@ function AdminAnalyticsPage() {
               </div>
             );
           })}
-          <div className="rounded-xl border border-amber-500/30 bg-black/30 p-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-amber-200">Completed</span>
-              <span className="text-amber-200/80">{funnel.completed} users</span>
-            </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-amber-950/40">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300"
-                style={{
-                  width: `${stepStart ? (funnel.completed / stepStart) * 100 : 0}%`,
-                }}
-              />
-            </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-3">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="text-amber-100">Browser finish events</span>
+            <span className="text-amber-100/80">{funnel.completed} users</span>
           </div>
+          <p className="mt-1 text-[11px] text-amber-100/70">
+            Advisory telemetry only. The canonical outcome is the separate <b>{ONBOARDING_OUTCOME.founderLabel}</b> truth card above from <code>{ONBOARDING_OUTCOME.source}</code>.
+          </p>
         </div>
       </section>
 
@@ -637,7 +628,7 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
       ) : (
         <div className="grid gap-3 sm:grid-cols-4">
           <TruthCard label="Accounts created" value={c.accounts_created} hint="profiles.created_at" />
-          <TruthCard label="Onboarding complete" value={c.onboarding_complete} hint="profiles.onboarded = true" />
+          <TruthCard label={ONBOARDING_OUTCOME.founderLabel} value={c.onboarding_complete} hint={`${ONBOARDING_OUTCOME.source} = true`} />
           <TruthCard label="Still onboarding" value={c.still_onboarding} hint="created − onboarded" />
           <TruthCard
             label="Browser event coverage"

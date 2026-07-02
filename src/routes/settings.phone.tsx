@@ -5,7 +5,7 @@
  * a new E.164 number using the canonical `normalizeToE164` validator —
  * exactly what the AI Confirm-Calls pipeline dials.
  *
- * Onboarding owns first-time capture (Step 6 of /onboarding). This screen
+ * Onboarding owns first-time capture inside Step 2 of /onboarding. This screen
  * is the long-lived self-service editor.
  */
 import { useEffect, useMemo, useState } from "react";

@@ -1,5 +1,5 @@
 /**
- * Legacy /onboarding/phone — phone is now Step 6 of the unified /onboarding
+ * Legacy /onboarding/phone — phone is now part of Step 2 of the unified /onboarding
  * wizard (the canonical normalizeToE164 validator + AI-call consent copy
  * live inside the in-flow PhoneStep). Redirect any deep links into the
  * single flow. Settings keeps its own edit screen at /settings/phone.

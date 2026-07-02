@@ -1638,7 +1638,8 @@ export const getRecentActivity = createServerFn({ method: "GET" })
  * Detect users that reached `onboarding_profile_fields_completed` (or were
  * marked onboarded in `profiles`) but never recorded `onboarding_completed`.
  * Returns counts plus a sample of the offending user_ids so the admin can
- * either trigger the backfill or inspect a specific id in the debug view.
+ * inspect a specific id in the debug view. Backfill is retired and must not
+ * create synthetic completion telemetry.
  */
 export const getOnboardingFunnelHealth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
