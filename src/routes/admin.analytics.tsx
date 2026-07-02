@@ -640,7 +640,20 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
             <RefreshCw className="h-3.5 w-3.5" /> Recheck
           </button>
           <button
-            onClick={() => m.mutate()}
+            onClick={() => {
+              const missing = data?.missing_completed_count ?? 0;
+              const sample = data?.sample_missing_user_ids?.length ?? 0;
+              const ok = window.confirm(
+                `Re-run onboarding backfill?\n\n` +
+                  `This will emit a synthetic onboarding_completed event for approximately ${missing} user(s) ` +
+                  `(sample shows ${sample} id(s)) who are marked onboarded in profiles but never fired the event.\n\n` +
+                  `• Writes to analytics_events (INSERT only, never deletes)\n` +
+                  `• Backfilled events are timestamped now, not historically\n` +
+                  `• Safe to re-run — duplicates are prevented server-side\n\n` +
+                  `Continue?`,
+              );
+              if (ok) m.mutate();
+            }}
             disabled={m.isPending || !drift}
             className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-100 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -651,6 +664,7 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
             )}
             Re-run backfill
           </button>
+
         </div>
       </div>
     </section>
