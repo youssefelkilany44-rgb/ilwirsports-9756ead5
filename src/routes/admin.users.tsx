@@ -129,6 +129,9 @@ function PlayerCommandCenterPage() {
   const suspendFn = useServerFn(setUserSuspension);
   const revokeFn = useServerFn(revokeAdminRole);
   const grantFn = useServerFn(grantAdminByEmail);
+  const classificationsFn = useServerFn(getAccountClassificationsForUsers);
+  const classCountsFn = useServerFn(getAccountClassificationCounts);
+  const classifyFn = useServerFn(classifyAccount);
 
   const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, page];
   const listQ = useQuery({
