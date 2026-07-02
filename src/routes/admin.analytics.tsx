@@ -346,9 +346,24 @@ function AdminAnalyticsPage() {
         <TabsContent value="onboarding" className="space-y-8">
           <DebugOverlayToggle />
 
-          <FunnelHealthPanel />
+          <FunnelHealthPanel
+            onInspect={(id) => {
+              setDebugTarget(id);
+              setPendingInspect(id);
+              requestAnimationFrame(() => {
+                document
+                  .getElementById("user-debug-panel")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              });
+            }}
+          />
 
-          <UserDebugPanel />
+          <UserDebugPanel
+            target={debugTarget}
+            setTarget={setDebugTarget}
+            initialInput={pendingInspect}
+          />
+
 
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
