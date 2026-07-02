@@ -183,15 +183,20 @@ export const dispatchCampaignNow = createServerFn({ method: "POST" })
 
     const origin = process.env.PUBLIC_APP_ORIGIN || "https://ilwirsports.app";
     try {
-      const apikey =
-        process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || "";
-      await fetch(`${origin}/api/public/push-dispatch`, {
-        method: "POST",
-        headers: { apikey },
-      });
+      const { getCronSecret } = await import("@/lib/cron-auth.server");
+      const cronSecret = await getCronSecret();
+      if (!cronSecret) {
+        console.warn("[campaigns] cron_secret missing — dispatch ping skipped; cron will pick it up");
+      } else {
+        await fetch(`${origin}/api/public/push-dispatch`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${cronSecret}` },
+        });
+      }
     } catch (e) {
       console.warn("[campaigns] dispatch ping failed (will be picked up by cron)", e);
     }
+
     return { ok: true as const };
   });
 
