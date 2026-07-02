@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ShoppingBag,
   Calendar,
@@ -10,13 +10,81 @@ import {
   Youtube,
   Facebook,
   ChevronRight,
+  Check,
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
 import { AdSlot } from "@/components/ads/AdSlot";
 
-import { getPlayPageStats } from "@/lib/play-page.functions";
+import { getPlayPageStats, getPlayPageConfig } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
+
+// ---- /play action grid: icon key → lucide component -----------------------
+type PlayLink = {
+  id: string;
+  label: string;
+  subtitle: string;
+  href: string;
+  external: boolean;
+  enabled: boolean;
+  icon_key: string;
+  stripe_color: string;
+  order: number;
+};
+
+const TIKTOK_SVG_KEY = "tiktok";
+
+const ICON_MAP: Record<string, (props: { size?: number; color?: string }) => JSX.Element> = {
+  "shopping-bag": (p) => <ShoppingBag size={p.size ?? 22} color={p.color} />,
+  calendar: (p) => <Calendar size={p.size ?? 22} color={p.color} />,
+  "message-circle": (p) => <MessageCircle size={p.size ?? 22} color={p.color} />,
+  camera: (p) => <Camera size={p.size ?? 22} color={p.color} />,
+  youtube: (p) => <Youtube size={p.size ?? 22} color={p.color} />,
+  facebook: (p) => <Facebook size={p.size ?? 22} color={p.color} />,
+  [TIKTOK_SVG_KEY]: () => (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden>
+      <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.52V6.77a4.85 4.85 0 01-1.02-.08z" />
+    </svg>
+  ),
+};
+
+export const PLAY_LINK_ICON_KEYS = Object.keys(ICON_MAP);
+
+export const DEFAULT_PLAY_LINKS: PlayLink[] = [
+  { id: "card-shop", label: "SHOP THE KIT", subtitle: "Members only", href: "/store", external: false, enabled: true, icon_key: "shopping-bag", stripe_color: "var(--accent)", order: 1 },
+  { id: "card-sessions", label: "FIND A SESSION", subtitle: "Near you in KL", href: "/sessions", external: false, enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 2 },
+  { id: "card-whatsapp", label: "WHATSAPP", subtitle: "Join the group", href: "https://chat.whatsapp.com/IL1j66IBFOi6Sxp8GW3tf3", external: true, enabled: true, icon_key: "message-circle", stripe_color: "#25D366", order: 3 },
+  { id: "card-instagram", label: "INSTAGRAM", subtitle: "@ilwirsports", href: "https://www.instagram.com/ilwirsports?igsh=YTY0MDE3am1xdWZo", external: true, enabled: true, icon_key: "camera", stripe_color: "linear-gradient(90deg, #833ab4, #fd1d1d, #fcb045)", order: 4 },
+  { id: "card-youtube", label: "YOUTUBE", subtitle: "Watch & subscribe", href: "https://youtube.com/@ilwirsports", external: true, enabled: true, icon_key: "youtube", stripe_color: "#FF0000", order: 5 },
+  { id: "card-facebook", label: "FACEBOOK", subtitle: "Follow our page", href: "https://facebook.com/ilwirsports", external: true, enabled: true, icon_key: "facebook", stripe_color: "#1877F2", order: 6 },
+  { id: "card-tiktok", label: "TIKTOK", subtitle: "@ilwirsports", href: "https://tiktok.com/@ilwirsports", external: true, enabled: true, icon_key: TIKTOK_SVG_KEY, stripe_color: "linear-gradient(90deg, #010101 0%, #69C9D0 50%, #EE1D52 100%)", order: 7 },
+];
+
+export function normalizePlayLinks(raw: unknown): PlayLink[] {
+  if (!Array.isArray(raw)) return DEFAULT_PLAY_LINKS;
+  const cleaned: PlayLink[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const id = typeof o.id === "string" && o.id ? o.id : null;
+    const href = typeof o.href === "string" && o.href ? o.href : null;
+    const label = typeof o.label === "string" && o.label ? o.label : null;
+    if (!id || !href || !label) continue;
+    cleaned.push({
+      id,
+      label,
+      subtitle: typeof o.subtitle === "string" ? o.subtitle : "",
+      href,
+      external: !!o.external,
+      enabled: o.enabled !== false,
+      icon_key: typeof o.icon_key === "string" && ICON_MAP[o.icon_key] ? o.icon_key : "calendar",
+      stripe_color: typeof o.stripe_color === "string" ? o.stripe_color : "var(--primary)",
+      order: typeof o.order === "number" ? o.order : 99,
+    });
+  }
+  return cleaned.length > 0 ? cleaned : DEFAULT_PLAY_LINKS;
+}
+
 
 export const Route = createFileRoute("/play")({
   head: () => ({
