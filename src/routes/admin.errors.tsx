@@ -54,8 +54,10 @@ function ClientErrorsPage() {
   const [to, setTo] = useState(todayMinus(0));
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<ErrRow | null>(null);
+  const tableRef = useRef<HTMLElement | null>(null);
+  const [highlightUser, setHighlightUser] = useState<string | null>(null);
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["client_errors", { route, userId, sessionId, from, to, q }],
     queryFn: async () => {
       let query = supabase
@@ -75,7 +77,15 @@ function ClientErrorsPage() {
       if (error) throw error;
       return (data ?? []) as ErrRow[];
     },
+    retry: false,
   });
+
+  const logDenial = useServerFn(logAdminUnauthorizedAttempt);
+  useEffect(() => {
+    if (error && isAdminDenied(error)) {
+      logDenial({ data: { surface: "client_errors_read", action: "unauthorized_page_view", metadata: { from, to } } }).catch(() => {});
+    }
+  }, [error, from, to, logDenial]);
 
   const totals = useMemo(() => {
     const rows = data ?? [];
@@ -94,6 +104,40 @@ function ClientErrorsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const jumpToUser = (uid: string) => {
+    setSelected(null);
+    setUserId(uid);
+    setHighlightUser(uid);
+    setTimeout(() => {
+      tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+    setTimeout(() => setHighlightUser(null), 2200);
+  };
+
+  const exportCsv = () => {
+    const rows = data ?? [];
+    if (!confirmAdminExport({
+      label: "Client errors CSV",
+      rowCount: rows.length,
+      from,
+      to,
+      filters: {
+        "Route filter": route || "—",
+        "User filter": userId || "—",
+        "Session filter": sessionId || "—",
+        "Message search": q || "—",
+      },
+    })) return;
+    const csv: (string | number)[][] = [
+      ["Last seen", "First seen", "Source", "Message", "Route", "User", "Session", "Occurrences", "Dedupe key"],
+      ...rows.map((r) => [
+        r.last_seen_at, r.first_seen_at, r.source ?? "", r.message, r.route ?? "",
+        r.user_id ?? "", r.session_id ?? "", r.occurrences, r.dedupe_key ?? "",
+      ]),
+    ];
+    downloadCSV(`client-errors-${from}_${to}.csv`, csv);
+  };
+
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
@@ -102,6 +146,7 @@ function ClientErrorsPage() {
         summary="Frontend crashes captured from the app, grouped by source, message, and normalized stack. A spike usually correlates with a recent deploy or a third-party SDK outage."
         bullets={["Click a group to see affected users, browsers, and recent occurrences."]}
       />
+      {error && <AdminAccessDeniedNotice surface="Client errors read" error={error} />}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Client errors</h1>
@@ -109,14 +154,24 @@ function ClientErrorsPage() {
             Frontend crashes captured from the app — grouped by source + message + normalized stack.
           </p>
         </div>
-        <button
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={exportCsv}
+            disabled={!(data && data.length)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </header>
+
 
       {/* Filters */}
       <section className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 md:grid-cols-6">
