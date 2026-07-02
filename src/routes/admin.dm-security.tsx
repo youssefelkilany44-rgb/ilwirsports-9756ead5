@@ -316,6 +316,7 @@ function DmSecurityPage() {
           </h1>
           <p className="text-[11px] text-mist">
             Live auth + RLS-rejection feed. {counts.failures}/{counts.total} failing events loaded.
+            <span className="ml-1 text-amber-300/80">Browser-session tool — spike detection &amp; webhook alerts only fire while this tab is open.</span>
           </p>
         </div>
         <button onClick={() => setSettingsOpen((v) => !v)} className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl" aria-label="Alert settings">
