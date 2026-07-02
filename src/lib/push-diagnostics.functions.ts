@@ -296,3 +296,64 @@ export const retryDispatchAttempts = createServerFn({ method: "POST" })
     };
   });
 
+
+/**
+ * Admin "Test FCM dispatch": call /api/public/push-dispatch with the
+ * canonical Bearer <cron_secret> that pg_cron uses. Returns the HTTP
+ * status + parsed body so the UI can surface it verbatim.
+ */
+export const testPushDispatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{
+    ok: boolean;
+    status: number;
+    body: string;
+    endpoint: string;
+    secretPresent: boolean;
+    error?: string;
+  }> => {
+    await assertAdmin(context);
+    const { getCronSecret } = await import("@/lib/cron-auth.server");
+    const secret = await getCronSecret();
+    const origin =
+      process.env.APP_ORIGIN ||
+      process.env.PUBLIC_ORIGIN ||
+      "https://ilwirsports.app";
+    const endpoint = `${origin.replace(/\/$/, "")}/api/public/push-dispatch`;
+    if (!secret) {
+      return {
+        ok: false,
+        status: 0,
+        body: "",
+        endpoint,
+        secretPresent: false,
+        error: "cron_secret missing in vault",
+      };
+    }
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${secret}`,
+          "content-type": "application/json",
+        },
+      });
+      const text = await res.text();
+      return {
+        ok: res.ok,
+        status: res.status,
+        body: text,
+        endpoint,
+        secretPresent: true,
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        status: 0,
+        body: "",
+        endpoint,
+        secretPresent: true,
+        error: e instanceof Error ? e.message : String(e),
+      };
+    }
+  });

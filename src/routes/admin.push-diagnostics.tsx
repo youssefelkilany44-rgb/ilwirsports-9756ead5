@@ -29,6 +29,7 @@ import {
   bulkDeleteFcmTokens,
   probeFcmTokens,
   retryDispatchAttempts,
+  testPushDispatch,
   type AdminAttemptRow,
 } from "@/lib/push-diagnostics.functions";
 
@@ -59,6 +60,7 @@ function PushDiagnosticsScreen() {
   const bulkDelete = useServerFn(bulkDeleteFcmTokens);
   const probe = useServerFn(probeFcmTokens);
   const retry = useServerFn(retryDispatchAttempts);
+  const testDispatch = useServerFn(testPushDispatch);
 
   const [tokenSearch, setTokenSearch] = useState("");
   const [onlyFailed, setOnlyFailed] = useState(false);
@@ -66,6 +68,24 @@ function PushDiagnosticsScreen() {
   const [selectedTokens, setSelectedTokens] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<null | "delete" | "probe">(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<null | {
+    ok: boolean; status: number; body: string; endpoint: string; secretPresent: boolean; error?: string;
+  }>(null);
+
+  async function handleTestDispatch() {
+    setDispatchBusy(true);
+    try {
+      const r = await testDispatch({});
+      setDispatchResult(r);
+      if (r.ok) toast.success(`Dispatch OK · HTTP ${r.status}`);
+      else toast.error(`Dispatch failed · HTTP ${r.status}${r.error ? ` · ${r.error}` : ""}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Test dispatch failed");
+    } finally {
+      setDispatchBusy(false);
+    }
+  }
 
   const tokensQ = useQuery({
     queryKey: ["admin", "fcm-tokens"],
@@ -206,6 +226,41 @@ function PushDiagnosticsScreen() {
           confirm a token exists, then check the last attempt for delivery status and FCM error.
         </p>
       </header>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Test FCM dispatch</CardTitle>
+            <CardDescription>
+              Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the canonical
+              cron Bearer token. Verifies the endpoint responds; delivery outcome shows in the attempts log below.
+            </CardDescription>
+          </div>
+          <Button size="sm" onClick={handleTestDispatch} disabled={dispatchBusy}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${dispatchBusy ? "animate-spin" : ""}`} />
+            {dispatchBusy ? "Dispatching…" : "Run test dispatch"}
+          </Button>
+        </CardHeader>
+        {dispatchResult && (
+          <CardContent>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant={dispatchResult.ok ? "default" : "destructive"}>
+                HTTP {dispatchResult.status || "—"}
+              </Badge>
+              <Badge variant="outline">
+                cron_secret: {dispatchResult.secretPresent ? "present" : "missing"}
+              </Badge>
+              <code className="truncate text-mist">{dispatchResult.endpoint}</code>
+            </div>
+            {dispatchResult.error && (
+              <p className="mt-2 text-xs text-rose-300">{dispatchResult.error}</p>
+            )}
+            <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-border bg-black/40 p-2 text-[11px] text-emerald-100/80">
+              {dispatchResult.body || "(empty response body)"}
+            </pre>
+          </CardContent>
+        )}
+      </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">

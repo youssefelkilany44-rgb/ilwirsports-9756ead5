@@ -219,6 +219,8 @@ function AdminAuditLogPage() {
         >
           <option value="">All actions</option>
           <option value="admin_login_attempt">admin_login_attempt</option>
+          <option value="play_page.config.update">play_page.config.update</option>
+          <option value="play_page.sponsor.update">play_page.sponsor.update</option>
         </select>
         <select
           value={tz}
