@@ -1004,11 +1004,14 @@ function PlayPage() {
         ))}
       </section>
 
-      {/* SECTION 7 — SPONSORS + ADSTERRA */}
+      {/* SECTION 7a — GOOGLE ADSENSE (admin-configurable, rendered ABOVE Adsterra) */}
+      {googleAdEnabled && (
+        <AdSlot paddingX={24} slotId={googleAdSlotId} />
+      )}
+
+      {/* SECTION 7b — SPONSORS + ADSTERRA */}
       <PlaySponsorSection />
 
-      {/* SECTION 7b — GOOGLE ADSENSE (in-page placement, in addition to global) */}
-      <AdSlot paddingX={24} />
 
       {/* SECTION 8 — FOOTER */}
 
