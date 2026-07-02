@@ -1107,9 +1107,27 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
 
   // /play action-grid links (admin-editable)
-  const playLinks: PlayLinkAdmin[] = Array.isArray(config.play_links)
-    ? (config.play_links as PlayLinkAdmin[])
-    : DEFAULT_PLAY_LINKS_ADMIN;
+  // Normalize: merge stored links with defaults so missing fields backfill
+  // and any newly-added default link (by id) shows up automatically.
+  const playLinks: PlayLinkAdmin[] = useMemo(() => {
+    const stored = Array.isArray(config.play_links)
+      ? (config.play_links as Partial<PlayLinkAdmin>[])
+      : [];
+    const byId = new Map<string, PlayLinkAdmin>();
+    for (const d of DEFAULT_PLAY_LINKS_ADMIN) byId.set(d.id, { ...d });
+    for (const s of stored) {
+      if (!s || typeof s !== "object" || typeof s.id !== "string") continue;
+      const base = byId.get(s.id) ?? {
+        id: s.id, label: "", subtitle: "", href: "", external: true,
+        enabled: true, icon_key: "calendar", stripe_color: "var(--primary)", order: 99,
+      } as PlayLinkAdmin;
+      byId.set(s.id, {
+        ...base,
+        ...Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined && v !== null)),
+      } as PlayLinkAdmin);
+    }
+    return Array.from(byId.values()).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+  }, [config.play_links]);
 
   const [scriptDraft, setScriptDraft] = useState<string>("");
   useEffect(() => {
@@ -1238,33 +1256,50 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           />
         </div>
 
-        {gAdEnabled && (
-          <div>
-            <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
-              Google AdSense Slot ID
-            </label>
-            <input
-              id="gad-slot-id-input"
-              type="text"
-              value={gAdSlotDraft}
-              placeholder="e.g. 1234567890"
-              onChange={(e) => setGAdSlotDraft(e.target.value)}
-              onBlur={(e) => { if (e.target.value !== gAdSlotId) saveKey("google_ad_slot_id", e.target.value); }}
-              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
-            />
-            {(() => {
-              const trimmed = gAdSlotDraft.trim();
-              const invalid = gAdEnabled && (!trimmed || trimmed.startsWith("REPLACE_"));
-              if (!invalid) return null;
-              return (
+        {gAdEnabled && (() => {
+          const trimmed = gAdSlotDraft.trim();
+          // AdSense slot IDs are numeric strings, typically 9-11 digits.
+          const isPlaceholder = !trimmed || trimmed.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(trimmed);
+          const isFormatOk = /^\d{9,11}$/.test(trimmed);
+          const valid = !isPlaceholder && isFormatOk;
+          return (
+            <div>
+              <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+                Google AdSense Slot ID
+              </label>
+              <input
+                id="gad-slot-id-input"
+                type="text"
+                inputMode="numeric"
+                value={gAdSlotDraft}
+                placeholder="e.g. 1234567890"
+                aria-invalid={!valid}
+                onChange={(e) => setGAdSlotDraft(e.target.value)}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === gAdSlotId) return;
+                  const okPlaceholder = !v || v.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(v);
+                  const okFormat = /^\d{9,11}$/.test(v);
+                  if (!okPlaceholder && okFormat) {
+                    saveKey("google_ad_slot_id", v);
+                  } else {
+                    toast.error("Invalid AdSense slot ID — must be 9–11 digits, not a placeholder.");
+                    setGAdSlotDraft(gAdSlotId);
+                  }
+                }}
+                className={`mt-1 h-9 w-full rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/40 focus:border-amber-400/60"}`}
+              />
+              {!valid && (
                 <p role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                  ⚠️ Google AdSense is enabled but the slot ID is missing or a placeholder. The premium fallback card will render until a real slot ID is saved.
+                  ⚠️ {isPlaceholder ? "Slot ID is empty or a placeholder." : "Slot ID must be 9–11 digits (numeric only)."} The premium fallback card renders until a valid ID is saved.
                 </p>
-              );
-            })()}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })()}
       </div>
+
+
 
       {/* SECTION B — Adsterra Ad Slot */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
@@ -1478,6 +1513,39 @@ function PlayLinksAdminSection({
           </tbody>
         </table>
       </div>
+
+      {/* Live preview — reflects reorder / enable / label edits immediately */}
+      <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="text-[11px] uppercase tracking-wider text-emerald-200/60">Live preview — /play action grid</div>
+          <div className="text-[10px] text-emerald-200/40">reflects current edits</div>
+        </div>
+        {(() => {
+          const visible = [...rows].filter((r) => r.enabled).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+          if (visible.length === 0) {
+            return <div className="py-6 text-center text-xs text-emerald-200/40">No enabled links — /play grid would be empty.</div>;
+          }
+          return (
+            <div className="grid grid-cols-2 gap-2">
+              {visible.map((l) => (
+                <div key={l.id} className="relative overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                  <div
+                    aria-hidden
+                    className="absolute left-0 top-0 h-full w-1"
+                    style={{ background: l.stripe_color }}
+                  />
+                  <div className="pl-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">{l.label || "(no label)"}</div>
+                    <div className="text-[10px] text-emerald-200/50">{l.subtitle || "\u00A0"}</div>
+                    <div className="mt-1 truncate text-[9px] text-emerald-200/30">{l.href}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
     </div>
   );
 }
+
