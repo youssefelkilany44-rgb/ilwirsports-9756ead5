@@ -252,6 +252,8 @@ export type FriendListEntry = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  is_verified: boolean;
+  display_tier: string | null;
   status: FriendshipStatus;
   direction: "out" | "in" | "mutual";
   last_seen_at: string | null;
