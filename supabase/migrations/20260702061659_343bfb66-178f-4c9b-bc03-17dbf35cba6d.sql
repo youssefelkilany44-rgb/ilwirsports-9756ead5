@@ -1,0 +1,10 @@
+GRANT SELECT ON public.clubs TO anon, authenticated;
+GRANT SELECT ON public.sessions TO anon, authenticated;
+GRANT SELECT ON public.tournaments TO anon, authenticated;
+GRANT SELECT ON public.sponsors TO anon, authenticated;
+GRANT SELECT ON public.whatsapp_groups TO anon, authenticated;
+GRANT ALL ON public.clubs TO service_role;
+GRANT ALL ON public.sessions TO service_role;
+GRANT ALL ON public.tournaments TO service_role;
+GRANT ALL ON public.sponsors TO service_role;
+GRANT ALL ON public.whatsapp_groups TO service_role;
