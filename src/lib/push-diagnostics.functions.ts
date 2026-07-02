@@ -324,7 +324,7 @@ export const testPushDispatch = createServerFn({ method: "POST" })
       return {
         ok: false,
         status: 0,
-        body: null,
+        body: "",
         endpoint,
         secretPresent: false,
         error: "cron_secret missing in vault",
@@ -339,12 +339,10 @@ export const testPushDispatch = createServerFn({ method: "POST" })
         },
       });
       const text = await res.text();
-      let body: unknown | null = text;
-      try { body = JSON.parse(text); } catch { /* keep text */ }
       return {
         ok: res.ok,
         status: res.status,
-        body,
+        body: text,
         endpoint,
         secretPresent: true,
       };
@@ -352,7 +350,7 @@ export const testPushDispatch = createServerFn({ method: "POST" })
       return {
         ok: false,
         status: 0,
-        body: null,
+        body: "",
         endpoint,
         secretPresent: true,
         error: e instanceof Error ? e.message : String(e),
