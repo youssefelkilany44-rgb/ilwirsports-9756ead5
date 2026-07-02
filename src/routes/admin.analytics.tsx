@@ -975,7 +975,7 @@ function UserDebugPanel({
       )}
       {target && (
         <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
-          <div id="user-debug-client-errors" className="scroll-mt-4">
+          <div id="user-debug-client-errors" className={`scroll-mt-4 rounded-md ${highlightCls("client")}`}>
 
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Client errors ({clientErrs?.length ?? 0}) — from client_errors
