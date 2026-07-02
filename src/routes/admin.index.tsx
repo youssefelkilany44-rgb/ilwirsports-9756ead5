@@ -226,13 +226,7 @@ function HubTile({ tile }: { tile: Tile }) {
         <div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/20">
           <tile.icon className="h-5 w-5" />
         </div>
-        {tile.status === "live" ? (
-          <ArrowUpRight className="h-4 w-4 text-emerald-300/40" />
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 ring-1 ring-amber-400/20">
-            <Sparkles className="h-3 w-3" /> Soon
-          </span>
-        )}
+        <ArrowUpRight className="h-4 w-4 text-emerald-300/40" />
       </div>
       <h3 className="mt-4 font-display text-lg font-bold text-emerald-50">{tile.title}</h3>
       <p className="mt-1 text-sm text-emerald-100/60">{tile.desc}</p>
