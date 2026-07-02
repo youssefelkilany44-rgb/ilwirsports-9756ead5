@@ -95,12 +95,15 @@ function rangeMs(from?: string | null, to?: string | null) {
  * ────────────────────────────────────────────────────────────────── */
 export const getAdminAccountsTruth = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { from?: string | null; to?: string | null }) => RangeInput.parse(d ?? {}))
+  .inputValidator((d: { from?: string | null; to?: string | null; includeInternalTest?: boolean }) =>
+    RangeInput.extend({ includeInternalTest: z.boolean().optional() }).parse(d ?? {}),
+  )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     await assertAdmin(userId, "accounts_truth");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    const includeInternalTest = !!data.includeInternalTest;
     const fromIso = data.from ? new Date(data.from).toISOString() : null;
     const toIso = data.to
       ? new Date(new Date(data.to).getTime() + 86_399_000).toISOString()
@@ -114,7 +117,20 @@ export const getAdminAccountsTruth = createServerFn({ method: "GET" })
     if (toIso) q = q.lte("created_at", toIso);
     const { data: profiles, error } = await q.limit(5000);
     if (error) throw new Error(error.message);
-    const rows = (profiles ?? []) as any[];
+    const allRows = (profiles ?? []) as any[];
+
+    // Load classification and filter to `real` unless staff toggles the flag.
+    const { data: classRows } = await supabaseAdmin
+      .from("account_classifications")
+      .select("user_id, account_kind");
+    const kindByUser = new Map<string, string>(
+      ((classRows ?? []) as any[]).map((r) => [r.user_id, r.account_kind]),
+    );
+    const rows = includeInternalTest
+      ? allRows
+      : allRows.filter((r) => kindByUser.get(r.id) === "real");
+    const excludedByClassification = allRows.length - rows.length;
+
 
     const ids = rows.map((r) => r.id);
     // Observed onboarding_completed events for this same user set + window.
