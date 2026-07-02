@@ -21,7 +21,8 @@ import {
   putWithProgress,
   savePendingFile,
 } from "@/lib/pending-uploads";
-import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink } from "lucide-react";
+import { Building2, Trash2, Plus, Upload, X, ImageIcon, RotateCw, Search, ArrowUpDown, ArrowUp, ArrowDown, Filter, CheckCircle, ExternalLink, RotateCcw } from "lucide-react";
+import { AdSlot } from "@/components/ads/AdSlot";
 
 
 type UploadKind = "logo" | "banner";
