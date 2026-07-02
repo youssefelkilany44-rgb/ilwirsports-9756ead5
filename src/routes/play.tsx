@@ -385,8 +385,7 @@ function PlayPage() {
     retry: 1,
   });
   const cfg = (configQ.data ?? {}) as Record<string, unknown>;
-  const googleAdEnabled = cfg.google_ad_enabled === true;
-  const googleAdSlotId = typeof cfg.google_ad_slot_id === "string" ? cfg.google_ad_slot_id : "";
+
   const links = useMemo(
     () =>
       normalizePlayLinks(cfg.play_links)
