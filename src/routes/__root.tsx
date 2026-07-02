@@ -449,16 +449,9 @@ function RootComponent() {
           return;
         }
         const path = window.location.pathname;
-        const isPublic =
-          path === "/" ||
-          path === "/play" ||
-          path === "/login" ||
-          path === "/forgot-password" ||
-          path === "/reset-password" ||
-          path === "/admin/login" ||
-          path === "/admin/forgot-password" ||
-          path === "/admin/reset-password" ||
-          path.startsWith("/auth");
+        const { isPublicRoute } = await import("@/lib/public-routes");
+        const isPublic = isPublicRoute(path);
+
         if (!isPublic) {
           // Admin surfaces have their own sign-in page — hard redirect there
           // because the inline sheet doesn't cover admin role gating.
