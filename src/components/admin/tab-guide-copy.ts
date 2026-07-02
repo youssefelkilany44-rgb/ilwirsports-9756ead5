@@ -9,14 +9,19 @@ export type TabGuideKey =
   | "dashboard"
   | "analytics"
   | "users"
+  | "players"
   | "roles"
   | "store"
   | "orders"
   | "payments"
   | "notifications"
+  | "campaigns"
   | "venues"
   | "support"
-  | "reports";
+  | "reports"
+  | "errors"
+  | "audit-log"
+  | "diagnostics";
 
 export interface TabGuideCopy {
   title: string;
@@ -110,5 +115,45 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
       "Use type and status filters to focus a queue; pagination is 20/page.",
       "Bulk resolve/dismiss writes one row at a time via the same server function as single actions.",
     ],
+  },
+  players: {
+    title: "Player Command Center",
+    summary:
+      "Know every player, support them in context, protect the community, and grow ILWIR with real data. Directory, Live, Growth Atlas and Insights all share one source of truth — profiles + user_presence + user_roles + user_suspensions.",
+    bullets: [
+      "Online now = presence heartbeat in the last 5 minutes. Active (7d) is a separate metric.",
+      "Row click opens the in-admin Player Command Sheet — public profile is an overflow action, not the default.",
+      "Suspend / lift, role changes and outreach reuse existing server functions with audit rows.",
+    ],
+  },
+  errors: {
+    title: "Client Errors",
+    summary:
+      "Grouped occurrences from client_errors, RLS-gated to admin readers. Deep-linkable via ?userId= for per-player forensics from the Command Sheet.",
+    bullets: [
+      "Filter by route, user, session or free-text message; date range defaults to last 7 days.",
+      "Rows never expose secrets or raw payload data — only safe surface fields.",
+    ],
+  },
+  campaigns: {
+    title: "Campaign Center",
+    summary:
+      "Broadcast and segmented FCM/email campaigns. Reuse for per-player outreach via the tokens audience — never a second marketing tool.",
+    bullets: [
+      "Always preview audience count before dispatching.",
+      "Respect notification preferences, quiet hours and category caps.",
+    ],
+  },
+  "audit-log": {
+    title: "Audit Log",
+    summary:
+      "Immutable record of every privileged staff action written by server functions. Use it to trace who did what and when for suspensions, role changes and lifecycle events.",
+    bullets: ["Rows are append-only. Any missing entry means the action bypassed the audited path."],
+  },
+  diagnostics: {
+    title: "Diagnostics",
+    summary:
+      "Read-only inspection surfaces for debugging platform health. Data may be sampled, cached, provider-reported or manually maintained — see each panel's badge for exact source and freshness.",
+    bullets: ["Never treat an empty diagnostics panel as a healthy result."],
   },
 };

@@ -39,10 +39,11 @@ export function UsersAnalytics() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
         <Stat label="Total users" value={totals?.users ?? 0} />
         <Stat label="Countries" value={totals?.countries ?? 0} />
-        <Stat label="Active (7d)" value={totals?.activeNow ?? 0} />
+        <Stat label="Online now" value={(totals as any)?.onlineNow ?? 0} />
+        <Stat label="Active (7d)" value={(totals as any)?.active7d ?? totals?.activeNow ?? 0} />
         <Stat label="Unmapped city" value={totals?.unmapped ?? 0} />
       </div>
 

@@ -23,6 +23,11 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const { lookupCity } = await import("@/lib/admin-cities");
 
     const now = Date.now();
+    // "Online now" = presence heartbeat within the last 5 minutes.
+    // "Active 7d"  = presence heartbeat within the last 7 days.
+    // These are DIFFERENT metrics — never conflate them in UI labels.
+    const ONLINE_NOW_WINDOW_MS = 5 * 60 * 1000;
+    const online = new Date(now - ONLINE_NOW_WINDOW_MS).toISOString();
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -52,7 +57,15 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       const ids: string[] = (p.favorite_sport_ids as any) ?? [];
       if (ids.length) userTopSport.set(p.user_id, sportsById.get(ids[0]) ?? "—");
     }
-    const activeIds = new Set<string>((presenceRes.data ?? []).map((r: any) => r.user_id));
+    // Kept "activeIds" name for local reuse below (7d bucket).
+    const activeIds = new Set<string>(
+      (presenceRes.data ?? []).map((r: any) => r.user_id),
+    );
+    const onlineNowIds = new Set<string>(
+      (presenceRes.data ?? [])
+        .filter((r: any) => r.last_seen_at && r.last_seen_at >= online)
+        .map((r: any) => r.user_id),
+    );
 
     type Bucket = {
       city: string;
@@ -66,12 +79,14 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     };
     const buckets = new Map<string, Bucket>();
     const countrySet = new Set<string>();
-    let activeNow = 0;
+    let onlineNow = 0;
+    let active7d = 0;
     const monthGrowth = new Map<string, number>();
     let unmapped = 0;
 
     for (const p of profiles) {
-      if (activeIds.has(p.id)) activeNow++;
+      if (onlineNowIds.has(p.id)) onlineNow++;
+      if (activeIds.has(p.id)) active7d++;
       if (p.created_at) {
         const key = p.created_at.slice(0, 7); // YYYY-MM
         monthGrowth.set(key, (monthGrowth.get(key) ?? 0) + 1);
@@ -144,7 +159,11 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         users: profiles.length,
         countries: countrySet.size,
         topCity,
-        activeNow,
+        onlineNow,
+        active7d,
+        // Kept for back-compat with any legacy consumer; new code should read
+        // `onlineNow` (5-minute heartbeat) or `active7d` (7-day) explicitly.
+        activeNow: active7d,
         unmapped,
       },
       growth,
