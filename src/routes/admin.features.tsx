@@ -247,12 +247,12 @@ function AdminFeaturesPage() {
   return (
     <div className="mx-auto max-w-5xl p-6 md:p-8">
       <AdminTabGuide
-        title="Feature Control"
+        title="Feature Control — instant global flags"
         storageKey="features"
-        summary="Globally enable or disable major modules in production without a deploy. Disabling a module hides it from the bottom nav and shows a maintenance screen — no data is deleted."
+        summary="Globally enable or disable major app modules without a deploy. Toggling a flag here takes effect INSTANTLY for every user — the change propagates over Postgres realtime and disabled modules disappear from the bottom nav and render a maintenance screen. No user data is deleted."
         bullets={[
-          "Changes propagate in real time via Postgres realtime.",
-          "Test in preview before disabling a flag in production.",
+          "Effect is instant and global — always test in preview before flipping in production.",
+          "Every toggle is captured in feature_flag_history for rollback.",
         ]}
       />
       <header className="mb-8">

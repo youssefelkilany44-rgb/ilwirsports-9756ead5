@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Image as ImageIcon, MoveRight, Activity, RefreshCw } from "lucide-react";
@@ -149,6 +150,16 @@ function AdminPerfPage() {
 
   return (
     <div className="p-6 space-y-8">
+      <AdminTabGuide
+        title="Performance — real-user page speed"
+        storageKey="perf"
+        summary="Real-device numbers emitted by the app itself: image decode time, scroll frame-rate, and tab-switch time-to-interactive. Compare release-over-release to catch regressions before users complain."
+        bullets={[
+          "p50 = typical user, p95 = worst 5% (the ones who churn).",
+          "Red flags: image p95 > 1500ms, scroll min-fps < 45, tab-switch p95 > 800ms.",
+          "Pick 1h during an active release, 7d for trend baselines.",
+        ]}
+      />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Performance</h1>

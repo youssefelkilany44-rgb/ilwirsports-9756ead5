@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,14 @@ import {
   debugUserOnboarding,
 } from "@/lib/admin.functions";
 import { toast } from "sonner";
+
+function defaultFromDate(): string {
+  const d = new Date(Date.now() - 30 * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+function defaultToDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function downloadCSV(filename: string, rows: (string | number)[][]) {
   const esc = (v: string | number) => {
@@ -51,8 +59,8 @@ const STEPS = [
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [filterFrom, setFilterFrom] = useState<string>("");
-  const [filterTo, setFilterTo] = useState<string>("");
+  const [filterFrom, setFilterFrom] = useState<string>(defaultFromDate);
+  const [filterTo, setFilterTo] = useState<string>(defaultToDate);
   const [filterStep, setFilterStep] = useState<string>("all");
 
   useEffect(() => {
@@ -74,16 +82,27 @@ function AdminAnalyticsPage() {
     })();
   }, []);
 
-  const funnel = useMemo(() => {
+  const filteredRows = useMemo(() => {
     if (!rows) return null;
+    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
+    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    return rows.filter((r) => {
+      const t = new Date(r.created_at).getTime();
+      return t >= fromMs && t <= toMs;
+    });
+  }, [rows, filterFrom, filterTo]);
+
+  const funnel = useMemo(() => {
+    if (!filteredRows) return null;
     const stepUsers: Record<number, Set<string>> = {};
     for (const s of STEPS) stepUsers[s.step] = new Set();
     const completedUsers = new Set<string>();
-    const sportPicks: Record<string, number> = {};
-    const droppedAfterPick: Record<string, number> = {};
+    // Unique-user sport picks: each user counted once per sport, no matter how
+    // many times they toggle. Matches how the main funnel counts step users.
+    const sportPickers: Record<string, Set<string>> = {};
     const pickedByUser: Map<string, Set<string>> = new Map();
 
-    for (const r of rows) {
+    for (const r of filteredRows) {
       const uid = r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
       if (r.name === "onboarding_step_viewed") {
         const s = Number(r.props?.step ?? -1);
@@ -93,14 +112,15 @@ function AdminAnalyticsPage() {
       } else if (r.name === "onboarding_sport_selected") {
         const sport = String(r.props?.sport ?? "");
         if (sport) {
-          sportPicks[sport] = (sportPicks[sport] ?? 0) + 1;
+          if (!sportPickers[sport]) sportPickers[sport] = new Set();
+          sportPickers[sport].add(uid);
           if (!pickedByUser.has(uid)) pickedByUser.set(uid, new Set());
           pickedByUser.get(uid)!.add(sport);
         }
       }
     }
 
-    // Drop-off by sport: users who picked sport X but never fired completed.
+    const droppedAfterPick: Record<string, number> = {};
     for (const [uid, sports] of pickedByUser.entries()) {
       if (!completedUsers.has(uid)) {
         for (const s of sports) {
@@ -109,19 +129,19 @@ function AdminAnalyticsPage() {
       }
     }
 
+    const sportPicks: Record<string, number> = {};
+    for (const [sport, users] of Object.entries(sportPickers)) {
+      sportPicks[sport] = users.size;
+    }
+
     const steps = STEPS.map((s) => ({
       ...s,
       count: stepUsers[s.step].size,
     }));
     const completed = completedUsers.size;
 
-    return {
-      steps,
-      completed,
-      sportPicks,
-      droppedAfterPick,
-    };
-  }, [rows]);
+    return { steps, completed, sportPicks, droppedAfterPick };
+  }, [filteredRows]);
 
   if (err) {
     return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
@@ -168,13 +188,9 @@ function AdminAnalyticsPage() {
   };
 
   const exportEvents = () => {
-    if (!rows) return;
-    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
-    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    if (!filteredRows) return;
     const stepNum = filterStep === "all" ? null : Number(filterStep);
-    const filtered = rows.filter((r) => {
-      const t = new Date(r.created_at).getTime();
-      if (t < fromMs || t > toMs) return false;
+    const filtered = filteredRows.filter((r) => {
       if (stepNum != null) {
         const s = (r.props && (r.props as any).step) as number | undefined;
         if (s !== stepNum) return false;
@@ -200,7 +216,16 @@ function AdminAnalyticsPage() {
 
   return (
     <div className="p-6 space-y-8">
-      <TabGuide tab="analytics" />
+      <AdminTabGuide
+        title="Onboarding Analytics — sign-up wizard funnel"
+        storageKey="analytics"
+        summary="This page tracks the sign-up onboarding wizard only (Welcome → Pick Sports → Skill → Position → Jersey Size). It is NOT session-joining — for that, see the separate Join Funnel page. Numbers below are computed from the date range in the header; adjust From/To to change the on-screen funnel, stats, drop-off table, and CSV exports together."
+        bullets={[
+          "Funnel & drop-off count unique users per step and per sport pick (not raw event clicks).",
+          "‘Funnel health check’ compares users marked onboarded in profiles against those who actually emitted the onboarding_completed event.",
+          "Click ‘Re-run backfill’ only when Missing completion > 0 — it emits the missing completion event for those users so charts stop under-counting; safe to re-run.",
+        ]}
+      />
       <header className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">
@@ -599,6 +624,36 @@ function UserDebugPanel() {
     enabled: !!target,
   });
 
+  const { data: clientErrs } = useQuery({
+    queryKey: ["user-debug-client-errors", target],
+    enabled: !!target,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("client_errors")
+        .select("id, source, message, route, occurrences, last_seen_at")
+        .eq("user_id", target as string)
+        .order("last_seen_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const { data: motivationErrs } = useQuery({
+    queryKey: ["user-debug-motivation-errors", target],
+    enabled: !!target,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("personal_motivation_errors")
+        .select("at, reason, surface, path, message, request_id")
+        .eq("user_id", target as string)
+        .order("at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   return (
     <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
       <div className="flex items-center justify-between gap-4">
@@ -705,6 +760,76 @@ function UserDebugPanel() {
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      {target && (
+        <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+              Client errors ({clientErrs?.length ?? 0}) — from client_errors
+            </div>
+            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+              <table className="w-full text-left font-mono text-[10px]">
+                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                  <tr>
+                    <th className="px-2 py-1">Last seen</th>
+                    <th className="px-2 py-1">Source</th>
+                    <th className="px-2 py-1">Route</th>
+                    <th className="px-2 py-1">Message</th>
+                    <th className="px-2 py-1 text-right">×</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(clientErrs ?? []).length === 0 ? (
+                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No client errors for this user.</td></tr>
+                  ) : (
+                    (clientErrs ?? []).map((e: any) => (
+                      <tr key={e.id} className="border-t border-emerald-900/30">
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.last_seen_at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="px-2 py-1 text-emerald-100">{e.source ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.route ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
+                        <td className="px-2 py-1 text-right text-emerald-200/60">{e.occurrences ?? 1}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+              Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
+            </div>
+            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+              <table className="w-full text-left font-mono text-[10px]">
+                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                  <tr>
+                    <th className="px-2 py-1">When</th>
+                    <th className="px-2 py-1">Reason</th>
+                    <th className="px-2 py-1">Surface</th>
+                    <th className="px-2 py-1">Path</th>
+                    <th className="px-2 py-1">Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(motivationErrs ?? []).length === 0 ? (
+                    <tr><td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">No personal-motivation errors for this user.</td></tr>
+                  ) : (
+                    (motivationErrs ?? []).map((e: any, i: number) => (
+                      <tr key={i} className="border-t border-emerald-900/30">
+                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">{new Date(e.at).toISOString().slice(0, 19).replace("T", " ")}</td>
+                        <td className="px-2 py-1 text-emerald-100">{e.reason ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.surface ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.path ?? "—"}</td>
+                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
