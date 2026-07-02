@@ -60,6 +60,7 @@ function PushDiagnosticsScreen() {
   const bulkDelete = useServerFn(bulkDeleteFcmTokens);
   const probe = useServerFn(probeFcmTokens);
   const retry = useServerFn(retryDispatchAttempts);
+  const testDispatch = useServerFn(testPushDispatch);
 
   const [tokenSearch, setTokenSearch] = useState("");
   const [onlyFailed, setOnlyFailed] = useState(false);
@@ -67,6 +68,24 @@ function PushDiagnosticsScreen() {
   const [selectedTokens, setSelectedTokens] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<null | "delete" | "probe">(null);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [dispatchBusy, setDispatchBusy] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<null | {
+    ok: boolean; status: number; body: string; endpoint: string; secretPresent: boolean; error?: string;
+  }>(null);
+
+  async function handleTestDispatch() {
+    setDispatchBusy(true);
+    try {
+      const r = await testDispatch({});
+      setDispatchResult(r);
+      if (r.ok) toast.success(`Dispatch OK · HTTP ${r.status}`);
+      else toast.error(`Dispatch failed · HTTP ${r.status}${r.error ? ` · ${r.error}` : ""}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Test dispatch failed");
+    } finally {
+      setDispatchBusy(false);
+    }
+  }
 
   const tokensQ = useQuery({
     queryKey: ["admin", "fcm-tokens"],
