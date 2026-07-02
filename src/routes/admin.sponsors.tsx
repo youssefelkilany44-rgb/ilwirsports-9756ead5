@@ -1101,8 +1101,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   const config = (cfg.data ?? {}) as Record<string, unknown>;
   const adEnabled = config.ad_enabled === true;
-  const adScriptId = typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
-  
+  const adsterraScriptUrl =
+    typeof config.adsterra_script_url === "string" ? (config.adsterra_script_url as string) : "";
+  const adsterraContainerId =
+    typeof config.adsterra_container_id === "string" ? (config.adsterra_container_id as string) : "";
+  const legacyAdScriptId =
+    typeof config.ad_script_id === "string" ? (config.ad_script_id as string) : "";
 
   // Google AdSense (rendered above Adsterra on /play)
   const gAdEnabled = config.google_ad_enabled === true;
@@ -1113,8 +1117,6 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   useEffect(() => { setGAdServerError(""); }, [gAdSlotDraft]);
 
   // /play action-grid links (admin-editable)
-  // Normalize: merge stored links with defaults so missing fields backfill
-  // and any newly-added default link (by id) shows up automatically.
   const playLinks: PlayLinkAdmin[] = useMemo(() => {
     const stored = Array.isArray(config.play_links)
       ? (config.play_links as Partial<PlayLinkAdmin>[])
@@ -1135,10 +1137,27 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
     return Array.from(byId.values()).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
   }, [config.play_links]);
 
-  const [scriptDraft, setScriptDraft] = useState<string>("");
-  useEffect(() => {
-    setScriptDraft(adScriptId);
-  }, [adScriptId]);
+  // Snippet paste flow: single textarea, parsed client-side for live feedback,
+  // then re-parsed + persisted atomically server-side via `saveAdsterraSnippet`.
+  const [snippetDraft, setSnippetDraft] = useState<string>("");
+  const [snippetError, setSnippetError] = useState<string>("");
+  const snippetParsed = useMemo(() => parseAdsterraSnippet(snippetDraft), [snippetDraft]);
+  const runSaveSnippet = useServerFn(saveAdsterraSnippet);
+  const snippetMutation = useMutation({
+    mutationFn: (snippet: string) => runSaveSnippet({ data: { snippet } }),
+    onSuccess: () => {
+      toast.success("Adsterra snippet saved");
+      setSnippetError("");
+      setSnippetDraft("");
+      qc.invalidateQueries({ queryKey: ["play-page-config"] });
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : "Couldn't save snippet.";
+      setSnippetError(msg);
+      toast.error(msg);
+    },
+  });
+
 
   const configMutation = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
