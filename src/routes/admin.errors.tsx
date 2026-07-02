@@ -20,6 +20,9 @@ export const Route = createFileRoute("/admin/errors")({
   head: () => ({
     meta: [{ title: "Client Errors · Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),
+  validateSearch: (s: Record<string, unknown>) => ({
+    userId: typeof s.userId === "string" ? s.userId : undefined,
+  }),
   component: ClientErrorsPage,
 });
 
