@@ -79,12 +79,14 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     };
     const buckets = new Map<string, Bucket>();
     const countrySet = new Set<string>();
-    let activeNow = 0;
+    let onlineNow = 0;
+    let active7d = 0;
     const monthGrowth = new Map<string, number>();
     let unmapped = 0;
 
     for (const p of profiles) {
-      if (activeIds.has(p.id)) activeNow++;
+      if (onlineNowIds.has(p.id)) onlineNow++;
+      if (activeIds.has(p.id)) active7d++;
       if (p.created_at) {
         const key = p.created_at.slice(0, 7); // YYYY-MM
         monthGrowth.set(key, (monthGrowth.get(key) ?? 0) + 1);
