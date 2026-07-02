@@ -647,6 +647,9 @@ function HomePage() {
       {/* Weekly Top Movers — players climbing the XP board fastest */}
       <HomeTopMoversRail />
 
+      <HomeFeedDiagnosticsPanel />
+
+
 
 
 
