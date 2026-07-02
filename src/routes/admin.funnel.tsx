@@ -35,6 +35,18 @@ const RANGES = [
 
 type RangeKey = (typeof RANGES)[number]["key"];
 
+type StageKey =
+  | "participant_record"
+  | "on_roster_or_waitlist"
+  | "payment_not_started"
+  | "payment_pending"
+  | "payment_approved"
+  | "payment_rejected"
+  | "attended";
+
+type StageDef = { key: StageKey; label: string; sub: string };
+
+// Exhaustive: adding/removing a StageKey without updating STAGES fails to compile.
 const STAGES = [
   { key: "participant_record", label: "Participant record created", sub: "session_participants persisted row (real journey, not a browser tap)" },
   { key: "on_roster_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
@@ -43,7 +55,9 @@ const STAGES = [
   { key: "payment_approved", label: "Payment approved", sub: "participant_payments.status = approved" },
   { key: "payment_rejected", label: "Payment rejected", sub: "participant_payments.status = rejected" },
   { key: "attended", label: "Attendance confirmed", sub: "session_participants.attended_at (QR / manual check-in)" },
-] as const;
+] as const satisfies ReadonlyArray<StageDef>;
+
+type StageCounts = Record<StageKey, number>;
 
 function FunnelPage() {
   const [range, setRange] = useState<RangeKey>("7d");
@@ -69,11 +83,11 @@ function FunnelPage() {
     }
   }, [error, from, to, logDenial]);
 
-  const cols = data
+  const cols: { title: string; tone: "emerald" | "cyan" | "gold"; counts: StageCounts }[] = data
     ? [
         {
           title: "All",
-          tone: "emerald" as const,
+          tone: "emerald",
           counts: {
             participant_record: data.all.participant_record,
             on_roster_or_waitlist: data.all.on_roster_or_waitlist,
@@ -82,11 +96,11 @@ function FunnelPage() {
             payment_approved: data.paid.payment_approved,
             payment_rejected: data.paid.payment_rejected,
             attended: data.all.attended,
-          } as Record<string, number>,
+          },
         },
         {
           title: "Free flow",
-          tone: "cyan" as const,
+          tone: "cyan",
           counts: {
             participant_record: data.free.participant_record,
             on_roster_or_waitlist: data.free.on_roster_or_waitlist,
@@ -95,11 +109,11 @@ function FunnelPage() {
             payment_approved: 0,
             payment_rejected: 0,
             attended: data.free.attended,
-          } as Record<string, number>,
+          },
         },
         {
           title: "Paid flow",
-          tone: "gold" as const,
+          tone: "gold",
           counts: {
             participant_record: data.paid.participant_record,
             on_roster_or_waitlist: data.paid.on_roster_or_waitlist,
@@ -108,7 +122,7 @@ function FunnelPage() {
             payment_approved: data.paid.payment_approved,
             payment_rejected: data.paid.payment_rejected,
             attended: data.paid.attended,
-          } as Record<string, number>,
+          },
         },
       ]
     : [];
@@ -236,7 +250,7 @@ function FunnelColumn({
 }: {
   title: string;
   tone: "emerald" | "cyan" | "gold";
-  counts: Record<string, number>;
+  counts: StageCounts;
   icon?: React.ReactNode;
 }) {
   const top = counts[STAGES[0].key] || 0;
