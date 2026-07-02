@@ -137,9 +137,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/analytics", label: "Analytics", icon: LineChart },
       { to: "/admin/funnel", label: "Join Funnel", icon: TrendingDown },
       { to: "/admin/perf", label: "Performance", icon: Activity },
-      { to: "/admin/monitoring", label: "Monitoring", icon: Activity },
+      { to: "/admin/notifications/monitoring", label: "Monitoring", icon: Activity },
       { to: "/admin/features", label: "Feature Control", icon: ToggleRight },
-      { to: "/admin/control-center", label: "Control Center", icon: Sparkles },
     ],
   },
   {
