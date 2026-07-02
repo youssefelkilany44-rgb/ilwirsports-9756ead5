@@ -230,14 +230,6 @@ function PushDiagnosticsScreen() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
           <div>
-            <CardTitle>Registered devices</CardTitle>
-            <CardDescription>
-              Last 200 fcm_tokens rows. A token is <span className="text-emerald-glow">valid</span> while it's still in the table — push-dispatch deletes invalid tokens automatically.
-            </CardDescription>
-          </div>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <div>
             <CardTitle>Test FCM dispatch</CardTitle>
             <CardDescription>
               Calls <code className="text-emerald-glow">/api/public/push-dispatch</code> with the canonical
