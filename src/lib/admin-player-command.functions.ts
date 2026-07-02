@@ -519,45 +519,48 @@ export const openSupportThreadForUser = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId: actorId } = context as any;
     await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Atomic reuse-or-create. `support_threads.user_id` has a UNIQUE constraint
-    // (support_threads_user_id_key). We attempt an insert that is a no-op on
-    // conflict, then SELECT — concurrent staff clicks converge on the same
-    // row without duplicate thread creation and without a fragile
-    // select-then-insert race window. No message is inserted, so the player
+    // Atomic reuse-or-create via SECURITY DEFINER RPC. The RPC uses
+    // INSERT ... ON CONFLICT (user_id) DO NOTHING RETURNING id and returns
+    // { thread_id, created } directly from the DB — the `created` flag is
+    // the true insert result, not inferred from timestamps. Called through
+    // the invoker-scoped `supabase` client so the RPC's internal
+    // has_role(auth.uid(), ...) check reflects the real authenticated actor.
+    const { data: rpcRows, error: rpcErr } = await supabase.rpc(
+      "open_or_reuse_support_thread",
+      { _user_id: data.userId },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    const row = Array.isArray(rpcRows) ? rpcRows[0] : rpcRows;
+    if (!row?.thread_id) throw new Error("open_or_reuse_support_thread: empty result");
+    const created: boolean = row.created === true;
+    const threadId: string = row.thread_id;
+
+    // Hydrate thread state for the UI (admin read via service role — bypasses
+    // browser client entirely). No message is inserted, so the player
     // notification pipeline is never triggered.
-    const { error: upsertErr } = await supabaseAdmin
-      .from("support_threads")
-      .upsert({ user_id: data.userId }, { onConflict: "user_id", ignoreDuplicates: true })
-      .select("id");
-    if (upsertErr && upsertErr.code !== "23505") throw new Error(upsertErr.message);
-
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: thread, error: selErr } = await supabaseAdmin
       .from("support_threads")
       .select("id, status, resolved_at, last_message_at, admin_unread_count, created_at, updated_at")
-      .eq("user_id", data.userId)
+      .eq("id", threadId)
       .single();
     if (selErr) throw new Error(selErr.message);
-
-    // Brand-new rows have updated_at ≈ created_at; reused rows have prior activity.
-    const reused = thread.created_at && thread.updated_at
-      ? new Date(thread.updated_at).getTime() - new Date(thread.created_at).getTime() > 500
-      : true;
 
     const { recordAdminAudit } = await import("@/lib/admin-audit.server");
     const { data: userRow } = await supabaseAdmin.auth.admin.getUserById(actorId);
     await recordAdminAudit({
       actorId,
       actorEmail: userRow?.user?.email ?? null,
-      action: reused ? "support_thread_reused" : "support_thread_created",
+      action: created ? "support_thread_created" : "support_thread_reused",
       resourceType: "support_thread",
-      resourceId: thread.id,
-      metadata: { target_user_id: data.userId, reused, opened_from: "player_command_sheet" },
+      resourceId: threadId,
+      metadata: { target_user_id: data.userId, created, opened_from: "player_command_sheet" },
     });
 
-    return { thread, reused };
+    return { thread, reused: !created, created };
   });
+
 
 // -----------------------------------------------------------------------------
 // ACCOUNT CLASSIFICATION — real / internal / test / needs_classification.
