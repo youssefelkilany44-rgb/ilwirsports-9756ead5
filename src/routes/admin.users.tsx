@@ -602,21 +602,18 @@ function PlayerCommandCenterPage() {
         </TabsContent>
 
         <TabsContent value="live">
-          <PendingTabNotice
-            title="Live Player Pulse"
-            reason="Wiring to real signup / onboarding / attendance / support event streams (with realtime subscription authorization checks) lands in the next slice."
+          <LivePlayerPulse
+            includeInternalTest={includeInternalTest}
+            onToggleInternalTest={setIncludeInternalTest}
+            onOpenPlayer={(id) => setOpenUserId(id)}
           />
         </TabsContent>
 
         <TabsContent value="atlas">
-          <PendingTabNotice
-            title="Growth Atlas — Operations Map"
-            reason="A safe Leaflet operations map with city-level aggregate clusters replaces the demo globe in the next slice. Below is the existing globe (aggregate-only, no PII). It never shows exact home coordinates."
-          >
-            <div className="mt-4">
-              <UsersGlobe />
-            </div>
-          </PendingTabNotice>
+          <GrowthAtlas
+            includeInternalTest={includeInternalTest}
+            onToggleInternalTest={setIncludeInternalTest}
+          />
         </TabsContent>
 
         <TabsContent value="insights">
