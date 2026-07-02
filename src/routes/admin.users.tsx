@@ -110,7 +110,12 @@ function PlayerCommandCenterPage() {
 
   const [searchInput, setSearchInput] = useState("");
   const [searchApplied, setSearchApplied] = useState("");
-  const [city, setCity] = useState("");
+  const [city, setCity] = useState(search.city ?? "");
+  // Sync city URL param → local state when navigated from Growth Atlas drill.
+  React.useEffect(() => {
+    if (search.city && search.city !== city) setCity(search.city);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.city]);
   const [signupSince, setSignupSince] = useState("");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
   const [includeInternalTest, setIncludeInternalTest] = useState(false);
