@@ -243,7 +243,12 @@ function FunnelColumn({
           const pctOfTop = top > 0 ? (value / top) * 100 : 0;
           const prev = i > 0 ? counts[STAGES[i - 1].key] || 0 : value;
           const drop = i > 0 && prev > 0 ? ((prev - value) / prev) * 100 : 0;
-          const isPaymentRowForFree = title === "Free flow" && s.key === "payment_confirmed";
+          const isPaymentRowForFree =
+            title === "Free flow" &&
+            (s.key === "payment_not_started" ||
+              s.key === "payment_pending" ||
+              s.key === "payment_approved" ||
+              s.key === "payment_rejected");
           return (
             <div key={s.key}>
               {i > 0 && !isPaymentRowForFree && (
