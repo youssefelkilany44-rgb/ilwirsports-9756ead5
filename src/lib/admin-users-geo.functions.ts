@@ -175,6 +175,8 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         // `onlineNow` (5-minute heartbeat) or `active7d` (7-day) explicitly.
         activeNow: active7d,
         unmapped,
+        excludedByClassification,
+        scope: includeInternalTest ? "all_accounts" : "real_only",
       },
       growth,
       topSports,
