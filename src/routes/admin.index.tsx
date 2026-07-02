@@ -1,20 +1,22 @@
 /**
- * Admin Mission Control — Phase 1 hub.
+ * Admin Mission Control — the one canonical admin home.
  *
- * Replaces the prior dashboard at /admin (preserved at /admin/legacy).
- * Function-first grid of every admin area, admin-gated by the parent
- * /admin route (see src/routes/admin.tsx beforeLoad → has_role 'admin').
+ * Folds in the KPI cards + recent-activity feed that used to live at
+ * /admin/legacy. The stub routes /admin/legacy and /admin/control-center
+ * have been removed; every surface is reachable via the sidebar nav.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listRecentAdminActivity } from "@/lib/admin-audit-list.functions";
+import { getAdminAnalytics } from "@/lib/admin.functions";
+import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
+import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 import {
-  LayoutDashboard,
   Trophy,
   Swords,
   Building2,
@@ -31,8 +33,11 @@ import {
   ScrollText,
   BadgeCheck,
   Gavel,
+  CalendarDays,
+  TrendingUp,
+  Flag,
+  RefreshCw,
 } from "lucide-react";
-import { seedFlexE2EUsers } from "@/lib/admin-e2e-seed.functions";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -53,7 +58,6 @@ type Tile = {
 };
 
 const TILES: Tile[] = [
-  { to: "/admin/legacy", title: "Dashboard", desc: "KPIs, recent activity, SEO coverage.", icon: LayoutDashboard, status: "live" },
   { to: "/admin/leagues", title: "Leagues", desc: "Create leagues, manage seasons, set entry fees.", icon: Trophy, status: "live" },
   { to: "/admin/tournaments", title: "Tournaments", desc: "Brackets, fixtures, prize pools.", icon: Swords, status: "soon" },
   { to: "/admin/clubs", title: "Clubs", desc: "Verify, suspend, manage club ownership.", icon: Building2, status: "soon" },
@@ -68,6 +72,117 @@ const TILES: Tile[] = [
   { to: "/admin/audit", title: "Audit Log", desc: "Every admin mutation with before/after snapshots.", icon: ScrollText, status: "live" },
 ];
 
+function fmt(n: number) {
+  return new Intl.NumberFormat("en-MY").format(n);
+}
+function money(c: number) {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(c / 100);
+}
+
+function KpiCards() {
+  const fn = useServerFn(getAdminAnalytics);
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt } = useQuery({
+    queryKey: ["admin-analytics"],
+    queryFn: withLoggedAuthFallback("admin-analytics", () => fn(), null),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+  });
+
+  const statByKey: Record<string, { ms: number; rows: number | null; error: string | null }> = {};
+  for (const s of (data as any)?.stats ?? []) statByKey[s.key] = s;
+
+  const toastedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const failing = Object.values(statByKey).filter((s) => s?.error);
+    for (const s of failing) {
+      const sig = `${(s as any).key ?? s.error}:${s.error}`;
+      if (toastedRef.current.has(sig)) continue;
+      toastedRef.current.add(sig);
+      toast.error(`Analytics query failed: ${s.error}`, {
+        description: `${s.ms}ms · ${s.rows ?? "?"} rows`,
+        action: { label: "Retry", onClick: () => refetch() },
+      });
+    }
+    if (failing.length === 0 && toastedRef.current.size) toastedRef.current.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dataUpdatedAt]);
+
+  const cards = data
+    ? [
+        { key: "total_users", label: "Total users", value: fmt(data.total_users), icon: Users, hint: "All-time" },
+        { key: "total_clubs", label: "Clubs", value: fmt(data.total_clubs), icon: Building2, hint: "Active" },
+        { key: "sessions_7d", label: "Sessions", value: fmt(data.sessions_7d), icon: CalendarDays, hint: "Last 7 days" },
+        { key: "total_tournaments", label: "Tournaments", value: fmt(data.total_tournaments), icon: Trophy, hint: "All-time" },
+        { key: "orders_today", label: "Orders today", value: fmt(data.orders_today), icon: ShoppingBag, hint: "Past 24h" },
+        { key: "gmv_7d_cents", label: "GMV", value: money(data.gmv_7d_cents), icon: TrendingUp, hint: "Last 7 days" },
+        { key: "open_reports", label: "Open reports", value: fmt(data.open_reports), icon: Flag, hint: "Needs review", accent: data.open_reports > 0 },
+        { key: "pending_payments", label: "Pending payments", value: fmt(data.pending_payments), icon: CreditCard, hint: "Awaiting approval", accent: data.pending_payments > 0 },
+      ]
+    : [];
+
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Platform KPIs</h2>
+        <button
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] font-medium text-emerald-100/80 transition hover:border-emerald-400/40 hover:text-emerald-50"
+        >
+          <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+        </button>
+      </div>
+      {isLoading && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-28 animate-pulse rounded-2xl border border-emerald-900/30 bg-emerald-500/[0.02]" />
+          ))}
+        </div>
+      )}
+      {error && (
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
+          {(error as any).message}
+        </p>
+      )}
+      {!isLoading && !error && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {cards.map((c) => (
+            <div
+              key={c.label}
+              className={`group relative overflow-hidden rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:border-emerald-400/30 ${
+                c.accent
+                  ? "border-amber-500/30 bg-amber-500/[0.04]"
+                  : "border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/10"
+              }`}
+            >
+              <div className="flex items-start justify-between">
+                <div className={`grid h-9 w-9 place-items-center rounded-lg ring-1 ${
+                  c.accent ? "bg-amber-500/10 text-amber-200 ring-amber-400/20"
+                           : "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20"
+                }`}>
+                  <c.icon className="h-4 w-4" />
+                </div>
+                <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">{c.hint}</span>
+              </div>
+              <p className="mt-4 text-[11px] uppercase tracking-widest text-emerald-200/50">{c.label}</p>
+              <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">{c.value}</p>
+              {statByKey[c.key]?.error ? (
+                <p className="mt-2 truncate text-[10px] text-rose-300" title={statByKey[c.key].error ?? undefined}>
+                  {statByKey[c.key].error}
+                </p>
+              ) : statByKey[c.key] ? (
+                <p className="mt-2 text-[10px] tracking-wide text-emerald-200/40">
+                  {statByKey[c.key].ms}ms · {statByKey[c.key].rows ?? "?"} rows
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function AdminMissionControl() {
   const live = TILES.filter((t) => t.status === "live");
   const soon = TILES.filter((t) => t.status === "soon");
@@ -81,9 +196,11 @@ function AdminMissionControl() {
           Mission Control
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-emerald-100/60">
-          Every operator surface in one place. Use the legacy dashboard for KPIs and activity.
+          Every operator surface in one place — KPIs, activity, and every admin tool.
         </p>
       </header>
+
+      <KpiCards />
 
       <RecentActivityFeed />
 

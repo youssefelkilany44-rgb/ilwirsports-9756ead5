@@ -54,6 +54,7 @@ import {
   Pin,
   PinOff,
   ChevronDown,
+  ScrollText,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
@@ -137,9 +138,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/analytics", label: "Analytics", icon: LineChart },
       { to: "/admin/funnel", label: "Join Funnel", icon: TrendingDown },
       { to: "/admin/perf", label: "Performance", icon: Activity },
-      { to: "/admin/monitoring", label: "Monitoring", icon: Activity },
+      { to: "/admin/notifications/monitoring", label: "Monitoring", icon: Activity },
       { to: "/admin/features", label: "Feature Control", icon: ToggleRight },
-      { to: "/admin/control-center", label: "Control Center", icon: Sparkles },
     ],
   },
   {
@@ -182,6 +182,8 @@ const NAV_SECTIONS: { label: string; items: { to: string; label: string; icon: a
       { to: "/admin/payments-health", label: "Payments Health", icon: Activity },
       { to: "/admin/shipping", label: "Shipping", icon: Truck },
       { to: "/admin/qr", label: "DuitNow QR", icon: QrCode },
+      { to: "/admin/webhook-logs", label: "Webhook Logs", icon: ScrollText },
+      { to: "/admin/sandbox-checklist", label: "Sandbox Checklist", icon: ShieldCheck },
       { to: "/admin/memberships", label: "Memberships", icon: CreditCard },
     ],
   },

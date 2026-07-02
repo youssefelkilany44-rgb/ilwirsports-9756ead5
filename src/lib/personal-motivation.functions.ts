@@ -156,7 +156,27 @@ function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
   if (motivationIssueBuffer.length > MOTIVATION_ISSUE_BUFFER_MAX) {
     motivationIssueBuffer.length = MOTIVATION_ISSUE_BUFFER_MAX;
   }
+  // Persist so admins can still see errors after a redeploy. Fire-and-forget
+  // — never fail the caller because logging failed.
+  supabaseAdmin
+    .from("personal_motivation_errors")
+    .insert({
+      at: rec.at,
+      reason: rec.reason,
+      request_id: rec.requestId,
+      session_id: rec.sessionId,
+      user_id: rec.userId,
+      path: rec.path,
+      method: rec.method,
+      user_agent: rec.userAgent,
+      surface: rec.surface,
+      message: rec.message,
+    })
+    .then(({ error }) => {
+      if (error) console.warn("[personal-motivation] persist error log failed", error.message);
+    });
 }
+
 
 function requestMeta() {
   let request: Request | undefined;
@@ -433,7 +453,7 @@ End with a period.`;
 export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { limit?: number }) =>
-    z.object({ limit: z.number().int().min(1).max(MOTIVATION_ISSUE_BUFFER_MAX).optional() }).parse(d ?? {}),
+    z.object({ limit: z.number().int().min(1).max(500).optional() }).parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
@@ -445,5 +465,28 @@ export const getRecentPersonalMotivationIssues = createServerFn({ method: "POST"
     const isAdmin = (roles ?? []).some((r: any) => r.role === "admin");
     if (!isAdmin) throw new Error("Admin access required");
     const limit = data.limit ?? 50;
-    return { issues: motivationIssueBuffer.slice(0, limit), bufferMax: MOTIVATION_ISSUE_BUFFER_MAX };
+
+    // Prefer DB-persisted rows (survive redeploys). Fall back to in-memory if
+    // the query fails for any reason.
+    const { data: rows, error: readErr } = await supabaseAdmin
+      .from("personal_motivation_errors")
+      .select("at, reason, request_id, session_id, user_id, path, method, user_agent, surface, message")
+      .order("at", { ascending: false })
+      .limit(limit);
+    if (readErr) {
+      return { issues: motivationIssueBuffer.slice(0, limit), bufferMax: MOTIVATION_ISSUE_BUFFER_MAX };
+    }
+    const issues: MotivationIssueRecord[] = (rows ?? []).map((r: any) => ({
+      at: r.at,
+      reason: r.reason,
+      requestId: r.request_id,
+      sessionId: r.session_id,
+      userId: r.user_id,
+      path: r.path,
+      method: r.method,
+      userAgent: r.user_agent,
+      surface: r.surface,
+      message: r.message,
+    }));
+    return { issues, bufferMax: 500 };
   });

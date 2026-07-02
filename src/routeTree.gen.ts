@@ -173,10 +173,8 @@ import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
 import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
-import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminMembershipsRouteImport } from './routes/admin.memberships'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
-import { Route as AdminLegacyRouteImport } from './routes/admin.legacy'
 import { Route as AdminLeaguesRouteImport } from './routes/admin.leagues'
 import { Route as AdminInviteTokensRouteImport } from './routes/admin.invite-tokens'
 import { Route as AdminInviteAnalyticsRouteImport } from './routes/admin.invite-analytics'
@@ -193,7 +191,6 @@ import { Route as AdminEmailDomainsRouteImport } from './routes/admin.email-doma
 import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
-import { Route as AdminControlCenterRouteImport } from './routes/admin.control-center'
 import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
@@ -1167,11 +1164,6 @@ const AdminMvpRoute = AdminMvpRouteImport.update({
   path: '/mvp',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
-  id: '/monitoring',
-  path: '/monitoring',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
   id: '/memberships',
   path: '/memberships',
@@ -1180,11 +1172,6 @@ const AdminMembershipsRoute = AdminMembershipsRouteImport.update({
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLegacyRoute = AdminLegacyRouteImport.update({
-  id: '/legacy',
-  path: '/legacy',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminLeaguesRoute = AdminLeaguesRouteImport.update({
@@ -1265,11 +1252,6 @@ const AdminDiagnosticsRoute = AdminDiagnosticsRouteImport.update({
 const AdminDebugRoute = AdminDebugRouteImport.update({
   id: '/debug',
   path: '/debug',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminControlCenterRoute = AdminControlCenterRouteImport.update({
-  id: '/control-center',
-  path: '/control-center',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
@@ -2117,7 +2099,6 @@ export interface FileRoutesByFullPath {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
-  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -2134,10 +2115,8 @@ export interface FileRoutesByFullPath {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
-  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
-  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -2441,7 +2420,6 @@ export interface FileRoutesByTo {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
-  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -2457,10 +2435,8 @@ export interface FileRoutesByTo {
   '/admin/installs': typeof AdminInstallsRoute
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
-  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
-  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -2767,7 +2743,6 @@ export interface FileRoutesById {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
-  '/admin/control-center': typeof AdminControlCenterRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
   '/admin/dm-security': typeof AdminDmSecurityRoute
@@ -2784,10 +2759,8 @@ export interface FileRoutesById {
   '/admin/invite-analytics': typeof AdminInviteAnalyticsRoute
   '/admin/invite-tokens': typeof AdminInviteTokensRoute
   '/admin/leagues': typeof AdminLeaguesRouteWithChildren
-  '/admin/legacy': typeof AdminLegacyRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/memberships': typeof AdminMembershipsRoute
-  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
@@ -3096,7 +3069,6 @@ export interface FileRouteTypes {
     | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/competitions-queue'
-    | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -3113,10 +3085,8 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/leagues'
-    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
-    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -3420,7 +3390,6 @@ export interface FileRouteTypes {
     | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/competitions-queue'
-    | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -3436,10 +3405,8 @@ export interface FileRouteTypes {
     | '/admin/installs'
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
-    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
-    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -3745,7 +3712,6 @@ export interface FileRouteTypes {
     | '/admin/authorization-outcomes'
     | '/admin/branding'
     | '/admin/competitions-queue'
-    | '/admin/control-center'
     | '/admin/debug'
     | '/admin/diagnostics'
     | '/admin/dm-security'
@@ -3762,10 +3728,8 @@ export interface FileRouteTypes {
     | '/admin/invite-analytics'
     | '/admin/invite-tokens'
     | '/admin/leagues'
-    | '/admin/legacy'
     | '/admin/login'
     | '/admin/memberships'
-    | '/admin/monitoring'
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
@@ -5303,13 +5267,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMvpRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/monitoring': {
-      id: '/admin/monitoring'
-      path: '/monitoring'
-      fullPath: '/admin/monitoring'
-      preLoaderRoute: typeof AdminMonitoringRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/memberships': {
       id: '/admin/memberships'
       path: '/memberships'
@@ -5322,13 +5279,6 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/admin/login'
       preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/legacy': {
-      id: '/admin/legacy'
-      path: '/legacy'
-      fullPath: '/admin/legacy'
-      preLoaderRoute: typeof AdminLegacyRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/leagues': {
@@ -5441,13 +5391,6 @@ declare module '@tanstack/react-router' {
       path: '/debug'
       fullPath: '/admin/debug'
       preLoaderRoute: typeof AdminDebugRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/control-center': {
-      id: '/admin/control-center'
-      path: '/control-center'
-      fullPath: '/admin/control-center'
-      preLoaderRoute: typeof AdminControlCenterRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/competitions-queue': {
@@ -6643,7 +6586,6 @@ interface AdminRouteChildren {
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
-  AdminControlCenterRoute: typeof AdminControlCenterRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
   AdminDmSecurityRoute: typeof AdminDmSecurityRoute
@@ -6660,10 +6602,8 @@ interface AdminRouteChildren {
   AdminInviteAnalyticsRoute: typeof AdminInviteAnalyticsRoute
   AdminInviteTokensRoute: typeof AdminInviteTokensRoute
   AdminLeaguesRoute: typeof AdminLeaguesRouteWithChildren
-  AdminLegacyRoute: typeof AdminLegacyRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminMembershipsRoute: typeof AdminMembershipsRoute
-  AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminMvpRoute: typeof AdminMvpRoute
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOnboardingDiagnosticsRoute: typeof AdminOnboardingDiagnosticsRoute
@@ -6722,7 +6662,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
-  AdminControlCenterRoute: AdminControlCenterRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
   AdminDmSecurityRoute: AdminDmSecurityRoute,
@@ -6739,10 +6678,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminInviteAnalyticsRoute: AdminInviteAnalyticsRoute,
   AdminInviteTokensRoute: AdminInviteTokensRoute,
   AdminLeaguesRoute: AdminLeaguesRouteWithChildren,
-  AdminLegacyRoute: AdminLegacyRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminMembershipsRoute: AdminMembershipsRoute,
-  AdminMonitoringRoute: AdminMonitoringRoute,
   AdminMvpRoute: AdminMvpRoute,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOnboardingDiagnosticsRoute: AdminOnboardingDiagnosticsRoute,

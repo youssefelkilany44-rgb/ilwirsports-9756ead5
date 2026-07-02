@@ -1,11 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { listWebhookEvents, listPaymentAuditLogs } from "@/lib/payment-debug.functions";
-import { supabase } from "@/integrations/supabase/client";
-import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { CheckCircle2, XCircle, Webhook, ScrollText, Download, Radio } from "lucide-react";
+import { CheckCircle2, XCircle, Webhook, ScrollText, Download, RefreshCw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/webhook-logs")({
   head: () => ({ meta: [{ title: "Webhook Logs — Admin" }] }),
@@ -41,51 +39,24 @@ function downloadCsv(filename: string, rows: any[]) {
 function WebhookLogsPage() {
   const fetchEvents = useServerFn(listWebhookEvents);
   const fetchAudits = useServerFn(listPaymentAuditLogs);
-  const qc = useQueryClient();
 
   const [provider, setProvider] = useState<string>("all");
   const [orderId, setOrderId] = useState("");
   const [status, setStatus] = useState<string>("all");
-  const [realtime, setRealtime] = useState(true);
-  const [connected, setConnected] = useState(false);
 
-  // Poll every 20s as a fallback for the realtime broadcast (webhook_events
-  // and payment_audit_logs are no longer in the supabase_realtime publication).
-  // refetchIntervalInBackground defaults to false → automatically pauses when
-  // the tab is hidden.
+  // webhook_events and payment_audit_logs are NOT in the supabase_realtime
+  // publication, so we poll every 20s instead of claiming a live socket.
+  // refetchIntervalInBackground defaults to false → pauses when the tab is hidden.
   const events = useQuery({
     queryKey: ["webhook-events"],
     queryFn: () => fetchEvents({ data: { limit: 200 } }),
-    refetchInterval: realtime ? 20000 : 5000,
+    refetchInterval: 20000,
   });
   const audits = useQuery({
     queryKey: ["payment-audits"],
     queryFn: () => fetchAudits({ data: { limit: 200 } }),
-    refetchInterval: realtime ? 20000 : 5000,
+    refetchInterval: 20000,
   });
-
-  useEffect(() => {
-    if (!realtime) {
-      setConnected(false);
-      return;
-    }
-    const ch = supabase
-      .channel("admin-webhook-logs")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "webhook_events" },
-        () => qc.invalidateQueries({ queryKey: ["webhook-events"] }),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "payment_audit_logs" },
-        () => qc.invalidateQueries({ queryKey: ["payment-audits"] }),
-      );
-    safeSubscribe(ch, (s) => setConnected(s === "SUBSCRIBED"));
-    return () => {
-      safeRemoveChannel(ch);
-    };
-  }, [realtime, qc]);
 
   const filteredEvents = useMemo(() => {
     const trimmedOrder = orderId.trim().toLowerCase();
@@ -109,31 +80,27 @@ function WebhookLogsPage() {
     );
   }, [audits.data, orderId]);
 
+  const refreshing = events.isFetching || audits.isFetching;
+
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-emerald-50">Webhook & Audit Logs</h1>
           <p className="text-sm text-emerald-100/60 flex items-center gap-2">
-            {realtime ? (
-              <>
-                <Radio className={`h-3 w-3 ${connected ? "text-emerald-400" : "text-amber-400"}`} />
-                Realtime {connected ? "connected" : "connecting…"}
-              </>
-            ) : (
-              "Polling every 5s"
-            )}
+            <RefreshCw className={`h-3 w-3 text-emerald-400 ${refreshing ? "animate-spin" : ""}`} />
+            Auto-refreshing every 20s
           </p>
         </div>
-        <label className="flex items-center gap-2 text-xs text-emerald-100/70">
-          <input
-            type="checkbox"
-            checked={realtime}
-            onChange={(e) => setRealtime(e.target.checked)}
-          />
-          Realtime
-        </label>
+        <button
+          type="button"
+          onClick={() => { events.refetch(); audits.refetch(); }}
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-600/30"
+        >
+          <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh now
+        </button>
       </header>
+
 
       <div className="flex flex-wrap gap-2 rounded-2xl border border-emerald-900/30 bg-black/30 p-3 text-xs">
         <select
