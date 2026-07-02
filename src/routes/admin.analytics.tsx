@@ -208,6 +208,7 @@ function AdminAnalyticsPage() {
   };
 
   const exportDropoff = () => {
+    if (!confirmExport("Drop-off CSV", sportRows.length)) return;
     const data: (string | number)[][] = [["Sport", "Picks", "Dropped", "Drop rate %"]];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
