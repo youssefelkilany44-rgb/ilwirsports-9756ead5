@@ -159,7 +159,11 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         users: profiles.length,
         countries: countrySet.size,
         topCity,
-        activeNow,
+        onlineNow,
+        active7d,
+        // Kept for back-compat with any legacy consumer; new code should read
+        // `onlineNow` (5-minute heartbeat) or `active7d` (7-day) explicitly.
+        activeNow: active7d,
         unmapped,
       },
       growth,
