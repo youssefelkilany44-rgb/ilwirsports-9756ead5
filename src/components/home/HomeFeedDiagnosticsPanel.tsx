@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, XCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { CheckCircle2, XCircle, RefreshCw, ShieldAlert, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { getHomeFeedDiagnostics } from "@/lib/home-feed-diagnostics.functions";
 import { Button } from "@/components/ui/button";
