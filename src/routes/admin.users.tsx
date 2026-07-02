@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin-users.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -27,7 +28,17 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetDescription,
 } from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
   Ban,
@@ -39,35 +50,65 @@ import {
   List as ListIcon,
   Globe as GlobeIcon,
   BarChart3,
+  Radio,
+  AlertTriangle,
+  MessageSquare,
+  BugPlay,
+  UserCog,
+  X,
 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
+import { SupportChat } from "@/components/support/SupportChat";
+
+type PccTab = "directory" | "live" | "atlas" | "insights";
+const TAB_VALUES: readonly PccTab[] = ["directory", "live", "atlas", "insights"] as const;
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
     meta: [
-      { title: "Users · Admin · ILWIR" },
+      { title: "Player Command Center · Admin · ILWIR" },
       { name: "robots", content: "noindex,nofollow" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>) => {
+    const raw = typeof s.tab === "string" ? (s.tab as PccTab) : "directory";
+    const tab: PccTab = (TAB_VALUES as readonly string[]).includes(raw)
+      ? (raw as PccTab)
+      : "directory";
+    const userId = typeof s.userId === "string" ? s.userId : undefined;
+    return { tab, userId };
+  },
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.users.beforeLoad", location.pathname);
   },
-  component: AdminUsersPage,
+  component: PlayerCommandCenterPage,
 });
 
 const PAGE_SIZE = 25;
 
-function AdminUsersPage() {
+function PlayerCommandCenterPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const qc = useQueryClient();
-  const [search, setSearch] = useState("");
+
   const [searchInput, setSearchInput] = useState("");
+  const [searchApplied, setSearchApplied] = useState("");
   const [city, setCity] = useState("");
   const [signupSince, setSignupSince] = useState("");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
   const [page, setPage] = useState(0);
-  const [openUserId, setOpenUserId] = useState<string | null>(null);
+
+  const openUserId = search.userId ?? null;
+  const setOpenUserId = (id: string | null) => {
+    navigate({
+      search: (prev) => ({ ...prev, userId: id ?? undefined }),
+      replace: true,
+    });
+  };
+  const setTab = (tab: PccTab) => {
+    navigate({ search: (prev) => ({ ...prev, tab }), replace: true });
+  };
 
   const listFn = useServerFn(listAdminUsers);
   const detailFn = useServerFn(getAdminUserDetail);
@@ -76,13 +117,13 @@ function AdminUsersPage() {
   const revokeFn = useServerFn(revokeAdminRole);
   const grantFn = useServerFn(grantAdminByEmail);
 
-  const queryKey = ["admin-users", search, city, signupSince, suspendedOnly, page];
+  const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, page];
   const listQ = useQuery({
     queryKey,
     queryFn: () =>
       listFn({
         data: {
-          search: search || undefined,
+          search: searchApplied || undefined,
           city: city || undefined,
           signupSince: signupSince ? new Date(signupSince).toISOString() : undefined,
           suspended: suspendedOnly || undefined,
@@ -92,13 +133,18 @@ function AdminUsersPage() {
       }),
   });
 
+  const invalidateAll = () => {
+    qc.invalidateQueries({ queryKey: ["admin-users"] });
+    qc.invalidateQueries({ queryKey: ["admin-user-detail"] });
+    qc.invalidateQueries({ queryKey: ["admin-user-extras"] });
+  };
+
   const suspendMut = useMutation({
     mutationFn: (vars: { userId: string; action: "suspend" | "lift"; reason?: string }) =>
       suspendFn({ data: vars }),
     onSuccess: () => {
       toast.success("Suspension updated");
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-      qc.invalidateQueries({ queryKey: ["admin-user-detail"] });
+      invalidateAll();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
@@ -107,8 +153,7 @@ function AdminUsersPage() {
     mutationFn: (vars: { user_id: string; role: any }) => revokeFn({ data: vars }),
     onSuccess: () => {
       toast.success("Role revoked");
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-      qc.invalidateQueries({ queryKey: ["admin-user-detail"] });
+      invalidateAll();
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed"),
   });
@@ -118,8 +163,7 @@ function AdminUsersPage() {
     onSuccess: (res: any) => {
       if (res?.ok) {
         toast.success("Role granted");
-        qc.invalidateQueries({ queryKey: ["admin-users"] });
-        qc.invalidateQueries({ queryKey: ["admin-user-detail"] });
+        invalidateAll();
       } else {
         toast.message("No account found for that email");
       }
@@ -134,271 +178,304 @@ function AdminUsersPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-emerald-50">Users</h1>
-        <p className="mt-1 text-xs text-emerald-200/60">
-          Search and manage every ILWIR account: open profiles, suspend abusive users,
-          grant or revoke staff roles, and inspect their session / order / report history.
+        <h1 className="font-display text-2xl font-bold text-emerald-50">
+          Player Command Center
+        </h1>
+        <p className="mt-1 text-sm text-emerald-200/70">
+          Know every player, support them in context, protect the community, and grow ILWIR with real data.
         </p>
       </div>
 
-      <TabGuide tab="users" />
+      <TabGuide tab="players" />
 
-      <Tabs defaultValue="list" className="space-y-4">
+      <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
         <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
-          <TabsTrigger value="list" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
-            <ListIcon className="mr-1.5 h-3.5 w-3.5" /> List
+          <TabsTrigger value="directory" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <ListIcon className="mr-1.5 h-3.5 w-3.5" /> Directory
           </TabsTrigger>
-          <TabsTrigger value="map" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
-            <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Map
+          <TabsTrigger value="live" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <Radio className="mr-1.5 h-3.5 w-3.5" /> Live
           </TabsTrigger>
-          <TabsTrigger value="analytics" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
-            <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Analytics
+          <TabsTrigger value="atlas" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Growth Atlas
+          </TabsTrigger>
+          <TabsTrigger value="insights" className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50">
+            <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Insights
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="list" className="space-y-4">
-
-      <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSearch(searchInput.trim());
-            setPage(0);
-          }}
-        >
-          <label className="flex flex-col text-xs text-emerald-200/60">
-            Search
-            <div className="relative">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-emerald-200/40" />
+        <TabsContent value="directory" className="space-y-4">
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSearchApplied(searchInput.trim());
+                setPage(0);
+              }}
+            >
+              <label className="flex flex-col text-xs text-emerald-200/60">
+                Search
+                <div className="relative">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-emerald-200/40" />
+                  <Input
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="name or @username"
+                    className="h-9 w-64 pl-8"
+                    data-testid="admin-users-search"
+                  />
+                </div>
+              </label>
+              <Button type="submit" className="h-9">Apply</Button>
+            </form>
+            <label className="flex flex-col text-xs text-emerald-200/60">
+              City
               <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="name or @username"
-                className="h-9 w-64 pl-8"
-                data-testid="admin-users-search"
+                value={city}
+                onChange={(e) => { setCity(e.target.value); setPage(0); }}
+                placeholder="e.g. Kuala Lumpur"
+                className="h-9 w-48"
               />
-            </div>
-          </label>
-          <Button type="submit" className="h-9">Apply</Button>
-        </form>
-        <label className="flex flex-col text-xs text-emerald-200/60">
-          City
-          <Input
-            value={city}
-            onChange={(e) => { setCity(e.target.value); setPage(0); }}
-            placeholder="e.g. Kuala Lumpur"
-            className="h-9 w-48"
-          />
-        </label>
-        <label className="flex flex-col text-xs text-emerald-200/60">
-          Signed up since
-          <Input
-            type="date"
-            value={signupSince}
-            onChange={(e) => { setSignupSince(e.target.value); setPage(0); }}
-            className="h-9 w-44"
-          />
-        </label>
-        <label className="flex items-center gap-2 text-xs text-emerald-200/80">
-          <input
-            type="checkbox"
-            checked={suspendedOnly}
-            onChange={(e) => { setSuspendedOnly(e.target.checked); setPage(0); }}
-          />
-          Suspended only
-        </label>
-      </div>
+            </label>
+            <label className="flex flex-col text-xs text-emerald-200/60">
+              Signed up since
+              <Input
+                type="date"
+                value={signupSince}
+                onChange={(e) => { setSignupSince(e.target.value); setPage(0); }}
+                className="h-9 w-44"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-emerald-200/80">
+              <input
+                type="checkbox"
+                checked={suspendedOnly}
+                onChange={(e) => { setSuspendedOnly(e.target.checked); setPage(0); }}
+              />
+              Suspended only
+            </label>
+          </div>
 
-      <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
-        <Table data-testid="admin-users-table">
-          <TableHeader>
-            <TableRow>
-              <TableHead>User</TableHead>
-              <TableHead>City</TableHead>
-              <TableHead>Roles</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Joined</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {listQ.isLoading && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
-                  Loading…
-                </TableCell>
-              </TableRow>
-            )}
-            {!listQ.isLoading && rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
-                  No users match.
-                </TableCell>
-              </TableRow>
-            )}
-            {rows.map((r) => {
-              const handle = r.username || r.id;
-              const suspended = !!r.suspension;
-              return (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {r.avatar_url ? (
-                        <img
-                          src={r.avatar_url}
-                          alt=""
-                          className="h-8 w-8 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="h-8 w-8 rounded-full bg-emerald-900/60" />
-                      )}
-                      <div>
-                        <div className="text-sm font-medium text-emerald-50">
-                          {r.display_name || r.username || "—"}
-                        </div>
-                        <div className="text-xs text-emerald-200/50">
-                          @{r.username ?? r.id.slice(0, 8)}
-                        </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm text-emerald-200/70">{r.city ?? "—"}</TableCell>
-                  <TableCell className="text-xs">
-                    {(r.roles ?? []).length ? (
-                      <div className="flex flex-wrap gap-1">
-                        {r.roles.map((role: string) => (
-                          <span
-                            key={role}
-                            className="rounded bg-emerald-900/50 px-1.5 py-0.5 text-emerald-200"
-                          >
-                            {role}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="text-emerald-200/40">user</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {suspended ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200">
-                        <Ban className="h-3 w-3" /> Suspended
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-200">
-                        <CheckCircle2 className="h-3 w-3" /> Active
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-xs text-emerald-200/60">
-                    {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Link
-                        to={"/u/$handle" as any}
-                        params={{ handle } as any}
-                        className="inline-flex items-center gap-1 text-xs text-emerald-300 underline underline-offset-2"
-                      >
-                        Profile <ExternalLink className="h-3 w-3" />
-                      </Link>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setOpenUserId(r.id)}
-                      >
-                        Details
-                      </Button>
-                      {suspended ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            suspendMut.mutate({ userId: r.id, action: "lift" })
-                          }
-                        >
-                          Unsuspend
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => {
-                            const reason = window.prompt("Reason for suspension?") ?? "";
-                            if (!reason.trim()) return;
-                            suspendMut.mutate({
-                              userId: r.id,
-                              action: "suspend",
-                              reason: reason.trim(),
-                            });
-                          }}
-                        >
-                          Suspend
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
+          <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
+            <Table data-testid="admin-users-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Player</TableHead>
+                  <TableHead>City</TableHead>
+                  <TableHead>Roles</TableHead>
+                  <TableHead>Account state</TableHead>
+                  <TableHead>Joined</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+              </TableHeader>
+              <TableBody>
+                {listQ.isLoading && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                      Loading…
+                    </TableCell>
+                  </TableRow>
+                )}
+                {!listQ.isLoading && rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-6 text-center text-emerald-200/50">
+                      No players match.
+                    </TableCell>
+                  </TableRow>
+                )}
+                {rows.map((r) => {
+                  const handle = r.username || r.id;
+                  const suspended = !!r.suspension;
+                  return (
+                    <TableRow
+                      key={r.id}
+                      className="cursor-pointer hover:bg-emerald-900/20"
+                      onClick={() => setOpenUserId(r.id)}
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {r.avatar_url ? (
+                            <img
+                              src={r.avatar_url}
+                              alt=""
+                              className="h-8 w-8 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="h-8 w-8 rounded-full bg-emerald-900/60" />
+                          )}
+                          <div>
+                            <div className="text-sm font-medium text-emerald-50">
+                              {r.display_name || r.username || "—"}
+                            </div>
+                            <div className="text-xs text-emerald-200/50">
+                              @{r.username ?? r.id.slice(0, 8)}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-emerald-200/70">{r.city ?? "—"}</TableCell>
+                      <TableCell className="text-xs">
+                        {(r.roles ?? []).length ? (
+                          <div className="flex flex-wrap gap-1">
+                            {r.roles.map((role: string) => (
+                              <span
+                                key={role}
+                                className="rounded bg-emerald-900/50 px-1.5 py-0.5 text-emerald-200"
+                              >
+                                {role}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-emerald-200/40">user</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {suspended ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-red-900/40 px-2 py-0.5 text-xs text-red-200">
+                            <Ban className="h-3 w-3" /> Suspended
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-200">
+                            <CheckCircle2 className="h-3 w-3" /> Active
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-emerald-200/60">
+                        {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell
+                        className="text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => setOpenUserId(r.id)}
+                          >
+                            Open command sheet
+                          </Button>
+                          <Link
+                            to={"/u/$handle" as any}
+                            params={{ handle } as any}
+                            className="inline-flex items-center gap-1 text-xs text-emerald-300/70 underline underline-offset-2"
+                            title="External public profile preview"
+                          >
+                            Public <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
 
-      <div className="flex items-center justify-between text-xs text-emerald-200/60">
-        <div>
-          {total > 0
-            ? `Showing ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total}`
-            : "0 results"}
-        </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 0}
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-          >
-            Previous
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page + 1 >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+          <div className="flex items-center justify-between text-xs text-emerald-200/60">
+            <div>
+              {total > 0
+                ? `Showing ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total}`
+                : "0 results"}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
 
-      <UserDetailDrawer
+        <TabsContent value="live">
+          <PendingTabNotice
+            title="Live Player Pulse"
+            reason="Wiring to real signup / onboarding / attendance / support event streams (with realtime subscription authorization checks) lands in the next slice."
+          />
+        </TabsContent>
+
+        <TabsContent value="atlas">
+          <PendingTabNotice
+            title="Growth Atlas — Operations Map"
+            reason="A safe Leaflet operations map with city-level aggregate clusters replaces the demo globe in the next slice. Below is the existing globe (aggregate-only, no PII). It never shows exact home coordinates."
+          >
+            <div className="mt-4">
+              <UsersGlobe />
+            </div>
+          </PendingTabNotice>
+        </TabsContent>
+
+        <TabsContent value="insights">
+          <UsersAnalytics />
+        </TabsContent>
+      </Tabs>
+
+      <PlayerCommandSheet
         userId={openUserId}
         onClose={() => setOpenUserId(null)}
         detailFn={detailFn}
         extrasFn={extrasFn}
+        onSuspend={(userId, reason) =>
+          suspendMut.mutate({ userId, action: "suspend", reason })
+        }
+        onLift={(userId) => suspendMut.mutate({ userId, action: "lift" })}
         onRevoke={(user_id, role) => revokeMut.mutate({ user_id, role })}
         onGrant={(email, role) => grantMut.mutate({ email, role })}
       />
-        </TabsContent>
-
-        <TabsContent value="map">
-          <UsersGlobe />
-        </TabsContent>
-
-        <TabsContent value="analytics">
-          <UsersAnalytics />
-        </TabsContent>
-      </Tabs>
     </div>
   );
 }
 
-function UserDetailDrawer({
+function PendingTabNotice({
+  title,
+  reason,
+  children,
+}: {
+  title: string;
+  reason: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-amber-900/40 bg-amber-950/20 p-5">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-300" />
+        <div className="space-y-1">
+          <div className="text-sm font-semibold text-amber-100">{title} — wiring in progress</div>
+          <p className="text-xs text-amber-200/70">{reason}</p>
+          <p className="text-[11px] text-amber-200/50">
+            Not shown as “Live” or “Healthy” until its exact source and freshness prove it.
+          </p>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Player Command Sheet — in-admin, replaces the old drawer + window.prompt flow.
+// -----------------------------------------------------------------------------
+
+function PlayerCommandSheet({
   userId,
   onClose,
   detailFn,
   extrasFn,
+  onSuspend,
+  onLift,
   onRevoke,
   onGrant,
 }: {
@@ -406,10 +483,16 @@ function UserDetailDrawer({
   onClose: () => void;
   detailFn: any;
   extrasFn: any;
+  onSuspend: (userId: string, reason: string) => void;
+  onLift: (userId: string) => void;
   onRevoke: (user_id: string, role: any) => void;
   onGrant: (email: string, role: any) => void;
 }) {
   const open = !!userId;
+  const [sheetTab, setSheetTab] = useState<
+    "overview" | "support" | "errors" | "safety" | "roles"
+  >("overview");
+  const [suspendOpen, setSuspendOpen] = useState(false);
 
   const detailQ = useQuery({
     enabled: open,
@@ -424,114 +507,318 @@ function UserDetailDrawer({
 
   const detail: any = detailQ.data;
   const extras: any = extrasQ.data;
+  const suspended = !!detail?.activeSuspension;
+
+  const handle = detail?.profile?.username || userId || "";
+  const displayName = detail?.profile?.display_name || detail?.profile?.username || "Player";
 
   return (
-    <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
-      <SheetContent className="w-full max-w-md overflow-y-auto sm:max-w-lg">
-        <SheetHeader>
-          <SheetTitle>User detail</SheetTitle>
-        </SheetHeader>
-
-        {detailQ.isLoading || extrasQ.isLoading ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
-        ) : !detail ? (
-          <div className="py-8 text-center text-sm text-destructive">
-            Could not load user.
-          </div>
-        ) : (
-          <div className="mt-4 space-y-4 text-sm">
-            <div>
-              <div className="text-base font-semibold">
-                {detail.profile?.display_name || detail.profile?.username || "—"}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                @{detail.profile?.username ?? userId} · {extras?.email ?? detail.email ?? "no email"}
-              </div>
-              {extras?.lastSeen?.last_seen_at && (
-                <div className="text-xs text-muted-foreground">
-                  Last seen {new Date(extras.lastSeen.last_seen_at).toLocaleString()}
-                </div>
-              )}
+    <>
+      <Sheet open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetHeader className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <SheetTitle className="text-emerald-50">{displayName}</SheetTitle>
+              <button
+                onClick={onClose}
+                className="rounded p-1 text-emerald-200/60 hover:bg-emerald-900/40"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <Stat label="Hosted" value={detail.counts?.sessionsHosted ?? 0} />
-              <Stat label="Joined" value={detail.counts?.sessionsJoined ?? 0} />
-              <Stat label="Payments" value={detail.counts?.payments ?? 0} />
-              <Stat label="Clubs" value={extras?.clubsCount ?? 0} />
-              <Stat label="Orders" value={extras?.ordersCount ?? 0} />
-              <Stat label="Reports" value={extras?.reportsAgainst ?? 0} />
-            </div>
-
-            <div className="rounded-md border p-3">
-              <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                Notification opt-in
-              </div>
-              {extras?.notifOptIn ? (
-                <ul className="space-y-1 text-xs">
-                  <li>Sessions: {String(extras.notifOptIn.notif_sessions)}</li>
-                  <li>Clubs: {String(extras.notifOptIn.notif_clubs)}</li>
-                  <li>Reminders: {String(extras.notifOptIn.reminders_enabled)}</li>
-                  <li>Prayer reminders: {String(extras.notifOptIn.prayer_reminders_enabled)}</li>
-                </ul>
-              ) : (
-                <div className="text-xs text-muted-foreground">No private preferences row.</div>
-              )}
-            </div>
-
-            <div className="rounded-md border p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase text-muted-foreground">
-                  Roles
+            <SheetDescription className="text-xs text-emerald-200/60">
+              @{handle} · {extras?.email ?? detail?.email ?? "no email on file"}
+            </SheetDescription>
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+              {suspended ? (
+                <span className="inline-flex items-center gap-1 rounded bg-red-900/40 px-1.5 py-0.5 text-red-200">
+                  <Ban className="h-3 w-3" /> Suspended
                 </span>
-              </div>
-              <div className="mb-3 flex flex-wrap gap-1">
-                {(detail.roles ?? []).length === 0 && (
-                  <span className="text-xs text-muted-foreground">user</span>
-                )}
-                {(detail.roles ?? []).map((role: string) => (
-                  <span
-                    key={role}
-                    className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-xs"
-                  >
-                    <Shield className="h-3 w-3" /> {role}
-                    <button
-                      className="ml-1 text-red-300 hover:text-red-200"
-                      onClick={() => onRevoke(userId!, role)}
-                      title={`Revoke ${role}`}
-                    >
-                      <ShieldOff className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-              <GrantRoleForm
-                defaultEmail={extras?.email ?? detail.email ?? ""}
-                onGrant={onGrant}
-              />
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-emerald-200">
+                  <CheckCircle2 className="h-3 w-3" /> Active
+                </span>
+              )}
+              {extras?.lastSeen?.last_seen_at && (
+                <span className="text-emerald-200/50">
+                  Last seen {new Date(extras.lastSeen.last_seen_at).toLocaleString()}
+                </span>
+              )}
+              {detail?.profile?.city && (
+                <span className="text-emerald-200/50">· {detail.profile.city}</span>
+              )}
             </div>
+          </SheetHeader>
 
-            {detail.activeSuspension && (
-              <div className="rounded-md border border-red-900/60 bg-red-950/30 p-3 text-xs text-red-200">
-                <div className="font-semibold">Currently suspended</div>
-                <div>{detail.activeSuspension.reason ?? "(no reason)"}</div>
-                <div className="opacity-70">
-                  since {new Date(detail.activeSuspension.suspended_at).toLocaleString()}
+          {detailQ.isLoading || extrasQ.isLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
+          ) : !detail ? (
+            <div className="py-8 text-center text-sm text-destructive">
+              Could not load this player.
+            </div>
+          ) : (
+            <Tabs value={sheetTab} onValueChange={(v) => setSheetTab(v as any)} className="mt-4">
+              <TabsList className="w-full justify-start overflow-x-auto bg-emerald-950/40">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="support">
+                  <MessageSquare className="mr-1 h-3 w-3" /> Support
+                </TabsTrigger>
+                <TabsTrigger value="errors">
+                  <BugPlay className="mr-1 h-3 w-3" /> Errors
+                </TabsTrigger>
+                <TabsTrigger value="safety">
+                  <Shield className="mr-1 h-3 w-3" /> Safety
+                </TabsTrigger>
+                <TabsTrigger value="roles">
+                  <UserCog className="mr-1 h-3 w-3" /> Roles
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="mt-4 space-y-4">
+                <div className="grid grid-cols-3 gap-2">
+                  <Stat label="Hosted" value={detail.counts?.sessionsHosted ?? 0} />
+                  <Stat label="Joined" value={detail.counts?.sessionsJoined ?? 0} />
+                  <Stat label="Payments" value={detail.counts?.payments ?? 0} />
+                  <Stat label="Clubs" value={extras?.clubsCount ?? 0} />
+                  <Stat label="Orders" value={extras?.ordersCount ?? 0} />
+                  <Stat label="Reports" value={extras?.reportsAgainst ?? 0} />
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
+                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs">
+                  <div className="mb-2 font-semibold uppercase text-emerald-200/60">
+                    Notification opt-in (source: profiles_private)
+                  </div>
+                  {extras?.notifOptIn ? (
+                    <ul className="space-y-1 text-emerald-100">
+                      <li>Sessions: {String(extras.notifOptIn.notif_sessions)}</li>
+                      <li>Clubs: {String(extras.notifOptIn.notif_clubs)}</li>
+                      <li>Reminders: {String(extras.notifOptIn.reminders_enabled)}</li>
+                      <li>Prayer reminders: {String(extras.notifOptIn.prayer_reminders_enabled)}</li>
+                    </ul>
+                  ) : (
+                    <div className="text-emerald-200/50">No private preferences row.</div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    to={"/u/$handle" as any}
+                    params={{ handle } as any}
+                    className="inline-flex items-center gap-1 rounded border border-emerald-900/40 px-2 py-1 text-xs text-emerald-300/80 hover:bg-emerald-900/30"
+                    title="External public profile preview"
+                  >
+                    Preview public profile <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="support" className="mt-4">
+                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/20">
+                  <div className="border-b border-emerald-900/40 px-3 py-2 text-xs text-emerald-200/60">
+                    Support conversations use the existing <code>support_threads</code> model. Threads are created client-side when the player taps Help; this admin view opens the existing thread.
+                  </div>
+                  <div className="p-2">
+                    {/* Reuse existing SupportChat in admin mode. If the player has no thread yet, SupportChat shows its own empty state. */}
+                    <SupportChat asRole="admin" />
+                  </div>
+                  <div className="border-t border-emerald-900/40 px-3 py-2 text-right">
+                    <Link
+                      to={"/admin/support" as any}
+                      className="text-xs text-emerald-300 underline underline-offset-2"
+                    >
+                      Open full support inbox →
+                    </Link>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="errors" className="mt-4 space-y-3">
+                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs text-emerald-200/70">
+                  Per-player error occurrences are queried from <code>client_errors</code> via the canonical <code>/admin/errors</code> workflow. Deep-linked below by user id — never inlined here to keep one source of truth for error triage.
+                </div>
+                <Link
+                  to={"/admin/errors" as any}
+                  search={{ userId } as any}
+                  className="inline-flex items-center gap-1 rounded border border-emerald-900/40 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-100 hover:bg-emerald-900/40"
+                >
+                  Open {displayName}’s errors in the canonical workflow <ExternalLink className="h-3 w-3" />
+                </Link>
+              </TabsContent>
+
+              <TabsContent value="safety" className="mt-4 space-y-3">
+                {suspended ? (
+                  <div className="rounded-md border border-red-900/60 bg-red-950/30 p-3 text-xs text-red-100">
+                    <div className="font-semibold">Currently suspended</div>
+                    <div>{detail.activeSuspension.reason ?? "(no reason recorded)"}</div>
+                    <div className="opacity-70">
+                      since {new Date(detail.activeSuspension.suspended_at).toLocaleString()}
+                    </div>
+                    <div className="mt-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const ok = window.confirm(
+                            `Lift suspension for ${displayName}? This is audited.`,
+                          );
+                          if (ok) onLift(userId!);
+                        }}
+                      >
+                        Lift suspension
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs">
+                    <div className="mb-1 font-semibold text-emerald-100">Account is active</div>
+                    <div className="text-emerald-200/60">
+                      Suspending blocks the player from joining sessions and posting. The action writes an audit row via <code>setUserSuspension</code>.
+                    </div>
+                    <div className="mt-3">
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setSuspendOpen(true)}
+                      >
+                        <Ban className="mr-1 h-3 w-3" /> Suspend player…
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/20 p-3 text-xs text-emerald-200/70">
+                  Reports against this account: <span className="font-semibold text-emerald-100">{extras?.reportsAgainst ?? 0}</span>. Full moderation workflow lives at{" "}
+                  <Link to={"/admin/reports" as any} className="text-emerald-300 underline underline-offset-2">
+                    /admin/reports
+                  </Link>
+                  .
+                </div>
+              </TabsContent>
+
+              <TabsContent value="roles" className="mt-4 space-y-3">
+                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3">
+                  <div className="mb-2 text-xs font-semibold uppercase text-emerald-200/60">
+                    Current roles
+                  </div>
+                  <div className="mb-3 flex flex-wrap gap-1">
+                    {(detail.roles ?? []).length === 0 && (
+                      <span className="text-xs text-emerald-200/50">user</span>
+                    )}
+                    {(detail.roles ?? []).map((role: string) => (
+                      <span
+                        key={role}
+                        className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-xs text-emerald-100"
+                      >
+                        <Shield className="h-3 w-3" /> {role}
+                        <button
+                          className="ml-1 text-red-300 hover:text-red-200"
+                          onClick={() => {
+                            if (window.confirm(`Revoke ${role} from ${displayName}?`)) {
+                              onRevoke(userId!, role);
+                            }
+                          }}
+                          title={`Revoke ${role}`}
+                        >
+                          <ShieldOff className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <GrantRoleForm
+                    defaultEmail={extras?.email ?? detail.email ?? ""}
+                    onGrant={onGrant}
+                  />
+                  <p className="mt-2 text-[11px] text-emerald-200/50">
+                    Grants go through <code>grantAdminByEmail</code> (server-authorized, audited). Self-revoke is blocked upstream.
+                  </p>
+                </div>
+              </TabsContent>
+            </Tabs>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      <SuspendPlayerDialog
+        open={suspendOpen}
+        playerName={displayName}
+        onOpenChange={setSuspendOpen}
+        onConfirm={(reason) => {
+          if (userId) onSuspend(userId, reason);
+          setSuspendOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
+function SuspendPlayerDialog({
+  open,
+  onOpenChange,
+  playerName,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  playerName: string;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [confirmName, setConfirmName] = useState("");
+  const canConfirm =
+    reason.trim().length >= 4 && confirmName.trim() === playerName.trim();
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) { setReason(""); setConfirmName(""); } }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-red-200">
+            <Ban className="h-4 w-4" /> Suspend {playerName}
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Suspension blocks session joins and posting immediately. This action is written to the audit log via <code>setUserSuspension</code>. Reason is required and stored.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <label className="block text-xs">
+            <span className="mb-1 block text-muted-foreground">Reason (min. 4 chars, stored)</span>
+            <Textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={3}
+              placeholder="e.g. Repeated harassment reports on session #123"
+            />
+          </label>
+          <label className="block text-xs">
+            <span className="mb-1 block text-muted-foreground">
+              Type <span className="font-semibold text-emerald-200">{playerName}</span> to confirm
+            </span>
+            <Input
+              value={confirmName}
+              onChange={(e) => setConfirmName(e.target.value)}
+              placeholder={playerName}
+            />
+          </label>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={!canConfirm}
+            onClick={() => onConfirm(reason.trim())}
+          >
+            Suspend player
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-md border p-2 text-center">
-      <div className="text-lg font-semibold">{value}</div>
-      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+    <div className="rounded-md border border-emerald-900/40 bg-emerald-950/40 p-2 text-center">
+      <div className="text-lg font-semibold text-emerald-50">{value}</div>
+      <div className="text-[10px] uppercase text-emerald-200/50">{label}</div>
     </div>
   );
 }
@@ -558,7 +845,10 @@ function GrantRoleForm({
       <Button
         size="sm"
         disabled={!defaultEmail}
-        onClick={() => defaultEmail && onGrant(defaultEmail, role)}
+        onClick={() => {
+          if (!defaultEmail) return;
+          if (window.confirm(`Grant ${role} to ${defaultEmail}?`)) onGrant(defaultEmail, role);
+        }}
       >
         Grant
       </Button>
