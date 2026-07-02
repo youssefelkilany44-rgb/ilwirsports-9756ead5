@@ -1256,33 +1256,50 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           />
         </div>
 
-        {gAdEnabled && (
-          <div>
-            <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
-              Google AdSense Slot ID
-            </label>
-            <input
-              id="gad-slot-id-input"
-              type="text"
-              value={gAdSlotDraft}
-              placeholder="e.g. 1234567890"
-              onChange={(e) => setGAdSlotDraft(e.target.value)}
-              onBlur={(e) => { if (e.target.value !== gAdSlotId) saveKey("google_ad_slot_id", e.target.value); }}
-              className="mt-1 h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
-            />
-            {(() => {
-              const trimmed = gAdSlotDraft.trim();
-              const invalid = gAdEnabled && (!trimmed || trimmed.startsWith("REPLACE_"));
-              if (!invalid) return null;
-              return (
+        {gAdEnabled && (() => {
+          const trimmed = gAdSlotDraft.trim();
+          // AdSense slot IDs are numeric strings, typically 9-11 digits.
+          const isPlaceholder = !trimmed || trimmed.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(trimmed);
+          const isFormatOk = /^\d{9,11}$/.test(trimmed);
+          const valid = !isPlaceholder && isFormatOk;
+          return (
+            <div>
+              <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
+                Google AdSense Slot ID
+              </label>
+              <input
+                id="gad-slot-id-input"
+                type="text"
+                inputMode="numeric"
+                value={gAdSlotDraft}
+                placeholder="e.g. 1234567890"
+                aria-invalid={!valid}
+                onChange={(e) => setGAdSlotDraft(e.target.value)}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === gAdSlotId) return;
+                  const okPlaceholder = !v || v.startsWith("REPLACE_") || /^(your|slot|xxx+)/i.test(v);
+                  const okFormat = /^\d{9,11}$/.test(v);
+                  if (!okPlaceholder && okFormat) {
+                    saveKey("google_ad_slot_id", v);
+                  } else {
+                    toast.error("Invalid AdSense slot ID — must be 9–11 digits, not a placeholder.");
+                    setGAdSlotDraft(gAdSlotId);
+                  }
+                }}
+                className={`mt-1 h-9 w-full rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/40 focus:border-amber-400/60"}`}
+              />
+              {!valid && (
                 <p role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                  ⚠️ Google AdSense is enabled but the slot ID is missing or a placeholder. The premium fallback card will render until a real slot ID is saved.
+                  ⚠️ {isPlaceholder ? "Slot ID is empty or a placeholder." : "Slot ID must be 9–11 digits (numeric only)."} The premium fallback card renders until a valid ID is saved.
                 </p>
-              );
-            })()}
-          </div>
-        )}
+              )}
+            </div>
+          );
+        })()}
       </div>
+
+
 
       {/* SECTION B — Adsterra Ad Slot */}
       <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
