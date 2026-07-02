@@ -197,12 +197,13 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       const k = key(r);
       const cur = uniqueMap.get(k);
       // Prefer the row with the strongest lifecycle state.
+      // Real session_participants.status enum values: joined | waitlist | attended.
       if (!cur) uniqueMap.set(k, r);
       else {
         const rank = (row: any) =>
-          (row.attended_at ? 4 : 0) +
+          (row.attended_at || row.status === "attended" ? 4 : 0) +
           (row.confirmed_at ? 2 : 0) +
-          (row.status === "confirmed" ? 1 : 0);
+          (row.status === "joined" ? 1 : 0);
         if (rank(r) > rank(cur)) uniqueMap.set(k, r);
       }
     }
@@ -224,14 +225,15 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       }
     }
 
+    // Real enum values are joined | waitlist | attended. Anyone with one of
+    // these statuses has moved past pure "intent" into a real roster state.
+    const rosterStatuses = new Set(["joined", "waitlist", "attended"]);
     const stage = {
       join_intent: unique.length,
-      join_confirmed_or_waitlist: unique.filter((r) =>
-        ["confirmed", "waitlist"].includes(r.status),
-      ).length,
+      join_confirmed_or_waitlist: unique.filter((r) => rosterStatuses.has(r.status)).length,
       payment_pending: unique.filter((r) => paidKeys.has(key(r)) && !paidConfirmedKeys.has(key(r))).length,
       payment_confirmed: unique.filter((r) => paidConfirmedKeys.has(key(r))).length,
-      attended: unique.filter((r) => !!r.attended_at).length,
+      attended: unique.filter((r) => !!r.attended_at || r.status === "attended").length,
     };
 
     // Free vs paid split (paid = has a participant_payments row for the pair).
@@ -248,19 +250,15 @@ export const getAdminJoinFunnelTruth = createServerFn({ method: "GET" })
       all: stage,
       free: {
         join_intent: free.length,
-        join_confirmed_or_waitlist: free.filter((r) =>
-          ["confirmed", "waitlist"].includes(r.status),
-        ).length,
-        attended: free.filter((r) => !!r.attended_at).length,
+        join_confirmed_or_waitlist: free.filter((r) => rosterStatuses.has(r.status)).length,
+        attended: free.filter((r) => !!r.attended_at || r.status === "attended").length,
       },
       paid: {
         join_intent: paid.length,
-        join_confirmed_or_waitlist: paid.filter((r) =>
-          ["confirmed", "waitlist"].includes(r.status),
-        ).length,
+        join_confirmed_or_waitlist: paid.filter((r) => rosterStatuses.has(r.status)).length,
         payment_pending: paid.filter((r) => !paidConfirmedKeys.has(key(r))).length,
         payment_confirmed: paid.filter((r) => paidConfirmedKeys.has(key(r))).length,
-        attended: paid.filter((r) => !!r.attended_at).length,
+        attended: paid.filter((r) => !!r.attended_at || r.status === "attended").length,
       },
     };
   });
