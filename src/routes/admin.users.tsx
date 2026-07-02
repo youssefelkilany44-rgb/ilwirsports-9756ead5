@@ -108,6 +108,8 @@ function PlayerCommandCenterPage() {
   const [city, setCity] = useState("");
   const [signupSince, setSignupSince] = useState("");
   const [suspendedOnly, setSuspendedOnly] = useState(false);
+  const [includeInternalTest, setIncludeInternalTest] = useState(false);
+  const [kindFilter, setKindFilter] = useState<"" | "real" | "internal" | "test" | "needs_classification">("");
   const [page, setPage] = useState(0);
 
   const openUserId = search.userId ?? null;
