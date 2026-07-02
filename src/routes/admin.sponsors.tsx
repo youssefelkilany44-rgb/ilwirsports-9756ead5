@@ -1486,25 +1486,77 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               onChange={(e) => setSnippetDraft(e.target.value)}
               className="w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-2 font-mono text-[11px] leading-relaxed text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none aria-invalid:border-amber-400/60"
             />
+            {/* LEGACY MIGRATION BANNER — old numeric ad_script_id present, but
+                new script_url + container_id pair missing. Prompt the operator
+                to paste the full Adsterra snippet so we can populate both. */}
+            {legacyAdScriptId && (!adsterraScriptUrl || !adsterraContainerId) && (
+              <div
+                role="alert"
+                data-testid="ad-legacy-migration-banner"
+                className="rounded-md border border-amber-400/50 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100"
+              >
+                <div className="font-semibold uppercase tracking-wider text-[10px] text-amber-200">
+                  Legacy Adsterra config detected
+                </div>
+                <div className="mt-1">
+                  We found a legacy numeric script id (<code>{legacyAdScriptId}</code>) but no full
+                  snippet on file. The new /play renderer needs both a script URL AND a matching
+                  container id. Paste the FULL Adsterra Native Banner snippet below (both the
+                  <code>&lt;script src="…"&gt;</code> tag and the <code>&lt;div id="container-…"&gt;</code>)
+                  to migrate.
+                </div>
+              </div>
+            )}
+
+            {/* PARSED VALUES PREVIEW — extracted from the pasted snippet BEFORE save.
+                Save is blocked unless the script URL suffix matches the container id
+                (parseAdsterraSnippet enforces this pair). */}
+            {snippetDraft.trim().length > 0 && (
+              <div
+                data-testid="ad-snippet-parsed-preview"
+                className={`rounded-md border px-3 py-2 text-[11px] ${
+                  snippetParsed
+                    ? "border-emerald-400/40 bg-emerald-500/[0.06] text-emerald-100"
+                    : "border-amber-400/50 bg-amber-500/10 text-amber-100"
+                }`}
+              >
+                <div className="mb-1 uppercase tracking-wider text-[10px] opacity-70">
+                  Parsed values (preview)
+                </div>
+                {snippetParsed ? (
+                  <>
+                    <div className="break-all">
+                      <span className="opacity-60">script_url:</span> {snippetParsed.scriptUrl}
+                    </div>
+                    <div className="break-all">
+                      <span className="opacity-60">container_id:</span> {snippetParsed.containerId}
+                    </div>
+                    <div className="mt-1 text-emerald-300/80">
+                      ✓ Script URL contains the container id suffix — pair matches, safe to save.
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    ⚠️ Could not extract a matching pair. The snippet must include BOTH a
+                    <code> &lt;script src="…invoke.js"&gt;</code> tag AND a
+                    <code> &lt;div id="container-…"&gt;</code>, and the container id suffix must
+                    appear in the script URL. Save is blocked until this matches.
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => snippetMutation.mutate(snippetDraft)}
                 disabled={!snippetParsed || snippetMutation.isPending}
+                aria-disabled={!snippetParsed || snippetMutation.isPending}
+                title={!snippetParsed ? "Paste a valid Adsterra snippet — parsed pair must match" : "Save snippet"}
                 className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {snippetMutation.isPending ? "Saving…" : "Save snippet"}
               </button>
-              {snippetParsed && (
-                <span className="text-[10px] text-emerald-300/80">
-                  ✓ Parsed URL + container id — safe to save.
-                </span>
-              )}
-              {snippetDraft.trim().length > 0 && !snippetParsed && (
-                <span className="text-[10px] text-amber-200/80">
-                  ⚠️ Paste must contain both a <code>&lt;script src="…"&gt;</code> tag AND a matching <code>&lt;div id="container-…"&gt;</code>.
-                </span>
-              )}
             </div>
             {snippetError && (
               <p
