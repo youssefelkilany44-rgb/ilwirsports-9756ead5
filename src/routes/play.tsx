@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { detectPlatform, isStandalone } from "@/hooks/use-pwa-install";
 import { PlaySponsorSection } from "@/components/play/PlaySponsorSection";
+import { AdSlot } from "@/components/ads/AdSlot";
+
 import { getPlayPageStats } from "@/lib/play-page.functions";
 import { useMarqueeFps } from "@/hooks/use-marquee-fps";
 
@@ -893,7 +895,11 @@ function PlayPage() {
       {/* SECTION 7 — SPONSORS + ADSTERRA */}
       <PlaySponsorSection />
 
+      {/* SECTION 7b — GOOGLE ADSENSE (in-page placement, in addition to global) */}
+      <AdSlot paddingX={24} />
+
       {/* SECTION 8 — FOOTER */}
+
       <footer
         style={{
           padding: "20px 24px calc(28px + env(safe-area-inset-bottom))",

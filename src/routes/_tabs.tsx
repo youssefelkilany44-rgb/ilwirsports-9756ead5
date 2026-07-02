@@ -21,11 +21,15 @@ export const Route = createFileRoute("/_tabs")({
   //   - Otherwise → redirect to /login with the intended destination.
   beforeLoad: ({ location }) => {
     if (typeof window === "undefined") return;
+    // Homepage "/" is public — never redirect guests away from it. Google's
+    // AdSense crawler and first-time visitors must be able to see real content.
+    if (location.pathname === "/") return;
     const { user } = authBoot.getState();
     if (user) return;
     if (authBoot.hasOptimisticUser()) return;
     throw redirect({ to: "/login", search: { redirect: location.href } as never });
   },
+
   component: TabsLayout,
 });
 
@@ -41,21 +45,22 @@ function TabsLayout() {
   // should NOT eject a user that never asked to sign out. In that case we
   // keep the optimistic snapshot and let Supabase retry in the background.
   useEffect(() => {
-    const goLogin = () =>
+    const goLogin = () => {
+      // Homepage is public — never eject guests from "/".
+      if (window.location.pathname === "/") return;
       navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search } as never,
       });
+    };
 
     const handle = (s: ReturnType<typeof authBoot.getState>) => {
       if (!s.ready) return;
-      // Email not confirmed → still a real, explicit problem; sign out + bounce.
       if (s.user && !s.user.email_confirmed_at) {
+        if (window.location.pathname === "/") return;
         void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
         return;
       }
-      // Live user OR an optimistic snapshot → stay put. Don't redirect on a
-      // transient null; the SIGNED_OUT listener below handles real sign-outs.
       if (!s.user && !authBoot.hasOptimisticUser()) goLogin();
     };
     handle(authBoot.getState());
@@ -70,6 +75,7 @@ function TabsLayout() {
       subscription.unsubscribe();
     };
   }, [navigate]);
+
 
 
   // Onboarding check — runs once per authenticated user, not on every nav.

@@ -11,6 +11,8 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { AdSlot } from "@/components/ads/AdSlot";
+
 import { reportClientError } from "@/lib/error-reporter";
 import { useTabSwitchTti } from "@/lib/perf";
 import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
@@ -576,7 +578,9 @@ function RootComponent() {
           }}
         >
           <main id="main-content"><Outlet /></main>
+          {!hideBottomNav && <AdSlot />}
           <SiteFooterLinks />
+
 
         </QueryErrorBoundary>
         </ReportingErrorBoundary>
