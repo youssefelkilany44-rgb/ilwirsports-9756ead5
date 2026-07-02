@@ -244,7 +244,7 @@ function ClientErrorsPage() {
                   {selected.user_agent ?? "—"}
                 </p>
               </div>
-              <OccurrencesPanel errorId={selected.id} />
+              <OccurrencesPanel dedupeKey={selected.dedupe_key ?? selected.id} />
             </div>
           )}
         </DialogContent>
@@ -253,17 +253,17 @@ function ClientErrorsPage() {
   );
 }
 
-function OccurrencesPanel({ errorId }: { errorId: string }) {
+function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
   const fn = useServerFn(getErrorOccurrences);
   const { data, isLoading, error } = useQuery({
-    queryKey: ["error-occurrences", errorId],
-    queryFn: () => fn({ data: { error_id: errorId, limit: 50 } }),
+    queryKey: ["error-occurrences", dedupeKey],
+    queryFn: () => fn({ data: { dedupe_key: dedupeKey, limit: 50 } }),
     staleTime: 15_000,
   });
   return (
     <div>
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
-        Per-occurrence history (last 50)
+        Per-occurrence history (last 50) {data ? `· ${data.affected_users} users · ${data.anonymous_instances} anon browsers` : ""}
       </p>
       {isLoading ? (
         <div className="mt-2 flex items-center gap-2 text-emerald-200/60">
@@ -291,14 +291,14 @@ function OccurrencesPanel({ errorId }: { errorId: string }) {
                     {new Date(o.occurred_at).toLocaleString()}
                   </td>
                   <td className="px-2 py-1 text-emerald-100">
-                    {o.user_id ? (
-                      <span className="inline-flex items-center gap-1"><UserIcon className="h-3 w-3 text-emerald-300" />{o.display_name ?? o.user_id.slice(0, 8)}</span>
+                    {o.who?.kind === "user" ? (
+                      <span className="inline-flex items-center gap-1"><UserIcon className="h-3 w-3 text-emerald-300" />{o.who.label}</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-emerald-200/60"><UsersIcon className="h-3 w-3" />anon · {(o.instance_hash ?? "—").slice(0, 8)}</span>
+                      <span className="inline-flex items-center gap-1 text-emerald-200/60"><UsersIcon className="h-3 w-3" />{o.who?.label ?? "anon"}</span>
                     )}
                   </td>
                   <td className="px-2 py-1 font-mono text-emerald-200/70">{o.route ?? "—"}</td>
-                  <td className="px-2 py-1 text-emerald-200/70">{o.browser_summary ?? "—"}</td>
+                  <td className="px-2 py-1 text-emerald-200/70">{o.user_agent_summary ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
