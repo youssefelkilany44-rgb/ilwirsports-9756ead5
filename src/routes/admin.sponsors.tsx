@@ -1139,11 +1139,20 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   const configMutation = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
+      if (vars.key === "google_ad_slot_id") setGAdServerError("");
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["play-page-config"] });
     },
-    onError: () => toast.error("Couldn't save. Please try again."),
+    onError: (err: unknown, vars) => {
+      const msg = err instanceof Error ? err.message : "Couldn't save. Please try again.";
+      if (vars.key === "google_ad_slot_id") {
+        setGAdServerError(msg);
+        toast.error(`AdSense save failed: ${msg}`);
+      } else {
+        toast.error(msg);
+      }
+    },
   });
 
   const saveKey = (key: string, value: unknown) => configMutation.mutate({ key, value });
