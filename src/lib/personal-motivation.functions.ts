@@ -156,7 +156,27 @@ function recordIssueSnapshot(reason: string, detail: Record<string, unknown>) {
   if (motivationIssueBuffer.length > MOTIVATION_ISSUE_BUFFER_MAX) {
     motivationIssueBuffer.length = MOTIVATION_ISSUE_BUFFER_MAX;
   }
+  // Persist so admins can still see errors after a redeploy. Fire-and-forget
+  // — never fail the caller because logging failed.
+  supabaseAdmin
+    .from("personal_motivation_errors")
+    .insert({
+      at: rec.at,
+      reason: rec.reason,
+      request_id: rec.requestId,
+      session_id: rec.sessionId,
+      user_id: rec.userId,
+      path: rec.path,
+      method: rec.method,
+      user_agent: rec.userAgent,
+      surface: rec.surface,
+      message: rec.message,
+    })
+    .then(({ error }) => {
+      if (error) console.warn("[personal-motivation] persist error log failed", error.message);
+    });
 }
+
 
 function requestMeta() {
   let request: Request | undefined;
