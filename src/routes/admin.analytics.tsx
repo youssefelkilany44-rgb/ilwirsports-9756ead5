@@ -87,11 +87,27 @@ function AdminAnalyticsPage() {
     const stepUsers: Record<number, Set<string>> = {};
     for (const s of STEPS) stepUsers[s.step] = new Set();
     const completedUsers = new Set<string>();
-    const sportPicks: Record<string, number> = {};
-    const droppedAfterPick: Record<string, number> = {};
+  const filteredRows = useMemo(() => {
+    if (!rows) return null;
+    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
+    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    return rows.filter((r) => {
+      const t = new Date(r.created_at).getTime();
+      return t >= fromMs && t <= toMs;
+    });
+  }, [rows, filterFrom, filterTo]);
+
+  const funnel = useMemo(() => {
+    if (!filteredRows) return null;
+    const stepUsers: Record<number, Set<string>> = {};
+    for (const s of STEPS) stepUsers[s.step] = new Set();
+    const completedUsers = new Set<string>();
+    // Unique-user sport picks: each user counted once per sport, no matter how
+    // many times they toggle. Matches how the main funnel counts step users.
+    const sportPickers: Record<string, Set<string>> = {};
     const pickedByUser: Map<string, Set<string>> = new Map();
 
-    for (const r of rows) {
+    for (const r of filteredRows) {
       const uid = r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
       if (r.name === "onboarding_step_viewed") {
         const s = Number(r.props?.step ?? -1);
@@ -101,14 +117,15 @@ function AdminAnalyticsPage() {
       } else if (r.name === "onboarding_sport_selected") {
         const sport = String(r.props?.sport ?? "");
         if (sport) {
-          sportPicks[sport] = (sportPicks[sport] ?? 0) + 1;
+          if (!sportPickers[sport]) sportPickers[sport] = new Set();
+          sportPickers[sport].add(uid);
           if (!pickedByUser.has(uid)) pickedByUser.set(uid, new Set());
           pickedByUser.get(uid)!.add(sport);
         }
       }
     }
 
-    // Drop-off by sport: users who picked sport X but never fired completed.
+    const droppedAfterPick: Record<string, number> = {};
     for (const [uid, sports] of pickedByUser.entries()) {
       if (!completedUsers.has(uid)) {
         for (const s of sports) {
@@ -117,19 +134,19 @@ function AdminAnalyticsPage() {
       }
     }
 
+    const sportPicks: Record<string, number> = {};
+    for (const [sport, users] of Object.entries(sportPickers)) {
+      sportPicks[sport] = users.size;
+    }
+
     const steps = STEPS.map((s) => ({
       ...s,
       count: stepUsers[s.step].size,
     }));
     const completed = completedUsers.size;
 
-    return {
-      steps,
-      completed,
-      sportPicks,
-      droppedAfterPick,
-    };
-  }, [rows]);
+    return { steps, completed, sportPicks, droppedAfterPick };
+  }, [filteredRows]);
 
   if (err) {
     return <div className="p-6 text-rose-300">Failed to load: {err}</div>;
