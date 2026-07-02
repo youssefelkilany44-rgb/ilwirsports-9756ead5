@@ -224,7 +224,7 @@ function ClientErrorsPage() {
       </section>
 
       {/* Table */}
-      <section className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
+      <section ref={tableRef as any} id="client-errors-table" className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]">
         {isLoading ? (
           <div className="grid place-items-center py-16 text-emerald-200/60">
             <Loader2 className="h-5 w-5 animate-spin" />
@@ -239,33 +239,63 @@ function ClientErrorsPage() {
                 <th className="px-3 py-2">Source</th>
                 <th className="px-3 py-2">Message</th>
                 <th className="px-3 py-2">Route</th>
+                <th className="px-3 py-2">User</th>
                 <th className="px-3 py-2 text-right">Count</th>
                 <th className="px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
-              {(data ?? []).map((r) => (
-                <tr
-                  key={r.id}
-                  className="cursor-pointer border-t border-emerald-300/5 hover:bg-emerald-300/5"
-                  onClick={() => setSelected(r)}
-                >
-                  <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
-                    {new Date(r.last_seen_at).toLocaleString()}
-                  </td>
-                  <td className="px-3 py-2 text-emerald-300">{r.source ?? "—"}</td>
-                  <td className="max-w-[420px] truncate px-3 py-2 text-emerald-50">{r.message}</td>
-                  <td className="px-3 py-2 font-mono text-emerald-200/70">{r.route ?? "—"}</td>
-                  <td className="px-3 py-2 text-right font-mono text-emerald-50">{r.occurrences}</td>
-                  <td className="px-3 py-2 text-emerald-200/40">
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </td>
-                </tr>
-              ))}
+              {(data ?? []).map((r) => {
+                const highlighted = !!r.user_id && r.user_id === highlightUser;
+                return (
+                  <tr
+                    key={r.id}
+                    data-user-id={r.user_id ?? ""}
+                    className={`cursor-pointer border-t border-emerald-300/5 hover:bg-emerald-300/5 transition-shadow duration-500 ${highlighted ? "ring-2 ring-emerald-400/70 shadow-[0_0_0_4px_rgba(16,185,129,0.15)]" : ""}`}
+                    onClick={() => setSelected(r)}
+                  >
+                    <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
+                      {new Date(r.last_seen_at).toLocaleString()}
+                    </td>
+                    <td className="px-3 py-2 text-emerald-300">{r.source ?? "—"}</td>
+                    <td className="max-w-[380px] truncate px-3 py-2 text-emerald-50">{r.message}</td>
+                    <td className="px-3 py-2 font-mono text-emerald-200/70">{r.route ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-[11px] text-emerald-200/70">
+                      {r.user_id ? (
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <span title={r.user_id}>{r.user_id.slice(0, 8)}…</span>
+                          <button
+                            onClick={() => jumpToUser(r.user_id!)}
+                            className="rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-emerald-100 hover:bg-emerald-300/20"
+                            title="Filter client_errors to this user and scroll"
+                          >
+                            client_errors
+                          </button>
+                          <Link
+                            to="/admin/personal-motivation-errors"
+                            search={{ userId: r.user_id } as any}
+                            className="inline-flex items-center gap-0.5 rounded border border-emerald-300/20 bg-emerald-300/10 px-1.5 py-0.5 text-[10px] text-emerald-100 hover:bg-emerald-300/20"
+                            title="Open personal_motivation_errors for this user"
+                          >
+                            motivation <ExternalLink className="h-2.5 w-2.5" />
+                          </Link>
+                        </div>
+                      ) : (
+                        <span className="text-emerald-200/40">anon</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono text-emerald-50">{r.occurrences}</td>
+                    <td className="px-3 py-2 text-emerald-200/40">
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
       </section>
+
 
       <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
         <DialogContent className="max-w-2xl">
