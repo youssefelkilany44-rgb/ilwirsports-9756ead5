@@ -54,6 +54,7 @@ import {
   Pin,
   PinOff,
   ChevronDown,
+  ScrollText,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin")({
