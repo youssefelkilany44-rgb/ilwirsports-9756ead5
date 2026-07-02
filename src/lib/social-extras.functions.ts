@@ -16,6 +16,7 @@ export type FriendRequestRow = {
   username: string | null;
   avatar_url: string | null;
   display_tier: string | null;
+  is_verified: boolean;
   created_at: string;
 };
 
