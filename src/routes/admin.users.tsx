@@ -59,7 +59,13 @@ import {
 } from "lucide-react";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
 import { UsersAnalytics } from "@/components/admin/UsersAnalytics";
-import { SupportChat } from "@/components/support/SupportChat";
+import {
+  PccActivityTab,
+  PccSessionsTab,
+  PccPaymentsTab,
+  PccSupportTab,
+} from "@/components/admin/PlayerCommandSheetTabs";
+import { Activity, CalendarDays, CreditCard } from "lucide-react";
 
 type PccTab = "directory" | "live" | "atlas" | "insights";
 const TAB_VALUES: readonly PccTab[] = ["directory", "live", "atlas", "insights"] as const;
@@ -490,7 +496,14 @@ function PlayerCommandSheet({
 }) {
   const open = !!userId;
   const [sheetTab, setSheetTab] = useState<
-    "overview" | "support" | "errors" | "safety" | "roles"
+    | "overview"
+    | "activity"
+    | "sessions"
+    | "payments"
+    | "support"
+    | "errors"
+    | "safety"
+    | "roles"
   >("overview");
   const [suspendOpen, setSuspendOpen] = useState(false);
 
