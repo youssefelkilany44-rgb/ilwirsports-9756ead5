@@ -233,6 +233,8 @@ export function AdsterraNativeBanner({
           <div
             role="alert"
             data-testid="play-adsterra-error"
+            data-adsterra-failure-kind={state}
+            data-retry-count={retryTick}
             className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] px-4 py-3 text-[12px] text-amber-100"
             style={{ width: "100%" }}
           >
@@ -243,6 +245,7 @@ export function AdsterraNativeBanner({
               <button
                 type="button"
                 onClick={handleRetry}
+                data-testid="play-adsterra-retry"
                 aria-label="Retry loading sponsored advertisement"
                 className="rounded-md border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-50 transition hover:bg-amber-500/20 focus:outline-none focus:ring-2 focus:ring-amber-400/60"
               >
@@ -252,11 +255,33 @@ export function AdsterraNativeBanner({
             <div className="mt-1.5 text-amber-100/90">
               {lastError || "The ad script could not be loaded."}
             </div>
-            {lastEventAt && (
-              <div className="mt-0.5 text-[10px] text-amber-200/60">
-                Last event: {lastEventAt}
-              </div>
-            )}
+            {/* Detailed diagnostics: failure kind, script URL, container id, retry count. */}
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 font-mono text-[10px] text-amber-200/70">
+              <dt className="opacity-70">kind:</dt>
+              <dd data-testid="play-adsterra-diag-kind">
+                {state === "timeout"
+                  ? `timeout (>${Math.round(LOAD_TIMEOUT_MS / 1000)}s)`
+                  : state === "blocked"
+                    ? "blocked (ad blocker / consent)"
+                    : "script error"}
+              </dd>
+              <dt className="opacity-70">script_url:</dt>
+              <dd className="break-all" data-testid="play-adsterra-diag-url">
+                {scriptUrl || "—"}
+              </dd>
+              <dt className="opacity-70">container_id:</dt>
+              <dd className="break-all" data-testid="play-adsterra-diag-cid">
+                {containerId || "—"}
+              </dd>
+              <dt className="opacity-70">retries:</dt>
+              <dd data-testid="play-adsterra-diag-retries">{retryTick}</dd>
+              {lastEventAt && (
+                <>
+                  <dt className="opacity-70">last event:</dt>
+                  <dd data-testid="play-adsterra-diag-last">{lastEventAt}</dd>
+                </>
+              )}
+            </dl>
           </div>
         )}
       </div>
