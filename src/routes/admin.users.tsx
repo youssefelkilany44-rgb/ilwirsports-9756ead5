@@ -421,6 +421,35 @@ function PlayerCommandCenterPage() {
                           </div>
                         </div>
                       </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex flex-col items-start gap-1">
+                          {kindBadge(kind)}
+                          <select
+                            value={kind}
+                            disabled={classifyMut.isPending}
+                            onChange={(e) => {
+                              const next = e.target.value as any;
+                              if (next === kind) return;
+                              const reason = window.prompt(
+                                `Reclassify ${r.display_name || r.username || r.id.slice(0, 8)} as "${next}". Optional short reason:`,
+                                "",
+                              );
+                              if (reason === null) return;
+                              classifyMut.mutate({
+                                userId: r.id,
+                                kind: next,
+                                reason: reason.trim() || null,
+                              });
+                            }}
+                            className="h-6 rounded border border-emerald-900/40 bg-emerald-950/40 px-1 text-[10px] text-emerald-100"
+                          >
+                            <option value="real">Real</option>
+                            <option value="internal">Internal</option>
+                            <option value="test">Test</option>
+                            <option value="needs_classification">Needs classification</option>
+                          </select>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-sm text-emerald-200/70">{r.city ?? "—"}</TableCell>
                       <TableCell className="text-xs">
                         {(r.roles ?? []).length ? (
