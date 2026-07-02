@@ -893,7 +893,11 @@ function PlayPage() {
       {/* SECTION 7 — SPONSORS + ADSTERRA */}
       <PlaySponsorSection />
 
+      {/* SECTION 7b — GOOGLE ADSENSE (in-page placement, in addition to global) */}
+      <AdSlot paddingX={24} />
+
       {/* SECTION 8 — FOOTER */}
+
       <footer
         style={{
           padding: "20px 24px calc(28px + env(safe-area-inset-bottom))",
