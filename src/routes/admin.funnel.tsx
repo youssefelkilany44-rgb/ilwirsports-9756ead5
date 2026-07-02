@@ -36,10 +36,13 @@ const RANGES = [
 type RangeKey = (typeof RANGES)[number]["key"];
 
 const STAGES = [
-  { key: "join_intent", label: "Join intent", sub: "session_participants row exists" },
-  { key: "join_confirmed_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
-  { key: "payment_confirmed", label: "Payment confirmed", sub: "paid flow only · participant_payments.status = approved" },
-  { key: "attended", label: "Attended", sub: "attended_at written / status = attended" },
+  { key: "participant_record", label: "Participant record created", sub: "session_participants persisted row (real journey, not a browser tap)" },
+  { key: "on_roster_or_waitlist", label: "On roster / waitlist", sub: "status ∈ joined · waitlist · attended" },
+  { key: "payment_not_started", label: "Paid — payment not started", sub: "paid session, no participant_payments row (checkout friction)" },
+  { key: "payment_pending", label: "Payment pending", sub: "status ∈ pending · reupload_requested (review/provider delay)" },
+  { key: "payment_approved", label: "Payment approved", sub: "participant_payments.status = approved" },
+  { key: "payment_rejected", label: "Payment rejected", sub: "participant_payments.status = rejected" },
+  { key: "attended", label: "Attendance confirmed", sub: "session_participants.attended_at (QR / manual check-in)" },
 ] as const;
 
 function FunnelPage() {
@@ -68,26 +71,44 @@ function FunnelPage() {
 
   const cols = data
     ? [
-        { title: "All", tone: "emerald" as const, counts: data.all as Record<string, number> },
+        {
+          title: "All",
+          tone: "emerald" as const,
+          counts: {
+            participant_record: data.all.participant_record,
+            on_roster_or_waitlist: data.all.on_roster_or_waitlist,
+            payment_not_started: data.paid.payment_not_started,
+            payment_pending: data.paid.payment_pending,
+            payment_approved: data.paid.payment_approved,
+            payment_rejected: data.paid.payment_rejected,
+            attended: data.all.attended,
+          } as Record<string, number>,
+        },
         {
           title: "Free flow",
           tone: "cyan" as const,
           counts: {
-            join_intent: data.free.join_intent,
-            join_confirmed_or_waitlist: data.free.join_confirmed_or_waitlist,
-            payment_confirmed: 0,
+            participant_record: data.free.participant_record,
+            on_roster_or_waitlist: data.free.on_roster_or_waitlist,
+            payment_not_started: 0,
+            payment_pending: 0,
+            payment_approved: 0,
+            payment_rejected: 0,
             attended: data.free.attended,
-          },
+          } as Record<string, number>,
         },
         {
           title: "Paid flow",
           tone: "gold" as const,
           counts: {
-            join_intent: data.paid.join_intent,
-            join_confirmed_or_waitlist: data.paid.join_confirmed_or_waitlist,
-            payment_confirmed: data.paid.payment_confirmed,
+            participant_record: data.paid.participant_record,
+            on_roster_or_waitlist: data.paid.on_roster_or_waitlist,
+            payment_not_started: data.paid.payment_not_started,
+            payment_pending: data.paid.payment_pending,
+            payment_approved: data.paid.payment_approved,
+            payment_rejected: data.paid.payment_rejected,
             attended: data.paid.attended,
-          },
+          } as Record<string, number>,
         },
       ]
     : [];
@@ -96,12 +117,15 @@ function FunnelPage() {
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
         title="Join Funnel — REAL session-joining lifecycle"
-        storageKey="funnel-truth-v2"
-        summary="Unique-journey funnel keyed on (user, session). Repeated Join taps CANNOT inflate these numbers. Sources: session_participants (intent + confirmed/waitlist + attended_at) and participant_payments (payment_confirmed). QR/chat/XP are NOT stages here — they are supporting diagnostics only."
+        storageKey="funnel-truth-v3"
+        summary="Unique-journey funnel keyed on (user, session) from session_participants — a persisted record, NOT a browser tap. Free vs Paid is set by the session's actual fee (sessions.fee_cents), never by the presence of a payment row. Paid participants with no payment_payments row are 'Paid — payment not started' (checkout friction), not free."
         bullets={[
-          "Intent high, confirmed low → joining/slot/payment friction on that specific screen.",
-          "Confirmed high, attended low → reminder/RSVP/venue/check-in friction.",
-          "Attendance healthy but browser events missing = telemetry gap, not player drop-off.",
+          "Paid, payment not started ↑ → checkout / receipt / payment-choice friction.",
+          "Payment pending ↑ → review queue or provider delay (pending + reupload_requested).",
+          "Payment rejected ↑ → failed receipt / payment resolution flow.",
+          "Attendance = session_participants.attended_at (QR / manual check-in). attendance_audit_log corroborates.",
+          "Zero attendance in range = no server-confirmed check-ins recorded — NOT proof players dropped off.",
+          "Browser join taps are advisory telemetry only; they never drive stage counts.",
         ]}
       />
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -184,6 +208,22 @@ function FunnelPage() {
           ))}
         </div>
       )}
+
+      {data && (
+        <section className="rounded-xl border border-emerald-900/40 bg-black/20 p-3 text-[11px] text-emerald-200/70">
+          <p className="mb-1 font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+            Supporting diagnostics (advisory, not funnel stages)
+          </p>
+          <ul className="space-y-0.5">
+            <li>Observed browser join taps in range: <span className="tabular-nums text-emerald-100">{data.supporting.browser_join_taps.toLocaleString()}</span></li>
+            <li>attendance_audit_log server-confirmed check-ins: <span className="tabular-nums text-emerald-100">{data.supporting.attendance_audit_checkins.toLocaleString()}</span></li>
+            {data.all.attended === 0 && (
+              <li className="text-amber-200/80">No server-confirmed check-ins recorded in this range.</li>
+            )}
+          </ul>
+          <p className="mt-1 text-[10px] text-emerald-200/40">{data.supporting.note}</p>
+        </section>
+      )}
     </div>
   );
 }
@@ -222,7 +262,12 @@ function FunnelColumn({
           const pctOfTop = top > 0 ? (value / top) * 100 : 0;
           const prev = i > 0 ? counts[STAGES[i - 1].key] || 0 : value;
           const drop = i > 0 && prev > 0 ? ((prev - value) / prev) * 100 : 0;
-          const isPaymentRowForFree = title === "Free flow" && s.key === "payment_confirmed";
+          const isPaymentRowForFree =
+            title === "Free flow" &&
+            (s.key === "payment_not_started" ||
+              s.key === "payment_pending" ||
+              s.key === "payment_approved" ||
+              s.key === "payment_rejected");
           return (
             <div key={s.key}>
               {i > 0 && !isPaymentRowForFree && (
