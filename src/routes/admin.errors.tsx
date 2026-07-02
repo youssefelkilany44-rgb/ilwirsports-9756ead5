@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getErrorOccurrences } from "@/lib/admin-truth.functions";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
 import { Loader2, Search, RefreshCw, ChevronRight, Users as UsersIcon, User as UserIcon } from "lucide-react";
 import {
   Dialog,
