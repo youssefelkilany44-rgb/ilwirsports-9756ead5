@@ -47,6 +47,27 @@ export const Route = createFileRoute("/api/public/log-error")({
           d.dedupeKey ??
           `${source}:${d.message.slice(0, 120)}`;
 
+        // Normalize route to pathname only (drop query/hash — may hold PII/tokens).
+        let routePath: string | null = null;
+        if (d.url) {
+          try {
+            const u = d.url.startsWith("http") ? new URL(d.url) : new URL(d.url, "https://x");
+            routePath = u.pathname.slice(0, 300);
+          } catch {
+            routePath = d.url.split(/[?#]/)[0].slice(0, 300);
+          }
+        }
+
+        // Strip sensitive-looking context keys before persisting.
+        const SENSITIVE = /pass|token|secret|auth|cookie|bearer|otp|pin|card|cvv|ssn|email|phone/i;
+        const safeCtx: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(d.context ?? {})) {
+          if (SENSITIVE.test(k)) continue;
+          if (typeof v === "string" && v.length > 500) safeCtx[k] = v.slice(0, 500) + "…";
+          else if (typeof v === "object" && v !== null) continue; // no nested objects
+          else safeCtx[k] = v;
+        }
+
         const now = Date.now();
         const last = recent.get(dedupeKey);
         if (last && now - last < DEDUPE_MS) return Response.json({ ok: true, deduped: true });
@@ -64,10 +85,10 @@ export const Route = createFileRoute("/api/public/log-error")({
             _source: source,
             _message: d.message.slice(0, 2000),
             _stack: d.stack ? d.stack.slice(0, 8000) : null,
-            _route: d.url ?? null,
-            _user_agent: d.userAgent ?? "browser",
+            _route: routePath,
+            _user_agent: (d.userAgent ?? "browser").slice(0, 200),
             _session_id: null,
-            _context: { phase: d.phase ?? null, ...(d.context ?? {}) } as never,
+            _context: { phase: d.phase ?? null, ...safeCtx } as never,
             _dedupe_key: dedupeKey,
           };
           const { error } = await supabaseAdmin.rpc(
