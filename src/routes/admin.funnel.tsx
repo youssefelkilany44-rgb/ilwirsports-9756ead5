@@ -73,10 +73,10 @@ function FunnelPage() {
   return (
     <div className="space-y-6 p-4 md:p-6">
       <AdminTabGuide
-        title="Join Funnel"
+        title="Join Funnel — session joining, not sign-up"
         storageKey="funnel"
-        summary="See where users drop off across the join → QR scan → chat → XP rewards journey. Sharp drop between two steps usually means a bug or UX regression in that specific screen."
-        bullets={["Click any step to see the segment of users who stopped there."]}
+        summary="This tracks what happens AFTER a user joins a session: Join attempt → Join success → QR unlocked → Chat unlocked → XP granted. It is NOT the sign-up onboarding wizard — that lives on the Analytics page. A sharp drop between two steps here usually means a bug or UX regression on that specific screen."
+        bullets={["Use the range buttons to compare 24h / 7d / 30d.", "Free vs paid split shows whether payment friction is the bottleneck."]}
       />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
