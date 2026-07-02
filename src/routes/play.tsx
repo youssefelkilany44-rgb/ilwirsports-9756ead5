@@ -1122,7 +1122,7 @@ function PlayPage() {
             ))}
             <button
               type="button"
-              onClick={() => setShowIosModal(false)}
+              onClick={() => { setShowIosModal(false); triggerCelebrate(); }}
               style={{
                 width: "100%",
                 height: 48,
