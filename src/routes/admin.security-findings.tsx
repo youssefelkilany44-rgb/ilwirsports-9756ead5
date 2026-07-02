@@ -99,9 +99,31 @@ function SecurityFindingsScreen() {
   const fnDelW = useServerFn(deleteLinterWarning);
   const fnMeta = useServerFn(setSecurityScanMeta);
 
+  const [fPage, setFPage] = useState(1);
+  const [fSort, setFSort] = useState<"added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name">("added_at");
+  const [fDir, setFDir] = useState<"asc" | "desc">("desc");
+  const [fStatus, setFStatus] = useState<"all" | "open" | "fixed" | "ignored">("all");
+  const [wPage, setWPage] = useState(1);
+  const [wSort, setWSort] = useState<"seen_at" | "code" | "label" | "target">("seen_at");
+  const [wDir, setWDir] = useState<"asc" | "desc">("desc");
+  const PAGE_SIZE = 50;
+
   const { data, isFetching, refetch } = useQuery({
-    queryKey: ["admin", "security-findings"],
-    queryFn: () => fnList(),
+    queryKey: ["admin", "security-findings", fPage, fSort, fDir, fStatus, wPage, wSort, wDir],
+    queryFn: () =>
+      fnList({
+        data: {
+          findingsPage: fPage,
+          findingsPageSize: PAGE_SIZE,
+          findingsSort: fSort,
+          findingsDir: fDir,
+          findingsStatus: fStatus,
+          warningsPage: wPage,
+          warningsPageSize: PAGE_SIZE,
+          warningsSort: wSort,
+          warningsDir: wDir,
+        },
+      }),
     staleTime: 15_000,
   });
 
@@ -111,6 +133,8 @@ function SecurityFindingsScreen() {
 
   const findings = data?.findings ?? [];
   const warnings = data?.warnings ?? [];
+  const findingsTotal = data?.findingsTotal ?? findings.length;
+  const warningsTotal = data?.warningsTotal ?? warnings.length;
   const meta: ScanMetaRow =
     data?.meta ?? { last_scan_at: null, last_scan_status: "idle", last_scan_note: "" };
 
@@ -314,6 +338,16 @@ function SecurityFindingsScreen() {
 
       <FindingsSection
         findings={findings}
+        total={findingsTotal}
+        page={fPage}
+        pageSize={PAGE_SIZE}
+        sort={fSort}
+        dir={fDir}
+        status={fStatus}
+        onPageChange={setFPage}
+        onSortChange={(s) => { setFSort(s); setFPage(1); }}
+        onDirChange={(d) => { setFDir(d); setFPage(1); }}
+        onStatusChange={(s) => { setFStatus(s); setFPage(1); }}
         onAdd={(f) => addM.mutate(f)}
         onUpdate={(id, patch) => updM.mutate({ id, ...patch })}
         onRemove={(id) => delM.mutate(id)}
@@ -322,9 +356,18 @@ function SecurityFindingsScreen() {
 
       <LinterSection
         warnings={warnings}
+        total={warningsTotal}
+        page={wPage}
+        pageSize={PAGE_SIZE}
+        sort={wSort}
+        dir={wDir}
+        onPageChange={setWPage}
+        onSortChange={(s) => { setWSort(s); setWPage(1); }}
+        onDirChange={(d) => { setWDir(d); setWPage(1); }}
         onAdd={(w) => addWM.mutate(w)}
         onRemove={(id) => delWM.mutate(id)}
       />
+
 
       <FindingDetailDialog finding={detail} onClose={() => setDetail(null)} />
     </div>
@@ -451,14 +494,38 @@ type NewFindingDraft = {
   description: string;
 };
 
+type FindingSortKey = "added_at" | "updated_at" | "severity" | "status" | "title" | "scanner_name";
+type SortDir = "asc" | "desc";
+type FindingStatusFilter = "all" | "open" | "fixed" | "ignored";
+
 function FindingsSection({
   findings,
+  total,
+  page,
+  pageSize,
+  sort,
+  dir,
+  status,
+  onPageChange,
+  onSortChange,
+  onDirChange,
+  onStatusChange,
   onAdd,
   onUpdate,
   onRemove,
   onView,
 }: {
   findings: FindingRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  sort: FindingSortKey;
+  dir: SortDir;
+  status: FindingStatusFilter;
+  onPageChange: (p: number) => void;
+  onSortChange: (s: FindingSortKey) => void;
+  onDirChange: (d: SortDir) => void;
+  onStatusChange: (s: FindingStatusFilter) => void;
   onAdd: (f: NewFindingDraft) => void;
   onUpdate: (id: string, patch: Partial<Pick<FindingRow, "status">>) => void;
   onRemove: (id: string) => void;
@@ -487,15 +554,49 @@ function FindingsSection({
     setDraft({ ...draft, internal_id: "", title: "", description: "" });
   };
 
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Persisted findings ({findings.length})</CardTitle>
+        <CardTitle className="text-base">Persisted findings ({total})</CardTitle>
         <CardDescription>
           Tracked by <code className="text-emerald-300">internal_id</code> in the database so they survive across devices and admins.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
+          <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
+          <Select value={sort} onValueChange={(v) => onSortChange(v as FindingSortKey)}>
+            <SelectTrigger className="h-8 w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["added_at","updated_at","severity","status","title","scanner_name"] as FindingSortKey[]).map((k) => (
+                <SelectItem key={k} value={k}>{k}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={dir} onValueChange={(v) => onDirChange(v as SortDir)}>
+            <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">desc</SelectItem>
+              <SelectItem value="asc">asc</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={status} onValueChange={(v) => onStatusChange(v as FindingStatusFilter)}>
+            <SelectTrigger className="h-8 w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["all","open","fixed","ignored"] as FindingStatusFilter[]).map((s) => (
+                <SelectItem key={s} value={s}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Prev</Button>
+            <span className="px-2">Page {page} / {pageCount}</span>
+            <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+          </div>
+        </div>
+
         <div className="grid gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3 sm:grid-cols-2">
           <Input
             placeholder="internal_id (e.g. profiles_payout_fields_public)"
@@ -609,12 +710,30 @@ function FindingsSection({
 
 type NewLinterDraft = { code: string; label: string; target: string; note?: string };
 
+type WarningSortKey = "seen_at" | "code" | "label" | "target";
+
 function LinterSection({
   warnings,
+  total,
+  page,
+  pageSize,
+  sort,
+  dir,
+  onPageChange,
+  onSortChange,
+  onDirChange,
   onAdd,
   onRemove,
 }: {
   warnings: LinterWarningRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  sort: WarningSortKey;
+  dir: SortDir;
+  onPageChange: (p: number) => void;
+  onSortChange: (s: WarningSortKey) => void;
+  onDirChange: (d: SortDir) => void;
   onAdd: (w: NewLinterDraft) => void;
   onRemove: (id: string) => void;
 }) {
@@ -646,18 +765,44 @@ function LinterSection({
     setDraft({ ...draft, target: "", note: "" });
   };
 
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <AlertTriangle className="h-4 w-4 text-amber-300" />
-          Linter diagnostics ({warnings.length})
+          Linter diagnostics ({total})
         </CardTitle>
         <CardDescription>
           Non-persisted warnings (e.g. RLS Policy Always True, Extension in Public) captured from the external linter.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
+          <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
+          <Select value={sort} onValueChange={(v) => onSortChange(v as WarningSortKey)}>
+            <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(["seen_at","code","label","target"] as WarningSortKey[]).map((k) => (
+                <SelectItem key={k} value={k}>{k}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={dir} onValueChange={(v) => onDirChange(v as SortDir)}>
+            <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desc">desc</SelectItem>
+              <SelectItem value="asc">asc</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="ml-auto flex items-center gap-1">
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>Prev</Button>
+            <span className="px-2">Page {page} / {pageCount}</span>
+            <Button size="sm" variant="outline" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>Next</Button>
+          </div>
+        </div>
+
         <div className="grid gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3 sm:grid-cols-2">
           <Select
             value={draft.code}
