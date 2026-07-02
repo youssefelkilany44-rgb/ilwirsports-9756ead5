@@ -188,13 +188,9 @@ function AdminAnalyticsPage() {
   };
 
   const exportEvents = () => {
-    if (!rows) return;
-    const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
-    const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
+    if (!filteredRows) return;
     const stepNum = filterStep === "all" ? null : Number(filterStep);
-    const filtered = rows.filter((r) => {
-      const t = new Date(r.created_at).getTime();
-      if (t < fromMs || t > toMs) return false;
+    const filtered = filteredRows.filter((r) => {
       if (stepNum != null) {
         const s = (r.props && (r.props as any).step) as number | undefined;
         if (s !== stepNum) return false;
