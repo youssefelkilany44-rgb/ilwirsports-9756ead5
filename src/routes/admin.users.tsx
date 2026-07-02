@@ -133,6 +133,13 @@ function PlayerCommandCenterPage() {
   const classificationsFn = useServerFn(getAccountClassificationsForUsers);
   const classCountsFn = useServerFn(getAccountClassificationCounts);
   const classifyFn = useServerFn(classifyAccount);
+  const integrityFn = useServerFn(getProfileIntegrityReport);
+  const integrityQ = useQuery({
+    queryKey: ["admin-profile-integrity"],
+    queryFn: () => integrityFn(),
+    staleTime: 60_000,
+  });
+  const [integrityOpen, setIntegrityOpen] = React.useState(false);
 
   const queryKey = ["admin-users", searchApplied, city, signupSince, suspendedOnly, page];
   const listQ = useQuery({
