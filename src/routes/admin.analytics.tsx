@@ -82,11 +82,6 @@ function AdminAnalyticsPage() {
     })();
   }, []);
 
-  const funnel = useMemo(() => {
-    if (!rows) return null;
-    const stepUsers: Record<number, Set<string>> = {};
-    for (const s of STEPS) stepUsers[s.step] = new Set();
-    const completedUsers = new Set<string>();
   const filteredRows = useMemo(() => {
     if (!rows) return null;
     const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
