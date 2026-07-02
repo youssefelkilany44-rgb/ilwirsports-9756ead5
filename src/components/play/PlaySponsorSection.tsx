@@ -287,11 +287,15 @@ export function PlaySponsorSection() {
   const googleAdSlot = googleAdEnabled && googleAdIsReal ? googleAdSlotIdTrim : undefined;
 
   const dtoSponsors = sponsors.map(toSponsorDTO);
+  const sponsorsLoading = sponsorsQ.isLoading;
+  const configLoading = configQ.isLoading;
 
   return (
     <>
       {/* BLOCK 1 — Sponsor showcase ("Powered by") via PartnerWall */}
-      {dtoSponsors.length > 0 && (
+      {sponsorsLoading ? (
+        <PartnerWallSkeleton />
+      ) : dtoSponsors.length > 0 ? (
         <SafeBlock name="sponsors">
           <section
             data-testid="play-sponsor-section"
@@ -301,17 +305,26 @@ export function PlaySponsorSection() {
             <PartnerWall sponsors={dtoSponsors} label="Powered by" />
           </section>
         </SafeBlock>
-      )}
+      ) : null}
 
       {/* BLOCK 2 — Google AdSense (always mounted; premium placeholder if disabled/invalid) */}
-      <SafeBlock name="adsense">
-        <AdSlot paddingX={24} slotId={googleAdSlot} />
-      </SafeBlock>
+      {configLoading ? (
+        <AdBlockSkeleton />
+      ) : (
+        <SafeBlock name="adsense">
+          <AdSlot paddingX={24} slotId={googleAdSlot} />
+        </SafeBlock>
+      )}
 
       {/* BLOCK 3 — Adsterra Native Banner (always mounted; placeholder if disabled/invalid) */}
-      <SafeBlock name="adsterra">
-        <AdsterraBlock enabled={cfg.adEnabled} scriptId={cfg.adScriptId} paddingX={24} />
-      </SafeBlock>
+      {configLoading ? (
+        <AdBlockSkeleton />
+      ) : (
+        <SafeBlock name="adsterra">
+          <AdsterraBlock enabled={cfg.adEnabled} scriptId={cfg.adScriptId} paddingX={24} />
+        </SafeBlock>
+      )}
     </>
   );
 }
+
