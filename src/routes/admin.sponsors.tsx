@@ -1105,7 +1105,9 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
   const gAdEnabled = config.google_ad_enabled === true;
   const gAdSlotId = typeof config.google_ad_slot_id === "string" ? (config.google_ad_slot_id as string) : "";
   const [gAdSlotDraft, setGAdSlotDraft] = useState<string>("");
+  const [gAdServerError, setGAdServerError] = useState<string>("");
   useEffect(() => { setGAdSlotDraft(gAdSlotId); }, [gAdSlotId]);
+  useEffect(() => { setGAdServerError(""); }, [gAdSlotDraft]);
 
   // /play action-grid links (admin-editable)
   // Normalize: merge stored links with defaults so missing fields backfill
@@ -1137,11 +1139,20 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
   const configMutation = useMutation({
     mutationFn: (vars: { key: string; value: unknown }) => saveConfig({ data: vars }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
+      if (vars.key === "google_ad_slot_id") setGAdServerError("");
       toast.success("Saved");
       qc.invalidateQueries({ queryKey: ["play-page-config"] });
     },
-    onError: () => toast.error("Couldn't save. Please try again."),
+    onError: (err: unknown, vars) => {
+      const msg = err instanceof Error ? err.message : "Couldn't save. Please try again.";
+      if (vars.key === "google_ad_slot_id") {
+        setGAdServerError(msg);
+        toast.error(`AdSense save failed: ${msg}`);
+      } else {
+        toast.error(msg);
+      }
+    },
   });
 
   const saveKey = (key: string, value: unknown) => configMutation.mutate({ key, value });
@@ -1264,15 +1275,29 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           const valid = !isPlaceholder && isFormatOk;
           const dirty = trimmed !== gAdSlotId.trim();
           const savedValid = !!gAdSlotId && /^\d{9,11}$/.test(gAdSlotId) && !gAdSlotId.startsWith("REPLACE_");
-          const errMsg = !trimmed
-            ? "Slot ID is required."
-            : isPlaceholder
-              ? "Slot ID looks like a placeholder — enter your real AdSense slot ID."
-              : !isFormatOk
-                ? "Slot ID must be 9–11 numeric digits."
-                : "";
+          // Live status reflects the *current* toggle + draft (not just saved value)
+          const liveReal = gAdEnabled && valid;
+          const errMsg = gAdServerError
+            ? gAdServerError
+            : !trimmed
+              ? "Slot ID is required."
+              : isPlaceholder
+                ? "Slot ID looks like a placeholder — enter your real AdSense slot ID."
+                : !isFormatOk
+                  ? "Slot ID must be 9–11 numeric digits."
+                  : "";
+          const showErr = !valid || !!gAdServerError;
           return (
             <>
+              {/* Live AdSlot status pill */}
+              <div
+                aria-live="polite"
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${liveReal ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200" : "border-amber-400/50 bg-amber-500/10 text-amber-100"}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${liveReal ? "bg-emerald-400" : "bg-amber-400"}`} />
+                AdSlot status: {liveReal ? "Real" : "Placeholder"}
+              </div>
+
               {gAdEnabled && (
                 <div>
                   <label htmlFor="gad-slot-id-input" className="block text-[11px] uppercase tracking-wider text-emerald-200/60">
@@ -1285,23 +1310,23 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                       inputMode="numeric"
                       value={gAdSlotDraft}
                       placeholder="e.g. 1234567890"
-                      aria-invalid={!valid}
-                      aria-describedby={!valid ? "gad-slot-id-error" : undefined}
+                      aria-invalid={showErr}
+                      aria-describedby={showErr ? "gad-slot-id-error" : undefined}
                       onChange={(e) => setGAdSlotDraft(e.target.value)}
-                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${valid ? "border-emerald-900/40 focus:border-emerald-400/40" : "border-amber-400/60 focus:border-amber-400/80"}`}
+                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${showErr ? "border-amber-400/60 focus:border-amber-400/80" : "border-emerald-900/40 focus:border-emerald-400/40"}`}
                     />
                     <button
                       type="button"
-                      disabled={!valid || !dirty || cfg.isLoading}
-                      onClick={() => { saveKey("google_ad_slot_id", trimmed); toast.success("AdSense slot ID saved."); }}
+                      disabled={!valid || !dirty || cfg.isLoading || configMutation.isPending}
+                      onClick={() => saveKey("google_ad_slot_id", trimmed)}
                       className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Save
+                      {configMutation.isPending ? "Saving…" : "Save"}
                     </button>
                   </div>
-                  {!valid && (
+                  {showErr && (
                     <p id="gad-slot-id-error" role="alert" className="mt-2 rounded-md border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-                      ⚠️ {errMsg} The premium fallback card renders until a valid ID is saved.
+                      ⚠️ {errMsg} {gAdServerError ? "Server rejected the value — fix and save again." : "The premium fallback card renders until a valid ID is saved."}
                     </p>
                   )}
                 </div>
