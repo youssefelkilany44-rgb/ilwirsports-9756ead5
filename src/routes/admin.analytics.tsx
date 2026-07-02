@@ -927,7 +927,8 @@ function UserDebugPanel({
               </table>
             </div>
           </div>
-          <div>
+          <div id="user-debug-motivation-errors" className="scroll-mt-4">
+
             <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
               Personal-motivation errors ({motivationErrs?.length ?? 0}) — from personal_motivation_errors
             </div>
