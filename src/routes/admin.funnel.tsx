@@ -131,9 +131,14 @@ function FunnelPage() {
       </header>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
-          {(error as Error).message}
-        </div>
+        <>
+          <AdminAccessDeniedNotice surface="Join Funnel truth read" error={error} />
+          {!isAdminDenied(error) && (
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+              {(error as Error).message}
+            </div>
+          )}
+        </>
       )}
 
       {isLoading ? (
