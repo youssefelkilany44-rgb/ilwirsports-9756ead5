@@ -9,14 +9,19 @@ export type TabGuideKey =
   | "dashboard"
   | "analytics"
   | "users"
+  | "players"
   | "roles"
   | "store"
   | "orders"
   | "payments"
   | "notifications"
+  | "campaigns"
   | "venues"
   | "support"
-  | "reports";
+  | "reports"
+  | "errors"
+  | "audit-log"
+  | "diagnostics";
 
 export interface TabGuideCopy {
   title: string;
