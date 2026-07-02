@@ -58,6 +58,10 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       : rawProfiles.filter((p: any) => kindByUser.get(p.id) === "real");
     const excludedByClassification = rawProfiles.length - profiles.length;
 
+    const sportsById = new Map<string, string>(
+      (sportsRes.data ?? []).map((s: any) => [s.id, s.name]),
+    );
+
     const userTopSport = new Map<string, string>();
     for (const p of prefsRes.data ?? []) {
       const ids: string[] = (p.favorite_sport_ids as any) ?? [];
