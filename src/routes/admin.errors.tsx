@@ -34,6 +34,7 @@ type ErrRow = {
   first_seen_at: string;
   last_seen_at: string;
   created_at: string;
+  dedupe_key: string | null;
 };
 
 function todayMinus(days: number) {
@@ -57,7 +58,7 @@ function ClientErrorsPage() {
       let query = supabase
         .from("client_errors")
         .select(
-          "id,source,message,stack,route,user_id,session_id,user_agent,context,occurrences,first_seen_at,last_seen_at,created_at",
+          "id,source,message,stack,route,user_id,session_id,user_agent,context,occurrences,first_seen_at,last_seen_at,created_at,dedupe_key",
         )
         .order("last_seen_at", { ascending: false })
         .limit(500);
