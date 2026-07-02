@@ -6,6 +6,9 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { getRecentPersonalMotivationIssues } from "@/lib/personal-motivation.functions";
 
 export const Route = createFileRoute("/admin/personal-motivation-errors")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    userId: typeof search.userId === "string" ? search.userId : undefined,
+  }),
   beforeLoad: ({ location }) =>
     requireAdminSession("admin.personal-motivation-errors", location.pathname),
   component: AdminPersonalMotivationErrorsPage,
@@ -14,12 +17,14 @@ export const Route = createFileRoute("/admin/personal-motivation-errors")({
 const PAGE_SIZE = 25;
 
 function AdminPersonalMotivationErrorsPage() {
+  const { userId: initialUserId } = Route.useSearch();
   const fetchIssues = useServerFn(getRecentPersonalMotivationIssues);
   const [limit, setLimit] = useState(200);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialUserId ?? "");
   const [reason, setReason] = useState<string>("all");
   const [surface, setSurface] = useState<string>("all");
   const [page, setPage] = useState(0);
+
 
   const { data, isLoading, refetch, isFetching, error } = useQuery({
     queryKey: ["admin", "personal-motivation-errors", limit],
