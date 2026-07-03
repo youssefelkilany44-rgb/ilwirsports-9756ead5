@@ -177,49 +177,28 @@ function MenuView({
   const toggleLock = useServerFn(toggleSessionJoinLock);
   const locked = !!session.joins_locked;
 
+  // Server-truth only: no optimistic flip. The persisted joins_locked value
+  // stays as-is until the server confirms and we invalidate the session query.
   const lockMut = useMutation({
     mutationFn: () =>
       toggleLock({ data: { session_id: session.id, locked: !locked } }),
-    onMutate: () => {
-      const next = !locked;
-      // Optimistic flip across any cached shape of the session detail.
-      qc.setQueriesData({ queryKey: ["session", session.id] }, (old: any) => {
-        if (!old) return old;
-        if (typeof old === "object" && "joins_locked" in old) {
-          return { ...old, joins_locked: next };
-        }
-        if (old?.session && typeof old.session === "object") {
-          return { ...old, session: { ...old.session, joins_locked: next } };
-        }
-        return old;
-      });
-      return { prev: locked };
-    },
-    onSuccess: async () => {
-      toast.success(locked ? "Joins reopened" : "Joins locked");
-      // Await refetch so the sheet reflects server-confirmed state and the
-      // host can immediately flip it back without closing/refreshing.
+    onSuccess: async (res: any) => {
+      const noop = !!res?.unchanged;
+      if (noop) {
+        toast.message(locked ? "Joins are already locked" : "Joins are already open");
+      } else {
+        toast.success(locked ? "Joins reopened" : "Joins locked");
+      }
+      // Force every surface that reads joins_locked to reconcile against the
+      // persisted server row — this is the only place local state changes.
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
         qc.invalidateQueries({ queryKey: ["sessions"] }),
       ]);
-      // Intentionally do NOT call onClose() — closing prematurely hid the
-      // updated lock state behind a stale prop on re-open.
     },
-    onError: (e: any, _v, ctx: any) => {
-      // Roll back optimistic flip.
-      qc.setQueriesData({ queryKey: ["session", session.id] }, (old: any) => {
-        if (!old) return old;
-        if (typeof old === "object" && "joins_locked" in old) {
-          return { ...old, joins_locked: ctx?.prev ?? locked };
-        }
-        if (old?.session) {
-          return { ...old, session: { ...old.session, joins_locked: ctx?.prev ?? locked } };
-        }
-        return old;
-      });
-      toast.error(e?.message ?? "Couldn't update joins");
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Couldn't update joins — try again");
     },
   });
 
@@ -257,11 +236,20 @@ function MenuView({
 
     {
       icon: locked ? LockOpen : Lock,
-      label: locked ? "Reopen joins" : "Lock joins",
+      label: lockMut.isPending
+        ? locked
+          ? "Reopening joins…"
+          : "Locking joins…"
+        : locked
+          ? "Reopen joins"
+          : "Lock joins",
       hint: locked
         ? "Open new spots for the squad"
         : "Close the squad after lineup is set",
-      onClick: () => lockMut.mutate(),
+      onClick: () => {
+        if (lockMut.isPending) return;
+        lockMut.mutate();
+      },
     },
     {
       icon: History,
@@ -465,6 +453,34 @@ function UnifiedEditorView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
+  // Field-level validation — kept scoped to what the server actually enforces
+  // via updateSessionFields (title trim, capacity>=2, fee>=0, min_skill enum,
+  // end>=start). Domain/server errors still surface via the retry banner + toast.
+  const trimmedTitle = title.trim();
+  const capNum = capacity === "" ? NaN : Number(capacity);
+  const feeNum = fee === "" ? NaN : Number(fee);
+  const fieldErrors = {
+    title: trimmedTitle.length === 0
+      ? "Title is required"
+      : trimmedTitle.length > 120
+        ? "Title is too long (max 120)"
+        : null,
+    capacity: capacity === "" || !Number.isFinite(capNum)
+      ? "Capacity is required"
+      : capNum < 2
+        ? "Capacity must be at least 2"
+        : capNum > 200
+          ? "Capacity max is 200"
+          : null,
+    fee: fee === "" || !Number.isFinite(feeNum)
+      ? "Fee is required"
+      : feeNum < 0
+        ? "Fee cannot be negative"
+        : null,
+    end: endBeforeStart ? "End must be after start" : null,
+  } as const;
+  const hasFieldErrors = Object.values(fieldErrors).some((v) => v);
+
   const impact = computeChangeImpact(patch);
 
 
@@ -588,12 +604,50 @@ function UnifiedEditorView({
           </div>
         </div>
       )}
+      {mut.isError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-pearl"
+        >
+          <p className="font-semibold text-destructive">Couldn't save your changes</p>
+          <p className="mt-1 text-mist">
+            {(mut.error as any)?.message ?? "The server didn't accept the update."}
+            {" "}Your draft is preserved.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => mut.mutate()}
+              disabled={mut.isPending || hasFieldErrors || !dirty}
+              className="rounded-md border border-emerald-core/60 bg-emerald-core/20 px-3 py-1 text-[11px] font-bold text-emerald-glow hover:bg-emerald-core/30 disabled:opacity-50"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={adoptServerBaseline}
+              className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
+            >
+              Review latest
+            </button>
+            <button
+              type="button"
+              onClick={() => mut.reset()}
+              className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
+            >
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
       {/* ESSENTIALS ------------------------------------------------------ */}
       <section ref={essentialsRef} className="space-y-3">
         <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
         <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={!!fieldErrors.title} />
+          {fieldErrors.title && (
+            <p className="mt-1 text-[11px] text-destructive">{fieldErrors.title}</p>
+          )}
         </Field>
         <Field label="Description" hint="Cosmetic edits won't notify the squad.">
           <Textarea
@@ -610,7 +664,11 @@ function UnifiedEditorView({
               max={200}
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
+              aria-invalid={!!fieldErrors.capacity}
             />
+            {fieldErrors.capacity && (
+              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
+            )}
           </Field>
           <Field label={`Fee (${session.currency})`}>
             <Input
@@ -619,7 +677,11 @@ function UnifiedEditorView({
               step="0.50"
               value={fee}
               onChange={(e) => setFee(e.target.value)}
+              aria-invalid={!!fieldErrors.fee}
             />
+            {fieldErrors.fee && (
+              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.fee}</p>
+            )}
           </Field>
         </div>
         <Field label="Minimum skill">
@@ -707,7 +769,7 @@ function UnifiedEditorView({
           onBack={() => guard(onBack)}
           onSave={() => mut.mutate()}
           saving={mut.isPending}
-          saveDisabled={!dirty || endBeforeStart || mut.isPending}
+          saveDisabled={!dirty || hasFieldErrors || mut.isPending}
         />
       </div>
       </div>
