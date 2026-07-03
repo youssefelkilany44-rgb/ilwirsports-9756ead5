@@ -468,46 +468,121 @@ function UnifiedEditorView({
     el?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
-  const rail: Array<{ key: EditorSection | "venue" | "communication" | "history" | "danger"; label: string; enabled: boolean }> = [
-    { key: "essentials", label: "Essentials", enabled: true },
-    { key: "schedule", label: "Schedule", enabled: true },
-    { key: "venue", label: "Venue", enabled: false },
-    { key: "communication", label: "Communication", enabled: false },
-    { key: "history", label: "History", enabled: false },
-    { key: "danger", label: "Danger zone", enabled: false },
+  const rail: Array<{
+    key: EditorSection | "venue" | "communication" | "history" | "danger";
+    label: string;
+    status: "active" | "deferred";
+    deferredCopy?: string;
+  }> = [
+    { key: "essentials", label: "Essentials", status: "active" },
+    { key: "schedule", label: "Schedule", status: "active" },
+    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
+    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player note integration · Available next update" },
+    { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
+    { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
 
+  // Stale-session detection: server row (session prop) has diverged from
+  // the editor baseline (snapshot) while the draft is dirty. When clean,
+  // the snapshotFromSession effect already adopts the new baseline.
+  const serverDivergent = useMemo(() => {
+    const serverSnap = snapshotFromSession(session);
+    const changed: string[] = [];
+    if (serverSnap.title !== snapshot.title) changed.push("Title");
+    if ((serverSnap.description ?? null) !== (snapshot.description ?? null)) changed.push("Description");
+    if (serverSnap.capacity !== snapshot.capacity) changed.push("Capacity");
+    if (serverSnap.fee_cents !== snapshot.fee_cents) changed.push("Fee");
+    if ((serverSnap.min_skill ?? null) !== (snapshot.min_skill ?? null)) changed.push("Skill");
+    if (serverSnap.start_at !== snapshot.start_at) changed.push("Kickoff");
+    if ((serverSnap.end_at ?? null) !== (snapshot.end_at ?? null)) changed.push("End time");
+    return changed;
+  }, [session, snapshot]);
+
+  const [staleDismissed, setStaleDismissed] = useState(false);
+  const showStaleBanner = dirty && serverDivergent.length > 0 && !staleDismissed;
+
+  const adoptServerBaseline = () => {
+    const nextSnap = snapshotFromSession(session);
+    setSnapshot(nextSnap);
+    setDraft(draftFromSnapshot(nextSnap));
+    setStaleDismissed(false);
+    toast.success("Editor refreshed with the latest session details");
+  };
+
   return (
-    <div className="md:grid md:grid-cols-[160px_1fr] md:gap-6">
+    <div className="md:grid md:grid-cols-[180px_1fr] md:gap-6">
       {/* SECTION RAIL (desktop) + jump bar (mobile) ---------------------- */}
       <aside className="mb-3 md:mb-0">
-        <nav className="flex gap-2 overflow-x-auto md:sticky md:top-2 md:flex-col md:gap-1 md:overflow-visible">
-          {rail.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              disabled={!s.enabled}
-              onClick={() => s.enabled && (s.key === "essentials" || s.key === "schedule") && jumpTo(s.key)}
-              className={`shrink-0 rounded-lg px-3 py-2 text-left text-[12px] transition ${
-                s.enabled
-                  ? "border border-border bg-card/50 text-pearl hover:border-emerald-core/60"
-                  : "border border-dashed border-border/50 text-mist/60"
-              }`}
-              title={s.enabled ? undefined : "Deferred to a later batch"}
-            >
-              {s.label}
-              {!s.enabled && <span className="ml-1 text-[9px] uppercase tracking-wider text-mist/50">soon</span>}
-            </button>
-          ))}
+        <nav
+          aria-label="Editor sections"
+          className="flex gap-2 overflow-x-auto md:sticky md:top-2 md:flex-col md:gap-1 md:overflow-visible"
+        >
+          {rail.map((s) =>
+            s.status === "active" ? (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() =>
+                  (s.key === "essentials" || s.key === "schedule") && jumpTo(s.key)
+                }
+                className="shrink-0 rounded-lg border border-border bg-card/50 px-3 py-2 text-left text-[12px] text-pearl transition hover:border-emerald-core/60"
+              >
+                {s.label}
+              </button>
+            ) : (
+              <div
+                key={s.key}
+                role="note"
+                aria-disabled="true"
+                className="shrink-0 select-none rounded-lg border border-dashed border-border/50 px-3 py-2 text-left text-[12px] text-mist/60"
+              >
+                <span className="block font-semibold text-mist/80">{s.label}</span>
+                <span className="mt-0.5 block text-[10px] leading-snug text-mist/60">
+                  {s.deferredCopy}
+                </span>
+              </div>
+            ),
+          )}
         </nav>
       </aside>
 
       <div className="flex flex-col gap-4 pb-24">
+      {showStaleBanner && (
+        <div
+          role="status"
+          className="rounded-xl border border-gold/40 bg-gold/10 p-3 text-[12px] text-pearl"
+        >
+          <p className="font-semibold text-gold">
+            This session changed elsewhere.
+          </p>
+          <p className="mt-1 text-mist">
+            Review the latest details before saving. Changed on server:{" "}
+            <span className="text-pearl">{serverDivergent.join(", ")}</span>.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={adoptServerBaseline}
+              className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
+            >
+              Review latest
+            </button>
+            <button
+              type="button"
+              onClick={() => setStaleDismissed(true)}
+              className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
+            >
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
       {/* ESSENTIALS ------------------------------------------------------ */}
       <section ref={essentialsRef} className="space-y-3">
         <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
         <Field label="Title">
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+
         </Field>
         <Field label="Description" hint="Cosmetic edits won't notify the squad.">
           <Textarea
