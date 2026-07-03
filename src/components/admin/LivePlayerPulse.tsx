@@ -3,9 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getLivePlayerPulse, type PulseEvent } from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Radio, AlertTriangle } from "lucide-react";
+import { RefreshCw, Radio, AlertTriangle, FileDown } from "lucide-react";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { Link } from "@tanstack/react-router";
+import { useIsAdmin } from "@/lib/use-is-admin";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 interface Props {
   includeInternalTest: boolean;
@@ -14,6 +17,17 @@ interface Props {
 }
 
 const POLL_MS = 30_000;
+const LEGACY_ONBOARDED_LABEL = "Completion time unavailable for legacy profile";
+
+function freshness(generatedAt?: string, paused?: boolean): { label: string; tone: string } {
+  if (!generatedAt) return { label: "Awaiting first fetch", tone: "bg-slate-800 text-slate-200" };
+  const ageMs = Date.now() - Date.parse(generatedAt);
+  if (paused) return { label: `Paused · ${Math.round(ageMs / 1000)}s old`, tone: "bg-amber-900/60 text-amber-100" };
+  if (ageMs < POLL_MS + 5_000) return { label: "Fresh", tone: "bg-emerald-700/60 text-emerald-50" };
+  if (ageMs < POLL_MS * 3) return { label: "Slightly stale", tone: "bg-amber-900/60 text-amber-100" };
+  return { label: "Stale — refresh", tone: "bg-red-900/60 text-red-100" };
+}
+
 
 export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onOpenPlayer }: Props) {
   const pulseFn = useServerFn(getLivePlayerPulse);
