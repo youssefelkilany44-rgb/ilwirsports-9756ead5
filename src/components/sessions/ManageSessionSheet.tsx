@@ -477,7 +477,7 @@ function UnifiedEditorView({
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
     { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
-    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player note integration · Available next update" },
+    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player update lives in the Manage menu → Post player note" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
