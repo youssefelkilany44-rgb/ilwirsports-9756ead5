@@ -505,91 +505,100 @@ export const checkInWithQr = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: ok, error: vErr } = await supabase.rpc("verify_session_qr_token", {
-      _session_id: data.id,
-      _token: data.token,
-    });
-    if (vErr) throw new Error(vErr.message);
-    if (!ok) throw new Error("Invalid QR token");
-    const { data: sess, error: e1 } = await supabase
-      .from("sessions")
-      .select("id, start_at, end_at, host_id, venue_type, lat, lng")
-      .eq("id", data.id)
-      .single();
-    if (e1) throw new Error(e1.message);
-    const now = Date.now();
-    const start = new Date(sess.start_at).getTime() - 30 * 60 * 1000;
-    const end = sess.end_at ? new Date(sess.end_at).getTime() : start + 6 * 60 * 60 * 1000;
-    if (now < start || now > end) throw new Error("Check-in window closed");
-    const { data: existing } = await supabase
-      .from("session_participants")
-      .select("id, status")
-      .eq("session_id", data.id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!existing) throw new Error("You are not a participant");
 
-    // Capture weather tone at attendance time for the Rain-or-Shine badge.
-    // Best-effort: an Open-Meteo timeout never blocks check-in.
-    let weatherTone: string | null = null;
-    const venueType: string | null = (sess as any).venue_type ?? null;
-    if (venueType === "outdoor" && (sess as any).lat != null && (sess as any).lng != null) {
+    // PART 5A: attendance flip + audit row happen atomically in a single
+    // SECURITY DEFINER RPC. See migration 20260703-153851. If the audit
+    // insert fails the attendance update rolls back with it.
+    const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+      "checkin_with_qr_self",
+      { _session_id: data.id, _token: data.token },
+    );
+    if (rpcErr) {
+      // Translate PL/pgSQL RAISE codes into user-facing messages.
+      const raw = String(rpcErr.message || "");
+      if (raw.includes("invalid_qr_token")) throw new Error("Invalid QR token");
+      if (raw.includes("checkin_window_closed")) throw new Error("Check-in window closed");
+      if (raw.includes("not_a_participant")) throw new Error("You are not a participant");
+      if (raw.includes("not_authenticated")) throw new Error("Sign in required");
+      if (raw.includes("invalid_status_transition"))
+        throw new Error("Cannot check in from your current status");
+      throw new Error(rpcErr.message);
+    }
+    const changed = !!(rpcResult && (rpcResult as any).changed);
+
+    // Best-effort venue/weather enrichment — non-authoritative, cannot
+    // change attendance truth. Only runs on the first real check-in.
+    if (changed) {
       try {
-        const { fetchVenueForecast } = await import("@/lib/weather");
-        const ac = new AbortController();
-        const to = setTimeout(() => ac.abort(), 2000);
-        const fc = await fetchVenueForecast({
-          lat: (sess as any).lat,
-          lng: (sess as any).lng,
-          at: sess.start_at,
-          signal: ac.signal,
-        });
-        clearTimeout(to);
-        weatherTone = fc?.tone ?? null;
-      } catch { /* swallow — non-blocking */ }
+        const { data: sess } = await supabase
+          .from("sessions")
+          .select("start_at, venue_type, lat, lng")
+          .eq("id", data.id)
+          .single();
+        let weatherTone: string | null = null;
+        const venueType: string | null = (sess as any)?.venue_type ?? null;
+        if (
+          venueType === "outdoor" &&
+          (sess as any)?.lat != null &&
+          (sess as any)?.lng != null
+        ) {
+          const { fetchVenueForecast } = await import("@/lib/weather");
+          const ac = new AbortController();
+          const to = setTimeout(() => ac.abort(), 2000);
+          const fc = await fetchVenueForecast({
+            lat: (sess as any).lat,
+            lng: (sess as any).lng,
+            at: (sess as any).start_at,
+            signal: ac.signal,
+          });
+          clearTimeout(to);
+          weatherTone = fc?.tone ?? null;
+        }
+        await supabase
+          .from("session_participants")
+          .update({
+            venue_type_at_attended: venueType,
+            weather_tone_at_attended: weatherTone,
+          })
+          .eq("session_id", data.id)
+          .eq("user_id", userId);
+      } catch {
+        /* swallow — non-blocking */
+      }
+
+      // Blue-tick side-effect. Idempotent; must never break check-in.
+      try {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("is_verified")
+          .eq("id", userId)
+          .maybeSingle();
+        if (!prof?.is_verified) {
+          await supabase
+            .from("profiles")
+            .update({
+              is_verified: true,
+              verified_trigger: "qr_checkin",
+              verification_celebrated_at: null,
+            })
+            .eq("id", userId);
+          await supabase.from("notifications").insert({
+            user_id: userId,
+            type: "verification_earned",
+            title: "You're Verified ✓",
+            body: "Your first real check-in earned your ILWIR blue tick.",
+            link: "/profile",
+          });
+        }
+      } catch {
+        /* swallow — never block check-in */
+      }
     }
 
-    const { error } = await supabase
-      .from("session_participants")
-      .update({
-        status: "attended",
-        attended_at: new Date().toISOString(),
-        venue_type_at_attended: venueType,
-        weather_tone_at_attended: weatherTone,
-      })
-      .eq("id", existing.id);
-    if (error) throw new Error(error.message);
-
-    // Batch 3: first real QR action earns the blue tick. Idempotent;
-    // already-verified users are a noop. Best-effort — must never break
-    // check-in if the verification update fails for any reason.
-    try {
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("is_verified")
-        .eq("id", userId)
-        .maybeSingle();
-      if (!prof?.is_verified) {
-        await supabase
-          .from("profiles")
-          .update({
-            is_verified: true,
-            verified_trigger: "qr_checkin",
-            verification_celebrated_at: null,
-          })
-          .eq("id", userId);
-        await supabase.from("notifications").insert({
-          user_id: userId,
-          type: "verification_earned",
-          title: "You're Verified ✓",
-          body: "Your first real check-in earned your ILWIR blue tick.",
-          link: "/profile",
-        });
-      }
-    } catch { /* swallow — never block check-in */ }
-
-    return { ok: true };
+    return { ok: true, changed };
   });
+
+
 
 
 const finiteNumber = z
