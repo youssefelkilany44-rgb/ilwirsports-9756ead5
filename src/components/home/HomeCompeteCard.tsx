@@ -4,31 +4,25 @@
  */
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { getHomeCompeteCounts } from "@/lib/leagues.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 
 export function HomeCompeteCard() {
   const { user, isReady } = useAuthReady();
+  const fn = useServerFn(getHomeCompeteCounts);
   const { data } = useQuery({
-    // Gated: league_seasons has no anon SELECT policy (contains draft/private
-    // organizer data). For signed-out visitors we render the "New ladders
-    // dropping soon" fallback instead of issuing an unauthenticated request.
+    // Signed-out visitors render the "New ladders dropping soon" fallback.
+    // Query is gated so no raw /rest/v1/league_seasons request ever fires
+    // before auth is confirmed. The protected server fn is a defence-in-depth
+    // second layer — bearer middleware short-circuits any leak.
     enabled: isReady && !!user,
     queryKey: ["home-compete-counts", user?.id ?? null],
     staleTime: 60_000,
-    queryFn: async () => {
-      const { data: seasons } = await supabase
-        .from("league_seasons")
-        .select("id, status, league:leagues!inner(format)")
-        .in("status", ["open", "active"]);
-      const flex = (seasons ?? []).filter((s: any) =>
-        ["flex_singles", "flex_doubles"].includes(s.league?.format),
-      );
-      const liveCount = flex.filter((s: any) => s.status === "active").length;
-      const openCount = flex.filter((s: any) => s.status !== "active").length;
-      return { liveCount, openCount, total: flex.length };
-    },
+    retry: false,
+    queryFn: () => fn(),
   });
+
 
 
   const total = data?.total ?? 0;
