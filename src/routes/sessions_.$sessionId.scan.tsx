@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   scanAttendance,
   lookupParticipantForScan,
