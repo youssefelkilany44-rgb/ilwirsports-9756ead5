@@ -88,12 +88,17 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
       </div>
 
       {showcase ? (
-        <ShowcaseView totals={totals} cities={safeCities} capturedAt={capturedAt} />
+        <ShowcaseView
+          totals={totals}
+          cities={showcaseCities}
+          hiddenCities={hiddenShowcaseCities}
+          capturedAt={capturedAt}
+        />
       ) : (
         <OperationsView
           totals={totals}
-          cities={safeCities}
-          hiddenCities={hiddenCities}
+          cities={opsCities}
+          hiddenCities={hiddenOpsCities}
           onOpenCity={setSelectedCity}
           loading={q.isLoading}
         />
