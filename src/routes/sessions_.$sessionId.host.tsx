@@ -183,7 +183,7 @@ function HostDashboard() {
     <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/host" />
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <BackButton fallbackTo="/sessions" />
+        <BackButton fallbackTo={`/sessions/${sessionId}`} />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
             Host Ops

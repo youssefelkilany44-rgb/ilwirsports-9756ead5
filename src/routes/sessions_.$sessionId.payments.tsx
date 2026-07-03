@@ -484,7 +484,7 @@ function PaymentsConsole() {
     <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/payments" />
     <div className="min-h-screen bg-background pb-16">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-        <BackButton fallbackTo="/sessions" />
+        <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">
             Payments console

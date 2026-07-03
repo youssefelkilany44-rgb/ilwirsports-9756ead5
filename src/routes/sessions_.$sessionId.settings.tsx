@@ -95,7 +95,7 @@ function SessionSettingsEdit() {
   return (
     <div className="relative min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+6rem)]">
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
-        <BackButton fallbackTo="/sessions" />
+        <BackButton fallbackTo={`/sessions/${sessionId}/host`} />
         <div className="flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
             Edit settings
