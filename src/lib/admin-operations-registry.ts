@@ -1478,11 +1478,11 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     actionTrace: "traced",
     auditDestination: "session_qr_scan_attempts, attendance_audit_log, scan_audit_log",
     firstFounderAction: "Scan one live participant and confirm the canonical attendance write on session_participants plus attendance_audit_log row.",
-    privacyBoundary: "GUIDE LEAK RISK: beforeLoad (src/routes/sessions_.$sessionId.scan.tsx:29-31) only calls requireAuthClient(); no route-level host_id check. Camera-side scan RPC verify_qr_scan is authenticated-only (see 20260512205733 migration: anon EXECUTE revoked, authenticated granted) and re-validates scanner role and session ownership inside the SECURITY DEFINER function. scan_audit_log RLS ('scan_audit insert host') requires scanner_id = auth.uid() AND is_session_host(session_id, uid) OR is_staff(uid). Raw QR nonce values are never rendered.",
+    privacyBoundary: "Route-level host ownership gate: beforeLoad (src/routes/sessions_.$sessionId.scan.tsx:28-42) calls requireAuthClient(), reads sessions.host_id, and throws redirect to /sessions/$sessionId when host_id !== auth.uid(). HostSurfaceGuideSlot and the scanner UI never mount for non-hosts. Camera-side scan RPC verify_qr_scan remains authenticated-only (20260512205733: anon EXECUTE revoked, authenticated granted) and re-validates scanner role and session ownership inside the SECURITY DEFINER function. scan_audit_log RLS ('scan_audit insert host') still requires scanner_id = auth.uid() AND is_session_host(session_id, uid) OR is_staff(uid). Raw QR nonce values are never rendered.",
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit: route guard = requireAuthClient() only. Guide visible to any authed user hitting URL; scanning itself gated by verify_qr_scan RPC + scan_audit_log RLS. QR token ≠ scan attempt ≠ attendance ≠ XP ≠ payment. Separate from /admin/qr (marketing/payment QR only). Recommendation: add sessions.host_id beforeLoad check.",
+    notes: "PART 1 audit + Phase A fix: route hard-gates on sessions.host_id before HostSurfaceGuideSlot mounts. QR token ≠ scan attempt ≠ attendance ≠ XP ≠ payment separation preserved. Distinct from /admin/qr (marketing/payment QR only).",
   }),
   entry({
     id: "host-session-checkin",
