@@ -604,12 +604,50 @@ function UnifiedEditorView({
           </div>
         </div>
       )}
+      {mut.isError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-[12px] text-pearl"
+        >
+          <p className="font-semibold text-destructive">Couldn't save your changes</p>
+          <p className="mt-1 text-mist">
+            {(mut.error as any)?.message ?? "The server didn't accept the update."}
+            {" "}Your draft is preserved.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => mut.mutate()}
+              disabled={mut.isPending || hasFieldErrors || !dirty}
+              className="rounded-md border border-emerald-core/60 bg-emerald-core/20 px-3 py-1 text-[11px] font-bold text-emerald-glow hover:bg-emerald-core/30 disabled:opacity-50"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={adoptServerBaseline}
+              className="rounded-md border border-gold/60 bg-gold/20 px-3 py-1 text-[11px] font-bold text-gold hover:bg-gold/30"
+            >
+              Review latest
+            </button>
+            <button
+              type="button"
+              onClick={() => mut.reset()}
+              className="rounded-md border border-border bg-card/50 px-3 py-1 text-[11px] text-pearl hover:border-emerald-core/60"
+            >
+              Keep editing
+            </button>
+          </div>
+        </div>
+      )}
       {/* ESSENTIALS ------------------------------------------------------ */}
       <section ref={essentialsRef} className="space-y-3">
         <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
         <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={!!fieldErrors.title} />
+          {fieldErrors.title && (
+            <p className="mt-1 text-[11px] text-destructive">{fieldErrors.title}</p>
+          )}
         </Field>
         <Field label="Description" hint="Cosmetic edits won't notify the squad.">
           <Textarea
