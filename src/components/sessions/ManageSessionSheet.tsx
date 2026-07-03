@@ -111,12 +111,11 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
             ? "Session command editor"
             : view === "venue"
               ? "Update venue"
-              : view === "note"
-                ? "Player note"
-                : view === "history"
-                  ? "Change history"
-                  : "Cancel session"
+              : view === "history"
+                ? "Change history"
+                : "Cancel session"
       }
+
     >
       {view === "menu" && (
         <MenuView
