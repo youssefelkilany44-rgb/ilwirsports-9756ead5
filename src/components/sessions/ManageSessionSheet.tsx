@@ -203,11 +203,17 @@ function MenuView({
       });
       return { prev: locked };
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success(locked ? "Joins reopened" : "Joins locked");
-      qc.invalidateQueries({ queryKey: ["session", session.id] });
-      qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
-      onClose();
+      // Await refetch so the sheet reflects server-confirmed state and the
+      // host can immediately flip it back without closing/refreshing.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["session", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+        qc.invalidateQueries({ queryKey: ["sessions"] }),
+      ]);
+      // Intentionally do NOT call onClose() — closing prematurely hid the
+      // updated lock state behind a stale prop on re-open.
     },
     onError: (e: any, _v, ctx: any) => {
       // Roll back optimistic flip.
