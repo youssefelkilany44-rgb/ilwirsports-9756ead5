@@ -83,7 +83,7 @@ export const setRsvp = createServerFn({ method: "POST" })
 
       await admin
         .from("session_participants")
-        .update({ status: "cancelled" })
+        .update({ status: "left" })
         .eq("session_id", data.session_id)
         .eq("user_id", userId);
 

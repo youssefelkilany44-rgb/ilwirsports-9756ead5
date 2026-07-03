@@ -254,7 +254,7 @@ export const cancelSession = createServerFn({ method: "POST" })
   });
 
 /**
- * Cancel a participant row for the caller and auto-promote the next person
+ * Mark the caller as left and auto-promote the next person
  * on the waitlist atomically. This replaces the previous client pattern of
  * directly UPDATE-ing session_participants, which left a stale 'joined' seat
  * blocking the waitlist when capacity opened up.
@@ -280,13 +280,13 @@ export const cancelParticipation = createServerFn({ method: "POST" })
       .maybeSingle();
     if (rowErr) throw new Error(rowErr.message);
     if (!row) return { ok: true, notFound: true };
-    if ((row.status as string) === "cancelled") return { ok: true, alreadyCancelled: true };
+    if ((row.status as string) === "left") return { ok: true, alreadyLeft: true };
 
     const wasJoined = row.status === "joined" || row.status === "attended";
 
     const { error: updErr } = await admin
       .from("session_participants")
-      .update({ status: "cancelled" })
+      .update({ status: "left" })
       .eq("session_id", data.sessionId)
       .eq("user_id", userId);
     if (updErr) throw new Error(updErr.message);
@@ -433,13 +433,13 @@ export const leaveSession = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .maybeSingle();
     if (!row) return { ok: true, notFound: true };
-    if ((row.status as string) === "cancelled") return { ok: true, alreadyCancelled: true };
+    if ((row.status as string) === "left") return { ok: true, alreadyLeft: true };
 
     const wasJoined = row.status === "joined" || row.status === "attended";
 
     const { error: updErr } = await admin
       .from("session_participants")
-      .update({ status: "cancelled" })
+      .update({ status: "left" })
       .eq("session_id", data.id)
       .eq("user_id", userId);
     if (updErr) throw new Error(updErr.message);
