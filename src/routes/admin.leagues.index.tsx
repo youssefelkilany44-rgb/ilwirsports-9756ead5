@@ -56,6 +56,9 @@ function AdminLeaguesList() {
         </div>
       </header>
 
+      <AdminSurfaceGuide entryId="leagues" />
+
+
       {error && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-sm text-rose-100">
           {(error as Error).message}
