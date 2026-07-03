@@ -685,7 +685,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     outputs: ["Unresolved reachable routes", "Sidebar/quick-action gaps", "Unverified source/action rows", "Guide rollout backlog"],
     actions: ["Read only"],
     actionTrace: "read_only",
-    freshnessModel: "on_load",
+    freshnessModel: "manual",
     emptyMeaning: "No coverage gaps in current scan.",
     warningMeaning: "Amber = evidenceStatus=needs_live_proof, guideStatus=not_started, sourceCategory=unverified, or actionTrace=unverified.",
     failureMeaning: "Red = sidebar/quick-action points to a route with no registry entry OR an unregistered runtime admin route.",
