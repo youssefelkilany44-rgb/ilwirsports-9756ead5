@@ -899,32 +899,91 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
 
 
 // ---------------------------------------------------------------------------
-// Resolver: match a pathname (+ optional search-param tab) to a registry entry.
-// Supports $param dynamic segments.
+// Resolver: match a pathname (+ optional search-param state) to a registry
+// entry. Supports $param dynamic segments and search-param-tagged patterns
+// like `/admin/users?tab=live` or `/admin/users?sheet=overview`.
+// Hash anchors are treated as legacy/retired and never matched.
 // ---------------------------------------------------------------------------
+function splitPattern(pattern: string): { path: string; query: string | null } {
+  const noHash = pattern.split("#")[0];
+  const qIdx = noHash.indexOf("?");
+  if (qIdx < 0) return { path: noHash, query: null };
+  return { path: noHash.slice(0, qIdx), query: noHash.slice(qIdx + 1) };
+}
+
 function patternToRegex(pattern: string): RegExp {
-  const p = pattern.split("#")[0]; // strip synthetic anchor entries
-  const escaped = p
+  const { path } = splitPattern(pattern);
+  const escaped = path
     .split("/")
     .map((seg) => (seg.startsWith("$") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("/");
   return new RegExp("^" + escaped + "/?$");
 }
 
-const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY.filter((e) => !e.routePattern.includes("#")).map((e) => ({
-  entry: e,
-  regex: patternToRegex(e.routePattern),
-}));
+function parseQuery(q: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!q) return out;
+  for (const pair of q.split("&")) {
+    if (!pair) continue;
+    const [k, v = ""] = pair.split("=");
+    out[decodeURIComponent(k)] = decodeURIComponent(v);
+  }
+  return out;
+}
 
-export function resolveAdminRoute(pathname: string): AdminRouteEntry | null {
-  // Prefer exact match first
-  const exact = REGISTRY_INDEX.find((r) => r.entry.routePattern === pathname);
+const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY
+  .filter((e) => !e.routePattern.includes("#"))
+  .map((e) => {
+    const { path, query } = splitPattern(e.routePattern);
+    return {
+      entry: e,
+      path,
+      regex: patternToRegex(e.routePattern),
+      query: parseQuery(query),
+      hasQuery: !!query,
+    };
+  });
+
+export type AdminSearchState = Record<string, string | number | boolean | undefined | null>;
+
+export function resolveAdminRoute(
+  pathname: string,
+  search?: AdminSearchState,
+): AdminRouteEntry | null {
+  // Accept an optional full URL/pathname+query string.
+  const [rawPath, rawQuery] = pathname.split("?");
+  const pathOnly = rawPath.split("#")[0];
+  const searchMap: Record<string, string> = { ...parseQuery(rawQuery ?? null) };
+  if (search) {
+    for (const [k, v] of Object.entries(search)) {
+      if (v !== undefined && v !== null) searchMap[k] = String(v);
+    }
+  }
+
+  // 1. Contextual match: pathname + search-param equality on every registered key.
+  if (Object.keys(searchMap).length > 0) {
+    const contextual = REGISTRY_INDEX
+      .filter((r) => r.hasQuery && r.regex.test(pathOnly))
+      .filter((r) =>
+        Object.entries(r.query).every(([k, v]) => searchMap[k] === v),
+      )
+      .sort((a, b) => Object.keys(b.query).length - Object.keys(a.query).length);
+    if (contextual[0]) return contextual[0].entry;
+  }
+
+  // 2. Exact path match on non-contextual entries.
+  const exact = REGISTRY_INDEX.find(
+    (r) => !r.hasQuery && r.entry.routePattern === pathOnly,
+  );
   if (exact) return exact.entry;
-  // Then regex match (dynamic segments)
-  const matches = REGISTRY_INDEX.filter((r) => r.regex.test(pathname))
+
+  // 3. Regex match (dynamic segments) on non-contextual entries.
+  const matches = REGISTRY_INDEX
+    .filter((r) => !r.hasQuery && r.regex.test(pathOnly))
     .sort((a, b) => b.entry.routePattern.length - a.entry.routePattern.length);
   return matches[0]?.entry ?? null;
 }
+
 
 export function findEntryById(id: string): AdminRouteEntry | null {
   return ADMIN_OPERATIONS_REGISTRY.find((e) => e.id === id) ?? null;
