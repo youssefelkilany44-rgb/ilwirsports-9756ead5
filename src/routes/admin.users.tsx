@@ -74,7 +74,8 @@ import {
   PccPaymentsTab,
   PccSupportTab,
 } from "@/components/admin/PlayerCommandSheetTabs";
-import { Activity, CalendarDays, CreditCard } from "lucide-react";
+import { PccLifecycleTab } from "@/components/admin/PccLifecycleTab";
+import { Activity, CalendarDays, CreditCard, Heart } from "lucide-react";
 
 import {
   PCC_TAB_VALUES,
