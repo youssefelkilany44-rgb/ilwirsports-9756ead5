@@ -15,6 +15,8 @@ import { getAdminAnalytics } from "@/lib/admin.functions";
 import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+
 import {
   Trophy,
   Building2,
