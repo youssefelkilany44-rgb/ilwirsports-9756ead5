@@ -65,6 +65,9 @@ function Page() {
         </p>
       </header>
 
+      <AdminSurfaceGuide entryId="competitions-queue" />
+
+
       <div className="flex gap-1.5 mb-4 rounded-full border border-border bg-card/40 p-1 w-fit">
         {(["pending_review", "approved", "rejected"] as StatusFilter[]).map((s) => (
           <button
