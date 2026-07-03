@@ -193,53 +193,31 @@ export const cancelSession = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Verify host ownership BEFORE attempting the update. Without this,
-    // RLS silently filters the UPDATE to zero rows and the caller gets a
-    // misleading { ok: true } response.
-    const { data: row, error: lookupErr } = await supabase
+
+    // Fetch title for the participant notification body (best-effort, non-audited).
+    const { data: row } = await supabase
       .from("sessions")
-      .select("id, host_id, status")
+      .select("title")
       .eq("id", data.id)
       .maybeSingle();
-    if (lookupErr) throw new Error(lookupErr.message);
-    if (!row) {
-      const e: any = new Error("Session not found");
-      e.status = 404;
+
+    // Atomic: host check + status flip + session_change_log insert in one txn.
+    // If audit insert fails inside the RPC, the status flip is rolled back.
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "cancel_session_with_audit",
+      { _session_id: data.id },
+    );
+    if (rpcErr) {
+      const msg = rpcErr.message ?? "Cancel failed";
+      const e: any = new Error(msg);
+      if (/Only the host/i.test(msg)) e.status = 403;
+      else if (/Session not found/i.test(msg)) e.status = 404;
       throw e;
     }
-    if (row.host_id !== userId) {
-      const e: any = new Error("Forbidden: only the host can cancel this session");
-      e.status = 403;
-      throw e;
-    }
-    if (row.status === "cancelled") return { ok: true, alreadyCancelled: true };
-    const { error } = await supabase
-      .from("sessions")
-      .update({ status: "cancelled" })
-      .eq("id", data.id)
-      .eq("host_id", userId);
-    if (error) throw new Error(error.message);
+    const changed = (rpcRes as any)?.changed === true;
+    if (!changed) return { ok: true, alreadyCancelled: true };
 
-    // Durable audit — mirror cancelSessionWithBroadcast's change-log contract
-    // so both cancellation paths produce exactly one session_change_log row.
-    // Best-effort: the state change is already committed above, and we don't
-    // want a log-write failure to make cancellation appear to have failed.
-    try {
-      await supabase.from("session_change_log").insert({
-        session_id: data.id,
-        actor_id: userId,
-        field: "status",
-        prev_value: row.status,
-        new_value: "cancelled",
-        summary: "Session cancelled by host.",
-        priority: "high",
-      });
-    } catch (e) {
-      console.warn("[cancelSession] change_log insert failed", (e as Error).message);
-    }
-
-
-    // Notify all joined participants via the full notification pipeline.
+    // Notify all joined participants only after the atomic commit succeeded.
     try {
       const { data: parts } = await supabase
         .from("session_participants")
@@ -259,7 +237,7 @@ export const cancelSession = createServerFn({ method: "POST" })
           userIds: recipients,
           category: "sessions",
           title: "Session cancelled",
-          body: `${(row as any).title ?? "A session you joined"} was cancelled by the host.`,
+          body: `${(row as any)?.title ?? "A session you joined"} was cancelled by the host.`,
           url: `/sessions/${data.id}`,
           source: "sessions.cancelSession",
           event: "session_cancelled",
@@ -271,6 +249,7 @@ export const cancelSession = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
 
 /**
  * Mark the caller as left and auto-promote the next person
@@ -1074,9 +1053,10 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
 
+    // Resolve sport name for validation/sanitization (read-only, non-audited).
     const { data: sess, error: sErr } = await supabase
       .from("sessions")
-      .select("id, host_id, sport_id, sport_settings")
+      .select("host_id, sport_id")
       .eq("id", data.id)
       .maybeSingle();
     if (sErr) throw new Error(sErr.message);
@@ -1101,38 +1081,17 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
-    // No-op guard: don't audit when the sanitized payload matches current state.
-    const prev = (sess as any).sport_settings ?? {};
-    const isNoop = JSON.stringify(prev) === JSON.stringify(cleaned);
-    if (isNoop) return { ok: true, sport_settings: cleaned, changed: false };
-
-    const { error } = await supabase
-      .from("sessions")
-      .update({ sport_settings: cleaned })
-      .eq("id", data.id)
-      .eq("host_id", userId);
-    if (error) throw new Error(error.message);
-
-    // Durable audit — record which sport-setting keys changed, without
-    // dumping the full jsonb payload (may include long option lists).
-    try {
-      const changedKeys = Array.from(
-        new Set([...Object.keys(prev ?? {}), ...Object.keys(cleaned ?? {})]),
-      ).filter((k) => JSON.stringify((prev as any)?.[k]) !== JSON.stringify((cleaned as any)?.[k]));
-      await supabase.from("session_change_log").insert({
-        session_id: data.id,
-        actor_id: userId,
-        field: "sport_settings",
-        prev_value: changedKeys.length ? changedKeys.join(",") : null,
-        new_value: changedKeys.length ? changedKeys.join(",") : null,
-        summary: `Sport settings updated (${changedKeys.length} field${changedKeys.length === 1 ? "" : "s"}).`,
-        priority: "low",
-      });
-    } catch (e) {
-      console.warn("[updateSessionSportSettings] change_log insert failed", (e as Error).message);
-    }
-    return { ok: true, sport_settings: cleaned, changed: true };
+    // Atomic: RPC does auth.uid() actor + host check + no-op diff + update
+    // + session_change_log insert in one transaction. Audit failure rolls back.
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "update_session_sport_settings_with_audit",
+      { _session_id: data.id, _sport_settings: cleaned },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    const changed = (rpcRes as any)?.changed === true;
+    return { ok: true, sport_settings: cleaned, changed };
   });
+
 
 
 // ===== Privacy & Invite management =====
@@ -1147,65 +1106,28 @@ export const updateSessionPrivacy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof PrivacyInput>) => PrivacyInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const patch: Record<string, unknown> = {};
-    if (data.visibility !== undefined) patch.visibility = data.visibility;
-    if (data.club_id !== undefined) patch.club_id = data.club_id;
-    if (Object.keys(patch).length === 0) return { ok: true, changed: false };
+    const { supabase } = context as any;
+    const setVisibility = data.visibility !== undefined;
+    const setClubId = data.club_id !== undefined;
+    if (!setVisibility && !setClubId) return { ok: true, changed: false };
 
-    // Read current values for real-change detection + audit before/after.
-    const { data: prev, error: prevErr } = await supabase
-      .from("sessions")
-      .select("host_id, visibility, club_id")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (prevErr) throw new Error(prevErr.message);
-    if (!prev) throw new Error("Session not found");
-    if (prev.host_id !== userId) throw new Error("Only the host can edit privacy");
-
-    const changes: Array<{ field: string; prev: string | null; next: string | null; summary: string }> = [];
-    if (patch.visibility !== undefined && patch.visibility !== prev.visibility) {
-      changes.push({
-        field: "visibility",
-        prev: prev.visibility ?? null,
-        next: (patch.visibility as string) ?? null,
-        summary: `Visibility changed to ${patch.visibility}.`,
-      });
-    }
-    if (patch.club_id !== undefined && (patch.club_id ?? null) !== (prev.club_id ?? null)) {
-      changes.push({
-        field: "club_id",
-        prev: prev.club_id ?? null,
-        next: (patch.club_id as string | null) ?? null,
-        summary: patch.club_id ? "Session linked to a club." : "Session unlinked from club.",
-      });
-    }
-    if (!changes.length) return { ok: true, changed: false };
-
-    const { error } = await supabase
-      .from("sessions")
-      .update(patch)
-      .eq("id", data.id)
-      .eq("host_id", userId);
-    if (error) throw new Error(error.message);
-
-    try {
-      await supabase.from("session_change_log").insert(
-        changes.map((c) => ({
-          session_id: data.id,
-          actor_id: userId,
-          field: c.field,
-          prev_value: c.prev,
-          new_value: c.next,
-          summary: c.summary,
-          priority: "medium",
-        })),
-      );
-    } catch (e) {
-      console.warn("[updateSessionPrivacy] change_log insert failed", (e as Error).message);
-    }
-    return { ok: true, changed: true };
+    // Atomic: RPC does auth.uid() actor + host check + per-field diff +
+    // update + session_change_log inserts in one transaction. Audit failure
+    // rolls back the whole change.
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "update_session_privacy_with_audit",
+      {
+        _session_id: data.id,
+        _visibility: setVisibility ? data.visibility : null,
+        _club_id: setClubId ? data.club_id : null,
+        _set_visibility: setVisibility,
+        _set_club_id: setClubId,
+      },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    return { ok: true, changed: (rpcRes as any)?.changed === true };
   });
+
 
 
 const CreateInviteInput = z.object({
