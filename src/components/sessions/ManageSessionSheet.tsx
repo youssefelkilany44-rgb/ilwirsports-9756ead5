@@ -664,7 +664,11 @@ function UnifiedEditorView({
               max={200}
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
+              aria-invalid={!!fieldErrors.capacity}
             />
+            {fieldErrors.capacity && (
+              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.capacity}</p>
+            )}
           </Field>
           <Field label={`Fee (${session.currency})`}>
             <Input
@@ -673,7 +677,11 @@ function UnifiedEditorView({
               step="0.50"
               value={fee}
               onChange={(e) => setFee(e.target.value)}
+              aria-invalid={!!fieldErrors.fee}
             />
+            {fieldErrors.fee && (
+              <p className="mt-1 text-[11px] text-destructive">{fieldErrors.fee}</p>
+            )}
           </Field>
         </div>
         <Field label="Minimum skill">
