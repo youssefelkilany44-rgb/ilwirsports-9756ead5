@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/qr")({
   head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
