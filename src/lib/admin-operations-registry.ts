@@ -381,26 +381,30 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     sourceCategory: "account_truth",
     exactInputSources: [...sources],
     outputs: [`${tab} panel content`],
-    actions: id === "pcc-support" ? ["Open or reuse thread (SDEF)"] : id === "pcc-safety" ? ["Suspend / unsuspend"] : id === "pcc-roles" ? ["Grant role by email", "Revoke role"] : [],
-    actionTrace: id === "pcc-roles" || id === "pcc-safety" || id === "pcc-support" ? "traced" : "read_only",
-    auditDestination: id === "pcc-roles" ? "admin_audit_log (role_grant / role_revoke)" : id === "pcc-safety" ? "admin_audit_log (user_suspension)" : id === "pcc-support" ? "admin_audit_log (support_thread_open / support_thread_reuse)" : null,
+    actions: id === "pcc-support" ? ["Open or reuse thread (SDEF)"] : id === "pcc-safety" ? ["Suspend / unsuspend"] : id === "pcc-roles" ? ["Grant role by email", "Revoke role"] : id === "pcc-lifecycle" ? ["Review deletion request (read-only)", "Open account-lifecycle workflow"] : [],
+    actionTrace: id === "pcc-roles" || id === "pcc-safety" || id === "pcc-support" ? "traced" : id === "pcc-lifecycle" ? "read_only" : "read_only",
+    auditDestination: id === "pcc-roles" ? "admin_audit_log (role_grant / role_revoke)" : id === "pcc-safety" ? "admin_audit_log (user_suspension)" : id === "pcc-support" ? "admin_audit_log (support_thread_open / support_thread_reuse)" : id === "pcc-lifecycle" ? "admin_audit_log (account_lifecycle_view) — read-only panel; deletion is user-initiated" : null,
     freshnessModel: "polling",
     emptyMeaning: id === "pcc-errors"
       ? "No rows for this user in the current window — NOT proof the player never hit an error."
       : id === "pcc-support"
         ? "No support threads for this player yet — a staff-created empty shell would not notify them."
-        : "No source data for this player in scope.",
-    warningMeaning: id === "pcc-safety" ? "Open report or active suspension against this player." : id === "pcc-support" ? "admin_unread_count > 0 on any thread." : "None recorded.",
+        : id === "pcc-lifecycle"
+          ? "Account is active — no suspension, no deletion request, no orphan condition detected."
+          : "No source data for this player in scope.",
+    warningMeaning: id === "pcc-safety" ? "Open report or active suspension against this player." : id === "pcc-support" ? "admin_unread_count > 0 on any thread." : id === "pcc-lifecycle" ? "Deletion requested (30-day grace), active suspension, or orphaned profile row (no auth identity)." : "None recorded.",
     failureMeaning: "Detail RPC error blocks this panel.",
-    firstFounderAction: id === "pcc-support" ? "Reply to the oldest unanswered player message." : id === "pcc-roles" ? "Confirm current role set before granting anything new." : "Read-only inspection.",
+    firstFounderAction: id === "pcc-support" ? "Reply to the oldest unanswered player message." : id === "pcc-roles" ? "Confirm current role set before granting anything new." : id === "pcc-lifecycle" ? "Confirm state honestly; never introduce a casual delete path from this panel." : "Read-only inspection.",
     safeNextDrilldown: null,
     dangerousActions: id === "pcc-roles" ? ["Grant admin/moderator"] : id === "pcc-safety" ? ["Suspend account"] : [],
-    rollbackOrRecovery: id === "pcc-roles" ? "Role changes are reversible; audited." : id === "pcc-safety" ? "Suspensions can be lifted; audited." : "Read-only; no rollback needed.",
+    rollbackOrRecovery: id === "pcc-roles" ? "Role changes are reversible; audited." : id === "pcc-safety" ? "Suspensions can be lifted; audited." : id === "pcc-lifecycle" ? "Deletion is a self-serve 30-day grace window — user cancels by signing in, or staff can clear deletion_requested_at via the existing account-lifecycle workflow. No hard-delete here." : "Read-only; no rollback needed.",
     privacyBoundary: id === "pcc-payments"
       ? "Admin-only. Never surface card/bank/raw provider data."
       : id === "pcc-support"
         ? "Support messages are private player↔staff content — never surface bodies in generic dashboards."
-        : "Admin-only. Owner PII only via SDEF RPCs.",
+        : id === "pcc-lifecycle"
+          ? "Admin-only. Shows internal state markers only (timestamps, flags). No PII beyond what Directory already exposes; no legal/consent bodies; no auth-provider identifiers."
+          : "Admin-only. Owner PII only via SDEF RPCs.",
     accountEligibilityRule: "Sheet resolves for any profile row selected in Directory; classification is shown but does not block the sheet.",
     guideStatus: "full_guide",
     evidenceStatus: "verified",
