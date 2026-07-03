@@ -4,7 +4,7 @@ import * as React from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import {
   listAdminUsers,
   getAdminUserDetail,
