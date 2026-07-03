@@ -4,18 +4,28 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Trophy, Sparkles, ArrowRight } from "lucide-react";
 import { getMyAchievements } from "@/lib/achievements.functions";
+import { useAuthReady } from "@/hooks/use-user-id";
 
 /**
  * Profile section: top 3 most recently unlocked badges from the real
  * achievements engine. Click-through opens the full /rewards/achievements grid.
+ *
+ * Gated on confirmed auth: getMyAchievements() uses requireSupabaseAuth and
+ * throws a raw Response(401) when called without a bearer token. The parent
+ * `/_tabs` layout admits users via `hasOptimisticUser()` (stale session
+ * possible), so this component MUST verify a real session before firing.
  */
 export function ProfileTopAchievements() {
+  const { user, isReady } = useAuthReady();
   const fn = useServerFn(getMyAchievements);
   const { data } = useQuery({
-    queryKey: ["achievements-rewards"], // share cache with rewards page
+    queryKey: ["achievements-rewards", user?.id ?? null],
     queryFn: () => fn(),
+    enabled: isReady && !!user,
+    retry: false,
     staleTime: 60_000,
   });
+
 
   const top = React.useMemo(() => {
     const earned = (data?.achievements ?? []).filter((a: any) => a.unlocked);

@@ -354,3 +354,27 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
     if (uErr) throw new Error(uErr.message);
     return { session_id: session.id };
   });
+
+// ─── getHomeCompeteCounts ───────────────────────────────────────────────────
+/**
+ * Signed-in-only Home aggregate for HomeCompeteCard. Returns only integer
+ * counts of live/open flex seasons — no row data leaks. Wrapping the query
+ * in a bearer-authenticated server fn eliminates the raw
+ * `/rest/v1/league_seasons` request from the client and guarantees the
+ * signed-out fallback path never touches the table. Guests never call this.
+ */
+export const getHomeCompeteCounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase } = context as any;
+    const { data: seasons } = await supabase
+      .from("league_seasons")
+      .select("id, status, league:leagues!inner(format)")
+      .in("status", ["open", "active"]);
+    const flex = (seasons ?? []).filter((s: any) =>
+      ["flex_singles", "flex_doubles"].includes(s.league?.format),
+    );
+    const liveCount = flex.filter((s: any) => s.status === "active").length;
+    const openCount = flex.filter((s: any) => s.status !== "active").length;
+    return { liveCount, openCount, total: flex.length };
+  });
