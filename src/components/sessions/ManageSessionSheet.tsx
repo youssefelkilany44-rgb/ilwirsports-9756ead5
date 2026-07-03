@@ -436,7 +436,7 @@ function UnifiedEditorView({
     mutationFn: () => {
       if (!dirty) throw new Error("Nothing changed");
       if (endBeforeStart) throw new Error("End must be after start");
-      return update({ data: { session_id: session.id, patch } });
+      return update({ data: { session_id: session.id, patch: patch as any } });
     },
     onSuccess: async (res: any) => {
       toast.success(
