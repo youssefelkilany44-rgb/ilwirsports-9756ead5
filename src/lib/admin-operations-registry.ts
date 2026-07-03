@@ -182,9 +182,10 @@ export const ADMIN_SIDEBAR_PATHS: readonly string[] = [
 export const ADMIN_QUICK_ACTION_PATHS: readonly string[] = [
   "/admin/users", "/admin/orders", "/admin/payments", "/admin/memberships",
   "/admin/organizers", "/admin/competitions-queue", "/admin/leagues",
-  "/admin/notifications/campaigns", "/admin/announcements", "/admin/audit",
-  "/admin/audit-log",
+  "/admin/notifications/campaigns", "/admin/announcements",
+  "/admin/audit-log", // canonical — legacy /admin/audit removed 2026-07 (Slice A2)
 ];
+
 
 // ---------------------------------------------------------------------------
 // REGISTRY — one entry per reachable admin surface.
