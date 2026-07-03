@@ -241,7 +241,8 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     rollbackOrRecovery: "Revert admin.analytics.tsx.",
     privacyBoundary: "Aggregate only; excludes account_kind != 'real'.",
     accountEligibilityRule: "account_kind='real' predicate enforced server-side.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
+
     evidenceStatus: "verified",
     batch: 1,
   }),
