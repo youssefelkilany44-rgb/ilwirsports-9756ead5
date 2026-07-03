@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
   clearDemoPayments,
