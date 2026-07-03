@@ -54,16 +54,33 @@ function AdminVenuesPage() {
   const toggleMut = useMutation({
     mutationFn: (vars: { venueId: string; featured?: boolean; verified?: boolean }) =>
       setFlagsFn({ data: vars }),
-    onSuccess: (res: any) => {
+    onSuccess: async (res: any) => {
+      // Always refetch so the row reflects the persisted server state,
+      // not whatever the optimistic switch showed.
+      await qc.invalidateQueries({ queryKey: ["admin", "venues"] });
+      await qc.refetchQueries({ queryKey, exact: true });
       if (res?.changed === false) {
-        toast.message("No change");
+        toast.message("No change", { description: "Values already match." });
       } else {
         toast.success("Venue updated · audit logged");
       }
+    },
+    onError: (e: any) => {
+      const msg: string = e?.message ?? "Update failed";
+      // Server maps Postgres 42501 → "Forbidden: admin role required".
+      // Surface that as a clear Forbidden toast so non-admins understand why.
+      if (/forbidden|42501|admin role/i.test(msg)) {
+        toast.error("Forbidden", {
+          description: "Admin role required to change Featured / Verified.",
+        });
+      } else {
+        toast.error(msg);
+      }
+      // Roll the switch back to persisted state.
       qc.invalidateQueries({ queryKey: ["admin", "venues"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Update failed"),
   });
+
 
   const refreshMut = useMutation({
     mutationFn: () => refreshFn({ data: {} }),
