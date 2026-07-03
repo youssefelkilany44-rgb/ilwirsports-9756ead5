@@ -853,17 +853,16 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: state } = await supabase
-      .from("session_match_state")
-      .select("finalized_at")
-      .eq("session_id", data.session_id)
-      .maybeSingle();
-    if (!(state as any)?.finalized_at) {
-      await supabase
-        .from("session_match_state")
-        .update({ finalized_at: new Date().toISOString(), updated_by: userId })
-        .eq("session_id", data.session_id);
-    }
+    // Atomic host-only finalize + audit history (single tx inside the RPC).
+    // Repeat calls return { noop: true } and skip the downstream side-effects
+    // below so notifications / leaderboard writes / MVP window don't double-fire.
+    const { data: finalizeRes, error: finalizeErr } = await supabase.rpc(
+      "arena_finalize_atomic",
+      { _session_id: data.session_id },
+    );
+    if (finalizeErr) throw finalizeErr;
+    const alreadyFinalized = !!(finalizeRes as any)?.noop;
+
 
     // ── Anti-gaming gate (light) ─────────────────────────────────────────
     // Only sessions with at least one QR-verified attendee contribute to
@@ -932,7 +931,9 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
 
 
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
-    for (const [uid] of mvpTally) {
+    // Guard on the atomic finalize's first-transition flag so a retry doesn't
+    // re-run leaderboard/MVP banking downstream of an already-finalized session.
+    if (!alreadyFinalized) for (const [uid] of mvpTally) {
       try {
         await supabase.from("session_mvp_awards").insert({
           session_id: data.session_id,
@@ -941,6 +942,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         });
       } catch {/* unique conflict ok */}
     }
+
 
     // ── Racquet sports (arenaOwnsRanking=false) ──────────────────────────
     // Tennis/Padel/Badminton/Pickleball/Table Tennis: NEVER write scorer
@@ -1019,8 +1021,11 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       }
     };
 
-    for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
-    if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+    if (!alreadyFinalized) {
+      for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
+      if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+    }
+
     // Cricket wickets — currently we don't have a separate wickets stat
     // store; placeholder pass-through so the function is wired and ready
     // when the cricket scorer adds a "wicket" action that writes to a
@@ -1077,7 +1082,10 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     const decorate = (e: { id: string; n: number } | null) =>
       e ? { user_id: e.id, count: e.n, display_name: pmap.get(e.id)?.display_name ?? "Player" } : null;
 
-    // Notify participants once
+    // Notify participants once — only on the real first-time transition,
+    // never on a repeat/no-op call, so users aren't spammed on retry.
+    if (!alreadyFinalized)
+
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
       const { data: parts } = await supabase

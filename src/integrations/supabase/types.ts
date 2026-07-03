@@ -5892,6 +5892,59 @@ export type Database = {
           },
         ]
       }
+      session_arena_finalization_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          final_game_number: number | null
+          final_left_label: string | null
+          final_left_score: number | null
+          final_right_label: string | null
+          final_right_score: number | null
+          finalized_at: string
+          id: string
+          session_id: string
+          source: string
+        }
+        Insert: {
+          action?: string
+          actor_id: string
+          created_at?: string
+          final_game_number?: number | null
+          final_left_label?: string | null
+          final_left_score?: number | null
+          final_right_label?: string | null
+          final_right_score?: number | null
+          finalized_at: string
+          id?: string
+          session_id: string
+          source?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          final_game_number?: number | null
+          final_left_label?: string | null
+          final_left_score?: number | null
+          final_right_label?: string | null
+          final_right_score?: number | null
+          finalized_at?: string
+          id?: string
+          session_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_arena_finalization_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_call_attempts: {
         Row: {
           answer: string | null
@@ -9498,6 +9551,7 @@ export type Database = {
         }
         Returns: Json
       }
+      arena_finalize_atomic: { Args: { _session_id: string }; Returns: Json }
       audit_zero_policy_tables: {
         Args: never
         Returns: {
