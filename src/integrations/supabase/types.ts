@@ -5995,6 +5995,7 @@ export type Database = {
       session_change_log: {
         Row: {
           actor_id: string
+          client_request_id: string | null
           created_at: string
           field: string
           id: string
@@ -6006,6 +6007,7 @@ export type Database = {
         }
         Insert: {
           actor_id: string
+          client_request_id?: string | null
           created_at?: string
           field: string
           id?: string
@@ -6017,6 +6019,7 @@ export type Database = {
         }
         Update: {
           actor_id?: string
+          client_request_id?: string | null
           created_at?: string
           field?: string
           id?: string
@@ -10157,6 +10160,14 @@ export type Database = {
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       send_club_renewal_reminders: { Args: never; Returns: number }
+      send_session_player_update_atomic: {
+        Args: {
+          p_client_request_id: string
+          p_message: string
+          p_session_id: string
+        }
+        Returns: Json
+      }
       send_weekly_plan_reminders: { Args: never; Returns: undefined }
       session_chat_auto_lock_at: {
         Args: { _session_id: string }

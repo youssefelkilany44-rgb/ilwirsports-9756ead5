@@ -36,7 +36,9 @@ import {
   cancelSessionWithBroadcast,
   toggleSessionJoinLock,
   getSessionChangeHistory,
+  sendSessionPlayerUpdate,
 } from "@/lib/session-manage.functions";
+
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
@@ -845,34 +847,50 @@ function NoteView({
 }) {
 
   const qc = useQueryClient();
-  const update = useServerFn(updateSessionFields);
+  const send = useServerFn(sendSessionPlayerUpdate);
   const [note, setNote] = useState("");
   const trimmed = note.trim();
   const MAX = 500;
   const tooLong = trimmed.length > MAX;
 
+  // Stable per-intended-send idempotency key. Rotates only on confirmed
+  // durable success — a retry after a recoverable failure reuses the same
+  // key so the RPC short-circuits and returns the original result.
+  const requestIdRef = React.useRef<string>(
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  );
+
   const mut = useMutation({
     mutationFn: () => {
       if (!trimmed) throw new Error("Write a quick note for the squad");
       if (tooLong) throw new Error(`Note is too long (max ${MAX} characters)`);
-      // Player note is a one-time broadcast, not a persisted session field.
-      // Server accepts { player_note } alone — no fake patch.
-      return update({
+      return send({
         data: {
           session_id: session.id,
-          player_note: trimmed,
+          message: trimmed,
+          client_request_id: requestIdRef.current,
         },
       });
     },
 
-    onSuccess: () => {
-      toast.success("Note sent to squad");
+    onSuccess: (res: any) => {
+      toast.success(
+        res?.idempotent ? "Update already sent" : "Update sent to squad",
+      );
       setNote("");
+      // Rotate key so the next intended send is its own request.
+      requestIdRef.current =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
   });
+
 
   const disabled = !trimmed || tooLong || mut.isPending;
 
