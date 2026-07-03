@@ -771,6 +771,8 @@ function PendingTabNotice({
 
 function PlayerCommandSheet({
   userId,
+  sheetTab,
+  onSheetTabChange,
   onClose,
   detailFn,
   extrasFn,
@@ -780,6 +782,8 @@ function PlayerCommandSheet({
   onGrant,
 }: {
   userId: string | null;
+  sheetTab: PccSheet;
+  onSheetTabChange: (t: PccSheet) => void;
   onClose: () => void;
   detailFn: any;
   extrasFn: any;
@@ -789,16 +793,7 @@ function PlayerCommandSheet({
   onGrant: (email: string, role: any) => void;
 }) {
   const open = !!userId;
-  const [sheetTab, setSheetTab] = useState<
-    | "overview"
-    | "activity"
-    | "sessions"
-    | "payments"
-    | "support"
-    | "errors"
-    | "safety"
-    | "roles"
-  >("overview");
+  const setSheetTab = onSheetTabChange;
   const [suspendOpen, setSuspendOpen] = useState(false);
 
   const detailQ = useQuery({
