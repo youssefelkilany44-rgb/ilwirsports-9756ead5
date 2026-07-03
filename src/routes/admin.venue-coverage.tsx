@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { AlertTriangle, Globe2, MapPinOff, RefreshCw, Download, FileText } from "lucide-react";
 import { exportVenueCoverageCsv, exportVenueCoveragePdf } from "@/lib/venue-coverage-export";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 /**
  * Global Venue Coverage Audit (admin).
