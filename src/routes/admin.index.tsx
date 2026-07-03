@@ -298,7 +298,7 @@ function RecentActivityFeed() {
             return (
               <li key={r.id}>
                 <Link
-                  to="/admin/audit"
+                  to="/admin/audit-log"
                   search={{ focus: r.id } as any}
                   className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-emerald-500/[0.04]"
                   data-testid="admin-hub-activity-row"
