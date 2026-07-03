@@ -532,7 +532,7 @@ function UnifiedEditorView({
                 key={s.key}
                 type="button"
                 onClick={() =>
-                  (s.key === "essentials" || s.key === "schedule") && jumpTo(s.key)
+                  (s.key === "essentials" || s.key === "schedule" || s.key === "communication") && jumpTo(s.key)
                 }
                 className="shrink-0 rounded-lg border border-border bg-card/50 px-3 py-2 text-left text-[12px] text-pearl transition hover:border-emerald-core/60"
               >
