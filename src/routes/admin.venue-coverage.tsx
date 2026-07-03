@@ -78,6 +78,7 @@ function AdminVenueCoveragePage() {
 
   return (
     <div data-testid="venue-coverage-page" className="space-y-6 p-6">
+      <AdminSurfaceGuide entryId="venue-coverage" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Venue Coverage Audit</h1>
