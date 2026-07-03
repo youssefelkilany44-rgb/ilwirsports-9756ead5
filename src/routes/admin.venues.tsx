@@ -8,7 +8,7 @@ import {
   refreshVenueSignalsFn,
   setVenueAdminFlagsFn,
 } from "@/lib/venues.functions";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -74,7 +74,7 @@ function AdminVenuesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-8">
-      <TabGuide tab="venues" />
+      <AdminSurfaceGuide entryId="venues" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

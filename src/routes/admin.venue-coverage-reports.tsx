@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RefreshCw, CalendarClock, ListChecks } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 /**
  * Admin: Coverage Reports history + Venue Seeding progress.
@@ -83,6 +84,7 @@ function AdminCoverageReportsPage() {
 
   return (
     <div data-testid="venue-coverage-reports-page" className="space-y-8 p-6">
+      <AdminSurfaceGuide entryId="venue-coverage-reports" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Coverage Reports & Seeding Progress</h1>

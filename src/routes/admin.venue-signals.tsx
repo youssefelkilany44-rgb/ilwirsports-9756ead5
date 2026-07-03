@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { RefreshCw, AlertCircle, CheckCircle2, SkipForward, Loader2, Download, Eye } from "lucide-react";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/venue-signals")({
   head: () => ({
@@ -143,6 +144,7 @@ function AdminVenueSignalsPage() {
 
   return (
     <div className="space-y-8 p-6">
+      <AdminSurfaceGuide entryId="venue-signals" />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Venue Signals</h1>
