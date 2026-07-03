@@ -111,35 +111,44 @@ const PRIORITY_NUMERIC: Record<Priority, number> = {
 // ============================================================================
 // Edit fields — diffs against current session and dispatches accordingly.
 // ============================================================================
-const EditInput = z.object({
-  session_id: z.string().uuid(),
-  patch: z
-    .object({
-      title: z.string().trim().min(3).max(120).optional(),
-      description: z.string().trim().max(2000).nullable().optional(),
-      start_at: z.string().optional(),
-      end_at: z.string().nullable().optional(),
-      venue_id: z.string().uuid().nullable().optional(),
-      venue_name: z.string().trim().max(200).nullable().optional(),
-      venue_address: z.string().trim().max(500).nullable().optional(),
-      venue_city: z.string().trim().max(120).nullable().optional(),
-      venue_type: z.enum(["indoor", "outdoor"]).optional(),
-      lat: z.number().min(-90).max(90).nullable().optional(),
-      lng: z.number().min(-180).max(180).nullable().optional(),
-      capacity: z.number().int().min(2).max(200).optional(),
-      fee_cents: z.number().int().min(0).max(100000).optional(),
-      min_skill: z
-        .enum(["beginner", "intermediate", "advanced", "pro"])
-        .nullable()
-        .optional(),
-    })
-    .refine((p) => Object.keys(p).length > 0, "No fields to update"),
-  player_note: z.string().trim().max(500).optional(),
-});
+const EditInput = z
+  .object({
+    session_id: z.string().uuid(),
+    patch: z
+      .object({
+        title: z.string().trim().min(3).max(120).optional(),
+        description: z.string().trim().max(2000).nullable().optional(),
+        start_at: z.string().optional(),
+        end_at: z.string().nullable().optional(),
+        venue_id: z.string().uuid().nullable().optional(),
+        venue_name: z.string().trim().max(200).nullable().optional(),
+        venue_address: z.string().trim().max(500).nullable().optional(),
+        venue_city: z.string().trim().max(120).nullable().optional(),
+        venue_type: z.enum(["indoor", "outdoor"]).optional(),
+        lat: z.number().min(-90).max(90).nullable().optional(),
+        lng: z.number().min(-180).max(180).nullable().optional(),
+        capacity: z.number().int().min(2).max(200).optional(),
+        fee_cents: z.number().int().min(0).max(100000).optional(),
+        min_skill: z
+          .enum(["beginner", "intermediate", "advanced", "pro"])
+          .nullable()
+          .optional(),
+      })
+      .optional()
+      .default({}),
+    player_note: z.string().trim().max(500).optional(),
+  })
+  .refine(
+    (v) =>
+      (v.patch && Object.keys(v.patch).length > 0) ||
+      (v.player_note && v.player_note.trim().length > 0),
+    { message: "No fields to update" },
+  );
+
 
 export const updateSessionFields = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof EditInput>) => EditInput.parse(d))
+  .inputValidator((d: z.input<typeof EditInput>) => EditInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
