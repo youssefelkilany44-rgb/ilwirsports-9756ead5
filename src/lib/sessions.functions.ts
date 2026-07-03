@@ -250,7 +250,7 @@ export const cancelSession = createServerFn({ method: "POST" })
         .from("session_participants")
         .select("user_id")
         .eq("session_id", data.id)
-        .in("status", ["joined", "attended", "waitlisted"]);
+        .in("status", ["joined", "attended", "waitlist"]);
       const recipients: string[] = Array.from(
         new Set(
           ((parts ?? []) as Array<{ user_id: string }>)
