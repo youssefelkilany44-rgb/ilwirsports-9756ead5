@@ -106,6 +106,8 @@ function SessionSettingsEdit() {
         </div>
       </header>
 
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/settings" />
+
       <main className="relative z-10 px-5 pt-5">
         {isLoading ? (
           <div className="flex h-40 items-center justify-center text-mist">
