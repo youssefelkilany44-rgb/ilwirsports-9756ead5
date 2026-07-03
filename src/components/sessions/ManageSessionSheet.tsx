@@ -41,6 +41,16 @@ import { SessionVenueField, type SessionVenueValue } from "@/components/sessions
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
+import {
+  type SessionDraft,
+  type SessionDraftSnapshot,
+  snapshotFromSession,
+  draftFromSnapshot,
+  computeSessionDraftDiff,
+  computeChangeImpact,
+  applyPersistedSessionResult,
+  localInputToIso as localInputToIsoModel,
+} from "@/lib/session-editor-model";
 
 
 type Props = {
