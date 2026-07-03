@@ -148,7 +148,7 @@ const EditInput = z
 
 export const updateSessionFields = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: z.infer<typeof EditInput>) => EditInput.parse(d))
+  .inputValidator((d: z.input<typeof EditInput>) => EditInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const current = await assertHost(supabase, userId, data.session_id);
