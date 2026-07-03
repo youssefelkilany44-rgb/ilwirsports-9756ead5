@@ -3,12 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getLivePlayerPulse, type PulseEvent } from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Radio, AlertTriangle, FileDown } from "lucide-react";
+import { RefreshCw, Radio, AlertTriangle } from "lucide-react";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { Link } from "@tanstack/react-router";
-import { useIsAdmin } from "@/lib/use-is-admin";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 
 interface Props {
   includeInternalTest: boolean;
