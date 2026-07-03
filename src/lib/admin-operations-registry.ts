@@ -617,25 +617,25 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Trigger refresh_venue_signals RPC (rebuilds venue_signals rollup)",
     ],
     actions: [
-      "setVenueAdminFlagsFn → venues.featured/verified UPDATE + admin_audit_log INSERT (atomic: rollback on audit failure)",
+      "setVenueAdminFlagsFn → rpc('update_venue_admin_flags_with_audit') — single DB transaction: admin re-check + row lock + venue update + admin_audit_log insert",
       "refreshVenueSignalsFn → rpc('refresh_venue_signals') then read latest venue_signals_runs row",
     ],
-    actionTrace: "traced",
+    actionTrace: "verified",
     auditDestination:
-      "admin_audit_log — every Featured/Verified change writes one row (action=venue.featured_updated | venue.verified_updated | venue.flags_updated, resource_type=venues, resource_id=<venue id>, metadata={surface:'admin/venues', before, after, changed}). If the audit insert fails, the venue update is rolled back to the prior state so a flag never changes silently. No-op submissions (values unchanged) write no row. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error).",
+      "admin_audit_log — Featured and Verified changes are written with their audit record in one protected operation (Postgres SECURITY DEFINER RPC update_venue_admin_flags_with_audit). One row per change (action=venue.featured_updated | venue.verified_updated | venue.flags_updated, resource_type=venues, resource_id=<venue id>, before/after columns + metadata={surface:'admin/venues', before, after, changed}). Row-level FOR UPDATE lock serialises concurrent admin edits. No-op submissions write no row. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error).",
     freshnessModel: "manual",
     emptyMeaning:
       "No rows can mean (a) the venue table is empty for this filter, (b) the search string matches nothing, or (c) the filter excludes every row (e.g. 'verified' when nothing is verified yet). It does NOT mean venues are broken.",
     warningMeaning:
       "Row shows source='community'/'seed' + verified=false: unreviewed submission. Popularity/trending 0 with sessions_count>0: signals stale — click Refresh signals now. is_active=false rows are hidden from discovery (this admin view still lists them via base query).",
     failureMeaning:
-      "Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack. Flag toggle error toast means either the role check failed, the venue update failed, or the audit insert failed — in the last case the flag was reverted.",
+      "Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack. Flag toggle error toast: 'Forbidden' = caller is not admin (RPC raised 42501 before any write), 'Venue not found' = row missing, anything else = the atomic RPC rolled back — no venue change and no audit row persisted.",
     firstFounderAction:
       "Search for the venue you already know is real, verify its city/country, then flip Verified before Featured. Never Feature a venue that isn't Verified.",
     safeNextDrilldown: "/admin/venue-signals",
     dangerousActions: [
-      "Toggling Verified: the venue immediately gains the 'Verified' badge in discovery, session creation and public pages. Change is recorded in admin_audit_log.",
-      "Toggling Featured: the venue jumps to the top of Featured tabs across every ecosystem this venue belongs to. Change is recorded in admin_audit_log.",
+      "Toggling Verified: the venue immediately gains the 'Verified' badge in discovery, session creation and public pages. Change is recorded in admin_audit_log in the same transaction as the flag change.",
+      "Toggling Featured: the venue jumps to the top of Featured tabs across every ecosystem this venue belongs to. Change is recorded in admin_audit_log in the same transaction as the flag change.",
     ],
     rollbackOrRecovery:
       "Toggle the same switch back off — a second audit row will record the reversal. Full history is queryable from /admin/audit-log filtered by resource_type=venues.",
@@ -645,8 +645,9 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     evidenceStatus: "verified",
     batch: 2,
     notes:
-      "Featured/Verified toggles are audited via admin_audit_log with compensating rollback on audit failure — venue flag mutations and their audit trail succeed or fail together.",
+      "Featured and Verified changes are written with their audit record in one protected operation — an atomic SECURITY DEFINER RPC that locks the venue row, re-checks admin role from auth.uid(), and either commits both writes or rolls both back. No application-level compensation path.",
   }),
+
   entry({
     id: "venue-coverage",
     routePattern: "/admin/venue-coverage",
