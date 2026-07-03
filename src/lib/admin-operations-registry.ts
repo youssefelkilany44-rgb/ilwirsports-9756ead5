@@ -1089,6 +1089,26 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     (byBatch[k] ||= []).push(e.id);
   });
 
+  const contextualSearchParamEntries = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.includes("?"))
+    .map((e) => e.id);
+  const retiredHashAnchors = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.includes("#"))
+    .map((e) => e.id);
+  const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
+    .map((e) => e.id);
+
+  const guideStatusCounts: Record<GuideStatus, number> = {
+    not_started: 0,
+    compact_only: 0,
+    full_guide: 0,
+    intentionally_excluded: 0,
+  };
+  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+    guideStatusCounts[e.guideStatus]++;
+  });
+
   return {
     registryCount,
     reachableCount: reachableAdminRoutes.length,
@@ -1104,7 +1124,12 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     unverifiedSource,
     unverifiedActionTrace,
     guideNotStarted,
+    contextualSearchParamEntries,
+    retiredHashAnchors,
+    pccContextualEntries,
+    guideStatusCounts,
     byClassification,
     byBatch,
   };
 }
+
