@@ -444,7 +444,10 @@ function EditView({
           <option value="pro">Pro</option>
         </select>
       </Field>
-      <Actions onBack={onBack} onSave={() => mut.mutate()} saving={mut.isPending} />
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
+      <Actions onBack={() => guard(onBack)} onSave={() => mut.mutate()} saving={mut.isPending} saveDisabled={!dirty} />
     </div>
   );
 }
