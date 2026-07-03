@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
