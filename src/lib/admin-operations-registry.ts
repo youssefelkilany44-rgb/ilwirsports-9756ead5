@@ -819,24 +819,24 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     category: "Players",
     classification: "contextual_child",
     visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
-    founderPurpose: "City-level Operations Map (≥3 real players) and privacy-safe Showcase Mode (≥5 real players). Rendered inside Player Command Center under the Growth Atlas tab.",
+    founderPurpose: "Player city aggregates are sourced from profiles.city. City-to-centroid display mapping is pending verification. Unknown or unmapped values remain Location not available. Operations Map threshold ≥3 real players; privacy-safe Showcase ≥5 real players.",
     sourceCategory: "account_truth",
     exactInputSources: ["profiles.city", "getGrowthAtlasCityDrill", "admin-pulse.functions.ts"],
-    outputs: ["City aggregates", "CityDrillSheet"],
+    outputs: ["City aggregates (verified)", "CityDrillSheet", "City → centroid display mapping (needs_live_proof)"],
     actions: ["Toggle Operations / Showcase", "Open CityDrillSheet"],
     actionTrace: "read_only",
     freshnessModel: "polling",
     emptyMeaning: "No city has ≥3 real players yet. Unknown/unmapped locations render in the 'Location not available' bucket — NOT proof of zero players.",
-    warningMeaning: "City in Operations but below Showcase threshold (5) — showcase suppresses it.",
+    warningMeaning: "City in Operations but below Showcase threshold (5) — showcase suppresses it. Centroid mapping is unverified: pin placement accuracy is NOT claimed.",
     failureMeaning: "City → centroid mapping unresolved — cities without a centroid render in 'Location not available' bucket.",
-    firstFounderAction: "Verify eligible-city count matches Live Pulse.",
+    firstFounderAction: "Verify eligible-city count matches Live Pulse. Do not claim verified pin accuracy.",
     safeNextDrilldown: "/admin/users?tab=live",
     rollbackOrRecovery: "Revert admin-pulse.functions.ts / GrowthAtlas.tsx.",
     privacyBoundary: "Operations threshold = 3; Showcase threshold = 5. No identities or user timestamps in Showcase.",
     accountEligibilityRule: "account_kind='real' predicate enforced.",
     guideStatus: "full_guide",
     evidenceStatus: "needs_live_proof",
-    notes: "City → centroid mapping status: UNVERIFIED. Do not claim verified city-pin accuracy. Retired anchor '/admin/analytics#growth-atlas' — runtime does not use hash routing.",
+    notes: "Aggregate city data: VERIFIED (source = profiles.city). City → centroid display mapping: NEEDS_LIVE_PROOF. Do not claim verified city-pin accuracy on either Operations Map or Showcase. Retired anchor '/admin/analytics#growth-atlas' — runtime does not use hash routing.",
     batch: 1,
   }),
   entry({
@@ -946,6 +946,32 @@ const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY
 
 export type AdminSearchState = Record<string, string | number | boolean | undefined | null>;
 
+// -- PCC canonical validators (single source of truth for resolver + route file)
+export const PCC_TAB_VALUES = ["directory", "live", "atlas", "insights"] as const;
+export type PccTab = (typeof PCC_TAB_VALUES)[number];
+export const PCC_SHEET_VALUES = [
+  "overview",
+  "activity",
+  "sessions",
+  "payments",
+  "support",
+  "errors",
+  "safety",
+  "roles",
+] as const;
+export type PccSheet = (typeof PCC_SHEET_VALUES)[number];
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isValidUuid(s: string | undefined | null): s is string {
+  return !!s && UUID_RE.test(s);
+}
+export function isValidPccTab(s: string | undefined | null): s is PccTab {
+  return !!s && (PCC_TAB_VALUES as readonly string[]).includes(s);
+}
+export function isValidPccSheet(s: string | undefined | null): s is PccSheet {
+  return !!s && (PCC_SHEET_VALUES as readonly string[]).includes(s);
+}
+
 export function resolveAdminRoute(
   pathname: string,
   search?: AdminSearchState,
@@ -960,7 +986,36 @@ export function resolveAdminRoute(
     }
   }
 
-  // 1. Contextual match: pathname + search-param equality on every registered key.
+  // --- 0. Canonical /admin/users deterministic resolver (PCC).
+  //     Priority: valid userId+sheet  >  valid tab  >  parent.
+  //     A `sheet` without a valid `userId` NEVER resolves to a PCC sheet entry.
+  if (pathOnly === "/admin/users") {
+    const userId = isValidUuid(searchMap.userId) ? searchMap.userId : undefined;
+    const sheet = isValidPccSheet(searchMap.sheet) ? searchMap.sheet : undefined;
+    const tab = isValidPccTab(searchMap.tab) ? searchMap.tab : undefined;
+
+    if (userId && sheet) {
+      const sheetEntry = REGISTRY_INDEX.find(
+        (r) => r.entry.id === `pcc-${sheet}`,
+      );
+      if (sheetEntry) return sheetEntry.entry;
+    }
+    if (tab) {
+      const tabEntry = REGISTRY_INDEX.find(
+        (r) => r.hasQuery && r.path === "/admin/users" && r.query.tab === tab,
+      );
+      if (tabEntry) return tabEntry.entry;
+    }
+    // Fallback: parent /admin/users. Explicitly IGNORE sheet-without-userId
+    // and invalid tab values — sanitized to parent, not to a false PCC entry.
+    const parent = REGISTRY_INDEX.find(
+      (r) => !r.hasQuery && r.entry.routePattern === "/admin/users",
+    );
+    return parent?.entry ?? null;
+  }
+
+  // 1. Contextual match for non-PCC paths: score by matched-key count,
+  //    require all registered keys to match, then prefer more-specific.
   if (Object.keys(searchMap).length > 0) {
     const contextual = REGISTRY_INDEX
       .filter((r) => r.hasQuery && r.regex.test(pathOnly))
@@ -1029,7 +1084,16 @@ export interface CoverageReport {
   /** Registry entries whose routePattern still uses a hash anchor (retired / illegal). */
   retiredHashAnchors: string[];
   /** Contextual PCC sub-surfaces registered under /admin/users. */
+  /** Contextual PCC sub-surfaces registered under /admin/users. */
   pccContextualEntries: string[];
+  /** PCC entries resolved via ?tab=<valid tab>. */
+  pccContextualByTab: string[];
+  /** PCC entries resolved via userId+sheet (Player Command Sheet tabs). */
+  pccContextualBySheet: string[];
+  /** Registry entry id returned for `?sheet=<valid>` WITHOUT a valid userId (proves fallback). */
+  sheetWithoutUserFallbackEntryId: string | null;
+  /** Registry entry id returned for `?tab=<garbage>` (proves fallback). */
+  invalidTabFallbackEntryId: string | null;
   guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
@@ -1098,6 +1162,17 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
   const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
     .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
     .map((e) => e.id);
+  const pccContextualByTab = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.startsWith("/admin/users?tab="))
+    .map((e) => e.id);
+  const pccContextualBySheet = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.id.startsWith("pcc-"))
+    .map((e) => e.id);
+  // Prove invalid-state fallback behavior.
+  const sheetWithoutUserFallbackEntryId =
+    resolveAdminRoute("/admin/users", { sheet: "overview" })?.id ?? null;
+  const invalidTabFallbackEntryId =
+    resolveAdminRoute("/admin/users", { tab: "not-a-tab" })?.id ?? null;
 
   const guideStatusCounts: Record<GuideStatus, number> = {
     not_started: 0,
@@ -1127,6 +1202,10 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     contextualSearchParamEntries,
     retiredHashAnchors,
     pccContextualEntries,
+    pccContextualByTab,
+    pccContextualBySheet,
+    sheetWithoutUserFallbackEntryId,
+    invalidTabFallbackEntryId,
     guideStatusCounts,
     byClassification,
     byBatch,

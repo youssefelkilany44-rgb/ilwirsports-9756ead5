@@ -76,8 +76,24 @@ import {
 } from "@/components/admin/PlayerCommandSheetTabs";
 import { Activity, CalendarDays, CreditCard } from "lucide-react";
 
-type PccTab = "directory" | "live" | "atlas" | "insights";
-const TAB_VALUES: readonly PccTab[] = ["directory", "live", "atlas", "insights"] as const;
+import {
+  PCC_TAB_VALUES,
+  PCC_SHEET_VALUES,
+  isValidPccTab,
+  isValidPccSheet,
+  isValidUuid,
+  type PccTab,
+  type PccSheet,
+} from "@/lib/admin-operations-registry";
+
+const KIND_VALUES = ["", "real", "internal", "test", "needs_classification"] as const;
+type KindFilter = (typeof KIND_VALUES)[number];
+
+// Q param bounds — keep URLs readable and safe.
+const Q_MAX = 80;
+const CITY_MAX = 60;
+// ISO-date (YYYY-MM-DD) — validated cheaply without a Date parse round-trip.
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
@@ -87,13 +103,63 @@ export const Route = createFileRoute("/admin/users")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>) => {
-    const raw = typeof s.tab === "string" ? (s.tab as PccTab) : "directory";
-    const tab: PccTab = (TAB_VALUES as readonly string[]).includes(raw)
-      ? (raw as PccTab)
-      : "directory";
-    const userId = typeof s.userId === "string" ? s.userId : undefined;
-    const cityParam = typeof s.city === "string" ? s.city : undefined;
-    return { tab, userId, city: cityParam };
+    const rawTab = typeof s.tab === "string" ? s.tab : "";
+    const tab: PccTab = isValidPccTab(rawTab) ? rawTab : "directory";
+    const rawUserId = typeof s.userId === "string" ? s.userId : "";
+    const userId = isValidUuid(rawUserId) ? rawUserId : undefined;
+    // Sheet is meaningless without a valid userId — sanitized out.
+    const rawSheet = typeof s.sheet === "string" ? s.sheet : "";
+    const sheet: PccSheet | undefined =
+      userId && isValidPccSheet(rawSheet) ? rawSheet : undefined;
+    const cityParam =
+      typeof s.city === "string" && s.city.length <= CITY_MAX
+        ? s.city.trim() || undefined
+        : undefined;
+    const qParam =
+      typeof s.q === "string" && s.q.length <= Q_MAX ? s.q.trim() || undefined : undefined;
+    const signupSince =
+      typeof s.signupSince === "string" && DATE_RE.test(s.signupSince)
+        ? s.signupSince
+        : undefined;
+    const suspendedOnly = s.suspendedOnly === true || s.suspendedOnly === "true" || undefined;
+    const includeInternalTest =
+      s.includeInternalTest === true || s.includeInternalTest === "true" || undefined;
+    const rawKind = typeof s.kind === "string" ? s.kind : "";
+    const kind: Exclude<KindFilter, ""> | undefined =
+      (KIND_VALUES as readonly string[]).includes(rawKind) && rawKind !== ""
+        ? (rawKind as Exclude<KindFilter, "">)
+        : undefined;
+    const pageNum =
+      typeof s.page === "number"
+        ? s.page
+        : typeof s.page === "string"
+          ? Number.parseInt(s.page, 10)
+          : NaN;
+    const page = Number.isFinite(pageNum) && pageNum >= 0 && pageNum < 10000 ? pageNum : undefined;
+
+    return {
+      tab,
+      userId,
+      sheet,
+      city: cityParam,
+      q: qParam,
+      signupSince,
+      suspendedOnly,
+      includeInternalTest,
+      kind,
+      page,
+    } as {
+      tab: PccTab;
+      userId: string | undefined;
+      sheet: PccSheet | undefined;
+      city: string | undefined;
+      q: string | undefined;
+      signupSince: string | undefined;
+      suspendedOnly: true | undefined;
+      includeInternalTest: true | undefined;
+      kind: Exclude<KindFilter, ""> | undefined;
+      page: number | undefined;
+    };
   },
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.users.beforeLoad", location.pathname);
@@ -108,30 +174,54 @@ function PlayerCommandCenterPage() {
   const navigate = Route.useNavigate();
   const qc = useQueryClient();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [searchApplied, setSearchApplied] = useState("");
-  const [city, setCity] = useState(search.city ?? "");
-  // Sync city URL param → local state when navigated from Growth Atlas drill.
-  React.useEffect(() => {
-    if (search.city && search.city !== city) setCity(search.city);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search.city]);
-  const [signupSince, setSignupSince] = useState("");
-  const [suspendedOnly, setSuspendedOnly] = useState(false);
-  const [includeInternalTest, setIncludeInternalTest] = useState(false);
-  const [kindFilter, setKindFilter] = useState<"" | "real" | "internal" | "test" | "needs_classification">("");
-  const [page, setPage] = useState(0);
+  // Local mirrors ONLY for the typing UX of text inputs. Committed to URL
+  // state on submit/blur/change so refresh + back/forward restore the view.
+  const [searchInput, setSearchInput] = useState(search.q ?? "");
+  React.useEffect(() => { setSearchInput(search.q ?? ""); }, [search.q]);
+
+  const city = search.city ?? "";
+  const signupSince = search.signupSince ?? "";
+  const suspendedOnly = !!search.suspendedOnly;
+  const includeInternalTest = !!search.includeInternalTest;
+  const kindFilter = search.kind ?? "";
+  const page = search.page ?? 0;
+  const searchApplied = search.q ?? "";
+
+  const patchSearch = React.useCallback(
+    (patch: Record<string, unknown>) => {
+      navigate({ search: (prev: any) => ({ ...prev, ...patch }), replace: true });
+    },
+    [navigate],
+  );
+
+  const setCity = (v: string) =>
+    patchSearch({ city: v.trim() ? v.trim().slice(0, 60) : undefined, page: undefined });
+  const setSignupSince = (v: string) =>
+    patchSearch({ signupSince: v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined, page: undefined });
+  const setSuspendedOnly = (v: boolean) =>
+    patchSearch({ suspendedOnly: v ? true : undefined, page: undefined });
+  const setIncludeInternalTest = (v: boolean) =>
+    patchSearch({ includeInternalTest: v ? true : undefined });
+  const setKindFilter = (v: string) =>
+    patchSearch({ kind: v || undefined, page: undefined });
+  const setPage = (updater: number | ((p: number) => number)) => {
+    const next = typeof updater === "function" ? updater(page) : updater;
+    patchSearch({ page: next > 0 ? next : undefined });
+  };
+  const commitSearchInput = () => {
+    const trimmed = searchInput.trim().slice(0, 80);
+    patchSearch({ q: trimmed || undefined, page: undefined });
+  };
 
   const openUserId = search.userId ?? null;
   const setOpenUserId = (id: string | null) => {
-    navigate({
-      search: (prev: any) => ({ ...prev, userId: id ?? undefined }),
-      replace: true,
-    });
+    // Closing the sheet clears BOTH userId AND sheet (sheet-without-userId
+    // is invalid state and MUST NOT persist in the URL).
+    patchSearch({ userId: id ?? undefined, sheet: id ? search.sheet : undefined });
   };
-  const setTab = (tab: PccTab) => {
-    navigate({ search: (prev: any) => ({ ...prev, tab }), replace: true });
-  };
+  const setTab = (tab: PccTab) => patchSearch({ tab });
+  const sheetTab: PccSheet = search.sheet ?? "overview";
+  const setSheetTab = (t: PccSheet) => patchSearch({ sheet: t });
 
   const listFn = useServerFn(listAdminUsers);
   const detailFn = useServerFn(getAdminUserDetail);
@@ -310,8 +400,7 @@ function PlayerCommandCenterPage() {
               className="flex items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSearchApplied(searchInput.trim());
-                setPage(0);
+                commitSearchInput();
               }}
             >
               <label className="flex flex-col text-xs text-emerald-200/60">
@@ -634,6 +723,8 @@ function PlayerCommandCenterPage() {
 
       <PlayerCommandSheet
         userId={openUserId}
+        sheetTab={sheetTab}
+        onSheetTabChange={setSheetTab}
         onClose={() => setOpenUserId(null)}
         detailFn={detailFn}
         extrasFn={extrasFn}
@@ -680,6 +771,8 @@ function PendingTabNotice({
 
 function PlayerCommandSheet({
   userId,
+  sheetTab,
+  onSheetTabChange,
   onClose,
   detailFn,
   extrasFn,
@@ -689,6 +782,8 @@ function PlayerCommandSheet({
   onGrant,
 }: {
   userId: string | null;
+  sheetTab: PccSheet;
+  onSheetTabChange: (t: PccSheet) => void;
   onClose: () => void;
   detailFn: any;
   extrasFn: any;
@@ -698,16 +793,7 @@ function PlayerCommandSheet({
   onGrant: (email: string, role: any) => void;
 }) {
   const open = !!userId;
-  const [sheetTab, setSheetTab] = useState<
-    | "overview"
-    | "activity"
-    | "sessions"
-    | "payments"
-    | "support"
-    | "errors"
-    | "safety"
-    | "roles"
-  >("overview");
+  const setSheetTab = onSheetTabChange;
   const [suspendOpen, setSuspendOpen] = useState(false);
 
   const detailQ = useQuery({
