@@ -1803,8 +1803,10 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
   const sidebarUnresolvedRoute = ADMIN_SIDEBAR_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
   const quickActionUnresolvedRoute = ADMIN_QUICK_ACTION_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
 
+  // Duplicate-canonical, contextual/redirect integrity, and unverified/guide
+  // sweeps are scoped to admin entries so /admin totals stay unchanged.
   const seen = new Map<string, string[]>();
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     const arr = seen.get(e.canonicalRoute) ?? [];
     arr.push(e.id);
     seen.set(e.canonicalRoute, arr);
@@ -1813,12 +1815,12 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     .filter(([, ids]) => ids.length > 1)
     .map(([canon, ids]) => `${canon} → ${ids.join(", ")}`);
 
-  const contextualChildrenWithoutParent = ADMIN_OPERATIONS_REGISTRY
+  const contextualChildrenWithoutParent = adminEntries
     .filter((e) => e.classification === "contextual_child")
     .filter((e) => !e.parentRoute || !resolveAdminRoute(e.parentRoute))
     .map((e) => e.id);
 
-  const redirectsWithoutCanonical = ADMIN_OPERATIONS_REGISTRY
+  const redirectsWithoutCanonical = adminEntries
     .filter((e) => e.classification === "redirect")
     .filter((e) => e.canonicalRoute === e.routePattern || !resolveAdminRoute(e.canonicalRoute))
     .map((e) => e.id);
@@ -1828,40 +1830,40 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     return e?.classification === "redirect";
   });
 
-  const unverifiedSource = ADMIN_OPERATIONS_REGISTRY
+  const unverifiedSource = adminEntries
     .filter((e) => e.sourceCategory === "unverified")
     .map((e) => e.id);
-  const unverifiedActionTrace = ADMIN_OPERATIONS_REGISTRY
+  const unverifiedActionTrace = adminEntries
     .filter((e) => e.actionTrace === "unverified")
     .map((e) => e.id);
-  const guideNotStarted = ADMIN_OPERATIONS_REGISTRY
+  const guideNotStarted = adminEntries
     .filter((e) => e.guideStatus === "not_started")
     .map((e) => e.id);
 
   const byClassification = {} as Record<Classification, string[]>;
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     (byClassification[e.classification] ||= []).push(e.id);
   });
 
   const byBatch: Record<string, string[]> = {};
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     const k = String(e.batch);
     (byBatch[k] ||= []).push(e.id);
   });
 
-  const contextualSearchParamEntries = ADMIN_OPERATIONS_REGISTRY
+  const contextualSearchParamEntries = adminEntries
     .filter((e) => e.routePattern.includes("?"))
     .map((e) => e.id);
-  const retiredHashAnchors = ADMIN_OPERATIONS_REGISTRY
+  const retiredHashAnchors = adminEntries
     .filter((e) => e.routePattern.includes("#"))
     .map((e) => e.id);
-  const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualEntries = adminEntries
     .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
     .map((e) => e.id);
-  const pccContextualByTab = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualByTab = adminEntries
     .filter((e) => e.routePattern.startsWith("/admin/users?tab="))
     .map((e) => e.id);
-  const pccContextualBySheet = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualBySheet = adminEntries
     .filter((e) => e.id.startsWith("pcc-"))
     .map((e) => e.id);
   // Prove invalid-state fallback behavior.
@@ -1876,9 +1878,41 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     full_guide: 0,
     intentionally_excluded: 0,
   };
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     guideStatusCounts[e.guideStatus]++;
   });
+
+  // -------- Host-operator scope (separate totals; never mixed with admin). --
+  const hostGuideStatusCounts: Record<GuideStatus, number> = {
+    not_started: 0,
+    compact_only: 0,
+    full_guide: 0,
+    intentionally_excluded: 0,
+  };
+  const byHostClassification = {} as Record<HostClassification, string[]>;
+  hostEntries.forEach((e) => {
+    hostGuideStatusCounts[e.guideStatus]++;
+    if (e.hostClassification) {
+      (byHostClassification[e.hostClassification] ||= []).push(e.id);
+    }
+  });
+  const hostOperations: CoverageReport["hostOperations"] = {
+    registryCount: hostEntries.length,
+    guideStatusCounts: hostGuideStatusCounts,
+    unverifiedSource: hostEntries.filter((e) => e.sourceCategory === "unverified").map((e) => e.id),
+    unverifiedActionTrace: hostEntries.filter((e) => e.actionTrace === "unverified").map((e) => e.id),
+    byHostClassification,
+    entries: hostEntries.map((e) => ({
+      id: e.id,
+      routePattern: e.routePattern,
+      title: e.title,
+      hostClassification: e.hostClassification ?? "unspecified",
+      sourceCategory: e.sourceCategory,
+      actionTrace: e.actionTrace,
+      guideStatus: e.guideStatus,
+      evidenceStatus: e.evidenceStatus,
+    })),
+  };
 
   return {
     registryCount,
@@ -1905,6 +1939,8 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     guideStatusCounts,
     byClassification,
     byBatch,
+    hostOperations,
   };
 }
+
 
