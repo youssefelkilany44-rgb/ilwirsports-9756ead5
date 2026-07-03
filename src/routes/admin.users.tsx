@@ -723,6 +723,8 @@ function PlayerCommandCenterPage() {
 
       <PlayerCommandSheet
         userId={openUserId}
+        sheetTab={sheetTab}
+        onSheetTabChange={setSheetTab}
         onClose={() => setOpenUserId(null)}
         detailFn={detailFn}
         extrasFn={extrasFn}
