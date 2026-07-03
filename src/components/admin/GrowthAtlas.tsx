@@ -264,10 +264,17 @@ function CityDrillSheet({
         {q.isLoading && <div className="mt-6 text-sm text-emerald-200/50">Loading…</div>}
         {q.data && (
           <div className="mt-4 space-y-4">
-            {q.data.belowThreshold ? (
+            {q.data.belowOperationsThreshold ? (
               <div className="rounded-lg border border-amber-900/50 bg-amber-950/30 p-3 text-xs text-amber-100">
-                This city is below the privacy threshold ({q.data.privacyThreshold}).
-                Only aggregate metrics are shown; do not publish this city name in Showcase Mode.
+                This city is below the Operations Map privacy threshold
+                (≥ {q.data.privacyThreshold}). Only aggregate metrics are shown; do
+                not publish this city name.
+              </div>
+            ) : q.data.belowShowcaseThreshold ? (
+              <div className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-3 text-xs text-amber-100">
+                Below the Showcase privacy threshold
+                (≥ {q.data.showcaseThreshold}). Safe for staff operations view; do
+                not include this city name in screenshots or public posts.
               </div>
             ) : null}
             <div className="grid grid-cols-2 gap-2">
