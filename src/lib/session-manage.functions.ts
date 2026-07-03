@@ -134,16 +134,9 @@ const EditInput = z
           .nullable()
           .optional(),
       })
-      .optional()
-      .default({}),
-    player_note: z.string().trim().max(500).optional(),
-  })
-  .refine(
-    (v) =>
-      (v.patch && Object.keys(v.patch).length > 0) ||
-      (v.player_note && v.player_note.trim().length > 0),
-    { message: "No fields to update" },
-  );
+      .refine((p) => Object.keys(p).length > 0, "No fields to update"),
+  });
+
 
 
 export const updateSessionFields = createServerFn({ method: "POST" })
