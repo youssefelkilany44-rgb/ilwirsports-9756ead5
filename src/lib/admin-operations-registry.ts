@@ -1425,7 +1425,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     firstFounderAction: "Approve one real pending request; verify session_access_requests row now has status='approved', decided_by=host, decided_at set, and requester receives 'Access approved by <host>' notification.",
     privacyBoundary: "Host-only route body. Server fn re-checks host_id server-side; requester phone/email never surfaced in guide copy. Waitlist promotion is NOT performed here (no promoteWaitlist action exists in this path) — promotion happens via public.promote_waitlist trigger on session_participants status change.",
     guideStatus: "full_guide",
-    evidenceStatus: "source_traced_needs_live_proof",
+    evidenceStatus: "needs_live_proof",
     batch: "host_operations",
     notes: "Verified against src/lib/sessions.functions.ts:1517 (cancel) and :1737 (decide). Audit gap: no admin_audit_log row for approve/reject; only decided_by/decided_at on the request row. No approve-all, no bulk reject, no host-message-to-requester action, no auto-promotion action in this route path.",
 
