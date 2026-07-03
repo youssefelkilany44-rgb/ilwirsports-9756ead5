@@ -1675,34 +1675,34 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: sess, error: sErr } = await supabase
+
+    // PART 5B: atomic bulk decide + per-request audit inside one SECURITY
+    // DEFINER RPC (migration 20260703-154534). Host ownership re-checked
+    // server-side; audit rows and status updates share one transaction.
+    const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+      "decide_all_pending_session_access_requests_with_audit",
+      { _session_id: data.session_id, _decision: data.decision },
+    );
+    if (rpcErr) {
+      const raw = String(rpcErr.message || "");
+      if (raw.includes("not_authenticated")) throw new Error("Sign in required");
+      if (raw.includes("not_host")) throw new Error("Only the host can decide access requests");
+      if (raw.includes("session_not_found")) throw new Error("Session not found");
+      throw new Error(rpcErr.message);
+    }
+
+    const changedRows: Array<{ request_id: string; requester_id: string }> =
+      (rpcResult as any)?.changed ?? [];
+    const count = changedRows.length;
+    if (count === 0) return { ok: true, count: 0 };
+
+    // Post-commit notifications only. If notification best-effort fails,
+    // audit + decision are already durable — no rollback needed.
+    const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id, title")
+      .select("title")
       .eq("id", data.session_id)
       .maybeSingle();
-    if (sErr) throw new Error(sErr.message);
-    if (!sess) throw new Error("Session not found");
-    if (sess.host_id !== userId) throw new Error("Only the host can decide access requests");
-
-    const { data: pending, error: pErr } = await supabase
-      .from("session_access_requests")
-      .select("id, user_id")
-      .eq("session_id", data.session_id)
-      .eq("status", "pending");
-    if (pErr) throw new Error(pErr.message);
-    const ids = (pending ?? []).map((r: any) => r.id);
-    if (ids.length === 0) return { ok: true, count: 0 };
-
-    const { error: uErr } = await supabase
-      .from("session_access_requests")
-      .update({
-        status: data.decision,
-        decided_at: new Date().toISOString(),
-        decided_by: userId,
-      })
-      .in("id", ids);
-    if (uErr) throw new Error(uErr.message);
-
     const { data: hostProf } = await supabase
       .from("profiles")
       .select("display_name, username")
@@ -1714,13 +1714,15 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
       data.decision === "approved"
         ? `Access approved by ${hostName}`
         : `Access declined by ${hostName}`;
+    const sessTitle = (sess as any)?.title ?? "";
+
     await Promise.all(
-      (pending ?? []).map((r: any) =>
+      changedRows.map((r) =>
         supabase.rpc("create_notification", {
-          _user_id: r.user_id,
+          _user_id: r.requester_id,
           _type: "session_access_decision",
           _title: title,
-          _body: sess.title ?? "",
+          _body: sessTitle,
           _link: `/sessions/${data.session_id}`,
         }),
       ),
@@ -1728,10 +1730,10 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
       await notifyUsers({
-        userIds: (pending ?? []).map((r: any) => r.user_id as string),
+        userIds: changedRows.map((r) => r.requester_id),
         category: "sessions",
         title,
-        body: sess.title ?? "",
+        body: sessTitle,
         url: `/sessions/${data.session_id}`,
         source: "sessions.decideAllPending",
         event: "session_join_request_decided",
@@ -1740,8 +1742,9 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
     } catch (e) {
       console.warn("[decideAll] notify failed", (e as Error).message);
     }
-    return { ok: true, count: ids.length };
+    return { ok: true, count };
   });
+
 
 export const decideSessionAccessRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
