@@ -285,7 +285,7 @@ function RecentActivityFeed() {
     <section>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Recent admin activity</h2>
-        <Link to="/admin/audit" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
+        <Link to="/admin/audit-log" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
       </div>
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-emerald-500/15 bg-[#02080a] p-5 text-sm text-emerald-200/50">
