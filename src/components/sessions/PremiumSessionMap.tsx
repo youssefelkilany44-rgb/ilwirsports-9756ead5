@@ -621,7 +621,10 @@ export function PremiumSessionMap(props: Props) {
 
   // Derived
   const dist = userPos ? haversineKm(userPos, { lat, lng }) : null;
-  const driveMin = dist != null ? Math.max(1, Math.round((dist / 35) * 60)) : null;
+  // Drive-time intentionally removed — no routing provider is wired, so a
+  // fixed-speed estimate would fabricate ETA. Distance below is haversine
+  // and is labelled as straight-line.
+  const driveMin: number | null = null;
   const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
   const qiblaRound = Math.round(qibla);
 
