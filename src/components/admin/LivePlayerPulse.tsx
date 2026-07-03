@@ -29,7 +29,7 @@ function freshness(generatedAt?: string, paused?: boolean): { label: string; ton
 export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onOpenPlayer }: Props) {
   const pulseFn = useServerFn(getLivePlayerPulse);
   const [paused, setPaused] = useState(false);
-  const isAdmin = useIsAdmin();
+
 
   const q = useQuery({
     queryKey: ["admin-live-pulse", includeInternalTest],
