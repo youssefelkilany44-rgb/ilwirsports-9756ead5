@@ -213,7 +213,8 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     safeNextDrilldown: "/admin/analytics",
     rollbackOrRecovery: "Revert admin.index.tsx.",
     privacyBoundary: "Admin-only via admin.tsx guard.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
+
     evidenceStatus: "verified",
     batch: 1,
   }),
