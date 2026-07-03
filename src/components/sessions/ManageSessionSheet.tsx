@@ -560,6 +560,16 @@ function VenueView({
   );
   const [attemptedSave, setAttemptedSave] = useState(false);
 
+  const dirty =
+    (venue.venue_id ?? null) !== (session.venue_id ?? null) ||
+    (venue.venue_name.trim() || null) !== (session.venue_name ?? null) ||
+    (venue.venue_address.trim() || null) !== (session.venue_address ?? null) ||
+    (venue.venue_city ?? null) !== (session.venue_city ?? null) ||
+    (venue.lat ?? null) !== (session.lat ?? null) ||
+    (venue.lng ?? null) !== (session.lng ?? null) ||
+    venue.venue_type !== session.venue_type;
+  const guard = useDirtyGuard({ dirty });
+
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
