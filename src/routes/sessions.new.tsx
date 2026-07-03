@@ -47,7 +47,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { createSession } from "@/lib/sessions.functions";
+import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
 import { searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useRegionContext } from "@/lib/region-context";
@@ -1519,23 +1519,30 @@ function ReviewStep({
       : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
   const start = form.start_at ? new Date(form.start_at) : null;
 
-  // Live joined count — host counts as 1 by default; subscribes to realtime once a session exists.
+  // Live joined count — host counts as 1 by default; subscribes to realtime
+  // once a session exists. Routes through the auth-protected server function
+  // to avoid the raw client HEAD probe that could race the browser Supabase
+  // session token and surface a 4xx in the Backend Errors overlay.
   const [joinedCount, setJoinedCount] = useState(1);
+  const fetchJoinedCount = useServerFn(getSessionJoinedCount);
+  const inflightRef = useRef(false);
   useEffect(() => {
-    // Guard: PostgREST returns 400 if liveSessionId is not a valid UUID
-    // (e.g. transient draft placeholder before the row is committed).
     if (!liveSessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(liveSessionId)) {
       setJoinedCount(1);
       return;
     }
     let cancelled = false;
     const refresh = async () => {
-      const { count } = await supabase
-        .from("session_participants")
-        .select("id", { count: "exact", head: true })
-        .eq("session_id", liveSessionId)
-        .eq("status", "joined");
-      if (!cancelled && typeof count === "number") setJoinedCount(count);
+      if (inflightRef.current) return; // dedup StrictMode + realtime bursts
+      inflightRef.current = true;
+      try {
+        const res = await fetchJoinedCount({ data: { sessionId: liveSessionId } });
+        if (!cancelled && typeof res?.count === "number") setJoinedCount(res.count);
+      } catch {
+        // Preserve host seed on transient failure; do not blank UI.
+      } finally {
+        inflightRef.current = false;
+      }
     };
     refresh();
     const ch = supabase
@@ -1557,7 +1564,7 @@ function ReviewStep({
       cancelled = true;
       safeRemoveChannel(ch);
     };
-  }, [liveSessionId]);
+  }, [liveSessionId, fetchJoinedCount]);
 
   const remaining = Math.max(0, Number(form.capacity) - joinedCount);
   const pct = Math.min(1, joinedCount / Math.max(1, Number(form.capacity)));

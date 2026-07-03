@@ -166,26 +166,53 @@ export const createSession = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error(error.message);
-    // Auto-join host
-    await supabase.from("session_participants").insert({
+    // Auto-join host — MUST succeed. If it fails, compensate by deleting
+    // the freshly-inserted session so capacity/RLS/Live Slots never see a
+    // hostless session row.
+    const { error: hostErr } = await supabase.from("session_participants").insert({
       session_id: row.id,
       user_id: userId,
       status: "joined",
     });
-    // Seed the session group chat with a system welcome so the thread
-    // appears in the Chats tab immediately and the deep link opens cleanly.
+    if (hostErr) {
+      await supabase.from("sessions").delete().eq("id", row.id);
+      throw new Error(`Failed to seat host: ${hostErr.message}`);
+    }
+    // Seed the session group chat with a system welcome (non-critical).
     await supabase.from("session_chat_messages").insert({
       session_id: row.id,
       user_id: userId,
       kind: "system",
       body: `Welcome to ${row.title ?? "the session"} — say salaam to your team 👋`,
     });
-    // Mark host as having read the welcome so they don't see an unread badge.
     await supabase.from("session_chat_reads").upsert(
       { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
       { onConflict: "session_id,user_id" },
     );
     return row;
+  });
+
+/**
+ * Auth-only joined-count fetch for a session. Replaces the raw client HEAD
+ * probe in the New Session wizard's ReviewStep — routing through a bearer-
+ * authenticated server function eliminates client-side 400/401 races that
+ * fired twice (React StrictMode double-effect + realtime callback) whenever
+ * the browser's Supabase session token was mid-attach.
+ */
+export const getSessionJoinedCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string }) =>
+    z.object({ sessionId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context as any;
+    const { count, error } = await supabase
+      .from("session_participants")
+      .select("id", { count: "exact", head: true })
+      .eq("session_id", data.sessionId)
+      .eq("status", "joined");
+    if (error) throw new Error(error.message);
+    return { count: count ?? 0 };
   });
 
 export const cancelSession = createServerFn({ method: "POST" })
@@ -223,7 +250,7 @@ export const cancelSession = createServerFn({ method: "POST" })
         .from("session_participants")
         .select("user_id")
         .eq("session_id", data.id)
-        .in("status", ["joined", "attended", "waitlisted"]);
+        .in("status", ["joined", "attended", "waitlist"]);
       const recipients: string[] = Array.from(
         new Set(
           ((parts ?? []) as Array<{ user_id: string }>)
