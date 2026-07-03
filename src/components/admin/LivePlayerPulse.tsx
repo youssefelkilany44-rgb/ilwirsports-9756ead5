@@ -112,8 +112,20 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
         </ul>
       </div>
 
+      {typeof q.data?.summary?.legacyOnboardedUnknownAt === "number" &&
+        q.data.summary.legacyOnboardedUnknownAt > 0 && (
+          <p className="rounded-md border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200/80">
+            {q.data.summary.legacyOnboardedUnknownAt} onboarded profile
+            {q.data.summary.legacyOnboardedUnknownAt === 1 ? "" : "s"} predate the
+            <code className="mx-1">profiles.onboarded_at</code> timestamp trigger.
+            They are labelled <em>Completion time unavailable for legacy profile</em>
+            and never fire a live onboarding-completed event.
+          </p>
+        )}
+
       <p className="text-[11px] text-emerald-200/40">
-        Source: <code>profiles / session_participants / support_threads / user_suspensions{q.data?.capabilities?.canSeeReports ? " / reports" : ""}</code>.
+        Source: <code>profiles.onboarded_at / session_participants (first-ever + ongoing) / support_messages (player-authored) / payment_audit_logs / user_suspensions{q.data?.capabilities?.canSeeReports ? " / reports" : ""}</code>.
+        Event ids are derived from stable server row ids and timestamps (<code>joined_at</code>, <code>attended_at</code>, <code>onboarded_at</code>, <code>support_messages.id</code>, <code>payment_audit_logs.id</code>) so 30s polling cannot re-emit an unchanged event.
         Freshness: polling every 30 seconds. Realtime disabled — no fake green connection state.
       </p>
     </div>
