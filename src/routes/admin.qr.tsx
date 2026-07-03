@@ -51,6 +51,9 @@ function AdminQrPage() {
         Customers see this on the manual payment step. Replace it any time.
       </p>
 
+      <AdminSurfaceGuide entryId="qr" className="mt-4" />
+
+
       <div className="mt-6 rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">Current QR</p>
         <div className="mt-3 grid place-items-center rounded-xl bg-white p-4">
