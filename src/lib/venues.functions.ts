@@ -1461,11 +1461,10 @@ export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
       const { data: parts } = await supabase
         .from("session_participants")
         .select("session_id,status")
-        .in("session_id", upcomingIds);
+        .in("session_id", upcomingIds)
+        .in("status", ["joined", "attended"]);
       for (const p of (parts ?? []) as any[]) {
-        if (p.status === "joined" || p.status === "confirmed" || p.status === "going") {
-          joinedBy[p.session_id] = (joinedBy[p.session_id] ?? 0) + 1;
-        }
+        joinedBy[p.session_id] = (joinedBy[p.session_id] ?? 0) + 1;
       }
     }
 
