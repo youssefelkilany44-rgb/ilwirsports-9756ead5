@@ -649,7 +649,7 @@ export function VenueLiveMapCard({
                   <p className="truncate text-xs text-mist">{venueCity || venueAddress || "Live venue"}</p>
                   {distanceKm != null && (
                     <p className="mt-1 text-[11px] text-mist">
-                      {formatDistance(distanceKm)} away · ~{etaMin} min by car
+                      {formatDistance(distanceKm)} away · straight-line from your location
                     </p>
                   )}
                 </div>
