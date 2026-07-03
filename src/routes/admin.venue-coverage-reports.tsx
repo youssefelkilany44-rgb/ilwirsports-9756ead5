@@ -84,6 +84,7 @@ function AdminCoverageReportsPage() {
 
   return (
     <div data-testid="venue-coverage-reports-page" className="space-y-8 p-6">
+      <AdminSurfaceGuide entryId="venue-coverage-reports" />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Coverage Reports & Seeding Progress</h1>
