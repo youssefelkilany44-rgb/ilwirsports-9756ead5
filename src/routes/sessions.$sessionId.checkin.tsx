@@ -48,6 +48,8 @@ function CheckinPage() {
         <h1 className="font-display text-base font-bold text-pearl">Check in</h1>
       </header>
 
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/checkin" />
+
       <div className="px-5 pt-20 text-center">
         {state === "loading" && (
           <div className="flex flex-col items-center gap-3 text-mist">
