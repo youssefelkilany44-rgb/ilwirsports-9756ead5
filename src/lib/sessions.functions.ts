@@ -784,7 +784,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
               .from("session_participants")
               .select("session_id")
               .in("session_id", ids)
-              .eq("status", "joined")
+              .in("status", ["joined", "attended"])
           : Promise.resolve({ data: [] as any[] }),
         hostIds.length
           ? supabase
