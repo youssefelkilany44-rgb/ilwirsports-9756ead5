@@ -829,17 +829,15 @@ function NoteView({
       if (!trimmed) throw new Error("Write a quick note for the squad");
       if (tooLong) throw new Error(`Note is too long (max ${MAX} characters)`);
       // Player note is a one-time broadcast, not a persisted session field.
-      // updateSessionFields requires a non-empty patch — send the current
-      // title as a no-op so the server's diff logic ignores it and only the
-      // player_note change is recorded.
+      // Server accepts { player_note } alone — no fake patch.
       return update({
         data: {
           session_id: session.id,
-          patch: { title: session.title },
           player_note: trimmed,
         },
       });
     },
+
     onSuccess: () => {
       toast.success("Note sent to squad");
       setNote("");
