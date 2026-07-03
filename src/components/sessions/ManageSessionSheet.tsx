@@ -36,7 +36,9 @@ import {
   cancelSessionWithBroadcast,
   toggleSessionJoinLock,
   getSessionChangeHistory,
+  sendSessionPlayerUpdate,
 } from "@/lib/session-manage.functions";
+
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
