@@ -236,9 +236,7 @@ function OperationsCoveragePage() {
   );
 }
 
-    </div>
-  );
-}
+
 
 function Stat({ label, value, tone = "info" }: { label: string; value: number; tone?: "ok" | "amber" | "info" }) {
   const color = tone === "amber" ? "text-amber-400" : tone === "ok" ? "text-emerald-glow" : "text-pearl";
