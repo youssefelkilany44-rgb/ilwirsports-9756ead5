@@ -56,6 +56,9 @@ function ReputationVerifierPage() {
         </div>
       </header>
 
+      <AdminSurfaceGuide routePattern="/admin/reputation-verify" />
+
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
