@@ -9,7 +9,10 @@
  * - Subscribes to `session_participants` postgres_changes for the session
  *   and refetches the joined count on every change.
  * - Tracks the caller's own participation status (joined / waitlist /
- *   cancelled) so CTAs can show "You're in", "On waitlist", "Manage", etc.
+ *   left / kicked / attended) so CTAs can show "You're in", "On waitlist",
+ *   "Manage", etc. Participant enum truth:
+ *     joined | waitlist | left | kicked | attended
+ *   (no "cancelled" — a participant leaving maps to "left").
  * - Falls back gracefully to the seed values passed in (joinedSeed,
  *   capacitySeed) so the UI never flickers while the first fetch resolves.
  * - Validates `sessionId` is a UUID before any PostgREST call (a non-UUID
@@ -27,7 +30,8 @@ import { looksLikeUuid } from "@/lib/routes";
 export type MyParticipation =
   | "joined"
   | "waitlist"
-  | "cancelled"
+  | "left"
+  | "kicked"
   | "attended"
   | null;
 
