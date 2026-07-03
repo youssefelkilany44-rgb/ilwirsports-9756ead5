@@ -88,6 +88,8 @@ export type Visibility = {
 
 export interface AdminRouteEntry {
   id: string;
+  /** Which operating-system slice this entry belongs to. Defaults to "admin". */
+  scope: Scope;
   /** TanStack pattern, e.g. "/admin/leagues/$leagueId". */
   routePattern: string;
   /** Where breadcrumbs/redirects should resolve to (usually === routePattern). */
@@ -98,6 +100,8 @@ export interface AdminRouteEntry {
   title: string;
   category: string;
   classification: Classification;
+  /** Host-scope classification (present only when scope === "host_operator"). */
+  hostClassification?: HostClassification;
   visibility: Visibility;
   allowedRoles: string[];
   founderPurpose: string;
@@ -138,8 +142,10 @@ function entry(partial: Partial<AdminRouteEntry> & Pick<AdminRouteEntry, "id" | 
   };
   const { visibility: overrideVisibility, ...rest } = partial;
   return {
+    scope: "admin",
     canonicalRoute: p,
     parentRoute: p === "/admin" ? null : "/admin",
+
     allowedRoles: ["admin"],
     founderPurpose: "Unverified purpose — awaiting audit.",
     sourceCategory: "unverified",
