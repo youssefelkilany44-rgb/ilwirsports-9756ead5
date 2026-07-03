@@ -207,7 +207,10 @@ function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: an
       </div>
 
       <p className="text-center text-[10px] text-emerald-200/40">
-        Identities, exact timestamps, low-count cities, internal/test and orphaned accounts are hidden in Showcase Mode.
+        Identities, exact timestamps, internal/test and orphaned accounts are hidden in Showcase Mode.
+        {hiddenCities > 0
+          ? ` ${hiddenCities} city name${hiddenCities === 1 ? "" : "s"} below the ≥ ${SHOWCASE_MIN_CITY_COUNT} showcase threshold are bucketed into aggregate totals only.`
+          : ""}
       </p>
     </div>
   );
