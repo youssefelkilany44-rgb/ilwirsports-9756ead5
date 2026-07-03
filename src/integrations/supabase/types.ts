@@ -9516,6 +9516,103 @@ export type Database = {
           was_created: boolean
         }[]
       }
+      create_session_with_host_participant: {
+        Args: {
+          _access?: string
+          _capacity?: number
+          _club_id?: string
+          _currency?: string
+          _description?: string
+          _end_at?: string
+          _fee_cents?: number
+          _game_template?: string
+          _gender?: string
+          _include_host?: boolean
+          _lat?: number
+          _lng?: number
+          _min_games_per_team?: number
+          _min_skill?: Database["public"]["Enums"]["skill_level"]
+          _payment_qr_url?: string
+          _payment_qr_verified?: boolean
+          _photographer?: boolean
+          _play_format?: string
+          _recurrence_rule?: string
+          _sport_id?: string
+          _sport_settings?: Json
+          _start_at?: string
+          _title: string
+          _venue_address?: string
+          _venue_name?: string
+          _venue_type?: string
+          _visibility?: Database["public"]["Enums"]["session_visibility"]
+        }
+        Returns: {
+          access: string
+          ai_calls_enabled: boolean
+          auto_release_unconfirmed: boolean
+          capacity: number
+          chat_archived_at: string | null
+          chat_ended_summary: Json | null
+          chat_locked_at: string | null
+          chat_read_only: boolean
+          chat_status: string
+          chat_unlocked_until: string | null
+          city: string | null
+          club_id: string | null
+          country_code: string | null
+          created_at: string
+          currency: string
+          description: string | null
+          end_at: string | null
+          featured: boolean
+          fee_cents: number
+          flex_match_id: string | null
+          game_template: string | null
+          gender: string | null
+          golden_source: string | null
+          host_id: string
+          id: string
+          include_host: boolean
+          is_golden: boolean
+          joins_locked: boolean
+          lat: number | null
+          lng: number | null
+          min_confirmed: number | null
+          min_games_per_team: number | null
+          min_skill: Database["public"]["Enums"]["skill_level"] | null
+          mvp_resolved_at: string | null
+          mvp_user_id: string | null
+          mvp_voting_closes_at: string | null
+          parent_session_id: string | null
+          payment_qr_url: string | null
+          payment_qr_verified: boolean
+          payment_verification_enabled: boolean
+          photographer: boolean
+          pinned_message_id: string | null
+          play_format: string | null
+          qr_token: string | null
+          recurrence_rule: string | null
+          slug: string | null
+          slug_updated_at: string | null
+          sport_id: string | null
+          sport_settings: Json
+          start_at: string
+          status: Database["public"]["Enums"]["session_status"]
+          title: string
+          updated_at: string
+          venue_address: string | null
+          venue_id: string | null
+          venue_name: string | null
+          venue_type: string
+          visibility: Database["public"]["Enums"]["session_visibility"]
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       decide_all_pending_session_access_requests_with_audit: {
         Args: { _decision: string; _session_id: string }
         Returns: Json
