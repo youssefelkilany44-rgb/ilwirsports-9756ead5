@@ -9886,6 +9886,10 @@ export type Database = {
         Args: { _user_id: string }
         Returns: undefined
       }
+      update_venue_admin_flags_with_audit: {
+        Args: { p_featured: boolean; p_venue_id: string; p_verified: boolean }
+        Returns: Json
+      }
       user_membership_tier: { Args: { _uid: string }; Returns: string }
       verification_stats: {
         Args: { _since: string }
