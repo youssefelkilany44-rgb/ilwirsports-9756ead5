@@ -108,17 +108,18 @@ export interface AdminRouteEntry {
 // ---------------------------------------------------------------------------
 function entry(partial: Partial<AdminRouteEntry> & Pick<AdminRouteEntry, "id" | "routePattern" | "title" | "category" | "classification">): AdminRouteEntry {
   const p = partial.routePattern;
+  const defaultVisibility: Visibility = {
+    sidebar: false,
+    contextual: false,
+    hidden: false,
+    diagnostic: partial.classification === "diagnostic",
+    redirect: partial.classification === "redirect",
+    authOnly: partial.classification === "auth_only",
+  };
+  const { visibility: overrideVisibility, ...rest } = partial;
   return {
     canonicalRoute: p,
     parentRoute: p === "/admin" ? null : "/admin",
-    visibility: {
-      sidebar: false,
-      contextual: false,
-      hidden: false,
-      diagnostic: partial.classification === "diagnostic",
-      redirect: partial.classification === "redirect",
-      authOnly: partial.classification === "auth_only",
-    },
     allowedRoles: ["admin"],
     founderPurpose: "Unverified purpose — awaiting audit.",
     sourceCategory: "unverified",
@@ -139,15 +140,11 @@ function entry(partial: Partial<AdminRouteEntry> & Pick<AdminRouteEntry, "id" | 
     guideStatus: "not_started",
     evidenceStatus: "needs_live_proof",
     batch: 5,
-    ...partial,
-    visibility: { ...{
-      sidebar: false, contextual: false, hidden: false,
-      diagnostic: partial.classification === "diagnostic",
-      redirect: partial.classification === "redirect",
-      authOnly: partial.classification === "auth_only",
-    }, ...(partial.visibility ?? {}) },
+    ...rest,
+    visibility: { ...defaultVisibility, ...(overrideVisibility ?? {}) },
   };
 }
+
 
 // ---------------------------------------------------------------------------
 // Known nav surfaces — used by coverage scanner for cross-checks.
