@@ -221,9 +221,9 @@ function analyzeWindow(
 
   const sportLabel = (sport ?? "session").toLowerCase();
 
-  // Compose smart message — calm, sports-aware
-  let message = `Perfect ${sportLabel} weather expected.`;
-  let badge = "Ideal conditions";
+  // Compose message from forecast — no certainty claims, no marketing verdicts.
+  let message = `Forecast near session time for your ${sportLabel}.`;
+  let badge = "Forecast";
 
   if (tone === "storm") {
     badge = "Storm watch";
@@ -233,29 +233,29 @@ function analyzeWindow(
   } else if (tone === "moderate") {
     badge = "Moderate weather risk";
     if (lateRain >= 40 && earlyRain < 30) {
-      message = "Rain likely in the second half — start strong, finish early.";
+      message = "Rain likely in the second half of the forecast window.";
     } else if (earlyRain >= 40 && lateRain < 30) {
-      message = "Showers possible early on — they should ease before the end.";
+      message = "Showers possible early in the forecast window.";
     } else if (rainPct >= 40) {
-      message = "Rain expected during your session — pack a layer.";
+      message = "Rain expected during your session window — pack a layer.";
     } else if (maxWind >= 35) {
-      message = "Strong wind expected — long passes and shots may drift.";
+      message = "Strong wind expected in the forecast — long passes may drift.";
     } else if (feels != null && feels >= 35) {
-      message = "Hot conditions expected — hydrate early and pace yourself.";
+      message = "Hot conditions forecast — hydrate early and pace yourself.";
     } else if (feels != null && feels <= 2) {
-      message = "Cold conditions expected — warm up longer than usual.";
+      message = "Cold conditions forecast — warm up longer than usual.";
     }
   } else if (tone === "low") {
     badge = "Low rain risk";
-    if (rainPct >= 20) message = `Light chance of showers — mostly clear ${sportLabel} weather.`;
-    else if (maxWind >= 22) message = "Breezy session ahead — should feel refreshing.";
-    else message = `Calm, comfortable ${sportLabel} conditions ahead.`;
+    if (rainPct >= 20) message = `Light chance of showers in the forecast for your ${sportLabel}.`;
+    else if (maxWind >= 22) message = "Breezy conditions in the forecast window.";
+    else message = `Low rain risk in the forecast for your ${sportLabel}.`;
   } else {
-    // ideal nuances
+    badge = "Forecast";
     const hour = start.getHours();
-    if (hour >= 18 || hour < 6) message = "Cool evening conditions — ideal for long sessions.";
-    else if (maxUv >= 7) message = `Bright ${sportLabel} weather — sun protection recommended.`;
-    else message = `Perfect ${sportLabel} weather expected.`;
+    if (hour >= 18 || hour < 6) message = "Cool evening conditions in the forecast window.";
+    else if (maxUv >= 7) message = `High UV forecast for your ${sportLabel} — sun protection recommended.`;
+    else message = `Forecast near session time for your ${sportLabel}.`;
   }
 
   // Comfort score (0-100) — purely heuristic, never shown as precise %
@@ -965,7 +965,7 @@ export function PremiumSessionMap(props: Props) {
             </div>
             <div className="flex items-center gap-1.5">
               <span className={`inline-block h-1.5 w-1.5 rounded-full ${t.dot} ${riskTone === "storm" ? "animate-pulse" : ""}`} />
-              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">{risk.tone === "ideal" ? "Ready" : risk.tone === "low" ? "Go" : risk.tone === "moderate" ? "Caution" : "Risk"}</span>
+              <span className="text-[10px] uppercase tracking-[0.18em] text-mist">{risk.tone === "ideal" ? "Forecast" : risk.tone === "low" ? "Low risk" : risk.tone === "moderate" ? "Caution" : "Risk"}</span>
             </div>
           </div>
 

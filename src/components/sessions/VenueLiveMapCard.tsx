@@ -348,10 +348,7 @@ export function VenueLiveMapCard({
     if (stats.data?.popularity === "active") {
       return `Regularly booked ${partOfDay} venue${sport ? ` for ${sport}` : ""}.`;
     }
-    if (stats.data?.popularity === "quiet") {
-      return "A calmer venue — great for a focused session.";
-    }
-    return `Plan your ${partOfDay} session here${sport ? ` · ${sport} ready` : ""}.`;
+    return `Plan your ${partOfDay} session here${sport ? ` · ${sport}` : ""}.`;
   }, [hasVenue, stats.data?.popularity, sportLabel]);
 
   // ── Empty state ──────────────────────────────────────────────────
@@ -469,7 +466,7 @@ export function VenueLiveMapCard({
         </AnimatePresence>
 
         {/* top-left pills: popularity / trending */}
-        {stats.data?.popularity && (
+        {stats.data?.popularity && stats.data.popularity !== "quiet" && (
           <motion.div
             initial={{ opacity: 0, x: -6 }}
             animate={{ opacity: 1, x: 0 }}
@@ -477,17 +474,11 @@ export function VenueLiveMapCard({
           >
             {stats.data.popularity === "trending" ? (
               <Flame className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-            ) : stats.data.popularity === "active" ? (
-              <Activity className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
+              <Activity className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
             )}
             <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100">
-              {stats.data.popularity === "trending"
-                ? "Trending tonight"
-                : stats.data.popularity === "active"
-                  ? "Popular venue"
-                  : "Calm tonight"}
+              {stats.data.popularity === "trending" ? "High recent activity" : "Popular venue"}
             </span>
           </motion.div>
         )}
@@ -532,16 +523,10 @@ export function VenueLiveMapCard({
                       label={`${stats.data.activePlayersNearby} active player${stats.data.activePlayersNearby === 1 ? "" : "s"}`}
                     />
                   )}
-                  {stats.data?.popularity && (
+                  {stats.data?.popularity && stats.data.popularity !== "quiet" && (
                     <Chip
                       icon={<Activity className="h-3 w-3" />}
-                      label={
-                        stats.data.popularity === "trending"
-                          ? "High activity"
-                          : stats.data.popularity === "active"
-                            ? "Popular"
-                            : "Quiet"
-                      }
+                      label={stats.data.popularity === "trending" ? "High activity" : "Popular"}
                     />
                   )}
                   {stats.data && stats.data.sessionsThisMonth > 0 && (
