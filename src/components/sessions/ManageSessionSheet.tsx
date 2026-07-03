@@ -473,8 +473,46 @@ function UnifiedEditorView({
   if (patch.description !== undefined && impact.length === 0)
     impact.push("Cosmetic edit — no notification sent.");
 
+  const jumpTo = (section: EditorSection) => {
+    const el = section === "schedule" ? scheduleRef.current : essentialsRef.current;
+    el?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
+  const rail: Array<{ key: EditorSection | "venue" | "communication" | "history" | "danger"; label: string; enabled: boolean }> = [
+    { key: "essentials", label: "Essentials", enabled: true },
+    { key: "schedule", label: "Schedule", enabled: true },
+    { key: "venue", label: "Venue", enabled: false },
+    { key: "communication", label: "Communication", enabled: false },
+    { key: "history", label: "History", enabled: false },
+    { key: "danger", label: "Danger zone", enabled: false },
+  ];
+
   return (
-    <div className="flex flex-col gap-4 pb-24">
+    <div className="md:grid md:grid-cols-[160px_1fr] md:gap-6">
+      {/* SECTION RAIL (desktop) + jump bar (mobile) ---------------------- */}
+      <aside className="mb-3 md:mb-0">
+        <nav className="flex gap-2 overflow-x-auto md:sticky md:top-2 md:flex-col md:gap-1 md:overflow-visible">
+          {rail.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              disabled={!s.enabled}
+              onClick={() => s.enabled && (s.key === "essentials" || s.key === "schedule") && jumpTo(s.key)}
+              className={`shrink-0 rounded-lg px-3 py-2 text-left text-[12px] transition ${
+                s.enabled
+                  ? "border border-border bg-card/50 text-pearl hover:border-emerald-core/60"
+                  : "border border-dashed border-border/50 text-mist/60"
+              }`}
+              title={s.enabled ? undefined : "Deferred to a later batch"}
+            >
+              {s.label}
+              {!s.enabled && <span className="ml-1 text-[9px] uppercase tracking-wider text-mist/50">soon</span>}
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex flex-col gap-4 pb-24">
       {/* ESSENTIALS ------------------------------------------------------ */}
       <section ref={essentialsRef} className="space-y-3">
         <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
