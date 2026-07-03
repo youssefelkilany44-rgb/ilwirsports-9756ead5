@@ -1460,7 +1460,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit + Phase A fix: route hard-gates on sessions.host_id before HostSurfaceGuideSlot mounts. Trust ladder unchanged: payment_pending / payment_approved / pay_at_venue remain distinct from attendance. createSamplePayment/clearDemoPayments remain dev-gated inside their server fns.",
+    notes: "PART 1 + Phase A + PART 2: route hard-gates on sessions.host_id before HostSurfaceGuideSlot mounts. Payment truth ladder proven from source (docs/db-dump/supabase/migrations/20260512193055): participant_payments.status ∈ {pending, approved, rejected}; method ∈ {upload, venue}. host_confirm_venue_payment (pay-at-venue only) transitions pending→approved AND sets session_participants.confirmed_at + last_payment_id — this is confirmed-payment truth, NOT attendance. is_session_unlocked (chat/QR unlock predicate) requires status IN ('joined','attended') AND (fee_cents=0 OR pp.status='approved') — unlock is downstream of payment, still not attendance. Waitlist truth: join_session assigns status='waitlist' when joined_count >= capacity; promote_waitlist trigger (AFTER DELETE/UPDATE OF status) promotes oldest waitlist row to 'joined' automatically on any status change/delete. No host manual-promote server fn exists. No-show cannot be truthfully labelled yet — participant_status enum contains only joined/waitlist/left/kicked/attended (verified via enum_range). createSamplePayment/clearDemoPayments remain dev-gated inside their server fns. Receipt image bytes and payment QR secrets are not rendered in guide copy.",
   }),
   entry({
     id: "host-session-scan",
