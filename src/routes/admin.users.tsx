@@ -400,8 +400,7 @@ function PlayerCommandCenterPage() {
               className="flex items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                setSearchApplied(searchInput.trim());
-                setPage(0);
+                commitSearchInput();
               }}
             >
               <label className="flex flex-col text-xs text-emerald-200/60">
