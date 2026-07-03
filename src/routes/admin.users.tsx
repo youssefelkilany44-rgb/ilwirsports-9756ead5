@@ -74,7 +74,8 @@ import {
   PccPaymentsTab,
   PccSupportTab,
 } from "@/components/admin/PlayerCommandSheetTabs";
-import { Activity, CalendarDays, CreditCard } from "lucide-react";
+import { PccLifecycleTab } from "@/components/admin/PccLifecycleTab";
+import { Activity, CalendarDays, CreditCard, Heart } from "lucide-react";
 
 import {
   PCC_TAB_VALUES,
@@ -884,6 +885,9 @@ function PlayerCommandSheet({
                 <TabsTrigger value="roles">
                   <UserCog className="mr-1 h-3 w-3" /> Roles
                 </TabsTrigger>
+                <TabsTrigger value="lifecycle">
+                  <Heart className="mr-1 h-3 w-3" /> Lifecycle
+                </TabsTrigger>
               </TabsList>
 
               <div className="mt-3">
@@ -1041,6 +1045,10 @@ function PlayerCommandSheet({
                     Grants go through <code>grantAdminByEmail</code> (server-authorized, audited). Self-revoke is blocked upstream.
                   </p>
                 </div>
+              </TabsContent>
+
+              <TabsContent value="lifecycle" className="mt-0">
+                <PccLifecycleTab userId={userId!} />
               </TabsContent>
             </Tabs>
           )}
