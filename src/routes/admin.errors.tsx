@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -146,17 +145,6 @@ function ClientErrorsPage() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminSurfaceGuide routePattern="/admin/errors" />
-      <AdminTabGuide
-        title="Client errors"
-        storageKey="errors-v2"
-        summary="Grouped issues (client_errors) + per-occurrence forensic trail (client_error_occurrences). Guest / pre-login errors reach the DB via /api/public/log-error → report_client_occurrence RPC. Individual occurrences are pruned after 60 days; grouped totals are kept."
-        bullets={[
-          "Click a group to see per-occurrence history — display_name for signed-in players, 'Anonymous device XXXX' for guests.",
-          "Anonymous device labels are opaque random hashes; they never identify a person.",
-          "Retention: individual occurrences 60 days · grouped aggregates kept.",
-          "Reads go through the admin-role RLS policy — non-admins get zero rows.",
-        ]}
-      />
       {error && <AdminAccessDeniedNotice surface="Client errors read" error={error} />}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
