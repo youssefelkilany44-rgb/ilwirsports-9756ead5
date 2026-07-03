@@ -617,35 +617,35 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Trigger refresh_venue_signals RPC (rebuilds venue_signals rollup)",
     ],
     actions: [
-      "setVenueAdminFlagsFn → venues.featured/verified UPDATE",
+      "setVenueAdminFlagsFn → venues.featured/verified UPDATE + admin_audit_log INSERT (atomic: rollback on audit failure)",
       "refreshVenueSignalsFn → rpc('refresh_venue_signals') then read latest venue_signals_runs row",
     ],
     actionTrace: "traced",
     auditDestination:
-      "None on flag toggles — setVenueAdminFlagsFn writes venues.featured/verified directly without an admin_audit_log entry. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error) which is the only durable trail.",
+      "admin_audit_log — every Featured/Verified change writes one row (action=venue.featured_updated | venue.verified_updated | venue.flags_updated, resource_type=venues, resource_id=<venue id>, metadata={surface:'admin/venues', before, after, changed}). If the audit insert fails, the venue update is rolled back to the prior state so a flag never changes silently. No-op submissions (values unchanged) write no row. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error).",
     freshnessModel: "manual",
     emptyMeaning:
       "No rows can mean (a) the venue table is empty for this filter, (b) the search string matches nothing, or (c) the filter excludes every row (e.g. 'verified' when nothing is verified yet). It does NOT mean venues are broken.",
     warningMeaning:
       "Row shows source='community'/'seed' + verified=false: unreviewed submission. Popularity/trending 0 with sessions_count>0: signals stale — click Refresh signals now. is_active=false rows are hidden from discovery (this admin view still lists them via base query).",
     failureMeaning:
-      "Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack.",
+      "Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack. Flag toggle error toast means either the role check failed, the venue update failed, or the audit insert failed — in the last case the flag was reverted.",
     firstFounderAction:
       "Search for the venue you already know is real, verify its city/country, then flip Verified before Featured. Never Feature a venue that isn't Verified.",
     safeNextDrilldown: "/admin/venue-signals",
     dangerousActions: [
-      "Toggling Verified: the venue immediately gains the 'Verified' badge in discovery, session creation and public pages. There is NO admin_audit_log entry — the change is silent.",
-      "Toggling Featured: the venue jumps to the top of Featured tabs across every ecosystem this venue belongs to.",
+      "Toggling Verified: the venue immediately gains the 'Verified' badge in discovery, session creation and public pages. Change is recorded in admin_audit_log.",
+      "Toggling Featured: the venue jumps to the top of Featured tabs across every ecosystem this venue belongs to. Change is recorded in admin_audit_log.",
     ],
     rollbackOrRecovery:
-      "Toggle the same switch back off. There is no undo history — record the change externally if you need an audit trail today.",
+      "Toggle the same switch back off — a second audit row will record the reversal. Full history is queryable from /admin/audit-log filtered by resource_type=venues.",
     privacyBoundary:
-      "Admin-only route. Row-level venue fields shown here (name, slug, city, country, ecosystem, source, popularity, flags) are all fields that already appear in public discovery. Private venue contact/host notes are NOT surfaced here.",
+      "Admin-only route. Row-level venue fields shown here (name, slug, city, country, ecosystem, source, popularity, flags) are all fields that already appear in public discovery. Private venue contact/host notes are NOT surfaced here. Audit metadata (actor, before/after) is admin-only.",
     guideStatus: "full_guide",
     evidenceStatus: "verified",
     batch: 2,
     notes:
-      "Missing admin_audit_log write on flag toggles is a real gap — the guide states it plainly rather than pretending the change is audited.",
+      "Featured/Verified toggles are audited via admin_audit_log with compensating rollback on audit failure — venue flag mutations and their audit trail succeed or fail together.",
   }),
   entry({
     id: "venue-coverage",

@@ -54,7 +54,12 @@ function AdminVenuesPage() {
   const toggleMut = useMutation({
     mutationFn: (vars: { venueId: string; featured?: boolean; verified?: boolean }) =>
       setFlagsFn({ data: vars }),
-    onSuccess: () => {
+    onSuccess: (res: any) => {
+      if (res?.changed === false) {
+        toast.message("No change");
+      } else {
+        toast.success("Venue updated · audit logged");
+      }
       qc.invalidateQueries({ queryKey: ["admin", "venues"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Update failed"),

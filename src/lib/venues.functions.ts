@@ -885,7 +885,7 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => AdminFlagInput.parse(d))
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context as any;
+    const { supabase, userId, claims } = context as any;
 
     const { data: isAdmin, error: roleErr } = await supabase.rpc("has_role", {
       _user_id: userId,
@@ -895,22 +895,92 @@ export const setVenueAdminFlagsFn = createServerFn({ method: "POST" })
       throw new Error("Forbidden: admin role required");
     }
 
+    // Load current state so we can compute the actual diff and log old→new.
+    const { data: current, error: readErr } = await supabase
+      .from("venues")
+      .select("id,featured,verified")
+      .eq("id", data.venueId)
+      .maybeSingle();
+    if (readErr) {
+      console.error("[setVenueAdminFlagsFn] read", readErr);
+      throw new Error("Could not load venue");
+    }
+    if (!current) throw new Error("Venue not found");
+
+    const before = {
+      featured: !!current.featured,
+      verified: !!current.verified,
+    };
+    const requested = {
+      featured: typeof data.featured === "boolean" ? data.featured : before.featured,
+      verified: typeof data.verified === "boolean" ? data.verified : before.verified,
+    };
     const patch: { featured?: boolean; verified?: boolean } = {};
-    if (typeof data.featured === "boolean") patch.featured = data.featured;
-    if (typeof data.verified === "boolean") patch.verified = data.verified;
+    if (requested.featured !== before.featured) patch.featured = requested.featured;
+    if (requested.verified !== before.verified) patch.verified = requested.verified;
+
+    // No-op → no write, no duplicate audit row.
     if (Object.keys(patch).length === 0) {
-      return { ok: true, venueId: data.venueId, patch };
+      return { ok: true, changed: false, venueId: data.venueId, before, after: before };
     }
 
-    const { error } = await supabase
+    const { error: updErr } = await supabase
       .from("venues")
       .update(patch)
       .eq("id", data.venueId);
-    if (error) {
-      console.error("[setVenueAdminFlagsFn]", error);
+    if (updErr) {
+      console.error("[setVenueAdminFlagsFn] update", updErr);
       throw new Error("Could not update venue flags");
     }
-    return { ok: true, venueId: data.venueId, patch };
+
+    const { recordAdminAuditWithResult } = await import("@/lib/admin-audit.server");
+    const changedKeys = Object.keys(patch);
+    const action =
+      changedKeys.length === 2
+        ? "venue.flags_updated"
+        : changedKeys[0] === "featured"
+          ? "venue.featured_updated"
+          : "venue.verified_updated";
+
+    const auditRes = await recordAdminAuditWithResult({
+      actorId: userId,
+      actorEmail: (claims as any)?.email ?? null,
+      action,
+      resourceType: "venues",
+      resourceId: data.venueId,
+      metadata: {
+        surface: "admin/venues",
+        before,
+        after: requested,
+        changed: changedKeys,
+      },
+    });
+
+    // Compensating rollback so a flag never changes without a durable audit trail.
+    if (!auditRes.ok) {
+      const { error: revertErr } = await supabase
+        .from("venues")
+        .update(before)
+        .eq("id", data.venueId);
+      if (revertErr) {
+        console.error(
+          "[setVenueAdminFlagsFn] audit failed AND rollback failed",
+          { auditErr: auditRes.error, revertErr },
+        );
+        throw new Error(
+          "Audit write failed and rollback failed — contact ops immediately",
+        );
+      }
+      throw new Error(`Audit write failed, venue flags reverted: ${auditRes.error}`);
+    }
+
+    return {
+      ok: true,
+      changed: true,
+      venueId: data.venueId,
+      before,
+      after: requested,
+    };
   });
 
 
