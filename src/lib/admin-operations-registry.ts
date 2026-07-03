@@ -946,6 +946,32 @@ const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY
 
 export type AdminSearchState = Record<string, string | number | boolean | undefined | null>;
 
+// -- PCC canonical validators (single source of truth for resolver + route file)
+export const PCC_TAB_VALUES = ["directory", "live", "atlas", "insights"] as const;
+export type PccTab = (typeof PCC_TAB_VALUES)[number];
+export const PCC_SHEET_VALUES = [
+  "overview",
+  "activity",
+  "sessions",
+  "payments",
+  "support",
+  "errors",
+  "safety",
+  "roles",
+] as const;
+export type PccSheet = (typeof PCC_SHEET_VALUES)[number];
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isValidUuid(s: string | undefined | null): s is string {
+  return !!s && UUID_RE.test(s);
+}
+export function isValidPccTab(s: string | undefined | null): s is PccTab {
+  return !!s && (PCC_TAB_VALUES as readonly string[]).includes(s);
+}
+export function isValidPccSheet(s: string | undefined | null): s is PccSheet {
+  return !!s && (PCC_SHEET_VALUES as readonly string[]).includes(s);
+}
+
 export function resolveAdminRoute(
   pathname: string,
   search?: AdminSearchState,
@@ -960,7 +986,36 @@ export function resolveAdminRoute(
     }
   }
 
-  // 1. Contextual match: pathname + search-param equality on every registered key.
+  // --- 0. Canonical /admin/users deterministic resolver (PCC).
+  //     Priority: valid userId+sheet  >  valid tab  >  parent.
+  //     A `sheet` without a valid `userId` NEVER resolves to a PCC sheet entry.
+  if (pathOnly === "/admin/users") {
+    const userId = isValidUuid(searchMap.userId) ? searchMap.userId : undefined;
+    const sheet = isValidPccSheet(searchMap.sheet) ? searchMap.sheet : undefined;
+    const tab = isValidPccTab(searchMap.tab) ? searchMap.tab : undefined;
+
+    if (userId && sheet) {
+      const sheetEntry = REGISTRY_INDEX.find(
+        (r) => r.entry.id === `pcc-${sheet}`,
+      );
+      if (sheetEntry) return sheetEntry.entry;
+    }
+    if (tab) {
+      const tabEntry = REGISTRY_INDEX.find(
+        (r) => r.hasQuery && r.path === "/admin/users" && r.query.tab === tab,
+      );
+      if (tabEntry) return tabEntry.entry;
+    }
+    // Fallback: parent /admin/users. Explicitly IGNORE sheet-without-userId
+    // and invalid tab values — sanitized to parent, not to a false PCC entry.
+    const parent = REGISTRY_INDEX.find(
+      (r) => !r.hasQuery && r.entry.routePattern === "/admin/users",
+    );
+    return parent?.entry ?? null;
+  }
+
+  // 1. Contextual match for non-PCC paths: score by matched-key count,
+  //    require all registered keys to match, then prefer more-specific.
   if (Object.keys(searchMap).length > 0) {
     const contextual = REGISTRY_INDEX
       .filter((r) => r.hasQuery && r.regex.test(pathOnly))
