@@ -619,6 +619,7 @@ function UnifiedEditorView({
           saveDisabled={!dirty || endBeforeStart || mut.isPending}
         />
       </div>
+      </div>
     </div>
   );
 }
