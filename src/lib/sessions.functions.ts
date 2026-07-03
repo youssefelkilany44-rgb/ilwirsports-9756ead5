@@ -220,6 +220,25 @@ export const cancelSession = createServerFn({ method: "POST" })
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
 
+    // Durable audit — mirror cancelSessionWithBroadcast's change-log contract
+    // so both cancellation paths produce exactly one session_change_log row.
+    // Best-effort: the state change is already committed above, and we don't
+    // want a log-write failure to make cancellation appear to have failed.
+    try {
+      await supabase.from("session_change_log").insert({
+        session_id: data.id,
+        actor_id: userId,
+        field: "status",
+        prev_value: row.status,
+        new_value: "cancelled",
+        summary: "Session cancelled by host.",
+        priority: "high",
+      });
+    } catch (e) {
+      console.warn("[cancelSession] change_log insert failed", (e as Error).message);
+    }
+
+
     // Notify all joined participants via the full notification pipeline.
     try {
       const { data: parts } = await supabase
@@ -1057,7 +1076,7 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
 
     const { data: sess, error: sErr } = await supabase
       .from("sessions")
-      .select("id, host_id, sport_id")
+      .select("id, host_id, sport_id, sport_settings")
       .eq("id", data.id)
       .maybeSingle();
     if (sErr) throw new Error(sErr.message);
@@ -1082,14 +1101,39 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
+    // No-op guard: don't audit when the sanitized payload matches current state.
+    const prev = (sess as any).sport_settings ?? {};
+    const isNoop = JSON.stringify(prev) === JSON.stringify(cleaned);
+    if (isNoop) return { ok: true, sport_settings: cleaned, changed: false };
+
     const { error } = await supabase
       .from("sessions")
       .update({ sport_settings: cleaned })
       .eq("id", data.id)
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
-    return { ok: true, sport_settings: cleaned };
+
+    // Durable audit — record which sport-setting keys changed, without
+    // dumping the full jsonb payload (may include long option lists).
+    try {
+      const changedKeys = Array.from(
+        new Set([...Object.keys(prev ?? {}), ...Object.keys(cleaned ?? {})]),
+      ).filter((k) => JSON.stringify((prev as any)?.[k]) !== JSON.stringify((cleaned as any)?.[k]));
+      await supabase.from("session_change_log").insert({
+        session_id: data.id,
+        actor_id: userId,
+        field: "sport_settings",
+        prev_value: changedKeys.length ? changedKeys.join(",") : null,
+        new_value: changedKeys.length ? changedKeys.join(",") : null,
+        summary: `Sport settings updated (${changedKeys.length} field${changedKeys.length === 1 ? "" : "s"}).`,
+        priority: "low",
+      });
+    } catch (e) {
+      console.warn("[updateSessionSportSettings] change_log insert failed", (e as Error).message);
+    }
+    return { ok: true, sport_settings: cleaned, changed: true };
   });
+
 
 // ===== Privacy & Invite management =====
 
@@ -1107,15 +1151,62 @@ export const updateSessionPrivacy = createServerFn({ method: "POST" })
     const patch: Record<string, unknown> = {};
     if (data.visibility !== undefined) patch.visibility = data.visibility;
     if (data.club_id !== undefined) patch.club_id = data.club_id;
-    if (Object.keys(patch).length === 0) return { ok: true };
+    if (Object.keys(patch).length === 0) return { ok: true, changed: false };
+
+    // Read current values for real-change detection + audit before/after.
+    const { data: prev, error: prevErr } = await supabase
+      .from("sessions")
+      .select("host_id, visibility, club_id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (prevErr) throw new Error(prevErr.message);
+    if (!prev) throw new Error("Session not found");
+    if (prev.host_id !== userId) throw new Error("Only the host can edit privacy");
+
+    const changes: Array<{ field: string; prev: string | null; next: string | null; summary: string }> = [];
+    if (patch.visibility !== undefined && patch.visibility !== prev.visibility) {
+      changes.push({
+        field: "visibility",
+        prev: prev.visibility ?? null,
+        next: (patch.visibility as string) ?? null,
+        summary: `Visibility changed to ${patch.visibility}.`,
+      });
+    }
+    if (patch.club_id !== undefined && (patch.club_id ?? null) !== (prev.club_id ?? null)) {
+      changes.push({
+        field: "club_id",
+        prev: prev.club_id ?? null,
+        next: (patch.club_id as string | null) ?? null,
+        summary: patch.club_id ? "Session linked to a club." : "Session unlinked from club.",
+      });
+    }
+    if (!changes.length) return { ok: true, changed: false };
+
     const { error } = await supabase
       .from("sessions")
       .update(patch)
       .eq("id", data.id)
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
-    return { ok: true };
+
+    try {
+      await supabase.from("session_change_log").insert(
+        changes.map((c) => ({
+          session_id: data.id,
+          actor_id: userId,
+          field: c.field,
+          prev_value: c.prev,
+          new_value: c.next,
+          summary: c.summary,
+          priority: "medium",
+        })),
+      );
+    } catch (e) {
+      console.warn("[updateSessionPrivacy] change_log insert failed", (e as Error).message);
+    }
+    return { ok: true, changed: true };
   });
+
 
 const CreateInviteInput = z.object({
   session_id: z.string().uuid(),
