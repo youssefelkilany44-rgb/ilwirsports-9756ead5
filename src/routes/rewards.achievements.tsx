@@ -23,13 +23,28 @@ export const Route = createFileRoute("/rewards/achievements")({
         content:
           "Track unlocked achievements and your reward points balance across the ILWIR ecosystem." },
     ] }),
+  errorComponent: ({ error, reset }) => (
+    <div className="min-h-screen bg-background p-6 text-center">
+      <p className="text-sm text-mist">
+        Couldn't load achievements. {error instanceof Error && error.message ? `(${error.message})` : ""}
+      </p>
+      <button
+        onClick={() => reset()}
+        className="mt-4 rounded-full bg-emerald-core px-4 py-2 text-[12px] font-bold text-onyx"
+      >
+        Retry
+      </button>
+    </div>
+  ),
   component: AchievementsPage });
 
 function AchievementsPage() {
   const fn = useServerFn(getMyAchievements);
   const { data, isLoading } = useQuery({
     queryKey: ["achievements-rewards"],
-    queryFn: () => fn() });
+    queryFn: () => fn(),
+    retry: false });
+
   const { reduced } = useMotionPreference();
 
   // Celebrate freshly-unlocked badges (once per response).
