@@ -769,7 +769,7 @@ function UnifiedEditorView({
           onBack={() => guard(onBack)}
           onSave={() => mut.mutate()}
           saving={mut.isPending}
-          saveDisabled={!dirty || endBeforeStart || mut.isPending}
+          saveDisabled={!dirty || hasFieldErrors || mut.isPending}
         />
       </div>
       </div>
