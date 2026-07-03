@@ -59,7 +59,10 @@ function OperationsCoveragePage() {
         </p>
       </header>
 
+      <AdminSurfaceGuide routePattern="/admin/operations-coverage" />
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
         <Stat label="Reachable /admin routes" value={reachable.length} />
         <Stat label="Registry entries" value={report.registryCount} />
         <Stat
