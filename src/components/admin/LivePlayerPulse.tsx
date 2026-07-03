@@ -3,12 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getLivePlayerPulse, type PulseEvent } from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
-import { RefreshCw, Radio, AlertTriangle, FileDown } from "lucide-react";
+import { RefreshCw, Radio, AlertTriangle } from "lucide-react";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { Link } from "@tanstack/react-router";
-import { useIsAdmin } from "@/lib/use-is-admin";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 
 interface Props {
   includeInternalTest: boolean;
@@ -32,7 +29,7 @@ function freshness(generatedAt?: string, paused?: boolean): { label: string; ton
 export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onOpenPlayer }: Props) {
   const pulseFn = useServerFn(getLivePlayerPulse);
   const [paused, setPaused] = useState(false);
-  const isAdmin = useIsAdmin();
+
 
   const q = useQuery({
     queryKey: ["admin-live-pulse", includeInternalTest],
@@ -113,16 +110,6 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
           <Button size="sm" onClick={() => q.refetch()}>
             <RefreshCw className="mr-1 h-3 w-3" /> Refresh
           </Button>
-          {isAdmin && summary && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => exportPulseSummaryPdf(summary, scopeLabel, fresh.label)}
-              title="Export current Pulse summary to PDF"
-            >
-              <FileDown className="mr-1 h-3 w-3" /> Export PDF
-            </Button>
-          )}
         </div>
       </div>
 
@@ -221,56 +208,8 @@ function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean })
   );
 }
 
-function exportPulseSummaryPdf(summary: any, scopeLabel: string, freshnessLabel: string) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const now = new Date();
-  doc.setFontSize(16);
-  doc.text("ILWIR · Live Player Pulse Summary", 40, 48);
-  doc.setFontSize(10);
-  doc.setTextColor(90);
-  doc.text(`Exported: ${now.toLocaleString()}`, 40, 66);
-  doc.text(`Server generatedAt: ${summary?.generatedAt ?? "—"}`, 40, 80);
-  doc.text(`Window: ${summary?.windowStart ?? "—"} → ${summary?.windowEnd ?? "—"}`, 40, 94);
-  doc.text(`Scope: ${scopeLabel}`, 40, 108);
-  doc.text(`Freshness: ${freshnessLabel}`, 40, 122);
 
-  const legacyCount = typeof summary?.legacyOnboardedUnknownAt === "number" ? summary.legacyOnboardedUnknownAt : 0;
 
-  autoTable(doc, {
-    startY: 140,
-    head: [["Metric", "Value", "Notes"]],
-    body: [
-      ["Online now (5m)", String(summary?.onlineNow ?? 0), "Presence heartbeat within 5 min"],
-      ["Active 7d", String(summary?.active7d ?? 0), "Presence in last 7 days"],
-      ["New today", String(summary?.newToday ?? 0), "Accounts created today"],
-      ["New 7d", String(summary?.new7d ?? 0), "Accounts created in 7d"],
-      [
-        "Onboarded today",
-        String(summary?.onboardingCompletedToday ?? 0),
-        legacyCount > 0 ? LEGACY_ONBOARDED_LABEL + ` (${legacyCount} legacy)` : "profiles.onboarded_at",
-      ],
-      ["First attendance today", String(summary?.firstAttendanceToday ?? 0), "Earliest ever per player"],
-      ["Open support", String(summary?.openSupport ?? 0), "Player-initiated threads"],
-      ["Pending payments", String(summary?.pendingPaymentsAggregate ?? 0), "Aggregate, not a live event"],
-      ["Safety attention", String(summary?.urgentSafety ?? 0), "Active suspensions + open reports"],
-      ["Legacy onboarded (unknown time)", String(legacyCount), LEGACY_ONBOARDED_LABEL],
-    ],
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [16, 76, 52] },
-  });
-
-  doc.setFontSize(8);
-  doc.setTextColor(120);
-  const y = (doc as any).lastAutoTable?.finalY ?? 200;
-  doc.text(
-    "Real players only unless scope indicates otherwise. Legacy onboarded profiles predate the profiles.onboarded_at trigger and never fire a live onboarding-completed event.",
-    40,
-    y + 20,
-    { maxWidth: 515 },
-  );
-
-  doc.save(`ilwir-live-pulse-${now.toISOString().replace(/[:.]/g, "-")}.pdf`);
-}
 
 
 
