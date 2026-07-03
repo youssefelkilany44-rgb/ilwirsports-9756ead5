@@ -142,12 +142,6 @@ function AdminAuditLogPage() {
   return (
     <div className="p-5 md:p-8">
       <AdminSurfaceGuide routePattern="/admin/audit-log" />
-      <AdminTabGuide
-        title="Audit log"
-        storageKey="audit-log"
-        summary="Immutable record of every privileged admin action: role grants, suspensions, refunds, feature flag flips, and config changes. Use it to investigate who changed what and when."
-        bullets={["Filter by actor, target, or action to narrow an investigation."]}
-      />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">Security</p>
