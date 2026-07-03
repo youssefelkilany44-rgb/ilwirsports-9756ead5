@@ -1076,7 +1076,7 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
 
     const { data: sess, error: sErr } = await supabase
       .from("sessions")
-      .select("id, host_id, sport_id")
+      .select("id, host_id, sport_id, sport_settings")
       .eq("id", data.id)
       .maybeSingle();
     if (sErr) throw new Error(sErr.message);
@@ -1101,14 +1101,39 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
+    // No-op guard: don't audit when the sanitized payload matches current state.
+    const prev = (sess as any).sport_settings ?? {};
+    const isNoop = JSON.stringify(prev) === JSON.stringify(cleaned);
+    if (isNoop) return { ok: true, sport_settings: cleaned, changed: false };
+
     const { error } = await supabase
       .from("sessions")
       .update({ sport_settings: cleaned })
       .eq("id", data.id)
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
-    return { ok: true, sport_settings: cleaned };
+
+    // Durable audit — record which sport-setting keys changed, without
+    // dumping the full jsonb payload (may include long option lists).
+    try {
+      const changedKeys = Array.from(
+        new Set([...Object.keys(prev ?? {}), ...Object.keys(cleaned ?? {})]),
+      ).filter((k) => JSON.stringify((prev as any)?.[k]) !== JSON.stringify((cleaned as any)?.[k]));
+      await supabase.from("session_change_log").insert({
+        session_id: data.id,
+        actor_id: userId,
+        field: "sport_settings",
+        prev_value: changedKeys.length ? changedKeys.join(",") : null,
+        new_value: changedKeys.length ? changedKeys.join(",") : null,
+        summary: `Sport settings updated (${changedKeys.length} field${changedKeys.length === 1 ? "" : "s"}).`,
+        priority: "low",
+      });
+    } catch (e) {
+      console.warn("[updateSessionSportSettings] change_log insert failed", (e as Error).message);
+    }
+    return { ok: true, sport_settings: cleaned, changed: true };
   });
+
 
 // ===== Privacy & Invite management =====
 
