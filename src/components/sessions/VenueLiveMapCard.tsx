@@ -17,6 +17,7 @@
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
