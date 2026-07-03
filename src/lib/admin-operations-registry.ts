@@ -55,7 +55,7 @@ export type EvidenceStatus =
   | "source_read_only"
   | "needs_live_proof"
   | "blocked";
-export type Batch = 1 | 2 | 3 | 4 | 5 | "excluded";
+export type Batch = 1 | 2 | 3 | 4 | 5 | "excluded" | "host_operations";
 
 /**
  * Registry scope — extends the same registry/resolver/guide/coverage system
