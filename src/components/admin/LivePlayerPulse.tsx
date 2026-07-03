@@ -138,7 +138,7 @@ function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean })
     { label: "Active 7d", value: summary?.active7d, hint: "presence in last 7 days" },
     { label: "New today", value: summary?.newToday, hint: "accounts created" },
     { label: "New 7d", value: summary?.new7d, hint: "accounts created" },
-    { label: "Onboarded today", value: summary?.onboardingCompletedToday, hint: "profiles.onboarded_at" },
+    { label: "Onboarded today", value: summary?.onboardingCompletedToday, hint: "profiles.onboarded_at (legacy → unavailable)" },
     { label: "First attendance today", value: summary?.firstAttendanceToday, hint: "earliest ever per player" },
     { label: "Open support", value: summary?.openSupport, hint: "player-initiated threads" },
     { label: "Pending payments", value: summary?.pendingPaymentsAggregate, hint: "aggregate, not a live event" },
