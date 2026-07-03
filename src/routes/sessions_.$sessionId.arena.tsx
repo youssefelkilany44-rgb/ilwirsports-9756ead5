@@ -614,6 +614,7 @@ function ArenaInner({
   const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
   const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
+  const [arenaGuideOpen, setArenaGuideOpen] = useState(false);
   const finalized = !!records?.finalized;
 
   // ── Offline awareness + optimistic-write queue ──────────────────────────
