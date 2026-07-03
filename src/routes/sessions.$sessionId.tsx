@@ -263,10 +263,11 @@ function SessionDetailPageInner() {
     : undefined;
   useVenueBadgeFallbackHint(s ? [s] : null);
   const participants = ((data as any)?.participants ?? []) as any[];
-  const joinedCount = participants.filter((p) => p.status === "joined").length;
+  // Canonical active-roster count: joined + attended (canonical seam mirrored server-side in getSessionJoinedCount).
+  const joinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
-  const isJoinedPlayer = !isHost && !!myPart && myPart.status === "joined";
+  const isJoinedPlayer = !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
   const [playerShareOpen, setPlayerShareOpen] = useState(false);
 
   // ── Parse ?r=<token> referral param once auth is hydrated; credit the

@@ -561,7 +561,7 @@ function SessionsPage() {
             .from("session_participants")
             .select("id", { count: "exact", head: true })
             .eq("session_id", sid)
-            .eq("status", "joined");
+            .in("status", ["joined", "attended"]);
           if (typeof count !== "number") return;
           // Patch the cached pages in place so virtualized rows pick up
           // the new joined_count on next render.

@@ -784,7 +784,7 @@ export const listNearbySessions = createServerFn({ method: "POST" })
               .from("session_participants")
               .select("session_id")
               .in("session_id", ids)
-              .eq("status", "joined")
+              .in("status", ["joined", "attended"])
           : Promise.resolve({ data: [] as any[] }),
         hostIds.length
           ? supabase
@@ -1061,7 +1061,8 @@ export const listMySessions = createServerFn({ method: "POST" })
     const { data: parts } = await supabase
       .from("session_participants")
       .select("session:session_id(*, sports(name,slug))")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .in("status", ["joined", "attended"]);
     const joined = (parts ?? [])
       .map((p: any) => p.session)
       .filter((s: any) => {

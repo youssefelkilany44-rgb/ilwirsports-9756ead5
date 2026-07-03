@@ -128,7 +128,7 @@ export const submitOrganizerApplication = createServerFn({ method: "POST" })
       .from("session_participants")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("status", "joined");
+      .in("status", ["joined", "attended"]);
     const joined = sessionsJoined ?? 0;
     if (joined < MIN_SESSIONS_JOINED) {
       throw new Error(

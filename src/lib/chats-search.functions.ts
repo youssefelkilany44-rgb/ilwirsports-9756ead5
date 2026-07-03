@@ -123,12 +123,12 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
               .from("session_participants")
               .select("session_id")
               .eq("user_id", userId)
-              .eq("status", "joined"),
+              .in("status", ["joined", "attended"]),
             supabase
               .from("session_participants")
               .select("user_id, session_id")
               .in("user_id", playerIds)
-              .eq("status", "joined"),
+              .in("status", ["joined", "attended"]),
             sessionIds.length
               ? supabase
                   .from("session_participants")

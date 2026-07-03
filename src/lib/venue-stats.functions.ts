@@ -100,7 +100,7 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
         .from("session_participants")
         .select("user_id")
         .in("session_id", upcomingIds)
-        .eq("status", "joined");
+        .in("status", ["joined", "attended"]);
       activePlayersNearby = new Set((parts ?? []).map((p: any) => p.user_id))
         .size;
     }
