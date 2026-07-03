@@ -45,6 +45,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/info")({
   beforeLoad: async () => {
@@ -369,6 +370,8 @@ function SessionInfoPage() {
       : "scheduled";
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/info" />
     <div data-tab-accent="chats" className="relative min-h-screen bg-background pb-32">
       {/* Ambient glow */}
       <div
@@ -816,6 +819,7 @@ function SessionInfoPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+    </>
   );
 }
 

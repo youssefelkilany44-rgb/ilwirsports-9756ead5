@@ -42,6 +42,7 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useChatSystemNotifEnabled } from "@/lib/chat-system-notif-prefs";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/chat")({
   beforeLoad: async () => {
@@ -1126,6 +1127,8 @@ function ChatPage() {
 
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/chat" />
     <div
       data-tab-accent="chats"
       data-chat-detached
@@ -1688,6 +1691,7 @@ function ChatPage() {
       {/* unused import suppression */}
       <span className="hidden">{REACTIONS.length}</span>
     </div>
+    </>
   );
 }
 

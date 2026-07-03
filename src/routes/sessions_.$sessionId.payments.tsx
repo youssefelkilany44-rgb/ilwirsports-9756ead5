@@ -47,6 +47,7 @@ import {
 } from "@/lib/payments-flow.functions";
 import { ReceiptModal, getAiBadge, aiBadgeTone } from "@/components/sessions/ReceiptModal";
 import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
   beforeLoad: async () => {
@@ -469,6 +470,8 @@ function PaymentsConsole() {
   const hasDemo = rows.some((r) => (r.notes ?? "").startsWith("Demo"));
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/payments" />
     <div className="min-h-screen bg-background pb-16">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/80 px-5 py-3 backdrop-blur-xl">
         <BackButton fallbackTo="/sessions" />
@@ -778,6 +781,7 @@ function PaymentsConsole() {
         />
       )}
     </div>
+    </>
   );
 }
 
