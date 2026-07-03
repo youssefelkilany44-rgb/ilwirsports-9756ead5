@@ -249,9 +249,10 @@ function MenuView({
     {
       icon: MessageSquareText,
       label: "Post player note",
-      hint: "Calm broadcast to the squad",
-      onClick: () => setView("note"),
+      hint: "System chat card + Change History + notify joined/attended/waitlist",
+      onClick: () => openEditor("communication"),
     },
+
     {
       icon: locked ? LockOpen : Lock,
       label: locked ? "Reopen joins" : "Lock joins",
