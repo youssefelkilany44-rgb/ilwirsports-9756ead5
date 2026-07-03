@@ -1084,7 +1084,16 @@ export interface CoverageReport {
   /** Registry entries whose routePattern still uses a hash anchor (retired / illegal). */
   retiredHashAnchors: string[];
   /** Contextual PCC sub-surfaces registered under /admin/users. */
+  /** Contextual PCC sub-surfaces registered under /admin/users. */
   pccContextualEntries: string[];
+  /** PCC entries resolved via ?tab=<valid tab>. */
+  pccContextualByTab: string[];
+  /** PCC entries resolved via userId+sheet (Player Command Sheet tabs). */
+  pccContextualBySheet: string[];
+  /** Registry entry id returned for `?sheet=<valid>` WITHOUT a valid userId (proves fallback). */
+  sheetWithoutUserFallbackEntryId: string | null;
+  /** Registry entry id returned for `?tab=<garbage>` (proves fallback). */
+  invalidTabFallbackEntryId: string | null;
   guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
