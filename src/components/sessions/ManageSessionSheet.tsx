@@ -180,10 +180,12 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
 function MenuView({
   session,
   setView,
-  onClose,
+  openEditor,
+  onClose: _onClose,
 }: {
   session: SessionLite;
   setView: (v: View) => void;
+  openEditor: (focus: EditorSection) => void;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
