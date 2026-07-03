@@ -620,7 +620,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "setVenueAdminFlagsFn → venues.featured/verified UPDATE + admin_audit_log INSERT (atomic: rollback on audit failure)",
       "refreshVenueSignalsFn → rpc('refresh_venue_signals') then read latest venue_signals_runs row",
     ],
-    actionTrace: "verified",
+    actionTrace: "traced",
     auditDestination:
       "admin_audit_log — every Featured/Verified change writes one row (action=venue.featured_updated | venue.verified_updated | venue.flags_updated, resource_type=venues, resource_id=<venue id>, metadata={surface:'admin/venues', before, after, changed}). If the audit insert fails, the venue update is rolled back to the prior state so a flag never changes silently. No-op submissions (values unchanged) write no row. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error).",
     freshnessModel: "manual",
