@@ -236,11 +236,20 @@ function MenuView({
 
     {
       icon: locked ? LockOpen : Lock,
-      label: locked ? "Reopen joins" : "Lock joins",
+      label: lockMut.isPending
+        ? locked
+          ? "Reopening joins…"
+          : "Locking joins…"
+        : locked
+          ? "Reopen joins"
+          : "Lock joins",
       hint: locked
         ? "Open new spots for the squad"
         : "Close the squad after lineup is set",
-      onClick: () => lockMut.mutate(),
+      onClick: () => {
+        if (lockMut.isPending) return;
+        lockMut.mutate();
+      },
     },
     {
       icon: History,
