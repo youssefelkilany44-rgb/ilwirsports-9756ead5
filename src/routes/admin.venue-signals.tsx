@@ -144,6 +144,7 @@ function AdminVenueSignalsPage() {
 
   return (
     <div className="space-y-8 p-6">
+      <AdminSurfaceGuide entryId="venue-signals" />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Venue Signals</h1>
