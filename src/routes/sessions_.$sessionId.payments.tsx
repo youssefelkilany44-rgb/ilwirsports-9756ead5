@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
-import { requireAuthClient } from "@/lib/require-auth-client";
+import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
 import {
   analyzeReceipt,
   clearDemoPayments,
@@ -50,8 +50,18 @@ import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ params }) => {
     await requireAuthClient();
+    const uid = getClientUserId();
+    if (!uid) throw redirect({ to: "/login" });
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", params.sessionId)
+      .maybeSingle();
+    if (!session || session.host_id !== uid) {
+      throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
+    }
   },
   head: () => ({ meta: [{ title: "Payments Console — ILWIR" }] }),
   component: PaymentsConsole,
