@@ -62,6 +62,7 @@ import {
   type LinterWarningRow,
   type ScanMetaRow,
 } from "@/lib/admin-security-findings.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/security-findings")({
   beforeLoad: ({ location }) =>
