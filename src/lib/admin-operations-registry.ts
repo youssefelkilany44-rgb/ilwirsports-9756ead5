@@ -44,7 +44,7 @@ export type FreshnessModel =
   | "static"
   | "unknown";
 
-export type ActionTrace = "traced" | "read_only" | "unverified" | "blocked";
+export type ActionTrace = "traced" | "verified" | "read_only" | "unverified" | "blocked";
 export type GuideStatus =
   | "not_started"
   | "compact_only"
