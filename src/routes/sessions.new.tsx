@@ -44,7 +44,7 @@ import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
@@ -158,6 +158,9 @@ const DEFAULT_FORM = {
   payment_qr_verified: false,
   sport_settings: {} as Record<string, string | string[] | boolean>,
 };
+
+const SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const wizardSlotsCountRequests = new Map<string, Promise<{ count: number }>>();
 
 function NewSessionPage() {
   const navigate = useNavigate();
@@ -1519,35 +1522,50 @@ function ReviewStep({
       : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
   const start = form.start_at ? new Date(form.start_at) : null;
 
-  // Live joined count — host counts as 1 by default; subscribes to realtime
-  // once a session exists. Routes through the auth-protected server function
-  // to avoid the raw client HEAD probe that could race the browser Supabase
-  // session token and surface a 4xx in the Backend Errors overlay.
+  // Live joined count — counts actual joined rows only. Attended is not part
+  // of the creation-time slots indicator because a newly-created session has
+  // no attendance state yet. Host inclusion follows the durable host row that
+  // createSession now creates before returning success.
   const [joinedCount, setJoinedCount] = useState(1);
+  const [countUnavailable, setCountUnavailable] = useState(false);
   const fetchJoinedCount = useServerFn(getSessionJoinedCount);
-  const inflightRef = useRef(false);
   useEffect(() => {
-    if (!liveSessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(liveSessionId)) {
+    if (!liveSessionId || !SESSION_ID_RE.test(liveSessionId)) {
       setJoinedCount(1);
+      setCountUnavailable(false);
       return;
     }
     let cancelled = false;
     const refresh = async () => {
-      if (inflightRef.current) return; // dedup StrictMode + realtime bursts
-      inflightRef.current = true;
+      let request = wizardSlotsCountRequests.get(liveSessionId);
+      if (!request) {
+        request = fetchJoinedCount({ data: { sessionId: liveSessionId } });
+        wizardSlotsCountRequests.set(liveSessionId, request);
+      }
       try {
-        const res = await fetchJoinedCount({ data: { sessionId: liveSessionId } });
-        if (!cancelled && typeof res?.count === "number") setJoinedCount(res.count);
-      } catch {
-        // Preserve host seed on transient failure; do not blank UI.
+        const res = await request;
+        if (!cancelled && typeof res?.count === "number") {
+          setJoinedCount(res.count);
+          setCountUnavailable(false);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setCountUnavailable(true);
+          console.warn("[sessions.new] live slots count failed", {
+            sessionId: liveSessionId,
+            message: error instanceof Error ? error.message : String(error),
+          });
+        }
       } finally {
-        inflightRef.current = false;
+        if (wizardSlotsCountRequests.get(liveSessionId) === request) {
+          wizardSlotsCountRequests.delete(liveSessionId);
+        }
       }
     };
     refresh();
-    const ch = supabase
-      .channel(`wizard-slots-${liveSessionId}`)
-      .on(
+    const cleanup = createSafeChannel(
+      `wizard-slots:${liveSessionId}`,
+      (ch) => ch.on(
         "postgres_changes",
         {
           event: "*",
@@ -1558,11 +1576,11 @@ function ReviewStep({
         () => {
           refresh();
         },
-      );
-    safeSubscribe(ch);
+      ),
+    );
     return () => {
       cancelled = true;
-      safeRemoveChannel(ch);
+      cleanup();
     };
   }, [liveSessionId, fetchJoinedCount]);
 
@@ -1645,7 +1663,9 @@ function ReviewStep({
           />
         </div>
         <p className="mt-2 text-[11px] text-mist">
-          {liveSessionId
+          {countUnavailable
+            ? "Live slots temporarily unavailable. Your session is still published."
+            : liveSessionId
             ? `${joinedCount} player${joinedCount === 1 ? "" : "s"} in. Updates instantly as players tap join.`
             : `You're in as host — ${remaining} spots will open the moment you publish.`}
         </p>

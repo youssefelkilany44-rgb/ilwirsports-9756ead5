@@ -160,35 +160,67 @@ export const createSession = createServerFn({ method: "POST" })
         throw e;
       }
     }
-    const { data: row, error } = await supabase
-      .from("sessions")
-      .insert({ ...cleaned, host_id: userId })
-      .select("*")
-      .single();
+    // Required integrity write: session row + host participant row commit in
+    // one database transaction. If host seating fails, the session insert is
+    // rolled back by the RPC and no hostless session is returned as success.
+    const { data: row, error } = (await supabase.rpc(
+      "create_session_with_host_participant" as never,
+      {
+        _title: cleaned.title,
+        _description: cleaned.description ?? null,
+        _sport_id: cleaned.sport_id ?? null,
+        _club_id: cleaned.club_id ?? null,
+        _start_at: cleaned.start_at,
+        _end_at: cleaned.end_at ?? null,
+        _venue_name: cleaned.venue_name ?? null,
+        _venue_address: cleaned.venue_address ?? null,
+        _venue_type: cleaned.venue_type ?? "outdoor",
+        _lat: cleaned.lat ?? null,
+        _lng: cleaned.lng ?? null,
+        _capacity: cleaned.capacity,
+        _fee_cents: cleaned.fee_cents,
+        _currency: cleaned.currency,
+        _visibility: cleaned.visibility,
+        _access: cleaned.access,
+        _min_skill: cleaned.min_skill ?? null,
+        _recurrence_rule: cleaned.recurrence_rule ?? null,
+        _game_template: cleaned.game_template ?? null,
+        _min_games_per_team: cleaned.min_games_per_team ?? null,
+        _include_host: cleaned.include_host,
+        _gender: cleaned.gender ?? null,
+        _play_format: cleaned.play_format ?? null,
+        _photographer: cleaned.photographer,
+        _payment_qr_url: cleaned.payment_qr_url ?? null,
+        _payment_qr_verified: cleaned.payment_qr_verified,
+        _sport_settings: cleaned.sport_settings,
+      } as never,
+    )) as { data: any; error: any };
     if (error) throw new Error(error.message);
-    // Auto-join host — MUST succeed. If it fails, compensate by deleting
-    // the freshly-inserted session so capacity/RLS/Live Slots never see a
-    // hostless session row.
-    const { error: hostErr } = await supabase.from("session_participants").insert({
-      session_id: row.id,
-      user_id: userId,
-      status: "joined",
-    });
-    if (hostErr) {
-      await supabase.from("sessions").delete().eq("id", row.id);
-      throw new Error(`Failed to seat host: ${hostErr.message}`);
-    }
+    if (!row?.id) throw new Error("Session creation failed before host seating completed");
+
     // Seed the session group chat with a system welcome (non-critical).
-    await supabase.from("session_chat_messages").insert({
+    const { error: welcomeErr } = await supabase.from("session_chat_messages").insert({
       session_id: row.id,
       user_id: userId,
       kind: "system",
       body: `Welcome to ${row.title ?? "the session"} — say salaam to your team 👋`,
     });
-    await supabase.from("session_chat_reads").upsert(
+    if (welcomeErr) {
+      console.warn("[createSession] non-critical welcome message failed", {
+        code: (welcomeErr as any).code,
+        message: welcomeErr.message,
+      });
+    }
+    const { error: readErr } = await supabase.from("session_chat_reads").upsert(
       { session_id: row.id, user_id: userId, last_read_at: new Date().toISOString() },
       { onConflict: "session_id,user_id" },
     );
+    if (readErr) {
+      console.warn("[createSession] non-critical chat read seed failed", {
+        code: (readErr as any).code,
+        message: readErr.message,
+      });
+    }
     return row;
   });
 
