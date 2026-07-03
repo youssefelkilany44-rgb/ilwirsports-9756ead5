@@ -13,8 +13,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info } from "lucide-react";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
