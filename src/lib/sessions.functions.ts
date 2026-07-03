@@ -242,7 +242,7 @@ export const getSessionJoinedCount = createServerFn({ method: "POST" })
       .from("session_participants")
       .select("id", { count: "exact", head: true })
       .eq("session_id", data.sessionId)
-      .eq("status", "joined");
+      .in("status", ["joined", "attended"]);
     if (error) throw new Error(error.message);
     return { count: count ?? 0 };
   });
