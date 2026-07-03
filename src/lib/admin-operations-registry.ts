@@ -1594,11 +1594,11 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     actionTrace: "traced",
     auditDestination: "session_game_log (per adjustScore / endGameAndRotate write); no separate admin audit table for clock actions.",
     dangerousActions: ["resetClock (clears scores and restarts clock)", "endGameAndRotate (writes final result for the current game)"],
-    privacyBoundary: "AUTH GAP: route has NO beforeLoad at all (src/routes/sessions_.$sessionId.arena.tsx:51-53 exports only { component: ArenaPage }). Unauthenticated visitors can load the URL and see the guide + scoring UI. All mutations remain safe — every write server fn (adjustScore/startClock/endGameAndRotate/setArenaConfig) uses requireSupabaseAuth and re-checks host/scorekeeper ownership against session_match_state / session_scorekeepers — but the operating guide leaks to any visitor. Guide modal uses Radix Dialog with motion-reduce fallback.",
+    privacyBoundary: "Route remains open to participants (participant-safe scoring mirror is intended UX), but the host-only Arena Operations guide is now gated: the '?' trigger button and Radix Dialog only render when canControl === true (host/scorekeeper), src/routes/sessions_.$sessionId.arena.tsx:727-749. Ordinary participants see the live score/clock mirror but never the operational guide, rollback details, dangerous-action guidance, or host-only controls (which were already conditional on canControl). All mutations remain safe — every write server fn (adjustScore/startClock/pauseClock/resumeClock/resetClock/endGameAndRotate/setArenaConfig) uses requireSupabaseAuth and re-checks host/scorekeeper ownership against session_match_state / public.session_scorekeepers. Guide modal uses Radix Dialog with motion-reduce fallback.",
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit: only host route without a route-level auth guard. Recommendation: add `beforeLoad: async () => requireAuthClient()` matching the other 9 routes. Ownership at mutation level is enforced by server-fn checks against session_match_state + public.session_scorekeepers.",
+    notes: "PART 1 audit + Phase A fix: Arena keeps participant read/mirror access (canControl derives host from server) and now hides the host-only Operations guide behind `canControl`. No route-level auth guard was added because participant view is legitimate and canControl already governs every host-only surface (controls + guide). Ownership at mutation level is enforced by server-fn checks against session_match_state + public.session_scorekeepers.",
   }),
   entry({
     id: "host-session-chat",
