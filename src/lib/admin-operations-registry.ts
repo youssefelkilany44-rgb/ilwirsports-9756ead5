@@ -671,7 +671,35 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     evidenceStatus: "verified",
     batch: 1,
   }),
+  entry({
+    id: "operations-coverage",
+    routePattern: "/admin/operations-coverage",
+    parentRoute: "/admin",
+    title: "Operations Coverage",
+    category: "Diagnostics",
+    classification: "diagnostic",
+    visibility: { sidebar: false, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false },
+    founderPurpose: "Registry ↔ router ↔ sidebar ↔ quick-action coverage scanner. Surfaces amber/red gaps honestly.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["router.flatRoutes", "ADMIN_OPERATIONS_REGISTRY", "ADMIN_SIDEBAR_PATHS", "ADMIN_QUICK_ACTION_PATHS"],
+    outputs: ["Unresolved reachable routes", "Sidebar/quick-action gaps", "Unverified source/action rows", "Guide rollout backlog"],
+    actions: ["Read only"],
+    actionTrace: "read_only",
+    freshnessModel: "manual",
+    emptyMeaning: "No coverage gaps in current scan.",
+    warningMeaning: "Amber = evidenceStatus=needs_live_proof, guideStatus=not_started, sourceCategory=unverified, or actionTrace=unverified.",
+    failureMeaning: "Red = sidebar/quick-action points to a route with no registry entry OR an unregistered runtime admin route.",
+    firstFounderAction: "Resolve red rows before claiming Admin OS coverage.",
+    safeNextDrilldown: "/admin",
+    rollbackOrRecovery: "Read-only surface; no rollback needed.",
+    privacyBoundary: "Admin-only, read-only. No user PII surfaced.",
+    accountEligibilityRule: "n/a",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
 ];
+
 
 // ---------------------------------------------------------------------------
 // Resolver: match a pathname (+ optional search-param tab) to a registry entry.
