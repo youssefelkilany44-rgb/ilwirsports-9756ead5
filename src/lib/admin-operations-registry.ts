@@ -1627,7 +1627,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 5D closed: host moderation RPCs now write session_chat_moderation_audit atomically with the state change (FOR UPDATE lock, no-op short-circuit, no message body stored). Author self-deletes are not audited (not a moderation event). host_moderate_participant / host_revoke_qr belong to PART 5E and are not covered here.",
+    notes: "PART 5D closed: host chat moderation RPCs write session_chat_moderation_audit atomically with the state change (search_path='', fully qualified, FOR UPDATE lock, no-op short-circuit, no message body stored). Author self-deletes are not audited. service_role EXECUTE revoked from all five chat moderation RPCs — every production caller runs through requireSupabaseAuth. PART 5E closed: host_moderate_participant and host_revoke_qr write session_participant_moderation_audit atomically (actor from auth.uid(), host authority via sessions.host_id, prev/new state captured, revoked_nonce_count only, never nonce values, no reason free-text copied). QR revoke is prospective-only: completed attendance/scan history is never rewritten.",
 
   }),
 ];
