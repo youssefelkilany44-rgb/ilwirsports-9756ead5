@@ -8,7 +8,7 @@ import {
   refreshVenueSignalsFn,
   setVenueAdminFlagsFn,
 } from "@/lib/venues.functions";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
