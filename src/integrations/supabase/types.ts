@@ -6062,6 +6062,53 @@ export type Database = {
           },
         ]
       }
+      session_chat_moderation_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_state: string | null
+          prev_state: string | null
+          session_id: string
+          source: string
+          target_message_id: string | null
+          target_user_id: string | null
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          new_state?: string | null
+          prev_state?: string | null
+          session_id: string
+          source?: string
+          target_message_id?: string | null
+          target_user_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          new_state?: string | null
+          prev_state?: string | null
+          session_id?: string
+          source?: string
+          target_message_id?: string | null
+          target_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_chat_moderation_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_chat_reactions: {
         Row: {
           created_at: string
