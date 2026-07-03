@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminUsersGeo } from "@/lib/admin-users-geo.functions";
-import { getGrowthAtlasCityDrill, PRIVACY_MIN_CITY_COUNT } from "@/lib/admin-pulse.functions";
+import {
+  getGrowthAtlasCityDrill,
+  PRIVACY_MIN_CITY_COUNT,
+  SHOWCASE_MIN_CITY_COUNT,
+} from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
