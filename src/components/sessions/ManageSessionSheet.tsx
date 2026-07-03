@@ -665,6 +665,21 @@ function UnifiedEditorView({
         </div>
       </section>
 
+      {/* COMMUNICATION --------------------------------------------------- */}
+      <section ref={communicationRef} className="space-y-3">
+        <SectionHeader
+          label="Communication"
+          hint="Send a one-time player update (separate from Save changes)"
+        />
+        <NoteView
+          session={session}
+          embedded
+          onDone={onDone}
+          onBack={() => {}}
+        />
+      </section>
+
+
       {/* CHANGE IMPACT --------------------------------------------------- */}
       {impact.length > 0 && (
         <section className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
