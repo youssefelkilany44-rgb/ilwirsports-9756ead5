@@ -5,10 +5,16 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuthReady } from "@/hooks/use-user-id";
 
 export function HomeCompeteCard() {
+  const { user, isReady } = useAuthReady();
   const { data } = useQuery({
-    queryKey: ["home-compete-counts"],
+    // Gated: league_seasons has no anon SELECT policy (contains draft/private
+    // organizer data). For signed-out visitors we render the "New ladders
+    // dropping soon" fallback instead of issuing an unauthenticated request.
+    enabled: isReady && !!user,
+    queryKey: ["home-compete-counts", user?.id ?? null],
     staleTime: 60_000,
     queryFn: async () => {
       const { data: seasons } = await supabase
@@ -23,6 +29,7 @@ export function HomeCompeteCard() {
       return { liveCount, openCount, total: flex.length };
     },
   });
+
 
   const total = data?.total ?? 0;
 
