@@ -93,10 +93,16 @@ function localInputToIso(local: string): string {
 
 export function ManageSessionSheet({ open, onClose, session }: Props) {
   const [view, setView] = useState<View>("menu");
+  const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
 
   useEffect(() => {
     if (open) setView("menu");
   }, [open]);
+
+  const openEditor = (focus: EditorSection) => {
+    setEditorFocus(focus);
+    setView("editor");
+  };
 
   return (
     <PremiumSheet
@@ -112,32 +118,29 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
       title={
         view === "menu"
           ? session.title
-          : view === "edit"
-            ? "Edit session details"
-            : view === "reschedule"
-              ? "Reschedule session"
-              : view === "venue"
-                ? "Update venue"
-                : view === "note"
-                  ? "Player note"
-                  : view === "history"
-                    ? "Change history"
-                    : "Cancel session"
+          : view === "editor"
+            ? "Session command editor"
+            : view === "venue"
+              ? "Update venue"
+              : view === "note"
+                ? "Player note"
+                : view === "history"
+                  ? "Change history"
+                  : "Cancel session"
       }
     >
       {view === "menu" && (
-        <MenuView session={session} setView={setView} onClose={onClose} />
-      )}
-      {view === "edit" && (
-        <EditView
+        <MenuView
           session={session}
-          onDone={onClose}
-          onBack={() => setView("menu")}
+          setView={setView}
+          openEditor={openEditor}
+          onClose={onClose}
         />
       )}
-      {view === "reschedule" && (
-        <RescheduleView
+      {view === "editor" && (
+        <UnifiedEditorView
           session={session}
+          initialSection={editorFocus}
           onDone={onClose}
           onBack={() => setView("menu")}
         />
