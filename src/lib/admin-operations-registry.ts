@@ -1024,9 +1024,17 @@ export interface CoverageReport {
   unverifiedSource: string[];
   unverifiedActionTrace: string[];
   guideNotStarted: string[];
+  /** Registry entries whose routePattern encodes URL search-param state (?tab=…). */
+  contextualSearchParamEntries: string[];
+  /** Registry entries whose routePattern still uses a hash anchor (retired / illegal). */
+  retiredHashAnchors: string[];
+  /** Contextual PCC sub-surfaces registered under /admin/users. */
+  pccContextualEntries: string[];
+  guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
 }
+
 
 export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
   const registryCount = ADMIN_OPERATIONS_REGISTRY.length;
