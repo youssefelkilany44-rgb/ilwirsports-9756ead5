@@ -23,6 +23,7 @@ import {
 } from "@/lib/sport-settings";
 import { updateSessionSportSettings } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/settings")({
   beforeLoad: async ({ params }) => {
