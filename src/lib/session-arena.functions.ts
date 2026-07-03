@@ -931,7 +931,9 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
 
 
     // Bank MVPs into session_mvp_awards (source for mvp board recompute).
-    for (const [uid] of mvpTally) {
+    // Guard on the atomic finalize's first-transition flag so a retry doesn't
+    // re-run leaderboard/MVP banking downstream of an already-finalized session.
+    if (!alreadyFinalized) for (const [uid] of mvpTally) {
       try {
         await supabase.from("session_mvp_awards").insert({
           session_id: data.session_id,
@@ -940,6 +942,7 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
         });
       } catch {/* unique conflict ok */}
     }
+
 
     // ── Racquet sports (arenaOwnsRanking=false) ──────────────────────────
     // Tennis/Padel/Badminton/Pickleball/Table Tennis: NEVER write scorer
