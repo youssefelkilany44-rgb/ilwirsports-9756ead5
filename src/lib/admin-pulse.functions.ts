@@ -551,12 +551,23 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     unique.sort((a, b) => (a.ts < b.ts ? 1 : -1));
     const trimmed = unique.slice(0, limit);
 
+    // Legacy profiles marked complete before the onboarded_at trigger existed:
+    // they cannot fire a Pulse event (no timestamp), and any UI showing an
+    // "onboarding completion time" must label them "Completion time
+    // unavailable for legacy profile" instead of guessing a recent time.
+    const { count: legacyCount } = await supabaseAdmin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("onboarded", true)
+      .is("onboarded_at", null);
+
     const summary: PulseSummary = {
       onlineNow,
       active7d,
       newToday,
       new7d: (newRes.data ?? []).filter((p: any) => eligible(p.id) && p.created_at >= d7).length,
       onboardingCompletedToday,
+      legacyOnboardedUnknownAt: legacyCount ?? 0,
       firstAttendanceToday,
       openSupport,
       pendingPaymentsAggregate,
