@@ -1021,8 +1021,11 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       }
     };
 
-    for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
-    if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+    if (!alreadyFinalized) {
+      for (const [uid, n] of scorerTally) await writeEntry(primaryBoard, uid, n);
+      if (feedsAssists) for (const [uid, n] of assistTally) await writeEntry("top_assists", uid, n);
+    }
+
     // Cricket wickets — currently we don't have a separate wickets stat
     // store; placeholder pass-through so the function is wired and ready
     // when the cricket scorer adds a "wicket" action that writes to a
