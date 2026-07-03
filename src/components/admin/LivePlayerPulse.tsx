@@ -32,6 +32,7 @@ function freshness(generatedAt?: string, paused?: boolean): { label: string; ton
 export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onOpenPlayer }: Props) {
   const pulseFn = useServerFn(getLivePlayerPulse);
   const [paused, setPaused] = useState(false);
+  const isAdmin = useIsAdmin();
 
   const q = useQuery({
     queryKey: ["admin-live-pulse", includeInternalTest],
@@ -43,6 +44,15 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
   const events = q.data?.events ?? [];
   const summary = q.data?.summary;
   const scopeLabel = summary?.scope === "all_accounts" ? "Including internal & test" : "Real players only";
+
+  // Tick every 5s so the freshness banner re-computes even between polls.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 5_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const fresh = useMemo(() => freshness(summary?.generatedAt, paused), [summary?.generatedAt, paused, q.dataUpdatedAt]);
+
 
   // Track newly-arrived event id for a finite one-shot pulse animation.
   const lastSeenTopRef = useRef<string | null>(null);
