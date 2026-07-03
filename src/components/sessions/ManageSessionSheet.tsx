@@ -10,7 +10,7 @@
  * Designed to feel like Discord Events / Airbnb trip updates: calm, decisive,
  * never spammy. Cosmetic edits (description) stay silent.
  */
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
