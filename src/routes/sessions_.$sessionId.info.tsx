@@ -26,6 +26,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { openVenueDirections } from "@/lib/venue-directions";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
@@ -290,13 +291,13 @@ function SessionInfoPage() {
   const onShare = useOnceAction(handleShare, 600);
 
   function openInMaps() {
-    const q = encodeURIComponent(session?.venue_address ?? session?.venue_name ?? "");
-    if (!q) return;
-    const isApple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
-    const url = isApple
-      ? `https://maps.apple.com/?q=${q}`
-      : `https://www.google.com/maps/search/?api=1&query=${q}`;
-    window.open(url, "_blank", "noopener,noreferrer");
+    const ok = openVenueDirections({
+      formattedAddress: session?.venue_address ?? null,
+      venueName: session?.venue_name ?? null,
+    });
+    if (!ok) {
+      toast.error("Directions are available after a venue location is confirmed.");
+    }
   }
 
   if (loading) {

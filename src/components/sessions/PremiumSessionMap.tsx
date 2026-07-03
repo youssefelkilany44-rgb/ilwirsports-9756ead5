@@ -7,6 +7,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
+import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
   Navigation,
   ExternalLink,
@@ -726,8 +727,12 @@ export function PremiumSessionMap(props: Props) {
   };
   const t = toneClasses[riskTone];
 
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-  const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(venueName ?? title)})`;
+  const directionsHref = buildVenueDirectionsUrl({
+    latitude: lat,
+    longitude: lng,
+    venueName: venueName ?? title,
+    formattedAddress: venueAddress ?? null,
+  });
 
   return (
     <div className="relative">
@@ -885,22 +890,26 @@ export function PremiumSessionMap(props: Props) {
               )}
             </div>
             <div className="flex shrink-0 flex-col gap-1.5">
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
-              >
-                <Navigation className="h-3 w-3" />
-                Navigate
-              </a>
-              <a
-                href={geoUrl}
-                className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-pearl"
-              >
-                <ExternalLink className="h-3 w-3" />
-                Open in Maps
-              </a>
+              {directionsHref ? (
+                <a
+                  href={directionsHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open directions to ${venueName ?? title} in Google Maps (opens in new tab)`}
+                  className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-3 py-1.5 text-[11px] font-bold text-black shadow-lg shadow-emerald-core/30 active:scale-95"
+                >
+                  <Navigation className="h-3 w-3" />
+                  Navigate
+                </a>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist/60"
+                  title="Directions are available after a venue location is confirmed."
+                >
+                  <Navigation className="h-3 w-3" />
+                  Directions unavailable
+                </span>
+              )}
             </div>
           </div>
           {isHost && dist != null && (
@@ -1034,7 +1043,7 @@ export function PremiumSessionMap(props: Props) {
         {/* Mosque */}
         {mosque && (
           <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${mosque.lat},${mosque.lng}`}
+            href={buildVenueDirectionsUrl({ latitude: mosque.lat, longitude: mosque.lng, venueName: "Nearest masjid" }) ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-2xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-3 active:scale-[0.99]"

@@ -17,6 +17,7 @@
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
@@ -422,12 +423,12 @@ export function VenueLiveMapCard({
             <Crosshair className="h-4 w-4" />
           </button>
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}
+            href={buildVenueDirectionsUrl({ latitude: lat, longitude: lng, venueName }) ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => haptic(8)}
-            aria-label="Open in Maps"
-            title="Open in Maps"
+            aria-label={`Open directions to ${venueName ?? "venue"} in Google Maps (opens in new tab)`}
+            title="Open directions in Google Maps"
             className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-amber-300/50 hover:text-amber-200"
           >
             <Navigation className="h-4 w-4" />
