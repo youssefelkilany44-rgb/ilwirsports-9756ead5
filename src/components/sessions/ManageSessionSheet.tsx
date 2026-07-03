@@ -357,6 +357,14 @@ function EditView({
   const [fee, setFee] = useState(String((session.fee_cents / 100).toFixed(2)));
   const [minSkill, setMinSkill] = useState(session.min_skill ?? "");
 
+  const dirty =
+    title.trim() !== session.title ||
+    (description.trim() || null) !== (session.description ?? null) ||
+    parseInt(capacity, 10) !== session.capacity ||
+    Math.round(parseFloat(fee || "0") * 100) !== session.fee_cents ||
+    (minSkill || null) !== (session.min_skill ?? null);
+  const guard = useDirtyGuard({ dirty });
+
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
