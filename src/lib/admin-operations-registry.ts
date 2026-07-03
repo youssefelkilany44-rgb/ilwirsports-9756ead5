@@ -367,6 +367,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     ["pcc-errors", "Errors", "Grouped client_errors + safe sanitized occurrence context filtered to this user. 'No rows' is NOT proof the player never hit an error.", ["client_errors", "client_error_occurrences"]],
     ["pcc-safety", "Safety", "Reports and suspensions filtered to this player. No fabricated risk scoring.", ["reports", "user_suspensions"]],
     ["pcc-roles", "Roles", "Actual user_roles for this player. Grants/revocations require server authorization and are written to admin_audit_log.", ["user_roles", "grantAdminByEmail", "revokeAdminRole"]],
+    ["pcc-lifecycle", "Account Lifecycle", "Real account state: active / suspended / deletion-requested (30-day grace) / orphaned profile. Reads existing lifecycle sources only — no new deletion system, no hard-delete controls, no direct auth-user delete path.", ["profiles_private.deletion_requested_at", "user_suspensions", "account_classifications", "get_profile_integrity_report", "cancelAccountDeletion"]],
   ] as const).map(([id, tab, purpose, sources]) => entry({
     id,
     routePattern: `/admin/users?sheet=${id.replace("pcc-", "")}`,
