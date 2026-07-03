@@ -57,6 +57,25 @@ export type EvidenceStatus =
   | "blocked";
 export type Batch = 1 | 2 | 3 | 4 | 5 | "excluded";
 
+/**
+ * Registry scope — extends the same registry/resolver/guide/coverage system
+ * to host-side session operations under `sessions_.$sessionId.*`.
+ * Host entries do NOT appear in the /admin sidebar and are counted
+ * separately by the coverage scanner.
+ */
+export type Scope = "admin" | "host_operator";
+
+/**
+ * Host-side classification (only meaningful when scope === "host_operator").
+ * Kept distinct from admin `Classification` so admin totals stay unchanged.
+ */
+export type HostClassification =
+  | "host_primary"
+  | "host_contextual"
+  | "participant_shared"
+  | "read_only"
+  | "unavailable";
+
 export type Visibility = {
   sidebar: boolean;
   contextual: boolean;
@@ -65,6 +84,7 @@ export type Visibility = {
   redirect: boolean;
   authOnly: boolean;
 };
+
 
 export interface AdminRouteEntry {
   id: string;
