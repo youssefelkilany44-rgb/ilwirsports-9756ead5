@@ -147,7 +147,7 @@ export const Route = createFileRoute("/api/public/hooks/bland-call")({
               .update({
                 rsvp_status: "out",
                 rsvp_at: nowIso,
-                status: "cancelled",
+                status: "left",
               } as any)
               .eq("session_id", sessionId)
               .eq("user_id", userId);

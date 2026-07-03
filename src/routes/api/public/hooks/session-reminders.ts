@@ -372,7 +372,7 @@ async function handler() {
           .update({
             rsvp_status: "out",
             rsvp_at: new Date().toISOString(),
-            status: "cancelled",
+            status: "left",
           } as any)
           .eq("session_id", s.id)
           .eq("user_id", uid);
@@ -422,10 +422,10 @@ async function handler() {
       let wIdx = 0;
       for (const uid of pendingIds) {
         if (wIdx >= waiters.length) break;
-        // Mark the pending player as out (RSVP) + cancel the seat.
+        // Mark the pending player as out (RSVP) + release the seat.
         await supabaseAdmin
           .from("session_participants")
-          .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "cancelled" } as any)
+          .update({ rsvp_status: "out", rsvp_at: new Date().toISOString(), status: "left" } as any)
           .eq("session_id", s.id)
           .eq("user_id", uid);
         const promo = waiters[wIdx++];
