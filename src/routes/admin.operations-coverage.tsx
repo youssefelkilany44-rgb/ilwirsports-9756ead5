@@ -10,6 +10,7 @@ import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { useMemo } from "react";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import {
   ADMIN_OPERATIONS_REGISTRY,
   ADMIN_SIDEBAR_PATHS,
@@ -17,6 +18,7 @@ import {
   buildCoverageReport,
   resolveAdminRoute,
 } from "@/lib/admin-operations-registry";
+
 
 export const Route = createFileRoute("/admin/operations-coverage")({
   beforeLoad: ({ location }) =>
