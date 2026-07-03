@@ -1771,7 +1771,26 @@ export interface CoverageReport {
   guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
+  /** Host-operator scope totals (separate from /admin — never mixed). */
+  hostOperations: {
+    registryCount: number;
+    guideStatusCounts: Record<GuideStatus, number>;
+    unverifiedSource: string[];
+    unverifiedActionTrace: string[];
+    byHostClassification: Record<HostClassification, string[]>;
+    entries: Array<{
+      id: string;
+      routePattern: string;
+      title: string;
+      hostClassification: HostClassification | "unspecified";
+      sourceCategory: SourceCategory;
+      actionTrace: ActionTrace;
+      guideStatus: GuideStatus;
+      evidenceStatus: EvidenceStatus;
+    }>;
+  };
 }
+
 
 
 export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
