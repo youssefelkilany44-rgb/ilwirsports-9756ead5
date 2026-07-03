@@ -581,3 +581,94 @@ export const getSessionChangeHistory = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { entries: rows ?? [] };
   });
+
+// ============================================================================
+// Player Update — one-time protected broadcast.
+// Change History row + system chat card are inserted atomically inside the
+// database function `send_session_player_update_atomic`. Notification dispatch
+// is post-commit and best-effort; the durable update is not rolled back if
+// enqueue fails. Idempotent on (session_id, client_request_id).
+// ============================================================================
+const PlayerUpdateInput = z.object({
+  session_id: z.string().uuid(),
+  message: z.string().trim().min(1).max(500),
+  client_request_id: z.string().uuid(),
+});
+
+export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.input<typeof PlayerUpdateInput>) =>
+    PlayerUpdateInput.parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+
+    // Atomic durable writes (change log + system chat card) inside one txn.
+    const { data: result, error } = await supabase.rpc(
+      "send_session_player_update_atomic",
+      {
+        p_session_id: data.session_id,
+        p_message: data.message,
+        p_client_request_id: data.client_request_id,
+      },
+    );
+    if (error) throw new Error(error.message);
+    const row = result as {
+      update_id: string;
+      chat_message_id: string | null;
+      idempotent: boolean;
+    };
+
+    // Post-commit best-effort notification. Dedupe on update_id so a retried
+    // idempotent call cannot re-enqueue. Per-user dedupe is enforced in
+    // enqueue_notification via _dedup_key.
+    if (!row.idempotent) {
+      try {
+        // Session title for the notification title. Best-effort — a lookup
+        // failure must not roll back the committed update.
+        const { data: sess } = await supabase
+          .from("sessions")
+          .select("title")
+          .eq("id", data.session_id)
+          .maybeSingle();
+        const title = (sess?.title as string | undefined) ?? "Session update";
+
+        // Recipient scope: joined | attended | waitlist, host excluded.
+        const { data: parts } = await supabase
+          .from("session_participants")
+          .select("user_id, status")
+          .eq("session_id", data.session_id)
+          .in("status", ["joined", "attended", "waitlist"]);
+        const ids = ((parts ?? []) as any[])
+          .map((p) => p.user_id as string)
+          .filter((u) => u && u !== userId);
+
+        if (ids.length) {
+          const { enqueueMany } = await import("@/lib/notify.server");
+          await enqueueMany(ids, {
+            category: "session_reminder",
+            type: "session_updated",
+            title: `${title} — note from host`,
+            body: data.message,
+            link: `/sessions/${data.session_id}`,
+            dedupKey: `session-note:${row.update_id}`,
+            priority: 6,
+            metadata: {
+              session_id: data.session_id,
+              update_id: row.update_id,
+            },
+          });
+        }
+      } catch (e) {
+        // Durable update already committed. Surface for diagnostics only.
+        console.error("[sendSessionPlayerUpdate] notify failed", e);
+      }
+    }
+
+    return {
+      ok: true,
+      update_id: row.update_id,
+      chat_message_id: row.chat_message_id,
+      idempotent: row.idempotent,
+    };
+  });
