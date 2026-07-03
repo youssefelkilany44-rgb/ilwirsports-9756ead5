@@ -729,3 +729,101 @@ export const deleteEmptyStaffSupportThread = createServerFn({ method: "POST" })
     return { deleted: ok === true };
   });
 
+
+// -----------------------------------------------------------------------------
+// ACCOUNT LIFECYCLE — read-only aggregation of EXISTING sources.
+//   profiles.created_at                       → account created
+//   profiles_private.deletion_requested_at    → deletion request + 30-day grace
+//   user_suspensions                          → active/historic suspension
+//   account_classifications.account_kind      → real/internal/test/needs_classification
+//   get_profile_integrity_report()            → orphaned profile (no auth identity)
+// No hard-delete, no new deletion system, no direct auth-user delete.
+// -----------------------------------------------------------------------------
+export const getPlayerLifecycle = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { userId: string }) => z.object({ userId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId: actorId } = context as any;
+    await assertStaffRole(supabase, actorId, ["admin", "moderator"]);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = data.userId;
+
+    const [profileRes, privateRes, suspRes, classRes, integrityRes] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, created_at").eq("id", uid).maybeSingle(),
+      supabaseAdmin.from("profiles_private").select("id, deletion_requested_at").eq("id", uid).maybeSingle(),
+      supabaseAdmin
+        .from("user_suspensions")
+        .select("suspended_at, lifted_at, reason")
+        .eq("user_id", uid)
+        .order("suspended_at", { ascending: false }),
+      supabaseAdmin
+        .from("account_classifications")
+        .select("account_kind, classified_at, reason")
+        .eq("user_id", uid)
+        .maybeSingle(),
+      supabase.rpc("get_profile_integrity_report"),
+    ]);
+
+    const susps = (suspRes.data ?? []) as Array<{ suspended_at: string; lifted_at: string | null; reason: string | null }>;
+    const activeSuspension = susps.find((s) => !s.lifted_at) ?? null;
+
+    const requestedAt = (privateRes.data as any)?.deletion_requested_at ?? null;
+    let deletion: {
+      requested: boolean;
+      requested_at: string | null;
+      grace_ends_at: string | null;
+      days_remaining: number | null;
+      grace_days: number;
+    } = { requested: false, requested_at: null, grace_ends_at: null, days_remaining: null, grace_days: 30 };
+    if (requestedAt) {
+      const req = new Date(requestedAt);
+      const purge = new Date(req.getTime() + 30 * 24 * 60 * 60 * 1000);
+      deletion = {
+        requested: true,
+        requested_at: req.toISOString(),
+        grace_ends_at: purge.toISOString(),
+        days_remaining: Math.max(0, Math.ceil((purge.getTime() - Date.now()) / 86400000)),
+        grace_days: 30,
+      };
+    }
+
+    const orphanRow = ((integrityRes.data ?? []) as Array<any>).find((r) => r.profile_id === uid) ?? null;
+    const orphaned = !!orphanRow && orphanRow.has_auth_identity === false;
+
+    // Canonical state precedence: orphan > deletion_requested > suspended > active.
+    const state: "orphaned_profile" | "deletion_requested" | "suspended" | "active" =
+      orphaned ? "orphaned_profile" : deletion.requested ? "deletion_requested" : activeSuspension ? "suspended" : "active";
+
+    return {
+      state,
+      account: {
+        profile_exists: !!profileRes.data,
+        created_at: profileRes.data?.created_at ?? null,
+        has_private_row: !!privateRes.data,
+      },
+      classification: {
+        account_kind: (classRes.data as any)?.account_kind ?? null,
+        classified_at: (classRes.data as any)?.classified_at ?? null,
+        reason: (classRes.data as any)?.reason ?? null,
+      },
+      suspension: {
+        active: activeSuspension,
+        history_count: susps.length,
+      },
+      deletion,
+      integrity: {
+        orphaned,
+        // Safe internal integrity counts only — never PII bodies.
+        related_sessions: orphanRow?.related_sessions ?? null,
+        related_participations: orphanRow?.related_participations ?? null,
+        related_support_threads: orphanRow?.related_support_threads ?? null,
+      },
+      sources: [
+        "profiles.created_at",
+        "profiles_private.deletion_requested_at",
+        "user_suspensions",
+        "account_classifications",
+        "get_profile_integrity_report()",
+      ],
+    };
+  });
