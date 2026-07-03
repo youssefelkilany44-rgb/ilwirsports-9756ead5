@@ -958,6 +958,7 @@ export const PCC_SHEET_VALUES = [
   "errors",
   "safety",
   "roles",
+  "lifecycle",
 ] as const;
 export type PccSheet = (typeof PCC_SHEET_VALUES)[number];
 
