@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/requests")({
   beforeLoad: async () => {
