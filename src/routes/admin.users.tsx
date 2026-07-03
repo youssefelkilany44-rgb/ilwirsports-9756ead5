@@ -4,7 +4,7 @@ import * as React from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import {
   listAdminUsers,
   getAdminUserDetail,
@@ -275,7 +275,18 @@ function PlayerCommandCenterPage() {
         </p>
       </div>
 
-      <TabGuide tab="players" />
+      <AdminSurfaceGuide routePattern="/admin/users" />
+      <AdminSurfaceGuide
+        entryId={
+          search.tab === "live"
+            ? "live-player-pulse"
+            : search.tab === "atlas"
+              ? "growth-atlas"
+              : search.tab === "insights"
+                ? "users-insights"
+                : "users-directory"
+        }
+      />
 
       <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
         <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
@@ -788,6 +799,10 @@ function PlayerCommandSheet({
                   <UserCog className="mr-1 h-3 w-3" /> Roles
                 </TabsTrigger>
               </TabsList>
+
+              <div className="mt-3">
+                <AdminSurfaceGuide entryId={`pcc-${sheetTab}`} />
+              </div>
 
               <TabsContent value="overview" className="mt-4 space-y-4">
                 <div className="grid grid-cols-3 gap-2">

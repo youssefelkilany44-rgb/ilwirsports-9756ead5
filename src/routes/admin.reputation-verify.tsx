@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Search, ShieldCheck } from "lucide-react";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { requireAdminSession } from "@/lib/admin-guard";
 import {
   verifyReputationParity,
@@ -54,6 +55,9 @@ function ReputationVerifierPage() {
           </p>
         </div>
       </header>
+
+      <AdminSurfaceGuide routePattern="/admin/reputation-verify" />
+
 
       <form
         onSubmit={(e) => {

@@ -279,26 +279,133 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     classification: "primary_operational",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
     searchParamTab: "tab",
-    founderPurpose: "Directory + Player Command Sheet (Overview/Activity/Sessions/Payments/Support/Errors/Safety/Roles).",
+    founderPurpose: "Manage real player accounts, support, safety, activity and growth from one protected admin workspace. Parent screen for tabs: Directory / Live / Growth Atlas / Insights, and the Player Command Sheet.",
     sourceCategory: "account_truth",
-    exactInputSources: ["profiles", "user_roles", "account_classifications", "admin-player-command.functions.ts"],
-    outputs: ["Directory rows", "PlayerCommandSheet tabs"],
+    exactInputSources: ["profiles", "user_roles", "account_classifications", "admin-player-command.functions.ts", "admin-users.functions.ts"],
+    outputs: ["Directory rows", "Live event stream", "City aggregates", "PlayerCommandSheet"],
     actions: ["Open support thread (SDEF)", "Assign/remove role", "Suspend/unsuspend", "Jump to Errors"],
     actionTrace: "traced",
     auditDestination: "admin_audit_log",
     freshnessModel: "polling",
-    emptyMeaning: "No profiles match filter.",
-    warningMeaning: "Orphan profile (missing auth user) → integrity banner.",
-    failureMeaning: "RPC failure blocks directory.",
-    firstFounderAction: "Search a player, open sheet.",
+    emptyMeaning: "No profiles match the current filter — this is a filter result, not proof there are zero real players.",
+    warningMeaning: "Orphan profile (missing auth user), needs_classification account, or integrity banner triggered.",
+    failureMeaning: "listAdminUsers / getAdminUserDetail RPC failure blocks directory or sheet.",
+    firstFounderAction: "Pick a tab: Directory to search, Live to watch operational events, Growth Atlas for cities, Insights for aggregates.",
     safeNextDrilldown: "/admin/support",
     dangerousActions: ["Role grant", "Suspension"],
     rollbackOrRecovery: "user_roles / user_suspensions rows are reversible; audit log records actor.",
-    privacyBoundary: "Owner PII (phone/payout) only via get_my_* RPCs; admin sees masked fields.",
-    guideStatus: "compact_only",
+    privacyBoundary: "Owner PII (phone/payout) only via get_my_* SDEF RPCs; admin sees masked fields. Internal / test / needs_classification accounts excluded from real-player counts.",
+    accountEligibilityRule: "Real-player = account_kind='real' AND non-orphan; internal/test/needs_classification are excluded from real-player metrics.",
+    guideStatus: "full_guide",
     evidenceStatus: "verified",
     batch: 1,
   }),
+  // ---- Player Command Center contextual tabs (URL search-param) -----------
+  entry({
+    id: "users-directory",
+    routePattern: "/admin/users?tab=directory",
+    parentRoute: "/admin/users",
+    title: "PCC · Directory",
+    category: "Players",
+    classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Search, filter and classify real player accounts. Open a row to launch the Player Command Sheet.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["listAdminUsers", "profiles", "account_classifications"],
+    outputs: ["Filterable player rows", "Classification chips", "Profile integrity flags"],
+    actions: ["Search by handle/email/city", "Filter by classification", "Open Player Command Sheet", "Classify account (real/internal/test)"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log (classify_account)",
+    freshnessModel: "polling",
+    emptyMeaning: "No profiles match the current filter — internal/test/orphan rows are excluded from real-player counts.",
+    warningMeaning: "Rows marked needs_classification or flagged as orphan profiles (missing auth user).",
+    failureMeaning: "listAdminUsers RPC failure blocks the directory table.",
+    firstFounderAction: "Search a real player by handle or email, then open the sheet.",
+    safeNextDrilldown: "/admin/users",
+    dangerousActions: ["Reclassify account"],
+    rollbackOrRecovery: "Reclassification is reversible via re-classify. account_classifications is audit-logged.",
+    privacyBoundary: "Admin-only. Owner PII (phone/payout) only via get_my_* SDEF RPCs; masked fields shown here.",
+    accountEligibilityRule: "Real-player = account_kind='real' AND non-orphan; internal/test/needs_classification excluded from real-player metrics.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "users-insights",
+    routePattern: "/admin/users?tab=insights",
+    parentRoute: "/admin/users",
+    title: "PCC · Insights",
+    category: "Players",
+    classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Aggregate insights across real player accounts (UsersAnalytics component).",
+    sourceCategory: "account_truth",
+    exactInputSources: ["UsersAnalytics component", "profiles", "account_classifications"],
+    outputs: ["Aggregate charts and counts (real-player scope only)"],
+    actions: [],
+    actionTrace: "read_only",
+    freshnessModel: "polling",
+    emptyMeaning: "No qualifying real-player data in current window.",
+    warningMeaning: "Signal drift — inspect Directory to confirm classification is current.",
+    failureMeaning: "UsersAnalytics query error blocks charts.",
+    firstFounderAction: "Confirm real-player counts align with Directory.",
+    safeNextDrilldown: "/admin/analytics",
+    rollbackOrRecovery: "Read-only.",
+    privacyBoundary: "Aggregate only; excludes account_kind != 'real'.",
+    accountEligibilityRule: "account_kind='real' predicate enforced.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  // ---- Player Command Sheet contextual sub-tabs (resolved by entryId) -----
+  ...([
+    ["pcc-overview", "Overview", "Player identity, counts and account state. Next best admin action only when a real source (support unread, suspension, orphan) exists.", ["profiles", "getAdminUserDetail", "getAdminUserExtras"]],
+    ["pcc-activity", "Activity", "Source-backed operational timeline only (auth, sessions, payments, support events). No fabricated combined stream.", ["getAdminUserExtras", "session_participants", "payment_audit_logs", "support_messages"]],
+    ["pcc-sessions", "Sessions & Clubs", "Session participation, attendance and clubs. No XP-as-attendance claim; no no-show claim unless an actual attendance source records it.", ["session_participants", "sessions", "club_members"]],
+    ["pcc-payments", "Payments & Orders", "Role-protected financial summary. Card/bank/raw provider data is never surfaced here.", ["payments", "orders", "getAdminUserExtras"]],
+    ["pcc-support", "Support", "support_threads / support_messages for this player only. A staff-created empty shell is NOT a player request and never notifies the player until a real message is sent.", ["support_threads", "support_messages", "open_or_reuse_support_thread"]],
+    ["pcc-errors", "Errors", "Grouped client_errors + safe sanitized occurrence context filtered to this user. 'No rows' is NOT proof the player never hit an error.", ["client_errors", "client_error_occurrences"]],
+    ["pcc-safety", "Safety", "Reports and suspensions filtered to this player. No fabricated risk scoring.", ["reports", "user_suspensions"]],
+    ["pcc-roles", "Roles", "Actual user_roles for this player. Grants/revocations require server authorization and are written to admin_audit_log.", ["user_roles", "grantAdminByEmail", "revokeAdminRole"]],
+  ] as const).map(([id, tab, purpose, sources]) => entry({
+    id,
+    routePattern: `/admin/users?sheet=${id.replace("pcc-", "")}`,
+    canonicalRoute: `/admin/users?sheet=${id.replace("pcc-", "")}`,
+    parentRoute: "/admin/users",
+    title: `PCC Sheet · ${tab}`,
+    category: "Players",
+    classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: purpose,
+    sourceCategory: "account_truth",
+    exactInputSources: [...sources],
+    outputs: [`${tab} panel content`],
+    actions: id === "pcc-support" ? ["Open or reuse thread (SDEF)"] : id === "pcc-safety" ? ["Suspend / unsuspend"] : id === "pcc-roles" ? ["Grant role by email", "Revoke role"] : [],
+    actionTrace: id === "pcc-roles" || id === "pcc-safety" || id === "pcc-support" ? "traced" : "read_only",
+    auditDestination: id === "pcc-roles" ? "admin_audit_log (role_grant / role_revoke)" : id === "pcc-safety" ? "admin_audit_log (user_suspension)" : id === "pcc-support" ? "admin_audit_log (support_thread_open / support_thread_reuse)" : null,
+    freshnessModel: "polling",
+    emptyMeaning: id === "pcc-errors"
+      ? "No rows for this user in the current window — NOT proof the player never hit an error."
+      : id === "pcc-support"
+        ? "No support threads for this player yet — a staff-created empty shell would not notify them."
+        : "No source data for this player in scope.",
+    warningMeaning: id === "pcc-safety" ? "Open report or active suspension against this player." : id === "pcc-support" ? "admin_unread_count > 0 on any thread." : "None recorded.",
+    failureMeaning: "Detail RPC error blocks this panel.",
+    firstFounderAction: id === "pcc-support" ? "Reply to the oldest unanswered player message." : id === "pcc-roles" ? "Confirm current role set before granting anything new." : "Read-only inspection.",
+    safeNextDrilldown: null,
+    dangerousActions: id === "pcc-roles" ? ["Grant admin/moderator"] : id === "pcc-safety" ? ["Suspend account"] : [],
+    rollbackOrRecovery: id === "pcc-roles" ? "Role changes are reversible; audited." : id === "pcc-safety" ? "Suspensions can be lifted; audited." : "Read-only; no rollback needed.",
+    privacyBoundary: id === "pcc-payments"
+      ? "Admin-only. Never surface card/bank/raw provider data."
+      : id === "pcc-support"
+        ? "Support messages are private player↔staff content — never surface bodies in generic dashboards."
+        : "Admin-only. Owner PII only via SDEF RPCs.",
+    accountEligibilityRule: "Sheet resolves for any profile row selected in Directory; classification is shown but does not block the sheet.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+    notes: "URL is not user-addressable; sheet tab is resolved by entryId from PlayerCommandSheet.",
+  })),
   entry({
     id: "support",
     routePattern: "/admin/support",
@@ -423,11 +530,25 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     category: "Reliability",
     classification: "diagnostic",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false },
-    founderPurpose: "Aggregate operational diagnostics.",
+    founderPurpose: "Aggregate operational diagnostics for the signed-in admin session. This is NOT a business dashboard.",
     sourceCategory: "diagnostic",
-    guideStatus: "not_started",
+    exactInputSources: ["adminDiagnostics server function (auth, RLS, role grants, edge function probes)"],
+    outputs: ["Session context", "RLS probe result", "Role grant probe result", "Edge function probe result"],
+    actions: ["Run diagnostics (manual)", "Re-run individual probe"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning: "No probe result yet — this is NOT automatically healthy; it means nothing has been probed in this session.",
+    warningMeaning: "A probe returned a non-success response or missing configuration where a real probe attempted a check.",
+    failureMeaning: "Probe request errored or timed out — inspect the raw payload; a failure here usually indicates config or migration drift, not a UI bug.",
+    firstFounderAction: "Run diagnostics, then inspect any failing probe payload before drilling into other admin tabs.",
+    safeNextDrilldown: "/admin/roles",
+    rollbackOrRecovery: "Read-only diagnostic; re-run after fixing config.",
+    privacyBoundary: "Admin-only. Payloads may include email and role IDs — do not paste into public channels.",
+    guideStatus: "full_guide",
     evidenceStatus: "needs_live_proof",
     batch: 1,
+    notes: "Freshness is manual/on-demand. Do not label results 'healthy' without a real successful probe timestamp on screen.",
   }),
 
   // ---- Batch 2: Sessions, Venues, Competitions -----------------------------
@@ -455,12 +576,32 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
   entry({ id: "reports", routePattern: "/admin/reports", title: "Reports", category: "Safety", classification: "primary_operational",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
-  entry({ id: "reputation-verify", routePattern: "/admin/reputation-verify", title: "Reputation Verify", category: "Players", classification: "diagnostic",
+  entry({
+    id: "reputation-verify",
+    routePattern: "/admin/reputation-verify",
+    title: "Reputation Verify",
+    category: "Players",
+    classification: "diagnostic",
     visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: true, redirect: false, authOnly: false },
-    guideStatus: "compact_only", evidenceStatus: "verified", batch: 2,
-    founderPurpose: "Parity check for unified reputation compute.",
+    founderPurpose: "Diagnostic parity verifier — compares canonical self vs public reputation compute outputs for a userId and surfaces axis (ATT/PAC/STA/ENG/DIS/IMM) and OVR mismatches. This is NOT a player leaderboard.",
     sourceCategory: "diagnostic",
-    exactInputSources: ["reputation-compute.server.ts"],
+    exactInputSources: ["reputation-compute.server.ts (canonical compute)", "verifyReputationParity server function"],
+    outputs: ["Per-axis parity result", "OVR parity", "Mismatch detail"],
+    actions: ["Run parity check for a userId (manual)"],
+    actionTrace: "read_only",
+    auditDestination: null,
+    freshnessModel: "manual",
+    emptyMeaning: "No result yet — parity has not been checked for this userId. NOT proof reputation is correct.",
+    warningMeaning: "Axis or OVR mismatch reported for the checked userId.",
+    failureMeaning: "verifyReputationParity RPC error blocks the result.",
+    firstFounderAction: "Paste a userId and run parity; if mismatch, inspect axis diff before touching compute.",
+    safeNextDrilldown: null,
+    rollbackOrRecovery: "Read-only diagnostic; if compute regressed, revert reputation-compute.server.ts.",
+    privacyBoundary: "Admin-only. Do not paste real userIds into public channels.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 2,
+    notes: "Clean result = 'No mismatch found in the checked scope', NOT proof every profile is permanently correct. Result is not persisted or audited.",
   }),
 
   // ---- Batch 3: Revenue & Store --------------------------------------------
@@ -565,8 +706,33 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
   entry({ id: "roles", routePattern: "/admin/roles", title: "Roles", category: "Security", classification: "primary_operational",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
     dangerousActions: ["Grant admin/moderator"], batch: 5 }),
-  entry({ id: "features", routePattern: "/admin/features", title: "Feature Flags", category: "Security", classification: "primary_operational",
-    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 5 }),
+  entry({
+    id: "features",
+    routePattern: "/admin/features",
+    title: "Feature Flags",
+    category: "Security",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Globally enable or disable major app modules without a deploy. Toggling a flag changes the runtime behaviour for every user; disabled modules disappear from the bottom nav and render a maintenance screen. No user data is deleted.",
+    sourceCategory: "external_configuration",
+    exactInputSources: ["feature_flags table", "feature_flag_history"],
+    outputs: ["Flag rows with enabled/config", "Enabled-module count"],
+    actions: ["Toggle enabled", "Edit config JSON", "Bulk enable / disable"],
+    actionTrace: "traced",
+    auditDestination: "feature_flag_history",
+    freshnessModel: "realtime",
+    emptyMeaning: "FEATURE_KEYS is empty — configuration bug, NOT proof that no flags exist.",
+    warningMeaning: "A kill-switch flag (e.g. ai_calls) is OFF while a dependent surface is otherwise wired.",
+    failureMeaning: "feature_flags upsert failed or realtime channel dropped — refresh and re-check history.",
+    firstFounderAction: "Always toggle in preview first. Confirm feature_flag_history row appears before flipping production.",
+    safeNextDrilldown: "/admin/audit-log",
+    dangerousActions: ["Bulk disable all modules"],
+    rollbackOrRecovery: "Every toggle writes a feature_flag_history row → restore prior state by re-toggling. Do not use flags to bypass payment/security/RLS controls.",
+    privacyBoundary: "Admin-only. Flags never carry user PII.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 5,
+  }),
   entry({ id: "permissions-test", routePattern: "/admin/permissions-test", title: "Permissions Test", category: "Security", classification: "diagnostic",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
   entry({ id: "authorization-outcomes", routePattern: "/admin/authorization-outcomes", title: "Authorization Outcomes", category: "Security", classification: "diagnostic",
@@ -595,10 +761,34 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
   entry({ id: "entity-backfill", routePattern: "/admin/entity-backfill", title: "Entity Backfill", category: "Data", classification: "diagnostic",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
-  entry({ id: "ai-calls", routePattern: "/admin/ai-calls", title: "AI Confirm Calls", category: "Comms", classification: "primary_operational",
+  entry({
+    id: "ai-calls",
+    routePattern: "/admin/ai-calls",
+    title: "AI Confirm Calls",
+    category: "Comms",
+    classification: "primary_operational",
     visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: false, redirect: false, authOnly: false },
-    guideStatus: "compact_only", evidenceStatus: "verified", batch: 5,
-    notes: "Deep-linked from Mission Control kill switch — not in generic sidebar." }),
+    founderPurpose: "Configure the AI voice + script that ILWIR uses to place short, warm confirmation calls (Bland provider) to unconfirmed players near kickoff. Test to yourself before enabling for hosts.",
+    sourceCategory: "external_configuration",
+    exactInputSources: ["feature_flags.ai_calls (kill switch)", "ai_call_config", "ai_call_audits", "getAiCallsFlagStatus / listAiCallAudits / simulateAiConfirm"],
+    outputs: ["Flag status banner + cron branch", "AI Call Config (voice + script)", "Test call history", "Simulate pending players result", "Audit log rows"],
+    actions: ["Toggle ai_calls flag via /admin/features", "Edit config / script", "Place test call to yourself (capped 5/24h per admin)", "Simulate pending players (dry-run)", "Filter/export audit log"],
+    actionTrace: "traced",
+    auditDestination: "ai_call_audits + admin_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning: "No calls recorded — this is NOT proof the provider is configured. Confirm ai_calls flag ON and config saved before treating this feature as live.",
+    warningMeaning: "ai_calls flag ON but config incomplete, or test-call cap reached, or Bland provider returned a non-success response.",
+    failureMeaning: "Bland provider auth/network failure, or ai_call_config write blocked — inspect payload; T-30m cron will skip when flag is OFF.",
+    firstFounderAction: "Read the flag status banner; if OFF, decide intentionally before enabling. Then test a call to yourself.",
+    safeNextDrilldown: "/admin/features",
+    dangerousActions: ["Enable ai_calls flag for real hosts", "Place test call (creates external Bland cost)"],
+    rollbackOrRecovery: "Disable ai_calls via /admin/features — the T-30m cron will skip and hosts see a tasteful notice. Config edits are reversible via history.",
+    privacyBoundary: "Admin-only. Test calls dial the admin's own verified phone; real calls dial the player's phone with consent inferred from participation. Never place calls to numbers outside a participating session.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 5,
+    notes: "Deep-linked from Mission Control kill switch — not in generic sidebar. Test calls create real external Bland cost; simulate is dry-run only.",
+  }),
   entry({ id: "personal-motivation-errors", routePattern: "/admin/personal-motivation-errors", title: "Personal Motivation Errors", category: "Reliability", classification: "diagnostic",
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
   entry({ id: "onboarding-diagnostics", routePattern: "/admin/onboarding-diagnostics", title: "Onboarding Diagnostics", category: "Analytics", classification: "diagnostic",
@@ -618,61 +808,64 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: true },
     allowedRoles: ["public"], guideStatus: "intentionally_excluded", evidenceStatus: "source_read_only", batch: "excluded" }),
 
-  // ---- Growth Atlas / Live Pulse are surfaced INSIDE analytics/index; log
-  // the truth about the city source separately below.
+  // ---- Growth Atlas / Live Pulse: contextual sub-tabs of Player Command
+  //      Center. Runtime uses `?tab=` search state (NOT hash anchors).
   entry({
     id: "growth-atlas",
-    routePattern: "/admin/analytics#growth-atlas",
-    parentRoute: "/admin/analytics",
-    title: "Growth Atlas (Operations Map + Showcase)",
-    category: "Analytics",
+    routePattern: "/admin/users?tab=atlas",
+    canonicalRoute: "/admin/users?tab=atlas",
+    parentRoute: "/admin/users",
+    title: "PCC · Growth Atlas (Operations Map + Showcase)",
+    category: "Players",
     classification: "contextual_child",
     visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
-    founderPurpose: "City-level Operations Map (≥3) and privacy-safe Showcase Mode (≥5).",
+    founderPurpose: "City-level Operations Map (≥3 real players) and privacy-safe Showcase Mode (≥5 real players). Rendered inside Player Command Center under the Growth Atlas tab.",
     sourceCategory: "account_truth",
     exactInputSources: ["profiles.city", "getGrowthAtlasCityDrill", "admin-pulse.functions.ts"],
     outputs: ["City aggregates", "CityDrillSheet"],
-    actions: ["Toggle Operations/Showcase", "Open CityDrillSheet"],
+    actions: ["Toggle Operations / Showcase", "Open CityDrillSheet"],
     actionTrace: "read_only",
     freshnessModel: "polling",
-    emptyMeaning: "No city has ≥3 real players yet.",
-    warningMeaning: "City in Operations but below Showcase threshold — showcase suppresses it.",
-    failureMeaning: "City → centroid mapping unresolved — cities without centroid render in 'Location not available' bucket.",
+    emptyMeaning: "No city has ≥3 real players yet. Unknown/unmapped locations render in the 'Location not available' bucket — NOT proof of zero players.",
+    warningMeaning: "City in Operations but below Showcase threshold (5) — showcase suppresses it.",
+    failureMeaning: "City → centroid mapping unresolved — cities without a centroid render in 'Location not available' bucket.",
     firstFounderAction: "Verify eligible-city count matches Live Pulse.",
-    safeNextDrilldown: null,
+    safeNextDrilldown: "/admin/users?tab=live",
     rollbackOrRecovery: "Revert admin-pulse.functions.ts / GrowthAtlas.tsx.",
-    privacyBoundary: "Operations ≥3; Showcase ≥5. No identities or user timestamps in Showcase.",
+    privacyBoundary: "Operations threshold = 3; Showcase threshold = 5. No identities or user timestamps in Showcase.",
     accountEligibilityRule: "account_kind='real' predicate enforced.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
     evidenceStatus: "needs_live_proof",
-    notes: "City → centroid mapping status: UNVERIFIED for this slice. Unknown/unmapped locations stay in the 'Location not available' bucket; SHOWCASE_MIN_CITY_COUNT=5 and PRIVACY_MIN_CITY_COUNT=3 enforced in GrowthAtlas.tsx.",
+    notes: "City → centroid mapping status: UNVERIFIED. Do not claim verified city-pin accuracy. Retired anchor '/admin/analytics#growth-atlas' — runtime does not use hash routing.",
     batch: 1,
   }),
   entry({
     id: "live-player-pulse",
-    routePattern: "/admin#live-pulse",
-    parentRoute: "/admin",
-    title: "Live Player Pulse",
-    category: "Analytics",
+    routePattern: "/admin/users?tab=live",
+    canonicalRoute: "/admin/users?tab=live",
+    parentRoute: "/admin/users",
+    title: "PCC · Live Player Pulse",
+    category: "Players",
     classification: "contextual_child",
     visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
-    founderPurpose: "30s polling event stream with freshness banner.",
+    founderPurpose: "30s polling event stream (onboarding, first attendance, support, payment semantic events) with freshness banner. Rendered inside Player Command Center under the Live tab.",
     sourceCategory: "account_truth",
     exactInputSources: ["getLivePlayerPulse", "profiles.onboarded_at", "session_participants", "payment_audit_logs"],
     outputs: ["Summary strip", "Event feed", "Freshness banner"],
-    actions: ["Pause/Resume", "Refresh"],
+    actions: ["Pause / Resume polling", "Manual refresh"],
     actionTrace: "read_only",
     freshnessModel: "polling",
-    emptyMeaning: "No events in window.",
+    emptyMeaning: "No events in window — NOT fake player movement. Polling is 30s.",
     warningMeaning: "legacyOnboardedUnknownAt > 0 → 'Completion time unavailable for legacy profile'.",
-    failureMeaning: "Server function timeout — banner turns Stale/Paused.",
-    firstFounderAction: "Confirm freshness banner reads Fresh.",
-    safeNextDrilldown: "/admin/analytics",
+    failureMeaning: "getLivePlayerPulse server function timeout — banner turns Stale / Paused.",
+    firstFounderAction: "Confirm freshness banner reads Fresh before trusting counts.",
+    safeNextDrilldown: "/admin/users?tab=atlas",
     rollbackOrRecovery: "Revert admin-pulse.functions.ts / LivePlayerPulse.tsx.",
     privacyBoundary: "Admin-only. jsPDF Export removed 2026-06 and MUST stay removed.",
     accountEligibilityRule: "account_kind='real' predicate enforced.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
     evidenceStatus: "verified",
+    notes: "Retired anchor '/admin#live-pulse' — runtime does not use hash routing.",
     batch: 1,
   }),
   entry({
@@ -706,32 +899,91 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
 
 
 // ---------------------------------------------------------------------------
-// Resolver: match a pathname (+ optional search-param tab) to a registry entry.
-// Supports $param dynamic segments.
+// Resolver: match a pathname (+ optional search-param state) to a registry
+// entry. Supports $param dynamic segments and search-param-tagged patterns
+// like `/admin/users?tab=live` or `/admin/users?sheet=overview`.
+// Hash anchors are treated as legacy/retired and never matched.
 // ---------------------------------------------------------------------------
+function splitPattern(pattern: string): { path: string; query: string | null } {
+  const noHash = pattern.split("#")[0];
+  const qIdx = noHash.indexOf("?");
+  if (qIdx < 0) return { path: noHash, query: null };
+  return { path: noHash.slice(0, qIdx), query: noHash.slice(qIdx + 1) };
+}
+
 function patternToRegex(pattern: string): RegExp {
-  const p = pattern.split("#")[0]; // strip synthetic anchor entries
-  const escaped = p
+  const { path } = splitPattern(pattern);
+  const escaped = path
     .split("/")
     .map((seg) => (seg.startsWith("$") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     .join("/");
   return new RegExp("^" + escaped + "/?$");
 }
 
-const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY.filter((e) => !e.routePattern.includes("#")).map((e) => ({
-  entry: e,
-  regex: patternToRegex(e.routePattern),
-}));
+function parseQuery(q: string | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!q) return out;
+  for (const pair of q.split("&")) {
+    if (!pair) continue;
+    const [k, v = ""] = pair.split("=");
+    out[decodeURIComponent(k)] = decodeURIComponent(v);
+  }
+  return out;
+}
 
-export function resolveAdminRoute(pathname: string): AdminRouteEntry | null {
-  // Prefer exact match first
-  const exact = REGISTRY_INDEX.find((r) => r.entry.routePattern === pathname);
+const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY
+  .filter((e) => !e.routePattern.includes("#"))
+  .map((e) => {
+    const { path, query } = splitPattern(e.routePattern);
+    return {
+      entry: e,
+      path,
+      regex: patternToRegex(e.routePattern),
+      query: parseQuery(query),
+      hasQuery: !!query,
+    };
+  });
+
+export type AdminSearchState = Record<string, string | number | boolean | undefined | null>;
+
+export function resolveAdminRoute(
+  pathname: string,
+  search?: AdminSearchState,
+): AdminRouteEntry | null {
+  // Accept an optional full URL/pathname+query string.
+  const [rawPath, rawQuery] = pathname.split("?");
+  const pathOnly = rawPath.split("#")[0];
+  const searchMap: Record<string, string> = { ...parseQuery(rawQuery ?? null) };
+  if (search) {
+    for (const [k, v] of Object.entries(search)) {
+      if (v !== undefined && v !== null) searchMap[k] = String(v);
+    }
+  }
+
+  // 1. Contextual match: pathname + search-param equality on every registered key.
+  if (Object.keys(searchMap).length > 0) {
+    const contextual = REGISTRY_INDEX
+      .filter((r) => r.hasQuery && r.regex.test(pathOnly))
+      .filter((r) =>
+        Object.entries(r.query).every(([k, v]) => searchMap[k] === v),
+      )
+      .sort((a, b) => Object.keys(b.query).length - Object.keys(a.query).length);
+    if (contextual[0]) return contextual[0].entry;
+  }
+
+  // 2. Exact path match on non-contextual entries.
+  const exact = REGISTRY_INDEX.find(
+    (r) => !r.hasQuery && r.entry.routePattern === pathOnly,
+  );
   if (exact) return exact.entry;
-  // Then regex match (dynamic segments)
-  const matches = REGISTRY_INDEX.filter((r) => r.regex.test(pathname))
+
+  // 3. Regex match (dynamic segments) on non-contextual entries.
+  const matches = REGISTRY_INDEX
+    .filter((r) => !r.hasQuery && r.regex.test(pathOnly))
     .sort((a, b) => b.entry.routePattern.length - a.entry.routePattern.length);
   return matches[0]?.entry ?? null;
 }
+
 
 export function findEntryById(id: string): AdminRouteEntry | null {
   return ADMIN_OPERATIONS_REGISTRY.find((e) => e.id === id) ?? null;
@@ -772,9 +1024,17 @@ export interface CoverageReport {
   unverifiedSource: string[];
   unverifiedActionTrace: string[];
   guideNotStarted: string[];
+  /** Registry entries whose routePattern encodes URL search-param state (?tab=…). */
+  contextualSearchParamEntries: string[];
+  /** Registry entries whose routePattern still uses a hash anchor (retired / illegal). */
+  retiredHashAnchors: string[];
+  /** Contextual PCC sub-surfaces registered under /admin/users. */
+  pccContextualEntries: string[];
+  guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
 }
+
 
 export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
   const registryCount = ADMIN_OPERATIONS_REGISTRY.length;
@@ -829,6 +1089,26 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     (byBatch[k] ||= []).push(e.id);
   });
 
+  const contextualSearchParamEntries = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.includes("?"))
+    .map((e) => e.id);
+  const retiredHashAnchors = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.includes("#"))
+    .map((e) => e.id);
+  const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
+    .map((e) => e.id);
+
+  const guideStatusCounts: Record<GuideStatus, number> = {
+    not_started: 0,
+    compact_only: 0,
+    full_guide: 0,
+    intentionally_excluded: 0,
+  };
+  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+    guideStatusCounts[e.guideStatus]++;
+  });
+
   return {
     registryCount,
     reachableCount: reachableAdminRoutes.length,
@@ -844,7 +1124,12 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     unverifiedSource,
     unverifiedActionTrace,
     guideNotStarted,
+    contextualSearchParamEntries,
+    retiredHashAnchors,
+    pccContextualEntries,
+    guideStatusCounts,
     byClassification,
     byBatch,
   };
 }
+
