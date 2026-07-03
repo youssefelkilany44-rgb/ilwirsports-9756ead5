@@ -1456,11 +1456,11 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     actionTrace: "traced",
     auditDestination: "payment_audit_logs (decidePayment, markPaymentReviewed, confirmVenuePayment); mvp_audit_log / scan_audit_log where moderateParticipant/revokeParticipantQr apply",
     firstFounderAction: "Review one real pending payment via decidePayment; confirm payment_audit_logs row and that attendance is unchanged.",
-    privacyBoundary: "GUIDE LEAK RISK: beforeLoad (src/routes/sessions_.$sessionId.payments.tsx:53-55) only calls requireAuthClient(); no route-level sessions.host_id check. Mutations are safe — each server fn (decidePayment/markPaymentReviewed/confirmVenuePayment/moderateParticipant/revokeParticipantQr) uses requireSupabaseAuth and re-checks host + RLS on participant_payments/payment_audit_logs. Receipt image bytes and payment QR secrets must never be rendered in guide copy.",
+    privacyBoundary: "Route-level host ownership gate: beforeLoad (src/routes/sessions_.$sessionId.payments.tsx:52-66) calls requireAuthClient(), reads sessions.host_id, and throws redirect to /sessions/$sessionId when host_id !== auth.uid(). HostSurfaceGuideSlot and the payments console never render for non-hosts. Mutations remain safe — each server fn (decidePayment/markPaymentReviewed/confirmVenuePayment/moderateParticipant/revokeParticipantQr) uses requireSupabaseAuth and re-checks host + RLS on participant_payments/payment_audit_logs. Receipt image bytes and payment QR secrets are not rendered in guide copy.",
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit: route guard = requireAuthClient() only. Ownership enforced solely by server fns + RLS. Trust ladder: payment_pending / payment_approved / pay_at_venue distinct from attendance. createSamplePayment/clearDemoPayments MUST remain dev-gated. Recommendation: add sessions.host_id beforeLoad check to prevent host-only guide leak.",
+    notes: "PART 1 audit + Phase A fix: route hard-gates on sessions.host_id before HostSurfaceGuideSlot mounts. Trust ladder unchanged: payment_pending / payment_approved / pay_at_venue remain distinct from attendance. createSamplePayment/clearDemoPayments remain dev-gated inside their server fns.",
   }),
   entry({
     id: "host-session-scan",
