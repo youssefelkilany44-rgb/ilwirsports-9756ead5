@@ -74,6 +74,9 @@ function AdminLeagueDetail() {
         </p>
       </header>
 
+      <AdminSurfaceGuide entryId="leagues-detail" />
+
+
       <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-emerald-50">Seasons</h2>
