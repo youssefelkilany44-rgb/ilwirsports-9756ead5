@@ -343,54 +343,107 @@ function MenuView({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Edit core fields                                                           */
+/* Unified Session Command Editor                                             */
+/* Essentials + Schedule in one scrollable pane, one Save = one server call = */
+/* one audit row. All fields diff against the persisted `session` prop; only  */
+/* real diffs travel to updateSessionFields.                                  */
 /* -------------------------------------------------------------------------- */
 
-function EditView({
+function formatIsoHuman(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  const time = d.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const day = d.toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return `${time} · ${day}`;
+}
+
+function durationLabel(startIso: string, endIso: string | null): string {
+  if (!startIso || !endIso) return "Open-ended";
+  const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return "End before start";
+  const mins = Math.round(ms / 60_000);
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function UnifiedEditorView({
   session,
+  initialSection,
   onBack,
   onDone,
 }: {
   session: SessionLite;
+  initialSection: EditorSection;
   onBack: () => void;
   onDone: () => void;
 }) {
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
+
+  // Essentials draft
   const [title, setTitle] = useState(session.title);
   const [description, setDescription] = useState(session.description ?? "");
   const [capacity, setCapacity] = useState(String(session.capacity));
   const [fee, setFee] = useState(String((session.fee_cents / 100).toFixed(2)));
   const [minSkill, setMinSkill] = useState(session.min_skill ?? "");
 
-  const dirty =
-    title.trim() !== session.title ||
-    (description.trim() || null) !== (session.description ?? null) ||
-    parseInt(capacity, 10) !== session.capacity ||
-    Math.round(parseFloat(fee || "0") * 100) !== session.fee_cents ||
-    (minSkill || null) !== (session.min_skill ?? null);
+  // Schedule draft
+  const [start, setStart] = useState(isoToLocalInput(session.start_at));
+  const [end, setEnd] = useState(isoToLocalInput(session.end_at));
+
+  const startIso = start ? localInputToIso(start) : null;
+  const endIso = end ? localInputToIso(end) : null;
+  const endBeforeStart = !!(startIso && endIso && new Date(endIso) < new Date(startIso));
+
+  // Real diff — canonical source of truth for dirty / save
+  const patch = useMemo(() => {
+    const p: Record<string, unknown> = {};
+    if (title.trim() !== session.title) p.title = title.trim();
+    if ((description.trim() || null) !== (session.description ?? null))
+      p.description = description.trim() || null;
+    const capNum = parseInt(capacity, 10);
+    if (Number.isFinite(capNum) && capNum !== session.capacity) p.capacity = capNum;
+    const feeNum = Math.round(parseFloat(fee || "0") * 100);
+    if (Number.isFinite(feeNum) && feeNum !== session.fee_cents) p.fee_cents = feeNum;
+    const skill = minSkill || null;
+    if (skill !== (session.min_skill ?? null)) p.min_skill = skill;
+    if (startIso && startIso !== session.start_at) p.start_at = startIso;
+    if ((endIso ?? null) !== (session.end_at ?? null)) p.end_at = endIso;
+    return p;
+  }, [
+    title, description, capacity, fee, minSkill, startIso, endIso,
+    session.title, session.description, session.capacity, session.fee_cents,
+    session.min_skill, session.start_at, session.end_at,
+  ]);
+
+  const dirty = Object.keys(patch).length > 0;
   const guard = useDirtyGuard({ dirty });
+
+  const essentialsRef = React.useRef<HTMLDivElement | null>(null);
+  const scheduleRef = React.useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = initialSection === "schedule" ? scheduleRef.current : essentialsRef.current;
+    el?.scrollIntoView({ block: "start", behavior: "auto" });
+  }, [initialSection]);
 
   const mut = useMutation({
     mutationFn: () => {
-      const patch: any = {};
-      if (title.trim() !== session.title) patch.title = title.trim();
-      if ((description.trim() || null) !== (session.description ?? null))
-        patch.description = description.trim() || null;
-      const capNum = parseInt(capacity, 10);
-      if (Number.isFinite(capNum) && capNum !== session.capacity)
-        patch.capacity = capNum;
-      const feeNum = Math.round(parseFloat(fee || "0") * 100);
-      if (Number.isFinite(feeNum) && feeNum !== session.fee_cents)
-        patch.fee_cents = feeNum;
-      const skill = minSkill || null;
-      if (skill !== (session.min_skill ?? null)) patch.min_skill = skill;
-      if (!Object.keys(patch).length) {
-        throw new Error("Nothing changed");
-      }
+      if (!dirty) throw new Error("Nothing changed");
+      if (endBeforeStart) throw new Error("End must be after start");
       return update({ data: { session_id: session.id, patch } });
     },
-    onSuccess: (res: any) => {
+    onSuccess: async (res: any) => {
       toast.success(
         res?.priority === "high"
           ? "Squad notified instantly"
@@ -398,141 +451,136 @@ function EditView({
             ? "Update sent to squad"
             : "Saved",
       );
-      qc.invalidateQueries({ queryKey: ["session", session.id] });
-      qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
+      // Persisted server result is authoritative — invalidate every surface
+      // that reads this session so cards / details / host panels update
+      // without a manual refresh.
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["session", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+        qc.invalidateQueries({ queryKey: ["sessions"] }),
+      ]);
       onDone();
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
+  // Change Impact — only real, source-backed effects from updateSessionFields.
+  const impact: string[] = [];
+  if (patch.title) impact.push("Title change is announced to joined players.");
+  if (patch.start_at || patch.end_at) impact.push("Time change notifies the squad (push + chat).");
+  if (patch.capacity !== undefined) impact.push("Capacity change re-evaluates waitlist promotion.");
+  if (patch.fee_cents !== undefined) impact.push("Fee change is visible to players immediately.");
+  if (patch.description !== undefined && impact.length === 0)
+    impact.push("Cosmetic edit — no notification sent.");
+
   return (
-    <div className="space-y-3">
-      <Field label="Title">
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </Field>
-      <Field label="Description" hint="Cosmetic edits won't notify the squad.">
-        <Textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={3}
+    <div className="flex flex-col gap-4 pb-24">
+      {/* ESSENTIALS ------------------------------------------------------ */}
+      <section ref={essentialsRef} className="space-y-3">
+        <SectionHeader label="Essentials" hint="Title, capacity, fee, level" />
+        <Field label="Title">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Description" hint="Cosmetic edits won't notify the squad.">
+          <Textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+          />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Capacity">
+            <Input
+              type="number"
+              min={2}
+              max={200}
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+            />
+          </Field>
+          <Field label={`Fee (${session.currency})`}>
+            <Input
+              type="number"
+              min={0}
+              step="0.50"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Field label="Minimum skill">
+          <select
+            value={minSkill}
+            onChange={(e) => setMinSkill(e.target.value)}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-pearl"
+          >
+            <option value="">Any level</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+            <option value="pro">Pro</option>
+          </select>
+        </Field>
+      </section>
+
+      {/* SCHEDULE -------------------------------------------------------- */}
+      <section ref={scheduleRef} className="space-y-3">
+        <SectionHeader label="Schedule" hint="Kickoff and end time" />
+        <Field label="Kickoff">
+          <Input
+            type="datetime-local"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
+          <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(startIso)}</p>
+        </Field>
+        <Field label="End time (optional)">
+          <Input
+            type="datetime-local"
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+          <p className="mt-1 text-[10px] text-mist">{formatIsoHuman(endIso)}</p>
+        </Field>
+        <div className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
+          Duration:{" "}
+          <span className={endBeforeStart ? "text-destructive" : "text-pearl"}>
+            {startIso ? durationLabel(startIso, endIso) : "—"}
+          </span>
+          {endBeforeStart && (
+            <span className="ml-2 text-destructive">End is before start.</span>
+          )}
+        </div>
+      </section>
+
+      {/* CHANGE IMPACT --------------------------------------------------- */}
+      {impact.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-gold/30 bg-gold/5 p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+            Change impact
+          </p>
+          <ul className="space-y-1 text-[12px] text-pearl">
+            {impact.map((line, i) => (
+              <li key={i}>• {line}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* STICKY ACTIONS -------------------------------------------------- */}
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-md">
+        {dirty && (
+          <p className="mb-2 text-center text-[11px] text-gold">
+            Unsaved changes
+          </p>
+        )}
+        <Actions
+          onBack={() => guard(onBack)}
+          onSave={() => mut.mutate()}
+          saving={mut.isPending}
+          saveDisabled={!dirty || endBeforeStart || mut.isPending}
         />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Capacity">
-          <Input
-            type="number"
-            min={2}
-            max={200}
-            value={capacity}
-            onChange={(e) => setCapacity(e.target.value)}
-          />
-        </Field>
-        <Field label={`Fee (${session.currency})`}>
-          <Input
-            type="number"
-            min={0}
-            step="0.50"
-            value={fee}
-            onChange={(e) => setFee(e.target.value)}
-          />
-        </Field>
       </div>
-      <Field label="Minimum skill">
-        <select
-          value={minSkill}
-          onChange={(e) => setMinSkill(e.target.value)}
-          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm text-pearl"
-        >
-          <option value="">Any level</option>
-          <option value="beginner">Beginner</option>
-          <option value="intermediate">Intermediate</option>
-          <option value="advanced">Advanced</option>
-          <option value="pro">Pro</option>
-        </select>
-      </Field>
-      {dirty && (
-        <p className="text-[11px] text-gold">Unsaved changes</p>
-      )}
-      <Actions onBack={() => guard(onBack)} onSave={() => mut.mutate()} saving={mut.isPending} saveDisabled={!dirty} />
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Reschedule                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function RescheduleView({
-  session,
-  onBack,
-  onDone,
-}: {
-  session: SessionLite;
-  onBack: () => void;
-  onDone: () => void;
-}) {
-  const qc = useQueryClient();
-  const update = useServerFn(updateSessionFields);
-  const [start, setStart] = useState(isoToLocalInput(session.start_at));
-  const [end, setEnd] = useState(isoToLocalInput(session.end_at));
-
-  const startIso = start ? localInputToIso(start) : null;
-  const endIso = end ? localInputToIso(end) : null;
-  const dirty =
-    (startIso ?? null) !== (session.start_at ?? null) ||
-    (endIso ?? null) !== (session.end_at ?? null);
-  const guard = useDirtyGuard({ dirty });
-
-  const mut = useMutation({
-    mutationFn: () => {
-      const patch: any = {};
-      if (start) {
-        const iso = localInputToIso(start);
-        if (iso !== session.start_at) patch.start_at = iso;
-      }
-      const endIso = end ? localInputToIso(end) : null;
-      if ((endIso ?? null) !== (session.end_at ?? null)) patch.end_at = endIso;
-      if (!Object.keys(patch).length) throw new Error("Nothing changed");
-      return update({ data: { session_id: session.id, patch } });
-    },
-    onSuccess: () => {
-      toast.success("Squad notified of new time");
-      qc.invalidateQueries({ queryKey: ["session", session.id] });
-      qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
-      onDone();
-    },
-    onError: (e: any) => toast.error(e?.message ?? "Couldn't reschedule"),
-  });
-
-  return (
-    <div className="space-y-3">
-      <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        Players keep their spots. They'll get a push + chat update.
-      </p>
-      <Field label="Kickoff">
-        <Input
-          type="datetime-local"
-          value={start}
-          onChange={(e) => setStart(e.target.value)}
-        />
-      </Field>
-      <Field label="End time (optional)">
-        <Input
-          type="datetime-local"
-          value={end}
-          onChange={(e) => setEnd(e.target.value)}
-        />
-      </Field>
-      {dirty && (
-        <p className="text-[11px] text-gold">Unsaved changes</p>
-      )}
-      <Actions
-        onBack={() => guard(onBack)}
-        onSave={() => mut.mutate()}
-        saving={mut.isPending}
-        saveLabel="Reschedule"
-        saveDisabled={!dirty}
-      />
     </div>
   );
 }
@@ -540,6 +588,8 @@ function RescheduleView({
 /* -------------------------------------------------------------------------- */
 /* Venue                                                                      */
 /* -------------------------------------------------------------------------- */
+
+
 
 function VenueView({
   session,
