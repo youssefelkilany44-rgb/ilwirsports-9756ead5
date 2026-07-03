@@ -467,23 +467,29 @@ function UnifiedEditorView({
 
 
   const jumpTo = (section: EditorSection) => {
-    const el = section === "schedule" ? scheduleRef.current : essentialsRef.current;
+    const el =
+      section === "schedule"
+        ? scheduleRef.current
+        : section === "communication"
+          ? communicationRef.current
+          : essentialsRef.current;
     el?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
   const rail: Array<{
-    key: EditorSection | "venue" | "communication" | "history" | "danger";
+    key: EditorSection | "venue" | "history" | "danger";
     label: string;
     status: "active" | "deferred";
     deferredCopy?: string;
   }> = [
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
+    { key: "communication", label: "Communication", status: "active" },
     { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
-    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player update lives in the Manage menu → Post player note" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
+
 
   // Stale-session detection: server row (session prop) has diverged from
   // the editor baseline (snapshot) while the draft is dirty. When clean,
