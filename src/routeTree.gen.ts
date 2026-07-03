@@ -170,6 +170,7 @@ import { Route as AdminPaymentsHealthRouteImport } from './routes/admin.payments
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminOrganizersRouteImport } from './routes/admin.organizers'
 import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminOperationsCoverageRouteImport } from './routes/admin.operations-coverage'
 import { Route as AdminOnboardingDiagnosticsRouteImport } from './routes/admin.onboarding-diagnostics'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminMvpRouteImport } from './routes/admin.mvp'
@@ -1148,6 +1149,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminOperationsCoverageRoute = AdminOperationsCoverageRouteImport.update({
+  id: '/operations-coverage',
+  path: '/operations-coverage',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminOnboardingDiagnosticsRoute =
   AdminOnboardingDiagnosticsRouteImport.update({
     id: '/onboarding-diagnostics',
@@ -2120,6 +2126,7 @@ export interface FileRoutesByFullPath {
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
+  '/admin/operations-coverage': typeof AdminOperationsCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -2440,6 +2447,7 @@ export interface FileRoutesByTo {
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
+  '/admin/operations-coverage': typeof AdminOperationsCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -2764,6 +2772,7 @@ export interface FileRoutesById {
   '/admin/mvp': typeof AdminMvpRoute
   '/admin/notifications': typeof AdminNotificationsRouteWithChildren
   '/admin/onboarding-diagnostics': typeof AdminOnboardingDiagnosticsRoute
+  '/admin/operations-coverage': typeof AdminOperationsCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/organizers': typeof AdminOrganizersRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -3090,6 +3099,7 @@ export interface FileRouteTypes {
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
+    | '/admin/operations-coverage'
     | '/admin/orders'
     | '/admin/organizers'
     | '/admin/payments'
@@ -3410,6 +3420,7 @@ export interface FileRouteTypes {
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
+    | '/admin/operations-coverage'
     | '/admin/orders'
     | '/admin/organizers'
     | '/admin/payments'
@@ -3733,6 +3744,7 @@ export interface FileRouteTypes {
     | '/admin/mvp'
     | '/admin/notifications'
     | '/admin/onboarding-diagnostics'
+    | '/admin/operations-coverage'
     | '/admin/orders'
     | '/admin/organizers'
     | '/admin/payments'
@@ -5246,6 +5258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/operations-coverage': {
+      id: '/admin/operations-coverage'
+      path: '/operations-coverage'
+      fullPath: '/admin/operations-coverage'
+      preLoaderRoute: typeof AdminOperationsCoverageRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/onboarding-diagnostics': {
       id: '/admin/onboarding-diagnostics'
       path: '/onboarding-diagnostics'
@@ -6607,6 +6626,7 @@ interface AdminRouteChildren {
   AdminMvpRoute: typeof AdminMvpRoute
   AdminNotificationsRoute: typeof AdminNotificationsRouteWithChildren
   AdminOnboardingDiagnosticsRoute: typeof AdminOnboardingDiagnosticsRoute
+  AdminOperationsCoverageRoute: typeof AdminOperationsCoverageRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminOrganizersRoute: typeof AdminOrganizersRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -6683,6 +6703,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminMvpRoute: AdminMvpRoute,
   AdminNotificationsRoute: AdminNotificationsRouteWithChildren,
   AdminOnboardingDiagnosticsRoute: AdminOnboardingDiagnosticsRoute,
+  AdminOperationsCoverageRoute: AdminOperationsCoverageRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminOrganizersRoute: AdminOrganizersRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,

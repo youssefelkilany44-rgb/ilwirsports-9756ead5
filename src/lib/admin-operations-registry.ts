@@ -1,0 +1,818 @@
+/**
+ * ILWIR Admin Operations Registry — SLICE A backbone.
+ *
+ * Single canonical source of truth for every /admin surface: pattern,
+ * classification, evidence status, guide status, batch assignment, and
+ * resolver metadata used by breadcrumbs, coverage scanner and future
+ * AdminSurfaceGuide rollouts.
+ *
+ * Rules (see slice-A brief):
+ *  - No invented sources, freshness models or roles. Unproven items MUST
+ *    carry sourceStatus="needs_live_proof" or classification
+ *    "blocked_missing_source".
+ *  - No duplicate registries. Extend THIS file only.
+ *  - No generic guide filler. `guideStatus` starts as "not_started" for
+ *    everything that hasn't been audited into a full guide yet.
+ */
+
+export type Classification =
+  | "primary_operational"
+  | "contextual_child"
+  | "diagnostic"
+  | "redirect"
+  | "auth_only"
+  | "setup_only"
+  | "retired"
+  | "blocked_missing_source";
+
+export type SourceCategory =
+  | "account_truth"
+  | "browser_telemetry"
+  | "provider_reported"
+  | "manually_entered"
+  | "derived"
+  | "diagnostic"
+  | "external_configuration"
+  | "unverified";
+
+export type FreshnessModel =
+  | "realtime"
+  | "polling"
+  | "scheduled"
+  | "provider_refresh"
+  | "manual"
+  | "static"
+  | "unknown";
+
+export type ActionTrace = "traced" | "read_only" | "unverified" | "blocked";
+export type GuideStatus =
+  | "not_started"
+  | "compact_only"
+  | "full_guide"
+  | "intentionally_excluded";
+export type EvidenceStatus =
+  | "verified"
+  | "source_read_only"
+  | "needs_live_proof"
+  | "blocked";
+export type Batch = 1 | 2 | 3 | 4 | 5 | "excluded";
+
+export type Visibility = {
+  sidebar: boolean;
+  contextual: boolean;
+  hidden: boolean;
+  diagnostic: boolean;
+  redirect: boolean;
+  authOnly: boolean;
+};
+
+export interface AdminRouteEntry {
+  id: string;
+  /** TanStack pattern, e.g. "/admin/leagues/$leagueId". */
+  routePattern: string;
+  /** Where breadcrumbs/redirects should resolve to (usually === routePattern). */
+  canonicalRoute: string;
+  parentRoute: string | null;
+  /** Search-param tab key when the route houses multiple sub-tabs. */
+  searchParamTab?: string;
+  title: string;
+  category: string;
+  classification: Classification;
+  visibility: Visibility;
+  allowedRoles: string[];
+  founderPurpose: string;
+  sourceCategory: SourceCategory;
+  exactInputSources: string[];
+  outputs: string[];
+  actions: string[];
+  actionTrace: ActionTrace;
+  auditDestination: string | null;
+  freshnessModel: FreshnessModel;
+  emptyMeaning: string;
+  warningMeaning: string;
+  failureMeaning: string;
+  firstFounderAction: string;
+  safeNextDrilldown: string | null;
+  dangerousActions: string[];
+  rollbackOrRecovery: string;
+  privacyBoundary: string;
+  accountEligibilityRule?: string;
+  guideStatus: GuideStatus;
+  evidenceStatus: EvidenceStatus;
+  batch: Batch;
+  notes?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Default entry factory — keeps unproven fields honest.
+// ---------------------------------------------------------------------------
+function entry(partial: Partial<AdminRouteEntry> & Pick<AdminRouteEntry, "id" | "routePattern" | "title" | "category" | "classification">): AdminRouteEntry {
+  const p = partial.routePattern;
+  const defaultVisibility: Visibility = {
+    sidebar: false,
+    contextual: false,
+    hidden: false,
+    diagnostic: partial.classification === "diagnostic",
+    redirect: partial.classification === "redirect",
+    authOnly: partial.classification === "auth_only",
+  };
+  const { visibility: overrideVisibility, ...rest } = partial;
+  return {
+    canonicalRoute: p,
+    parentRoute: p === "/admin" ? null : "/admin",
+    allowedRoles: ["admin"],
+    founderPurpose: "Unverified purpose — awaiting audit.",
+    sourceCategory: "unverified",
+    exactInputSources: [],
+    outputs: [],
+    actions: [],
+    actionTrace: "unverified",
+    auditDestination: null,
+    freshnessModel: "unknown",
+    emptyMeaning: "Unverified.",
+    warningMeaning: "Unverified.",
+    failureMeaning: "Unverified.",
+    firstFounderAction: "Audit this surface and populate the registry entry.",
+    safeNextDrilldown: null,
+    dangerousActions: [],
+    rollbackOrRecovery: "Unverified.",
+    privacyBoundary: "Admin-only.",
+    guideStatus: "not_started",
+    evidenceStatus: "needs_live_proof",
+    batch: 5,
+    ...rest,
+    visibility: { ...defaultVisibility, ...(overrideVisibility ?? {}) },
+  };
+}
+
+
+// ---------------------------------------------------------------------------
+// Known nav surfaces — used by coverage scanner for cross-checks.
+// Sourced by grep against src/routes/admin.tsx (sidebar) and
+// src/routes/admin.index.tsx (Mission Control quick actions) 2026-06.
+// ---------------------------------------------------------------------------
+export const ADMIN_SIDEBAR_PATHS: readonly string[] = [
+  "/admin", "/admin/analytics", "/admin/announcements", "/admin/article-clusters",
+  "/admin/articles", "/admin/audit-log", "/admin/auth-email-diagnostics",
+  "/admin/auth-emails", "/admin/authorization-outcomes", "/admin/branding",
+  "/admin/competitions-queue", "/admin/debug", "/admin/diagnostics",
+  "/admin/dm-security", "/admin/email-domains", "/admin/email-health",
+  "/admin/entity-backfill", "/admin/errors", "/admin/features",
+  "/admin/forgot-password", "/admin/funnel", "/admin/import-audit",
+  "/admin/import-verify", "/admin/installs", "/admin/invite-analytics",
+  "/admin/invite-tokens", "/admin/leagues", "/admin/login", "/admin/memberships",
+  "/admin/mvp", "/admin/notifications", "/admin/notifications/campaigns",
+  "/admin/notifications/deep-link-tester", "/admin/notifications/monitoring",
+  "/admin/onboarding-diagnostics", "/admin/orders", "/admin/organizers",
+  "/admin/payments", "/admin/payments-health", "/admin/perf",
+  "/admin/permission-denied-analytics", "/admin/permissions-test",
+  "/admin/personal-motivation-errors", "/admin/play-page-audit", "/admin/pwa",
+  "/admin/qr", "/admin/reports", "/admin/reset-password", "/admin/roles",
+  "/admin/sandbox-checklist", "/admin/seo-audit", "/admin/seo-dispatch",
+  "/admin/seo-findings", "/admin/seo-hub-qa", "/admin/seo-insights",
+  "/admin/seo-scan", "/admin/shipping", "/admin/splash", "/admin/sponsors",
+  "/admin/store", "/admin/store/analytics", "/admin/store/audit",
+  "/admin/store/collections", "/admin/store/homepage", "/admin/store/preview",
+  "/admin/store/products", "/admin/store/versions", "/admin/support",
+  "/admin/users", "/admin/venue-coverage", "/admin/venue-coverage-reports",
+  "/admin/venue-signals", "/admin/venues", "/admin/webhook-logs",
+  "/admin/xp-audit",
+];
+
+export const ADMIN_QUICK_ACTION_PATHS: readonly string[] = [
+  "/admin/users", "/admin/orders", "/admin/payments", "/admin/memberships",
+  "/admin/organizers", "/admin/competitions-queue", "/admin/leagues",
+  "/admin/notifications/campaigns", "/admin/announcements", "/admin/audit",
+  "/admin/audit-log",
+];
+
+// ---------------------------------------------------------------------------
+// REGISTRY — one entry per reachable admin surface.
+// ---------------------------------------------------------------------------
+export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
+  // ---- Batch 1: Core Founder Operations ------------------------------------
+  entry({
+    id: "mission-control",
+    routePattern: "/admin",
+    title: "Mission Control",
+    category: "Command",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Landing screen for admin quick actions and health cards.",
+    sourceCategory: "derived",
+    exactInputSources: ["src/routes/admin.index.tsx quick-action list"],
+    outputs: ["Quick-action tiles", "Mission cards"],
+    actions: ["Navigate to Users/Orders/Payments/Memberships/Organizers/Competitions/Leagues/Campaigns/Announcements/Audit"],
+    actionTrace: "read_only",
+    freshnessModel: "static",
+    emptyMeaning: "N/A — static landing.",
+    warningMeaning: "Quick action route missing → coverage scanner flags it.",
+    failureMeaning: "Layout crash blocks all admin nav.",
+    firstFounderAction: "Pick a quick action tile.",
+    safeNextDrilldown: "/admin/analytics",
+    rollbackOrRecovery: "Revert admin.index.tsx.",
+    privacyBoundary: "Admin-only via admin.tsx guard.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "analytics",
+    routePattern: "/admin/analytics",
+    title: "Onboarding & Account Analytics",
+    category: "Analytics",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Authoritative onboarding & account truth using onboarding-manifest v6.2026-06.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["profiles", "getAdminAccountsTruth (admin-truth.functions.ts)", "onboarding-manifest.ts"],
+    outputs: ["Accounts truth cards", "Onboarding step manifest"],
+    actions: ["Filter internal-test toggle"],
+    actionTrace: "read_only",
+    auditDestination: "admin_audit_log (surface_view)",
+    freshnessModel: "polling",
+    emptyMeaning: "Zero eligible real accounts.",
+    warningMeaning: "Legacy profiles with onboarded=true and onboarded_at=NULL.",
+    failureMeaning: "Server function unreachable → cards show error.",
+    firstFounderAction: "Read Accounts truth strip.",
+    safeNextDrilldown: "/admin/funnel",
+    rollbackOrRecovery: "Revert admin.analytics.tsx.",
+    privacyBoundary: "Aggregate only; excludes account_kind != 'real'.",
+    accountEligibilityRule: "account_kind='real' predicate enforced server-side.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "funnel",
+    routePattern: "/admin/funnel",
+    title: "Session Join Funnel",
+    category: "Analytics",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Real session join funnel truth — free vs paid, payment sub-states.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["session_participants.status", "sessions", "getAdminJoinFunnelTruth"],
+    outputs: ["Funnel counts by stage", "Free/Paid split"],
+    actions: [],
+    actionTrace: "read_only",
+    freshnessModel: "polling",
+    emptyMeaning: "No qualifying sessions in window.",
+    warningMeaning: "High payment-pending share signals HitPay/webhook drift.",
+    failureMeaning: "RPC error blocks the page.",
+    firstFounderAction: "Compare Free vs Paid drop-off.",
+    safeNextDrilldown: "/admin/payments-health",
+    rollbackOrRecovery: "Revert admin-truth.functions.ts.",
+    privacyBoundary: "Aggregate only.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "users",
+    routePattern: "/admin/users",
+    title: "Player Command Center",
+    category: "Players",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    searchParamTab: "tab",
+    founderPurpose: "Directory + Player Command Sheet (Overview/Activity/Sessions/Payments/Support/Errors/Safety/Roles).",
+    sourceCategory: "account_truth",
+    exactInputSources: ["profiles", "user_roles", "account_classifications", "admin-player-command.functions.ts"],
+    outputs: ["Directory rows", "PlayerCommandSheet tabs"],
+    actions: ["Open support thread (SDEF)", "Assign/remove role", "Suspend/unsuspend", "Jump to Errors"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning: "No profiles match filter.",
+    warningMeaning: "Orphan profile (missing auth user) → integrity banner.",
+    failureMeaning: "RPC failure blocks directory.",
+    firstFounderAction: "Search a player, open sheet.",
+    safeNextDrilldown: "/admin/support",
+    dangerousActions: ["Role grant", "Suspension"],
+    rollbackOrRecovery: "user_roles / user_suspensions rows are reversible; audit log records actor.",
+    privacyBoundary: "Owner PII (phone/payout) only via get_my_* RPCs; admin sees masked fields.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "support",
+    routePattern: "/admin/support",
+    title: "Support Threads",
+    category: "Support",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Read and reply to player-initiated support threads.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["support_threads", "support_messages"],
+    outputs: ["Thread list", "Message pane"],
+    actions: ["Reply", "Resolve", "Reassign"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning: "No open threads.",
+    warningMeaning: "Stale threads with no admin reply > 24h.",
+    failureMeaning: "Realtime channel dropped → refresh required.",
+    firstFounderAction: "Open oldest unread thread.",
+    safeNextDrilldown: null,
+    rollbackOrRecovery: "Support messages are append-only; identity trigger enforces sender.",
+    privacyBoundary: "Player-initiated + staff replies only.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "errors",
+    routePattern: "/admin/errors",
+    title: "Client Error Forensics",
+    category: "Reliability",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Per-occurrence client error investigation with pipeline health.",
+    sourceCategory: "browser_telemetry",
+    exactInputSources: ["client_errors", "client_error_occurrences", "client_error_ingest_drops", "verify_error_pipeline RPC"],
+    outputs: ["Occurrence list", "Pipeline health panel"],
+    actions: ["Jump to user", "Ignore occurrence"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "polling",
+    emptyMeaning: "No occurrences in window.",
+    warningMeaning: "Ingest drops elevated.",
+    failureMeaning: "Retention job stalled.",
+    firstFounderAction: "Sort by recent occurrence.",
+    safeNextDrilldown: "/admin/users",
+    rollbackOrRecovery: "Occurrences prune via pg_cron.",
+    privacyBoundary: "User id displayed to admins only.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "security-findings",
+    routePattern: "/admin/security-findings",
+    title: "Security Findings Register",
+    category: "Security",
+    classification: "primary_operational",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "DB-backed security findings register.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["admin_security_findings", "admin_security_scan_meta"],
+    outputs: ["Findings list", "Scan meta"],
+    actions: ["Manage finding (ignore/fix)"],
+    actionTrace: "traced",
+    auditDestination: "admin_audit_log",
+    freshnessModel: "scheduled",
+    emptyMeaning: "No open findings.",
+    warningMeaning: "Scan stale > 7d.",
+    failureMeaning: "Scan disabled.",
+    firstFounderAction: "Review highest severity finding.",
+    safeNextDrilldown: null,
+    rollbackOrRecovery: "Findings are append-only; ignore is reversible.",
+    privacyBoundary: "Admin-only.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "audit-log",
+    routePattern: "/admin/audit-log",
+    title: "Admin Audit Log",
+    category: "Security",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "Immutable admin action log.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["admin_audit_log"],
+    outputs: ["Action rows"],
+    actions: [],
+    actionTrace: "read_only",
+    freshnessModel: "polling",
+    emptyMeaning: "No recent admin actions.",
+    warningMeaning: "Unexpected role_grant volume.",
+    failureMeaning: "Insert trigger failed.",
+    firstFounderAction: "Filter by actor.",
+    safeNextDrilldown: null,
+    rollbackOrRecovery: "Append-only.",
+    privacyBoundary: "Admin-only.",
+    guideStatus: "compact_only",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+  entry({
+    id: "audit-legacy",
+    routePattern: "/admin/audit",
+    title: "Legacy Audit",
+    category: "Security",
+    classification: "redirect",
+    canonicalRoute: "/admin/audit-log",
+    founderPurpose: "Legacy quick-action target — should route to /admin/audit-log.",
+    guideStatus: "intentionally_excluded",
+    evidenceStatus: "needs_live_proof",
+    batch: 1,
+    notes: "Quick action references /admin/audit — verify redirect or drop.",
+  }),
+  entry({
+    id: "diagnostics",
+    routePattern: "/admin/diagnostics",
+    title: "Diagnostics",
+    category: "Reliability",
+    classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false },
+    founderPurpose: "Aggregate operational diagnostics.",
+    sourceCategory: "diagnostic",
+    guideStatus: "not_started",
+    evidenceStatus: "needs_live_proof",
+    batch: 1,
+  }),
+
+  // ---- Batch 2: Sessions, Venues, Competitions -----------------------------
+  entry({ id: "qr", routePattern: "/admin/qr", title: "Session QR", category: "Sessions", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "venues", routePattern: "/admin/venues", title: "Venues", category: "Venues", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "venue-coverage", routePattern: "/admin/venue-coverage", title: "Venue Coverage", category: "Venues", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "venue-coverage-reports", routePattern: "/admin/venue-coverage-reports", title: "Venue Coverage Reports", category: "Venues", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "venue-signals", routePattern: "/admin/venue-signals", title: "Venue Signals", category: "Venues", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "leagues", routePattern: "/admin/leagues", title: "Leagues", category: "Competitions", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "leagues-detail", routePattern: "/admin/leagues/$leagueId", parentRoute: "/admin/leagues", title: "League Detail", category: "Competitions", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "competitions-queue", routePattern: "/admin/competitions-queue", title: "Competitions Queue", category: "Competitions", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "organizers", routePattern: "/admin/organizers", title: "Organizer Applications", category: "Competitions", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "flex-disputes", routePattern: "/admin/flex-disputes/$matchId", parentRoute: "/admin/competitions-queue", title: "Flex Dispute", category: "Competitions", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "mvp", routePattern: "/admin/mvp", title: "MVP Awards", category: "Competitions", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "reports", routePattern: "/admin/reports", title: "Reports", category: "Safety", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
+  entry({ id: "reputation-verify", routePattern: "/admin/reputation-verify", title: "Reputation Verify", category: "Players", classification: "diagnostic",
+    visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: true, redirect: false, authOnly: false },
+    guideStatus: "compact_only", evidenceStatus: "verified", batch: 2,
+    founderPurpose: "Parity check for unified reputation compute.",
+    sourceCategory: "diagnostic",
+    exactInputSources: ["reputation-compute.server.ts"],
+  }),
+
+  // ---- Batch 3: Revenue & Store --------------------------------------------
+  entry({ id: "orders", routePattern: "/admin/orders", title: "Orders", category: "Revenue", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "payments", routePattern: "/admin/payments", title: "Payments", category: "Revenue", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "payments-health", routePattern: "/admin/payments-health", title: "Payments Health", category: "Revenue", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "payouts", routePattern: "/admin/payouts", title: "Payouts", category: "Revenue", classification: "primary_operational",
+    visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: false, redirect: false, authOnly: false }, batch: 3,
+    notes: "Route exists but no sidebar link — verify intended reachability." }),
+  entry({ id: "webhook-logs", routePattern: "/admin/webhook-logs", title: "Webhook Logs", category: "Revenue", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "shipping", routePattern: "/admin/shipping", title: "Shipping", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "memberships", routePattern: "/admin/memberships", title: "Memberships", category: "Revenue", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store", routePattern: "/admin/store", title: "Store", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-products", routePattern: "/admin/store/products", parentRoute: "/admin/store", title: "Store Products", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-collections", routePattern: "/admin/store/collections", parentRoute: "/admin/store", title: "Store Collections", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-homepage", routePattern: "/admin/store/homepage", parentRoute: "/admin/store", title: "Store Homepage", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-analytics", routePattern: "/admin/store/analytics", parentRoute: "/admin/store", title: "Store Analytics", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-audit", routePattern: "/admin/store/audit", parentRoute: "/admin/store", title: "Store Audit", category: "Store", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-versions", routePattern: "/admin/store/versions", parentRoute: "/admin/store", title: "Store Versions", category: "Store", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-settings", routePattern: "/admin/store/settings", parentRoute: "/admin/store", title: "Store Settings", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3,
+    notes: "Present in routes but no sidebar link." }),
+  entry({ id: "store-preview", routePattern: "/admin/store/preview", parentRoute: "/admin/store", title: "Store Preview", category: "Store", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-preview-index", routePattern: "/admin/store/preview/", parentRoute: "/admin/store/preview", title: "Preview Home", category: "Store", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-preview-cart", routePattern: "/admin/store/preview/cart", parentRoute: "/admin/store/preview", title: "Preview Cart", category: "Store", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-preview-checkout", routePattern: "/admin/store/preview/checkout", parentRoute: "/admin/store/preview", title: "Preview Checkout", category: "Store", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-preview-order", routePattern: "/admin/store/preview/order/$id", parentRoute: "/admin/store/preview", title: "Preview Order", category: "Store", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "store-preview-product", routePattern: "/admin/store/preview/product/$slug", parentRoute: "/admin/store/preview", title: "Preview Product", category: "Store", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 3 }),
+  entry({ id: "xp-audit", routePattern: "/admin/xp-audit", title: "XP Audit", category: "Store", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 3 }),
+
+  // ---- Batch 4: Growth, Content & Communication ----------------------------
+  entry({ id: "articles", routePattern: "/admin/articles", title: "Articles", category: "Content", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "articles-detail", routePattern: "/admin/articles/$id", parentRoute: "/admin/articles", title: "Article Detail", category: "Content", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "article-clusters", routePattern: "/admin/article-clusters", title: "Article Clusters", category: "Content", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-audit", routePattern: "/admin/seo-audit", title: "SEO Audit", category: "SEO", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-scan", routePattern: "/admin/seo-scan", title: "SEO Scan", category: "SEO", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-findings", routePattern: "/admin/seo-findings", title: "SEO Findings", category: "SEO", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-dispatch", routePattern: "/admin/seo-dispatch", title: "SEO Dispatch", category: "SEO", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-insights", routePattern: "/admin/seo-insights", title: "SEO Insights", category: "SEO", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "seo-hub-qa", routePattern: "/admin/seo-hub-qa", title: "SEO Hub QA", category: "SEO", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "notifications", routePattern: "/admin/notifications", title: "Notifications", category: "Comms", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "notifications-campaigns", routePattern: "/admin/notifications/campaigns", parentRoute: "/admin/notifications", title: "Campaigns", category: "Comms", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "notifications-campaign-detail", routePattern: "/admin/notifications/campaigns/$campaignId", parentRoute: "/admin/notifications/campaigns", title: "Campaign Detail", category: "Comms", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "notifications-deep-link", routePattern: "/admin/notifications/deep-link-tester", parentRoute: "/admin/notifications", title: "Deep Link Tester", category: "Comms", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "notifications-monitoring", routePattern: "/admin/notifications/monitoring", parentRoute: "/admin/notifications", title: "Notifications Monitoring", category: "Comms", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: true, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "announcements", routePattern: "/admin/announcements", title: "Announcements", category: "Comms", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "invite-analytics", routePattern: "/admin/invite-analytics", title: "Invite Analytics", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "invite-tokens", routePattern: "/admin/invite-tokens", title: "Invite Tokens", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "invite-token-child", routePattern: "/admin/invite/$token", parentRoute: "/admin/invite-tokens", title: "Invite Token", category: "Growth", classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "sponsors", routePattern: "/admin/sponsors", title: "Sponsors", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "pwa", routePattern: "/admin/pwa", title: "PWA Install", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "installs", routePattern: "/admin/installs", title: "Installs", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "branding", routePattern: "/admin/branding", title: "Branding", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "splash", routePattern: "/admin/splash", title: "Splash", category: "Growth", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 4 }),
+  entry({ id: "play-page-audit", routePattern: "/admin/play-page-audit", title: "Play Page Audit", category: "Growth", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 4 }),
+
+  // ---- Batch 5: Security, Diagnostics & Admin Maintenance ------------------
+  entry({ id: "roles", routePattern: "/admin/roles", title: "Roles", category: "Security", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    dangerousActions: ["Grant admin/moderator"], batch: 5 }),
+  entry({ id: "features", routePattern: "/admin/features", title: "Feature Flags", category: "Security", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "permissions-test", routePattern: "/admin/permissions-test", title: "Permissions Test", category: "Security", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "authorization-outcomes", routePattern: "/admin/authorization-outcomes", title: "Authorization Outcomes", category: "Security", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "permission-denied-analytics", routePattern: "/admin/permission-denied-analytics", title: "Permission-Denied Analytics", category: "Security", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "dm-security", routePattern: "/admin/dm-security", title: "DM Security", category: "Security", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "debug", routePattern: "/admin/debug", title: "Debug", category: "Diagnostics", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "perf", routePattern: "/admin/perf", title: "Performance", category: "Diagnostics", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "sandbox-checklist", routePattern: "/admin/sandbox-checklist", title: "Sandbox Checklist", category: "Diagnostics", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "email-domains", routePattern: "/admin/email-domains", title: "Email Domains", category: "Email", classification: "setup_only",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "email-health", routePattern: "/admin/email-health", title: "Email Health", category: "Email", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "auth-emails", routePattern: "/admin/auth-emails", title: "Auth Emails", category: "Email", classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "auth-email-diagnostics", routePattern: "/admin/auth-email-diagnostics", title: "Auth Email Diagnostics", category: "Email", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "import-audit", routePattern: "/admin/import-audit", title: "Import Audit", category: "Data", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "import-verify", routePattern: "/admin/import-verify", title: "Import Verify", category: "Data", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "entity-backfill", routePattern: "/admin/entity-backfill", title: "Entity Backfill", category: "Data", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "ai-calls", routePattern: "/admin/ai-calls", title: "AI Confirm Calls", category: "Comms", classification: "primary_operational",
+    visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: false, redirect: false, authOnly: false },
+    guideStatus: "compact_only", evidenceStatus: "verified", batch: 5,
+    notes: "Deep-linked from Mission Control kill switch — not in generic sidebar." }),
+  entry({ id: "personal-motivation-errors", routePattern: "/admin/personal-motivation-errors", title: "Personal Motivation Errors", category: "Reliability", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "onboarding-diagnostics", routePattern: "/admin/onboarding-diagnostics", title: "Onboarding Diagnostics", category: "Analytics", classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 5 }),
+  entry({ id: "push-diagnostics", routePattern: "/admin/push-diagnostics", title: "Push Diagnostics", category: "Comms", classification: "diagnostic",
+    visibility: { sidebar: false, contextual: false, hidden: true, diagnostic: true, redirect: false, authOnly: false }, batch: 5,
+    notes: "Route exists but no sidebar link discovered." }),
+
+  // ---- Auth-only surfaces --------------------------------------------------
+  entry({ id: "login", routePattern: "/admin/login", title: "Admin Login", category: "Auth", classification: "auth_only",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: true },
+    allowedRoles: ["public"], guideStatus: "intentionally_excluded", evidenceStatus: "source_read_only", batch: "excluded" }),
+  entry({ id: "forgot-password", routePattern: "/admin/forgot-password", title: "Forgot Password", category: "Auth", classification: "auth_only",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: true },
+    allowedRoles: ["public"], guideStatus: "intentionally_excluded", evidenceStatus: "source_read_only", batch: "excluded" }),
+  entry({ id: "reset-password", routePattern: "/admin/reset-password", title: "Reset Password", category: "Auth", classification: "auth_only",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: true },
+    allowedRoles: ["public"], guideStatus: "intentionally_excluded", evidenceStatus: "source_read_only", batch: "excluded" }),
+
+  // ---- Growth Atlas / Live Pulse are surfaced INSIDE analytics/index; log
+  // the truth about the city source separately below.
+  entry({
+    id: "growth-atlas",
+    routePattern: "/admin/analytics#growth-atlas",
+    parentRoute: "/admin/analytics",
+    title: "Growth Atlas (Operations Map + Showcase)",
+    category: "Analytics",
+    classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "City-level Operations Map (≥3) and privacy-safe Showcase Mode (≥5).",
+    sourceCategory: "account_truth",
+    exactInputSources: ["profiles.city", "getGrowthAtlasCityDrill", "admin-pulse.functions.ts"],
+    outputs: ["City aggregates", "CityDrillSheet"],
+    actions: ["Toggle Operations/Showcase", "Open CityDrillSheet"],
+    actionTrace: "read_only",
+    freshnessModel: "polling",
+    emptyMeaning: "No city has ≥3 real players yet.",
+    warningMeaning: "City in Operations but below Showcase threshold — showcase suppresses it.",
+    failureMeaning: "City → centroid mapping unresolved — cities without centroid render in 'Location not available' bucket.",
+    firstFounderAction: "Verify eligible-city count matches Live Pulse.",
+    safeNextDrilldown: null,
+    rollbackOrRecovery: "Revert admin-pulse.functions.ts / GrowthAtlas.tsx.",
+    privacyBoundary: "Operations ≥3; Showcase ≥5. No identities or user timestamps in Showcase.",
+    accountEligibilityRule: "account_kind='real' predicate enforced.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    notes: "City → centroid mapping status: UNVERIFIED for this slice. Unknown/unmapped locations stay in the 'Location not available' bucket; SHOWCASE_MIN_CITY_COUNT=5 and PRIVACY_MIN_CITY_COUNT=3 enforced in GrowthAtlas.tsx.",
+    batch: 1,
+  }),
+  entry({
+    id: "live-player-pulse",
+    routePattern: "/admin#live-pulse",
+    parentRoute: "/admin",
+    title: "Live Player Pulse",
+    category: "Analytics",
+    classification: "contextual_child",
+    visibility: { sidebar: false, contextual: true, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose: "30s polling event stream with freshness banner.",
+    sourceCategory: "account_truth",
+    exactInputSources: ["getLivePlayerPulse", "profiles.onboarded_at", "session_participants", "payment_audit_logs"],
+    outputs: ["Summary strip", "Event feed", "Freshness banner"],
+    actions: ["Pause/Resume", "Refresh"],
+    actionTrace: "read_only",
+    freshnessModel: "polling",
+    emptyMeaning: "No events in window.",
+    warningMeaning: "legacyOnboardedUnknownAt > 0 → 'Completion time unavailable for legacy profile'.",
+    failureMeaning: "Server function timeout — banner turns Stale/Paused.",
+    firstFounderAction: "Confirm freshness banner reads Fresh.",
+    safeNextDrilldown: "/admin/analytics",
+    rollbackOrRecovery: "Revert admin-pulse.functions.ts / LivePlayerPulse.tsx.",
+    privacyBoundary: "Admin-only. jsPDF Export removed 2026-06 and MUST stay removed.",
+    accountEligibilityRule: "account_kind='real' predicate enforced.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 1,
+  }),
+];
+
+// ---------------------------------------------------------------------------
+// Resolver: match a pathname (+ optional search-param tab) to a registry entry.
+// Supports $param dynamic segments.
+// ---------------------------------------------------------------------------
+function patternToRegex(pattern: string): RegExp {
+  const p = pattern.split("#")[0]; // strip synthetic anchor entries
+  const escaped = p
+    .split("/")
+    .map((seg) => (seg.startsWith("$") ? "[^/]+" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    .join("/");
+  return new RegExp("^" + escaped + "/?$");
+}
+
+const REGISTRY_INDEX = ADMIN_OPERATIONS_REGISTRY.filter((e) => !e.routePattern.includes("#")).map((e) => ({
+  entry: e,
+  regex: patternToRegex(e.routePattern),
+}));
+
+export function resolveAdminRoute(pathname: string): AdminRouteEntry | null {
+  // Prefer exact match first
+  const exact = REGISTRY_INDEX.find((r) => r.entry.routePattern === pathname);
+  if (exact) return exact.entry;
+  // Then regex match (dynamic segments)
+  const matches = REGISTRY_INDEX.filter((r) => r.regex.test(pathname))
+    .sort((a, b) => b.entry.routePattern.length - a.entry.routePattern.length);
+  return matches[0]?.entry ?? null;
+}
+
+export function findEntryById(id: string): AdminRouteEntry | null {
+  return ADMIN_OPERATIONS_REGISTRY.find((e) => e.id === id) ?? null;
+}
+
+export function canonicalRouteFor(pathname: string): string | null {
+  const e = resolveAdminRoute(pathname);
+  return e?.canonicalRoute ?? null;
+}
+
+export function breadcrumbTrail(pathname: string): AdminRouteEntry[] {
+  const trail: AdminRouteEntry[] = [];
+  let cursor = resolveAdminRoute(pathname);
+  const seen = new Set<string>();
+  while (cursor && !seen.has(cursor.id)) {
+    trail.unshift(cursor);
+    seen.add(cursor.id);
+    cursor = cursor.parentRoute ? resolveAdminRoute(cursor.parentRoute) : null;
+  }
+  return trail;
+}
+
+// ---------------------------------------------------------------------------
+// Registry integrity check — pure, no I/O. Used by the coverage scanner.
+// ---------------------------------------------------------------------------
+export interface CoverageReport {
+  registryCount: number;
+  reachableCount: number;
+  sidebarPaths: string[];
+  quickActionPaths: string[];
+  sidebarWithoutRegistry: string[];
+  sidebarUnresolvedRoute: string[];
+  quickActionUnresolvedRoute: string[];
+  quickActionRedirectDuplicated: string[];
+  duplicateCanonical: string[];
+  contextualChildrenWithoutParent: string[];
+  redirectsWithoutCanonical: string[];
+  unverifiedSource: string[];
+  unverifiedActionTrace: string[];
+  guideNotStarted: string[];
+  byClassification: Record<Classification, string[]>;
+  byBatch: Record<string, string[]>;
+}
+
+export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
+  const registryCount = ADMIN_OPERATIONS_REGISTRY.length;
+
+  const sidebarWithoutRegistry = ADMIN_SIDEBAR_PATHS.filter((p) => !resolveAdminRoute(p));
+  const sidebarUnresolvedRoute = ADMIN_SIDEBAR_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
+  const quickActionUnresolvedRoute = ADMIN_QUICK_ACTION_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
+
+  const seen = new Map<string, string[]>();
+  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+    const arr = seen.get(e.canonicalRoute) ?? [];
+    arr.push(e.id);
+    seen.set(e.canonicalRoute, arr);
+  });
+  const duplicateCanonical = Array.from(seen.entries())
+    .filter(([, ids]) => ids.length > 1)
+    .map(([canon, ids]) => `${canon} → ${ids.join(", ")}`);
+
+  const contextualChildrenWithoutParent = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.classification === "contextual_child")
+    .filter((e) => !e.parentRoute || !resolveAdminRoute(e.parentRoute))
+    .map((e) => e.id);
+
+  const redirectsWithoutCanonical = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.classification === "redirect")
+    .filter((e) => e.canonicalRoute === e.routePattern || !resolveAdminRoute(e.canonicalRoute))
+    .map((e) => e.id);
+
+  const quickActionRedirectDuplicated = ADMIN_QUICK_ACTION_PATHS.filter((p) => {
+    const e = resolveAdminRoute(p);
+    return e?.classification === "redirect";
+  });
+
+  const unverifiedSource = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.sourceCategory === "unverified")
+    .map((e) => e.id);
+  const unverifiedActionTrace = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.actionTrace === "unverified")
+    .map((e) => e.id);
+  const guideNotStarted = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.guideStatus === "not_started")
+    .map((e) => e.id);
+
+  const byClassification = {} as Record<Classification, string[]>;
+  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+    (byClassification[e.classification] ||= []).push(e.id);
+  });
+
+  const byBatch: Record<string, string[]> = {};
+  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+    const k = String(e.batch);
+    (byBatch[k] ||= []).push(e.id);
+  });
+
+  return {
+    registryCount,
+    reachableCount: reachableAdminRoutes.length,
+    sidebarPaths: [...ADMIN_SIDEBAR_PATHS],
+    quickActionPaths: [...ADMIN_QUICK_ACTION_PATHS],
+    sidebarWithoutRegistry,
+    sidebarUnresolvedRoute,
+    quickActionUnresolvedRoute,
+    quickActionRedirectDuplicated,
+    duplicateCanonical,
+    contextualChildrenWithoutParent,
+    redirectsWithoutCanonical,
+    unverifiedSource,
+    unverifiedActionTrace,
+    guideNotStarted,
+    byClassification,
+    byBatch,
+  };
+}
