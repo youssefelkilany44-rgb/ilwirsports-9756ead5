@@ -853,17 +853,16 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
       };
     }
 
-    const { data: state } = await supabase
-      .from("session_match_state")
-      .select("finalized_at")
-      .eq("session_id", data.session_id)
-      .maybeSingle();
-    if (!(state as any)?.finalized_at) {
-      await supabase
-        .from("session_match_state")
-        .update({ finalized_at: new Date().toISOString(), updated_by: userId })
-        .eq("session_id", data.session_id);
-    }
+    // Atomic host-only finalize + audit history (single tx inside the RPC).
+    // Repeat calls return { noop: true } and skip the downstream side-effects
+    // below so notifications / leaderboard writes / MVP window don't double-fire.
+    const { data: finalizeRes, error: finalizeErr } = await supabase.rpc(
+      "arena_finalize_atomic",
+      { _session_id: data.session_id },
+    );
+    if (finalizeErr) throw finalizeErr;
+    const alreadyFinalized = !!(finalizeRes as any)?.noop;
+
 
     // ── Anti-gaming gate (light) ─────────────────────────────────────────
     // Only sessions with at least one QR-verified attendee contribute to
