@@ -1794,7 +1794,10 @@ export interface CoverageReport {
 
 
 export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
-  const registryCount = ADMIN_OPERATIONS_REGISTRY.length;
+  const registryCount = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "admin").length;
+  const adminEntries = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "admin");
+  const hostEntries = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "host_operator");
+
 
   const sidebarWithoutRegistry = ADMIN_SIDEBAR_PATHS.filter((p) => !resolveAdminRoute(p));
   const sidebarUnresolvedRoute = ADMIN_SIDEBAR_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
