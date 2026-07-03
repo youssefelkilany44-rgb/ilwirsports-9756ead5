@@ -9407,6 +9407,10 @@ export type Database = {
         Returns: Json
       }
       check_email_send_failures: { Args: never; Returns: undefined }
+      checkin_with_qr_self: {
+        Args: { _session_id: string; _token: string }
+        Returns: Json
+      }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       classify_account: {
         Args: {
