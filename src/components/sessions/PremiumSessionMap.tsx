@@ -855,10 +855,13 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
           {dist != null && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold backdrop-blur-xl">
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold backdrop-blur-xl"
+              title="Straight-line distance from your location"
+            >
               <Navigation className="h-3 w-3" />
               <span>{dist.toFixed(1)} km</span>
-              {driveMin && <span className="opacity-80">· {driveMin} min</span>}
+              <span className="opacity-70">· straight-line</span>
             </div>
           )}
         </div>
