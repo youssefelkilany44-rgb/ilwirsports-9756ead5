@@ -336,16 +336,8 @@ export const updateSessionFields = createServerFn({ method: "POST" })
       });
     }
 
-    // Player note — surfaced as a chat update only
-    if (data.player_note && data.player_note.trim().length) {
-      changes.push({
-        field: "player_note",
-        prev: null,
-        next: data.player_note,
-        summary: data.player_note,
-        priority: "medium",
-      });
-    }
+    // Player Update now uses the dedicated atomic RPC — sendSessionPlayerUpdate.
+
 
     if (!changes.length) {
       return { ok: true, changes: 0 };
