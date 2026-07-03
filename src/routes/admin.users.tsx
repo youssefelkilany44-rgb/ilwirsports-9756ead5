@@ -174,30 +174,54 @@ function PlayerCommandCenterPage() {
   const navigate = Route.useNavigate();
   const qc = useQueryClient();
 
-  const [searchInput, setSearchInput] = useState("");
-  const [searchApplied, setSearchApplied] = useState("");
-  const [city, setCity] = useState(search.city ?? "");
-  // Sync city URL param → local state when navigated from Growth Atlas drill.
-  React.useEffect(() => {
-    if (search.city && search.city !== city) setCity(search.city);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search.city]);
-  const [signupSince, setSignupSince] = useState("");
-  const [suspendedOnly, setSuspendedOnly] = useState(false);
-  const [includeInternalTest, setIncludeInternalTest] = useState(false);
-  const [kindFilter, setKindFilter] = useState<"" | "real" | "internal" | "test" | "needs_classification">("");
-  const [page, setPage] = useState(0);
+  // Local mirrors ONLY for the typing UX of text inputs. Committed to URL
+  // state on submit/blur/change so refresh + back/forward restore the view.
+  const [searchInput, setSearchInput] = useState(search.q ?? "");
+  React.useEffect(() => { setSearchInput(search.q ?? ""); }, [search.q]);
+
+  const city = search.city ?? "";
+  const signupSince = search.signupSince ?? "";
+  const suspendedOnly = !!search.suspendedOnly;
+  const includeInternalTest = !!search.includeInternalTest;
+  const kindFilter = search.kind ?? "";
+  const page = search.page ?? 0;
+  const searchApplied = search.q ?? "";
+
+  const patchSearch = React.useCallback(
+    (patch: Record<string, unknown>) => {
+      navigate({ search: (prev: any) => ({ ...prev, ...patch }), replace: true });
+    },
+    [navigate],
+  );
+
+  const setCity = (v: string) =>
+    patchSearch({ city: v.trim() ? v.trim().slice(0, 60) : undefined, page: undefined });
+  const setSignupSince = (v: string) =>
+    patchSearch({ signupSince: v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined, page: undefined });
+  const setSuspendedOnly = (v: boolean) =>
+    patchSearch({ suspendedOnly: v ? true : undefined, page: undefined });
+  const setIncludeInternalTest = (v: boolean) =>
+    patchSearch({ includeInternalTest: v ? true : undefined });
+  const setKindFilter = (v: string) =>
+    patchSearch({ kind: v || undefined, page: undefined });
+  const setPage = (updater: number | ((p: number) => number)) => {
+    const next = typeof updater === "function" ? updater(page) : updater;
+    patchSearch({ page: next > 0 ? next : undefined });
+  };
+  const commitSearchInput = () => {
+    const trimmed = searchInput.trim().slice(0, 80);
+    patchSearch({ q: trimmed || undefined, page: undefined });
+  };
 
   const openUserId = search.userId ?? null;
   const setOpenUserId = (id: string | null) => {
-    navigate({
-      search: (prev: any) => ({ ...prev, userId: id ?? undefined }),
-      replace: true,
-    });
+    // Closing the sheet clears BOTH userId AND sheet (sheet-without-userId
+    // is invalid state and MUST NOT persist in the URL).
+    patchSearch({ userId: id ?? undefined, sheet: id ? search.sheet : undefined });
   };
-  const setTab = (tab: PccTab) => {
-    navigate({ search: (prev: any) => ({ ...prev, tab }), replace: true });
-  };
+  const setTab = (tab: PccTab) => patchSearch({ tab });
+  const sheetTab: PccSheet = search.sheet ?? "overview";
+  const setSheetTab = (t: PccSheet) => patchSearch({ sheet: t });
 
   const listFn = useServerFn(listAdminUsers);
   const detailFn = useServerFn(getAdminUserDetail);
