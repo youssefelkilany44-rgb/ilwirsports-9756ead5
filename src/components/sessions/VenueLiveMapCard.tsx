@@ -11,8 +11,9 @@
  *  - Smooth easing when the venue changes (animated flyTo)
  *
  * Honest data only:
- *  - Distance + ETA derived from haversine + a deterministic 32 km/h average
- *    urban driving speed (clearly an estimate).
+ *  - Distance is haversine (straight-line) — labelled as such. No ETA is
+ *    shown because we have no routing provider wired; a hardcoded average
+ *    speed would fabricate drive-time.
  *  - Stats (sessions this month, popularity, top sport) come from a real
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
