@@ -55,7 +55,7 @@ async function loadEligibility(): Promise<Eligibility | null> {
       .from("session_participants")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("status", "joined"),
+      .in("status", ["joined", "attended"]),
     supabase.from("user_sports").select("sport_id", { count: "exact", head: true }).eq("user_id", userId),
     supabase
       .from("organizer_applications")
