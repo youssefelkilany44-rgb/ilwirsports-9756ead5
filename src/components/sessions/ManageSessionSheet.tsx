@@ -140,13 +140,8 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           onBack={() => setView("menu")}
         />
       )}
-      {view === "note" && (
-        <NoteView
-          session={session}
-          onDone={onClose}
-          onBack={() => setView("menu")}
-        />
-      )}
+      {/* Player note now lives inside UnifiedEditorView → Communication section. */}
+
       {view === "history" && (
         <HistoryView session={session} onBack={() => setView("menu")} />
       )}
