@@ -7,6 +7,7 @@ import {
   installModalLock,
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
+import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
   Navigation,
   ExternalLink,
