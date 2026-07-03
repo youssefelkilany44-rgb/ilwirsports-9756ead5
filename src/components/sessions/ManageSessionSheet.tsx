@@ -596,7 +596,7 @@ function VenueView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
-  const saveDisabled = !validity.valid || !validity.ready || mut.isPending;
+  const saveDisabled = !dirty || !validity.valid || !validity.ready || mut.isPending;
 
   return (
     <div
