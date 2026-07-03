@@ -6766,6 +6766,59 @@ export type Database = {
           },
         ]
       }
+      session_participant_moderation_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_moderation_status: string | null
+          new_participant_status: string | null
+          prev_moderation_status: string | null
+          prev_participant_status: string | null
+          revoked_nonce_count: number
+          session_id: string
+          source: string
+          target_user_id: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          new_moderation_status?: string | null
+          new_participant_status?: string | null
+          prev_moderation_status?: string | null
+          prev_participant_status?: string | null
+          revoked_nonce_count?: number
+          session_id: string
+          source?: string
+          target_user_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          new_moderation_status?: string | null
+          new_participant_status?: string | null
+          prev_moderation_status?: string | null
+          prev_participant_status?: string | null
+          revoked_nonce_count?: number
+          session_id?: string
+          source?: string
+          target_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_participant_moderation_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_participants: {
         Row: {
           attended_at: string | null
