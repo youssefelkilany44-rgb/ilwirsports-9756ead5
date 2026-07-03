@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/qr")({
   head: () => ({ meta: [{ title: "Admin · DuitNow QR — ILWIR" }] }),
@@ -49,6 +50,9 @@ function AdminQrPage() {
       <p className="mt-1 text-sm text-mist">
         Customers see this on the manual payment step. Replace it any time.
       </p>
+
+      <AdminSurfaceGuide entryId="qr" className="mt-4" />
+
 
       <div className="mt-6 rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">Current QR</p>

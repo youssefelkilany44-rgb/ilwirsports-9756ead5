@@ -18,6 +18,7 @@ import {
   listCompetitionsPendingReview,
   decideCompetitionReview,
 } from "@/lib/organizer.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/competitions-queue")({
   head: () => ({ meta: [{ title: "Competitions Review · ILWIR Admin" }, { name: "robots", content: "noindex" }] }),
@@ -63,6 +64,9 @@ function Page() {
           Community-organized leagues and tournaments awaiting admin approval.
         </p>
       </header>
+
+      <AdminSurfaceGuide entryId="competitions-queue" />
+
 
       <div className="flex gap-1.5 mb-4 rounded-full border border-border bg-card/40 p-1 w-fit">
         {(["pending_review", "approved", "rejected"] as StatusFilter[]).map((s) => (

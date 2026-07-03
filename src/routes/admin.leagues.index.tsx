@@ -10,6 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { adminListLeagues } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Plus, RefreshCw, Trophy, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/")({
@@ -54,6 +55,9 @@ function AdminLeaguesList() {
           </button>
         </div>
       </header>
+
+      <AdminSurfaceGuide entryId="leagues" />
+
 
       {error && (
         <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-sm text-rose-100">

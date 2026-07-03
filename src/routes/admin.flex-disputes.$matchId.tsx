@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getFlexMatchDisputeTimeline } from "@/lib/flex-leagues.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { ArrowLeft, Loader2, CheckCircle2, AlertTriangle, Clock, Shield, Search, ChevronLeft, ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/admin/flex-disputes/$matchId")({
@@ -40,6 +41,10 @@ function DisputePage() {
         <h1 className="font-display text-2xl font-black text-pearl">Flex Match Dispute Timeline</h1>
       </div>
       <p className="mt-1 text-xs font-mono text-mist/60">match_id: {matchId}</p>
+
+      <AdminSurfaceGuide entryId="flex-disputes" className="mt-4" />
+
+
 
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>

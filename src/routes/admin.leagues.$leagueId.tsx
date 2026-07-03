@@ -14,6 +14,7 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
@@ -72,6 +73,9 @@ function AdminLeagueDetail() {
           {L.sport} · {L.format} · {L.status} · {L.city || "—"} {L.region ? `· ${L.region}` : ""}
         </p>
       </header>
+
+      <AdminSurfaceGuide entryId="leagues-detail" />
+
 
       <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-5">
         <div className="flex items-center justify-between">
