@@ -1392,7 +1392,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Host-only. Never expose payment secrets, private notes, phone numbers, or raw receipts.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "Host-operator scope. Registered honestly — full trust-ladder guide pending per-action audit.",
   }),
   entry({
@@ -1412,7 +1412,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Host-only. Never leak requester phone/email in guide copy.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "Trust: request row ≠ joined; promotion rule per existing waitlist code only.",
   }),
   entry({
@@ -1432,7 +1432,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Host-only. Never render raw receipt image content or QR secrets in guide copy.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "Trust ladder: payment_pending / payment_approved / pay_at_venue distinct from attendance.",
   }),
   entry({
@@ -1453,7 +1453,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Never expose raw QR nonce values in UI or guide copy.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "QR token ≠ scan attempt ≠ attendance ≠ XP ≠ payment.",
   }),
   entry({
@@ -1475,7 +1475,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Host-only. Never infer no-show from missing check-in.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "No-show is an explicit moderation state, never inferred.",
   }),
   entry({
@@ -1497,7 +1497,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Host-only. Never expose host notes or private payment QR in guide copy.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
     notes: "Guide only real editor groups — do not fabricate settings.",
   }),
   entry({
@@ -1515,7 +1515,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     exactInputSources: ["sessions", "venues"],
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
   }),
   entry({
     id: "host-session-recap",
@@ -1532,7 +1532,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     exactInputSources: ["session_participants", "session_mvp_awards", "attendance_audit_log"],
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
   }),
   entry({
     id: "host-session-arena",
@@ -1548,7 +1548,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     exactInputSources: ["session_match_state", "session_game_log"],
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
   }),
   entry({
     id: "host-session-chat",
@@ -1565,7 +1565,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     privacyBoundary: "Never render private chat content in guide copy.",
     guideStatus: "compact_only",
     evidenceStatus: "needs_live_proof",
-    batch: "excluded",
+    batch: "host_operations",
   }),
 ];
 
