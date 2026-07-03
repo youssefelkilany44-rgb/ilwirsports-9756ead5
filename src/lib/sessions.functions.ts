@@ -1106,65 +1106,28 @@ export const updateSessionPrivacy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: z.infer<typeof PrivacyInput>) => PrivacyInput.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as any;
-    const patch: Record<string, unknown> = {};
-    if (data.visibility !== undefined) patch.visibility = data.visibility;
-    if (data.club_id !== undefined) patch.club_id = data.club_id;
-    if (Object.keys(patch).length === 0) return { ok: true, changed: false };
+    const { supabase } = context as any;
+    const setVisibility = data.visibility !== undefined;
+    const setClubId = data.club_id !== undefined;
+    if (!setVisibility && !setClubId) return { ok: true, changed: false };
 
-    // Read current values for real-change detection + audit before/after.
-    const { data: prev, error: prevErr } = await supabase
-      .from("sessions")
-      .select("host_id, visibility, club_id")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (prevErr) throw new Error(prevErr.message);
-    if (!prev) throw new Error("Session not found");
-    if (prev.host_id !== userId) throw new Error("Only the host can edit privacy");
-
-    const changes: Array<{ field: string; prev: string | null; next: string | null; summary: string }> = [];
-    if (patch.visibility !== undefined && patch.visibility !== prev.visibility) {
-      changes.push({
-        field: "visibility",
-        prev: prev.visibility ?? null,
-        next: (patch.visibility as string) ?? null,
-        summary: `Visibility changed to ${patch.visibility}.`,
-      });
-    }
-    if (patch.club_id !== undefined && (patch.club_id ?? null) !== (prev.club_id ?? null)) {
-      changes.push({
-        field: "club_id",
-        prev: prev.club_id ?? null,
-        next: (patch.club_id as string | null) ?? null,
-        summary: patch.club_id ? "Session linked to a club." : "Session unlinked from club.",
-      });
-    }
-    if (!changes.length) return { ok: true, changed: false };
-
-    const { error } = await supabase
-      .from("sessions")
-      .update(patch)
-      .eq("id", data.id)
-      .eq("host_id", userId);
-    if (error) throw new Error(error.message);
-
-    try {
-      await supabase.from("session_change_log").insert(
-        changes.map((c) => ({
-          session_id: data.id,
-          actor_id: userId,
-          field: c.field,
-          prev_value: c.prev,
-          new_value: c.next,
-          summary: c.summary,
-          priority: "medium",
-        })),
-      );
-    } catch (e) {
-      console.warn("[updateSessionPrivacy] change_log insert failed", (e as Error).message);
-    }
-    return { ok: true, changed: true };
+    // Atomic: RPC does auth.uid() actor + host check + per-field diff +
+    // update + session_change_log inserts in one transaction. Audit failure
+    // rolls back the whole change.
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "update_session_privacy_with_audit",
+      {
+        _session_id: data.id,
+        _visibility: setVisibility ? data.visibility : null,
+        _club_id: setClubId ? data.club_id : null,
+        _set_visibility: setVisibility,
+        _set_club_id: setClubId,
+      },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    return { ok: true, changed: (rpcRes as any)?.changed === true };
   });
+
 
 
 const CreateInviteInput = z.object({
