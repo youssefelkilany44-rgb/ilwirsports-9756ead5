@@ -477,7 +477,7 @@ function UnifiedEditorView({
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
     { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
-    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player note integration · Available next update" },
+    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player update lives in the Manage menu → Post player note" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
@@ -820,49 +820,67 @@ function NoteView({
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
   const [note, setNote] = useState("");
+  const trimmed = note.trim();
+  const MAX = 500;
+  const tooLong = trimmed.length > MAX;
 
   const mut = useMutation({
     mutationFn: () => {
-      if (!note.trim()) throw new Error("Write a quick note for the squad");
+      if (!trimmed) throw new Error("Write a quick note for the squad");
+      if (tooLong) throw new Error(`Note is too long (max ${MAX} characters)`);
+      // Player note is a one-time broadcast, not a persisted session field.
+      // updateSessionFields requires a non-empty patch — send the current
+      // title as a no-op so the server's diff logic ignores it and only the
+      // player_note change is recorded.
       return update({
         data: {
           session_id: session.id,
           patch: { title: session.title },
-          player_note: note.trim(),
+          player_note: trimmed,
         },
       });
     },
     onSuccess: () => {
       toast.success("Note sent to squad");
+      setNote("");
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
     },
     onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
   });
 
+  const disabled = !trimmed || tooLong || mut.isPending;
+
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        Posts as a centered system card inside session chat and pings joined
-        players (cooldown respected).
+        <span className="block font-semibold text-pearl">One-time player update</span>
+        Sends a system card into session chat and records it in Change History.
+        This is a broadcast — it does not overwrite session settings.
       </p>
       <Field label="Note">
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={4}
+          maxLength={MAX + 50}
           placeholder="Bring black jerseys — we go full pace tonight."
         />
+        <p className={`mt-1 text-[10px] ${tooLong ? "text-destructive" : "text-mist"}`}>
+          {trimmed.length}/{MAX}
+        </p>
       </Field>
       <Actions
         onBack={onBack}
         onSave={() => mut.mutate()}
         saving={mut.isPending}
-        saveLabel="Send"
+        saveLabel="Send update"
+        saveDisabled={disabled}
       />
     </div>
   );
 }
+
 
 /* -------------------------------------------------------------------------- */
 /* Change history                                                             */
