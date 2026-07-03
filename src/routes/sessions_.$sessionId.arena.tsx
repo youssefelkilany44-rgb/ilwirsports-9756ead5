@@ -13,8 +13,9 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks } from "lucide-react";
+import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info } from "lucide-react";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -613,6 +614,7 @@ function ArenaInner({
   const [goalSheet, setGoalSheet] = useState<{ side: "left" | "right"; scorer?: string | null } | null>(null);
   const [mvpSheetGame, setMvpSheetGame] = useState<number | null>(null);
   const [gameDetailNum, setGameDetailNum] = useState<number | null>(null);
+  const [arenaGuideOpen, setArenaGuideOpen] = useState(false);
   const finalized = !!records?.finalized;
 
   // ── Offline awareness + optimistic-write queue ──────────────────────────
@@ -716,6 +718,43 @@ function ArenaInner({
         remaining={remaining}
         status={state?.status ?? "idle"}
       />
+
+      {/* Arena Operations guide trigger — small floating "?" that never blocks scoring controls.
+          Opens a modal rendering the canonical AdminSurfaceGuide for /sessions/$sessionId/arena. */}
+      <button
+        type="button"
+        onClick={() => setArenaGuideOpen(true)}
+        aria-label="Arena operations guide"
+        className="fixed right-3 top-3 z-[70] grid h-9 w-9 place-items-center rounded-full border border-emerald-500/40 bg-black/50 text-emerald-200 backdrop-blur transition hover:border-emerald-300/70 hover:text-white"
+      >
+        <Info className="h-4 w-4" />
+      </button>
+      {arenaGuideOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Arena operations guide"
+          className="fixed inset-0 z-[110] flex items-start justify-center overflow-y-auto bg-black/75 p-4 sm:p-8"
+          onClick={() => setArenaGuideOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-2xl rounded-2xl border border-emerald-900/40 bg-background p-2 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setArenaGuideOpen(false)}
+              aria-label="Close guide"
+              className="absolute right-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-black/40 text-mist hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <AdminSurfaceGuide routePattern="/sessions/$sessionId/arena" />
+          </div>
+        </div>
+      )}
+
+
 
 
       {/* Resync indicator */}

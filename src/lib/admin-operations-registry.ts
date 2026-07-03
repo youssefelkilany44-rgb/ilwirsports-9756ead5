@@ -1546,7 +1546,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     allowedRoles: ["host", "co-host", "scorekeeper", "admin"],
     founderPurpose: "Live scoring surface. State: draft / host-entered / QR-trusted / competition-trusted only if actual source proves it. Honours, never Kotam.",
     exactInputSources: ["session_match_state", "session_game_log"],
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
     evidenceStatus: "needs_live_proof",
     batch: "host_operations",
   }),
