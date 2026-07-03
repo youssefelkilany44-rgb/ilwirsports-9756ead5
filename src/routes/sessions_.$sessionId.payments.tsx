@@ -50,8 +50,18 @@ import { PrivateReceiptImage } from "@/components/sessions/PrivateReceiptImage";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/payments")({
-  beforeLoad: async () => {
+  beforeLoad: async ({ params }) => {
     await requireAuthClient();
+    const uid = getClientUserId();
+    if (!uid) throw redirect({ to: "/login" });
+    const { data: session } = await supabase
+      .from("sessions")
+      .select("host_id")
+      .eq("id", params.sessionId)
+      .maybeSingle();
+    if (!session || session.host_id !== uid) {
+      throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
+    }
   },
   head: () => ({ meta: [{ title: "Payments Console — ILWIR" }] }),
   component: PaymentsConsole,
