@@ -5797,6 +5797,60 @@ export type Database = {
         }
         Relationships: []
       }
+      session_access_request_audit: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          id: string
+          new_status: string
+          previous_status: string
+          request_id: string
+          requester_id: string
+          session_id: string
+          source: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          id?: string
+          new_status: string
+          previous_status: string
+          request_id: string
+          requester_id: string
+          session_id: string
+          source?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          id?: string
+          new_status?: string
+          previous_status?: string
+          request_id?: string
+          requester_id?: string
+          session_id?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_access_request_audit_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "session_access_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_access_request_audit_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_access_requests: {
         Row: {
           created_at: string
@@ -9457,6 +9511,14 @@ export type Database = {
           id: string
           was_created: boolean
         }[]
+      }
+      decide_all_pending_session_access_requests_with_audit: {
+        Args: { _decision: string; _session_id: string }
+        Returns: Json
+      }
+      decide_session_access_request_with_audit: {
+        Args: { _decision: string; _request_id: string }
+        Returns: Json
       }
       delete_email: {
         Args: { message_id: number; queue_name: string }
