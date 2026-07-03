@@ -120,6 +120,11 @@ function GuideBody({ entry, className }: { entry: AdminRouteEntry; className?: s
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold tracking-tight text-emerald-50">{entry.title}</p>
+            {entry.scope === "host_operator" && (
+              <span className="rounded-full border border-sky-400/40 bg-sky-500/10 px-2 py-[1px] font-mono text-[9px] uppercase tracking-widest text-sky-200">
+                Host operator
+              </span>
+            )}
             {isDiagnostic && (
               <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-[1px] font-mono text-[9px] uppercase tracking-widest text-amber-200">
                 Diagnostics
@@ -136,6 +141,7 @@ function GuideBody({ entry, className }: { entry: AdminRouteEntry; className?: s
               </span>
             )}
           </div>
+
           <p className="mt-1 text-xs text-emerald-100/80">{entry.founderPurpose}</p>
           <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] text-emerald-200/70 sm:grid-cols-3">
             <Kv k="Main source" v={sourceLine} />

@@ -165,9 +165,78 @@ function OperationsCoveragePage() {
           {reachable.length}.
         </p>
       </section>
+
+      <section className="mt-10 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4">
+        <div className="flex items-center gap-2 text-sky-200">
+          <Info className="h-4 w-4" />
+          <h2 className="font-display text-lg font-bold">Host Operations (scope: host_operator)</h2>
+        </div>
+        <p className="mt-1 text-xs text-sky-200/80">
+          Separate from /admin totals. Host-side session tools under{" "}
+          <code className="font-mono">sessions_.$sessionId.*</code>. Entries are honest —{" "}
+          <code className="font-mono">needs_live_proof</code> stays amber until each surface
+          is audited against session_participants / attendance_audit_log / participant_payments.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <Stat label="Host entries" value={report.hostOperations.registryCount} />
+          <Stat
+            label="Host full_guide"
+            value={report.hostOperations.guideStatusCounts.full_guide}
+            tone={report.hostOperations.guideStatusCounts.full_guide > 0 ? "ok" : "info"}
+          />
+          <Stat
+            label="Host compact_only"
+            value={report.hostOperations.guideStatusCounts.compact_only}
+            tone="info"
+          />
+          <Stat
+            label="Host unverified source"
+            value={report.hostOperations.unverifiedSource.length}
+            tone={report.hostOperations.unverifiedSource.length > 0 ? "amber" : "ok"}
+          />
+        </div>
+        <div className="mt-4 overflow-x-auto rounded-lg border border-sky-500/20">
+          <table className="w-full text-left text-[11px]">
+            <thead className="bg-sky-950/40 font-mono uppercase tracking-widest text-sky-200/80">
+              <tr>
+                <th className="px-2 py-1.5">Route</th>
+                <th className="px-2 py-1.5">Title</th>
+                <th className="px-2 py-1.5">Host class</th>
+                <th className="px-2 py-1.5">Source</th>
+                <th className="px-2 py-1.5">Action trace</th>
+                <th className="px-2 py-1.5">Guide</th>
+                <th className="px-2 py-1.5">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.hostOperations.entries.map((e) => (
+                <tr key={e.id} className="border-t border-sky-500/10">
+                  <td className="px-2 py-1 font-mono text-pearl">{e.routePattern}</td>
+                  <td className="px-2 py-1">{e.title}</td>
+                  <td className="px-2 py-1 text-mist">{e.hostClassification}</td>
+                  <td className={"px-2 py-1 " + (e.sourceCategory === "unverified" ? "text-amber-400" : "text-mist")}>
+                    {e.sourceCategory}
+                  </td>
+                  <td className={"px-2 py-1 " + (e.actionTrace === "unverified" ? "text-amber-400" : "text-mist")}>
+                    {e.actionTrace}
+                  </td>
+                  <td className={"px-2 py-1 " + (e.guideStatus === "not_started" ? "text-amber-400" : "text-mist")}>
+                    {e.guideStatus}
+                  </td>
+                  <td className={"px-2 py-1 " + (e.evidenceStatus === "needs_live_proof" ? "text-amber-400" : "text-mist")}>
+                    {e.evidenceStatus}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
+
+
 
 function Stat({ label, value, tone = "info" }: { label: string; value: number; tone?: "ok" | "amber" | "info" }) {
   const color = tone === "amber" ? "text-amber-400" : tone === "ok" ? "text-emerald-glow" : "text-pearl";

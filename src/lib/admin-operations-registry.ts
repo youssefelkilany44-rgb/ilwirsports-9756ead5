@@ -57,6 +57,25 @@ export type EvidenceStatus =
   | "blocked";
 export type Batch = 1 | 2 | 3 | 4 | 5 | "excluded";
 
+/**
+ * Registry scope — extends the same registry/resolver/guide/coverage system
+ * to host-side session operations under `sessions_.$sessionId.*`.
+ * Host entries do NOT appear in the /admin sidebar and are counted
+ * separately by the coverage scanner.
+ */
+export type Scope = "admin" | "host_operator";
+
+/**
+ * Host-side classification (only meaningful when scope === "host_operator").
+ * Kept distinct from admin `Classification` so admin totals stay unchanged.
+ */
+export type HostClassification =
+  | "host_primary"
+  | "host_contextual"
+  | "participant_shared"
+  | "read_only"
+  | "unavailable";
+
 export type Visibility = {
   sidebar: boolean;
   contextual: boolean;
@@ -66,8 +85,11 @@ export type Visibility = {
   authOnly: boolean;
 };
 
+
 export interface AdminRouteEntry {
   id: string;
+  /** Which operating-system slice this entry belongs to. Defaults to "admin". */
+  scope: Scope;
   /** TanStack pattern, e.g. "/admin/leagues/$leagueId". */
   routePattern: string;
   /** Where breadcrumbs/redirects should resolve to (usually === routePattern). */
@@ -78,6 +100,8 @@ export interface AdminRouteEntry {
   title: string;
   category: string;
   classification: Classification;
+  /** Host-scope classification (present only when scope === "host_operator"). */
+  hostClassification?: HostClassification;
   visibility: Visibility;
   allowedRoles: string[];
   founderPurpose: string;
@@ -118,8 +142,10 @@ function entry(partial: Partial<AdminRouteEntry> & Pick<AdminRouteEntry, "id" | 
   };
   const { visibility: overrideVisibility, ...rest } = partial;
   return {
+    scope: "admin",
     canonicalRoute: p,
     parentRoute: p === "/admin" ? null : "/admin",
+
     allowedRoles: ["admin"],
     founderPurpose: "Unverified purpose — awaiting audit.",
     sourceCategory: "unverified",
@@ -1336,7 +1362,213 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     evidenceStatus: "verified",
     batch: 1,
   }),
+  // ==========================================================================
+  // HOST OPERATOR SCOPE — real session tools under sessions_.$sessionId.*
+  // These are NOT /admin routes. They share the same registry / resolver /
+  // guide / coverage system via scope="host_operator" and are counted
+  // separately by buildCoverageReport.
+  //
+  // All entries are registered honestly with sourceCategory="unverified",
+  // actionTrace="unverified", guideStatus="compact_only",
+  // evidenceStatus="needs_live_proof" until each surface is individually
+  // audited against session_participants / attendance_audit_log /
+  // participant_payments and the AdminSurfaceGuide is visibly wired.
+  // ==========================================================================
+  entry({
+    id: "host-session-host",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/host",
+    parentRoute: "/sessions/$sessionId",
+    title: "Host Console",
+    category: "Host Operations",
+    classification: "primary_operational",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "admin"],
+    founderPurpose: "Primary host control surface for a single session (roster, requests, payments, attendance).",
+    exactInputSources: ["sessions", "session_participants"],
+    outputs: ["Host roster and quick actions"],
+    firstFounderAction: "Open the session as host and confirm every listed action writes to the audited server function.",
+    safeNextDrilldown: "/sessions/$sessionId/info",
+    privacyBoundary: "Host-only. Never expose payment secrets, private notes, phone numbers, or raw receipts.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "Host-operator scope. Registered honestly — full trust-ladder guide pending per-action audit.",
+  }),
+  entry({
+    id: "host-session-requests",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/requests",
+    parentRoute: "/sessions/$sessionId/host",
+    title: "Requests & Waitlist",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "admin"],
+    founderPurpose: "Approve/reject join requests and manage the waitlist. Waitlist ≠ joined.",
+    exactInputSources: ["session_access_requests", "session_participants"],
+    actions: ["Approve request", "Reject request", "Promote from waitlist"],
+    firstFounderAction: "Approve a real pending request and confirm participant status transitions correctly.",
+    privacyBoundary: "Host-only. Never leak requester phone/email in guide copy.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "Trust: request row ≠ joined; promotion rule per existing waitlist code only.",
+  }),
+  entry({
+    id: "host-session-payments",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/payments",
+    parentRoute: "/sessions/$sessionId/host",
+    title: "Payments & Receipts",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "admin"],
+    founderPurpose: "Review participant payments and receipts. Payment approval is NEVER attendance truth.",
+    exactInputSources: ["participant_payments", "payment_messages"],
+    actions: ["Approve payment", "Reject payment", "Message participant about payment"],
+    firstFounderAction: "Review one real pending payment; do not conflate approval with attendance.",
+    privacyBoundary: "Host-only. Never render raw receipt image content or QR secrets in guide copy.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "Trust ladder: payment_pending / payment_approved / pay_at_venue distinct from attendance.",
+  }),
+  entry({
+    id: "host-session-scan",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/scan",
+    parentRoute: "/sessions/$sessionId/host",
+    title: "QR Scan (Host)",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "scorekeeper", "admin"],
+    founderPurpose: "Host-side scan surface. A scan attempt is operational evidence — NOT attendance truth.",
+    exactInputSources: ["session_qr_nonces", "session_qr_scan_attempts"],
+    actions: ["Scan participant QR"],
+    firstFounderAction: "Scan one live participant and confirm the canonical attendance source (not XP, not QR pass) receives the write.",
+    auditDestination: "session_qr_scan_attempts, attendance_audit_log",
+    privacyBoundary: "Never expose raw QR nonce values in UI or guide copy.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "QR token ≠ scan attempt ≠ attendance ≠ XP ≠ payment.",
+  }),
+  entry({
+    id: "host-session-checkin",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/checkin",
+    parentRoute: "/sessions/$sessionId/host",
+    title: "Check-in / Attendance",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "admin"],
+    founderPurpose: "Canonical check-in surface. Attendance truth = host/server-confirmed check-in write, not XP, not chat unlock, not browser telemetry.",
+    exactInputSources: ["session_participants (attendance)", "attendance_audit_log"],
+    actions: ["Mark attended", "Mark no-show (only via explicit moderation source)"],
+    firstFounderAction: "Mark one participant attended and confirm attendance_audit_log records actor/before/after.",
+    auditDestination: "attendance_audit_log",
+    dangerousActions: ["Mark no-show (may affect reliability if existing rule proves it)"],
+    privacyBoundary: "Host-only. Never infer no-show from missing check-in.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "No-show is an explicit moderation state, never inferred.",
+  }),
+  entry({
+    id: "host-session-settings",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/settings",
+    parentRoute: "/sessions/$sessionId/host",
+    title: "Session Settings",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_primary",
+    allowedRoles: ["host", "co-host", "admin"],
+    founderPurpose: "Edit real session settings that already exist in the current editor (time, venue, capacity, fee, access, gender, include-host, rules, recurrence, photographer).",
+    exactInputSources: ["sessions"],
+    actions: ["Update session settings"],
+    firstFounderAction: "Change one low-impact field and confirm participant-facing state stays consistent.",
+    auditDestination: "session_change_log",
+    dangerousActions: ["Reducing capacity below current joined count", "Changing fee after payments taken", "Changing access rule after players joined"],
+    privacyBoundary: "Host-only. Never expose host notes or private payment QR in guide copy.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+    notes: "Guide only real editor groups — do not fabricate settings.",
+  }),
+  entry({
+    id: "host-session-info",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/info",
+    parentRoute: "/sessions/$sessionId",
+    title: "Session Info",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "participant_shared",
+    allowedRoles: ["participant", "host", "admin"],
+    founderPurpose: "Shared informational surface for host + participants.",
+    actionTrace: "read_only",
+    exactInputSources: ["sessions", "venues"],
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+  }),
+  entry({
+    id: "host-session-recap",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/recap",
+    parentRoute: "/sessions/$sessionId",
+    title: "Session Recap",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "participant_shared",
+    allowedRoles: ["participant", "host", "admin"],
+    founderPurpose: "Post-session recap. Attendance/result/award truth comes from the canonical sources only — never from QR pass or XP.",
+    actionTrace: "read_only",
+    exactInputSources: ["session_participants", "session_mvp_awards", "attendance_audit_log"],
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+  }),
+  entry({
+    id: "host-session-arena",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/arena",
+    parentRoute: "/sessions/$sessionId",
+    title: "Arena (Live Scoring)",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "host_contextual",
+    allowedRoles: ["host", "co-host", "scorekeeper", "admin"],
+    founderPurpose: "Live scoring surface. State: draft / host-entered / QR-trusted / competition-trusted only if actual source proves it. Honours, never Kotam.",
+    exactInputSources: ["session_match_state", "session_game_log"],
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+  }),
+  entry({
+    id: "host-session-chat",
+    scope: "host_operator",
+    routePattern: "/sessions/$sessionId/chat",
+    parentRoute: "/sessions/$sessionId",
+    title: "Session Chat",
+    category: "Host Operations",
+    classification: "contextual_child",
+    hostClassification: "participant_shared",
+    allowedRoles: ["participant", "host", "admin"],
+    founderPurpose: "Participant + host chat. Chat unlock is NEVER attendance truth.",
+    exactInputSources: ["session_chat_messages"],
+    privacyBoundary: "Never render private chat content in guide copy.",
+    guideStatus: "compact_only",
+    evidenceStatus: "needs_live_proof",
+    batch: "excluded",
+  }),
 ];
+
 
 
 // ---------------------------------------------------------------------------
@@ -1539,18 +1771,42 @@ export interface CoverageReport {
   guideStatusCounts: Record<GuideStatus, number>;
   byClassification: Record<Classification, string[]>;
   byBatch: Record<string, string[]>;
+  /** Host-operator scope totals (separate from /admin — never mixed). */
+  hostOperations: {
+    registryCount: number;
+    guideStatusCounts: Record<GuideStatus, number>;
+    unverifiedSource: string[];
+    unverifiedActionTrace: string[];
+    byHostClassification: Record<HostClassification, string[]>;
+    entries: Array<{
+      id: string;
+      routePattern: string;
+      title: string;
+      hostClassification: HostClassification | "unspecified";
+      sourceCategory: SourceCategory;
+      actionTrace: ActionTrace;
+      guideStatus: GuideStatus;
+      evidenceStatus: EvidenceStatus;
+    }>;
+  };
 }
 
 
+
 export function buildCoverageReport(reachableAdminRoutes: readonly string[]): CoverageReport {
-  const registryCount = ADMIN_OPERATIONS_REGISTRY.length;
+  const registryCount = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "admin").length;
+  const adminEntries = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "admin");
+  const hostEntries = ADMIN_OPERATIONS_REGISTRY.filter((e) => e.scope === "host_operator");
+
 
   const sidebarWithoutRegistry = ADMIN_SIDEBAR_PATHS.filter((p) => !resolveAdminRoute(p));
   const sidebarUnresolvedRoute = ADMIN_SIDEBAR_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
   const quickActionUnresolvedRoute = ADMIN_QUICK_ACTION_PATHS.filter((p) => !reachableAdminRoutes.includes(p));
 
+  // Duplicate-canonical, contextual/redirect integrity, and unverified/guide
+  // sweeps are scoped to admin entries so /admin totals stay unchanged.
   const seen = new Map<string, string[]>();
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     const arr = seen.get(e.canonicalRoute) ?? [];
     arr.push(e.id);
     seen.set(e.canonicalRoute, arr);
@@ -1559,12 +1815,12 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     .filter(([, ids]) => ids.length > 1)
     .map(([canon, ids]) => `${canon} → ${ids.join(", ")}`);
 
-  const contextualChildrenWithoutParent = ADMIN_OPERATIONS_REGISTRY
+  const contextualChildrenWithoutParent = adminEntries
     .filter((e) => e.classification === "contextual_child")
     .filter((e) => !e.parentRoute || !resolveAdminRoute(e.parentRoute))
     .map((e) => e.id);
 
-  const redirectsWithoutCanonical = ADMIN_OPERATIONS_REGISTRY
+  const redirectsWithoutCanonical = adminEntries
     .filter((e) => e.classification === "redirect")
     .filter((e) => e.canonicalRoute === e.routePattern || !resolveAdminRoute(e.canonicalRoute))
     .map((e) => e.id);
@@ -1574,40 +1830,40 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     return e?.classification === "redirect";
   });
 
-  const unverifiedSource = ADMIN_OPERATIONS_REGISTRY
+  const unverifiedSource = adminEntries
     .filter((e) => e.sourceCategory === "unverified")
     .map((e) => e.id);
-  const unverifiedActionTrace = ADMIN_OPERATIONS_REGISTRY
+  const unverifiedActionTrace = adminEntries
     .filter((e) => e.actionTrace === "unverified")
     .map((e) => e.id);
-  const guideNotStarted = ADMIN_OPERATIONS_REGISTRY
+  const guideNotStarted = adminEntries
     .filter((e) => e.guideStatus === "not_started")
     .map((e) => e.id);
 
   const byClassification = {} as Record<Classification, string[]>;
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     (byClassification[e.classification] ||= []).push(e.id);
   });
 
   const byBatch: Record<string, string[]> = {};
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     const k = String(e.batch);
     (byBatch[k] ||= []).push(e.id);
   });
 
-  const contextualSearchParamEntries = ADMIN_OPERATIONS_REGISTRY
+  const contextualSearchParamEntries = adminEntries
     .filter((e) => e.routePattern.includes("?"))
     .map((e) => e.id);
-  const retiredHashAnchors = ADMIN_OPERATIONS_REGISTRY
+  const retiredHashAnchors = adminEntries
     .filter((e) => e.routePattern.includes("#"))
     .map((e) => e.id);
-  const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualEntries = adminEntries
     .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
     .map((e) => e.id);
-  const pccContextualByTab = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualByTab = adminEntries
     .filter((e) => e.routePattern.startsWith("/admin/users?tab="))
     .map((e) => e.id);
-  const pccContextualBySheet = ADMIN_OPERATIONS_REGISTRY
+  const pccContextualBySheet = adminEntries
     .filter((e) => e.id.startsWith("pcc-"))
     .map((e) => e.id);
   // Prove invalid-state fallback behavior.
@@ -1622,9 +1878,41 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     full_guide: 0,
     intentionally_excluded: 0,
   };
-  ADMIN_OPERATIONS_REGISTRY.forEach((e) => {
+  adminEntries.forEach((e) => {
     guideStatusCounts[e.guideStatus]++;
   });
+
+  // -------- Host-operator scope (separate totals; never mixed with admin). --
+  const hostGuideStatusCounts: Record<GuideStatus, number> = {
+    not_started: 0,
+    compact_only: 0,
+    full_guide: 0,
+    intentionally_excluded: 0,
+  };
+  const byHostClassification = {} as Record<HostClassification, string[]>;
+  hostEntries.forEach((e) => {
+    hostGuideStatusCounts[e.guideStatus]++;
+    if (e.hostClassification) {
+      (byHostClassification[e.hostClassification] ||= []).push(e.id);
+    }
+  });
+  const hostOperations: CoverageReport["hostOperations"] = {
+    registryCount: hostEntries.length,
+    guideStatusCounts: hostGuideStatusCounts,
+    unverifiedSource: hostEntries.filter((e) => e.sourceCategory === "unverified").map((e) => e.id),
+    unverifiedActionTrace: hostEntries.filter((e) => e.actionTrace === "unverified").map((e) => e.id),
+    byHostClassification,
+    entries: hostEntries.map((e) => ({
+      id: e.id,
+      routePattern: e.routePattern,
+      title: e.title,
+      hostClassification: e.hostClassification ?? "unspecified",
+      sourceCategory: e.sourceCategory,
+      actionTrace: e.actionTrace,
+      guideStatus: e.guideStatus,
+      evidenceStatus: e.evidenceStatus,
+    })),
+  };
 
   return {
     registryCount,
@@ -1651,6 +1939,8 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
     guideStatusCounts,
     byClassification,
     byBatch,
+    hostOperations,
   };
 }
+
 
