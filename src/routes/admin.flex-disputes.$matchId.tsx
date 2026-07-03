@@ -42,6 +42,10 @@ function DisputePage() {
       </div>
       <p className="mt-1 text-xs font-mono text-mist/60">match_id: {matchId}</p>
 
+      <AdminSurfaceGuide entryId="flex-disputes" className="mt-4" />
+
+
+
       {isLoading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-emerald-glow" /></div>
       ) : error ? (
