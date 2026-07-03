@@ -7,6 +7,7 @@ import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { TabGuide } from "@/components/admin/TabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { BackButton } from "@/components/navigation/BackButton";
 
 export const Route = createFileRoute("/admin/support")({
