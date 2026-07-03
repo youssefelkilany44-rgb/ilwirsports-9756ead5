@@ -59,15 +59,15 @@ type Props = {
   session: SessionLite;
 };
 
-type EditorSection = "essentials" | "schedule";
+type EditorSection = "essentials" | "schedule" | "communication";
 
 type View =
   | "menu"
   | "editor"
   | "venue"
-  | "note"
   | "history"
   | "cancel";
+
 
 function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
