@@ -9456,6 +9456,10 @@ export type Database = {
         Args: { _tier: Database["public"]["Enums"]["membership_tier"] }
         Returns: undefined
       }
+      cancel_session_with_audit: {
+        Args: { _session_id: string }
+        Returns: Json
+      }
       cancel_tournament_registration: {
         Args: { _reason?: string; _registration_id: string }
         Returns: Json
@@ -9951,6 +9955,20 @@ export type Database = {
       sync_profile_display_tier: {
         Args: { _user_id: string }
         Returns: undefined
+      }
+      update_session_privacy_with_audit: {
+        Args: {
+          _club_id: string
+          _session_id: string
+          _set_club_id: boolean
+          _set_visibility: boolean
+          _visibility: string
+        }
+        Returns: Json
+      }
+      update_session_sport_settings_with_audit: {
+        Args: { _session_id: string; _sport_settings: Json }
+        Returns: Json
       }
       update_venue_admin_flags_with_audit: {
         Args: { p_featured: boolean; p_venue_id: string; p_verified: boolean }
