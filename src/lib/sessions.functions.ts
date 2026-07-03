@@ -1053,9 +1053,10 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
 
+    // Resolve sport name for validation/sanitization (read-only, non-audited).
     const { data: sess, error: sErr } = await supabase
       .from("sessions")
-      .select("id, host_id, sport_id, sport_settings")
+      .select("host_id, sport_id")
       .eq("id", data.id)
       .maybeSingle();
     if (sErr) throw new Error(sErr.message);
@@ -1080,38 +1081,17 @@ export const updateSessionSportSettings = createServerFn({ method: "POST" })
     }
     const cleaned = sanitizeSportSettings(sportName, data.sport_settings);
 
-    // No-op guard: don't audit when the sanitized payload matches current state.
-    const prev = (sess as any).sport_settings ?? {};
-    const isNoop = JSON.stringify(prev) === JSON.stringify(cleaned);
-    if (isNoop) return { ok: true, sport_settings: cleaned, changed: false };
-
-    const { error } = await supabase
-      .from("sessions")
-      .update({ sport_settings: cleaned })
-      .eq("id", data.id)
-      .eq("host_id", userId);
-    if (error) throw new Error(error.message);
-
-    // Durable audit — record which sport-setting keys changed, without
-    // dumping the full jsonb payload (may include long option lists).
-    try {
-      const changedKeys = Array.from(
-        new Set([...Object.keys(prev ?? {}), ...Object.keys(cleaned ?? {})]),
-      ).filter((k) => JSON.stringify((prev as any)?.[k]) !== JSON.stringify((cleaned as any)?.[k]));
-      await supabase.from("session_change_log").insert({
-        session_id: data.id,
-        actor_id: userId,
-        field: "sport_settings",
-        prev_value: changedKeys.length ? changedKeys.join(",") : null,
-        new_value: changedKeys.length ? changedKeys.join(",") : null,
-        summary: `Sport settings updated (${changedKeys.length} field${changedKeys.length === 1 ? "" : "s"}).`,
-        priority: "low",
-      });
-    } catch (e) {
-      console.warn("[updateSessionSportSettings] change_log insert failed", (e as Error).message);
-    }
-    return { ok: true, sport_settings: cleaned, changed: true };
+    // Atomic: RPC does auth.uid() actor + host check + no-op diff + update
+    // + session_change_log insert in one transaction. Audit failure rolls back.
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc(
+      "update_session_sport_settings_with_audit",
+      { _session_id: data.id, _sport_settings: cleaned },
+    );
+    if (rpcErr) throw new Error(rpcErr.message);
+    const changed = (rpcRes as any)?.changed === true;
+    return { ok: true, sport_settings: cleaned, changed };
   });
+
 
 
 // ===== Privacy & Invite management =====
