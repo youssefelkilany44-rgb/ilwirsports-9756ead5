@@ -220,6 +220,25 @@ export const cancelSession = createServerFn({ method: "POST" })
       .eq("host_id", userId);
     if (error) throw new Error(error.message);
 
+    // Durable audit — mirror cancelSessionWithBroadcast's change-log contract
+    // so both cancellation paths produce exactly one session_change_log row.
+    // Best-effort: the state change is already committed above, and we don't
+    // want a log-write failure to make cancellation appear to have failed.
+    try {
+      await supabase.from("session_change_log").insert({
+        session_id: data.id,
+        actor_id: userId,
+        field: "status",
+        prev_value: row.status,
+        new_value: "cancelled",
+        summary: "Session cancelled by host.",
+        priority: "high",
+      });
+    } catch (e) {
+      console.warn("[cancelSession] change_log insert failed", (e as Error).message);
+    }
+
+
     // Notify all joined participants via the full notification pipeline.
     try {
       const { data: parts } = await supabase
