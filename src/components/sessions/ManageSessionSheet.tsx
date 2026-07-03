@@ -453,6 +453,34 @@ function UnifiedEditorView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
+  // Field-level validation — kept scoped to what the server actually enforces
+  // via updateSessionFields (title trim, capacity>=2, fee>=0, min_skill enum,
+  // end>=start). Domain/server errors still surface via the retry banner + toast.
+  const trimmedTitle = title.trim();
+  const capNum = capacity === "" ? NaN : Number(capacity);
+  const feeNum = fee === "" ? NaN : Number(fee);
+  const fieldErrors = {
+    title: trimmedTitle.length === 0
+      ? "Title is required"
+      : trimmedTitle.length > 120
+        ? "Title is too long (max 120)"
+        : null,
+    capacity: capacity === "" || !Number.isFinite(capNum)
+      ? "Capacity is required"
+      : capNum < 2
+        ? "Capacity must be at least 2"
+        : capNum > 200
+          ? "Capacity max is 200"
+          : null,
+    fee: fee === "" || !Number.isFinite(feeNum)
+      ? "Fee is required"
+      : feeNum < 0
+        ? "Fee cannot be negative"
+        : null,
+    end: endBeforeStart ? "End must be after start" : null,
+  } as const;
+  const hasFieldErrors = Object.values(fieldErrors).some((v) => v);
+
   const impact = computeChangeImpact(patch);
 
 
