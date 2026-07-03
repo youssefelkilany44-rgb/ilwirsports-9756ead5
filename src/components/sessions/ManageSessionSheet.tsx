@@ -517,11 +517,15 @@ function RescheduleView({
           onChange={(e) => setEnd(e.target.value)}
         />
       </Field>
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
       <Actions
-        onBack={onBack}
+        onBack={() => guard(onBack)}
         onSave={() => mut.mutate()}
         saving={mut.isPending}
         saveLabel="Reschedule"
+        saveDisabled={!dirty}
       />
     </div>
   );
