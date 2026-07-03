@@ -10,6 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { adminListLeagues } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Plus, RefreshCw, Trophy, ArrowRight } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/")({
