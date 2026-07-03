@@ -1758,29 +1758,37 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: req, error: rErr } = await supabase
-      .from("session_access_requests")
-      .select("id, session_id, user_id, sessions:session_id(host_id, title)")
-      .eq("id", data.request_id)
+
+    // PART 5B: atomic decision + audit inside one SECURITY DEFINER RPC
+    // (migration 20260703-154534). Host ownership re-checked server-side.
+    const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+      "decide_session_access_request_with_audit",
+      { _request_id: data.request_id, _decision: data.decision },
+    );
+    if (rpcErr) {
+      const raw = String(rpcErr.message || "");
+      if (raw.includes("not_authenticated")) throw new Error("Sign in required");
+      if (raw.includes("not_host")) throw new Error("Only the host can decide access requests");
+      if (raw.includes("request_not_found")) throw new Error("Request not found");
+      if (raw.includes("invalid_decision")) throw new Error("Invalid decision");
+      throw new Error(rpcErr.message);
+    }
+
+    const changed = !!(rpcResult as any)?.changed;
+    const requesterId = (rpcResult as any)?.requester_id as string | undefined;
+    const sessionId = (rpcResult as any)?.session_id as string | undefined;
+
+    // Idempotent already-decided path: no duplicate notification.
+    if (!changed || !requesterId || !sessionId) {
+      return { ok: true, changed: false };
+    }
+
+    // Post-commit notifications only.
+    const { data: sess } = await supabase
+      .from("sessions")
+      .select("title")
+      .eq("id", sessionId)
       .maybeSingle();
-    if (rErr) throw new Error(rErr.message);
-    if (!req) throw new Error("Request not found");
-    const host = (req as any).sessions?.host_id;
-    if (host !== userId)
-      throw new Error("Only the host can decide access requests");
-
-    const { error } = await supabase
-      .from("session_access_requests")
-      .update({
-        status: data.decision,
-        decided_at: new Date().toISOString(),
-        decided_by: userId,
-      })
-      .eq("id", data.request_id);
-    if (error) throw new Error(error.message);
-
-    // Look up the host's display name so the notification reads
-    // "Approved by Alex" instead of a generic title.
     const { data: hostProf } = await supabase
       .from("profiles")
       .select("display_name, username")
@@ -1788,27 +1796,27 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
       .maybeSingle();
     const hostName =
       (hostProf as any)?.display_name ?? (hostProf as any)?.username ?? "the host";
-    const sessTitle = (req as any).sessions?.title ?? "";
-
+    const sessTitle = (sess as any)?.title ?? "";
     const decisionTitle =
       data.decision === "approved"
         ? `Access approved by ${hostName}`
         : `Access declined by ${hostName}`;
+
     await supabase.rpc("create_notification", {
-      _user_id: req.user_id,
+      _user_id: requesterId,
       _type: "session_access_decision",
       _title: decisionTitle,
       _body: sessTitle,
-      _link: `/sessions/${req.session_id}`,
+      _link: `/sessions/${sessionId}`,
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
       await notifyUsers({
-        userIds: [req.user_id as string],
+        userIds: [requesterId],
         category: "sessions",
         title: decisionTitle,
         body: sessTitle,
-        url: `/sessions/${req.session_id}`,
+        url: `/sessions/${sessionId}`,
         source: "sessions.decideAccessRequest",
         event: "session_join_request_decided",
         dedupeKey: `session_access_decision:${data.request_id}:${data.decision}`,
@@ -1816,8 +1824,9 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[decideAccessRequest] notify failed", (e as Error).message);
     }
-    return { ok: true };
+    return { ok: true, changed: true };
   });
+
 
 export const listMyAccessRequests = createServerFn({ method: "POST" })
   .inputValidator((d: { limit?: number }) =>
