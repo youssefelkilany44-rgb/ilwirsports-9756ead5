@@ -11,8 +11,9 @@
  *  - Smooth easing when the venue changes (animated flyTo)
  *
  * Honest data only:
- *  - Distance + ETA derived from haversine + a deterministic 32 km/h average
- *    urban driving speed (clearly an estimate).
+ *  - Distance is haversine (straight-line) — labelled as such. No ETA is
+ *    shown because we have no routing provider wired; a hardcoded average
+ *    speed would fabricate drive-time.
  *  - Stats (sessions this month, popularity, top sport) come from a real
  *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
  */
@@ -115,10 +116,9 @@ export function VenueLiveMapCard({
     return haversine(userLat, userLng, lat!, lng!);
   }, [hasVenue, lat, lng, userLat, userLng]);
 
-  const etaMin = useMemo(() => {
-    if (distanceKm == null) return null;
-    return Math.max(1, Math.round((distanceKm / AVG_URBAN_KMH) * 60));
-  }, [distanceKm]);
+  // ETA intentionally removed — no routing provider is wired, so any
+  // "~X min" figure would be a hardcoded-speed fabrication. Distance below
+  // is honest straight-line haversine and is labelled as such.
 
   // ── Live stats (real, server-side count) ─────────────────────────
   const fetchStats = useServerFn(getVenueLiveStatsFn);
@@ -461,9 +461,9 @@ export function VenueLiveMapCard({
               <span className="text-[11px] font-semibold text-pearl">
                 {formatDistance(distanceKm) ?? "—"}
               </span>
-              <span className="h-3 w-px bg-white/15" />
-              <Clock className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-              <span className="text-[11px] font-semibold text-pearl">~{etaMin} min</span>
+              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                straight-line
+              </span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -649,7 +649,7 @@ export function VenueLiveMapCard({
                   <p className="truncate text-xs text-mist">{venueCity || venueAddress || "Live venue"}</p>
                   {distanceKm != null && (
                     <p className="mt-1 text-[11px] text-mist">
-                      {formatDistance(distanceKm)} away · ~{etaMin} min by car
+                      {formatDistance(distanceKm)} away · straight-line from your location
                     </p>
                   )}
                 </div>

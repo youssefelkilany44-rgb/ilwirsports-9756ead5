@@ -621,7 +621,10 @@ export function PremiumSessionMap(props: Props) {
 
   // Derived
   const dist = userPos ? haversineKm(userPos, { lat, lng }) : null;
-  const driveMin = dist != null ? Math.max(1, Math.round((dist / 35) * 60)) : null;
+  // Drive-time intentionally removed — no routing provider is wired, so a
+  // fixed-speed estimate would fabricate ETA. Distance below is haversine
+  // and is labelled as straight-line.
+  const driveMin: number | null = null;
   const qibla = useMemo(() => qiblaBearing({ lat, lng }), [lat, lng]);
   const qiblaRound = Math.round(qibla);
 
@@ -852,10 +855,13 @@ export function PremiumSessionMap(props: Props) {
             </div>
           )}
           {dist != null && (
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold backdrop-blur-xl">
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-gold/30 bg-gold/10 px-3 py-1 text-[11px] font-semibold text-gold backdrop-blur-xl"
+              title="Straight-line distance from your location"
+            >
               <Navigation className="h-3 w-3" />
               <span>{dist.toFixed(1)} km</span>
-              {driveMin && <span className="opacity-80">· {driveMin} min</span>}
+              <span className="opacity-70">· straight-line</span>
             </div>
           )}
         </div>
