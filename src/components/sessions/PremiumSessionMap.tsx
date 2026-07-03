@@ -1043,7 +1043,7 @@ export function PremiumSessionMap(props: Props) {
         {/* Mosque */}
         {mosque && (
           <a
-            href={`https://www.google.com/maps/dir/?api=1&destination=${mosque.lat},${mosque.lng}`}
+            href={buildVenueDirectionsUrl({ latitude: mosque.lat, longitude: mosque.lng, venueName: "Nearest masjid" }) ?? "#"}
             target="_blank"
             rel="noopener noreferrer"
             className="rounded-2xl border border-gold/20 bg-gradient-to-br from-gold/10 to-transparent p-3 active:scale-[0.99]"
