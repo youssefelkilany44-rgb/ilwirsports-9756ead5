@@ -70,10 +70,11 @@ type Props = {
   session: SessionLite;
 };
 
+type EditorSection = "essentials" | "schedule";
+
 type View =
   | "menu"
-  | "edit"
-  | "reschedule"
+  | "editor"
   | "venue"
   | "note"
   | "history"
