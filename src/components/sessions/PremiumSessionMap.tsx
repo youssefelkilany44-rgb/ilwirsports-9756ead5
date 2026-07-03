@@ -726,8 +726,12 @@ export function PremiumSessionMap(props: Props) {
   };
   const t = toneClasses[riskTone];
 
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-  const geoUrl = `geo:${lat},${lng}?q=${lat},${lng}(${encodeURIComponent(venueName ?? title)})`;
+  const directionsHref = buildVenueDirectionsUrl({
+    latitude: lat,
+    longitude: lng,
+    venueName: venueName ?? title,
+    formattedAddress: venueAddress ?? null,
+  });
 
   return (
     <div className="relative">
