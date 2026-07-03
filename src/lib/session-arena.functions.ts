@@ -1076,7 +1076,10 @@ export const finalizeSessionArena = createServerFn({ method: "POST" })
     const decorate = (e: { id: string; n: number } | null) =>
       e ? { user_id: e.id, count: e.n, display_name: pmap.get(e.id)?.display_name ?? "Player" } : null;
 
-    // Notify participants once
+    // Notify participants once — only on the real first-time transition,
+    // never on a repeat/no-op call, so users aren't spammed on retry.
+    if (!alreadyFinalized)
+
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
       const { data: parts } = await supabase
