@@ -38,6 +38,7 @@ import {
   getSessionChangeHistory,
 } from "@/lib/session-manage.functions";
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
+import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
 type SessionLite = {
   id: string;
@@ -356,6 +357,14 @@ function EditView({
   const [fee, setFee] = useState(String((session.fee_cents / 100).toFixed(2)));
   const [minSkill, setMinSkill] = useState(session.min_skill ?? "");
 
+  const dirty =
+    title.trim() !== session.title ||
+    (description.trim() || null) !== (session.description ?? null) ||
+    parseInt(capacity, 10) !== session.capacity ||
+    Math.round(parseFloat(fee || "0") * 100) !== session.fee_cents ||
+    (minSkill || null) !== (session.min_skill ?? null);
+  const guard = useDirtyGuard({ dirty });
+
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
@@ -435,7 +444,10 @@ function EditView({
           <option value="pro">Pro</option>
         </select>
       </Field>
-      <Actions onBack={onBack} onSave={() => mut.mutate()} saving={mut.isPending} />
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
+      <Actions onBack={() => guard(onBack)} onSave={() => mut.mutate()} saving={mut.isPending} saveDisabled={!dirty} />
     </div>
   );
 }
@@ -457,6 +469,13 @@ function RescheduleView({
   const update = useServerFn(updateSessionFields);
   const [start, setStart] = useState(isoToLocalInput(session.start_at));
   const [end, setEnd] = useState(isoToLocalInput(session.end_at));
+
+  const startIso = start ? localInputToIso(start) : null;
+  const endIso = end ? localInputToIso(end) : null;
+  const dirty =
+    (startIso ?? null) !== (session.start_at ?? null) ||
+    (endIso ?? null) !== (session.end_at ?? null);
+  const guard = useDirtyGuard({ dirty });
 
   const mut = useMutation({
     mutationFn: () => {
@@ -498,11 +517,15 @@ function RescheduleView({
           onChange={(e) => setEnd(e.target.value)}
         />
       </Field>
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
       <Actions
-        onBack={onBack}
+        onBack={() => guard(onBack)}
         onSave={() => mut.mutate()}
         saving={mut.isPending}
         saveLabel="Reschedule"
+        saveDisabled={!dirty}
       />
     </div>
   );
@@ -537,6 +560,16 @@ function VenueView({
   );
   const [attemptedSave, setAttemptedSave] = useState(false);
 
+  const dirty =
+    (venue.venue_id ?? null) !== (session.venue_id ?? null) ||
+    (venue.venue_name.trim() || null) !== (session.venue_name ?? null) ||
+    (venue.venue_address.trim() || null) !== (session.venue_address ?? null) ||
+    (venue.venue_city ?? null) !== (session.venue_city ?? null) ||
+    (venue.lat ?? null) !== (session.lat ?? null) ||
+    (venue.lng ?? null) !== (session.lng ?? null) ||
+    venue.venue_type !== session.venue_type;
+  const guard = useDirtyGuard({ dirty });
+
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
@@ -563,7 +596,7 @@ function VenueView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
-  const saveDisabled = !validity.valid || !validity.ready || mut.isPending;
+  const saveDisabled = !dirty || !validity.valid || !validity.ready || mut.isPending;
 
   return (
     <div
@@ -586,8 +619,11 @@ function VenueView({
       {!validity.ready && (
         <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
       )}
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
       <Actions
-        onBack={onBack}
+        onBack={() => guard(onBack)}
         onSave={() => {
           setAttemptedSave(true);
           if (!validity.valid) {
