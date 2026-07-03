@@ -7,6 +7,17 @@
  * Internal / test / needs_classification / orphaned (no classification row)
  * accounts are excluded unless the caller explicitly passes
  * `includeInternalTest = true` AND is authorized staff.
+ *
+ * Slice 3 semantic truth rules enforced here:
+ *  - Onboarding completion uses immutable `profiles.onboarded_at` only.
+ *  - First session join / first attendance are per-player earliest ever;
+ *    ongoing later activity is labelled distinctly.
+ *  - "Player requested support" requires a player-authored support message.
+ *    Staff-created empty threads are excluded.
+ *  - Payment attention uses `payment_audit_logs` transition rows; a
+ *    persistently pending row cannot re-emit as a fresh event every poll.
+ *  - Every event carries a stable id derived from the source row +
+ *    timestamp so 30s polling does not duplicate.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -56,6 +67,7 @@ export type PulseSummary = {
   onboardingCompletedToday: number;
   firstAttendanceToday: number;
   openSupport: number;
+  pendingPaymentsAggregate: number;
   urgentSafety: number;
   scope: "real_only" | "all_accounts";
   generatedAt: string;
@@ -64,10 +76,6 @@ export type PulseSummary = {
   freshness: "polling_30s" | "manual";
 };
 
-/**
- * Real live pulse for the Player Command Center Live tab.
- * Returns aggregate summary + recent events. Refresh model: polling.
- */
 export const getLivePlayerPulse = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d?: { includeInternalTest?: boolean; limit?: number; windowHours?: number }) =>
@@ -97,8 +105,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     const windowStart = new Date(now - windowHours * 60 * 60 * 1000).toISOString();
     const windowEnd = new Date(now).toISOString();
 
-    // Eligible-real predicate: build set from account_classifications where real.
-    const [classRes, presRes, newRes, ondoneRes, joinsRes, attRes, threadsRes, susRes] =
+    const [classRes, presRes, newRes, ondoneRes, joinsRes, attRes, threadsRes, supMsgRes, susRes] =
       await Promise.all([
         supabaseAdmin
           .from("account_classifications")
@@ -111,36 +118,46 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(50000),
         supabaseAdmin
           .from("profiles")
-          .select("id, display_name, username, city, created_at, onboarded, deletion_requested_at, updated_at")
+          .select("id, display_name, username, city, created_at, onboarded, deletion_requested_at")
           .gte("created_at", windowStart)
           .order("created_at", { ascending: false })
           .limit(limit),
+        // Onboarding-completed events come from the immutable onboarded_at
+        // timestamp. Profiles with onboarded_at IS NULL (legacy pre-trigger)
+        // never emit a pulse event and are labelled elsewhere as
+        // "Completion time unavailable for legacy profile".
         supabaseAdmin
           .from("profiles")
-          .select("id, display_name, username, city, updated_at, onboarded")
-          .eq("onboarded", true)
-          .gte("updated_at", windowStart)
-          .order("updated_at", { ascending: false })
+          .select("id, display_name, username, city, onboarded_at")
+          .not("onboarded_at", "is", null)
+          .gte("onboarded_at", windowStart)
+          .order("onboarded_at", { ascending: false })
           .limit(limit),
         supabaseAdmin
           .from("session_participants")
           .select("user_id, session_id, joined_at, status")
           .gte("joined_at", windowStart)
           .order("joined_at", { ascending: false })
-          .limit(limit),
+          .limit(limit * 2),
         supabaseAdmin
           .from("session_participants")
           .select("user_id, session_id, attended_at")
           .not("attended_at", "is", null)
           .gte("attended_at", windowStart)
           .order("attended_at", { ascending: false })
-          .limit(limit),
+          .limit(limit * 2),
         supabaseAdmin
           .from("support_threads")
-          .select("id, user_id, status, created_at, last_message_at, admin_unread_count")
+          .select("id, user_id, status, admin_unread_count")
+          .limit(50000),
+        // Player-authored support messages in window. Staff-created empty
+        // support shells never appear because they have no player message.
+        supabaseAdmin
+          .from("support_messages")
+          .select("id, thread_id, sender_id, sender_role, created_at")
           .gte("created_at", windowStart)
-          .order("created_at", { ascending: false })
-          .limit(limit),
+          .order("created_at", { ascending: true })
+          .limit(limit * 4),
         supabaseAdmin
           .from("user_suspensions")
           .select("id, user_id, reason, created_at, lifted_at")
@@ -168,12 +185,55 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       if (p.last_seen_at && p.last_seen_at >= online) onlineNow++;
     }
 
+    const threadsById = new Map<string, any>(
+      ((threadsRes.data ?? []) as any[]).map((t) => [t.id, t]),
+    );
+
     // Enrich profile-less rows with lightweight identity lookup.
     const idsNeedingProfile = new Set<string>();
     for (const r of (joinsRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
     for (const r of (attRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
-    for (const r of (threadsRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
+    for (const t of (threadsRes.data ?? []) as any[]) if (eligible(t.user_id)) idsNeedingProfile.add(t.user_id);
     for (const r of (susRes.data ?? []) as any[]) if (eligible(r.user_id)) idsNeedingProfile.add(r.user_id);
+
+    // First-ever join / attendance: for each user seen in the window, look up
+    // their earliest join/attendance across all history and only mark it as
+    // "first" when it falls inside the window. Ongoing later activity gets a
+    // distinct non-first label.
+    const joinUserIds = Array.from(
+      new Set(((joinsRes.data ?? []) as any[]).map((r) => r.user_id).filter(Boolean)),
+    );
+    const attUserIds = Array.from(
+      new Set(((attRes.data ?? []) as any[]).map((r) => r.user_id).filter(Boolean)),
+    );
+    const firstJoinByUser = new Map<string, string>();
+    const firstAttByUser = new Map<string, string>();
+    if (joinUserIds.length > 0) {
+      const { data: firsts } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, joined_at")
+        .in("user_id", joinUserIds)
+        .order("joined_at", { ascending: true });
+      for (const r of (firsts ?? []) as any[]) {
+        if (!firstJoinByUser.has(r.user_id) && r.joined_at) {
+          firstJoinByUser.set(r.user_id, r.joined_at);
+        }
+      }
+    }
+    if (attUserIds.length > 0) {
+      const { data: firsts } = await supabaseAdmin
+        .from("session_participants")
+        .select("user_id, attended_at")
+        .in("user_id", attUserIds)
+        .not("attended_at", "is", null)
+        .order("attended_at", { ascending: true });
+      for (const r of (firsts ?? []) as any[]) {
+        if (!firstAttByUser.has(r.user_id) && r.attended_at) {
+          firstAttByUser.set(r.user_id, r.attended_at);
+        }
+      }
+    }
+
     const idsArr = Array.from(idsNeedingProfile);
     const profileMap = new Map<string, { display_name: string | null; username: string | null; city: string | null }>();
     if (idsArr.length > 0) {
@@ -195,31 +255,73 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         .gte("created_at", windowStart)
         .order("created_at", { ascending: false })
         .limit(limit);
+      const extraIds: string[] = [];
       for (const r of (reportsRes.data ?? []) as any[]) {
-        if (r.reported_user_id && eligible(r.reported_user_id))
-          idsNeedingProfile.add(r.reported_user_id);
-      }
-      if (idsNeedingProfile.size > idsArr.length) {
-        const missing = Array.from(idsNeedingProfile).filter((x) => !profileMap.has(x));
-        if (missing.length > 0) {
-          const { data: extra } = await supabaseAdmin
-            .from("profiles")
-            .select("id, display_name, username, city")
-            .in("id", missing);
-          for (const p of (extra ?? []) as any[])
-            profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
+        if (r.reported_user_id && eligible(r.reported_user_id) && !profileMap.has(r.reported_user_id)) {
+          extraIds.push(r.reported_user_id);
         }
+      }
+      if (extraIds.length > 0) {
+        const { data: extra } = await supabaseAdmin
+          .from("profiles")
+          .select("id, display_name, username, city")
+          .in("id", extraIds);
+        for (const p of (extra ?? []) as any[])
+          profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
       }
     }
 
-    // Payment attention (mod/admin only, aggregate not row detail).
-    let openPayments = 0;
+    // Payment attention: real transitions come from payment_audit_logs. Never
+    // emit "attention" from a static pending row — that would repeat every
+    // 30s poll. Aggregate pending count is kept as a separate metric.
+    let paymentAudits: any[] = [];
+    let pendingPaymentsAggregate = 0;
     if (canSeePayments) {
-      const { count } = await supabaseAdmin
-        .from("participant_payments")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
-      openPayments = count ?? 0;
+      const [{ data: audits }, { count: pendingCount }] = await Promise.all([
+        supabaseAdmin
+          .from("payment_audit_logs")
+          .select("id, payment_id, session_id, actor_id, action, previous_status, new_status, created_at")
+          .gte("created_at", windowStart)
+          .order("created_at", { ascending: false })
+          .limit(limit),
+        supabaseAdmin
+          .from("participant_payments")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending"),
+      ]);
+      paymentAudits = audits ?? [];
+      pendingPaymentsAggregate = pendingCount ?? 0;
+
+      const paymentIds = Array.from(
+        new Set(paymentAudits.map((r) => r.payment_id).filter(Boolean)),
+      );
+      const paymentOwnerById = new Map<string, { user_id: string; session_id: string | null }>();
+      if (paymentIds.length > 0) {
+        const { data: pays } = await supabaseAdmin
+          .from("participant_payments")
+          .select("id, user_id, session_id")
+          .in("id", paymentIds);
+        for (const p of (pays ?? []) as any[]) {
+          paymentOwnerById.set(p.id, { user_id: p.user_id, session_id: p.session_id });
+        }
+      }
+      // Attach owner + queue profile lookups.
+      for (const r of paymentAudits) {
+        const owner = paymentOwnerById.get(r.payment_id);
+        r.__owner = owner ?? null;
+        if (owner?.user_id && eligible(owner.user_id) && !profileMap.has(owner.user_id)) {
+          idsArr.push(owner.user_id);
+        }
+      }
+      const missing = idsArr.filter((x) => !profileMap.has(x));
+      if (missing.length > 0) {
+        const { data: extra } = await supabaseAdmin
+          .from("profiles")
+          .select("id, display_name, username, city")
+          .in("id", missing);
+        for (const p of (extra ?? []) as any[])
+          profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
+      }
     }
 
     const events: PulseEvent[] = [];
@@ -228,9 +330,8 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       events.push(ev);
     };
 
-    // Account created + onboarding completed + closure requests.
+    // Account created + onboarding closure requests.
     let newToday = 0;
-    let onboardingCompletedToday = 0;
     for (const p of (newRes.data ?? []) as any[]) {
       const profile = { display_name: p.display_name, username: p.username, city: p.city };
       if (eligible(p.id) && p.created_at >= dayStart) newToday++;
@@ -259,12 +360,16 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         });
       }
     }
+
+    // Onboarding completed — immutable source, per-player one-shot.
+    let onboardingCompletedToday = 0;
     for (const p of (ondoneRes.data ?? []) as any[]) {
-      if (eligible(p.id) && p.updated_at >= dayStart) onboardingCompletedToday++;
+      if (!p.onboarded_at) continue;
+      if (eligible(p.id) && p.onboarded_at >= dayStart) onboardingCompletedToday++;
       push({
-        id: `onb:${p.id}:${p.updated_at}`,
-        ts: p.updated_at,
-        source: "profiles.onboarded",
+        id: `onb:${p.id}`,
+        ts: p.onboarded_at,
+        source: "profiles.onboarded_at",
         action: "Onboarding completed",
         user_id: p.id,
         display_name: p.display_name,
@@ -274,32 +379,25 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       });
     }
 
+    // Session joins — distinguish first-ever vs ongoing.
+    const emittedFirstJoin = new Set<string>();
     for (const r of (joinsRes.data ?? []) as any[]) {
       const profile = profileMap.get(r.user_id) ?? { display_name: null, username: null, city: null };
+      const firstTs = firstJoinByUser.get(r.user_id);
+      const isFirst =
+        firstTs && r.joined_at === firstTs && !emittedFirstJoin.has(r.user_id);
+      if (isFirst) emittedFirstJoin.add(r.user_id);
       push({
-        id: `join:${r.user_id}:${r.session_id}:${r.joined_at}`,
+        id: isFirst
+          ? `firstjoin:${r.user_id}`
+          : `join:${r.user_id}:${r.session_id}:${r.joined_at}`,
         ts: r.joined_at,
         source: "session_participants.joined_at",
-        action: r.status === "waitlisted" ? "Waitlisted for session" : "Joined session",
-        user_id: r.user_id,
-        display_name: profile.display_name,
-        username: profile.username,
-        city: profile.city,
-        entity_href: `/sessions/${r.session_id}`,
-        entity_label: "session",
-        severity: "info",
-      });
-    }
-    let firstAttendanceToday = 0;
-    for (const r of (attRes.data ?? []) as any[]) {
-      if (!r.attended_at) continue;
-      if (eligible(r.user_id) && r.attended_at >= dayStart) firstAttendanceToday++;
-      const profile = profileMap.get(r.user_id) ?? { display_name: null, username: null, city: null };
-      push({
-        id: `att:${r.user_id}:${r.session_id}:${r.attended_at}`,
-        ts: r.attended_at,
-        source: "session_participants.attended_at",
-        action: "Attended session (confirmed)",
+        action: isFirst
+          ? "First session joined"
+          : r.status === "waitlist"
+          ? "Waitlisted for session"
+          : "Joined a session",
         user_id: r.user_id,
         display_name: profile.display_name,
         username: profile.username,
@@ -310,21 +408,101 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       });
     }
 
-    let openSupport = 0;
-    for (const t of (threadsRes.data ?? []) as any[]) {
-      if (t.status === "open" && eligible(t.user_id)) openSupport++;
-      const profile = profileMap.get(t.user_id) ?? { display_name: null, username: null, city: null };
+    // Attendance — distinguish first-ever check-in vs ongoing.
+    let firstAttendanceToday = 0;
+    const emittedFirstAtt = new Set<string>();
+    for (const r of (attRes.data ?? []) as any[]) {
+      if (!r.attended_at) continue;
+      const firstTs = firstAttByUser.get(r.user_id);
+      const isFirst =
+        firstTs && r.attended_at === firstTs && !emittedFirstAtt.has(r.user_id);
+      if (isFirst) emittedFirstAtt.add(r.user_id);
+      if (isFirst && eligible(r.user_id) && r.attended_at >= dayStart) firstAttendanceToday++;
+      const profile = profileMap.get(r.user_id) ?? { display_name: null, username: null, city: null };
       push({
-        id: `sup:${t.id}`,
-        ts: t.created_at,
-        source: "support_threads",
-        action: "Support conversation opened",
-        user_id: t.user_id,
+        id: isFirst
+          ? `firstatt:${r.user_id}`
+          : `att:${r.user_id}:${r.session_id}:${r.attended_at}`,
+        ts: r.attended_at,
+        source: "session_participants.attended_at",
+        action: isFirst ? "First attendance (confirmed)" : "Checked in to a session",
+        user_id: r.user_id,
         display_name: profile.display_name,
         username: profile.username,
         city: profile.city,
-        severity: t.admin_unread_count > 0 ? "warn" : "info",
+        entity_href: `/sessions/${r.session_id}`,
+        entity_label: "session",
+        severity: "info",
       });
+    }
+
+    // Support — only player-authored messages, first per thread in window.
+    // Staff replies and empty staff-created shells never appear here.
+    let openSupport = 0;
+    const seenSupportThread = new Set<string>();
+    for (const m of (supMsgRes.data ?? []) as any[]) {
+      const thread = threadsById.get(m.thread_id);
+      if (!thread) continue;
+      const isPlayerAuthored = m.sender_id === thread.user_id;
+      if (!isPlayerAuthored) continue;
+      if (seenSupportThread.has(m.thread_id)) continue;
+      seenSupportThread.add(m.thread_id);
+      const profile = profileMap.get(thread.user_id) ?? { display_name: null, username: null, city: null };
+      push({
+        id: `sup:${m.thread_id}:${m.id}`,
+        ts: m.created_at,
+        source: "support_messages (player-authored)",
+        action: "Player requested support",
+        user_id: thread.user_id,
+        display_name: profile.display_name,
+        username: profile.username,
+        city: profile.city,
+        severity: thread.admin_unread_count > 0 ? "warn" : "info",
+      });
+    }
+    for (const t of (threadsRes.data ?? []) as any[]) {
+      if (t.status === "open" && eligible(t.user_id)) openSupport++;
+    }
+
+    // Payment audit transitions (admin/mod only).
+    if (canSeePayments) {
+      for (const r of paymentAudits) {
+        const owner = r.__owner as { user_id: string; session_id: string | null } | null;
+        if (!owner?.user_id) continue;
+        const profile = profileMap.get(owner.user_id) ?? { display_name: null, username: null, city: null };
+        const ns = r.new_status ?? r.action;
+        let action = "Payment updated";
+        let severity: "info" | "warn" | "urgent" = "info";
+        if (ns === "pending" && (r.previous_status == null || r.previous_status === "")) {
+          action = "Payment submitted for review";
+        } else if (ns === "approved") {
+          action = "Payment approved";
+        } else if (ns === "rejected") {
+          action = "Payment rejected";
+          severity = "warn";
+        } else if (ns === "reupload_requested") {
+          action = "Payment needs attention";
+          severity = "warn";
+        } else if (ns === "refunded" || r.action === "refund") {
+          action = "Refund processed";
+        } else if (ns === "pending") {
+          action = "Payment needs attention";
+          severity = "warn";
+        }
+        push({
+          id: `payaudit:${r.id}`,
+          ts: r.created_at,
+          source: "payment_audit_logs",
+          action,
+          user_id: owner.user_id,
+          display_name: profile.display_name,
+          username: profile.username,
+          city: profile.city,
+          entity_href: owner.session_id ? `/sessions/${owner.session_id}` : null,
+          entity_label: owner.session_id ? "session" : null,
+          severity,
+        });
+      }
     }
 
     let urgentSafety = 0;
@@ -362,10 +540,16 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       }
     }
 
-    events.sort((a, b) => (a.ts < b.ts ? 1 : -1));
-    const trimmed = events.slice(0, limit);
+    // Dedupe defence: keep only first occurrence of each stable id.
+    const seenId = new Set<string>();
+    const unique = events.filter((e) => {
+      if (seenId.has(e.id)) return false;
+      seenId.add(e.id);
+      return true;
+    });
+    unique.sort((a, b) => (a.ts < b.ts ? 1 : -1));
+    const trimmed = unique.slice(0, limit);
 
-    // Recompute newToday from profile rows in day window (all vs eligible).
     const summary: PulseSummary = {
       onlineNow,
       active7d,
@@ -373,7 +557,8 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       new7d: (newRes.data ?? []).filter((p: any) => eligible(p.id) && p.created_at >= d7).length,
       onboardingCompletedToday,
       firstAttendanceToday,
-      openSupport: canSeePayments ? openSupport + openPayments : openSupport,
+      openSupport,
+      pendingPaymentsAggregate,
       urgentSafety,
       scope: includeInternalTest ? "all_accounts" : "real_only",
       generatedAt: new Date().toISOString(),
@@ -394,10 +579,12 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
 
 // -----------------------------------------------------------------------------
 // Growth Atlas — city drilldown panel.
-// Reuses the same eligibility predicate + presence source as getAdminUsersGeo.
 // -----------------------------------------------------------------------------
 
+/** Staff-facing Operations Map threshold. Aggregate use only. */
 export const PRIVACY_MIN_CITY_COUNT = 3;
+/** Screenshot-safe Showcase Mode threshold — never publish below this. */
+export const SHOWCASE_MIN_CITY_COUNT = 5;
 
 export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -424,6 +611,9 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
     const dayStart = new Date(now - 24 * 60 * 60 * 1000).toISOString();
 
     const [profRes, classRes, presRes, prefsRes, sportsRes] = await Promise.all([
+      // City source is `profiles.city` (free text, user-entered). Rows with
+      // NULL/empty city are bucketed as "Location not available" — never
+      // silently mapped to an inferred city.
       supabaseAdmin
         .from("profiles")
         .select("id, city, created_at, onboarded")
@@ -486,7 +676,8 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
       openSupport = count ?? 0;
     }
 
-    const belowThreshold = cityRows.length < PRIVACY_MIN_CITY_COUNT;
+    const belowOperationsThreshold = cityRows.length < PRIVACY_MIN_CITY_COUNT;
+    const belowShowcaseThreshold = cityRows.length < SHOWCASE_MIN_CITY_COUNT;
 
     return {
       city: data.city,
@@ -498,8 +689,11 @@ export const getGrowthAtlasCityDrill = createServerFn({ method: "POST" })
       onboardingRate,
       topSports,
       openSupport,
-      belowThreshold,
+      belowThreshold: belowOperationsThreshold, // back-compat
+      belowOperationsThreshold,
+      belowShowcaseThreshold,
       privacyThreshold: PRIVACY_MIN_CITY_COUNT,
+      showcaseThreshold: SHOWCASE_MIN_CITY_COUNT,
       generatedAt: new Date().toISOString(),
       scope: includeInternalTest ? "all_accounts" : "real_only",
     };
