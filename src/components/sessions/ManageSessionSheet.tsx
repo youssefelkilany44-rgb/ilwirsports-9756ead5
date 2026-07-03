@@ -370,42 +370,48 @@ function UnifiedEditorView({
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
 
-  // Essentials draft
-  const [title, setTitle] = useState(session.title);
-  const [description, setDescription] = useState(session.description ?? "");
-  const [capacity, setCapacity] = useState(String(session.capacity));
-  const [fee, setFee] = useState(String((session.fee_cents / 100).toFixed(2)));
-  const [minSkill, setMinSkill] = useState(session.min_skill ?? "");
+  // Canonical editor model — single source of truth for draft + diff.
+  const [snapshot, setSnapshot] = useState<SessionDraftSnapshot>(() =>
+    snapshotFromSession(session),
+  );
+  const [draft, setDraft] = useState<SessionDraft>(() =>
+    draftFromSnapshot(snapshotFromSession(session)),
+  );
 
-  // Schedule draft
-  const [start, setStart] = useState(isoToLocalInput(session.start_at));
-  const [end, setEnd] = useState(isoToLocalInput(session.end_at));
+  // If the persisted session prop changes underneath us AND the editor has
+  // no local edits, adopt the new baseline. If dirty, leave draft alone —
+  // the stale-session banner (below) surfaces the divergence.
+  useEffect(() => {
+    const nextSnap = snapshotFromSession(session);
+    setSnapshot((prev) => {
+      const noLocalEdits = Object.keys(computeSessionDraftDiff(draft, prev)).length === 0;
+      if (noLocalEdits) setDraft(draftFromSnapshot(nextSnap));
+      return nextSnap;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.title, session.description, session.capacity, session.fee_cents, session.min_skill, session.start_at, session.end_at]);
 
-  const startIso = start ? localInputToIso(start) : null;
-  const endIso = end ? localInputToIso(end) : null;
+  // Named aliases so existing JSX bindings remain unchanged.
+  const title = draft.title;
+  const setTitle = (v: string) => setDraft((d) => ({ ...d, title: v }));
+  const description = draft.description;
+  const setDescription = (v: string) => setDraft((d) => ({ ...d, description: v }));
+  const capacity = draft.capacity;
+  const setCapacity = (v: string) => setDraft((d) => ({ ...d, capacity: v }));
+  const fee = draft.fee;
+  const setFee = (v: string) => setDraft((d) => ({ ...d, fee: v }));
+  const minSkill = draft.minSkill;
+  const setMinSkill = (v: string) => setDraft((d) => ({ ...d, minSkill: v }));
+  const start = draft.startLocal;
+  const setStart = (v: string) => setDraft((d) => ({ ...d, startLocal: v }));
+  const end = draft.endLocal;
+  const setEnd = (v: string) => setDraft((d) => ({ ...d, endLocal: v }));
+
+  const startIso = localInputToIsoModel(start);
+  const endIso = localInputToIsoModel(end);
   const endBeforeStart = !!(startIso && endIso && new Date(endIso) < new Date(startIso));
 
-  // Real diff — canonical source of truth for dirty / save
-  const patch = useMemo(() => {
-    const p: Record<string, unknown> = {};
-    if (title.trim() !== session.title) p.title = title.trim();
-    if ((description.trim() || null) !== (session.description ?? null))
-      p.description = description.trim() || null;
-    const capNum = parseInt(capacity, 10);
-    if (Number.isFinite(capNum) && capNum !== session.capacity) p.capacity = capNum;
-    const feeNum = Math.round(parseFloat(fee || "0") * 100);
-    if (Number.isFinite(feeNum) && feeNum !== session.fee_cents) p.fee_cents = feeNum;
-    const skill = minSkill || null;
-    if (skill !== (session.min_skill ?? null)) p.min_skill = skill;
-    if (startIso && startIso !== session.start_at) p.start_at = startIso;
-    if ((endIso ?? null) !== (session.end_at ?? null)) p.end_at = endIso;
-    return p;
-  }, [
-    title, description, capacity, fee, minSkill, startIso, endIso,
-    session.title, session.description, session.capacity, session.fee_cents,
-    session.min_skill, session.start_at, session.end_at,
-  ]);
-
+  const patch = useMemo(() => computeSessionDraftDiff(draft, snapshot), [draft, snapshot]);
   const dirty = Object.keys(patch).length > 0;
   const guard = useDirtyGuard({ dirty });
 
@@ -430,9 +436,10 @@ function UnifiedEditorView({
             ? "Update sent to squad"
             : "Saved",
       );
-      // Persisted server result is authoritative — invalidate every surface
-      // that reads this session so cards / details / host panels update
-      // without a manual refresh.
+      // Reset baseline from the persisted server result — no local-first.
+      const nextSnap = applyPersistedSessionResult(snapshot, res);
+      setSnapshot(nextSnap);
+      setDraft(draftFromSnapshot(nextSnap));
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
@@ -443,14 +450,8 @@ function UnifiedEditorView({
     onError: (e: any) => toast.error(e?.message ?? "Couldn't save"),
   });
 
-  // Change Impact — only real, source-backed effects from updateSessionFields.
-  const impact: string[] = [];
-  if (patch.title) impact.push("Title change is announced to joined players.");
-  if (patch.start_at || patch.end_at) impact.push("Time change notifies the squad (push + chat).");
-  if (patch.capacity !== undefined) impact.push("Capacity change re-evaluates waitlist promotion.");
-  if (patch.fee_cents !== undefined) impact.push("Fee change is visible to players immediately.");
-  if (patch.description !== undefined && impact.length === 0)
-    impact.push("Cosmetic edit — no notification sent.");
+  const impact = computeChangeImpact(patch);
+
 
   const jumpTo = (section: EditorSection) => {
     const el = section === "schedule" ? scheduleRef.current : essentialsRef.current;
