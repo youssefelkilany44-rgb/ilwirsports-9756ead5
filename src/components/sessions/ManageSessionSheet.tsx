@@ -248,14 +248,14 @@ function MenuView({
     {
       icon: Pencil,
       label: "Edit session",
-      hint: "Title, fee, capacity, level",
-      onClick: () => setView("edit"),
+      hint: "Title, description, capacity, fee, level",
+      onClick: () => openEditor("essentials"),
     },
     {
       icon: CalendarClock,
       label: "Reschedule",
       hint: "Move kickoff or end time",
-      onClick: () => setView("reschedule"),
+      onClick: () => openEditor("schedule"),
     },
     {
       icon: MapPin,
