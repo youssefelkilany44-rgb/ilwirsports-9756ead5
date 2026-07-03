@@ -45,6 +45,7 @@ function RequestsConsole() {
         </div>
       </header>
 
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/requests" />
       <SessionAccessRequestsSection sessionId={sessionId} />
     </div>
   );
