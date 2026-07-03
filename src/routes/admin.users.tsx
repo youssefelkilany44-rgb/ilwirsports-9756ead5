@@ -885,6 +885,9 @@ function PlayerCommandSheet({
                 <TabsTrigger value="roles">
                   <UserCog className="mr-1 h-3 w-3" /> Roles
                 </TabsTrigger>
+                <TabsTrigger value="lifecycle">
+                  <Heart className="mr-1 h-3 w-3" /> Lifecycle
+                </TabsTrigger>
               </TabsList>
 
               <div className="mt-3">
