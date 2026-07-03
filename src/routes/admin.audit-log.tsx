@@ -141,6 +141,7 @@ function AdminAuditLogPage() {
 
   return (
     <div className="p-5 md:p-8">
+      <AdminSurfaceGuide routePattern="/admin/audit-log" />
       <AdminTabGuide
         title="Audit log"
         storageKey="audit-log"
