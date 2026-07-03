@@ -470,6 +470,13 @@ function RescheduleView({
   const [start, setStart] = useState(isoToLocalInput(session.start_at));
   const [end, setEnd] = useState(isoToLocalInput(session.end_at));
 
+  const startIso = start ? localInputToIso(start) : null;
+  const endIso = end ? localInputToIso(end) : null;
+  const dirty =
+    (startIso ?? null) !== (session.start_at ?? null) ||
+    (endIso ?? null) !== (session.end_at ?? null);
+  const guard = useDirtyGuard({ dirty });
+
   const mut = useMutation({
     mutationFn: () => {
       const patch: any = {};
