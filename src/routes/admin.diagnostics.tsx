@@ -80,12 +80,7 @@ function DiagnosticsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6 text-emerald-50">
-      <AdminTabGuide
-        title="Admin diagnostics"
-        storageKey="diagnostics"
-        summary="Run health checks across auth, RLS, role grants, and edge functions. Use this first when something feels broken end-to-end before digging into individual tabs."
-        bullets={["Failures here usually indicate a config or migration drift, not a UI bug."]}
-      />
+      <AdminSurfaceGuide routePattern="/admin/diagnostics" />
       <header className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold flex items-center gap-2">
