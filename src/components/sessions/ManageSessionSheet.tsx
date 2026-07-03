@@ -954,6 +954,15 @@ function CancelView({
 /* Shared bits                                                                */
 /* -------------------------------------------------------------------------- */
 
+function SectionHeader({ label, hint }: { label: string; hint?: string }) {
+  return (
+    <div>
+      <p className="font-display text-sm font-bold text-pearl">{label}</p>
+      {hint && <p className="text-[11px] text-mist">{hint}</p>}
+    </div>
+  );
+}
+
 function Field({
   label,
   hint,
