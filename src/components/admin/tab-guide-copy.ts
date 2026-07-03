@@ -164,11 +164,15 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
   "live-pulse": {
     title: "Live Player Pulse",
     summary:
-      "See real player movement, current presence and operational attention across ILWIR. Composed live from profiles + session_participants + support_threads + user_suspensions (+ reports for admin/moderator). No synthetic events.",
+      "Real player movement, presence and operational attention. Composed live from immutable source rows: profiles + profiles.onboarded_at + session_participants + support_messages (player-authored) + payment_audit_logs + user_suspensions (+ reports for admin/moderator). No synthetic events, no repeat firings from unchanged state.",
     bullets: [
       "Freshness: polling every 30 seconds. Realtime is not falsely labelled Live.",
-      "Online now = user_presence.last_seen_at within the last 5 minutes. Active 7d is a separate metric.",
-      "Scope defaults to eligible real players. Internal, Test, Needs classification and orphaned accounts are excluded unless you explicitly toggle Include internal/test.",
+      "Online now = user_presence.last_seen_at within the last 5 minutes (green dot exclusive to this). Active 7d = presence in the last 7 days.",
+      "Onboarding completed uses profiles.onboarded_at, written once on incomplete→complete transition. A later profile edit cannot re-emit the event. Legacy completed profiles show 'Completion time unavailable for legacy profile' and do not fire recent events.",
+      "First session joined / First attendance = earliest ever per player. Ongoing later activity is labelled 'Joined a session' / 'Checked in to a session' — never a second 'first'.",
+      "Player requested support requires a player-authored support_messages row. Staff-created empty threads and staff replies are excluded.",
+      "Payment attention uses payment_audit_logs transitions with stable ids. A pending row that never changes cannot repeat as a fresh event every poll. Pending aggregate is a separate metric.",
+      "Scope defaults to eligible real players. Internal, Test, Needs classification and orphaned accounts are excluded unless you toggle Include internal/test.",
       "Empty means no eligible real-player events in the window — not a health issue.",
       "Audited: opening a player from a pulse row records the same admin_audit_log breadcrumb as directory access.",
     ],
@@ -176,10 +180,10 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
   "growth-atlas": {
     title: "Growth Atlas — Operations Map",
     summary:
-      "City-level aggregate of ILWIR reach. Reuses the existing aggregate globe with truthful real-player-only data — no fake markers, no fake arcs, no invented cities.",
+      "City-level aggregate of ILWIR reach. Real-player-only source data — no fake markers, no fake arcs, no invented cities, no IP inference.",
     bullets: [
-      "Source: profiles.city + user_presence + account_classifications, aggregated server-side.",
-      "Privacy: cities with fewer than 3 eligible real players are hidden by name.",
+      "Source: profiles.city (user-entered) + user_presence + account_classifications. Rows with NULL/empty city are bucketed as 'Location not available' and never mapped to an inferred city.",
+      "Operations privacy threshold: cities with fewer than 3 eligible real players are hidden by name (staff aggregate view only).",
       "Never exposes exact home coordinates or individual-player markers.",
       "Empty = no city aggregates cleared the privacy threshold yet, not a fault.",
       "Click a city to open the City Operations Panel, then jump into Directory filtered by that city.",
@@ -190,7 +194,8 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
     summary:
       "Aggregate operational metrics for a single city. Real players only by default, no names, no exact locations.",
     bullets: [
-      "Source: same aggregate query as the Atlas — profiles + user_presence + support_threads.",
+      "Source: same aggregate query as the Atlas — profiles.city + user_presence + support_threads.",
+      "Online now uses the same 5-minute presence heartbeat rule as everywhere else.",
       "Support and safety counters are gated to admin/moderator roles.",
       "Directory jump preserves the Player Command Center URL state (?tab=directory&city=…).",
     ],
@@ -201,15 +206,17 @@ export const TAB_GUIDES: Record<TabGuideKey, TabGuideCopy> = {
       "Secondary visual mode of Growth Atlas. Uses only truthful eligible aggregate data. If real data is insufficient, an honest empty state is shown — no fake activity.",
     bullets: [
       "Reduced-motion safe. No auto-looping arcs or fake growth animation.",
-      "Screenshot-safe framing: no names, no exact timestamps, no low-count cities.",
+      "Screenshot-safe framing: no names, no exact timestamps, no cities below the Showcase threshold.",
     ],
   },
   "showcase-mode": {
     title: "Showcase Mode",
     summary:
-      "Screenshot-safe view of ILWIR reach. Identities, exact timestamps, support/error detail, payment detail, internal/test/orphaned accounts and low-count cities are hidden.",
+      "Screenshot / social-safe view of ILWIR reach. Identities, exact timestamps, support / error / payment / safety detail, and internal/test/orphaned accounts are hidden. Cities below the Showcase privacy threshold are bucketed into aggregate totals only.",
     bullets: [
       "Data source remains identical to the Operations Map — only the presentation is redacted.",
+      "Showcase privacy threshold = 5 eligible real players per city. Lower-count cities are never named or singled out.",
+      "This is an ILWIR privacy design rule, not a legal certification.",
       "Never claim Live, Verified, Global or Active unless the underlying source proves it.",
       "Numbers reflect eligible real players only.",
     ],

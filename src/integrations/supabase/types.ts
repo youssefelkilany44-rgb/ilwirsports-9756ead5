@@ -4935,6 +4935,7 @@ export type Database = {
           jersey_size: string | null
           journey_dismissed_at: string | null
           onboarded: boolean
+          onboarded_at: string | null
           organizer_approved_at: string | null
           payout_bank_account_encrypted: string | null
           payout_bank_account_last4: string | null
@@ -4970,6 +4971,7 @@ export type Database = {
           jersey_size?: string | null
           journey_dismissed_at?: string | null
           onboarded?: boolean
+          onboarded_at?: string | null
           organizer_approved_at?: string | null
           payout_bank_account_encrypted?: string | null
           payout_bank_account_last4?: string | null
@@ -5005,6 +5007,7 @@ export type Database = {
           jersey_size?: string | null
           journey_dismissed_at?: string | null
           onboarded?: boolean
+          onboarded_at?: string | null
           organizer_approved_at?: string | null
           payout_bank_account_encrypted?: string | null
           payout_bank_account_last4?: string | null

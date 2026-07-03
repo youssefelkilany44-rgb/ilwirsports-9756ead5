@@ -2,7 +2,11 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminUsersGeo } from "@/lib/admin-users-geo.functions";
-import { getGrowthAtlasCityDrill, PRIVACY_MIN_CITY_COUNT } from "@/lib/admin-pulse.functions";
+import {
+  getGrowthAtlasCityDrill,
+  PRIVACY_MIN_CITY_COUNT,
+  SHOWCASE_MIN_CITY_COUNT,
+} from "@/lib/admin-pulse.functions";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { UsersGlobe } from "@/components/admin/UsersGlobe";
@@ -29,11 +33,16 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
   const cities = q.data?.cities ?? [];
   const totals = q.data?.totals ?? ({} as any);
 
-  const safeCities = useMemo(
+  const opsCities = useMemo(
     () => cities.filter((c: any) => c.count >= PRIVACY_MIN_CITY_COUNT),
     [cities],
   );
-  const hiddenCities = cities.length - safeCities.length;
+  const showcaseCities = useMemo(
+    () => cities.filter((c: any) => c.count >= SHOWCASE_MIN_CITY_COUNT),
+    [cities],
+  );
+  const hiddenOpsCities = cities.length - opsCities.length;
+  const hiddenShowcaseCities = cities.length - showcaseCities.length;
 
   const capturedAt = q.data ? new Date().toISOString() : null;
 
@@ -46,7 +55,11 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-900/50 px-2 py-0.5 font-medium text-emerald-100">
             <MapPin className="h-3 w-3" /> {showcase ? "Showcase Mode" : "Operations Map"}
           </span>
-          <span>Privacy threshold: ≥ {PRIVACY_MIN_CITY_COUNT} eligible real players per city</span>
+          <span>
+            {showcase
+              ? `Showcase privacy: ≥ ${SHOWCASE_MIN_CITY_COUNT} eligible real players per city`
+              : `Operations privacy: ≥ ${PRIVACY_MIN_CITY_COUNT} eligible real players per city (staff aggregate view)`}
+          </span>
           {capturedAt && <span className="text-emerald-200/50">Captured {new Date(capturedAt).toLocaleString()}</span>}
         </div>
         <div className="flex items-center gap-2">
@@ -75,12 +88,17 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
       </div>
 
       {showcase ? (
-        <ShowcaseView totals={totals} cities={safeCities} capturedAt={capturedAt} />
+        <ShowcaseView
+          totals={totals}
+          cities={showcaseCities}
+          hiddenCities={hiddenShowcaseCities}
+          capturedAt={capturedAt}
+        />
       ) : (
         <OperationsView
           totals={totals}
-          cities={safeCities}
-          hiddenCities={hiddenCities}
+          cities={opsCities}
+          hiddenCities={hiddenOpsCities}
           onOpenCity={setSelectedCity}
           loading={q.isLoading}
         />
@@ -162,7 +180,7 @@ function OperationsView({
   );
 }
 
-function ShowcaseView({ totals, cities, capturedAt }: { totals: any; cities: any[]; capturedAt: string | null }) {
+function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: any; cities: any[]; hiddenCities: number; capturedAt: string | null }) {
   return (
     <div className="space-y-4 rounded-2xl border border-emerald-900/50 bg-gradient-to-b from-black via-emerald-950/30 to-black p-6 shadow-2xl">
       <div className="text-center">
@@ -189,7 +207,10 @@ function ShowcaseView({ totals, cities, capturedAt }: { totals: any; cities: any
       </div>
 
       <p className="text-center text-[10px] text-emerald-200/40">
-        Identities, exact timestamps, low-count cities, internal/test and orphaned accounts are hidden in Showcase Mode.
+        Identities, exact timestamps, internal/test and orphaned accounts are hidden in Showcase Mode.
+        {hiddenCities > 0
+          ? ` ${hiddenCities} city name${hiddenCities === 1 ? "" : "s"} below the ≥ ${SHOWCASE_MIN_CITY_COUNT} showcase threshold are bucketed into aggregate totals only.`
+          : ""}
       </p>
     </div>
   );

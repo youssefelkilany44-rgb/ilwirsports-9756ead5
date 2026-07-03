@@ -122,13 +122,14 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
 
 function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean }) {
   const cells = [
-    { label: "Online now", value: summary?.onlineNow, hint: "≤5 min heartbeat" },
-    { label: "Active 7d", value: summary?.active7d, hint: "presence in last 7d" },
+    { label: "Online now", value: summary?.onlineNow, hint: "seen within 5 min" },
+    { label: "Active 7d", value: summary?.active7d, hint: "presence in last 7 days" },
     { label: "New today", value: summary?.newToday, hint: "accounts created" },
     { label: "New 7d", value: summary?.new7d, hint: "accounts created" },
-    { label: "Onboarded today", value: summary?.onboardingCompletedToday, hint: "onboarded=true" },
-    { label: "Attended today", value: summary?.firstAttendanceToday, hint: "confirmed attendance" },
-    { label: "Support attention", value: summary?.openSupport, hint: "open threads + pending payments" },
+    { label: "Onboarded today", value: summary?.onboardingCompletedToday, hint: "profiles.onboarded_at" },
+    { label: "First attendance today", value: summary?.firstAttendanceToday, hint: "earliest ever per player" },
+    { label: "Open support", value: summary?.openSupport, hint: "player-initiated threads" },
+    { label: "Pending payments", value: summary?.pendingPaymentsAggregate, hint: "aggregate, not a live event" },
     { label: "Safety attention", value: summary?.urgentSafety, hint: "active suspensions + open reports" },
   ];
   return (
