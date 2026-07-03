@@ -800,6 +800,10 @@ function PlayerCommandSheet({
                 </TabsTrigger>
               </TabsList>
 
+              <div className="mt-3">
+                <AdminSurfaceGuide entryId={`pcc-${sheetTab}`} />
+              </div>
+
               <TabsContent value="overview" className="mt-4 space-y-4">
                 <div className="grid grid-cols-3 gap-2">
                   <Stat label="Hosted" value={detail.counts?.sessionsHosted ?? 0} />
