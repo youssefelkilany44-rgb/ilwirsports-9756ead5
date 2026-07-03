@@ -65,6 +65,7 @@ export type PulseSummary = {
   newToday: number;
   new7d: number;
   onboardingCompletedToday: number;
+  legacyOnboardedUnknownAt: number;
   firstAttendanceToday: number;
   openSupport: number;
   pendingPaymentsAggregate: number;
