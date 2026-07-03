@@ -8,6 +8,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { getHomeCompeteCounts } from "@/lib/leagues.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
 
+const HOME_COMPETE_COUNTS_REV = "server-fn-only-v2";
+
 export function HomeCompeteCard() {
   const { user, isReady } = useAuthReady();
   const fn = useServerFn(getHomeCompeteCounts);
@@ -17,7 +19,7 @@ export function HomeCompeteCard() {
     // before auth is confirmed. The protected server fn is a defence-in-depth
     // second layer — bearer middleware short-circuits any leak.
     enabled: isReady && !!user,
-    queryKey: ["home-compete-counts", user?.id ?? null],
+    queryKey: ["home-compete-counts", HOME_COMPETE_COUNTS_REV, user?.id ?? null],
     staleTime: 60_000,
     retry: false,
     queryFn: () => fn(),
