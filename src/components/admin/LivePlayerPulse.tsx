@@ -113,6 +113,16 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
           <Button size="sm" onClick={() => q.refetch()}>
             <RefreshCw className="mr-1 h-3 w-3" /> Refresh
           </Button>
+          {isAdmin && summary && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => exportPulseSummaryPdf(summary, scopeLabel, fresh.label)}
+              title="Export current Pulse summary to PDF"
+            >
+              <FileDown className="mr-1 h-3 w-3" /> Export PDF
+            </Button>
+          )}
         </div>
       </div>
 
