@@ -720,30 +720,33 @@ function ArenaInner({
         status={state?.status ?? "idle"}
       />
 
-      {/* Arena Operations guide — Radix Dialog handles Escape, focus trap,
-          focus restoration to the trigger, and ARIA. Trigger is a small
-          floating "?" that never blocks scoring controls. */}
-      <Dialog open={arenaGuideOpen} onOpenChange={setArenaGuideOpen}>
-        <button
-          type="button"
-          onClick={() => setArenaGuideOpen(true)}
-          aria-label="Open Arena operations guide"
-          aria-haspopup="dialog"
-          aria-expanded={arenaGuideOpen}
-          className="fixed right-3 top-3 z-[70] grid h-11 w-11 place-items-center rounded-full border border-emerald-500/40 bg-black/50 text-emerald-200 backdrop-blur transition hover:border-emerald-300/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-        >
-          <Info className="h-4 w-4" />
-        </button>
-        <DialogContent className="z-[110] max-h-[85vh] max-w-2xl overflow-y-auto border-emerald-900/40 bg-background p-4">
-          <DialogHeader>
-            <DialogTitle>Arena operations guide</DialogTitle>
-            <DialogDescription>
-              Source, trust and next actions for live scoring. Score entry, attendance, QR and XP are independent.
-            </DialogDescription>
-          </DialogHeader>
-          <AdminSurfaceGuide routePattern="/sessions/$sessionId/arena" />
-        </DialogContent>
-      </Dialog>
+      {/* Arena Operations guide — host/controller only. Participants see the
+          scoring mirror but never host-only operational guidance, rollback
+          details, or score-operation internals. Radix Dialog handles Escape,
+          focus trap, focus restoration, and ARIA. */}
+      {canControl && (
+        <Dialog open={arenaGuideOpen} onOpenChange={setArenaGuideOpen}>
+          <button
+            type="button"
+            onClick={() => setArenaGuideOpen(true)}
+            aria-label="Open Arena operations guide"
+            aria-haspopup="dialog"
+            aria-expanded={arenaGuideOpen}
+            className="fixed right-3 top-3 z-[70] grid h-11 w-11 place-items-center rounded-full border border-emerald-500/40 bg-black/50 text-emerald-200 backdrop-blur transition hover:border-emerald-300/70 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <Info className="h-4 w-4" />
+          </button>
+          <DialogContent className="z-[110] max-h-[85vh] max-w-2xl overflow-y-auto border-emerald-900/40 bg-background p-4">
+            <DialogHeader>
+              <DialogTitle>Arena operations guide</DialogTitle>
+              <DialogDescription>
+                Source, trust and next actions for live scoring. Score entry, attendance, QR and XP are independent.
+              </DialogDescription>
+            </DialogHeader>
+            <AdminSurfaceGuide routePattern="/sessions/$sessionId/arena" />
+          </DialogContent>
+        </Dialog>
+      )}
 
 
 
