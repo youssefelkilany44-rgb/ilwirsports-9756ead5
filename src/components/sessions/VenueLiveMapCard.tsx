@@ -116,10 +116,9 @@ export function VenueLiveMapCard({
     return haversine(userLat, userLng, lat!, lng!);
   }, [hasVenue, lat, lng, userLat, userLng]);
 
-  const etaMin = useMemo(() => {
-    if (distanceKm == null) return null;
-    return Math.max(1, Math.round((distanceKm / AVG_URBAN_KMH) * 60));
-  }, [distanceKm]);
+  // ETA intentionally removed — no routing provider is wired, so any
+  // "~X min" figure would be a hardcoded-speed fabrication. Distance below
+  // is honest straight-line haversine and is labelled as such.
 
   // ── Live stats (real, server-side count) ─────────────────────────
   const fetchStats = useServerFn(getVenueLiveStatsFn);
