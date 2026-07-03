@@ -850,11 +850,14 @@ function NoteView({
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        <span className="block font-semibold text-pearl">One-time player update</span>
-        Sends a system card into session chat and records it in Change History.
-        This is a broadcast — it does not overwrite session settings.
+        <span className="block font-semibold text-pearl">Player update — one-time broadcast</span>
+        Posts a system card in session chat, records a Change History entry,
+        and enqueues an in-app notification for joined, attended, and
+        waitlisted players (host excluded). Push/email delivery depends on
+        each player's notification preferences and is not guaranteed.
+        This does not modify title, time, venue, capacity, fee, or join lock.
       </p>
-      <Field label="Note">
+      <Field label="Message">
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -866,16 +869,33 @@ function NoteView({
           {trimmed.length}/{MAX}
         </p>
       </Field>
-      <Actions
-        onBack={onBack}
-        onSave={() => mut.mutate()}
-        saving={mut.isPending}
-        saveLabel="Send update"
-        saveDisabled={disabled}
-      />
+      {embedded ? (
+        <div className="flex justify-end pt-1">
+          <PremiumButton
+            variant="primary"
+            size="md"
+            loading={mut.isPending}
+            disabled={disabled}
+            onClick={() => mut.mutate()}
+            className="min-h-[44px]"
+          >
+            <Save className="h-4 w-4" />
+            Send update
+          </PremiumButton>
+        </div>
+      ) : (
+        <Actions
+          onBack={onBack}
+          onSave={() => mut.mutate()}
+          saving={mut.isPending}
+          saveLabel="Send update"
+          saveDisabled={disabled}
+        />
+      )}
     </div>
   );
 }
+
 
 
 /* -------------------------------------------------------------------------- */
