@@ -80,6 +80,8 @@ function AdminOrganizersPage() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pt-4">
+        <AdminSurfaceGuide entryId="organizers" />
+
         <div className="mb-3 flex flex-wrap gap-2">
           {(["pending", "needs_info", "approved", "rejected"] as Status[]).map((s) => {
             const on = filter.includes(s);
