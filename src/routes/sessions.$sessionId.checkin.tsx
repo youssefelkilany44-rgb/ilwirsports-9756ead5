@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions/$sessionId/checkin")({
   beforeLoad: async () => requireAuthClient(),
@@ -46,6 +47,8 @@ function CheckinPage() {
         <BackButton fallbackTo="/sessions" />
         <h1 className="font-display text-base font-bold text-pearl">Check in</h1>
       </header>
+
+      <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/checkin" />
 
       <div className="px-5 pt-20 text-center">
         {state === "loading" && (
