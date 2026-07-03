@@ -76,8 +76,24 @@ import {
 } from "@/components/admin/PlayerCommandSheetTabs";
 import { Activity, CalendarDays, CreditCard } from "lucide-react";
 
-type PccTab = "directory" | "live" | "atlas" | "insights";
-const TAB_VALUES: readonly PccTab[] = ["directory", "live", "atlas", "insights"] as const;
+import {
+  PCC_TAB_VALUES,
+  PCC_SHEET_VALUES,
+  isValidPccTab,
+  isValidPccSheet,
+  isValidUuid,
+  type PccTab,
+  type PccSheet,
+} from "@/lib/admin-operations-registry";
+
+const KIND_VALUES = ["", "real", "internal", "test", "needs_classification"] as const;
+type KindFilter = (typeof KIND_VALUES)[number];
+
+// Q param bounds — keep URLs readable and safe.
+const Q_MAX = 80;
+const CITY_MAX = 60;
+// ISO-date (YYYY-MM-DD) — validated cheaply without a Date parse round-trip.
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
@@ -87,13 +103,63 @@ export const Route = createFileRoute("/admin/users")({
     ],
   }),
   validateSearch: (s: Record<string, unknown>) => {
-    const raw = typeof s.tab === "string" ? (s.tab as PccTab) : "directory";
-    const tab: PccTab = (TAB_VALUES as readonly string[]).includes(raw)
-      ? (raw as PccTab)
-      : "directory";
-    const userId = typeof s.userId === "string" ? s.userId : undefined;
-    const cityParam = typeof s.city === "string" ? s.city : undefined;
-    return { tab, userId, city: cityParam };
+    const rawTab = typeof s.tab === "string" ? s.tab : "";
+    const tab: PccTab = isValidPccTab(rawTab) ? rawTab : "directory";
+    const rawUserId = typeof s.userId === "string" ? s.userId : "";
+    const userId = isValidUuid(rawUserId) ? rawUserId : undefined;
+    // Sheet is meaningless without a valid userId — sanitized out.
+    const rawSheet = typeof s.sheet === "string" ? s.sheet : "";
+    const sheet: PccSheet | undefined =
+      userId && isValidPccSheet(rawSheet) ? rawSheet : undefined;
+    const cityParam =
+      typeof s.city === "string" && s.city.length <= CITY_MAX
+        ? s.city.trim() || undefined
+        : undefined;
+    const qParam =
+      typeof s.q === "string" && s.q.length <= Q_MAX ? s.q.trim() || undefined : undefined;
+    const signupSince =
+      typeof s.signupSince === "string" && DATE_RE.test(s.signupSince)
+        ? s.signupSince
+        : undefined;
+    const suspendedOnly = s.suspendedOnly === true || s.suspendedOnly === "true" || undefined;
+    const includeInternalTest =
+      s.includeInternalTest === true || s.includeInternalTest === "true" || undefined;
+    const rawKind = typeof s.kind === "string" ? s.kind : "";
+    const kind: Exclude<KindFilter, ""> | undefined =
+      (KIND_VALUES as readonly string[]).includes(rawKind) && rawKind !== ""
+        ? (rawKind as Exclude<KindFilter, "">)
+        : undefined;
+    const pageNum =
+      typeof s.page === "number"
+        ? s.page
+        : typeof s.page === "string"
+          ? Number.parseInt(s.page, 10)
+          : NaN;
+    const page = Number.isFinite(pageNum) && pageNum >= 0 && pageNum < 10000 ? pageNum : undefined;
+
+    return {
+      tab,
+      userId,
+      sheet,
+      city: cityParam,
+      q: qParam,
+      signupSince,
+      suspendedOnly,
+      includeInternalTest,
+      kind,
+      page,
+    } as {
+      tab: PccTab;
+      userId: string | undefined;
+      sheet: PccSheet | undefined;
+      city: string | undefined;
+      q: string | undefined;
+      signupSince: string | undefined;
+      suspendedOnly: true | undefined;
+      includeInternalTest: true | undefined;
+      kind: Exclude<KindFilter, ""> | undefined;
+      page: number | undefined;
+    };
   },
   beforeLoad: async ({ location }) => {
     await requireAdminSession("admin.users.beforeLoad", location.pathname);
