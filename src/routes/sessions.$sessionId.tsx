@@ -39,6 +39,7 @@ import {
   ShieldQuestion,
   LayoutDashboard,
   ArrowRight,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -1386,9 +1387,24 @@ function SessionDetailPageInner() {
               !access.allowed && access.reason === "invite_required";
             const needsApproval =
               access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
+            const joinsLocked = !!(s as any).joins_locked;
             return (
               <div className="flex flex-1 flex-col gap-1">
-                {blocked ? (
+                {joinsLocked ? (
+                  <>
+                    <PremiumButton
+                      variant="ghost"
+                      size="md"
+                      disabled
+                      className="w-full uppercase tracking-[0.22em]"
+                    >
+                      <Lock className="h-3.5 w-3.5" /> Joins locked
+                    </PremiumButton>
+                    <span className="text-center text-[11px] text-mist">
+                      The host has closed joins for this session.
+                    </span>
+                  </>
+                ) : blocked ? (
                   <>
                     <PremiumButton
                       variant="ghost"
