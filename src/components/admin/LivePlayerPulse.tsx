@@ -78,15 +78,25 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
           </span>
           <span>{scopeLabel}</span>
           {summary && (
-            <span className="text-emerald-200/50">
-              Updated {new Date(summary.generatedAt).toLocaleTimeString()}
+            <span
+              className="text-emerald-200/70"
+              title={`Server generatedAt: ${summary.generatedAt}`}
+            >
+              Last updated {new Date(summary.generatedAt).toLocaleTimeString()}
             </span>
+          )}
+          <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-medium ${fresh.tone}`}>
+            {fresh.label}
+          </span>
+          {q.isFetching && !q.isLoading && (
+            <span className="text-emerald-200/50">Refreshing…</span>
           )}
           {q.isError && (
             <span className="inline-flex items-center gap-1 rounded bg-red-900/50 px-2 py-0.5 text-red-100">
               <AlertTriangle className="h-3 w-3" /> Refresh failed
             </span>
           )}
+
         </div>
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 text-[11px] text-emerald-200/70">
