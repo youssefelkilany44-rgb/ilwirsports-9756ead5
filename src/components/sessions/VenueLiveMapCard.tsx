@@ -461,9 +461,9 @@ export function VenueLiveMapCard({
               <span className="text-[11px] font-semibold text-pearl">
                 {formatDistance(distanceKm) ?? "—"}
               </span>
-              <span className="h-3 w-px bg-white/15" />
-              <Clock className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-              <span className="text-[11px] font-semibold text-pearl">~{etaMin} min</span>
+              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                straight-line
+              </span>
             </motion.div>
           )}
         </AnimatePresence>
