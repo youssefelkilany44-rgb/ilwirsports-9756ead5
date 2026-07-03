@@ -597,14 +597,205 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     batch: 2,
     notes: "Do not present this as attendance / scan / trust infrastructure. Rotation, scan attempts and attendance confirmation are separate systems (flex_match_scan_audit, session_participants).",
   }),
-  entry({ id: "venues", routePattern: "/admin/venues", title: "Venues", category: "Venues", classification: "primary_operational",
-    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
-  entry({ id: "venue-coverage", routePattern: "/admin/venue-coverage", title: "Venue Coverage", category: "Venues", classification: "primary_operational",
-    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
-  entry({ id: "venue-coverage-reports", routePattern: "/admin/venue-coverage-reports", title: "Venue Coverage Reports", category: "Venues", classification: "primary_operational",
-    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false }, batch: 2 }),
-  entry({ id: "venue-signals", routePattern: "/admin/venue-signals", title: "Venue Signals", category: "Venues", classification: "diagnostic",
-    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false }, batch: 2 }),
+  entry({
+    id: "venues",
+    routePattern: "/admin/venues",
+    title: "Venues",
+    category: "Venues",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose:
+      "Curate the venue directory used by real sessions, clubs and competitions: search venues, filter by Featured/Verified state, flip Featured/Verified flags, and trigger an on-demand refresh of the discovery signals cache. This is NOT where venues are created — creation happens from the host session flow and community submissions.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "venues (listAdminVenuesFn → SELECT id,name,slug,city,country,ecosystem,featured,verified,is_active,source,popularity_score)",
+      "venue_signals (SELECT trending_score,popular_score,favorites_count,sessions_count,sessions_30d,updated_at joined by venue_id)",
+    ],
+    outputs: [
+      "Filtered venue list (all/featured/verified/unverified) with per-row signal counters",
+      "Toggle Featured/Verified flags one venue at a time",
+      "Trigger refresh_venue_signals RPC (rebuilds venue_signals rollup)",
+    ],
+    actions: [
+      "setVenueAdminFlagsFn → venues.featured/verified UPDATE",
+      "refreshVenueSignalsFn → rpc('refresh_venue_signals') then read latest venue_signals_runs row",
+    ],
+    actionTrace: "traced",
+    auditDestination:
+      "None on flag toggles — setVenueAdminFlagsFn writes venues.featured/verified directly without an admin_audit_log entry. Refresh writes venue_signals_runs (started_at, finished_at, rows_upserted, error) which is the only durable trail.",
+    freshnessModel: "manual",
+    emptyMeaning:
+      "No rows can mean (a) the venue table is empty for this filter, (b) the search string matches nothing, or (c) the filter excludes every row (e.g. 'verified' when nothing is verified yet). It does NOT mean venues are broken.",
+    warningMeaning:
+      "Row shows source='community'/'seed' + verified=false: unreviewed submission. Popularity/trending 0 with sessions_count>0: signals stale — click Refresh signals now. is_active=false rows are hidden from discovery (this admin view still lists them via base query).",
+    failureMeaning:
+      "Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack.",
+    firstFounderAction:
+      "Search for the venue you already know is real, verify its city/country, then flip Verified before Featured. Never Feature a venue that isn't Verified.",
+    safeNextDrilldown: "/admin/venue-signals",
+    dangerousActions: [
+      "Toggling Verified: the venue immediately gains the 'Verified' badge in discovery, session creation and public pages. There is NO admin_audit_log entry — the change is silent.",
+      "Toggling Featured: the venue jumps to the top of Featured tabs across every ecosystem this venue belongs to.",
+    ],
+    rollbackOrRecovery:
+      "Toggle the same switch back off. There is no undo history — record the change externally if you need an audit trail today.",
+    privacyBoundary:
+      "Admin-only route. Row-level venue fields shown here (name, slug, city, country, ecosystem, source, popularity, flags) are all fields that already appear in public discovery. Private venue contact/host notes are NOT surfaced here.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 2,
+    notes:
+      "Missing admin_audit_log write on flag toggles is a real gap — the guide states it plainly rather than pretending the change is audited.",
+  }),
+  entry({
+    id: "venue-coverage",
+    routePattern: "/admin/venue-coverage",
+    title: "Venue Coverage",
+    category: "Venues",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose:
+      "Live ecosystem → country → state → city venue count audit. Answers 'where do we have zero venues right now?' so seeding decisions are data-driven, not vibes. This is the LIVE audit — historical snapshots live at /admin/venue-coverage-reports.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "venues (getVenueCoverageAuditFn → aggregated GROUP BY ecosystem/country/state/city, filtered by is_active + optional country/ecosystem/sportSlug)",
+      "country_sports (default target-market countries used to compute 'countries with zero coverage')",
+    ],
+    outputs: [
+      "Total venues, cities covered, countries covered",
+      "Countries with zero venues (target-market minus covered)",
+      "Cities with zero venues (configured default cities minus covered)",
+      "Per-row ecosystem/country/state/city venue_count table",
+      "CSV / PDF export of the current filter snapshot",
+    ],
+    actions: [
+      "exportVenueCoverageCsv (client-side, no server write)",
+      "exportVenueCoveragePdf (client-side, no server write)",
+      "Refresh (re-runs getVenueCoverageAuditFn with the same filters)",
+    ],
+    actionTrace: "read_only",
+    auditDestination:
+      "None — this surface is read-only. Exports leave no server trail; treat CSV/PDF as personal working documents, not published artifacts.",
+    freshnessModel: "realtime",
+    emptyMeaning:
+      "'No venues match the current filters' means the FILTER is empty, NOT that coverage is healthy. 'Countries w/ 0 venues = 0' only means the configured target-market list is fully covered — it does NOT mean the world is covered. Coverage percentage does NOT exist here and is not computed.",
+    warningMeaning:
+      "'Countries with zero coverage' > 0 and 'Cities with zero coverage' > 0 are the ONLY real warnings on this page — both are literal set-differences against country_sports/configured default cities.",
+    failureMeaning:
+      "Error banner shows the Postgres error; the aggregation query failed. Try narrowing the country/ecosystem filter or check /admin/venue-signals for pipeline failures.",
+    firstFounderAction:
+      "Set the country ISO-2 filter to your priority market, look at Cities with zero coverage, and queue a seeding run from /admin/venue-coverage-reports for the top gap.",
+    safeNextDrilldown: "/admin/venue-coverage-reports",
+    dangerousActions: [],
+    rollbackOrRecovery:
+      "Read-only — nothing to roll back. If the numbers look wrong, click Refresh; if still wrong, check /admin/venue-signals for a failed refresh run.",
+    privacyBoundary:
+      "Aggregate only (counts by ecosystem/country/state/city). No venue names, host identities, or coordinates are exposed here — safe to screenshot for internal weekly reviews. Do NOT include the CSV row-level export in an external share without redacting the venue-source column.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 2,
+    notes:
+      "Ecosystem/country/state/city fields are stored strings on the venues table — this surface does NOT geocode, project onto a map, or derive centroids. Growth Atlas redesign is out of scope for Batch 2B.",
+  }),
+  entry({
+    id: "venue-coverage-reports",
+    routePattern: "/admin/venue-coverage-reports",
+    title: "Venue Coverage Reports",
+    category: "Venues",
+    classification: "primary_operational",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: false, redirect: false, authOnly: false },
+    founderPurpose:
+      "Historical + scheduled venue coverage snapshots and the per-ecosystem seeding job queue. Use this to compare 'today vs last week' coverage totals and to watch seeding runs move through queued → running → completed/failed.",
+    sourceCategory: "account_truth",
+    exactInputSources: [
+      "coverage_reports (listCoverageReportsFn → SELECT id, kind, status, generated_at, totals JSONB)",
+      "venue_seeding_runs (listSeedingRunsFn → SELECT id, ecosystem, country, sport_slug, status, venues_added, queued_at, finished_at, report_id, filtered by status)",
+    ],
+    outputs: [
+      "Scheduled report table: kind, status, venues, zero-country / zero-city counts, generated_at",
+      "Seeding-run table filtered by all/queued/running/completed/failed with ecosystem/country/sport/status/venues-added/timestamps",
+    ],
+    actions: [
+      "Filter seeding runs by status",
+      "Refresh either table (re-runs the server fn)",
+      "Follow report_id link back to the live audit",
+    ],
+    actionTrace: "read_only",
+    auditDestination:
+      "None — this surface only READS coverage_reports and venue_seeding_runs. The daily 02:00 UTC snapshot cron and the seeding pipeline write those rows; nothing on this page mutates them.",
+    freshnessModel: "scheduled",
+    emptyMeaning:
+      "'No coverage reports yet' means the 02:00 UTC daily snapshot has not run in this environment. 'No seeding runs match this filter' means the queue is empty for the selected status — check 'all' before concluding the pipeline is down.",
+    warningMeaning:
+      "Seeding run status='failed' with venues_added=0: the run errored before writing venues. Seeding run stuck in 'running' > a few hours: worker likely died — do NOT re-queue blindly, check /admin/venue-signals for cron health first.",
+    failureMeaning:
+      "Query error surfaces in the table cell as a loading state that never resolves; check server function logs for listCoverageReportsFn / listSeedingRunsFn.",
+    firstFounderAction:
+      "Sort by 'Last run' and confirm the most recent 'completed' snapshot is < 26h old. If it is > 26h, the 02:00 UTC cron missed and coverage numbers on the live audit reflect that.",
+    safeNextDrilldown: "/admin/venue-coverage",
+    dangerousActions: [],
+    rollbackOrRecovery:
+      "Read-only — nothing to roll back. If a seeding run shows the wrong outcome, remediate via the seeding pipeline, not from this UI.",
+    privacyBoundary:
+      "Admin-only aggregate figures and pipeline metadata. No venue names or host identities appear on this route.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 2,
+    notes:
+      "Kicking off a new seeding run is NOT available from this UI — it happens via the seeding pipeline directly. This route is a monitor, not a control panel.",
+  }),
+  entry({
+    id: "venue-signals",
+    routePattern: "/admin/venue-signals",
+    title: "Venue Signals",
+    category: "Venues",
+    classification: "diagnostic",
+    visibility: { sidebar: true, contextual: false, hidden: false, diagnostic: true, redirect: false, authOnly: false },
+    founderPurpose:
+      "Diagnostic surface for the discovery ranking pipeline: cron run history, failures, notification alerts, and a NO-WRITE preview of the proposed rerank (featured → trending → popularity) for a chosen ecosystem/country scope.",
+    sourceCategory: "derived",
+    exactInputSources: [
+      "venue_signals_runs (listVenueSignalsRunsFn → SELECT id, started_at, finished_at, status, triggered_by, rows_upserted, duration_ms, error, filtered by status)",
+      "venue_signals + venues joined in previewVenueRerankFn (no writes) — computes proposed_rank from featured, trending_score, popularity_score",
+      "admin_email_alerts (listVenueSignalsAlertsFn → SELECT created_at, severity, message, failure_count, acknowledged_at, sample, scoped to venue-signals source)",
+    ],
+    outputs: [
+      "Runs table with pill statuses (success/failure/skipped/running) and per-row error dialog",
+      "Preview rerank diff table + CSV export (client-side, no server write)",
+      "Notification delivery log for venue_signals alerts, with raw payload sample",
+    ],
+    actions: [
+      "refreshVenueSignalsFn → rpc('refresh_venue_signals'), then re-reads venue_signals_runs",
+      "previewVenueRerankFn (read-only projection, does NOT write to venues or venue_signals)",
+      "Export preview diff to CSV (client-side Blob download)",
+    ],
+    actionTrace: "traced",
+    auditDestination:
+      "venue_signals_runs (every refresh appends a row with triggered_by='admin_ui' or 'cron', started_at, finished_at, rows_upserted, error). Preview rerank is read-only and leaves NO trail — that is intentional; only the cron-driven refresh mutates venue_signals.",
+    freshnessModel: "scheduled",
+    emptyMeaning:
+      "'No runs recorded yet' means the venue_signals cron has never run in this environment — venue ranking will fall back to raw venue table order. 'No alerts recorded' means no webhook/email alert has fired for venue-signals recently, which is the healthy state.",
+    warningMeaning:
+      "Latest run status='failure': discovery ranking is stale as of started_at. Latest run status='skipped': previous run still holding the advisory lock — usually resolves on its own. severity='critical' alert with acknowledged_at=null: on-call attention required.",
+    failureMeaning:
+      "Refresh error toast surfaces the Postgres error from refresh_venue_signals — the same error appears in the runs table 'Error' column with 'Details' dialog for full payload. The RPC is transactional; a failure leaves venue_signals unchanged.",
+    firstFounderAction:
+      "Confirm the most recent run is 'success' within the last ~1h. If it is 'failure', open Details, copy the error, then check the notification log for a matching alert before triggering a manual Refresh.",
+    safeNextDrilldown: "/admin/venue-coverage",
+    dangerousActions: [
+      "Refresh signals: takes the advisory lock and rebuilds venue_signals for every venue. Safe to click, but if the cron is already running you will get a 'skipped' row rather than an error.",
+    ],
+    rollbackOrRecovery:
+      "The RPC is transactional — a failed refresh leaves the previous venue_signals rollup in place. No manual rollback is needed. Preview rerank never writes, so it has nothing to roll back.",
+    privacyBoundary:
+      "Admin-only. Preview rerank includes venue name/city/country + numeric scores + Featured/Verified flags — same fields already public in discovery. Alert payload samples may contain venue IDs and error stack lines; treat the raw sample as internal-only.",
+    guideStatus: "full_guide",
+    evidenceStatus: "verified",
+    batch: 2,
+    notes:
+      "'Signal' here means DERIVED discovery-ranking inputs (trending_score, popularity_score, favorites/sessions counters), NOT user reports, moderation flags, or 'verified venue' truth. Verification is a separate boolean on venues owned by /admin/venues.",
+  }),
+
   entry({
     id: "leagues",
     routePattern: "/admin/leagues",
