@@ -1427,7 +1427,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit + Phase A fix: route now hard-gates on sessions.host_id === auth.uid() before HostSurfaceGuideSlot mounts. Admin override not applied (parity with /host). Server-side ownership at sessions.functions.ts:1737 (decide) and :1517 (cancel) unchanged. Audit gap unchanged: no admin_audit_log row for approve/reject; only session_access_requests.decided_by/decided_at + notification row. promoteWaitlist runs via public.promote_waitlist trigger, not a route action.",
+    notes: "PART 1 + Phase A + PART 2: route hard-gates on sessions.host_id === auth.uid() before HostSurfaceGuideSlot mounts. Admin override not applied (parity with /host). Server-side ownership at sessions.functions.ts:1737 (decide) and :1517 (cancel) unchanged. Audit gap unchanged: no admin_audit_log row for approve/reject; only session_access_requests.decided_by/decided_at + notification row. Waitlist behaviour proven from source: join_session assigns 'waitlist' when joined_count>=capacity; promote_waitlist trigger auto-promotes oldest waitlist row on any status change/delete. No host manual-promote server fn exists — waitlist promotion is entirely trigger-driven. Approve/reject on session_access_requests operates on private-visibility gate only; it is not attendance and does not seed a session_participants row (join_session must still be called by the requester).",
   }),
   entry({
     id: "host-session-payments",
