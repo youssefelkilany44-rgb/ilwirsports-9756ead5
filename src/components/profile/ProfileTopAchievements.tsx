@@ -2,9 +2,10 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import { Trophy, Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles, ArrowRight, RefreshCw } from "lucide-react";
 import { getMyAchievements } from "@/lib/achievements.functions";
 import { useAuthReady } from "@/hooks/use-user-id";
+import { logQueryError } from "@/lib/query-logger";
 
 /**
  * Profile section: top 3 most recently unlocked badges from the real
@@ -18,14 +19,22 @@ import { useAuthReady } from "@/hooks/use-user-id";
 export function ProfileTopAchievements() {
   const { user, isReady } = useAuthReady();
   const fn = useServerFn(getMyAchievements);
-  const { data } = useQuery({
+  const { data, error, isError, isFetching, refetch } = useQuery({
     queryKey: ["achievements-rewards", user?.id ?? null],
     queryFn: () => fn(),
     enabled: isReady && !!user,
     retry: false,
+    throwOnError: false,
     staleTime: 60_000,
   });
 
+  React.useEffect(() => {
+    if (!isError || !error) return;
+    logQueryError(["achievements-rewards", user?.id ?? null], error, {
+      source: "profile-top-achievements",
+      extra: { route: "/_tabs/profile" },
+    });
+  }, [error, isError, user?.id]);
 
   const top = React.useMemo(() => {
     const earned = (data?.achievements ?? []).filter((a: any) => a.unlocked);
@@ -38,6 +47,34 @@ export function ProfileTopAchievements() {
     });
     return earned.slice(0, 3);
   }, [data?.achievements]);
+
+  if (!isReady || !user) return null;
+
+  if (isError) {
+    return (
+      <section className="mx-5 mt-4 rounded-2xl border border-border bg-card p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+              Top Badges
+            </p>
+            <p className="mt-1 text-[12px] text-mist">
+              Badges couldn't load right now.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} />
+            Retry
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   if (!top.length) return null;
 

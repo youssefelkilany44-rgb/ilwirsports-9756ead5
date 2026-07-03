@@ -12,6 +12,8 @@ import { getMyAchievements, setBadgePin, setDeenBadgesPublic, getDeenBadgesPubli
 import { copyTextWithFallback } from "@/lib/clipboard";
 import { BackButton } from "@/components/navigation/BackButton";
 import { APP_ORIGIN } from "@/lib/routes";
+import { useAuthReady } from "@/hooks/use-user-id";
+import { logQueryError } from "@/lib/query-logger";
 
 export const Route = createFileRoute("/rewards/achievements")({
   beforeLoad: () => requireAuthClient(),
@@ -39,13 +41,25 @@ export const Route = createFileRoute("/rewards/achievements")({
   component: AchievementsPage });
 
 function AchievementsPage() {
+  const { user, isReady } = useAuthReady();
   const fn = useServerFn(getMyAchievements);
-  const { data, isLoading } = useQuery({
-    queryKey: ["achievements-rewards"],
+  const { data, error, isError, isFetching, isLoading, refetch } = useQuery({
+    queryKey: ["achievements-rewards", user?.id ?? null],
     queryFn: () => fn(),
-    retry: false });
+    enabled: isReady && !!user,
+    retry: false,
+    throwOnError: false,
+  });
 
   const { reduced } = useMotionPreference();
+
+  React.useEffect(() => {
+    if (!isError || !error) return;
+    logQueryError(["achievements-rewards", user?.id ?? null], error, {
+      source: "rewards-achievements-route",
+      extra: { route: "/rewards/achievements" },
+    });
+  }, [error, isError, user?.id]);
 
   // Celebrate freshly-unlocked badges (once per response).
   const celebratedRef = React.useRef<string>("");
@@ -115,12 +129,33 @@ function AchievementsPage() {
         </motion.div>
       </section>
 
+      {isError && (
+        <section className="px-5 pt-6">
+          <div className="rounded-2xl border border-border bg-card p-5 text-center">
+            <p className="font-display text-sm font-bold text-pearl">
+              Couldn't load achievements
+            </p>
+            <p className="mt-1 text-[12px] text-mist">
+              Your badges are safe. Try again in a moment.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="mt-4 inline-flex items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-pearl disabled:opacity-60"
+            >
+              Retry
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="px-5 pt-6">
         <h2 className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
           Achievements
         </h2>
 
-        {isLoading && (
+        {(isLoading || !isReady) && (
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
@@ -131,7 +166,7 @@ function AchievementsPage() {
           </div>
         )}
 
-        {!isLoading &&
+        {!isLoading && !isError &&
           Object.entries(grouped).map(([cat, items]) => (
             <div key={cat} className="mt-4">
               <div className="mb-2 flex items-center justify-between">
@@ -154,13 +189,13 @@ function AchievementsPage() {
           Recent Points
         </h2>
         <div className="mt-3 space-y-2">
-          {(data?.ledger ?? []).length === 0 && (
+          {!isError && (data?.ledger ?? []).length === 0 && (
             <p className="rounded-2xl border border-border bg-card p-4 text-center text-[12px] text-mist">
               No reward points yet. Join sessions, host, or log Deen to start
               earning.
             </p>
           )}
-          {(data?.ledger ?? []).map((l: any) => (
+          {!isError && (data?.ledger ?? []).map((l: any) => (
             <div
               key={l.id}
               className="flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-3"
