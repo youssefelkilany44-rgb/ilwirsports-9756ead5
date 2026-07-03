@@ -195,9 +195,12 @@ function AdminMissionControl() {
         </p>
       </header>
 
+      <AdminSurfaceGuide routePattern="/admin" />
+
       <KpiCards />
 
       <RecentActivityFeed />
+
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Live surfaces</h2>
