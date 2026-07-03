@@ -177,31 +177,102 @@ export function LivePlayerPulse({ includeInternalTest, onToggleInternalTest, onO
 }
 
 function SummaryStrip({ summary, loading }: { summary?: any; loading: boolean }) {
+  const legacyCount = typeof summary?.legacyOnboardedUnknownAt === "number" ? summary.legacyOnboardedUnknownAt : 0;
+  const onbToday = summary?.onboardingCompletedToday;
+  const onbHint =
+    legacyCount > 0
+      ? `profiles.onboarded_at · ${legacyCount} legacy profile${legacyCount === 1 ? "" : "s"}: ${LEGACY_ONBOARDED_LABEL}`
+      : "profiles.onboarded_at (legacy → unavailable)";
+  const onbEmptyLabel =
+    !loading && (onbToday === 0 || onbToday === undefined) && legacyCount > 0
+      ? LEGACY_ONBOARDED_LABEL
+      : null;
+
   const cells = [
-    { label: "Online now", value: summary?.onlineNow, hint: "seen within 5 min" },
-    { label: "Active 7d", value: summary?.active7d, hint: "presence in last 7 days" },
-    { label: "New today", value: summary?.newToday, hint: "accounts created" },
-    { label: "New 7d", value: summary?.new7d, hint: "accounts created" },
-    { label: "Onboarded today", value: summary?.onboardingCompletedToday, hint: "profiles.onboarded_at (legacy → unavailable)" },
-    { label: "First attendance today", value: summary?.firstAttendanceToday, hint: "earliest ever per player" },
-    { label: "Open support", value: summary?.openSupport, hint: "player-initiated threads" },
-    { label: "Pending payments", value: summary?.pendingPaymentsAggregate, hint: "aggregate, not a live event" },
-    { label: "Safety attention", value: summary?.urgentSafety, hint: "active suspensions + open reports" },
+    { key: "onlineNow", label: "Online now", value: summary?.onlineNow, hint: "seen within 5 min" },
+    { key: "active7d", label: "Active 7d", value: summary?.active7d, hint: "presence in last 7 days" },
+    { key: "newToday", label: "New today", value: summary?.newToday, hint: "accounts created" },
+    { key: "new7d", label: "New 7d", value: summary?.new7d, hint: "accounts created" },
+    { key: "onbToday", label: "Onboarded today", value: onbToday, hint: onbHint, emptyLabel: onbEmptyLabel },
+    { key: "firstAtt", label: "First attendance today", value: summary?.firstAttendanceToday, hint: "earliest ever per player" },
+    { key: "support", label: "Open support", value: summary?.openSupport, hint: "player-initiated threads" },
+    { key: "payments", label: "Pending payments", value: summary?.pendingPaymentsAggregate, hint: "aggregate, not a live event" },
+    { key: "safety", label: "Safety attention", value: summary?.urgentSafety, hint: "active suspensions + open reports" },
   ];
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
       {cells.map((c) => (
-        <div key={c.label} className="rounded-lg border border-emerald-900/40 bg-emerald-950/30 px-3 py-2">
+        <div
+          key={c.key}
+          className="rounded-lg border border-emerald-900/40 bg-emerald-950/30 px-3 py-2"
+          title={c.hint}
+        >
           <div className="text-[10px] uppercase tracking-wider text-emerald-200/50">{c.label}</div>
           <div className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-50">
             {loading ? "—" : c.value ?? 0}
           </div>
           <div className="text-[10px] text-emerald-200/40">{c.hint}</div>
+          {(c as any).emptyLabel && (
+            <div className="mt-1 text-[10px] italic text-amber-200/70">{(c as any).emptyLabel}</div>
+          )}
         </div>
       ))}
     </div>
   );
 }
+
+function exportPulseSummaryPdf(summary: any, scopeLabel: string, freshnessLabel: string) {
+  const doc = new jsPDF({ unit: "pt", format: "a4" });
+  const now = new Date();
+  doc.setFontSize(16);
+  doc.text("ILWIR · Live Player Pulse Summary", 40, 48);
+  doc.setFontSize(10);
+  doc.setTextColor(90);
+  doc.text(`Exported: ${now.toLocaleString()}`, 40, 66);
+  doc.text(`Server generatedAt: ${summary?.generatedAt ?? "—"}`, 40, 80);
+  doc.text(`Window: ${summary?.windowStart ?? "—"} → ${summary?.windowEnd ?? "—"}`, 40, 94);
+  doc.text(`Scope: ${scopeLabel}`, 40, 108);
+  doc.text(`Freshness: ${freshnessLabel}`, 40, 122);
+
+  const legacyCount = typeof summary?.legacyOnboardedUnknownAt === "number" ? summary.legacyOnboardedUnknownAt : 0;
+
+  autoTable(doc, {
+    startY: 140,
+    head: [["Metric", "Value", "Notes"]],
+    body: [
+      ["Online now (5m)", String(summary?.onlineNow ?? 0), "Presence heartbeat within 5 min"],
+      ["Active 7d", String(summary?.active7d ?? 0), "Presence in last 7 days"],
+      ["New today", String(summary?.newToday ?? 0), "Accounts created today"],
+      ["New 7d", String(summary?.new7d ?? 0), "Accounts created in 7d"],
+      [
+        "Onboarded today",
+        String(summary?.onboardingCompletedToday ?? 0),
+        legacyCount > 0 ? LEGACY_ONBOARDED_LABEL + ` (${legacyCount} legacy)` : "profiles.onboarded_at",
+      ],
+      ["First attendance today", String(summary?.firstAttendanceToday ?? 0), "Earliest ever per player"],
+      ["Open support", String(summary?.openSupport ?? 0), "Player-initiated threads"],
+      ["Pending payments", String(summary?.pendingPaymentsAggregate ?? 0), "Aggregate, not a live event"],
+      ["Safety attention", String(summary?.urgentSafety ?? 0), "Active suspensions + open reports"],
+      ["Legacy onboarded (unknown time)", String(legacyCount), LEGACY_ONBOARDED_LABEL],
+    ],
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [16, 76, 52] },
+  });
+
+  doc.setFontSize(8);
+  doc.setTextColor(120);
+  const y = (doc as any).lastAutoTable?.finalY ?? 200;
+  doc.text(
+    "Real players only unless scope indicates otherwise. Legacy onboarded profiles predate the profiles.onboarded_at trigger and never fire a live onboarding-completed event.",
+    40,
+    y + 20,
+    { maxWidth: 515 },
+  );
+
+  doc.save(`ilwir-live-pulse-${now.toISOString().replace(/[:.]/g, "-")}.pdf`);
+}
+
+
 
 function PulseRow({ ev, highlight, onOpenPlayer }: { ev: PulseEvent; highlight: boolean; onOpenPlayer: (id: string) => void }) {
   const sev =
