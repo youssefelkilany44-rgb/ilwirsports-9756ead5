@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { RefreshCw, CalendarClock, ListChecks } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 /**
  * Admin: Coverage Reports history + Venue Seeding progress.
