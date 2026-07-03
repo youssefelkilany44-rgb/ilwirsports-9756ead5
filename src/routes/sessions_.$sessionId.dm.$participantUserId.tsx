@@ -322,7 +322,7 @@ function DmThreadPage() {
     <div className="flex min-h-dvh flex-col bg-background">
       {/* Header */}
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/60 bg-background/95 px-4 py-3 backdrop-blur-md">
-        <BackButton fallbackTo="/sessions" />
+        <BackButton fallbackTo={`/sessions/${sessionId}`} />
         <div className="flex min-w-0 items-center gap-3">
           <PlayerAvatar
             userId={peer?.id}

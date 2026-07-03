@@ -1149,7 +1149,7 @@ function ChatPage() {
 
         <div className="relative px-3 pt-3 pb-2.5">
           <div className="flex items-start gap-3">
-            <BackButton fallbackTo="/sessions" />
+            <BackButton fallbackTo={`/sessions/${sessionId}`} />
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">

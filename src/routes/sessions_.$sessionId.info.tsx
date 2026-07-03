@@ -395,7 +395,7 @@ function SessionInfoPage() {
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-white/10 bg-background/70 px-3 py-3 backdrop-blur-xl">
         <div className="flex items-center gap-3">
-          <BackButton fallbackTo="/sessions" />
+          <BackButton fallbackTo={`/sessions/${sessionId}`} />
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-mist">
               Session info
