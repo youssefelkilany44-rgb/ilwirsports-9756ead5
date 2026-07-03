@@ -1612,7 +1612,7 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit + Phase A fix: Arena keeps participant read/mirror access (canControl derives host from server) and now hides the host-only Operations guide behind `canControl`. No route-level auth guard was added because participant view is legitimate and canControl already governs every host-only surface (controls + guide). Ownership at mutation level is enforced by server-fn checks against session_match_state + public.session_scorekeepers.",
+    notes: "PART 5F closed: arena_finalize_atomic + session_arena_finalization_audit provide atomic finalized_at transition with actor history. Repeated finalize is a no-op ({noop:true}, no audit row, no duplicate MVP/leaderboard/notification side effects — gated by !alreadyFinalized in finalizeSessionArena). Arena score/clock events are NOT attendance and NOT payment and NOT QR — those remain independent truth surfaces. Arena finalization does NOT create official competition standings or Honours unless a competition source explicitly consumes it (none currently does). MVP banking (session_mvp_awards), leaderboard increments, and participant notifications fire once on the first successful finalize only. Host-Not-Playing retains Arena authority through sessions.host_id — no participant row required. No-show is NOT yet canonical truth; Arena finalize does not label absentees.",
   }),
   entry({
     id: "host-session-chat",
