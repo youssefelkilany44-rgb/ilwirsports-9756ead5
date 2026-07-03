@@ -18,6 +18,7 @@ import {
   listCompetitionsPendingReview,
   decideCompetitionReview,
 } from "@/lib/organizer.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/competitions-queue")({
   head: () => ({ meta: [{ title: "Competitions Review · ILWIR Admin" }, { name: "robots", content: "noindex" }] }),
