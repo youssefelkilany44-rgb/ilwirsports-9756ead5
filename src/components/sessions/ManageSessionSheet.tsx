@@ -420,8 +420,10 @@ function UnifiedEditorView({
   const dirty = Object.keys(patch).length > 0;
   const guard = useDirtyGuard({ dirty });
 
+  const communicationRef = React.useRef<HTMLDivElement | null>(null);
   const essentialsRef = React.useRef<HTMLDivElement | null>(null);
   const scheduleRef = React.useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const el = initialSection === "schedule" ? scheduleRef.current : essentialsRef.current;
     el?.scrollIntoView({ block: "start", behavior: "auto" });
