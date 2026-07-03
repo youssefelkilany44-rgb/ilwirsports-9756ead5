@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -144,6 +145,7 @@ function ClientErrorsPage() {
 
   return (
     <div className="space-y-4 p-4 md:p-6">
+      <AdminSurfaceGuide routePattern="/admin/errors" />
       <AdminTabGuide
         title="Client errors"
         storageKey="errors-v2"

@@ -62,6 +62,7 @@ import {
   type LinterWarningRow,
   type ScanMetaRow,
 } from "@/lib/admin-security-findings.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/security-findings")({
   beforeLoad: ({ location }) =>
@@ -275,6 +276,7 @@ function SecurityFindingsScreen() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
+      <AdminSurfaceGuide routePattern="/admin/security-findings" />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">

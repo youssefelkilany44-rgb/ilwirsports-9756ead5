@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -140,6 +141,7 @@ function AdminAuditLogPage() {
 
   return (
     <div className="p-5 md:p-8">
+      <AdminSurfaceGuide routePattern="/admin/audit-log" />
       <AdminTabGuide
         title="Audit log"
         storageKey="audit-log"
