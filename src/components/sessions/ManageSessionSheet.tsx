@@ -59,15 +59,15 @@ type Props = {
   session: SessionLite;
 };
 
-type EditorSection = "essentials" | "schedule";
+type EditorSection = "essentials" | "schedule" | "communication";
 
 type View =
   | "menu"
   | "editor"
   | "venue"
-  | "note"
   | "history"
   | "cancel";
+
 
 function isoToLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -111,12 +111,11 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
             ? "Session command editor"
             : view === "venue"
               ? "Update venue"
-              : view === "note"
-                ? "Player note"
-                : view === "history"
-                  ? "Change history"
-                  : "Cancel session"
+              : view === "history"
+                ? "Change history"
+                : "Cancel session"
       }
+
     >
       {view === "menu" && (
         <MenuView
@@ -141,13 +140,8 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
           onBack={() => setView("menu")}
         />
       )}
-      {view === "note" && (
-        <NoteView
-          session={session}
-          onDone={onClose}
-          onBack={() => setView("menu")}
-        />
-      )}
+      {/* Player note now lives inside UnifiedEditorView → Communication section. */}
+
       {view === "history" && (
         <HistoryView session={session} onBack={() => setView("menu")} />
       )}
@@ -255,9 +249,10 @@ function MenuView({
     {
       icon: MessageSquareText,
       label: "Post player note",
-      hint: "Calm broadcast to the squad",
-      onClick: () => setView("note"),
+      hint: "System chat card + Change History + notify joined/attended/waitlist",
+      onClick: () => openEditor("communication"),
     },
+
     {
       icon: locked ? LockOpen : Lock,
       label: locked ? "Reopen joins" : "Lock joins",
@@ -425,12 +420,20 @@ function UnifiedEditorView({
   const dirty = Object.keys(patch).length > 0;
   const guard = useDirtyGuard({ dirty });
 
+  const communicationRef = React.useRef<HTMLDivElement | null>(null);
   const essentialsRef = React.useRef<HTMLDivElement | null>(null);
   const scheduleRef = React.useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
-    const el = initialSection === "schedule" ? scheduleRef.current : essentialsRef.current;
+    const el =
+      initialSection === "schedule"
+        ? scheduleRef.current
+        : initialSection === "communication"
+          ? communicationRef.current
+          : essentialsRef.current;
     el?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [initialSection]);
+
 
   const mut = useMutation({
     mutationFn: () => {
@@ -464,23 +467,29 @@ function UnifiedEditorView({
 
 
   const jumpTo = (section: EditorSection) => {
-    const el = section === "schedule" ? scheduleRef.current : essentialsRef.current;
+    const el =
+      section === "schedule"
+        ? scheduleRef.current
+        : section === "communication"
+          ? communicationRef.current
+          : essentialsRef.current;
     el?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
   const rail: Array<{
-    key: EditorSection | "venue" | "communication" | "history" | "danger";
+    key: EditorSection | "venue" | "history" | "danger";
     label: string;
     status: "active" | "deferred";
     deferredCopy?: string;
   }> = [
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
+    { key: "communication", label: "Communication", status: "active" },
     { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
-    { key: "communication", label: "Communication", status: "deferred", deferredCopy: "Player update lives in the Manage menu → Post player note" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
+
 
   // Stale-session detection: server row (session prop) has diverged from
   // the editor baseline (snapshot) while the draft is dirty. When clean,
@@ -523,7 +532,7 @@ function UnifiedEditorView({
                 key={s.key}
                 type="button"
                 onClick={() =>
-                  (s.key === "essentials" || s.key === "schedule") && jumpTo(s.key)
+                  (s.key === "essentials" || s.key === "schedule" || s.key === "communication") && jumpTo(s.key)
                 }
                 className="shrink-0 rounded-lg border border-border bg-card/50 px-3 py-2 text-left text-[12px] text-pearl transition hover:border-emerald-core/60"
               >
@@ -655,6 +664,21 @@ function UnifiedEditorView({
           )}
         </div>
       </section>
+
+      {/* COMMUNICATION --------------------------------------------------- */}
+      <section ref={communicationRef} className="space-y-3">
+        <SectionHeader
+          label="Communication"
+          hint="Send a one-time player update (separate from Save changes)"
+        />
+        <NoteView
+          session={session}
+          embedded
+          onDone={onDone}
+          onBack={() => {}}
+        />
+      </section>
+
 
       {/* CHANGE IMPACT --------------------------------------------------- */}
       {impact.length > 0 && (
@@ -812,11 +836,14 @@ function NoteView({
   session,
   onBack,
   onDone,
+  embedded = false,
 }: {
   session: SessionLite;
   onBack: () => void;
   onDone: () => void;
+  embedded?: boolean;
 }) {
+
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
   const [note, setNote] = useState("");
@@ -852,11 +879,14 @@ function NoteView({
   return (
     <div className="space-y-3">
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
-        <span className="block font-semibold text-pearl">One-time player update</span>
-        Sends a system card into session chat and records it in Change History.
-        This is a broadcast — it does not overwrite session settings.
+        <span className="block font-semibold text-pearl">Player update — one-time broadcast</span>
+        Posts a system card in session chat, records a Change History entry,
+        and enqueues an in-app notification for joined, attended, and
+        waitlisted players (host excluded). Push/email delivery depends on
+        each player's notification preferences and is not guaranteed.
+        This does not modify title, time, venue, capacity, fee, or join lock.
       </p>
-      <Field label="Note">
+      <Field label="Message">
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -868,16 +898,33 @@ function NoteView({
           {trimmed.length}/{MAX}
         </p>
       </Field>
-      <Actions
-        onBack={onBack}
-        onSave={() => mut.mutate()}
-        saving={mut.isPending}
-        saveLabel="Send update"
-        saveDisabled={disabled}
-      />
+      {embedded ? (
+        <div className="flex justify-end pt-1">
+          <PremiumButton
+            variant="primary"
+            size="md"
+            loading={mut.isPending}
+            disabled={disabled}
+            onClick={() => mut.mutate()}
+            className="min-h-[44px]"
+          >
+            <Save className="h-4 w-4" />
+            Send update
+          </PremiumButton>
+        </div>
+      ) : (
+        <Actions
+          onBack={onBack}
+          onSave={() => mut.mutate()}
+          saving={mut.isPending}
+          saveLabel="Send update"
+          saveDisabled={disabled}
+        />
+      )}
     </div>
   );
 }
+
 
 
 /* -------------------------------------------------------------------------- */
