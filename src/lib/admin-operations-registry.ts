@@ -182,9 +182,10 @@ export const ADMIN_SIDEBAR_PATHS: readonly string[] = [
 export const ADMIN_QUICK_ACTION_PATHS: readonly string[] = [
   "/admin/users", "/admin/orders", "/admin/payments", "/admin/memberships",
   "/admin/organizers", "/admin/competitions-queue", "/admin/leagues",
-  "/admin/notifications/campaigns", "/admin/announcements", "/admin/audit",
-  "/admin/audit-log",
+  "/admin/notifications/campaigns", "/admin/announcements",
+  "/admin/audit-log", // canonical — legacy /admin/audit removed 2026-07 (Slice A2)
 ];
+
 
 // ---------------------------------------------------------------------------
 // REGISTRY — one entry per reachable admin surface.
@@ -212,7 +213,8 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     safeNextDrilldown: "/admin/analytics",
     rollbackOrRecovery: "Revert admin.index.tsx.",
     privacyBoundary: "Admin-only via admin.tsx guard.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
+
     evidenceStatus: "verified",
     batch: 1,
   }),
@@ -239,7 +241,8 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
     rollbackOrRecovery: "Revert admin.analytics.tsx.",
     privacyBoundary: "Aggregate only; excludes account_kind != 'real'.",
     accountEligibilityRule: "account_kind='real' predicate enforced server-side.",
-    guideStatus: "compact_only",
+    guideStatus: "full_guide",
+
     evidenceStatus: "verified",
     batch: 1,
   }),

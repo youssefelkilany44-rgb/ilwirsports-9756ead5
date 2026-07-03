@@ -15,6 +15,8 @@ import { getAdminAnalytics } from "@/lib/admin.functions";
 import { withLoggedAuthFallback } from "@/lib/auth-fallback-log";
 import { StaffLensKillSwitchCard } from "@/components/staff/StaffLensKillSwitchCard";
 import { ThirdPartyVisibilityCard } from "@/components/admin/ThirdPartyVisibilityCard";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+
 import {
   Trophy,
   Building2,
@@ -193,9 +195,12 @@ function AdminMissionControl() {
         </p>
       </header>
 
+      <AdminSurfaceGuide routePattern="/admin" />
+
       <KpiCards />
 
       <RecentActivityFeed />
+
 
       <section>
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Live surfaces</h2>
@@ -280,7 +285,7 @@ function RecentActivityFeed() {
     <section>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">Recent admin activity</h2>
-        <Link to="/admin/audit" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
+        <Link to="/admin/audit-log" className="text-[11px] text-emerald-300/70 hover:text-emerald-200">View all →</Link>
       </div>
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-emerald-500/15 bg-[#02080a] p-5 text-sm text-emerald-200/50">
@@ -293,7 +298,7 @@ function RecentActivityFeed() {
             return (
               <li key={r.id}>
                 <Link
-                  to="/admin/audit"
+                  to="/admin/audit-log"
                   search={{ focus: r.id } as any}
                   className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-emerald-500/[0.04]"
                   data-testid="admin-hub-activity-row"

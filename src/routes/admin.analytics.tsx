@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -243,16 +243,8 @@ function AdminAnalyticsPage() {
 
   return (
     <div className="p-6 space-y-8">
-      <AdminTabGuide
-        title="Account & Onboarding Analytics"
-        storageKey="analytics-truth-v2"
-        summary="TRUTH LAYER: Accounts are counted from profiles.created_at. Onboarding-complete is profiles.onboarded = true. Browser events help diagnose which onboarding SCREEN a user got stuck on, but missing events do NOT mean the user did not sign up. The synthetic-event backfill is retired."
-        bullets={[
-          "Top cards = real profile data. Everything below is best-effort browser telemetry.",
-          "Amber ‘Telemetry coverage gap’ means the browser event was dropped — investigate the step, don’t fabricate events.",
-          "Date range controls all cards and CSVs together.",
-        ]}
-      />
+      <AdminSurfaceGuide routePattern="/admin/analytics" />
+
       <div
         role="status"
         aria-live="polite"

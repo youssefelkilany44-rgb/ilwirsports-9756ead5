@@ -10,6 +10,7 @@ import { createFileRoute, useRouter, Link } from "@tanstack/react-router";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { useMemo } from "react";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import {
   ADMIN_OPERATIONS_REGISTRY,
   ADMIN_SIDEBAR_PATHS,
@@ -17,6 +18,7 @@ import {
   buildCoverageReport,
   resolveAdminRoute,
 } from "@/lib/admin-operations-registry";
+
 
 export const Route = createFileRoute("/admin/operations-coverage")({
   beforeLoad: ({ location }) =>
@@ -57,7 +59,10 @@ function OperationsCoveragePage() {
         </p>
       </header>
 
+      <AdminSurfaceGuide routePattern="/admin/operations-coverage" />
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
         <Stat label="Reachable /admin routes" value={reachable.length} />
         <Stat label="Registry entries" value={report.registryCount} />
         <Stat
