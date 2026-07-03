@@ -14,6 +14,7 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
