@@ -267,7 +267,7 @@ function SessionDetailPageInner() {
   const joinedCount = participants.filter((p) => p.status === "joined" || p.status === "attended").length;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
-  const isJoinedPlayer = !isHost && !!myPart && myPart.status === "joined";
+  const isJoinedPlayer = !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
   const [playerShareOpen, setPlayerShareOpen] = useState(false);
 
   // ── Parse ?r=<token> referral param once auth is hydrated; credit the
