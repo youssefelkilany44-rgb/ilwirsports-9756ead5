@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { Maximize2, Minimize2, Volume2, VolumeX, X, Crown, QrCode, RotateCcw, Loader2, Minus, Plus, Wifi, WifiOff, RefreshCw, Trophy, Sparkles, Share2, ListChecks, Info } from "lucide-react";
 import { ArenaAuditList } from "@/components/sessions/ArenaAuditList";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import {
