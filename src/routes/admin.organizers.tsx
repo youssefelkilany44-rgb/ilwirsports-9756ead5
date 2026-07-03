@@ -18,6 +18,7 @@ import {
 import { requireAdminSession } from "@/lib/admin-guard";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
 import { BackButton } from "@/components/navigation/BackButton";
+import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 
 export const Route = createFileRoute("/admin/organizers")({
   beforeLoad: async ({ location }) => {
