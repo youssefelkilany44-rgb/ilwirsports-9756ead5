@@ -1061,7 +1061,8 @@ export const listMySessions = createServerFn({ method: "POST" })
     const { data: parts } = await supabase
       .from("session_participants")
       .select("session:session_id(*, sports(name,slug))")
-      .eq("user_id", userId);
+      .eq("user_id", userId)
+      .in("status", ["joined", "attended"]);
     const joined = (parts ?? [])
       .map((p: any) => p.session)
       .filter((s: any) => {
