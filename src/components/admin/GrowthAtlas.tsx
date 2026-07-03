@@ -180,7 +180,7 @@ function OperationsView({
   );
 }
 
-function ShowcaseView({ totals, cities, capturedAt }: { totals: any; cities: any[]; capturedAt: string | null }) {
+function ShowcaseView({ totals, cities, hiddenCities, capturedAt }: { totals: any; cities: any[]; hiddenCities: number; capturedAt: string | null }) {
   return (
     <div className="space-y-4 rounded-2xl border border-emerald-900/50 bg-gradient-to-b from-black via-emerald-950/30 to-black p-6 shadow-2xl">
       <div className="text-center">
