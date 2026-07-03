@@ -1622,12 +1622,13 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
       "Upload chat-media storage (RLS-gated)",
     ],
     actionTrace: "traced",
-    auditDestination: "No dedicated moderation audit table for chat as of current source. Moderation actions live via host_* RPCs (host_lock_chat, host_unlock_chat, host_end_chat, host_delete_message, host_pin_message), not chat-writer audit.",
-    privacyBoundary: "Participant-shared. beforeLoad = requireAuthClient(). Component then computes canAccess = (auth uid === host_id) OR (session_participants.status IN ('joined','attended')) at src/routes/sessions_.$sessionId.chat.tsx:265-275 and sets `allowed` state. Guide renders unconditionally (line 1131) before the canAccess check completes — non-participants briefly see the guide but never message content. All chat writes are RLS-gated by public.can_access_session_chat (20260513204835 migration collapses two permissive INSERT policies into one that requires user_id=auth.uid() AND can_access_session_chat AND NOT is_suspended) so non-participants cannot post.",
+    auditDestination: "session_chat_moderation_audit (append-only). Each host moderation RPC (host_lock_chat, host_unlock_chat, host_end_chat, host_pin_message, host_delete_message) writes exactly one audit row in the same transaction as the state change. Normal messages/reactions/reads are NOT audited — they are their own operational history. Message body/media URLs are never copied into the audit row.",
+    privacyBoundary: "Participant-shared. beforeLoad = requireAuthClient(). Component then computes canAccess = (auth uid === host_id) OR (session_participants.status IN ('joined','attended')) at src/routes/sessions_.$sessionId.chat.tsx:265-275 and sets `allowed` state. Host chat moderation authority derives from sessions.host_id (is_session_host), NOT from a participant row — Host-Not-Playing sessions (include_host=false, no host participant row) retain full moderation control. All chat writes are RLS-gated by public.can_access_session_chat. Audit reads are host-or-staff only.",
     guideStatus: "full_guide",
     evidenceStatus: "source_read_only",
     batch: "host_operations",
-    notes: "PART 1 audit: participant-shared with component-level canAccess check. host-only host_* actions (host_lock_chat, host_unlock_chat, host_end_chat, host_delete_message, host_pin_message) are separate SECURITY DEFINER RPCs with anon EXECUTE revoked in 20260606153239 migration; they re-check host_id server-side.",
+    notes: "PART 5D closed: host moderation RPCs now write session_chat_moderation_audit atomically with the state change (FOR UPDATE lock, no-op short-circuit, no message body stored). Author self-deletes are not audited (not a moderation event). host_moderate_participant / host_revoke_qr belong to PART 5E and are not covered here.",
+
   }),
 ];
 
