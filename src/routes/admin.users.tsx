@@ -275,7 +275,18 @@ function PlayerCommandCenterPage() {
         </p>
       </div>
 
-      <TabGuide tab="players" />
+      <AdminSurfaceGuide routePattern="/admin/users" />
+      <AdminSurfaceGuide
+        entryId={
+          search.tab === "live"
+            ? "live-player-pulse"
+            : search.tab === "atlas"
+              ? "growth-atlas"
+              : search.tab === "insights"
+                ? "users-insights"
+                : "users-directory"
+        }
+      />
 
       <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
         <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
