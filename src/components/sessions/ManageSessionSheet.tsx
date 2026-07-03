@@ -425,9 +425,15 @@ function UnifiedEditorView({
   const scheduleRef = React.useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const el = initialSection === "schedule" ? scheduleRef.current : essentialsRef.current;
+    const el =
+      initialSection === "schedule"
+        ? scheduleRef.current
+        : initialSection === "communication"
+          ? communicationRef.current
+          : essentialsRef.current;
     el?.scrollIntoView({ block: "start", behavior: "auto" });
   }, [initialSection]);
+
 
   const mut = useMutation({
     mutationFn: () => {
