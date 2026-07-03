@@ -1162,6 +1162,17 @@ export function buildCoverageReport(reachableAdminRoutes: readonly string[]): Co
   const pccContextualEntries = ADMIN_OPERATIONS_REGISTRY
     .filter((e) => e.parentRoute === "/admin/users" && e.classification === "contextual_child")
     .map((e) => e.id);
+  const pccContextualByTab = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.routePattern.startsWith("/admin/users?tab="))
+    .map((e) => e.id);
+  const pccContextualBySheet = ADMIN_OPERATIONS_REGISTRY
+    .filter((e) => e.id.startsWith("pcc-"))
+    .map((e) => e.id);
+  // Prove invalid-state fallback behavior.
+  const sheetWithoutUserFallbackEntryId =
+    resolveAdminRoute("/admin/users", { sheet: "overview" })?.id ?? null;
+  const invalidTabFallbackEntryId =
+    resolveAdminRoute("/admin/users", { tab: "not-a-tab" })?.id ?? null;
 
   const guideStatusCounts: Record<GuideStatus, number> = {
     not_started: 0,
