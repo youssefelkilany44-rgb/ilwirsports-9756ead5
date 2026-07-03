@@ -39,6 +39,7 @@ import {
   ShieldQuestion,
   LayoutDashboard,
   ArrowRight,
+  Lock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
