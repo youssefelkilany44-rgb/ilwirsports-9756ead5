@@ -1046,6 +1046,10 @@ function PlayerCommandSheet({
                   </p>
                 </div>
               </TabsContent>
+
+              <TabsContent value="lifecycle" className="mt-0">
+                <PccLifecycleTab userId={userId!} />
+              </TabsContent>
             </Tabs>
           )}
         </SheetContent>
