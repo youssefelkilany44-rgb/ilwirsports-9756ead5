@@ -22,6 +22,7 @@ import { getSessionMvpAwards, type MvpCategory } from "@/lib/mvp.functions";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -121,6 +122,8 @@ function RecapPage() {
   );
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/recap" />
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+3rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-5 py-3 backdrop-blur-xl">
         <BackButton fallbackTo="/sessions" />
@@ -353,5 +356,6 @@ function RecapPage() {
         </div>
       </main>
     </div>
+    </>
   );
 }

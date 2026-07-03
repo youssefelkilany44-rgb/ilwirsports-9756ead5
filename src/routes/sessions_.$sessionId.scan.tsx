@@ -23,6 +23,7 @@ import {
 } from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 import { BackButton } from "@/components/navigation/BackButton";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/scan")({
   beforeLoad: async () => {
@@ -443,6 +444,8 @@ function ScannerPage() {
   }, []);
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/scan" />
     <div className="min-h-screen bg-onyx pb-10">
       <XpCelebration
         open={!!celebrate}
@@ -695,6 +698,7 @@ function ScannerPage() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

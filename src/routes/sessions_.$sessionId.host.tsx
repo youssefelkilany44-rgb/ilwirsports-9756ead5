@@ -48,6 +48,7 @@ import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsS
 import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
+import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
@@ -178,6 +179,8 @@ function HostDashboard() {
   }
 
   return (
+    <>
+    <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/host" />
     <div className="min-h-screen bg-background pb-20">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo="/sessions" />
@@ -289,6 +292,7 @@ function HostDashboard() {
         Email
       </button>
     </div>
+    </>
   );
 }
 
