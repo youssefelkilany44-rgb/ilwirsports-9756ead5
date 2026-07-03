@@ -33,11 +33,16 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
   const cities = q.data?.cities ?? [];
   const totals = q.data?.totals ?? ({} as any);
 
-  const safeCities = useMemo(
+  const opsCities = useMemo(
     () => cities.filter((c: any) => c.count >= PRIVACY_MIN_CITY_COUNT),
     [cities],
   );
-  const hiddenCities = cities.length - safeCities.length;
+  const showcaseCities = useMemo(
+    () => cities.filter((c: any) => c.count >= SHOWCASE_MIN_CITY_COUNT),
+    [cities],
+  );
+  const hiddenOpsCities = cities.length - opsCities.length;
+  const hiddenShowcaseCities = cities.length - showcaseCities.length;
 
   const capturedAt = q.data ? new Date().toISOString() : null;
 
@@ -50,7 +55,11 @@ export function GrowthAtlas({ includeInternalTest, onToggleInternalTest }: Props
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-900/50 px-2 py-0.5 font-medium text-emerald-100">
             <MapPin className="h-3 w-3" /> {showcase ? "Showcase Mode" : "Operations Map"}
           </span>
-          <span>Privacy threshold: ≥ {PRIVACY_MIN_CITY_COUNT} eligible real players per city</span>
+          <span>
+            {showcase
+              ? `Showcase privacy: ≥ ${SHOWCASE_MIN_CITY_COUNT} eligible real players per city`
+              : `Operations privacy: ≥ ${PRIVACY_MIN_CITY_COUNT} eligible real players per city (staff aggregate view)`}
+          </span>
           {capturedAt && <span className="text-emerald-200/50">Captured {new Date(capturedAt).toLocaleString()}</span>}
         </div>
         <div className="flex items-center gap-2">
