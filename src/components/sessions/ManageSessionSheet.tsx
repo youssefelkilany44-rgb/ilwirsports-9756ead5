@@ -807,11 +807,14 @@ function NoteView({
   session,
   onBack,
   onDone,
+  embedded = false,
 }: {
   session: SessionLite;
   onBack: () => void;
   onDone: () => void;
+  embedded?: boolean;
 }) {
+
   const qc = useQueryClient();
   const update = useServerFn(updateSessionFields);
   const [note, setNote] = useState("");
