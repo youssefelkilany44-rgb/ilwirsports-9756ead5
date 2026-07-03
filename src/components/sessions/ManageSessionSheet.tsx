@@ -619,8 +619,11 @@ function VenueView({
       {!validity.ready && (
         <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
       )}
+      {dirty && (
+        <p className="text-[11px] text-gold">Unsaved changes</p>
+      )}
       <Actions
-        onBack={onBack}
+        onBack={() => guard(onBack)}
         onSave={() => {
           setAttemptedSave(true);
           if (!validity.valid) {
