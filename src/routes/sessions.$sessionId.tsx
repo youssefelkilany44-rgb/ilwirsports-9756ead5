@@ -771,24 +771,26 @@ function SessionDetailPageInner() {
 
       <section className="px-5 pt-4">
         <div
-          className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant motion-safe:animate-fade-in"
+          className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant motion-safe:animate-fade-in motion-reduce:animate-none"
           style={{ animationDuration: "420ms" }}
         >
-          {/* CHANGE 1: sport-aware accent wash (obsidian → emerald/gold) */}
+          {/* CHANGE 1: sport-aware accent wash (obsidian → emerald/gold/rose).
+              Falls back to the emerald default when the sport is missing or
+              unknown so the panel always reads as premium and readable. */}
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 opacity-70"
             style={{
               background: (() => {
-                const key = (s.sports?.name ?? "").toLowerCase();
-                const accent =
-                  key.includes("football") || key.includes("futsal")
-                    ? "16,185,129" // emerald
-                    : key.includes("padel") || key.includes("tennis") || key.includes("badminton")
-                      ? "251,191,36" // gold
-                      : key.includes("basket") || key.includes("volley")
-                        ? "244,114,182" // rose
-                        : "16,185,129";
+                const raw = (s.sports?.name ?? "").toString().trim().toLowerCase();
+                // Explicit fallback: empty / unknown → emerald (brand default).
+                let accent = "16,185,129"; // emerald default
+                if (raw) {
+                  if (raw.includes("football") || raw.includes("futsal") || raw.includes("soccer")) accent = "16,185,129";
+                  else if (raw.includes("padel") || raw.includes("tennis") || raw.includes("badminton") || raw.includes("squash")) accent = "251,191,36";
+                  else if (raw.includes("basket") || raw.includes("volley") || raw.includes("handball")) accent = "244,114,182";
+                  // else → fall through to emerald default (unknown sport)
+                }
                 return `radial-gradient(120% 60% at 100% 0%, rgba(${accent},0.18) 0%, transparent 60%), radial-gradient(80% 50% at 0% 100%, rgba(212,175,55,0.10) 0%, transparent 55%)`;
               })(),
             }}
