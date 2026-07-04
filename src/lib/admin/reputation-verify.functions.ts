@@ -53,7 +53,7 @@ export type ReputationVerifyResult = {
   public: {
     ovr: number;
     tier: string;
-    stats: CanonicalReputationStat[];
+    stats: Array<{ key: CanonicalReputationStat["key"]; value: number; label?: string }>;
   } | null;
   diff: Array<{ key: string; selfValue: number | null; publicValue: number | null; equal: boolean }>;
   mismatches: ReputationVerifyMismatch[];
