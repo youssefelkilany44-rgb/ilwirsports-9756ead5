@@ -1,0 +1,221 @@
+/**
+ * Server-side canonical prayer composer.
+ *
+ * This module is the SERVER SIDE OF TRUTH for how ILWIR resolves prayer
+ * timings from coordinates. It runs inside server-function handlers only —
+ * the filename ends in `.server.ts` so the build strips it from every
+ * client bundle. Any client code that needs prayer timings must go through
+ * a server function (e.g. `getPrayerTimes`) that internally delegates
+ * here, or the client wrapper `getCanonicalPrayerTimes` (which itself
+ * calls that server function).
+ *
+ * Authority order — identical to the pure `resolvePrayerAuthorityPlan`:
+ *   1. JAKIM e-Solat  (Malaysia, mapped zones)          → OFFICIAL
+ *   2. MUIS           (Singapore geofence)              → OFFICIAL
+ *   3. Diyanet mirror (Turkey, mapped districts)        → CALCULATED
+ *   4. AlAdhan        (regional calc method fallback)   → CALCULATED
+ *
+ * Each attempt fetches via direct HTTP so we never route through another
+ * server-function RPC stub (which would leave the callee out of the
+ * per-request manifest and break in production).
+ */
+import {
+  chooseJakimPeriod,
+  isValidIanaTimezone,
+  localDateInTz,
+  parseJakimRowDate,
+  resolvePrayerMethod,
+  type PrayerMethod,
+} from "@/lib/prayer-reference";
+import { resolvePrayerAuthorityPlan } from "@/lib/prayer-canonical";
+
+export type PrayerAuthority =
+  | { kind: "official"; label: string; sublabel: string }
+  | { kind: "calculated"; method: PrayerMethod };
+
+export type CanonicalTimings = {
+  Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string;
+};
+
+export type CanonicalPrayerResult = {
+  timings: CanonicalTimings;
+  timezone: string | null;
+  /** YYYY-MM-DD in venue-local timezone. */
+  date: string;
+  authority: PrayerAuthority;
+  fetchedAt: number;
+};
+
+const HHmm = (v: unknown): string | null => {
+  if (typeof v !== "string") return null;
+  const ampm = v.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = Number(ampm[1]);
+    const suf = ampm[3].toUpperCase();
+    if (suf === "PM" && h < 12) h += 12;
+    if (suf === "AM" && h === 12) h = 0;
+    return `${String(h).padStart(2, "0")}:${ampm[2]}`;
+  }
+  const raw = v.match(/^(\d{2}):(\d{2})/);
+  return raw ? `${raw[1]}:${raw[2]}` : null;
+};
+
+const FETCH_TIMEOUT_MS = 6000;
+
+async function fetchJson(url: string, signal?: AbortSignal): Promise<any> {
+  const ctrl = new AbortController();
+  const outer = signal;
+  const onAbort = () => ctrl.abort();
+  if (outer) outer.addEventListener("abort", onAbort, { once: true });
+  const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal, headers: { accept: "application/json" } });
+    if (!r.ok) throw new Error(`upstream_${r.status}`);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+    if (outer) outer.removeEventListener("abort", onAbort);
+  }
+}
+
+async function tryJakim(zoneCode: string, targetKl: string, signal?: AbortSignal) {
+  const todayKl = localDateInTz(new Date(), "Asia/Kuala_Lumpur");
+  const period = chooseJakimPeriod(todayKl, targetKl);
+  const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=${period}&zone=${encodeURIComponent(zoneCode)}`;
+  const j = await fetchJson(url, signal);
+  if (j?.status !== "OK!") return null;
+  const rows: any[] = Array.isArray(j?.prayerTime) ? j.prayerTime : [];
+  const row = rows.find((r) => parseJakimRowDate(r?.date) === targetKl);
+  if (!row) return null;
+  const t: CanonicalTimings | null = (() => {
+    const f = HHmm(row.fajr), d = HHmm(row.dhuhr), a = HHmm(row.asr),
+          m = HHmm(row.maghrib), i = HHmm(row.isha);
+    if (!f || !d || !a || !m || !i) return null;
+    return { Fajr: f, Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
+  })();
+  return t;
+}
+
+async function tryMuis(targetSg: string, signal?: AbortSignal) {
+  const [y, m, d] = targetSg.split("-");
+  const url = `https://www.muis.gov.sg/api/PrayerTime/GetPrayerTimeByDate?date=${d}-${m}-${y}`;
+  const j = await fetchJson(url, signal);
+  const row = Array.isArray(j) ? j[0] : (j?.data ?? j);
+  if (!row || typeof row !== "object") return null;
+  const g = (keys: string[]) => { for (const k of keys) if (row[k] != null) return row[k]; return null; };
+  const f = HHmm(g(["Subuh", "Fajr"])), dh = HHmm(g(["Zohor", "Dhuhr"])),
+        a = HHmm(g(["Asar", "Asr"])), mg = HHmm(g(["Maghrib"])),
+        i = HHmm(g(["Isyak", "Isha"]));
+  if (!f || !dh || !a || !mg || !i) return null;
+  return { Fajr: f, Dhuhr: dh, Asr: a, Maghrib: mg, Isha: i };
+}
+
+async function tryDiyanetMirror(districtId: string, targetTr: string, signal?: AbortSignal) {
+  const url = `https://ezanvakti.emushaf.net/vakitler/${encodeURIComponent(districtId)}`;
+  const j = await fetchJson(url, signal);
+  if (!Array.isArray(j)) return null;
+  const [ty, tm, td] = targetTr.split("-");
+  const row = j.find((r: any) => r?.MiladiTarihKisa === `${td}.${tm}.${ty}`);
+  if (!row) return null;
+  const f = HHmm(row.Imsak), d = HHmm(row.Ogle), a = HHmm(row.Ikindi),
+        m = HHmm(row.Aksam), i = HHmm(row.Yatsi);
+  if (!f || !d || !a || !m || !i) return null;
+  return { Fajr: f, Dhuhr: d, Asr: a, Maghrib: m, Isha: i };
+}
+
+async function tryAladhan(
+  lat: number, lng: number, ref: Date, method: PrayerMethod, signal?: AbortSignal,
+): Promise<{ timings: CanonicalTimings; timezone: string | null; date: string } | null> {
+  const yyyy = ref.getUTCFullYear();
+  const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(ref.getUTCDate()).padStart(2, "0");
+  const utcYmd = `${yyyy}-${mm}-${dd}`;
+  const utcDate = `${dd}-${mm}-${yyyy}`;
+  const url = `https://api.aladhan.com/v1/timings/${utcDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`;
+  const j = await fetchJson(url, signal);
+  const tz: string | null = j?.data?.meta?.timezone ?? null;
+  const validTz = isValidIanaTimezone(tz) ? tz : null;
+  let raw = j?.data?.timings;
+  let dateYmd = utcYmd;
+  if (validTz) {
+    const localYmd = localDateInTz(ref, validTz);
+    if (localYmd !== utcYmd) {
+      const [ly, lm, ld] = localYmd.split("-");
+      const j2 = await fetchJson(
+        `https://api.aladhan.com/v1/timings/${ld}-${lm}-${ly}?latitude=${lat}&longitude=${lng}&method=${method.id}`,
+        signal,
+      );
+      raw = j2?.data?.timings ?? raw;
+      dateYmd = localYmd;
+    }
+  }
+  if (!raw) return null;
+  const timings: CanonicalTimings = {
+    Fajr: String(raw.Fajr ?? "").split(" ")[0] || "--:--",
+    Dhuhr: String(raw.Dhuhr ?? "").split(" ")[0] || "--:--",
+    Asr: String(raw.Asr ?? "").split(" ")[0] || "--:--",
+    Maghrib: String(raw.Maghrib ?? "").split(" ")[0] || "--:--",
+    Isha: String(raw.Isha ?? "").split(" ")[0] || "--:--",
+  };
+  return { timings, timezone: validTz, date: dateYmd };
+}
+
+/**
+ * Compose canonical prayer timings for a coordinate. Never throws for
+ * upstream authority failures — always falls back to AlAdhan calculated.
+ * Throws only when AlAdhan itself fails (calling handlers surface this as
+ * "prayer service unreachable").
+ */
+export async function composeCanonicalTimings(input: {
+  lat: number;
+  lng: number;
+  at?: Date | string | null;
+  signal?: AbortSignal;
+}): Promise<CanonicalPrayerResult> {
+  const { lat, lng, signal } = input;
+  const rawRef = input.at ? new Date(input.at) : new Date();
+  const ref = Number.isNaN(rawRef.getTime()) ? new Date() : rawRef;
+  const plan = resolvePrayerAuthorityPlan(lat, lng);
+
+  for (const attempt of plan.attempts) {
+    try {
+      if (attempt.kind === "jakim") {
+        const target = localDateInTz(ref, attempt.timezone);
+        const t = await tryJakim(attempt.zone.code, target, signal);
+        if (t) return {
+          timings: t, timezone: attempt.timezone, date: target,
+          authority: { kind: "official", label: "JAKIM e-Solat", sublabel: `zone ${attempt.zone.code}` },
+          fetchedAt: Date.now(),
+        };
+      } else if (attempt.kind === "muis") {
+        const target = localDateInTz(ref, attempt.timezone);
+        const t = await tryMuis(target, signal);
+        if (t) return {
+          timings: t, timezone: attempt.timezone, date: target,
+          authority: { kind: "official", label: "MUIS Singapore", sublabel: target },
+          fetchedAt: Date.now(),
+        };
+      } else if (attempt.kind === "diyanet") {
+        const target = localDateInTz(ref, attempt.timezone);
+        const t = await tryDiyanetMirror(attempt.district.id, target, signal);
+        if (t) return {
+          timings: t, timezone: attempt.timezone, date: target,
+          authority: {
+            kind: "calculated",
+            method: { id: 13, name: `Diyanet method · ${attempt.district.name}` },
+          },
+          fetchedAt: Date.now(),
+        };
+      }
+    } catch { /* fall through */ }
+  }
+
+  const method = plan.fallback ?? resolvePrayerMethod(lat, lng);
+  const calc = await tryAladhan(lat, lng, ref, method, signal);
+  if (!calc) throw new Error("Prayer-time service is unreachable.");
+  return {
+    ...calc,
+    authority: { kind: "calculated", method },
+    fetchedAt: Date.now(),
+  };
+}
