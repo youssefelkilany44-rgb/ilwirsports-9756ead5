@@ -1380,10 +1380,10 @@ function SessionDetailPageInner() {
               !access.allowed && access.reason === "invite_required";
             const needsApproval =
               access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
-            const joinsLocked = !!(s as any).joins_locked;
+            const lockCopy = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
             return (
               <div className="flex flex-1 flex-col gap-1">
-                {joinsLocked ? (
+                {lockCopy.isBlocked ? (
                   <>
                     <PremiumButton
                       variant="ghost"
@@ -1391,10 +1391,10 @@ function SessionDetailPageInner() {
                       disabled
                       className="w-full uppercase tracking-[0.22em]"
                     >
-                      <Lock className="h-3.5 w-3.5" /> Joins locked
+                      <Lock className="h-3.5 w-3.5" /> {lockCopy.badge}
                     </PremiumButton>
                     <span className="text-center text-[11px] text-mist">
-                      The host has closed joins for this session.
+                      {lockCopy.description}
                     </span>
                   </>
                 ) : blocked ? (
