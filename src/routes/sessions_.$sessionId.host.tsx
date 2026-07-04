@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,6 +22,11 @@ import {
   X,
   Send,
   MapPin,
+  MoreVertical,
+  MessageSquare,
+  UserX,
+  UserMinus,
+  User as UserIcon,
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
@@ -41,6 +46,8 @@ import {
   exportAttendanceCsv,
   reconcileAttendance,
   getAttendanceAuditLog,
+  markNoShow,
+  removeParticipant,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
@@ -49,6 +56,9 @@ import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
+import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
