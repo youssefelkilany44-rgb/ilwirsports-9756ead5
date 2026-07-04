@@ -1,26 +1,32 @@
 /**
- * Global, mount-once watcher for live XP events.
+ * Global, mount-once watcher for live XP + achievement events.
  *
  * Responsibilities:
- *  - Subscribe to `xp_events` INSERT for the signed-in user.
- *  - Fire a one-shot "+X XP · {reason}" sonner toast per event (deduped by id).
- *  - Track cumulative XP and trigger a one-shot reward-tier / level-up
- *    celebration when the user crosses a new level (gated by reduced-motion
- *    for haptics + persisted in localStorage so it never replays).
+ *  - Subscribe to `xp_events` INSERT for the signed-in user (per-event +XP toast).
+ *  - Subscribe to `user_achievements` INSERT for the signed-in user
+ *    (badge-unlock reveal via shared CompletionScene).
+ *  - Track cumulative XP and reveal a one-shot level-up celebration via
+ *    the shared CompletionScene primitive when the user crosses a new
+ *    level (persisted in localStorage so it never replays; gated by
+ *    reduced-motion inside CompletionScene itself for chime/haptics).
  *
- * READ-ONLY against XP logic — purely a presentation layer over realtime.
+ * All reveals share ONE visual language (CompletionScene, same tones,
+ * ~4800ms autoCloseMs) with the league / tournament CelebrationsHost.
+ * READ-ONLY against XP + achievement logic — purely a presentation layer.
  *
  * Mounted exactly once from `src/routes/__root.tsx`. Do NOT mount elsewhere.
  */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Sparkles, Trophy } from "lucide-react";
+import { Sparkles, Trophy, Award } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
 import { levelFromXp } from "@/lib/xp-utils";
 import { nextRewardAfter, REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { milestoneHaptic } from "@/lib/haptics";
+import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 
 function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "XP earned";
@@ -40,12 +46,66 @@ function reasonLabel(reason: string | null | undefined): string {
 function lastLevelKey(userId: string) {
   return `ilwir.xp.last-level-seen.${userId}`;
 }
+function seenAchievementsKey(userId: string) {
+  return `ilwir.badge.revealed.${userId}`;
+}
+
+/**
+ * The XP/badge reveal is a mini-celebration that should NEVER overlay a
+ * critical flow (QR check-in, payment sheet, on-court scoring surface).
+ * Toasts still fire on those routes; only the full-scene reveal is
+ * suppressed and re-queued for the next safe route.
+ */
+const BLOCKED_PATTERNS: RegExp[] = [
+  /\/sessions\/[^/]+\/checkin/i,
+  /\/sessions_\/[^/]+\/scan/i,
+  /\/sessions_\/[^/]+\/payments/i,
+  /\/sessions_\/[^/]+\/arena/i,
+  /\/checkout/i,
+  /\/membership\/billing/i,
+  /\/membership\/checkout/i,
+  /\/auth/i,
+];
+function isBlockedRoute(): boolean {
+  if (typeof window === "undefined") return true;
+  const p = window.location.pathname;
+  return BLOCKED_PATTERNS.some((r) => r.test(p));
+}
+
+type RevealItem =
+  | { kind: "level"; tone: CompletionTone; level: number; xpIntoLevel: number; xpForNext: number; unlockedCode: string | null; nextLevel: number | null; nextPercent: number | null }
+  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null };
 
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
   const userId = user?.id ?? null;
   const totalXp = useMyTotalXp();
   const seenIdsRef = useRef<Set<string>>(new Set());
+  const seenBadgesRef = useRef<Set<string>>(new Set());
+  const queueRef = useRef<RevealItem[]>([]);
+  const [current, setCurrent] = useState<RevealItem | null>(null);
+
+  const showNext = useCallback(() => {
+    if (current) return;
+    if (isBlockedRoute()) return;
+    const next = queueRef.current.shift();
+    if (next) setCurrent(next);
+  }, [current]);
+
+  const enqueue = useCallback((item: RevealItem) => {
+    queueRef.current.push(item);
+    // Try to open immediately; if blocked, retry on route change / next tick.
+    setTimeout(showNext, 60);
+  }, [showNext]);
+
+  // Retry queue drain when route changes or blocked flow closes.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const t = window.setInterval(() => { if (!current) showNext(); }, 2500);
+    const onNav = () => { if (!current) showNext(); };
+    window.addEventListener("popstate", onNav);
+    return () => { window.clearInterval(t); window.removeEventListener("popstate", onNav); };
+  }, [current, showNext]);
 
   const watcherIdRef = useRef<string>(Math.random().toString(36).slice(2));
   // ---- Realtime "+XP" micro-toasts ----
@@ -73,10 +133,54 @@ export function XpRealtimeWatcher() {
     );
   }, [userId, session?.access_token]);
 
+  // ---- Realtime badge-unlock reveal (shared CompletionScene) ----
+  useEffect(() => {
+    if (!userId || !session?.access_token) return;
+    return createSafeChannel(
+      `badge-watcher:${userId}:${watcherIdRef.current}`,
+      (ch) =>
+        ch.on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "user_achievements", filter: `user_id=eq.${userId}` },
+          async (payload: { new: { code?: string } | null }) => {
+            const code = payload.new?.code;
+            if (!code) return;
+            // Persist seen-badges so a router remount can't double-reveal.
+            let seen: Set<string> = seenBadgesRef.current;
+            try {
+              const raw = window.localStorage.getItem(seenAchievementsKey(userId));
+              if (raw) seen = new Set(JSON.parse(raw));
+              seenBadgesRef.current = seen;
+            } catch { /* ignore */ }
+            if (seen.has(code)) return;
+            seen.add(code);
+            try { window.localStorage.setItem(seenAchievementsKey(userId), JSON.stringify([...seen].slice(-200))); } catch { /* ignore */ }
+
+            // Look up the catalog title/description for the code.
+            let title = code, description: string | null = null;
+            try {
+              const { data } = await supabase
+                .from("achievements")
+                .select("title,description")
+                .eq("code", code)
+                .maybeSingle();
+              if (data) {
+                title = (data as any).title ?? code;
+                description = (data as any).description ?? null;
+              }
+            } catch { /* ignore */ }
+
+            enqueue({ kind: "badge", tone: "emerald", code, title, description });
+          },
+        ),
+    );
+  }, [userId, session?.access_token, enqueue]);
+
   // ---- One-shot level-up celebration ----
   useEffect(() => {
     if (!userId || typeof window === "undefined") return;
-    const currentLevel = levelFromXp(totalXp).level;
+    const lvl = levelFromXp(totalXp);
+    const currentLevel = lvl.level;
     let lastSeen = 0;
     try {
       lastSeen = Number(window.localStorage.getItem(lastLevelKey(userId)) ?? "0") || 0;
@@ -93,7 +197,6 @@ export function XpRealtimeWatcher() {
       // Persist FIRST so a quick remount can't double-fire.
       try { window.localStorage.setItem(lastLevelKey(userId), String(currentLevel)); } catch {}
 
-      // Did we cross a reward tier? Show the reward in the toast.
       const unlocked = REWARDS_CATALOG.find(
         (r) => r.level > lastSeen && r.level <= currentLevel,
       );
@@ -119,8 +222,92 @@ export function XpRealtimeWatcher() {
         });
       }
       try { milestoneHaptic([10, 30, 14, 30, 18]); } catch {}
-    }
-  }, [totalXp, userId]);
 
-  return null;
+      // Premium reveal — shared CompletionScene (same as tournaments/leagues).
+      enqueue({
+        kind: "level",
+        tone: unlocked ? "gold" : "mixed",
+        level: currentLevel,
+        xpIntoLevel: lvl.xpIntoLevel,
+        xpForNext: lvl.xpForNext,
+        unlockedCode: unlocked?.code ?? null,
+        nextLevel: next?.level ?? null,
+        nextPercent: next?.percent ?? null,
+      });
+    }
+  }, [totalXp, userId, enqueue]);
+
+  const handleDone = useCallback(() => {
+    setCurrent(null);
+    // Drain queue after close.
+    setTimeout(showNext, 120);
+  }, [showNext]);
+
+  if (!current) return null;
+
+  if (current.kind === "level") {
+    const pct = Math.min(100, Math.round((current.xpIntoLevel / Math.max(1, current.xpForNext)) * 100));
+    return (
+      <CompletionScene
+        open
+        tone={current.tone}
+        eyebrow={current.unlockedCode ? "Reward Unlocked" : "Level Up"}
+        title={`Level ${current.level}`}
+        subtitle={
+          current.unlockedCode
+            ? `Reward code ${current.unlockedCode} is live in your Rewards.`
+            : current.nextLevel && current.nextPercent
+              ? `Next reward: ${current.nextPercent}% off at Lv ${current.nextLevel}.`
+              : "Legend status confirmed."
+        }
+        icon={Trophy}
+        autoCloseMs={4800}
+        onDone={handleDone}
+      >
+        <div
+          className="w-full rounded-full border border-emerald-400/25 bg-black/40 p-1"
+          role="progressbar"
+          aria-label={`Level ${current.level} progress`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
+          <div
+            className="h-2 rounded-full transition-[width] duration-700 ease-out"
+            style={{
+              width: `${pct}%`,
+              background:
+                "linear-gradient(90deg, oklch(0.78 0.13 80), oklch(0.62 0.16 160))",
+              boxShadow: "0 0 20px oklch(0.78 0.13 80 / 0.55)",
+            }}
+          />
+        </div>
+        <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-[0.24em] text-mist tabular-nums">
+          {current.xpIntoLevel.toLocaleString()} / {current.xpForNext.toLocaleString()} XP
+        </p>
+      </CompletionScene>
+    );
+  }
+
+  // Badge reveal
+  return (
+    <CompletionScene
+      open
+      tone="emerald"
+      eyebrow="Badge Unlocked"
+      title={current.title}
+      subtitle={current.description ?? "New achievement added to your locker."}
+      icon={Award}
+      autoCloseMs={4800}
+      onDone={handleDone}
+    >
+      <button
+        type="button"
+        onClick={() => { try { window.location.assign("/rewards/achievements"); } catch {} }}
+        className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
+      >
+        View badge
+      </button>
+    </CompletionScene>
+  );
 }
