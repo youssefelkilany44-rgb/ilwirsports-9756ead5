@@ -38,11 +38,13 @@ export type CanonicalPrayerTimings = {
 
 export type CanonicalPrayerResult = {
   timings: CanonicalPrayerTimings;
+  prayers: import("@/lib/prayer-times.functions").PrayerTime[];
   timezone: string | null;
   date: string;
   authority: PrayerAuthority;
   fetchedAt: number;
 };
+
 
 export type PrayerAuthorityPlan = {
   attempts: Array<
