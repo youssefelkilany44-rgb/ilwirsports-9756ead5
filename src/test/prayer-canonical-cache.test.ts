@@ -93,35 +93,33 @@ describe("buildCanonicalPrayerCacheKey — determinism", () => {
 });
 
 describe("describeDiyanetAuthority — mirror label behavior", () => {
-  it("high-confidence Istanbul district → official label with mirror disclosure", () => {
+  it("high-confidence Istanbul district → CALCULATED (never official, ezanvakti is a mirror)", () => {
     const d = resolveDiyanetDistrict(41.0082, 28.9784);
     expect(d?.confidence).toBe("high");
     const a = describeDiyanetAuthority(d!);
-    expect(a.kind).toBe("official");
-    if (a.kind === "official") {
-      expect(a.label).toBe("Diyanet İşleri Başkanlığı");
-      expect(a.sublabel.toLowerCase()).toContain("ezanvakti");
-      expect(a.sublabel.toLowerCase()).toContain("mirror");
-    }
+    expect(a.kind).toBe("calculated");
+    expect(a.method.id).toBe(13);
+    expect(a.method.name).toContain("Diyanet method");
+    // Guard against regression: no "official" wording anywhere.
+    expect(JSON.stringify(a).toLowerCase()).not.toContain("official");
   });
 
-  it("high-confidence Ankara → official + Ankara name in sublabel", () => {
+  it("high-confidence Ankara → calculated Diyanet method · Ankara", () => {
     const d = resolveDiyanetDistrict(39.92, 32.85);
     expect(d?.id).toBe("9206");
     const a = describeDiyanetAuthority(d!);
-    expect(a.kind).toBe("official");
-    if (a.kind === "official") expect(a.sublabel).toContain("Ankara");
+    expect(a.kind).toBe("calculated");
+    expect(a.method.name).toContain("Ankara");
   });
 
   it("low-confidence district → calculated Diyanet method label (never claims official)", () => {
     const low = { id: "9999", name: "SomeVillage", confidence: "low" as const };
     const a = describeDiyanetAuthority(low);
     expect(a.kind).toBe("calculated");
-    if (a.kind === "calculated") {
-      expect(a.method.id).toBe(13);
-      expect(a.method.name.toLowerCase()).not.toContain("official");
-    }
+    expect(a.method.id).toBe(13);
+    expect(a.method.name.toLowerCase()).not.toContain("official");
   });
+
 
   it("plan still routes Turkey coords through the diyanet attempt", () => {
     const plan = resolvePrayerAuthorityPlan(41.0082, 28.9784);
