@@ -23,6 +23,7 @@ import {
 import {
   TIER_LABEL,
   hasPerk,
+  isPerkUnbuilt,
   type MembershipTier,
   type PerkKey,
 } from "@/lib/membership-perks";
@@ -527,7 +528,14 @@ function MembershipLanding() {
                         .map((p) => (
                           <li key={p.key} className="flex items-start gap-2">
                             <Check className={cn("h-4 w-4 mt-0.5 shrink-0", d.accent)} />
-                            <span>{p.label}</span>
+                            <span>
+                              {p.label}
+                              {isPerkUnbuilt(p.key) && (
+                                <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
+                                  Coming soon
+                                </span>
+                              )}
+                            </span>
                           </li>
                         ))}
                     </ul>
@@ -610,7 +618,14 @@ function MembershipLanding() {
                   <tbody>
                     {PERK_CATALOG.map((row) => (
                       <tr key={row.key} className="border-t border-border/40">
-                        <td className="py-2 px-2">{row.label}</td>
+                        <td className="py-2 px-2">
+                          {row.label}
+                          {isPerkUnbuilt(row.key) && (
+                            <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200 align-middle">
+                              Coming soon
+                            </span>
+                          )}
+                        </td>
                         {(["free", "plus", "pro", "elite"] as MembershipTier[]).map((t) => (
                           <td key={t} className="py-2 px-2 text-center">
                             {hasPerk(t, row.key) ? (

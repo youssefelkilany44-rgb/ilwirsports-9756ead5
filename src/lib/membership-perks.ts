@@ -103,6 +103,24 @@ export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
   return RANK[tier] >= RANK[PERK_MIN_TIER[perk]];
 }
 
+/**
+ * Perks that are ADVERTISED but not yet BUILT end-to-end. Marketing surfaces
+ * must label these as "Coming soon" so free/paying users are not misled into
+ * upgrading for a feature that has no real entry point yet.
+ *
+ * Keep this list in sync with the audit — remove a key here the moment the
+ * feature ships with a real server-side hasPerk gate at its true entry point.
+ */
+export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
+  "leagues.advancedStandings",
+  "leagues.coachTools",
+  "team.featuredBadge",
+]);
+
+export function isPerkUnbuilt(perk: PerkKey): boolean {
+  return UNBUILT_PERKS.has(perk);
+}
+
 /** Lowest tier that unlocks a perk (for upgrade CTAs). */
 export function requiredTierFor(perk: PerkKey): MembershipTier {
   return PERK_MIN_TIER[perk];
