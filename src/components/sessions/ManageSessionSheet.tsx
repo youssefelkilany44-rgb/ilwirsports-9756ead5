@@ -857,6 +857,21 @@ function VenueView({
     },
     onSuccess: () => {
       toast.success("Venue updated — squad notified");
+      // Reset canonical baseline from the current committed venue values.
+      // Server truth is authoritative — invalidateQueries below refetches it.
+      setPersistedBaseline(
+        snapshotVenueDraft(
+          applyPersistedVenueResult({
+            venue_id: venue.venue_id,
+            venue_name: venue.venue_name.trim() || null,
+            venue_address: venue.venue_address.trim() || null,
+            lat: venue.lat,
+            lng: venue.lng,
+            city: venue.venue_city ?? null,
+            indoor: venue.venue_type === "indoor",
+          }),
+        ),
+      );
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
