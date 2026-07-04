@@ -45,11 +45,12 @@ const inBox = (lat: number, lng: number, b: Box) =>
  * endorsement that the method is officially sanctioned in that country.
  */
 const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = [
+  // Singapore first — its box sits inside both the Malaysia-peninsular and
+  // Indonesia boxes, so it must match before them.
+  { box: { latMin: 1.15, latMax: 1.47, lngMin: 103.5, lngMax: 104.1 }, method: { id: 11, name: "MUIS Singapore" }, note: "SG" },
   // Malaysia (peninsular + east). Method 17 = JAKIM calculation reference.
   { box: { latMin: 0.8, latMax: 7.5, lngMin: 99, lngMax: 105.5 }, method: { id: 17, name: "JAKIM method" }, note: "MY-peninsular" },
   { box: { latMin: -0.5, latMax: 8, lngMin: 109, lngMax: 120 }, method: { id: 17, name: "JAKIM method" }, note: "MY-east" },
-  // Singapore. Method 11 = MUIS (Majlis Ugama Islam Singapura).
-  { box: { latMin: 1.15, latMax: 1.5, lngMin: 103.5, lngMax: 104.1 }, method: { id: 11, name: "MUIS Singapore" }, note: "SG" },
   // Indonesia. Method 20 = Kemenag / Sihat Indonesia.
   { box: { latMin: -11, latMax: 6, lngMin: 95, lngMax: 141 }, method: { id: 20, name: "Kemenag Indonesia" }, note: "ID" },
   // Turkey. Method 13 = Diyanet İşleri Başkanlığı.
