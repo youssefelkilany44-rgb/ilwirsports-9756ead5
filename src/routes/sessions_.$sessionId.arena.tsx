@@ -25,6 +25,8 @@ import {
 } from "@/integrations/supabase/safe-channel";
 import { haptic } from "@/lib/haptics";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { AnimatePresence, motion } from "framer-motion";
+import { transitions } from "@/lib/motion";
 import {
   getArenaState,
   startClock,
@@ -643,6 +645,24 @@ function ArenaInner({
   const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
   useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
 
+  // Presentation-only: detect which side just scored so we can pop that
+  // column briefly. Does NOT touch scoring logic — reads the same values.
+  const prevScoresRef = useRef<{ left: number; right: number }>({ left: 0, right: 0 });
+  const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
+  useEffect(() => {
+    const L = optimisticScore?.left ?? Number(state?.left_score ?? 0);
+    const R = optimisticScore?.right ?? Number(state?.right_score ?? 0);
+    const prev = prevScoresRef.current;
+    let side: "left" | "right" | null = null;
+    if (L > prev.left) side = "left";
+    else if (R > prev.right) side = "right";
+    prevScoresRef.current = { left: L, right: R };
+    if (!side) return;
+    setPulseSide(side);
+    const t = window.setTimeout(() => setPulseSide(null), 700);
+    return () => window.clearTimeout(t);
+  }, [optimisticScore, state?.left_score, state?.right_score]);
+
   function bumpScore(side: "left" | "right", delta: number) {
     safeHaptic(15);
     const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
@@ -1068,30 +1088,52 @@ function ArenaInner({
                 const score = optimisticScore
                   ? (side === "left" ? optimisticScore.left : optimisticScore.right)
                   : baseScore;
+                const pulsing = pulseSide === side && !reducedMotion;
+                const displayScore = (arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
+                  ? renderTennisPoint(score, side === "left"
+                      ? Number(state?.right_score ?? 0)
+                      : Number(state?.left_score ?? 0))
+                  : score);
                 return (
                   <div
                     key={side}
-                    className={`relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-3 sm:p-5 flex flex-col [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    className={`relative overflow-hidden rounded-3xl border p-3 sm:p-5 flex flex-col transition-shadow duration-500 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    style={{
+                      background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
+                      borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
+                      boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
+                    }}
                   >
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="truncate font-display font-bold text-white"
-                        style={{ color, fontSize: "clamp(14px, 3.4vw, 32px)" }}
+                        className="truncate font-display font-black uppercase tracking-[0.14em] text-white"
+                        style={{ color, fontSize: "clamp(14px, 3.4vw, 34px)", textShadow: `0 0 24px ${color ?? "#10b981"}55` }}
                       >
                         {label ?? (side === "left" ? "Team A" : "Team B")}
                       </span>
                     </div>
                     <div
                       className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
+                      style={{ fontSize: "clamp(72px, 18vw, 280px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
-                        ? renderTennisPoint(score, side === "left"
-                            ? Number(state?.right_score ?? 0)
-                            : Number(state?.left_score ?? 0))
-                        : score}
+                      {reducedMotion ? (
+                        displayScore
+                      ) : (
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <motion.span
+                            key={String(displayScore)}
+                            initial={{ scale: 0.72, opacity: 0.4 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            transition={transitions.spring}
+                            className="inline-block"
+                          >
+                            {displayScore}
+                          </motion.span>
+                        </AnimatePresence>
+                      )}
                     </div>
                     {canControl && (
                       <div className="mt-auto flex flex-wrap gap-2">
@@ -1218,13 +1260,32 @@ function ArenaInner({
       {/* Buzzer flash — fully suppressed in reduced-motion. No fade, no
           pulse, no overlay; the buzzer audio and score readout still
           convey state changes across idle/redo/finalize. */}
-      {flashing && !reducedMotion && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
-          style={{ background: `${themeTokens.accent}33` }}
-        />
-      )}
+      <AnimatePresence>
+        {flashing && !reducedMotion && (
+          <>
+            <motion.div
+              key="buzzer-white"
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 0.85, 0.15, 0.6, 0] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.1, ease: "easeOut", times: [0, 0.08, 0.35, 0.55, 1] }}
+              className="pointer-events-none absolute inset-0 z-40"
+              style={{ background: "white" }}
+            />
+            <motion.div
+              key="buzzer-accent"
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+              className="pointer-events-none absolute inset-0 z-30 motion-safe:animate-pulse"
+              style={{ background: `${isGolden ? "#facc15" : themeTokens.accent}33` }}
+            />
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Golden shimmer (bounded) — also suppressed under reduced motion. */}
       {isGolden && !reducedMotion && (
@@ -1237,6 +1298,23 @@ function ArenaInner({
           }}
         />
       )}
+
+      {/* ILWIR marketing watermark — subtle, non-overlapping, gold on golden
+          sessions. Positioned bottom-left so the /play mark (bottom-right)
+          and the scores/clock stay clear. Pointer-events off. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute bottom-2 left-3 z-20 select-none font-display text-[10px] font-bold uppercase tracking-[0.32em] sm:bottom-3 sm:left-4 sm:text-[11px]"
+        style={{
+          color: isGolden ? "#fde68a" : "rgba(255,255,255,0.55)",
+          textShadow: isGolden
+            ? "0 0 12px rgba(250,204,21,0.35)"
+            : "0 1px 2px rgba(0,0,0,0.6)",
+          letterSpacing: "0.32em",
+        }}
+      >
+        No Ego · Just <span style={{ color: isGolden ? "#facc15" : themeTokens.accent }}>ILWIR</span>
+      </div>
 
       {/* Live mirror QR modal */}
       {qrOpen && (
