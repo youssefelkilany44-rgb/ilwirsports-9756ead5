@@ -21,6 +21,8 @@ type Profile = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
+  display_tier?: string | null;
+  is_verified?: boolean | null;
 };
 
 const TTL_MS = 60_000; // 1 minute — long enough to dedupe page navigations
@@ -97,7 +99,7 @@ export async function fetchProfilesByIds(
   if (missing.length) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url")
+      .select("id, display_name, username, avatar_url, display_tier, is_verified")
       .in("id", missing);
     if (error) throw error;
     const byId = new Map<string, Profile>(

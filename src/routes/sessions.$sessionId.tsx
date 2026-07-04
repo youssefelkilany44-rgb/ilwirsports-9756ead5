@@ -16,6 +16,7 @@ import { HelpCircle } from "lucide-react";
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
@@ -1606,9 +1607,14 @@ function ParticipantsSection({
                   : "border-border bg-card text-mist";
           const pillInner = (
             <>
-              <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-core/20 text-[10px] font-bold text-emerald-glow">
-                {p.profiles?.display_name?.[0]?.toUpperCase() ?? "?"}
-              </div>
+              <AvatarTier
+                userId={p.user_id}
+                avatarUrl={p.profiles?.avatar_url ?? null}
+                displayName={p.profiles?.display_name ?? null}
+                tier={asDisplayTier(p.profiles?.display_tier)}
+                size={24}
+                noOpen
+              />
               <span className="inline-flex items-center gap-0.5 text-[11px] text-pearl">
                 {p.profiles?.display_name ?? "Player"}
                 {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}

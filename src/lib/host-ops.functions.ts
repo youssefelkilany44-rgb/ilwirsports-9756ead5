@@ -13,7 +13,7 @@ import {
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, host_id, title, start_at, capacity, fee_cents, currency")
+    .select("id, host_id, title, start_at, capacity, fee_cents, currency, include_host")
     .eq("id", sessionId)
     .single();
   if (error || !data) throw new Error("Session not found");
@@ -31,7 +31,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
 
-    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
+    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes, hostProfRes, noShowAuditRes] = await Promise.all([
       supabase
         .from("session_participants")
         .select("id, user_id, status, joined_at")
@@ -63,15 +63,30 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .eq("reason", "session_attended")
         .order("created_at", { ascending: false })
         .limit(8),
+      supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url, display_tier, is_verified")
+        .eq("id", session.host_id)
+        .maybeSingle(),
+      supabase
+        .from("attendance_audit_log")
+        .select("participant_id, note, created_at")
+        .eq("session_id", data.session_id)
+        .eq("action", "no_show")
+        .order("created_at", { ascending: false }),
     ]);
 
     const rawParticipants = participantsRes.data ?? [];
+    // CHANGE 1: exclude the host from participant roster & counts.
+    const nonHostParticipants = rawParticipants.filter(
+      (p: any) => p.user_id !== session.host_id,
+    );
     const rawScans = scansRes.data ?? [];
     // Hydrate profiles via cached helper instead of PostgREST FK embeds.
     const profileIds = Array.from(
       new Set(
         [
-          ...rawParticipants.map((p: any) => p.user_id),
+          ...nonHostParticipants.map((p: any) => p.user_id),
           ...rawScans.map((r: any) => r.user_id),
         ].filter((x): x is string => !!x),
       ),
@@ -79,17 +94,27 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const profById = profileIds.length
       ? await fetchProfilesByIds(supabase, profileIds)
       : new Map<string, any>();
-    const participants = rawParticipants.map((p: any) => ({
+    // Attach no-show marker per participant id from audit log.
+    const noShowByPart = new Map<string, { note: string | null; at: string }>();
+    for (const a of (noShowAuditRes.data ?? []) as any[]) {
+      if (!noShowByPart.has(a.participant_id)) {
+        noShowByPart.set(a.participant_id, { note: a.note, at: a.created_at });
+      }
+    }
+    const participants = nonHostParticipants.map((p: any) => ({
       ...p,
       profiles: profById.get(p.user_id) ?? null,
+      no_show: noShowByPart.has(p.id),
+      no_show_note: noShowByPart.get(p.id)?.note ?? null,
     }));
     const payments = paymentsRes.data ?? [];
     // Sort each group so participants with complete profile data appear first.
     const grouped = {
-      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined")),
+      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined" && !p.no_show)),
       attended: sortByProfileCompleteness(participants.filter((p: any) => p.status === "attended")),
       waitlist: sortByProfileCompleteness(participants.filter((p: any) => p.status === "waitlist")),
-      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled")),
+      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled" || p.status === "left" || p.status === "kicked")),
+      noShow: sortByProfileCompleteness(participants.filter((p: any) => p.no_show && p.status !== "attended")),
     };
     const paymentSummary = {
       pending: payments.filter((p: any) => p.status === "pending").length,
@@ -102,17 +127,16 @@ export const getHostDashboard = createServerFn({ method: "POST" })
 
     const attendedCount = grouped.attended.length;
     const expectedCount =
-      grouped.joined.length + grouped.attended.length;
+      grouped.joined.length + grouped.attended.length + grouped.noShow.length;
     const attendanceRate = expectedCount
       ? Math.round((attendedCount / expectedCount) * 100)
       : 0;
-    const noShowCount = Math.max(
-      0,
-      grouped.joined.length, // joined never marked attended after start
-    );
+    const noShowCount = grouped.noShow.length;
 
+    const hostProfile = (hostProfRes as any).data ?? null;
     return {
       session,
+      hostProfile,
       grouped,
       paymentSummary,
       payments,
@@ -539,4 +563,135 @@ export const reconcileAttendance = createServerFn({ method: "POST" })
     }
 
     return { updated, skipped };
+  });
+
+/** Host marks a participant as a no-show. Writes an audit-log entry with
+ *  action='no_show'. Leaves session_participants.status as 'joined' so the
+ *  canonical reputation DIS axis (joined-minus-attended in the last 60d)
+ *  keeps counting the row — no parallel signal. */
+export const markNoShow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { session_id: string; participant_id: string; note?: string }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          participant_id: z.string().uuid(),
+          note: z.string().trim().max(280).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.session_id);
+    const { data: p, error } = await supabase
+      .from("session_participants")
+      .select("id, status, user_id, session_id")
+      .eq("id", data.participant_id)
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!p) throw new Error("Participant not found");
+    if (p.user_id === userId) throw new Error("Cannot no-show the host");
+    if (p.status === "attended") {
+      throw new Error("Already marked attended — cannot flip to no-show");
+    }
+    const { error: aErr } = await supabase.from("attendance_audit_log").insert({
+      session_id: data.session_id,
+      participant_id: p.id,
+      actor_id: userId,
+      action: "no_show",
+      previous_status: p.status,
+      new_status: p.status,
+      note: data.note ?? null,
+      source: "host_action",
+    });
+    if (aErr) throw new Error(aErr.message);
+    return { ok: true };
+  });
+
+/** Host removes a participant. Sets status='kicked', writes an audit entry,
+ *  and auto-promotes the oldest waitlist entry to 'joined' (also audited). */
+export const removeParticipant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: { session_id: string; participant_id: string; note?: string }) =>
+      z
+        .object({
+          session_id: z.string().uuid(),
+          participant_id: z.string().uuid(),
+          note: z.string().trim().max(280).optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.session_id);
+    const { data: p, error } = await supabase
+      .from("session_participants")
+      .select("id, status, user_id, session_id")
+      .eq("id", data.participant_id)
+      .eq("session_id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!p) throw new Error("Participant not found");
+    if (p.user_id === userId) throw new Error("Cannot remove the host");
+    const prev = p.status;
+    const { error: uErr } = await supabase
+      .from("session_participants")
+      .update({ status: "kicked" })
+      .eq("id", p.id);
+    if (uErr) throw new Error(uErr.message);
+    await supabase.from("attendance_audit_log").insert({
+      session_id: data.session_id,
+      participant_id: p.id,
+      actor_id: userId,
+      action: "remove",
+      previous_status: prev,
+      new_status: "kicked",
+      note: data.note ?? null,
+      source: "host_action",
+    });
+    // Auto-promote oldest waitlist.
+    let promoted: { id: string; user_id: string } | null = null;
+    if (prev === "joined" || prev === "attended") {
+      const { data: w } = await supabase
+        .from("session_participants")
+        .select("id, user_id, joined_at")
+        .eq("session_id", data.session_id)
+        .eq("status", "waitlist")
+        .order("joined_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (w) {
+        const { error: pErr } = await supabase
+          .from("session_participants")
+          .update({ status: "joined" })
+          .eq("id", w.id);
+        if (!pErr) {
+          promoted = { id: w.id, user_id: w.user_id };
+          await supabase.from("attendance_audit_log").insert({
+            session_id: data.session_id,
+            participant_id: w.id,
+            actor_id: userId,
+            action: "waitlist_promote",
+            previous_status: "waitlist",
+            new_status: "joined",
+            note: "Auto-promoted after removal",
+            source: "host_action",
+          });
+          // Notify the promoted player.
+          try {
+            await supabase.from("notifications").insert({
+              user_id: w.user_id,
+              type: "session_waitlist_promoted",
+              title: "You're in!",
+              body: "A spot opened up — you've been promoted from the waitlist.",
+              data: { session_id: data.session_id },
+            } as any);
+          } catch { /* best-effort */ }
+        }
+      }
+    }
+    return { ok: true, promoted };
   });

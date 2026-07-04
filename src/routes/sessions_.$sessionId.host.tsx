@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,6 +22,11 @@ import {
   X,
   Send,
   MapPin,
+  MoreVertical,
+  MessageSquare,
+  UserX,
+  UserMinus,
+  User as UserIcon,
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
@@ -41,6 +46,8 @@ import {
   exportAttendanceCsv,
   reconcileAttendance,
   getAttendanceAuditLog,
+  markNoShow,
+  removeParticipant,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
@@ -49,6 +56,9 @@ import { BackButton } from "@/components/navigation/BackButton";
 import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
+import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
 
 export const Route = createFileRoute("/sessions_/$sessionId/host")({
   beforeLoad: async ({ params }) => {
@@ -837,6 +847,7 @@ function People({ data }: { data: any }) {
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
+    ["No-show", data.grouped.noShow ?? []],
     ["Cancelled", data.grouped.cancelled],
   ];
 
@@ -1076,6 +1087,8 @@ function People({ data }: { data: any }) {
         )}
       </AnimatePresence>
 
+      <HostPill session={data.session} hostProfile={data.hostProfile} />
+
       {groups.map(([label, rows]) =>
         rows.length === 0 ? null : (
           <div key={label}>
@@ -1083,49 +1096,307 @@ function People({ data }: { data: any }) {
               {label} · {rows.length}
             </p>
             <div className="space-y-1.5">
-              {rows.map((p: any) => {
-                const chip = paymentState(p.user_id);
-                const chipClass =
-                  chip.tone === "emerald"
-                    ? "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40"
-                    : chip.tone === "gold"
-                      ? "bg-gold/15 text-gold ring-[var(--border-active-gold)]"
-                      : chip.tone === "rose"
-                        ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
-                        : "bg-card text-mist ring-border";
-                return (
-                  <div
-                    key={p.id}
-                    className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2"
-                  >
-                    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-core/15 text-[10px] font-bold text-emerald-glow">
-                      {(p.profiles?.display_name ?? "?")[0]?.toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-pearl">
-                        {p.profiles?.display_name ?? "Player"}
-                      </p>
-                      {p.profiles?.username && (
-                        <p className="truncate text-[10px] text-mist">
-                          @{p.profiles.username}
-                        </p>
-                      )}
-                    </div>
-                    {!isFreeSession && (
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${chipClass}`}
-                      >
-                        {chip.label}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
+              {rows.map((p: any) => (
+                <ParticipantRow
+                  key={p.id}
+                  p={p}
+                  session={data.session}
+                  isFreeSession={isFreeSession}
+                  paymentState={paymentState}
+                />
+              ))}
             </div>
           </div>
         ),
       )}
     </div>
+  );
+}
+
+function HostPill({ session, hostProfile }: { session: any; hostProfile: any }) {
+  if (!hostProfile) return null;
+  const tier = asDisplayTier(hostProfile.display_tier);
+  const variant = getVerifiedVariant(hostProfile);
+  const playing = session?.include_host !== false;
+  return (
+    <div className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-3">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+        Host
+      </p>
+      <div className="flex items-center gap-3">
+        <AvatarTier
+          userId={hostProfile.id}
+          avatarUrl={hostProfile.avatar_url}
+          displayName={hostProfile.display_name}
+          tier={tier}
+          size={40}
+          noOpen
+        />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
+            <Crown className="h-3.5 w-3.5 text-gold" />
+            {hostProfile.display_name ?? hostProfile.username ?? "Host"}
+            {variant ? <VerifiedTick size="xs" variant={variant} /> : null}
+          </p>
+          <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
+            Host · {playing ? "Playing" : "Not playing"}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full border border-gold/40 bg-gold/10 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.18em] text-gold">
+          Organizer
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * CHANGE 2 — Per-participant row with 3-dot action sheet. Reuses PremiumSheet
+ * shell, existing DM route (/dm/$userId), the reconcileAttendance server fn
+ * for check-in, new markNoShow / removeParticipant server fns. Every mutation
+ * writes to attendance_audit_log via the server so audit is single-source.
+ */
+function ParticipantRow({
+  p,
+  session,
+  isFreeSession,
+  paymentState,
+}: {
+  p: any;
+  session: any;
+  isFreeSession: boolean;
+  paymentState: (userId: string) => {
+    label: string;
+    tone: "emerald" | "gold" | "rose" | "neutral";
+    status: string;
+    method: string | null;
+    plain: string;
+  };
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<null | "attend" | "noshow" | "remove">(null);
+  const [note, setNote] = useState("");
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const reconcile = useServerFn(reconcileAttendance);
+  const noShow = useServerFn(markNoShow);
+  const removeFn = useServerFn(removeParticipant);
+
+  const tier = asDisplayTier(p.profiles?.display_tier);
+  const variant = getVerifiedVariant(p.profiles ?? null);
+  const pay = paymentState(p.user_id);
+
+  // CHANGE 3 — attendance + payment chips per session type.
+  const attendanceChip = (() => {
+    if (p.status === "attended")
+      return { label: "Checked-in", cls: "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40" };
+    if (p.no_show)
+      return { label: "No-show", cls: "bg-rose-500/15 text-rose-300 ring-rose-500/40" };
+    if (p.status === "kicked" || p.status === "left" || p.status === "cancelled")
+      return { label: p.status === "kicked" ? "Removed" : "Left", cls: "bg-card text-mist ring-border" };
+    if (p.status === "waitlist")
+      return { label: "Waitlist", cls: "bg-gold/10 text-gold ring-gold/30" };
+    return { label: "Joined", cls: "bg-emerald-core/10 text-emerald-200 ring-emerald-core/30" };
+  })();
+  const paymentChipClass =
+    pay.tone === "emerald"
+      ? "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40"
+      : pay.tone === "gold"
+        ? "bg-gold/15 text-gold ring-[var(--border-active-gold)]"
+        : pay.tone === "rose"
+          ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
+          : "bg-card text-mist ring-border";
+
+  const invalidate = () =>
+    qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] });
+
+  async function handleAttend() {
+    if (busy) return;
+    setBusy("attend");
+    try {
+      const r: any = await reconcile({
+        data: {
+          session_id: session.id,
+          participant_ids: [p.id],
+          note: note.trim() || undefined,
+        },
+      });
+      if ((r.updated?.length ?? 0) > 0) {
+        toast.success("Marked attended");
+        setOpen(false);
+        invalidate();
+      } else {
+        const reason = r.skipped?.[0]?.reason ?? "unable_to_update";
+        toast.error(`Skipped — ${reason}`);
+      }
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to mark attended");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleNoShow() {
+    if (busy) return;
+    setBusy("noshow");
+    try {
+      await noShow({
+        data: {
+          session_id: session.id,
+          participant_id: p.id,
+          note: note.trim() || undefined,
+        },
+      });
+      toast.success("Marked no-show", {
+        description: "Feeds the same reliability signal as unattended sessions.",
+      });
+      setOpen(false);
+      invalidate();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to mark no-show");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRemove() {
+    if (busy) return;
+    if (typeof window !== "undefined" && !window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the session?`)) return;
+    setBusy("remove");
+    try {
+      const r: any = await removeFn({
+        data: {
+          session_id: session.id,
+          participant_id: p.id,
+          note: note.trim() || undefined,
+        },
+      });
+      toast.success(
+        r?.promoted ? "Removed · waitlist promoted" : "Removed from session",
+      );
+      setOpen(false);
+      invalidate();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to remove");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2">
+        <AvatarTier
+          userId={p.user_id}
+          avatarUrl={p.profiles?.avatar_url ?? null}
+          displayName={p.profiles?.display_name ?? null}
+          tier={tier}
+          size={32}
+          noOpen
+        />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
+            {p.profiles?.display_name ?? "Player"}
+            {variant ? <VerifiedTick size="xs" variant={variant} /> : null}
+          </p>
+          {p.profiles?.username && (
+            <p className="truncate text-[10px] text-mist">@{p.profiles.username}</p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span
+            className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${attendanceChip.cls}`}
+          >
+            {attendanceChip.label}
+          </span>
+          {!isFreeSession && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] ring-1 ${paymentChipClass}`}
+            >
+              {pay.label}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-black/30 text-mist hover:text-pearl"
+          aria-label={`Actions for ${p.profiles?.display_name ?? "player"}`}
+        >
+          <MoreVertical className="h-4 w-4" />
+        </button>
+      </div>
+
+      <PremiumSheet
+        open={open}
+        onClose={() => (busy ? null : setOpen(false))}
+        eyebrow="Participant actions"
+        title={p.profiles?.display_name ?? "Player"}
+      >
+        <div className="space-y-2">
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={280}
+            placeholder="Optional note (e.g. 'arrived late', 'left early')"
+            className="w-full rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              navigate({ to: "/dm/$userId", params: { userId: p.user_id } });
+            }}
+            className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left text-sm text-pearl hover:border-emerald-glow/60"
+          >
+            <MessageSquare className="h-4 w-4 text-emerald-glow" />
+            Message
+          </button>
+          <button
+            type="button"
+            onClick={handleAttend}
+            disabled={busy !== null || p.status === "attended"}
+            className="flex w-full items-center gap-3 rounded-xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-3 text-left text-sm text-emerald-glow disabled:opacity-50"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {busy === "attend" ? "Saving…" : "Mark attended"}
+          </button>
+          <button
+            type="button"
+            onClick={handleNoShow}
+            disabled={busy !== null || p.status === "attended" || p.no_show}
+            className="flex w-full items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-left text-sm text-rose-300 disabled:opacity-50"
+          >
+            <UserX className="h-4 w-4" />
+            {busy === "noshow" ? "Saving…" : "Mark no-show"}
+          </button>
+          <button
+            type="button"
+            onClick={handleRemove}
+            disabled={busy !== null || p.status === "kicked"}
+            className="flex w-full items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-left text-sm text-rose-300 disabled:opacity-50"
+          >
+            <UserMinus className="h-4 w-4" />
+            {busy === "remove" ? "Removing…" : "Remove from session"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              if (p.profiles?.username) {
+                navigate({ to: "/u/$handle", params: { handle: p.profiles.username } });
+              } else {
+                toast.info("Profile unavailable");
+              }
+            }}
+            className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left text-sm text-pearl hover:border-emerald-glow/60"
+          >
+            <UserIcon className="h-4 w-4 text-mist" />
+            View profile
+          </button>
+        </div>
+      </PremiumSheet>
+    </>
   );
 }
 
