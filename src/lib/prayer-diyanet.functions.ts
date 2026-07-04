@@ -100,7 +100,7 @@ export const getDiyanetOfficialTimes = createServerFn({ method: "GET" })
     if (!timings) return { ok: false, reason: "malformed_row" };
     return {
       ok: true,
-      source: "Diyanet Turkey",
+      source: "Diyanet (third-party mirror)",
       districtId: data.districtId,
       timezone: "Europe/Istanbul",
       date: data.date,
