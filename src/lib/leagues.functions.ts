@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
