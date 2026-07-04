@@ -845,6 +845,26 @@ function PremiumSessionCardImpl({
             </div>
           );
         })() : (
+          (() => {
+            // Unified lock/cancel messaging — single source of truth so cards,
+            // Manage Session, host overview, player detail, and Join CTA all
+            // read identical badge + description strings without a refresh.
+            const lc = sessionLockCopy(s as any, "player");
+            if (lc.isBlocked) {
+              return (
+                <div
+                  role="status"
+                  aria-label={lc.badge}
+                  className="mt-3 flex w-full flex-col items-center gap-0.5 rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-3 text-center"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-zinc-200">
+                    <Lock className="h-3 w-3" /> {lc.badge}
+                  </span>
+                  <span className="text-[10px] text-mist">{lc.description}</span>
+                </div>
+              );
+            }
+            return (
           <motion.button
             type="button"
             onClick={open}
