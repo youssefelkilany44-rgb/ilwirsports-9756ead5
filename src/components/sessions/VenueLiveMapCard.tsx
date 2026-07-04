@@ -6,16 +6,20 @@
  * Design pillars:
  *  - Dark cinematic CartoDB "Dark Matter" tiles
  *  - Emerald pulse + gold ambient glow around the active venue marker
- *  - Glassmorphism overlay with venue name, distance, ETA, popularity
+ *  - Glassmorphism overlay with venue name, straight-line distance, activity
  *  - Soft particle / breathing atmosphere behind the card
  *  - Smooth easing when the venue changes (animated flyTo)
  *
  * Honest data only:
- *  - Distance is haversine (straight-line) — labelled as such. No ETA is
- *    shown because we have no routing provider wired; a hardcoded average
- *    speed would fabricate drive-time.
- *  - Stats (sessions this month, popularity, top sport) come from a real
- *    server-fn count. If 0 / unknown → the chip is hidden, never faked.
+ *  - Distance is haversine (straight-line) — labelled as such. No ETA or
+ *    drive-time is shown because no routing provider is wired.
+ *  - Metric truth table:
+ *    • sessionsThisMonth / upcomingSessions / peakHourLabel / topSportName:
+ *      getVenueLiveStatsFn, sessions within ~110m, current calendar month.
+ *    • activePlayersNearby: distinct rostered users on upcoming sessions at
+ *      this coordinate window; user-facing copy says rostered, not nearby/live.
+ *    • mosque / parking: getVenueAmenitiesFn, Overpass result only; hidden
+ *      when null. No fabricated joined, attended, ETA, or live-nearby claims.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -31,7 +35,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
   Car,
-  Clock,
   Crosshair,
   Expand,
   Flame,
@@ -75,8 +78,6 @@ type Props = {
   barakahMode?: boolean;
 };
 
-const AVG_URBAN_KMH = 32; // honest, deterministic ETA basis
-
 export function VenueLiveMapCard({
   venueName,
   venueCity,
@@ -116,7 +117,7 @@ export function VenueLiveMapCard({
     }
   }, [hasVenue, lat, lng, userLat, userLng]);
 
-  // ── Distance + ETA ───────────────────────────────────────────────
+  // ── Straight-line distance only ──────────────────────────────────
   const distanceKm = useMemo(() => {
     if (!hasVenue || userLat == null || userLng == null) return null;
     return haversine(userLat, userLng, lat!, lng!);
@@ -372,7 +373,7 @@ export function VenueLiveMapCard({
           <div className="min-w-0">
             <p className="text-sm font-semibold text-pearl">Pick a venue to light up the map</p>
             <p className="text-[11px] text-mist">
-              Live distance, travel time, and venue intelligence appear once you choose.
+              Straight-line distance and source-backed venue signals appear once you choose.
             </p>
           </div>
         </div>
@@ -468,7 +469,7 @@ export function VenueLiveMapCard({
           </button>
         </div>
 
-        {/* top-right pill: distance / ETA */}
+        {/* top-right pill: straight-line distance */}
         <AnimatePresence>
           {distanceKm != null && (
             <motion.div
@@ -544,7 +545,7 @@ export function VenueLiveMapCard({
                   {stats.data && stats.data.activePlayersNearby > 0 && (
                     <Chip
                       icon={<Users className="h-3 w-3" />}
-                      label={`${stats.data.activePlayersNearby} active player${stats.data.activePlayersNearby === 1 ? "" : "s"}`}
+                      label={`${stats.data.activePlayersNearby} rostered`}
                     />
                   )}
                   {stats.data?.popularity && stats.data.popularity !== "quiet" && (
@@ -621,7 +622,7 @@ export function VenueLiveMapCard({
         {sheetOpen && (
           <motion.div
             key="ilwir-sheet"
-            className="fixed inset-0 z-[1000] flex items-end justify-center sm:items-center"
+              className="fixed inset-0 z-[1000] flex items-end justify-center px-3 pb-[max(env(safe-area-inset-bottom),0px)] sm:items-center sm:p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -637,7 +638,7 @@ export function VenueLiveMapCard({
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 80, opacity: 0 }}
               transition={{ type: "spring", damping: 26, stiffness: 280 }}
-              className="relative z-[1] w-full max-w-md overflow-hidden rounded-t-3xl border border-emerald-core/30 bg-card p-5 shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:rounded-3xl"
+              className="relative z-[1] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-full max-w-md overflow-y-auto rounded-t-3xl border border-emerald-core/30 bg-card p-5 pb-[max(env(safe-area-inset-bottom),1.25rem)] shadow-[0_-30px_80px_-20px_oklch(0.78_0.16_156/0.5)] sm:rounded-3xl"
             >
               <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15 sm:hidden" />
               <button
@@ -665,8 +666,8 @@ export function VenueLiveMapCard({
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <SheetStat
-                  label="Active players"
+                  <SheetStat
+                    label="Upcoming roster"
                   value={stats.data?.activePlayersNearby}
                 />
                 <SheetStat
@@ -689,9 +690,9 @@ export function VenueLiveMapCard({
                     icon={<Flame className="h-3 w-3" />}
                     label={
                       stats.data.popularity === "trending"
-                        ? "Most active venue this week"
+                        ? "High session activity this month"
                         : stats.data.popularity === "active"
-                          ? "Popular evening spot"
+                          ? "Active venue this month"
                           : "Calmer venue"
                     }
                   />
