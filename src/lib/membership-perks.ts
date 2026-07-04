@@ -112,8 +112,28 @@ export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
  * feature ships with a real server-side hasPerk gate at its true entry point.
  */
 export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
+  // League analytics/coach dashboards — no data pipeline or UI surface yet.
   "leagues.advancedStandings",
   "leagues.coachTools",
+  // Host discovery ranking — no ranking implementation on Discover/Home/Sessions.
+  "host.featured",
+  "host.spotlight7d",
+  "host.proTools",
+  "host.topOfSessions",
+  "host.topOfHome",
+  // Communities featured ranking — no ordering signal in Discover clubs.
+  "clubs.featured",
+  // Monthly XP boost store — no boost inventory / activation flow exists.
+  "boost.24hMonthly",
+  "boost.7dMonthly",
+  // No missions system, coach-voice picker, custom theming, priority support
+  // routing, Barakah Fund counter, or concierge/VIP surface.
+  "missions.membersOnly",
+  "voices.all",
+  "themes.custom",
+  "support.priority",
+  "barakahFund",
+  "vip",
 ]);
 
 export function isPerkUnbuilt(perk: PerkKey): boolean {
