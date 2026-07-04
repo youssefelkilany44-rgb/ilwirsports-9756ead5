@@ -370,6 +370,7 @@ function AdminAnalyticsPage() {
       filters: sharedFilters,
     })) return;
     const data: (string | number)[][] = [
+      ...csvMeta("Events CSV"),
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
     filtered.forEach((r) => {
