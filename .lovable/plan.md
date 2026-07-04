@@ -1,68 +1,66 @@
-# Staff Lens v1
+## Batch 1C — Scope & Slices
 
-A toggle that lets staff perform inline admin actions on public pages, without leaving for `/admin`. Modeled on Twitter/Reddit/Discord staff tools.
+Batch 1C spans three independent areas. To avoid the credit-burning "closeout without evidence" pattern of prior batches, each area ships as its own slice with a decision table before any UI/DB change.
 
-## Part 1 — Foundation (shared, used everywhere)
+---
 
-**New files**
-- `src/hooks/useStaffLens.ts` — reads `localStorage["ilwir.staff_lens"]`; gated by an `isStaff` check (uses existing `has_role` via current session/role context). Returns `false` for non-staff regardless of localStorage. Exposes `{ enabled, isStaff, toggle, actionsTodayCount }`.
-- `src/components/staff/StaffLensToggle.tsx` — single switch with a small gold chip; rendered in the main app nav, visible only to staff.
-- `src/components/staff/StaffOnly.tsx` — renders children only when `enabled && isStaff`.
-- `src/components/staff/StaffChip.tsx` — gold-bordered strip; slots: `actions`, `viewInAdminHref`, `auditTarget={ table, id }` → opens `/admin/audit?target_table=X&target_id=Y`. Uses existing gold token (no hardcode). Reduced-motion-safe first-render pulse.
-- `src/components/staff/StaffLensBanner.tsx` — when enabled, thin gold strip at the top of every page: `STAFF LENS · N actions today · open /admin`. Mounted in `src/routes/__root.tsx`.
+### Slice 1C-A — Prayer-context foundation on venue location
 
-**Permission helpers**
-- `src/hooks/useStaffPermissions.ts` — reads current user role(s); exposes `canChangeTier`, `canSuspend`, `canEditLeague`, `canRefund`, etc. Wraps each inline button: disabled + tooltip if missing.
+Goal: Let `getVenueLocationReadiness === "confirmed_coordinates"` unlock a prayer-window context strip on venue/session surfaces, without introducing mosque search, Qibla, or Prayer batch work.
 
-## Part 2 — 4 surfaces (additive only, reuse existing admin server fns)
+Reads (evidence pass, no edits):
+- `src/lib/venue-model.ts` — reuse readiness, no changes.
+- `src/lib/prayer/*` and any existing `prayer_logs` / `user_deen_settings` usage.
+- `PremiumSessionMap.tsx` weather/time formatting to identify a shared time-context slot.
+- Existing prayer window computation (if any); otherwise use a deterministic passthrough of user-entered prayer method (no new provider).
 
-**A. User profile — `/u/$handle`**
-- Show: email, signup date, last login, tier + expiry, suspended flag (from `profiles_private` / membership).
-- Buttons → existing `suspendUser`, membership-admin tier change fn. Confirm dialogs with reason input.
+Decision table (produced before edits):
+| Input | Source | Requirement met? | Verdict |
+| Session start | `session.start_at` | ✅ | keep |
+| Venue coords | readiness | ✅ | required |
+| Venue timezone | Open-Meteo `timezone=auto` already resolves | ✅ | reuse |
+| Prayer method | `user_deen_settings` (existing table, 15 cols) | verify column names | conditional |
+| Next prayer around session start | derive deterministically from method+coords+time | proven library or hide | conditional |
 
-**B. League page — `/leagues/$slug`**
-- Show: total entries, revenue, commission split.
-- Buttons → `adminUpdateSeason` (price), toggle Featured, `adminCloseSeason`.
+Ship only what has a proven source. If no server-side prayer helper exists, HIDE the strip rather than fabricate one. Explicit non-goals: no mosque tile, no Qibla arrow, no push scheduling.
 
-**C. Flex match detail — `/flexmatch/$leagueId/$matchId`**
-- Buttons: Force-confirm result (reuses `organizerResolveDispute` with auto "staff override" reason); Void match (status='void' + reverse rating/standings).
-- New audit actions: `match.force_confirm`, `match.void`. Add to `flex-leagues.functions.ts` or `flex-matches.functions.ts`.
+---
 
-**D. Order/payment confirm page**
-- Show: collapsible panel listing all `hitpay_webhook_events` rows for the order.
-- Buttons: Issue full refund (HitPay refund API call; else mark `pending_refund`); Replay webhook → `replayHitpayCompletedWebhook`.
-- New audit actions: `order.refund_initiated`, `order.webhook_replayed`.
+### Slice 1C-B — Tier / entitlement source-truth inventory (read-only)
 
-## Part 3 — Polish
-- Gold theme token, obsidian bg, subtle one-shot pulse (reduced-motion gated).
-- Top staff banner counts the user's audit-log writes for today.
-- Every inline button gates on specific permission; tooltip when disabled.
+Goal: produce a single inventory of every gate string in the app so later slices can safely enforce tiers without regressing accepted features.
 
-## Server-fn additions (small)
-- `voidFlexMatch({ matchId, reason })` in `src/lib/flex-leagues.functions.ts` — admin only, writes audit `match.void`, reverses standings + rating history.
-- `forceConfirmFlexMatch({ matchId, reason })` — wraps existing dispute-resolve path, audit `match.force_confirm`.
-- `initiateOrderRefund({ orderId, reason })` in `src/lib/store-admin.functions.ts` (or `payments-admin.functions.ts`) — calls HitPay refund or marks `pending_refund`, audit `order.refund_initiated`.
-- `listHitpayEventsForOrder({ orderId })` — read-only, admin gated.
-- `replayHitpayCompletedWebhook` — already exists per spec; reused as-is. (Verify; if absent, add a thin wrapper that re-invokes the webhook handler with the stored payload, audit `order.webhook_replayed`.)
+Reads only, no edits this slice:
+- `memberships`, `membership_tiers`, `membership_billing_events`, `membership_billing_intents`
+- `src/lib/entitlements*`, any `hasTier`, `isPremium`, `hasEntitlement`, `feature_flags`
+- Server fns wrapped in tier gates.
 
-## Verification (Gatekeeper)
-- Lens OFF on `/u/$handle` looks identical to non-staff view.
-- Lens ON → admin chip appears; suspend a test user → `/admin/audit` shows `user.suspend`.
-- Edit league price → audit `season.price_update`.
-- Force-confirm flex match → audit `match.force_confirm` + standings updated.
-- Replay webhook → audit `order.webhook_replayed` + event chain visible.
-- Non-staff account: zero chips on all 4 surfaces.
+Deliverable: a markdown table committed to `docs/entitlements-inventory.md` with one row per gate — source, tier required, table backing, current UI treatment, honest/misleading verdict. No behavioral change. This is the tier equivalent of Slice 4's metric-truth table.
 
-## Risks / Rollback
-- **Risk**: leaking real email/last-login through SSR if `StaffOnly` is server-rendered. Mitigation: all staff data fetched via authenticated server fn behind `requireSupabaseAuth` + role check; chip renders client-only after hydration.
-- **Risk**: voiding a match must reverse `flex_rating_history` and `flex_standings`. Wrap in a single SECURITY DEFINER RPC `void_flex_match(match_id, reason)` so partial failures roll back.
-- **Rollback**: lens is additive — remove `<StaffLensToggle/>` from nav + `<StaffLensBanner/>` from root; new server fns are admin-gated and safe to leave dormant.
+---
 
-## Execution order
-1. Foundation (hook + 4 components + banner in `__root.tsx`).
-2. Surface A (`/u/$handle`).
-3. Surface B (`/leagues/$slug`).
-4. Surface C (`/flexmatch/...`) + `voidFlexMatch` migration RPC + server fns.
-5. Surface D (order page) + refund/replay server fns.
-6. Permission gating + tooltips.
-7. Gatekeeper verification screenshots.
+### Slice 1C-C — Player/host session growth moments
+
+Goal: implement 2 narrow, source-backed growth moments without payments, notifications, XP, or ACL changes.
+
+Two moments, each with a proven event source:
+1. **Player: first-join celebration** — trigger when `session_participants` insert transitions user from 0 → 1 lifetime join (query, not a stored flag). Inline card, dismissible, no push.
+2. **Host: first-fill celebration** — trigger when a hosted session reaches `max_players` for the first time (compare `session_participants` count vs `sessions.max_players`). Inline card on host overview.
+
+Both use existing tables. No new columns, no new tables, no notification writes.
+
+Explicit non-goals: no XP grant, no achievement unlock, no email, no push, no share-sheet.
+
+---
+
+### Order & stop points
+
+1. 1C-A evidence pass → decision → minimal ship or hide.
+2. 1C-B inventory doc only.
+3. 1C-C ship both moments.
+
+After each slice: typecheck proof + source-referenced report. Stop at the end of 1C-C; do not auto-continue to 1D.
+
+### Do-not-regress carryover from B1B-B2
+
+Active roster label, Directions external-only, `place_id` Draft-only, safe-area matrix, VenueLiveMapCard privacy threshold (≥3 rostered), removed popularity chips, Open-Meteo forecast wording. Any 1C edit that touches these files must preserve them.
