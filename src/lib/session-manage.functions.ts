@@ -588,6 +588,20 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
 
+    // Server-side lock gate — mirrors UI eligibility exactly. Only the host
+    // may broadcast, and only while the session is not locked and not
+    // cancelled. This is the source of truth; UI disables are advisory.
+    const { data: sess, error: sessErr } = await supabase
+      .from("sessions")
+      .select("host_id, joins_locked, status")
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (sessErr) throw new Error(sessErr.message);
+    if (!sess) throw new Error("Session not found");
+    if (sess.host_id !== userId) throw new Error("Only the host can post a player note");
+    if (sess.status === "cancelled") throw new Error("Session is cancelled");
+    if (sess.joins_locked) throw new Error("Session is locked — reopen to post a player note");
+
     // Atomic durable writes (change log + system chat card) inside one txn.
     const { data: result, error } = await supabase.rpc(
       "send_session_player_update_atomic",
