@@ -27,6 +27,7 @@ import { levelFromXp } from "@/lib/xp-utils";
 import { nextRewardAfter, REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { milestoneHaptic } from "@/lib/haptics";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
+import { publishRevealState } from "./reveal-diagnostics";
 
 function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "XP earned";
