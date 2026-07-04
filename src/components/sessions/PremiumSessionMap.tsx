@@ -527,13 +527,15 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times
+  // Prayer times — anchored to session date when available so the strip
+  // reflects the day the session actually happens, not "today".
   useEffect(() => {
     const ctrl = new AbortController();
     (async () => {
       try {
-        const d = new Date();
-        const dd = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+        const ref = startAt ? new Date(startAt) : new Date();
+        if (Number.isNaN(ref.getTime())) return;
+        const dd = `${String(ref.getDate()).padStart(2, "0")}-${String(ref.getMonth() + 1).padStart(2, "0")}-${ref.getFullYear()}`;
         const r = await fetch(
           `https://api.aladhan.com/v1/timings/${dd}?latitude=${lat}&longitude=${lng}&method=2`,
           { signal: ctrl.signal },
@@ -545,7 +547,7 @@ export function PremiumSessionMap(props: Props) {
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
-  }, [lat, lng]);
+  }, [lat, lng, startAt]);
 
   // Nearest mosque
   useEffect(() => {
