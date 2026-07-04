@@ -20,6 +20,7 @@ import {
   computeCanonicalReputation,
   type CanonicalReputationStat,
 } from "@/lib/reputation-compute.server";
+import { getPublicReputation } from "@/lib/reputation-public.functions";
 
 // Generic error — never leak target existence or DB internals to non-admins.
 const FORBIDDEN = "Forbidden";
@@ -105,23 +106,27 @@ export const verifyReputationParity = createServerFn({ method: "POST" })
       .maybeSingle();
     const publicHidden = priv?.reputation_public === false;
 
-    // Run BOTH paths with cache bypassed so we are comparing actual computes,
-    // not the same memoised object.
+    // Self view: direct canonical compute (bypass cache).
+    // Public view: invoke the real public-facing resolver used by /u/$handle
+    // so this verifier exercises the genuine public code path (privacy gate,
+    // shape mapping, tier/OVR resolution) instead of running the internal
+    // compute twice.
     const selfRep = await computeCanonicalReputation(supabaseAdmin, targetId, {
       bypassCache: true,
     });
-    const publicRep = publicHidden
+    const publicResp = publicHidden
       ? null
-      : await computeCanonicalReputation(supabaseAdmin, targetId, { bypassCache: true });
+      : await getPublicReputation({ data: { userId: targetId } });
 
     const selfBlock = {
       ovr: selfRep.ovr,
       tier: selfRep.tier.label,
       stats: selfRep.stats,
     };
-    const publicBlock = publicRep
-      ? { ovr: publicRep.ovr, tier: publicRep.tier.label, stats: publicRep.stats }
-      : null;
+    const publicBlock =
+      publicResp && publicResp.public
+        ? { ovr: publicResp.ovr, tier: publicResp.tier.label, stats: publicResp.stats }
+        : null;
 
     const mismatches: ReputationVerifyMismatch[] = [];
     const diff: ReputationVerifyResult["diff"] = [];
