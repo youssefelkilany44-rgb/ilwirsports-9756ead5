@@ -906,9 +906,23 @@ function ArenaInner({
               </>
             );
           })()}
-          <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
-            GAME {state?.game_number ?? 1}
+          <span
+            className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-display text-[11px] font-black uppercase tracking-[0.32em] tabular-nums shadow-sm"
+            style={{
+              borderColor: `${themeTokens.accent}66`,
+              background: `linear-gradient(180deg, ${themeTokens.accent}22, rgba(0,0,0,0.6))`,
+              color: themeTokens.accentSoft,
+            }}
+            aria-label={`Period: game ${state?.game_number ?? 1}${arenaCfg.periodLabel ? ` (${arenaCfg.periodLabel})` : ""}`}
+          >
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 rounded-full ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+              style={{ background: themeTokens.accent, boxShadow: `0 0 8px ${themeTokens.accent}` }}
+            />
+            {(arenaCfg.periodLabel ?? "GAME").toUpperCase()} {state?.game_number ?? 1}
           </span>
+
           <div
             className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
             role="group"
