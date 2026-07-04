@@ -9,6 +9,12 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  EMPTY_VENUE_DRAFT,
+  getVenueDirectionsLink,
+  toVenueCoordinates,
+  VENUE_DIRECTIONS_UNAVAILABLE_COPY,
+} from "@/lib/venue-model";
+import {
   Navigation,
   ExternalLink,
   Compass,
