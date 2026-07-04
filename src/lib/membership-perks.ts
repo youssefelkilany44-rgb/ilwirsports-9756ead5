@@ -112,8 +112,7 @@ export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
  * feature ships with a real server-side hasPerk gate at its true entry point.
  */
 export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
-  // League analytics/coach dashboards — no data pipeline or UI surface yet.
-  "leagues.advancedStandings",
+  // Coach dashboards — no data pipeline or UI surface yet.
   "leagues.coachTools",
   // Host discovery ranking — no ranking implementation on Discover/Home/Sessions.
   "host.featured",
