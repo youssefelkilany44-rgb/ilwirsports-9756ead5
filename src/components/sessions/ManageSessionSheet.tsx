@@ -783,6 +783,35 @@ function UnifiedEditorView({
         </section>
       )}
 
+      {/* STALE-SESSION BANNER -------------------------------------------- */}
+      {serverDivergedFromBaseline && (
+        <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+          <p className="text-[12px] font-semibold text-amber-200">
+            This session changed elsewhere. Review the latest details before saving.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const fresh = serverSnapshot;
+                setSnapshot(fresh);
+                setDraft(draftFromSnapshot(fresh));
+              }}
+              className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
+            >
+              Review latest
+            </button>
+            <button
+              type="button"
+              onClick={() => setSnapshot(serverSnapshot)}
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
+            >
+              Keep editing
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* STICKY ACTIONS -------------------------------------------------- */}
       <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
         {dirty && (
