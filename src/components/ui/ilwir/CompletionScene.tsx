@@ -70,6 +70,7 @@ export function CompletionScene({
   children,
 }: CompletionSceneProps) {
   const t = TONES[tone];
+  const reduced = useReducedMotion();
 
   // Track whether the one-shot feedback (chime + haptic) has fired for the
   // current open cycle so React Strict Mode double-invokes — and any parent
