@@ -1684,7 +1684,6 @@ function VenueRowItem({
   onClick: () => void;
 }) {
   const dist = formatDistance(v.distance_km ?? null);
-  const drive = formatDriveTime(v.distance_km ?? null);
   const displayName = v.nickname || v.name;
   const sub = v.nickname ? v.name : null;
   const loc =
@@ -1780,11 +1779,9 @@ function VenueRowItem({
         {dist && (
           <div className="text-[11px] text-emerald-core font-medium leading-tight">
             {dist}
-            {drive && (
-              <span className="block text-[10px] text-muted-foreground font-normal">
-                {drive}
-              </span>
-            )}
+            <span className="block text-[10px] text-muted-foreground font-normal">
+              straight-line
+            </span>
           </div>
         )}
         {onToggleFavorite && (
@@ -2026,7 +2023,6 @@ function WebResultRow({
   onClick: () => void;
 }) {
   const dist = formatDistance(w.distance_km ?? null);
-  const drive = formatDriveTime(w.distance_km ?? null);
   const mapsUrl = buildMapsLink(w.lat, w.lng, w.name);
   return (
     <motion.div
@@ -2066,11 +2062,9 @@ function WebResultRow({
         {dist && (
           <div className="text-[11px] text-sky-300 font-medium leading-tight text-right">
             {dist}
-            {drive && (
-              <span className="block text-[10px] text-muted-foreground font-normal">
-                {drive}
-              </span>
-            )}
+            <span className="block text-[10px] text-muted-foreground font-normal">
+              straight-line
+            </span>
           </div>
         )}
         <a
@@ -2228,7 +2222,7 @@ function WebConfirmForm({
   const imageUrl = pickVenueImage(initial);
 
   const dist = formatDistance(initial.distance_km ?? null);
-  const drive = formatDriveTime(initial.distance_km ?? null);
+  const distanceLine = dist ? `${dist} straight-line` : null;
   const headingId = useId();
   const ctaRef = useRef<HTMLButtonElement | null>(null);
   const isLoading = !initial?.name;
@@ -2274,7 +2268,7 @@ function WebConfirmForm({
       </div>
 
       {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+      <div className="flex-1 overflow-y-auto px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+7rem)] space-y-4">
         {isLoading ? (
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex items-start gap-3">
             <div className="h-16 w-16 rounded-2xl bg-white/10 shrink-0" />
@@ -2317,9 +2311,9 @@ function WebConfirmForm({
                     {name || initial.name}
                   </h2>
                   <p className="mt-1 text-[12px] text-muted-foreground truncate">{locationLine}</p>
-                  {(dist || drive) && (
+                  {distanceLine && (
                     <p className="mt-1.5 text-[12px] text-emerald-glow">
-                      {[dist, drive].filter(Boolean).join(" · ")}
+                      {distanceLine}
                     </p>
                   )}
                 </div>
@@ -2354,10 +2348,10 @@ function WebConfirmForm({
                     {Number((initial as any).session_count)} hosted
                   </span>
                 ) : null}
-                {Number((initial as any).attendance_count ?? (initial as any).favorite_count ?? 0) > 0 ? (
+                {Number((initial as any).attendance_count ?? 0) > 0 ? (
                   <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-white/[0.06] text-foreground">
                     <Users className="h-2.5 w-2.5 text-emerald-core" />{" "}
-                    {Number((initial as any).attendance_count ?? (initial as any).favorite_count)} joined
+                    {Number((initial as any).attendance_count)} attendance records
                   </span>
                 ) : null}
                 {/* Fallback when no real signals exist yet — keep the slot
