@@ -649,6 +649,15 @@ function ArenaInner({
   // column briefly. Does NOT touch scoring logic — reads the same values.
   const prevScoresRef = useRef<{ left: number; right: number }>({ left: 0, right: 0 });
   const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
+  type Moment = { id: string; kind: "score" | "buzzer"; text: string; color: string; at: number };
+  const [moments, setMoments] = useState<Moment[]>([]);
+  const pushMoment = useCallback((m: Omit<Moment, "id" | "at">) => {
+    const entry: Moment = { ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now() };
+    setMoments((prev) => [...prev.slice(-4), entry]);
+    window.setTimeout(() => {
+      setMoments((prev) => prev.filter((x) => x.id !== entry.id));
+    }, 5000);
+  }, []);
   useEffect(() => {
     const L = optimisticScore?.left ?? Number(state?.left_score ?? 0);
     const R = optimisticScore?.right ?? Number(state?.right_score ?? 0);
@@ -659,9 +668,13 @@ function ArenaInner({
     prevScoresRef.current = { left: L, right: R };
     if (!side) return;
     setPulseSide(side);
+    const label = side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
+    const color = (side === "left" ? state?.left_color : state?.right_color) ?? "#10b981";
+    pushMoment({ kind: "score", text: `${label.toUpperCase()} SCORE — ${L}–${R}`, color });
     const t = window.setTimeout(() => setPulseSide(null), 700);
     return () => window.clearTimeout(t);
-  }, [optimisticScore, state?.left_score, state?.right_score]);
+  }, [optimisticScore, state?.left_score, state?.right_score, state?.left_label, state?.right_label, state?.left_color, state?.right_color, pushMoment]);
+
 
   function bumpScore(side: "left" | "right", delta: number) {
     safeHaptic(15);
