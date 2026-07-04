@@ -970,7 +970,8 @@ function SessionDetailPageInner() {
       )}
 
       {isJoinedPlayer && (
-        <section className="mt-6 px-5">
+        <section className="mt-6 px-5 space-y-4">
+          <FirstJoinMoment userId={me?.id ?? null} sessionId={sessionId} />
           <RsvpCard
             sessionId={sessionId}
             sessionTitle={s.title ?? "this session"}
@@ -979,6 +980,16 @@ function SessionDetailPageInner() {
             myStatus={(myPart?.rsvp_status as "pending" | "in" | "late" | "out") ?? "pending"}
             myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}
             myReconfirmedAt={(myPart as any)?.reconfirmed_at ?? null}
+          />
+        </section>
+      )}
+
+      {isHost && (
+        <section className="mt-6 px-5">
+          <FirstFillMoment
+            sessionId={sessionId}
+            maxPlayers={s.capacity ?? null}
+            isHost={isHost}
           />
         </section>
       )}
