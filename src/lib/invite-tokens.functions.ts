@@ -48,13 +48,15 @@ export const createShortInvite = createServerFn({ method: "POST" })
     // Host check via service client — RLS-safe verification.
     const { data: sess, error: sessErr } = await supabaseAdmin
       .from("sessions")
-      .select("id, host_id")
+      .select("id, host_id, joins_locked, status")
       .eq("id", data.sessionId)
       .maybeSingle();
     if (sessErr || !sess) throw new Error("Session not found");
     if (sess.host_id !== userId) {
       throw new Error("Only the host can mint invite links");
     }
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.shareInvite);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.shareInvite);
 
     // Collision-safe code generation
     let code = "";
