@@ -114,7 +114,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .from("session_participants")
           .select("session_id", { count: "exact", head: true })
           .eq("user_id", targetId)
-          .eq("status", "joined"),
+          .in("status", ["joined", "attended"]),
         supabase
           .from("sessions")
           .select("id", { count: "exact", head: true })
