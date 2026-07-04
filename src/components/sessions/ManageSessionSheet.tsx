@@ -236,8 +236,16 @@ function MenuView({
     {
       icon: MessageSquareText,
       label: "Post player note",
-      hint: "System chat card + Change History + notify joined/attended/waitlist",
-      onClick: () => openEditor("communication"),
+      hint: lockCopy.actionDisabledReason
+        ? lockCopy.actionDisabledReason
+        : "System chat card + Change History + notify joined/attended/waitlist",
+      onClick: () => {
+        if (lockCopy.actionDisabledReason) {
+          toast.message(lockCopy.actionDisabledReason);
+          return;
+        }
+        openEditor("communication");
+      },
     },
 
     {
