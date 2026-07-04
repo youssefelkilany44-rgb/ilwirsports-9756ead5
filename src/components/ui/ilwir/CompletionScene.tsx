@@ -181,8 +181,8 @@ export function CompletionScene({
           <motion.div
             aria-hidden
             className="absolute inset-x-0 top-0 h-[60vh]"
-            animate={{ opacity: [0.55, 0.95, 0.55] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            animate={reduced ? { opacity: 0.75 } : { opacity: [0.55, 0.95, 0.55] }}
+            transition={reduced ? { duration: 0.2 } : { duration: 6, repeat: Infinity, ease: "easeInOut" }}
             style={{
               background: `radial-gradient(60% 70% at 50% 0%, ${t.primary}80, transparent 70%)`,
             }}
@@ -190,21 +190,23 @@ export function CompletionScene({
           <motion.div
             aria-hidden
             className="absolute inset-0"
-            animate={{ opacity: [0.3, 0.55, 0.3], scale: [1, 1.05, 1] }}
-            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            animate={reduced ? { opacity: 0.4 } : { opacity: [0.3, 0.55, 0.3], scale: [1, 1.05, 1] }}
+            transition={reduced ? { duration: 0.2 } : { duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
             style={{
               background: `radial-gradient(55% 50% at 85% 95%, ${t.secondary}55, transparent 72%)`,
             }}
           />
-          <motion.div
-            aria-hidden
-            className="absolute inset-[-40%] opacity-[0.06]"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
-            style={{
-              background: `conic-gradient(from 0deg, transparent, ${t.secondary}80, transparent 30%, ${t.primary}80, transparent 65%)`,
-            }}
-          />
+          {!reduced && (
+            <motion.div
+              aria-hidden
+              className="absolute inset-[-40%] opacity-[0.06]"
+              animate={{ rotate: 360 }}
+              transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
+              style={{
+                background: `conic-gradient(from 0deg, transparent, ${t.secondary}80, transparent 30%, ${t.primary}80, transparent 65%)`,
+              }}
+            />
+          )}
           <div
             aria-hidden
             className="absolute inset-0"
