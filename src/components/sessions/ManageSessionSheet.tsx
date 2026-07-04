@@ -40,6 +40,12 @@ import {
 } from "@/lib/session-manage.functions";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
+import {
+  applyPersistedVenueResult,
+  snapshotVenueDraft,
+  venueDraftFromSessionValue,
+  type VenueDraftSnapshot,
+} from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
