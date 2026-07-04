@@ -54,7 +54,7 @@ const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = 
   // Indonesia. Method 20 = Kemenag / Sihat Indonesia.
   { box: { latMin: -11, latMax: 6, lngMin: 95, lngMax: 141 }, method: { id: 20, name: "Kemenag Indonesia" }, note: "ID" },
   // Turkey. Method 13 = Diyanet İşleri Başkanlığı.
-  { box: { latMin: 35.5, latMax: 42.5, lngMin: 25.5, lngMax: 45 }, method: { id: 13, name: "Diyanet Turkey" }, note: "TR" },
+  { box: { latMin: 35.5, latMax: 42.5, lngMin: 25.5, lngMax: 45 }, method: { id: 13, name: "Diyanet method" }, note: "TR" },
   // Iran. Method 7 = Institute of Geophysics, Tehran.
   { box: { latMin: 24.5, latMax: 40, lngMin: 43.5, lngMax: 63.5 }, method: { id: 7, name: "Tehran Geophysics" }, note: "IR" },
   // Kuwait. Method 9.

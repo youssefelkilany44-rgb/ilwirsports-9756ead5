@@ -24,7 +24,13 @@ const Input = z.object({
 type OfficialResult =
   | {
       ok: true;
-      source: "Diyanet Turkey";
+      /**
+       * The ezanvakti.emushaf.net endpoint is a third-party mirror of
+       * Diyanet data, NOT the official Diyanet API. Callers MUST render
+       * this as a calculation reference ("Calculation reference · Diyanet
+       * method"), never as "official Diyanet".
+       */
+      source: "Diyanet (third-party mirror)";
       districtId: string;
       timezone: "Europe/Istanbul";
       date: string; // YYYY-MM-DD Europe/Istanbul
@@ -94,7 +100,7 @@ export const getDiyanetOfficialTimes = createServerFn({ method: "GET" })
     if (!timings) return { ok: false, reason: "malformed_row" };
     return {
       ok: true,
-      source: "Diyanet Turkey",
+      source: "Diyanet (third-party mirror)",
       districtId: data.districtId,
       timezone: "Europe/Istanbul",
       date: data.date,

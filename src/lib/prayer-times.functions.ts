@@ -12,6 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { resolvePrayerMethod, type PrayerMethod } from "@/lib/prayer-reference";
 
 export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
@@ -21,6 +22,13 @@ export type PrayerTimesResult = {
   prayers: PrayerTime[];
   date: string; // YYYY-MM-DD
   source: { mode: "coords" | "city"; lat?: number; lng?: number; city?: string; country?: string };
+  /**
+   * The AlAdhan calculation method actually used. Callers MUST render this
+   * as `Calculation reference · <name>` — never as "official". City-mode
+   * lookups fall back to Muslim World League since we can't resolve a
+   * coordinate-based regional method without lat/lng.
+   */
+  method: PrayerMethod;
 };
 
 const LABELS: Record<PrayerName, string> = {
@@ -64,17 +72,22 @@ export const getPrayerTimes = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<PrayerTimesResult> => {
     const iso = data.date ?? new Date().toISOString().slice(0, 10);
     const dateParam = toAladhanDate(iso);
-    const method = 2; // ISNA — a sensible global default.
+    // Coordinate-driven regional method resolver. City-mode has no coords so
+    // falls back to Muslim World League — never method 2 (ISNA) globally.
+    const method: PrayerMethod =
+      typeof data.lat === "number" && typeof data.lng === "number"
+        ? resolvePrayerMethod(data.lat, data.lng)
+        : { id: 3, name: "Muslim World League" };
 
     let url: string;
     let source: PrayerTimesResult["source"];
     if (typeof data.lat === "number" && typeof data.lng === "number") {
-      url = `https://api.aladhan.com/v1/timings/${dateParam}?latitude=${data.lat}&longitude=${data.lng}&method=${method}`;
+      url = `https://api.aladhan.com/v1/timings/${dateParam}?latitude=${data.lat}&longitude=${data.lng}&method=${method.id}`;
       source = { mode: "coords", lat: data.lat, lng: data.lng };
     } else {
       const city = encodeURIComponent(data.city!);
       const country = encodeURIComponent(data.country ?? "");
-      url = `https://api.aladhan.com/v1/timingsByCity/${dateParam}?city=${city}&country=${country}&method=${method}`;
+      url = `https://api.aladhan.com/v1/timingsByCity/${dateParam}?city=${city}&country=${country}&method=${method.id}`;
       source = { mode: "city", city: data.city, country: data.country };
     }
 
@@ -101,5 +114,5 @@ export const getPrayerTimes = createServerFn({ method: "POST" })
       { key: "isha", label: LABELS.isha, time: clean(timings.Isha) },
     ];
 
-    return { prayers, date: iso, source };
+    return { prayers, date: iso, source, method };
   });
