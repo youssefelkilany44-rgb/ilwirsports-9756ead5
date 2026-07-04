@@ -18,6 +18,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
+  chooseJakimPeriod,
   localDateInTz,
   selectJakimRowForDate,
 } from "@/lib/prayer-reference";
@@ -48,8 +49,12 @@ function toHHmm(v: unknown): string | null {
 export const getJakimOfficialTimes = createServerFn({ method: "GET" })
   .inputValidator((data) => Input.parse(data))
   .handler(async ({ data }): Promise<OfficialResult> => {
-    const target = data.date ?? localDateInTz(new Date(), "Asia/Kuala_Lumpur");
-    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone=${encodeURIComponent(data.zone)}`;
+    const todayKl = localDateInTz(new Date(), "Asia/Kuala_Lumpur");
+    const target = data.date ?? todayKl;
+    // period=week covers today..today+6; for far-future sessions use month
+    // so the target date can still land in the returned window.
+    const period = chooseJakimPeriod(todayKl, target);
+    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=${period}&zone=${encodeURIComponent(data.zone)}`;
     let json: any;
     try {
       const ctrl = new AbortController();
