@@ -242,27 +242,59 @@ const MONTHS_3: Record<string, string> = {
 // segment of `/vakitler/{ilceId}`. Boxes are intentionally tight around the
 // urban core so an out-of-city coordinate returns null.
 
-export type DiyanetDistrict = { id: string; name: string };
+export type DiyanetDistrict = {
+  id: string;
+  name: string;
+  /**
+   * Confidence in the coordinate→district mapping. Only "high" districts
+   * are eligible to be labelled as an official Diyanet source in the UI
+   * (the underlying feed is still the ezanvakti mirror, which the sublabel
+   * MUST disclose). "low" districts fall back to the calculated Diyanet
+   * method label.
+   */
+  confidence: "high" | "low";
+};
 
 const DIYANET_DISTRICT_BOXES: Array<{ box: Box; district: DiyanetDistrict }> = [
   // Istanbul (European side) — Fatih/Beyoğlu/Şişli/Beşiktaş/Bakırköy.
-  { box: { latMin: 40.95, latMax: 41.15, lngMin: 28.6, lngMax: 29.03 }, district: { id: "9541", name: "İstanbul (Avrupa)" } },
+  { box: { latMin: 40.95, latMax: 41.15, lngMin: 28.6, lngMax: 29.03 }, district: { id: "9541", name: "İstanbul (Avrupa)", confidence: "high" } },
   // Istanbul (Asian side) — Kadıköy/Üsküdar/Ataşehir/Maltepe.
-  { box: { latMin: 40.9,  latMax: 41.12, lngMin: 29.03, lngMax: 29.35 }, district: { id: "9542", name: "İstanbul (Anadolu)" } },
+  { box: { latMin: 40.9,  latMax: 41.12, lngMin: 29.03, lngMax: 29.35 }, district: { id: "9542", name: "İstanbul (Anadolu)", confidence: "high" } },
   // Ankara — Çankaya/Yenimahalle/Keçiören.
-  { box: { latMin: 39.85, latMax: 40.02, lngMin: 32.7,  lngMax: 32.95 }, district: { id: "9206", name: "Ankara" } },
+  { box: { latMin: 39.85, latMax: 40.02, lngMin: 32.7,  lngMax: 32.95 }, district: { id: "9206", name: "Ankara", confidence: "high" } },
   // İzmir — Konak/Karşıyaka/Bornova.
-  { box: { latMin: 38.35, latMax: 38.5,  lngMin: 27.05, lngMax: 27.25 }, district: { id: "9560", name: "İzmir" } },
+  { box: { latMin: 38.35, latMax: 38.5,  lngMin: 27.05, lngMax: 27.25 }, district: { id: "9560", name: "İzmir", confidence: "high" } },
   // Bursa — Osmangazi/Nilüfer/Yıldırım.
-  { box: { latMin: 40.15, latMax: 40.25, lngMin: 28.95, lngMax: 29.15 }, district: { id: "9335", name: "Bursa" } },
+  { box: { latMin: 40.15, latMax: 40.25, lngMin: 28.95, lngMax: 29.15 }, district: { id: "9335", name: "Bursa", confidence: "high" } },
   // Antalya — Muratpaşa/Konyaaltı.
-  { box: { latMin: 36.83, latMax: 36.95, lngMin: 30.6,  lngMax: 30.8  }, district: { id: "9225", name: "Antalya" } },
+  { box: { latMin: 36.83, latMax: 36.95, lngMin: 30.6,  lngMax: 30.8  }, district: { id: "9225", name: "Antalya", confidence: "high" } },
 ];
 
 export function resolveDiyanetDistrict(lat: number, lng: number): DiyanetDistrict | null {
   const match = DIYANET_DISTRICT_BOXES.find((d) => inBox(lat, lng, d.box));
   return match?.district ?? null;
 }
+
+/**
+ * Pure authority descriptor for a Diyanet district. Used by both the
+ * server composer and unit tests so label wording stays in one place.
+ * High-confidence districts become an `official` label (sublabel discloses
+ * the ezanvakti mirror); low-confidence fall back to the calculated
+ * Diyanet method label.
+ */
+export function describeDiyanetAuthority(district: DiyanetDistrict):
+  | { kind: "official"; label: string; sublabel: string }
+  | { kind: "calculated"; method: { id: number; name: string } } {
+  if (district.confidence === "high") {
+    return {
+      kind: "official",
+      label: "Diyanet İşleri Başkanlığı",
+      sublabel: `${district.name} · via ezanvakti mirror`,
+    };
+  }
+  return { kind: "calculated", method: { id: 13, name: `Diyanet method · ${district.name}` } };
+}
+
 
 // ── Batch 1E · JAKIM window selection ──────────────────────────────────
 // e-Solat supports `period=week` (7 days) and `period=month`. For sessions
