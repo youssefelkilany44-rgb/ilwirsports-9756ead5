@@ -65,6 +65,49 @@ export const LOCK_REASONS = {
   cancelled: CANCELLED_REASONS,
 } as const;
 
+/**
+ * Flat set of every canonical lock/cancel reason string a server handler is
+ * allowed to throw. Used by the CI parity test and by `mapServerLockError`
+ * to recognise a server error as a lock/cancel error.
+ */
+export const ALL_LOCK_REASON_STRINGS: readonly string[] = [
+  ...Object.values(LOCKED_REASONS),
+  ...Object.values(CANCELLED_REASONS),
+];
+
+/**
+ * Shared error-mapping layer: given any error thrown by a server function,
+ * return the canonical `actionDisabledReason` the UI is already showing for
+ * that mutation — or `null` if the error is unrelated to lock/cancel state.
+ *
+ * This lets toasts, banners, and inline errors always match the disabled
+ * tooltip verbatim, even if the caller lost the local `sessionLockCopy`
+ * context by the time the mutation rejected.
+ */
+export function mapServerLockError(
+  error: unknown,
+  mutation: CommunicationMutation = "postNote",
+): string | null {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+  if (!message) return null;
+  if (ALL_LOCK_REASON_STRINGS.includes(message)) {
+    // Prefer the exact string the server threw so UI/server stay byte-identical.
+    return message;
+  }
+  // Heuristic fallbacks for legacy handlers that haven't been migrated yet.
+  const lower = message.toLowerCase();
+  if (lower.includes("cancelled")) return CANCELLED_REASONS[mutation];
+  if (lower.includes("locked") && lower.includes("session"))
+    return LOCKED_REASONS[mutation];
+  return null;
+}
+
+
 export function sessionLockCopy(
   session: LockableSession,
   viewer: LockCopyViewer = "player",
