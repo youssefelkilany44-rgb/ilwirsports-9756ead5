@@ -65,6 +65,40 @@ export function resolvePrayerAuthorityPlan(lat: number, lng: number): PrayerAuth
 }
 
 /**
+ * Pure, deterministic React-Query cache key for canonical prayer results.
+ * Any change to venue coords (~110m granularity), timezone, or local date
+ * MUST produce a distinct key so no stale official/calculated result is
+ * ever reused across:
+ *   - venue relocations (different lat/lng)
+ *   - cross-border movement (different timezone / authority region)
+ *   - local midnight rollovers (different YYYY-MM-DD in venue tz)
+ *
+ * Keep this pure — no `new Date()` calls without an explicit `at` — so the
+ * cache-invalidation test suite can pin time and assert key stability.
+ */
+export function buildCanonicalPrayerCacheKey(input: {
+  lat: number;
+  lng: number;
+  at: Date | string | number;
+  timezone?: string | null;
+}): readonly (string | number)[] {
+  const rlat = Math.round(input.lat * 1000) / 1000;
+  const rlng = Math.round(input.lng * 1000) / 1000;
+  const d = new Date(input.at);
+  const valid = Number.isNaN(d.getTime()) ? new Date(0) : d;
+  const tz = input.timezone ?? "UTC";
+  let localDate: string;
+  try {
+    localDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(valid);
+  } catch {
+    localDate = valid.toISOString().slice(0, 10);
+  }
+  return ["prayer-canonical", rlat, rlng, tz, localDate] as const;
+}
+
+/**
  * Composed client-side helper. Delegates to `getPrayerTimes` (single
  * server endpoint) which internally runs `composeCanonicalTimings`.
  */
