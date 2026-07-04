@@ -176,7 +176,7 @@ export function VenueConfirmationCard({
             <button
               type="button"
               onClick={onConfirm}
-              disabled={saving || state === "saved_venue" || state === "empty"}
+              disabled={saving || state === "saved_venue"}
               className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-5 text-[12.5px] font-bold text-black shadow-lg shadow-emerald-core/30 transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving ? "Saving…" : primaryLabel}
