@@ -1088,30 +1088,52 @@ function ArenaInner({
                 const score = optimisticScore
                   ? (side === "left" ? optimisticScore.left : optimisticScore.right)
                   : baseScore;
+                const pulsing = pulseSide === side && !reducedMotion;
+                const displayScore = (arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
+                  ? renderTennisPoint(score, side === "left"
+                      ? Number(state?.right_score ?? 0)
+                      : Number(state?.left_score ?? 0))
+                  : score);
                 return (
                   <div
                     key={side}
-                    className={`relative overflow-hidden rounded-3xl border border-white/10 bg-black/30 p-3 sm:p-5 flex flex-col [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    className={`relative overflow-hidden rounded-3xl border p-3 sm:p-5 flex flex-col transition-shadow duration-500 [@media(min-aspect-ratio:5/4)]:${side === "left" ? "col-start-1" : "col-start-3"} [@media(min-aspect-ratio:5/4)]:row-start-1 [@media(min-aspect-ratio:5/4)]:row-span-2 [@media(min-aspect-ratio:5/4)]:justify-center`}
+                    style={{
+                      background: `linear-gradient(180deg, ${color ?? "#10b981"}22 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.65) 100%)`,
+                      borderColor: pulsing ? (color ?? "#10b981") : "rgba(255,255,255,0.10)",
+                      boxShadow: pulsing ? `0 0 0 2px ${color ?? "#10b981"}, 0 0 60px ${color ?? "#10b981"}66 inset` : undefined,
+                    }}
                   >
                     <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: color }} />
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="truncate font-display font-bold text-white"
-                        style={{ color, fontSize: "clamp(14px, 3.4vw, 32px)" }}
+                        className="truncate font-display font-black uppercase tracking-[0.14em] text-white"
+                        style={{ color, fontSize: "clamp(14px, 3.4vw, 34px)", textShadow: `0 0 24px ${color ?? "#10b981"}55` }}
                       >
                         {label ?? (side === "left" ? "Team A" : "Team B")}
                       </span>
                     </div>
                     <div
                       className="my-1 select-none text-center font-mono font-black tabular-nums leading-none text-white"
-                      style={{ fontSize: "clamp(56px, 14vw, 220px)" }}
+                      style={{ fontSize: "clamp(72px, 18vw, 280px)", textShadow: "0 4px 32px rgba(0,0,0,0.6)" }}
                       aria-label={`${label ?? side} score: ${score}`}
                     >
-                      {arenaCfg.engine === "target_set" && arenaCfg.tennisPoints
-                        ? renderTennisPoint(score, side === "left"
-                            ? Number(state?.right_score ?? 0)
-                            : Number(state?.left_score ?? 0))
-                        : score}
+                      {reducedMotion ? (
+                        displayScore
+                      ) : (
+                        <AnimatePresence mode="popLayout" initial={false}>
+                          <motion.span
+                            key={String(displayScore)}
+                            initial={{ scale: 0.72, opacity: 0.4 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                            transition={transitions.spring}
+                            className="inline-block"
+                          >
+                            {displayScore}
+                          </motion.span>
+                        </AnimatePresence>
+                      )}
                     </div>
                     {canControl && (
                       <div className="mt-auto flex flex-wrap gap-2">
