@@ -130,9 +130,9 @@ function FunnelPage() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <AdminTabGuide
-        title="Join Funnel — REAL session-joining lifecycle"
+        title="Join Funnel — REAL session-joining lifecycle (NOT sign-up)"
         storageKey="funnel-truth-v3"
-        summary="Unique-journey funnel keyed on (user, session) from session_participants — a persisted record, NOT a browser tap. Free vs Paid is set by the session's actual fee (sessions.fee_cents), never by the presence of a payment row. Paid participants with no payment_payments row are 'Paid — payment not started' (checkout friction), not free."
+        summary="This page tracks session-JOINING (roster → payment → attendance) keyed on (user, session) from session_participants — a persisted record, NOT a browser tap. It is a different funnel from the sign-up onboarding wizard on /admin/analytics — never confuse the two. Free vs Paid is set by the session's actual fee, never by the presence of a payment row."
         bullets={[
           "Paid, payment not started ↑ → checkout / receipt / payment-choice friction.",
           "Payment pending ↑ → review queue or provider delay (pending + reupload_requested).",

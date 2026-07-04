@@ -273,6 +273,17 @@ function AdminAnalyticsPage() {
   return (
     <div className="p-6 space-y-8">
       <AdminSurfaceGuide routePattern="/admin/analytics" />
+      <AdminTabGuide
+        title="Sign-up onboarding funnel — NOT session-joining"
+        storageKey="analytics-onboarding"
+        summary="This page tracks ONLY the sign-up onboarding wizard (Welcome → Pick Sports → Skill → Position → Jersey Size). It does NOT track people joining sessions — that lives on the separate Join Funnel page. Numbers are cohort-based: a user is 'in' the selected window based on when they first entered the wizard, and counts unique users, never raw event volume."
+        bullets={[
+          "Started / Completed / rate + drop-off tables all reflect the From/To range (default: last 30 days).",
+          "Sport drop-off counts distinct users who picked a sport but never completed — not event volume.",
+          "Funnel health check panel below detects users who really finished onboarding (profiles.onboarded = true) but whose browser onboarding_completed event was dropped; the retired backfill button no longer exists — investigate the missing step instead of emitting synthetic events.",
+          "For per-user forensics, use the 'User onboarding debug' panel — it also pulls that user's recent client_errors and personal_motivation_errors inline.",
+        ]}
+      />
 
       <div
         role="status"
