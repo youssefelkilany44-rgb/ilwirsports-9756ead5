@@ -201,7 +201,9 @@ export function XpRealtimeWatcher() {
               }
             } catch { /* ignore */ }
 
-            enqueue({ kind: "badge", tone: "emerald", code, title, description });
+            const origin = typeof window !== "undefined" ? window.location.origin : "";
+            const artUrl = origin ? `${origin}/api/public/og/badge/${encodeURIComponent(code)}` : null;
+            enqueue({ kind: "badge", tone: "emerald", code, title, description, artUrl });
           },
         ),
     );
