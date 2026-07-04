@@ -11,9 +11,12 @@ import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
   isValidIanaTimezone,
   localDateInTz,
+  resolveJakimZone,
   resolvePrayerMethod,
+  type JakimZone,
   type PrayerMethod,
 } from "@/lib/prayer-reference";
+import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
