@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
+  chooseJakimPeriod,
+  daysBetweenYmd,
   isLikelySingapore,
   isValidIanaTimezone,
   localDateInTz,
   parseJakimRowDate,
+  resolveDiyanetDistrict,
   resolveJakimZone,
   resolvePrayerMethod,
   selectJakimRowForDate,
 } from "@/lib/prayer-reference";
 import { extractMuisRow } from "@/lib/prayer-muis.functions";
+import {
+  extractDiyanetRow,
+  parseDiyanetRowDate,
+  selectDiyanetRowForDate,
+} from "@/lib/prayer-diyanet.functions";
 
 describe("resolvePrayerMethod — regional selection", () => {
   it("returns JAKIM method (17) for peninsular Malaysia (KL)", () => {
