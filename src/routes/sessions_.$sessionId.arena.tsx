@@ -23,7 +23,7 @@ import {
   safeSubscribe,
   safeRemoveChannel,
 } from "@/integrations/supabase/safe-channel";
-import { haptic } from "@/lib/haptics";
+import { haptic, milestoneHaptic } from "@/lib/haptics";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { AnimatePresence, motion } from "framer-motion";
 import { transitions } from "@/lib/motion";
