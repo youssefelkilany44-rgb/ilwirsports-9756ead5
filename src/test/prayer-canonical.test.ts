@@ -70,14 +70,14 @@ describe("resolvePrayerAuthorityPlan", () => {
     }
   });
 
-  it("Bentong (Pahang, outside metro tile) resolves to a JAKIM state-fallback zone", () => {
-    // 3.5232, 101.9058 — far from any metro tile but inside Pahang state.
+  it("Bentong (Pahang, outside metro tile) → no JAKIM attempt, calculated fallback only", () => {
+    // Post-correction: state/country JAKIM fallback boxes were removed
+    // because they don't prove a specific gazetted zone. Coords outside a
+    // mapped metro tile now skip the JAKIM authority attempt entirely.
     const p = resolvePrayerAuthorityPlan(3.5232, 101.9058);
-    const first = p.attempts.find((a) => a.kind === "jakim");
-    expect(first).toBeTruthy();
-    expect(first && first.kind === "jakim" && first.zone.code.startsWith("PHG")
-      || first && first.kind === "jakim" && first.zone.code.startsWith("SGR")).toBe(true);
+    expect(p.attempts.find((a) => a.kind === "jakim")).toBeUndefined();
   });
+
 
   it("Kota Kinabalu resolves to SBH07 metro (not the state fallback)", () => {
     const p = resolvePrayerAuthorityPlan(5.98, 116.07);
