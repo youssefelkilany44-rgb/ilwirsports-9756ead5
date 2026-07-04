@@ -1169,7 +1169,7 @@ export function PremiumSessionMap(props: Props) {
               )}
               <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
                 {prayerAuthority.kind === "official"
-                  ? `${prayerAuthority.label} · zone ${prayerAuthority.zone.code}`
+                  ? `${prayerAuthority.label} · ${prayerAuthority.sublabel}`
                   : `Calculation reference · ${prayerAuthority.method.name}`}
               </p>
             </div>
