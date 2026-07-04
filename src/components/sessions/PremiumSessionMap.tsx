@@ -1060,7 +1060,7 @@ export function PremiumSessionMap(props: Props) {
             <div className="relative">
               <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
                 <MoonStar className="h-3 w-3" />
-                Next prayer
+                {prayerAnchoredToSession ? "Prayer near session" : "Next prayer"}
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
@@ -1069,7 +1069,9 @@ export function PremiumSessionMap(props: Props) {
                 )}
               </div>
               {prayer.mins != null && (
-                <div className="text-[11px] text-mist">in {prayer.mins} min</div>
+                <div className="text-[11px] text-mist">
+                  {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
+                </div>
               )}
               {prayerMsg && (
                 <p className="mt-2 text-[10.5px] italic leading-relaxed text-amber-100/90">“{prayerMsg}”</p>
