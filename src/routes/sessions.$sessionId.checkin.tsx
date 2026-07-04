@@ -8,7 +8,7 @@ import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
 import { Shimmer } from "@/components/ui/Shimmer";
-import { milestoneHaptic } from "@/lib/haptics";
+import { milestoneHaptic, haptic } from "@/lib/haptics";
 import { transitions } from "@/lib/motion";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
