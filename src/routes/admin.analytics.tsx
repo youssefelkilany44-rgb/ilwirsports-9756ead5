@@ -157,6 +157,9 @@ function AdminAnalyticsPage() {
   const [filterSport, setFilterSport] = useState<string>("all");
   const [debugTarget, setDebugTarget] = useState<string | null>(null);
   const [pendingInspect, setPendingInspect] = useState<string>("");
+  const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
+  const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
+  const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
 
 
   useEffect(() => {
