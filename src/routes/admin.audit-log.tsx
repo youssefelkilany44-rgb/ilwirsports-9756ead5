@@ -107,9 +107,12 @@ function AdminAuditLogPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  const fromIso = useMemo(() => zonedDayBoundaryUtc(from, tz, false)?.toISOString(), [from, tz]);
+  const toIso = useMemo(() => zonedDayBoundaryUtc(to, tz, true)?.toISOString(), [to, tz]);
+
   const { data, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["admin-audit-log", action],
-    queryFn: () => fn({ data: { action: action || undefined, limit: 500 } }),
+    queryKey: ["admin-audit-log", action, fromIso, toIso],
+    queryFn: () => fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
