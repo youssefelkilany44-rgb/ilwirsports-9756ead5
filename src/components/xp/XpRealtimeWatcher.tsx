@@ -56,15 +56,20 @@ function seenAchievementsKey(userId: string) {
  * Toasts still fire on those routes; only the full-scene reveal is
  * suppressed and re-queued for the next safe route.
  */
+// NOTE: TanStack file names like `sessions_.$sessionId.arena.tsx` produce
+// the URL `/sessions/:sessionId/arena` (the underscore is a route-grouping
+// marker and does NOT appear in the pathname). Patterns must match the
+// real URL, not the filename.
 const BLOCKED_PATTERNS: RegExp[] = [
   /\/sessions\/[^/]+\/checkin/i,
-  /\/sessions_\/[^/]+\/scan/i,
-  /\/sessions_\/[^/]+\/payments/i,
-  /\/sessions_\/[^/]+\/arena/i,
+  /\/sessions\/[^/]+\/scan/i,
+  /\/sessions\/[^/]+\/payments/i,
+  /\/sessions\/[^/]+\/arena/i,
+  /\/match\/[^/]+\/scan/i,
   /\/checkout/i,
   /\/membership\/billing/i,
   /\/membership\/checkout/i,
-  /\/auth/i,
+  /\/auth(\/|$)/i,
 ];
 function isBlockedRoute(): boolean {
   if (typeof window === "undefined") return true;
