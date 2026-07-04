@@ -45,11 +45,12 @@ const inBox = (lat: number, lng: number, b: Box) =>
  * endorsement that the method is officially sanctioned in that country.
  */
 const REGION_METHODS: Array<{ box: Box; method: PrayerMethod; note: string }> = [
+  // Singapore first — its box sits inside both the Malaysia-peninsular and
+  // Indonesia boxes, so it must match before them.
+  { box: { latMin: 1.15, latMax: 1.47, lngMin: 103.5, lngMax: 104.1 }, method: { id: 11, name: "MUIS Singapore" }, note: "SG" },
   // Malaysia (peninsular + east). Method 17 = JAKIM calculation reference.
   { box: { latMin: 0.8, latMax: 7.5, lngMin: 99, lngMax: 105.5 }, method: { id: 17, name: "JAKIM method" }, note: "MY-peninsular" },
   { box: { latMin: -0.5, latMax: 8, lngMin: 109, lngMax: 120 }, method: { id: 17, name: "JAKIM method" }, note: "MY-east" },
-  // Singapore. Method 11 = MUIS (Majlis Ugama Islam Singapura).
-  { box: { latMin: 1.15, latMax: 1.5, lngMin: 103.5, lngMax: 104.1 }, method: { id: 11, name: "MUIS Singapore" }, note: "SG" },
   // Indonesia. Method 20 = Kemenag / Sihat Indonesia.
   { box: { latMin: -11, latMax: 6, lngMin: 95, lngMax: 141 }, method: { id: 20, name: "Kemenag Indonesia" }, note: "ID" },
   // Turkey. Method 13 = Diyanet İşleri Başkanlığı.
@@ -133,8 +134,9 @@ const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
   { box: { latMin: 2.95, latMax: 3.28, lngMin: 101.55, lngMax: 101.85 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya" } },
   // Selangor: Petaling / Klang / Shah Alam / Kuala Selangor / Sepang / Hulu Langat / Hulu Selangor / Rawang.
   { box: { latMin: 2.6, latMax: 3.9, lngMin: 100.9, lngMax: 102.05 }, zone: { code: "SGR01", name: "Selangor (Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Rawang, Shah Alam)" } },
-  // Johor Bahru / Kota Tinggi / Kulai (JHR02).
-  { box: { latMin: 1.25, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
+  // Johor Bahru / Kota Tinggi / Kulai (JHR02). latMin=1.48 to exclude
+  // Singapore (which reaches ~1.47 N) — never guess an MY zone for SG coords.
+  { box: { latMin: 1.48, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
   // Pulau Pinang (PNG01).
   { box: { latMin: 5.15, latMax: 5.55, lngMin: 100.15, lngMax: 100.55 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" } },
   // Melaka (MLK01).
@@ -167,4 +169,49 @@ const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
 export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   const match = JAKIM_ZONE_BOXES.find((z) => inBox(lat, lng, z.box));
   return match?.zone ?? null;
+}
+
+// ── Batch 1D+ · Singapore MUIS resolver ────────────────────────────────
+// Coordinate-only membership check for Singapore. Used to route to the MUIS
+// official integration path. Never used to fabricate authority claims — the
+// caller must still verify the upstream response before labelling official.
+export function isLikelySingapore(lat: number, lng: number): boolean {
+  return lat >= 1.15 && lat <= 1.47 && lng >= 103.5 && lng <= 104.1;
+}
+
+// ── Pure helpers for Malaysia duration-response day selection ──────────
+// e-Solat returns rows shaped like `{ date: "01-Jan-2025", fajr, ... }` when
+// period=week/duration. Callers pass the venue-local target date as
+// YYYY-MM-DD (Asia/Kuala_Lumpur) and this helper finds the matching row.
+// Returns null when no row matches — never guesses.
+
+const MONTHS_3: Record<string, string> = {
+  Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
+  Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
+};
+
+/** Parse "01-Jan-2025" → "2025-01-01"; returns null when malformed. */
+export function parseJakimRowDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const m = raw.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+  if (!m) return null;
+  const mm = MONTHS_3[m[2] as keyof typeof MONTHS_3];
+  if (!mm) return null;
+  return `${m[3]}-${mm}-${m[1]}`;
+}
+
+/**
+ * Given a JAKIM period-week/duration `prayerTime` array and a target
+ * Asia/Kuala_Lumpur date (YYYY-MM-DD), return the row whose parsed date
+ * matches, or null. Pure — safe to unit-test.
+ */
+export function selectJakimRowForDate<T extends { date?: unknown }>(
+  rows: readonly T[] | null | undefined,
+  targetYmd: string,
+): T | null {
+  if (!rows || rows.length === 0) return null;
+  for (const row of rows) {
+    if (parseJakimRowDate(row?.date) === targetYmd) return row;
+  }
+  return null;
 }

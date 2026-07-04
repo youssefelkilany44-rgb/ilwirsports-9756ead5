@@ -1,28 +1,31 @@
 /**
- * Batch 1D · Malaysia official prayer times via JAKIM e-Solat.
+ * Batch 1D+ · Malaysia official prayer times via JAKIM e-Solat.
  *
- * Public server function (no auth) that calls the JAKIM e-Solat public
- * `takwimsolat` endpoint for a given zone code and returns today's timings.
+ * Public server function that calls the JAKIM e-Solat public
+ * `takwimsolat` endpoint and returns timings for a caller-supplied
+ * Asia/Kuala_Lumpur target date (YYYY-MM-DD). Sessions that cross local
+ * midnight can call this twice (for both dates) rather than reusing today.
  *
  * Contract:
- * - Input: JAKIM zone code (e.g. "WLY01"). Caller must resolve the zone
- *   via `resolveJakimZone(lat,lng)`; this function does not guess.
- * - Output on success: normalized {Fajr, Dhuhr, Asr, Maghrib, Isha} strings
- *   (HH:mm, 24h, venue-local Asia/Kuala_Lumpur), plus zone code + source
- *   label + timestamp. Callers may present this as "JAKIM · zone <CODE>".
- * - Output on failure: `{ ok: false }` — callers MUST fall back to the
- *   calculated reference. We do not fabricate timings, ever.
- *
- * Notes:
- * - Called server-side because the gov endpoint often blocks browser CORS.
- * - We never scrape HTML; only the documented JSON `esolatApi/takwimsolat`
- *   response is parsed.
- * - Timezone is always `Asia/Kuala_Lumpur` per JAKIM.
+ * - Input: `{ zone: JAKIM zone code, date: YYYY-MM-DD in Asia/KL }`.
+ *   `date` is optional; when omitted we resolve to today in Asia/KL.
+ * - Strategy: fetch `period=week` (7 rows starting today MYT) and pick the
+ *   row whose parsed date matches the target date. Fall back to `ok:false`
+ *   when target is outside the returned window or parsing fails — callers
+ *   MUST then use the calculated reference.
+ * - We do not scrape HTML. We do not fabricate timings.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  localDateInTz,
+  selectJakimRowForDate,
+} from "@/lib/prayer-reference";
 
-const ZoneInput = z.object({ zone: z.string().regex(/^[A-Z]{3}\d{2}$/) });
+const Input = z.object({
+  zone: z.string().regex(/^[A-Z]{3}\d{2}$/),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
 
 type OfficialResult =
   | {
@@ -30,42 +33,38 @@ type OfficialResult =
       source: "JAKIM e-Solat";
       zone: string;
       timezone: "Asia/Kuala_Lumpur";
-      date: string; // YYYY-MM-DD (server-reported)
+      date: string; // YYYY-MM-DD Asia/KL
       timings: { Fajr: string; Dhuhr: string; Asr: string; Maghrib: string; Isha: string };
-      fetchedAt: string; // ISO
+      fetchedAt: string;
     }
   | { ok: false; reason: string };
 
 function toHHmm(v: unknown): string | null {
   if (typeof v !== "string") return null;
-  // e-Solat returns "05:53:00" style; take HH:mm.
   const m = v.match(/^(\d{2}):(\d{2})/);
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
 export const getJakimOfficialTimes = createServerFn({ method: "GET" })
-  .inputValidator((data) => ZoneInput.parse(data))
+  .inputValidator((data) => Input.parse(data))
   .handler(async ({ data }): Promise<OfficialResult> => {
-    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=today&zone=${encodeURIComponent(data.zone)}`;
+    const target = data.date ?? localDateInTz(new Date(), "Asia/Kuala_Lumpur");
+    const url = `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=week&zone=${encodeURIComponent(data.zone)}`;
     let json: any;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 6000);
-      const r = await fetch(url, {
-        signal: ctrl.signal,
-        headers: { accept: "application/json" },
-      });
+      const r = await fetch(url, { signal: ctrl.signal, headers: { accept: "application/json" } });
       clearTimeout(t);
       if (!r.ok) return { ok: false, reason: `upstream_${r.status}` };
       json = await r.json();
     } catch (e: any) {
       return { ok: false, reason: e?.name === "AbortError" ? "timeout" : "network_error" };
     }
-
     if (json?.status !== "OK!") return { ok: false, reason: "upstream_not_ok" };
-    const row = Array.isArray(json?.prayerTime) ? json.prayerTime[0] : null;
-    if (!row) return { ok: false, reason: "empty_prayer_time" };
-
+    const rows = Array.isArray(json?.prayerTime) ? json.prayerTime : null;
+    const row = selectJakimRowForDate<any>(rows, target);
+    if (!row) return { ok: false, reason: "target_date_not_in_window" };
     const fajr = toHHmm(row.fajr);
     const dhuhr = toHHmm(row.dhuhr);
     const asr = toHHmm(row.asr);
@@ -74,13 +73,12 @@ export const getJakimOfficialTimes = createServerFn({ method: "GET" })
     if (!fajr || !dhuhr || !asr || !maghrib || !isha) {
       return { ok: false, reason: "malformed_row" };
     }
-
     return {
       ok: true,
       source: "JAKIM e-Solat",
       zone: data.zone,
       timezone: "Asia/Kuala_Lumpur",
-      date: typeof row.date === "string" ? row.date : "",
+      date: target,
       timings: { Fajr: fajr, Dhuhr: dhuhr, Asr: asr, Maghrib: maghrib, Isha: isha },
       fetchedAt: new Date().toISOString(),
     };

@@ -9,6 +9,7 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  isLikelySingapore,
   isValidIanaTimezone,
   localDateInTz,
   resolveJakimZone,
@@ -17,6 +18,7 @@ import {
   type PrayerMethod,
 } from "@/lib/prayer-reference";
 import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
+import { getMuisOfficialTimes } from "@/lib/prayer-muis.functions";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
@@ -431,7 +433,7 @@ export function PremiumSessionMap(props: Props) {
   const [prayerMethod, setPrayerMethod] = useState<PrayerMethod | null>(null);
   const [prayerFetchedAt, setPrayerFetchedAt] = useState<number | null>(null);
   const [prayerAuthority, setPrayerAuthority] = useState<
-    | { kind: "official"; label: string; zone: JakimZone }
+    | { kind: "official"; label: string; sublabel: string }
     | { kind: "calculated"; method: PrayerMethod }
     | null
   >(null);
@@ -543,14 +545,14 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times — Batch 1D:
-  //  1. If the venue coordinate resolves to a mapped JAKIM zone AND the
-  //     official e-Solat public API returns a valid response, use it and
-  //     label as OFFICIAL (JAKIM · zone <CODE>). Timezone is Asia/KL.
-  //  2. Otherwise fall back to the deterministic AlAdhan calculation method
-  //     picked by `resolvePrayerMethod` and label as CALCULATED REFERENCE.
-  // We invalidate stale state on every coord/startAt change so a prior
-  // venue's timings never render against the current venue.
+  // Prayer times — Batch 1D+:
+  //  1. Malaysia mapped JAKIM zone → official e-Solat (period=week, target
+  //     date computed in Asia/KL from session startAt so midnight-crossing
+  //     sessions get the correct calendar day).
+  //  2. Singapore box → official MUIS (target date in Asia/Singapore).
+  //  3. Everything else / any upstream failure → deterministic AlAdhan
+  //     calculation method labelled as CALCULATED REFERENCE.
+  // Stale state is cleared on every coord/startAt change.
   useEffect(() => {
     setTimings(null);
     setPrayerTz(null);
@@ -559,27 +561,49 @@ export function PremiumSessionMap(props: Props) {
     const method = resolvePrayerMethod(lat, lng);
     setPrayerMethod(method);
     const jakimZone = resolveJakimZone(lat, lng);
+    const sgVenue = isLikelySingapore(lat, lng);
 
+    const ref = startAt ? new Date(startAt) : new Date();
+    const validRef = !Number.isNaN(ref.getTime());
     const ctrl = new AbortController();
     (async () => {
-      // Path 1 — official JAKIM
-      if (jakimZone) {
+      // Path 1a — official JAKIM (Malaysia)
+      if (jakimZone && validRef) {
         try {
-          const off = await getJakimOfficialTimes({ data: { zone: jakimZone.code } });
+          const targetKl = localDateInTz(ref, "Asia/Kuala_Lumpur");
+          const off = await getJakimOfficialTimes({ data: { zone: jakimZone.code, date: targetKl } });
           if (off?.ok) {
             setTimings(off.timings);
             setPrayerTz(off.timezone);
-            setPrayerAuthority({ kind: "official", label: off.source, zone: jakimZone });
+            setPrayerAuthority({
+              kind: "official",
+              label: off.source,
+              sublabel: `zone ${jakimZone.code}`,
+            });
             setPrayerFetchedAt(Date.now());
             return;
           }
-        } catch { /* fall through to calculated */ }
+        } catch { /* fall through */ }
+      }
+
+      // Path 1b — official MUIS (Singapore)
+      if (sgVenue && validRef) {
+        try {
+          const targetSg = localDateInTz(ref, "Asia/Singapore");
+          const off = await getMuisOfficialTimes({ data: { date: targetSg } });
+          if (off?.ok) {
+            setTimings(off.timings);
+            setPrayerTz(off.timezone);
+            setPrayerAuthority({ kind: "official", label: off.source, sublabel: targetSg });
+            setPrayerFetchedAt(Date.now());
+            return;
+          }
+        } catch { /* fall through */ }
       }
 
       // Path 2 — calculated reference via AlAdhan
       try {
-        const ref = startAt ? new Date(startAt) : new Date();
-        if (Number.isNaN(ref.getTime())) return;
+        if (!validRef) return;
         const yyyy = ref.getUTCFullYear();
         const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
         const dd = String(ref.getUTCDate()).padStart(2, "0");
@@ -591,8 +615,6 @@ export function PremiumSessionMap(props: Props) {
         const tz: string | null = j?.data?.meta?.timezone ?? null;
         const validTz = isValidIanaTimezone(tz) ? tz : null;
 
-        // Refetch once against venue-local calendar date for midnight-cross
-        // sessions once we have a verified IANA tz.
         if (validTz) {
           const localYmd = localDateInTz(ref, validTz);
           const [ly, lm, ld] = localYmd.split("-");
@@ -1147,7 +1169,7 @@ export function PremiumSessionMap(props: Props) {
               )}
               <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
                 {prayerAuthority.kind === "official"
-                  ? `${prayerAuthority.label} · zone ${prayerAuthority.zone.code}`
+                  ? `${prayerAuthority.label} · ${prayerAuthority.sublabel}`
                   : `Calculation reference · ${prayerAuthority.method.name}`}
               </p>
             </div>
