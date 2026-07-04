@@ -418,7 +418,7 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
     queryFn: async () => {
       const { data } = await supabase
         .from("league_teams")
-        .select("id, name, status, discount_source_tier, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
+        .select("id, name, status, discount_source_tier, featured, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
         .eq("season_id", seasonId)
         .order("created_at", { ascending: true });
       return data ?? [];
