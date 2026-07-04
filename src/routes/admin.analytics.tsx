@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { AdminTabGuide } from "@/components/admin/AdminTabGuide";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -72,14 +73,42 @@ function AdminAnalyticsPage() {
     })();
   }, []);
 
+  // Cohort-based filter: a user belongs to the selected window based on when
+  // they FIRST ENTERED the funnel (first onboarding_step_viewed) — NOT on
+  // per-event timestamps. Once a user is in-cohort, ALL of their events count
+  // (so a user who started in-window but never completed still shows up as
+  // dropped-off at their last-reached step, and a user who started in-window
+  // and completed the next day still counts as completed).
   const filteredRows = useMemo(() => {
     if (!rows) return null;
     const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
     const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
-    return rows.filter((r) => {
+
+    const uidOf = (r: Row) =>
+      r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
+    // First entry = earliest onboarding_step_viewed per user; fallback to
+    // earliest event of any kind so partial telemetry still cohorts.
+    const firstEntryByUid = new Map<string, number>();
+    for (const r of rows) {
+      if (r.name !== "onboarding_step_viewed") continue;
+      const uid = uidOf(r);
       const t = new Date(r.created_at).getTime();
-      return t >= fromMs && t <= toMs;
-    });
+      const prev = firstEntryByUid.get(uid);
+      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
+    }
+    for (const r of rows) {
+      const uid = uidOf(r);
+      if (firstEntryByUid.has(uid)) continue;
+      const t = new Date(r.created_at).getTime();
+      const prev = firstEntryByUid.get(uid);
+      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
+    }
+
+    const cohortUids = new Set<string>();
+    for (const [uid, entry] of firstEntryByUid.entries()) {
+      if (entry >= fromMs && entry <= toMs) cohortUids.add(uid);
+    }
+    return rows.filter((r) => cohortUids.has(uidOf(r)));
   }, [rows, filterFrom, filterTo]);
 
   const funnel = useMemo(() => {
