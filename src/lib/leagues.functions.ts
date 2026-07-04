@@ -177,7 +177,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
     return {
       team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
-      priority_slot: elitePriority, featured: elitePriority,
+      priority_slot: priority, featured: priority,
     };
   });
 
