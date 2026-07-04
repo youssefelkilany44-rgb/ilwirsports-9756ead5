@@ -940,6 +940,9 @@ function UserDebugPanel({
   const debugFn = useServerFn(debugUserOnboarding);
   const [input, setInput] = useState(initialInput ?? "");
   const [highlight, setHighlight] = useState<null | "client" | "motivation">(null);
+  const [qfStep, setQfStep] = useState<string>("all");
+  const [qfSport, setQfSport] = useState<string>("all");
+  const [qfCompletion, setQfCompletion] = useState<"all" | "completed" | "not_completed">("all");
   useEffect(() => {
     if (initialInput) setInput(initialInput);
   }, [initialInput]);
