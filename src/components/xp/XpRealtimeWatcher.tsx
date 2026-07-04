@@ -91,18 +91,24 @@ export function XpRealtimeWatcher() {
   const queueRef = useRef<RevealItem[]>([]);
   const [current, setCurrent] = useState<RevealItem | null>(null);
 
+  const notifyState = useCallback(() => {
+    publishRevealState(queueRef.current.length, isBlockedRoute());
+  }, []);
+
   const showNext = useCallback(() => {
-    if (current) return;
-    if (isBlockedRoute()) return;
+    if (current) { notifyState(); return; }
+    if (isBlockedRoute()) { notifyState(); return; }
     const next = queueRef.current.shift();
     if (next) setCurrent(next);
-  }, [current]);
+    notifyState();
+  }, [current, notifyState]);
 
   const enqueue = useCallback((item: RevealItem) => {
     queueRef.current.push(item);
+    notifyState();
     // Try to open immediately; if blocked, retry on route change / next tick.
     setTimeout(showNext, 60);
-  }, [showNext]);
+  }, [showNext, notifyState]);
 
   // Retry queue drain on route change (SPA pushState + popstate), tab
   // refocus, and a low-frequency safety poll for reconnect scenarios.
