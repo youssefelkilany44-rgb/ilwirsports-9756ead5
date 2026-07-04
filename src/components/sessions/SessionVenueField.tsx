@@ -196,6 +196,13 @@ export function SessionVenueField({
         </div>
       )}
 
+      {(value.venue_name || value.venue_address || value.lat != null) && (
+        <VenueConfirmationCard
+          draft={venueDraftFromSessionValue(value)}
+          persisted={persistedBaseline}
+        />
+      )}
+
       {(value.venue_address || hasIssue("address")) && (
         <label className="block">
           <span className="mb-1 block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
