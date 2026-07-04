@@ -11,7 +11,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { StaffLeagueChip } from "@/components/staff/StaffLeagueChip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
@@ -24,6 +25,8 @@ import { HonoursPodium } from "@/components/leagues/HonoursPodium";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PerkGate } from "@/components/feature/PerkGate";
+import { getAdvancedStandings } from "@/lib/league-analytics.functions";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -356,12 +359,94 @@ function StandingsTab({
         })}
       </div>
 
+      <PerkGate perk="leagues.advancedStandings">
+        <AdvancedStandingsPanel seasonId={seasonId} />
+      </PerkGate>
+
       {rankUp && (
         <StandingsRankUp
           fromRank={rankUp.from} toRank={rankUp.to} teamName={rankUp.team} tier={myTier}
           onDone={() => setRankUp(null)}
         />
       )}
+    </div>
+  );
+}
+
+function AdvancedStandingsPanel({ seasonId }: { seasonId: string }) {
+  const fetchFn = useServerFn(getAdvancedStandings);
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["league-advanced-standings", seasonId],
+    queryFn: () => fetchFn({ data: { seasonId } }),
+    staleTime: 30_000,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="rounded-2xl border border-gold/25 bg-card/40 p-4 text-center text-xs text-mist">
+        Loading analytics…
+      </div>
+    );
+  }
+  if (isError || !data?.rows?.length) {
+    return (
+      <div className="rounded-2xl border border-gold/25 bg-card/40 p-4 text-center text-xs text-mist">
+        No analytics yet — play some fixtures first.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border border-gold/30 bg-gradient-to-b from-gold/[0.06] to-transparent p-3">
+      <div className="flex items-center gap-2 px-1 pb-2">
+        <BarChart3 className="size-3.5 text-gold" />
+        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">Pro · Advanced analytics</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr>
+              <th className="text-left font-normal py-1.5 pl-2">Team</th>
+              <th className="text-right font-normal">PPG</th>
+              <th className="text-right font-normal">GD</th>
+              <th className="text-right font-normal">CS</th>
+              <th className="text-right font-normal">Streak</th>
+              <th className="text-right font-normal pr-2">Form</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((r) => (
+              <tr key={r.team_id} className="border-t border-white/5">
+                <td className="py-2 pl-2 truncate max-w-[140px]">{r.team_name}</td>
+                <td className="text-right tabular-nums text-pearl">{r.ppg.toFixed(2)}</td>
+                <td className={`text-right tabular-nums ${r.goal_diff > 0 ? "text-emerald-glow" : r.goal_diff < 0 ? "text-red-400" : "text-mist"}`}>
+                  {r.goal_diff > 0 ? "+" : ""}{r.goal_diff}
+                </td>
+                <td className="text-right tabular-nums">{r.clean_sheets}</td>
+                <td className="text-right tabular-nums">{r.longest_win_streak}W</td>
+                <td className="text-right pr-2">
+                  <div className="inline-flex gap-0.5">
+                    {r.form.length === 0 && <span className="text-mist">—</span>}
+                    {r.form.map((f, i) => (
+                      <span
+                        key={i}
+                        className={`inline-block h-4 w-4 rounded text-[9px] font-bold leading-4 text-center ${
+                          f === "W" ? "bg-emerald-500/25 text-emerald-glow"
+                          : f === "D" ? "bg-white/10 text-mist"
+                          : "bg-red-500/25 text-red-300"
+                        }`}
+                      >{f}</span>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="px-2 pt-2 text-[10px] text-mist">
+        Home/Away splits & full analytics based on {data.total_fixtures_played} played fixtures.
+      </div>
     </div>
   );
 }
