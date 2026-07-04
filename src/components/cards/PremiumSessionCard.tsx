@@ -931,7 +931,10 @@ function PremiumSessionCardImpl({
             </motion.span>
 
           </motion.button>
+            );
+          })()
         )}
+
 
       </div>
     </motion.div>
