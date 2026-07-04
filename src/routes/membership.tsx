@@ -23,6 +23,7 @@ import {
 import {
   TIER_LABEL,
   hasPerk,
+  isPerkUnbuilt,
   type MembershipTier,
   type PerkKey,
 } from "@/lib/membership-perks";
