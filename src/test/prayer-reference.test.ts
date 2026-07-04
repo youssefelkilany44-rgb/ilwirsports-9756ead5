@@ -30,6 +30,13 @@ describe("resolvePrayerMethod — regional selection", () => {
   it("returns Diyanet method (13) for Istanbul", () => {
     expect(resolvePrayerMethod(41.0082, 28.9784).id).toBe(13);
   });
+  it("Diyanet method label uses generic 'Diyanet method' wording (never claims official)", () => {
+    // UI renders `Calculation reference · <name>`; the name must not embed
+    // an authority claim like "Diyanet Turkey official".
+    const m = resolvePrayerMethod(41.0082, 28.9784);
+    expect(m.name).toBe("Diyanet method");
+    expect(m.name.toLowerCase()).not.toContain("official");
+  });
   it("returns Umm al-Qura (4) for Makkah", () => {
     expect(resolvePrayerMethod(21.4225, 39.8262).id).toBe(4);
   });
