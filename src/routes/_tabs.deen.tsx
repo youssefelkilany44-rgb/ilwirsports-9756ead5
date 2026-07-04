@@ -880,9 +880,8 @@ function DeenPage() {
             {prayerTimes?.authority && (
               <p className="mt-1 text-[10px] text-mist/80" data-testid="deen-prayer-authority">
                 {prayerTimes.authority.kind === "official"
-                  ? `Official ${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
+                  ? `${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
                   : `Calculation reference · ${prayerTimes.authority.method.name}`}
-                {prayerTimes.timezone ? ` · ${prayerTimes.timezone}` : ""}
               </p>
             )}
 
