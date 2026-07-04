@@ -160,48 +160,16 @@ const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
   // Sarawak Kuching metro.
   { box: { latMin: 1.4, latMax: 1.65, lngMin: 110.25, lngMax: 110.5 }, zone: { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam, Kuching, Bau, Lundu, Sematan" } },
 
-  // ── State-wide fallback boxes (lower priority: appended AFTER metro) ──
-  // These cover the rest of each state so far-future / out-of-metro venues
-  // still resolve to a valid JAKIM state zone. Boxes are conservative but
-  // wider than the metro tiles above; metro tiles win because .find() is
-  // first-match. Singapore is excluded by isLikelySingapore + JHR box latMin.
-  //
-  // Selangor state-wide (wider than the metro tile, so listed last).
-  { box: { latMin: 2.6, latMax: 3.9, lngMin: 100.9, lngMax: 102.05 }, zone: { code: "SGR01", name: "Selangor (Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Rawang, Shah Alam)" } },
-  // Johor state-wide (Muar/Batu Pahat/Kluang/Mersing/Segamat/Pontian).
-  { box: { latMin: 1.48, latMax: 2.9, lngMin: 102.3, lngMax: 104.5 }, zone: { code: "JHR01", name: "Pulau Aur, Pulau Pemanggil" } },
-  // Kedah state-wide (Baling/Sik/Kulim/Bandar Baharu/Padang Terap).
-  { box: { latMin: 5.1, latMax: 6.75, lngMin: 100.15, lngMax: 101.15 }, zone: { code: "KDH02", name: "Kedah — Pendang, Kuala Muda, Yan, Pokok Sena (state fallback)" } },
-  // Kelantan state-wide.
-  { box: { latMin: 4.55, latMax: 6.4, lngMin: 101.35, lngMax: 102.55 }, zone: { code: "KTN01", name: "Kelantan (state fallback)" } },
-  // Terengganu state-wide.
-  { box: { latMin: 4.05, latMax: 5.85, lngMin: 102.55, lngMax: 103.5 }, zone: { code: "TRG01", name: "Terengganu (state fallback)" } },
-  // Pahang state-wide (large state — Bentong/Raub/Temerloh/Jerantut/Rompin).
-  { box: { latMin: 2.5, latMax: 4.75, lngMin: 101.25, lngMax: 103.75 }, zone: { code: "PHG06", name: "Pahang — Cameron Highlands, Genting, Kuala Kubu, Janda Baik (state fallback)" } },
-  // Perak state-wide (Kinta/Manjung/Kerian/Kuala Kangsar/Larut).
-  { box: { latMin: 3.7, latMax: 5.85, lngMin: 100.55, lngMax: 101.75 }, zone: { code: "PRK02", name: "Perak — Ipoh, Batu Gajah, Kampar, Sungai Siput (state fallback)" } },
-  // Sabah state-wide (large — Sandakan/Tawau/Lahad Datu/Kudat/Beaufort/Keningau).
-  { box: { latMin: 4.0, latMax: 7.5, lngMin: 115.35, lngMax: 119.5 }, zone: { code: "SBH09", name: "Sabah — Sandakan, Bukit Garam, Semawang, Temanggong, Tambisan, Bandar Sahabat (state fallback)" } },
-  // Sarawak state-wide (Sibu/Bintulu/Miri/Sri Aman/Kapit/Limbang).
-  { box: { latMin: 0.85, latMax: 5.05, lngMin: 109.65, lngMax: 115.75 }, zone: { code: "SWK08", name: "Sarawak — Bukit Sadok, Bukit Melintang, Julau (state fallback)" } },
-  // Negeri Sembilan state-wide (Jelebu, Jempol, Tampin, Gemas).
-  { box: { latMin: 2.35, latMax: 3.15, lngMin: 101.75, lngMax: 102.75 }, zone: { code: "NGS01", name: "Negeri Sembilan — Jelebu, Jempol, Tampin (state fallback)" } },
-  // Melaka state-wide (Alor Gajah, Jasin — whole state uses MLK01).
-  { box: { latMin: 2.0, latMax: 2.55, lngMin: 102.0, lngMax: 102.75 }, zone: { code: "MLK01", name: "Seluruh Negeri Melaka (state fallback)" } },
-  // WP Kuala Lumpur / Putrajaya wider fallback (covers WPKL fringe not in metro tile).
-  { box: { latMin: 2.85, latMax: 3.35, lngMin: 101.45, lngMax: 101.95 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya (state fallback)" } },
-  // Pulau Pinang state-wide (Seberang Perai — whole state under PNG01).
-  { box: { latMin: 5.1, latMax: 5.7, lngMin: 100.1, lngMax: 100.65 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang (state fallback)" } },
-  // Perlis state-wide widen (whole state PLS01).
-  { box: { latMin: 6.3, latMax: 6.8, lngMin: 99.95, lngMax: 100.45 }, zone: { code: "PLS01", name: "Kangar, Padang Besar, Arau (state fallback)" } },
-  // ── Country-wide final catch-alls (last resort — before returning null) ─
-  // Peninsular Malaysia catch-all → SGR01 (Klang Valley) as safe central proxy
-  // only when no state box matched. Excludes Singapore via JHR latMin logic +
-  // isLikelySingapore geofence in the caller.
-  { box: { latMin: 1.5, latMax: 6.8, lngMin: 99.5, lngMax: 104.6 }, zone: { code: "SGR01", name: "Malaysia Peninsular (country fallback)" } },
-  // East Malaysia catch-all → SBH01 (Kota Kinabalu) as central proxy for Sabah/Sarawak.
-  { box: { latMin: 0.8, latMax: 7.6, lngMin: 109.5, lngMax: 119.6 }, zone: { code: "SBH01", name: "Kota Kinabalu, Kudat, Kota Belud (East Malaysia fallback)" } },
+  // NOTE: state-wide and country-wide fallback boxes were intentionally
+  // REMOVED. A broad state or country coordinate box does NOT prove a venue
+  // sits inside a specific gazetted JAKIM zone — assigning e.g. `SGR01` to
+  // every peninsular coordinate would silently show wrong official times
+  // for anyone outside the Klang Valley. Unmapped coordinates now return
+  // null and the composer falls back to a CALCULATED reference (never
+  // labelled "official JAKIM"). Add new boxes only when tight enough that
+  // membership implies the zone.
 ];
+
 
 /**
  * Returns the JAKIM zone whose bounding box contains the coordinate, or
