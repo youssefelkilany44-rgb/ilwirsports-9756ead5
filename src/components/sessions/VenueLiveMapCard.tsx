@@ -339,24 +339,9 @@ export function VenueLiveMapCard({
     };
   }, []);
 
-  // ── AI-flavored emotional context (deterministic, never fabricated) ──
-  const contextLine = useMemo(() => {
-    if (!hasVenue) return null;
-    const hour = new Date().getHours();
-    const partOfDay =
-      hour < 6 ? "early morning" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "late night";
-    const sport = sportLabel?.toLowerCase();
-
-    if (stats.data?.popularity === "trending") {
-      return sport
-        ? `One of the most active ${sport} venues this month.`
-        : "One of the most active venues this month.";
-    }
-    if (stats.data?.popularity === "active") {
-      return `Regularly booked ${partOfDay} venue${sport ? ` for ${sport}` : ""}.`;
-    }
-    return `Plan your ${partOfDay} session here${sport ? ` · ${sport}` : ""}.`;
-  }, [hasVenue, stats.data?.popularity, sportLabel]);
+  // Interpretive context copy removed: `popularity` is a threshold on
+  // sessionsThisMonth, not a mood/quality signal. Show the raw count instead.
+  const contextLine: string | null = null;
 
   // ── Empty state ──────────────────────────────────────────────────
   if (!hasVenue) {
