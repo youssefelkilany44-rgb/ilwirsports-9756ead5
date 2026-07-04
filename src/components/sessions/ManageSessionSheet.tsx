@@ -528,7 +528,7 @@ function UnifiedEditorView({
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
     { key: "communication", label: "Communication", status: "active" },
-    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
+    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Open “Update venue” from the Manage menu" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
