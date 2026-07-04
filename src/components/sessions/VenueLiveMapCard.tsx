@@ -475,23 +475,8 @@ export function VenueLiveMapCard({
           )}
         </AnimatePresence>
 
-        {/* top-left pills: popularity / trending */}
-        {stats.data?.popularity && stats.data.popularity !== "quiet" && (
-          <motion.div
-            initial={{ opacity: 0, x: -6 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-1 backdrop-blur-xl"
-          >
-            {stats.data.popularity === "trending" ? (
-              <Flame className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-            ) : (
-              <Activity className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-            )}
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100">
-              {stats.data.popularity === "trending" ? "High recent activity" : "Popular venue"}
-            </span>
-          </motion.div>
-        )}
+        {/* Popularity pill removed: `popularity` is a raw-count threshold
+            (12/4/1 sessions this month). The count itself is shown below. */}
 
         {/* bottom glassmorphism info card */}
         <div className="absolute inset-x-3 bottom-3">
