@@ -11,7 +11,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { StaffLeagueChip } from "@/components/staff/StaffLeagueChip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
@@ -24,6 +25,8 @@ import { HonoursPodium } from "@/components/leagues/HonoursPodium";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
+import { PerkGate } from "@/components/feature/PerkGate";
+import { getAdvancedStandings } from "@/lib/league-analytics.functions";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
