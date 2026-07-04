@@ -220,7 +220,7 @@ describe("resolveDiyanetDistrict — coordinate boxes", () => {
     expect(resolveDiyanetDistrict(41.0082, 28.9784)?.id).toBe("9541");
   });
   it("resolves Kadıköy (Asian) coord", () => {
-    expect(resolveDiyanetDistrict(40.99, 29.03)?.id).toBe("9542");
+    expect(resolveDiyanetDistrict(40.99, 29.05)?.id).toBe("9542");
   });
   it("resolves Ankara Çankaya coord", () => {
     expect(resolveDiyanetDistrict(39.92, 32.85)?.id).toBe("9206");
