@@ -114,7 +114,6 @@ export function hasPerk(tier: MembershipTier, perk: PerkKey): boolean {
 export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
   "leagues.advancedStandings",
   "leagues.coachTools",
-  "team.featuredBadge",
 ]);
 
 export function isPerkUnbuilt(perk: PerkKey): boolean {
