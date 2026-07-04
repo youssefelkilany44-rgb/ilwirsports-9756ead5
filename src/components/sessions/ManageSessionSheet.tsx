@@ -183,11 +183,21 @@ function MenuView({
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      // Force every surface that reads joins_locked to reconcile against the
-      // persisted server row — this is the only place local state changes.
+      // Server-truth reconcile: every surface that reads joins_locked or
+      // gates on join eligibility must refetch. Lock/unlock affects
+      //   - session detail (host + player views)
+      //   - discovery / listing (nearby + grouped)
+      //   - Join CTA eligibility (session-access-state, my-access-request)
+      //   - Change history
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
+        qc.invalidateQueries({ queryKey: ["my-access-request", session.id] }),
+        qc.invalidateQueries({ queryKey: ["my-access-requests"] }),
+        qc.invalidateQueries({ queryKey: ["nearby-sessions"] }),
+        qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] }),
+        qc.invalidateQueries({ queryKey: ["my-joined-session-ids"] }),
         qc.invalidateQueries({ queryKey: ["sessions"] }),
       ]);
     },
@@ -367,18 +377,39 @@ function UnifiedEditorView({
     draftFromSnapshot(snapshotFromSession(session)),
   );
 
+  // Latest server snapshot (updates every time the session prop refetches).
+  // Separate from `snapshot` (the editor baseline) so we can detect
+  // "changed elsewhere" divergence while the user is editing.
+  const [serverSnapshot, setServerSnapshot] = useState<SessionDraftSnapshot>(
+    () => snapshotFromSession(session),
+  );
+
   // If the persisted session prop changes underneath us AND the editor has
   // no local edits, adopt the new baseline. If dirty, leave draft alone —
   // the stale-session banner (below) surfaces the divergence.
   useEffect(() => {
     const nextSnap = snapshotFromSession(session);
+    setServerSnapshot(nextSnap);
     setSnapshot((prev) => {
       const noLocalEdits = Object.keys(computeSessionDraftDiff(draft, prev)).length === 0;
       if (noLocalEdits) setDraft(draftFromSnapshot(nextSnap));
-      return nextSnap;
+      return noLocalEdits ? nextSnap : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.title, session.description, session.capacity, session.fee_cents, session.min_skill, session.start_at, session.end_at]);
+
+  // Server diverged from the baseline the user is editing against.
+  const serverDivergedFromBaseline = useMemo(() => {
+    return (
+      serverSnapshot.title !== snapshot.title ||
+      (serverSnapshot.description ?? null) !== (snapshot.description ?? null) ||
+      serverSnapshot.capacity !== snapshot.capacity ||
+      serverSnapshot.fee_cents !== snapshot.fee_cents ||
+      (serverSnapshot.min_skill ?? null) !== (snapshot.min_skill ?? null) ||
+      serverSnapshot.start_at !== snapshot.start_at ||
+      (serverSnapshot.end_at ?? null) !== (snapshot.end_at ?? null)
+    );
+  }, [serverSnapshot, snapshot]);
 
   // Named aliases so existing JSX bindings remain unchanged.
   const title = draft.title;
@@ -752,6 +783,35 @@ function UnifiedEditorView({
         </section>
       )}
 
+      {/* STALE-SESSION BANNER -------------------------------------------- */}
+      {serverDivergedFromBaseline && (
+        <section className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+          <p className="text-[12px] font-semibold text-amber-200">
+            This session changed elsewhere. Review the latest details before saving.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const fresh = serverSnapshot;
+                setSnapshot(fresh);
+                setDraft(draftFromSnapshot(fresh));
+              }}
+              className="rounded-lg border border-amber-500/50 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25"
+            >
+              Review latest
+            </button>
+            <button
+              type="button"
+              onClick={() => setSnapshot(serverSnapshot)}
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
+            >
+              Keep editing
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* STICKY ACTIONS -------------------------------------------------- */}
       <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
         {dirty && (
@@ -763,7 +823,7 @@ function UnifiedEditorView({
           onBack={() => guard(onBack)}
           onSave={() => mut.mutate()}
           saving={mut.isPending}
-          saveDisabled={!dirty || hasFieldErrors || mut.isPending}
+          saveDisabled={!dirty || hasFieldErrors || mut.isPending || serverDivergedFromBaseline}
         />
       </div>
       </div>
