@@ -1104,7 +1104,7 @@ export function PremiumSessionMap(props: Props) {
       {/* ─── Deen strip: Prayer · Mosque · Qibla compass ─── */}
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {/* Premium prayer card */}
-        {prayer && (
+        {prayer && prayerTz && prayerMethod && (
           <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
             <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
             <div className="relative">
@@ -1114,7 +1114,7 @@ export function PremiumSessionMap(props: Props) {
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
-                {prayerTz && tzShortName(prayerTz) && (
+                {tzShortName(prayerTz) && (
                   <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
                 )}
               </div>
@@ -1123,9 +1123,9 @@ export function PremiumSessionMap(props: Props) {
                   {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
                 </div>
               )}
-              {prayerMsg && (
-                <p className="mt-2 text-[10.5px] italic leading-relaxed text-amber-100/90">“{prayerMsg}”</p>
-              )}
+              <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
+                Calculation reference · {prayerMethod.name}
+              </p>
             </div>
           </div>
         )}
