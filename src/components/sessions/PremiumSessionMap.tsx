@@ -332,18 +332,25 @@ export function cardinalFromBearing(deg: number): string {
 }
 
 
-function nextPrayer(timings: Record<string, string> | null) {
+/**
+ * Prayer window relative to a reference time (defaults to now).
+ * When a session `startAt` is provided we anchor to session start so the
+ * card reads as "prayer around session time" rather than a floating clock.
+ */
+function nextPrayer(
+  timings: Record<string, string> | null,
+  reference: Date = new Date(),
+) {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
-  const now = new Date();
   for (const name of order) {
     const t = timings[name];
     if (!t) continue;
     const [h, m] = t.split(":").map(Number);
-    const d = new Date();
+    const d = new Date(reference);
     d.setHours(h, m, 0, 0);
-    if (d.getTime() > now.getTime()) {
-      const mins = Math.round((d.getTime() - now.getTime()) / 60000);
+    if (d.getTime() > reference.getTime()) {
+      const mins = Math.round((d.getTime() - reference.getTime()) / 60000);
       return { name: String(name), at: t, mins };
     }
   }
@@ -520,13 +527,15 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times
+  // Prayer times — anchored to session date when available so the strip
+  // reflects the day the session actually happens, not "today".
   useEffect(() => {
     const ctrl = new AbortController();
     (async () => {
       try {
-        const d = new Date();
-        const dd = `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+        const ref = startAt ? new Date(startAt) : new Date();
+        if (Number.isNaN(ref.getTime())) return;
+        const dd = `${String(ref.getDate()).padStart(2, "0")}-${String(ref.getMonth() + 1).padStart(2, "0")}-${ref.getFullYear()}`;
         const r = await fetch(
           `https://api.aladhan.com/v1/timings/${dd}?latitude=${lat}&longitude=${lng}&method=2`,
           { signal: ctrl.signal },
@@ -538,7 +547,7 @@ export function PremiumSessionMap(props: Props) {
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
-  }, [lat, lng]);
+  }, [lat, lng, startAt]);
 
   // Nearest mosque
   useEffect(() => {
@@ -732,7 +741,13 @@ export function PremiumSessionMap(props: Props) {
     return null;
   }, [current?.sunset]);
 
-  const prayer = useMemo(() => nextPrayer(timings), [timings]);
+  const prayerRef = useMemo(() => {
+    if (!startAt) return new Date();
+    const d = new Date(startAt);
+    return Number.isNaN(d.getTime()) ? new Date() : d;
+  }, [startAt]);
+  const prayer = useMemo(() => nextPrayer(timings, prayerRef), [timings, prayerRef]);
+  const prayerAnchoredToSession = !!startAt;
   const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
   const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
 
@@ -1045,7 +1060,7 @@ export function PremiumSessionMap(props: Props) {
             <div className="relative">
               <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
                 <MoonStar className="h-3 w-3" />
-                Next prayer
+                {prayerAnchoredToSession ? "Prayer near session" : "Next prayer"}
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
@@ -1054,7 +1069,9 @@ export function PremiumSessionMap(props: Props) {
                 )}
               </div>
               {prayer.mins != null && (
-                <div className="text-[11px] text-mist">in {prayer.mins} min</div>
+                <div className="text-[11px] text-mist">
+                  {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
+                </div>
               )}
               {prayerMsg && (
                 <p className="mt-2 text-[10.5px] italic leading-relaxed text-amber-100/90">“{prayerMsg}”</p>
