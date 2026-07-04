@@ -579,7 +579,7 @@ function UnifiedEditorView({
         </nav>
       </aside>
 
-      <div className="flex flex-col gap-4 pb-24">
+      <div className="flex flex-col gap-4 pb-[calc(env(safe-area-inset-bottom)+6.5rem)]">
       {showStaleBanner && (
         <div
           role="status"
@@ -765,7 +765,7 @@ function UnifiedEditorView({
       )}
 
       {/* STICKY ACTIONS -------------------------------------------------- */}
-      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-md">
+      <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
         {dirty && (
           <p className="mb-2 text-center text-[11px] text-gold">
             Unsaved changes
@@ -883,7 +883,7 @@ function VenueView({
 
   return (
     <div
-      className="space-y-4 pb-[env(safe-area-inset-bottom,0px)]"
+      className="space-y-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
       style={{ maxHeight: "calc(100dvh - 8rem)", overflowY: "auto" }}
     >
       <p className="rounded-xl border border-border bg-card/50 p-3 text-[11px] text-mist">
@@ -906,24 +906,26 @@ function VenueView({
       {dirty && (
         <p className="text-[11px] text-gold">Unsaved changes</p>
       )}
-      <Actions
-        onBack={() => guard(onBack)}
-        onSave={() => {
-          setAttemptedSave(true);
-          if (!validity.valid) {
-            toast.error(validity.error ?? "Venue is incomplete");
-            return;
-          }
-          if (!validity.ready) {
-            toast.message("Map still loading — try again in a sec");
-            return;
-          }
-          mut.mutate();
-        }}
-        saving={mut.isPending}
-        saveLabel="Save changes"
-        saveDisabled={saveDisabled}
-      />
+      <div className="sticky bottom-0 -mx-1 border-t border-border bg-background/95 px-1 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
+        <Actions
+          onBack={() => guard(onBack)}
+          onSave={() => {
+            setAttemptedSave(true);
+            if (!validity.valid) {
+              toast.error(validity.error ?? "Venue is incomplete");
+              return;
+            }
+            if (!validity.ready) {
+              toast.message("Map still loading — try again in a sec");
+              return;
+            }
+            mut.mutate();
+          }}
+          saving={mut.isPending}
+          saveLabel="Save changes"
+          saveDisabled={saveDisabled}
+        />
+      </div>
     </div>
   );
 }
