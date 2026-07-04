@@ -103,13 +103,38 @@ export function XpRealtimeWatcher() {
     setTimeout(showNext, 60);
   }, [showNext]);
 
-  // Retry queue drain when route changes or blocked flow closes.
+  // Retry queue drain on route change (SPA pushState + popstate), tab
+  // refocus, and a low-frequency safety poll for reconnect scenarios.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const t = window.setInterval(() => { if (!current) showNext(); }, 2500);
     const onNav = () => { if (!current) showNext(); };
     window.addEventListener("popstate", onNav);
-    return () => { window.clearInterval(t); window.removeEventListener("popstate", onNav); };
+    window.addEventListener("focus", onNav);
+    document.addEventListener("visibilitychange", onNav);
+    // Patch history.pushState/replaceState once so SPA nav triggers drain.
+    const w = window as unknown as { __ilwirNavPatched?: boolean };
+    if (!w.__ilwirNavPatched) {
+      w.__ilwirNavPatched = true;
+      const _push = history.pushState;
+      const _replace = history.replaceState;
+      history.pushState = function (...args: Parameters<typeof _push>) {
+        const r = _push.apply(this, args);
+        window.dispatchEvent(new Event("popstate"));
+        return r;
+      };
+      history.replaceState = function (...args: Parameters<typeof _replace>) {
+        const r = _replace.apply(this, args);
+        window.dispatchEvent(new Event("popstate"));
+        return r;
+      };
+    }
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener("popstate", onNav);
+      window.removeEventListener("focus", onNav);
+      document.removeEventListener("visibilitychange", onNav);
+    };
   }, [current, showNext]);
 
   const watcherIdRef = useRef<string>(Math.random().toString(36).slice(2));
