@@ -75,6 +75,9 @@ type SessionMini = {
   include_host?: boolean | null;
   photographer?: boolean | null;
   club_id?: string | null;
+  // lock/cancel gate — enables identical disabled reason as the server.
+  joins_locked?: boolean | null;
+  status?: string | null;
 };
 
 /* ───────────────────────── AI invitation copywriter ───────────────────────── */
