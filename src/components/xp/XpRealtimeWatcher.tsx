@@ -56,15 +56,20 @@ function seenAchievementsKey(userId: string) {
  * Toasts still fire on those routes; only the full-scene reveal is
  * suppressed and re-queued for the next safe route.
  */
+// NOTE: TanStack file names like `sessions_.$sessionId.arena.tsx` produce
+// the URL `/sessions/:sessionId/arena` (the underscore is a route-grouping
+// marker and does NOT appear in the pathname). Patterns must match the
+// real URL, not the filename.
 const BLOCKED_PATTERNS: RegExp[] = [
   /\/sessions\/[^/]+\/checkin/i,
-  /\/sessions_\/[^/]+\/scan/i,
-  /\/sessions_\/[^/]+\/payments/i,
-  /\/sessions_\/[^/]+\/arena/i,
+  /\/sessions\/[^/]+\/scan/i,
+  /\/sessions\/[^/]+\/payments/i,
+  /\/sessions\/[^/]+\/arena/i,
+  /\/match\/[^/]+\/scan/i,
   /\/checkout/i,
   /\/membership\/billing/i,
   /\/membership\/checkout/i,
-  /\/auth/i,
+  /\/auth(\/|$)/i,
 ];
 function isBlockedRoute(): boolean {
   if (typeof window === "undefined") return true;
@@ -98,13 +103,38 @@ export function XpRealtimeWatcher() {
     setTimeout(showNext, 60);
   }, [showNext]);
 
-  // Retry queue drain when route changes or blocked flow closes.
+  // Retry queue drain on route change (SPA pushState + popstate), tab
+  // refocus, and a low-frequency safety poll for reconnect scenarios.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const t = window.setInterval(() => { if (!current) showNext(); }, 2500);
     const onNav = () => { if (!current) showNext(); };
     window.addEventListener("popstate", onNav);
-    return () => { window.clearInterval(t); window.removeEventListener("popstate", onNav); };
+    window.addEventListener("focus", onNav);
+    document.addEventListener("visibilitychange", onNav);
+    // Patch history.pushState/replaceState once so SPA nav triggers drain.
+    const w = window as unknown as { __ilwirNavPatched?: boolean };
+    if (!w.__ilwirNavPatched) {
+      w.__ilwirNavPatched = true;
+      const _push = history.pushState;
+      const _replace = history.replaceState;
+      history.pushState = function (...args: Parameters<typeof _push>) {
+        const r = _push.apply(this, args);
+        window.dispatchEvent(new Event("popstate"));
+        return r;
+      };
+      history.replaceState = function (...args: Parameters<typeof _replace>) {
+        const r = _replace.apply(this, args);
+        window.dispatchEvent(new Event("popstate"));
+        return r;
+      };
+    }
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener("popstate", onNav);
+      window.removeEventListener("focus", onNav);
+      document.removeEventListener("visibilitychange", onNav);
+    };
   }, [current, showNext]);
 
   const watcherIdRef = useRef<string>(Math.random().toString(36).slice(2));
