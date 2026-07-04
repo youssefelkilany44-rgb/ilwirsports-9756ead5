@@ -400,7 +400,16 @@ export function SessionInvitesSection({
     setTimeout(() => setPulseId((p) => (p === id ? null : p)), 900);
   }
 
+  const lockCopy = sessionLockCopy(session ?? {}, "host");
+  const inviteBlockedReason = lockCopy.reasonFor("createInvite");
+
   async function newLink() {
+    if (inviteBlockedReason) {
+      // Server enforces the same rule with the same string. UI short-circuits
+      // to avoid a round-trip that surfaces the identical error.
+      toast.message(inviteBlockedReason);
+      return;
+    }
     setActionBusy("new");
     try {
       const inv: any = await createFn({
