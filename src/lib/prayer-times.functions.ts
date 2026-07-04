@@ -15,7 +15,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { PrayerMethod } from "@/lib/prayer-reference";
-import type { PrayerAuthority } from "@/lib/prayer-canonical.server";
+
+export type PrayerAuthority =
+  | { kind: "official"; label: string; sublabel: string }
+  | { kind: "calculated"; method: PrayerMethod };
 
 export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
