@@ -396,8 +396,8 @@ function UnifiedEditorView({
   const end = draft.endLocal;
   const setEnd = (v: string) => setDraft((d) => ({ ...d, endLocal: v }));
 
-  const startIso = localInputToIsoModel(start);
-  const endIso = localInputToIsoModel(end);
+  const startIso = localInputToIso(start);
+  const endIso = localInputToIso(end);
   const endBeforeStart = !!(startIso && endIso && new Date(endIso) < new Date(startIso));
 
   const patch = useMemo(() => computeSessionDraftDiff(draft, snapshot), [draft, snapshot]);
