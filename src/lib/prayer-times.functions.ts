@@ -12,6 +12,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { resolvePrayerMethod, type PrayerMethod } from "@/lib/prayer-reference";
 
 export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
@@ -21,6 +22,13 @@ export type PrayerTimesResult = {
   prayers: PrayerTime[];
   date: string; // YYYY-MM-DD
   source: { mode: "coords" | "city"; lat?: number; lng?: number; city?: string; country?: string };
+  /**
+   * The AlAdhan calculation method actually used. Callers MUST render this
+   * as `Calculation reference · <name>` — never as "official". City-mode
+   * lookups fall back to Muslim World League since we can't resolve a
+   * coordinate-based regional method without lat/lng.
+   */
+  method: PrayerMethod;
 };
 
 const LABELS: Record<PrayerName, string> = {
