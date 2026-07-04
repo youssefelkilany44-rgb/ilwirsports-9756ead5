@@ -603,7 +603,10 @@ export function PremiumSessionMap(props: Props) {
         } catch { /* fall through */ }
       }
 
-      // Path 1c — official Diyanet (Turkey)
+      // Path 1c — Diyanet (Turkey). Fetched from the public ezanvakti mirror
+      // (ezanvakti.emushaf.net), which is NOT the official Diyanet API. We
+      // therefore surface these timings as a calculation reference, never as
+      // "official". If the mirror fails, we fall through to AlAdhan below.
       if (trDistrict && validRef) {
         try {
           const targetTr = localDateInTz(ref, "Europe/Istanbul");
@@ -611,7 +614,7 @@ export function PremiumSessionMap(props: Props) {
           if (off?.ok) {
             setTimings(off.timings);
             setPrayerTz(off.timezone);
-            setPrayerAuthority({ kind: "official", label: off.source, sublabel: trDistrict.name });
+            setPrayerAuthority({ kind: "calculated", method: { id: 13, name: `Diyanet method · ${trDistrict.name}` } });
             setPrayerFetchedAt(Date.now());
             return;
           }
