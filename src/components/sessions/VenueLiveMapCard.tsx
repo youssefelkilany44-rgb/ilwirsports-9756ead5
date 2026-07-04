@@ -512,18 +512,16 @@ export function VenueLiveMapCard({
                 <div className="h-6 w-40 animate-pulse rounded-full bg-white/5" />
               ) : (
                 <>
-                  {stats.data && stats.data.activePlayersNearby > 0 && (
+                  {/* Privacy threshold: only show rostered count when ≥3
+                      to avoid revealing an individual's presence at a venue. */}
+                  {stats.data && stats.data.activePlayersNearby >= 3 && (
                     <Chip
                       icon={<Users className="h-3 w-3" />}
-                      label={`${stats.data.activePlayersNearby} rostered`}
+                      label={`${stats.data.activePlayersNearby} rostered on upcoming sessions`}
                     />
                   )}
-                  {stats.data?.popularity && stats.data.popularity !== "quiet" && (
-                    <Chip
-                      icon={<Activity className="h-3 w-3" />}
-                      label={stats.data.popularity === "trending" ? "High activity" : "Popular"}
-                    />
-                  )}
+                  {/* Popularity chip removed — same signal as sessionsThisMonth,
+                      shown as raw count below. */}
                   {stats.data && stats.data.sessionsThisMonth > 0 && (
                     <Chip
                       icon={<Activity className="h-3 w-3" />}
@@ -533,7 +531,7 @@ export function VenueLiveMapCard({
                   {stats.data && stats.data.upcomingSessions > 0 && (
                     <Chip
                       icon={<Users className="h-3 w-3" />}
-                      label={`${stats.data.upcomingSessions} upcoming`}
+                      label={`${stats.data.upcomingSessions} upcoming this month`}
                     />
                   )}
                   {stats.data?.peakHourLabel && (
