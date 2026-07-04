@@ -1260,13 +1260,32 @@ function ArenaInner({
       {/* Buzzer flash — fully suppressed in reduced-motion. No fade, no
           pulse, no overlay; the buzzer audio and score readout still
           convey state changes across idle/redo/finalize. */}
-      {flashing && !reducedMotion && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 motion-safe:animate-pulse"
-          style={{ background: `${themeTokens.accent}33` }}
-        />
-      )}
+      <AnimatePresence>
+        {flashing && !reducedMotion && (
+          <>
+            <motion.div
+              key="buzzer-white"
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 0.85, 0.15, 0.6, 0] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.1, ease: "easeOut", times: [0, 0.08, 0.35, 0.55, 1] }}
+              className="pointer-events-none absolute inset-0 z-40"
+              style={{ background: "white" }}
+            />
+            <motion.div
+              key="buzzer-accent"
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+              className="pointer-events-none absolute inset-0 z-30 motion-safe:animate-pulse"
+              style={{ background: `${isGolden ? "#facc15" : themeTokens.accent}33` }}
+            />
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Golden shimmer (bounded) — also suppressed under reduced motion. */}
       {isGolden && !reducedMotion && (
@@ -1279,6 +1298,23 @@ function ArenaInner({
           }}
         />
       )}
+
+      {/* ILWIR marketing watermark — subtle, non-overlapping, gold on golden
+          sessions. Positioned bottom-left so the /play mark (bottom-right)
+          and the scores/clock stay clear. Pointer-events off. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute bottom-2 left-3 z-20 select-none font-display text-[10px] font-bold uppercase tracking-[0.32em] sm:bottom-3 sm:left-4 sm:text-[11px]"
+        style={{
+          color: isGolden ? "#fde68a" : "rgba(255,255,255,0.55)",
+          textShadow: isGolden
+            ? "0 0 12px rgba(250,204,21,0.35)"
+            : "0 1px 2px rgba(0,0,0,0.6)",
+          letterSpacing: "0.32em",
+        }}
+      >
+        No Ego · Just <span style={{ color: isGolden ? "#facc15" : themeTokens.accent }}>ILWIR</span>
+      </div>
 
       {/* Live mirror QR modal */}
       {qrOpen && (
