@@ -593,6 +593,7 @@ function RootComponent() {
         <IntroSplash />
         <RealtimeNotifications />
         <XpRealtimeWatcher />
+        <XpRevealHud />
         <FlexCelebrationsHost />
         <LeagueSeasonCelebrationsHost />
         <TournamentCelebrationsHost />
