@@ -63,18 +63,18 @@ export function SessionDetailSkeleton() {
         </div>
       </div>
 
-      {/* Roster section — 4 rows mirroring participants list */}
+      {/* Roster section — pill layout mirrors ParticipantsSection (avatar 24 + name) at 375px */}
       <div className="mt-6 px-5">
         <div className="rounded-3xl border border-border bg-card/60 p-5 shadow-elegant">
-          <ShimmerBlock className="mb-4 h-3 w-24 rounded-full" delay={0.28} />
-          <div className="space-y-3">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3">
-                <ShimmerBlock className="h-10 w-10 rounded-full" delay={0.3 + i * 0.05} />
-                <div className="flex-1 space-y-2">
-                  <ShimmerBlock className="h-3 w-1/2 rounded-full" delay={0.32 + i * 0.05} />
-                  <ShimmerBlock className="h-2.5 w-1/3 rounded-full" delay={0.34 + i * 0.05} />
-                </div>
+          <ShimmerBlock className="mb-3 h-3 w-32 rounded-full" delay={0.28} />
+          <div className="flex flex-wrap gap-2">
+            {[72, 88, 64, 96, 76, 84, 68, 92].map((w, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5"
+              >
+                <div className="h-6 w-6 rounded-full bg-muted/70" />
+                <div className="h-2.5 rounded-full bg-muted/60" style={{ width: w }} />
               </div>
             ))}
           </div>
