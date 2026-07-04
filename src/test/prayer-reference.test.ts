@@ -208,7 +208,7 @@ describe("selectJakimRowForDate — far-future / beyond-window", () => {
   it("finds the target row in a month=30 payload for a far-future date", () => {
     const monthRows = Array.from({ length: 30 }, (_, i) => ({
       date: `${String(1 + i).padStart(2, "0")}-Jun-2025`,
-      fajr: `05:${(40 + i) % 60}:00`,
+      fajr: `05:${String((40 + i) % 60).padStart(2, "0")}:00`,
     }));
     const row = selectJakimRowForDate(monthRows, "2025-06-25");
     expect(row?.fajr).toBe("05:04:00");
