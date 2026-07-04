@@ -172,7 +172,13 @@ async function runStep(
           .select("id,user_id")
           .neq("user_id", uid)
           .limit(1);
-        if (error) return { key, label, status: "ok", detail: `Blocked: ${error.message}` };
+        if (error) {
+          const raw = error.message ?? "";
+          const isRls = /permission denied/i.test(raw) || /row-level security/i.test(raw);
+          return isRls
+            ? { key, label, status: "ok", detail: `Blocked: ${raw}` }
+            : { key, label, status: "fail", detail: raw };
+        }
         return (data ?? []).length === 0
           ? { key, label, status: "ok", detail: "Correctly returned 0 rows" }
           : { key, label, status: "fail", detail: `Leaked ${(data ?? []).length} row(s)` };
