@@ -80,7 +80,7 @@ function isBlockedRoute(): boolean {
 
 type RevealItem =
   | { kind: "level"; tone: CompletionTone; level: number; xpIntoLevel: number; xpForNext: number; unlockedCode: string | null; nextLevel: number | null; nextPercent: number | null }
-  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null };
+  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null; artUrl: string | null };
 
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
