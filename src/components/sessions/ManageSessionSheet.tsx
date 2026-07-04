@@ -40,6 +40,12 @@ import {
 } from "@/lib/session-manage.functions";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
+import {
+  applyPersistedVenueResult,
+  snapshotVenueDraft,
+  venueDraftFromSessionValue,
+  type VenueDraftSnapshot,
+} from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
@@ -803,6 +809,20 @@ function VenueView({
     lng: session.lng ?? null,
     venue_type: (session.venue_type as "indoor" | "outdoor") ?? "outdoor",
   });
+  // Canonical baseline — snapshot of the last server-persisted venue truth.
+  // Confirmation card derives "Unsaved venue change" from this via
+  // deriveVenueSelectionState. Reset after every successful save.
+  const [persistedBaseline, setPersistedBaseline] = useState<VenueDraftSnapshot>(() =>
+    snapshotVenueDraft(venueDraftFromSessionValue({
+      venue_id: session.venue_id ?? null,
+      venue_name: session.venue_name ?? "",
+      venue_address: session.venue_address ?? "",
+      venue_city: session.venue_city ?? null,
+      lat: session.lat ?? null,
+      lng: session.lng ?? null,
+      venue_type: (session.venue_type as "indoor" | "outdoor") ?? null,
+    })),
+  );
   const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null; issues: string[] }>(
     { valid: true, ready: false, error: null, issues: [] },
   );
@@ -837,6 +857,21 @@ function VenueView({
     },
     onSuccess: () => {
       toast.success("Venue updated — squad notified");
+      // Reset canonical baseline from the current committed venue values.
+      // Server truth is authoritative — invalidateQueries below refetches it.
+      setPersistedBaseline(
+        snapshotVenueDraft(
+          applyPersistedVenueResult({
+            venue_id: venue.venue_id,
+            venue_name: venue.venue_name.trim() || null,
+            venue_address: venue.venue_address.trim() || null,
+            lat: venue.lat,
+            lng: venue.lng,
+            city: venue.venue_city ?? null,
+            indoor: venue.venue_type === "indoor",
+          }),
+        ),
+      );
       qc.invalidateQueries({ queryKey: ["session", session.id] });
       qc.invalidateQueries({ queryKey: ["session-change-history", session.id] });
       onDone();
@@ -863,6 +898,7 @@ function VenueView({
         sportLabel={session.sport_name ?? null}
         onValidityChange={setValidity}
         showError={attemptedSave}
+        persistedBaseline={persistedBaseline}
       />
       {!validity.ready && (
         <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
