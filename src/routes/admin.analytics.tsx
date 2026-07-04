@@ -35,6 +35,76 @@ function defaultToDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+const COHORT_ENTRY_DEFINITION =
+  "A user is 'in' the window based on their FIRST onboarding_step_viewed event (fallback: earliest event of any kind). Once in-cohort, all of that user's events count regardless of when they occurred.";
+
+function uidOfRow(r: Row): string {
+  return r.user_id ?? "anon:" + ((r.props as any)?.session_id ?? r.created_at);
+}
+
+function buildCohort(rows: Row[], fromMs: number, toMs: number): Row[] {
+  const firstEntry = new Map<string, number>();
+  for (const r of rows) {
+    if (r.name !== "onboarding_step_viewed") continue;
+    const uid = uidOfRow(r);
+    const t = new Date(r.created_at).getTime();
+    const prev = firstEntry.get(uid);
+    if (prev == null || t < prev) firstEntry.set(uid, t);
+  }
+  for (const r of rows) {
+    const uid = uidOfRow(r);
+    if (firstEntry.has(uid)) continue;
+    const t = new Date(r.created_at).getTime();
+    const prev = firstEntry.get(uid);
+    if (prev == null || t < prev) firstEntry.set(uid, t);
+  }
+  const cohort = new Set<string>();
+  for (const [uid, t] of firstEntry.entries()) {
+    if (t >= fromMs && t <= toMs) cohort.add(uid);
+  }
+  return { rows: rows.filter((r) => cohort.has(uidOfRow(r))), firstEntry, cohort } as any;
+}
+
+type CohortSummary = {
+  started: number;
+  completed: number;
+  rate: number;
+  stepCounts: { step: number; label: string; count: number; drop: number; dropPct: number }[];
+};
+
+function summarizeCohort(
+  filteredRows: Row[],
+  firstEntry: Map<string, number>,
+  cohort: Set<string>,
+): CohortSummary {
+  const stepUsers: Record<number, Set<string>> = {};
+  for (const s of ONBOARDING_STEPS) stepUsers[s.index] = new Set();
+  const completed = new Set<string>();
+  for (const r of filteredRows) {
+    const uid = uidOfRow(r);
+    if (r.name === "onboarding_step_viewed") {
+      const s = Number((r.props as any)?.step ?? -1);
+      if (stepUsers[s]) stepUsers[s].add(uid);
+    } else if (r.name === "onboarding_completed") {
+      completed.add(uid);
+    }
+  }
+  const started = stepUsers[ONBOARDING_STEPS[0]?.index ?? 0]?.size ?? cohort.size;
+  const stepCounts = ONBOARDING_STEPS.map((s, i) => {
+    const count = stepUsers[s.index]?.size ?? 0;
+    const prev = i === 0 ? count : stepUsers[ONBOARDING_STEPS[i - 1].index]?.size ?? 0;
+    const drop = i === 0 ? 0 : Math.max(0, prev - count);
+    const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
+    return { step: s.index, label: s.founderLabel, count, drop, dropPct };
+  });
+  return {
+    started,
+    completed: completed.size,
+    rate: started ? completed.size / started : 0,
+    stepCounts,
+  };
+}
+
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [{ title: "Onboarding Analytics · ILWIR" }] }),
