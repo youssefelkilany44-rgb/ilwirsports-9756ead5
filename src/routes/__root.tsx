@@ -54,6 +54,7 @@ import { installServerFnBreadcrumbs, recordVisitedRoute } from "@/lib/server-fn-
 import { recordAppPath } from "@/lib/last-app-path";
 import { toast } from "sonner";
 import { XpRealtimeWatcher } from "@/components/xp/XpRealtimeWatcher";
+import { XpRevealHud } from "@/components/xp/XpRevealHud";
 import { FlexCelebrationsHost } from "@/components/leagues/flex/FlexCelebrationsHost";
 import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonCelebrationsHost";
 import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentCelebrationsHost";
@@ -592,6 +593,7 @@ function RootComponent() {
         <IntroSplash />
         <RealtimeNotifications />
         <XpRealtimeWatcher />
+        <XpRevealHud />
         <FlexCelebrationsHost />
         <LeagueSeasonCelebrationsHost />
         <TournamentCelebrationsHost />

@@ -27,6 +27,7 @@ import { levelFromXp } from "@/lib/xp-utils";
 import { nextRewardAfter, REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { milestoneHaptic } from "@/lib/haptics";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
+import { publishRevealState } from "./reveal-diagnostics";
 
 function reasonLabel(reason: string | null | undefined): string {
   if (!reason) return "XP earned";
@@ -79,7 +80,7 @@ function isBlockedRoute(): boolean {
 
 type RevealItem =
   | { kind: "level"; tone: CompletionTone; level: number; xpIntoLevel: number; xpForNext: number; unlockedCode: string | null; nextLevel: number | null; nextPercent: number | null }
-  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null };
+  | { kind: "badge"; tone: CompletionTone; code: string; title: string; description: string | null; artUrl: string | null };
 
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
@@ -90,18 +91,24 @@ export function XpRealtimeWatcher() {
   const queueRef = useRef<RevealItem[]>([]);
   const [current, setCurrent] = useState<RevealItem | null>(null);
 
+  const notifyState = useCallback(() => {
+    publishRevealState(queueRef.current.length, isBlockedRoute());
+  }, []);
+
   const showNext = useCallback(() => {
-    if (current) return;
-    if (isBlockedRoute()) return;
+    if (current) { notifyState(); return; }
+    if (isBlockedRoute()) { notifyState(); return; }
     const next = queueRef.current.shift();
     if (next) setCurrent(next);
-  }, [current]);
+    notifyState();
+  }, [current, notifyState]);
 
   const enqueue = useCallback((item: RevealItem) => {
     queueRef.current.push(item);
+    notifyState();
     // Try to open immediately; if blocked, retry on route change / next tick.
     setTimeout(showNext, 60);
-  }, [showNext]);
+  }, [showNext, notifyState]);
 
   // Retry queue drain on route change (SPA pushState + popstate), tab
   // refocus, and a low-frequency safety poll for reconnect scenarios.
@@ -200,7 +207,9 @@ export function XpRealtimeWatcher() {
               }
             } catch { /* ignore */ }
 
-            enqueue({ kind: "badge", tone: "emerald", code, title, description });
+            const origin = typeof window !== "undefined" ? window.location.origin : "";
+            const artUrl = origin ? `${origin}/api/public/og/badge/${encodeURIComponent(code)}` : null;
+            enqueue({ kind: "badge", tone: "emerald", code, title, description, artUrl });
           },
         ),
     );
@@ -331,13 +340,27 @@ export function XpRealtimeWatcher() {
       autoCloseMs={4800}
       onDone={handleDone}
     >
-      <button
-        type="button"
-        onClick={() => { try { window.location.assign("/rewards/achievements"); } catch {} }}
-        className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
-      >
-        View badge
-      </button>
+      <div className="flex flex-col items-center gap-4">
+        {current.artUrl && (
+          <img
+            src={current.artUrl}
+            alt={`${current.title} badge`}
+            width={128}
+            height={128}
+            loading="eager"
+            decoding="async"
+            className="h-32 w-32 rounded-2xl border border-emerald-400/25 bg-black/40 object-contain p-2 shadow-[0_0_40px_oklch(0.62_0.16_160/0.35)]"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => { try { window.location.assign(`/rewards/achievements#${current.code}`); } catch {} }}
+          className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
+        >
+          View badge
+        </button>
+      </div>
     </CompletionScene>
   );
 }

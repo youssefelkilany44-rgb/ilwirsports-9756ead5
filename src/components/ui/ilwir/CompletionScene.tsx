@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ease, dur } from "@/lib/motion";
 import { milestoneHaptic } from "@/lib/haptics";
+import { useReducedMotion } from "@/components/xp/reveal-diagnostics";
 
 export type CompletionTone = "emerald" | "gold" | "mixed" | "violet";
 
@@ -69,6 +70,7 @@ export function CompletionScene({
   children,
 }: CompletionSceneProps) {
   const t = TONES[tone];
+  const reduced = useReducedMotion();
 
   // Track whether the one-shot feedback (chime + haptic) has fired for the
   // current open cycle so React Strict Mode double-invokes — and any parent
@@ -103,8 +105,10 @@ export function CompletionScene({
     if (feedbackFiredRef.current) return;
     feedbackFiredRef.current = true;
 
+    // Honor OS preference OR ILWIR debug override.
     const reduced =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false) ||
+      (typeof localStorage !== "undefined" && localStorage.getItem("ilwir.reduce-motion.override") === "1");
     const muted =
       typeof localStorage !== "undefined" &&
       localStorage.getItem("ilwir.muted") === "1";
@@ -177,8 +181,8 @@ export function CompletionScene({
           <motion.div
             aria-hidden
             className="absolute inset-x-0 top-0 h-[60vh]"
-            animate={{ opacity: [0.55, 0.95, 0.55] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+            animate={reduced ? { opacity: 0.75 } : { opacity: [0.55, 0.95, 0.55] }}
+            transition={reduced ? { duration: 0.2 } : { duration: 6, repeat: Infinity, ease: "easeInOut" }}
             style={{
               background: `radial-gradient(60% 70% at 50% 0%, ${t.primary}80, transparent 70%)`,
             }}
@@ -186,21 +190,23 @@ export function CompletionScene({
           <motion.div
             aria-hidden
             className="absolute inset-0"
-            animate={{ opacity: [0.3, 0.55, 0.3], scale: [1, 1.05, 1] }}
-            transition={{ duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+            animate={reduced ? { opacity: 0.4 } : { opacity: [0.3, 0.55, 0.3], scale: [1, 1.05, 1] }}
+            transition={reduced ? { duration: 0.2 } : { duration: 9, repeat: Infinity, ease: "easeInOut", delay: 1 }}
             style={{
               background: `radial-gradient(55% 50% at 85% 95%, ${t.secondary}55, transparent 72%)`,
             }}
           />
-          <motion.div
-            aria-hidden
-            className="absolute inset-[-40%] opacity-[0.06]"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
-            style={{
-              background: `conic-gradient(from 0deg, transparent, ${t.secondary}80, transparent 30%, ${t.primary}80, transparent 65%)`,
-            }}
-          />
+          {!reduced && (
+            <motion.div
+              aria-hidden
+              className="absolute inset-[-40%] opacity-[0.06]"
+              animate={{ rotate: 360 }}
+              transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
+              style={{
+                background: `conic-gradient(from 0deg, transparent, ${t.secondary}80, transparent 30%, ${t.primary}80, transparent 65%)`,
+              }}
+            />
+          )}
           <div
             aria-hidden
             className="absolute inset-0"
@@ -218,8 +224,8 @@ export function CompletionScene({
             }}
           />
 
-          {/* Particles */}
-          {particles.map((p) => (
+          {/* Particles — skipped entirely under reduced motion */}
+          {!reduced && particles.map((p) => (
             <motion.span
               key={p.id}
               aria-hidden
@@ -263,19 +269,19 @@ export function CompletionScene({
             className="relative z-10 flex min-h-full flex-col items-center justify-start px-8 pb-8 text-center sm:justify-center"
             style={{ paddingTop: "calc(env(safe-area-inset-top) + 2rem)" }}
           >
-            {/* Icon medallion */}
+            {/* Icon medallion — spring/scale on default, opacity-only under reduced motion */}
             <motion.div
-              initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 18, mass: 0.7 }}
+              initial={reduced ? { opacity: 0 } : { scale: 0.5, opacity: 0, rotate: -8 }}
+              animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1, rotate: 0 }}
+              transition={reduced ? { duration: 0.18 } : { type: "spring", stiffness: 260, damping: 18, mass: 0.7 }}
               className="relative grid h-24 w-24 place-items-center rounded-full"
               style={{
                 background: `radial-gradient(circle at 30% 25%, ${t.ring}30, transparent 70%), linear-gradient(135deg, ${t.primary}, ${t.secondary})`,
                 boxShadow: `0 0 60px ${t.ring}66, 0 0 120px ${t.primary}40, inset 0 0 0 1px ${t.ring}55`,
               }}
             >
-              {/* Ripple rings */}
-              {[0, 1, 2].map((i) => (
+              {/* Ripple rings — skipped under reduced motion */}
+              {!reduced && [0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
                   aria-hidden
@@ -296,9 +302,9 @@ export function CompletionScene({
 
             {eyebrow && (
               <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.18, duration: dur.base, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.18 } : { delay: 0.18, duration: dur.base, ease: ease.spring }}
                 className="mt-7 text-[10px] font-bold uppercase tracking-[0.36em]"
                 style={{ color: t.ring }}
               >
@@ -307,9 +313,9 @@ export function CompletionScene({
             )}
 
             <motion.h2
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.24, duration: dur.slow, ease: ease.spring }}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              transition={reduced ? { duration: 0.2 } : { delay: 0.24, duration: dur.slow, ease: ease.spring }}
               className="mt-3 max-w-[18ch] font-display text-3xl font-black leading-tight text-pearl"
               style={{ textShadow: `0 0 30px ${t.primary}55` }}
             >
@@ -318,9 +324,9 @@ export function CompletionScene({
 
             {subtitle && (
               <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.34, duration: dur.slow, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.2 } : { delay: 0.34, duration: dur.slow, ease: ease.spring }}
                 className="mt-3 max-w-[28ch] text-sm leading-relaxed text-mist"
               >
                 {subtitle}
@@ -329,9 +335,9 @@ export function CompletionScene({
 
             {children && (
               <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.46, duration: dur.slow, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.22 } : { delay: 0.46, duration: dur.slow, ease: ease.spring }}
                 className="mt-6 w-full max-w-sm sm:mt-8"
               >
                 {children}
