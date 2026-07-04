@@ -433,7 +433,7 @@ export function PremiumSessionMap(props: Props) {
   const [prayerMethod, setPrayerMethod] = useState<PrayerMethod | null>(null);
   const [prayerFetchedAt, setPrayerFetchedAt] = useState<number | null>(null);
   const [prayerAuthority, setPrayerAuthority] = useState<
-    | { kind: "official"; label: string; zone: JakimZone }
+    | { kind: "official"; label: string; sublabel: string }
     | { kind: "calculated"; method: PrayerMethod }
     | null
   >(null);
