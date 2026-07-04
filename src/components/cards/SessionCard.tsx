@@ -85,7 +85,7 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             />
           </span>
           <span className="flex items-center gap-1.5"><Clock className="h-3 w-3 text-emerald-core" />{s.starts}</span>
-          <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-emerald-core" />{s.spots.taken}/{s.spots.total} joined</span>
+          <span className="flex items-center gap-1.5"><Users className="h-3 w-3 text-emerald-core" />Active roster · {s.spots.taken}/{s.spots.total}</span>
           <span className="flex items-center gap-1.5"><Flame className="h-3 w-3 text-gold" />{s.skill}</span>
         </div>
         <VenueMeta
