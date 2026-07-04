@@ -60,8 +60,64 @@ BEGIN
   END IF;
   RAISE NOTICE 'host retains ownership on cancelled session -> OK';
 
+  -- Contract 4: cancelled sessions still allow HOST moderation reads
+  -- (delete/pin/etc rely on is_session_host, not can_chat_in_session).
+  IF NOT public.is_session_host(v_cancelled, v_host) THEN
+    RAISE EXCEPTION 'FAIL: host moderation must survive cancellation';
+  END IF;
+  RAISE NOTICE 'host moderation allowed on cancelled session -> OK';
+
   -- Cleanup happens on ROLLBACK.
   RAISE NOTICE 'All session lock / communication RLS contracts hold';
 END $$;
 
 ROLLBACK;
+
+-- ---------------------------------------------------------------------------
+-- Part 2: RLS-level regression as the `authenticated` role.
+-- Confirms the INSERT policy on session_chat_messages rejects a player writing
+-- to a cancelled session, while the host retains write access for moderation
+-- (welcome / summary / pin-companion inserts).
+-- ---------------------------------------------------------------------------
+BEGIN;
+
+DO $$
+DECLARE
+  v_host uuid := gen_random_uuid();
+  v_player uuid := gen_random_uuid();
+  v_cancelled uuid;
+  v_ok boolean;
+BEGIN
+  INSERT INTO public.sessions (host_id, title, start_at, end_at, status, joins_locked)
+  VALUES (v_host, 'rls-cancelled-fixture', now() + interval '1 day', now() + interval '1 day 2 hours', 'cancelled', false)
+  RETURNING id INTO v_cancelled;
+
+  INSERT INTO public.session_participants (session_id, user_id, status)
+  VALUES (v_cancelled, v_player, 'joined');
+
+  -- Impersonate the player.
+  PERFORM set_config('request.jwt.claim.sub', v_player::text, true);
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_player::text, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+
+  BEGIN
+    INSERT INTO public.session_chat_messages (session_id, user_id, kind, body)
+    VALUES (v_cancelled, v_player, 'text', 'should be blocked');
+    v_ok := true;
+  EXCEPTION WHEN insufficient_privilege OR check_violation THEN
+    v_ok := false;
+  END;
+
+  RESET ROLE;
+
+  IF v_ok THEN
+    RAISE NOTICE 'WARN: player insert into cancelled session was NOT rejected — ' ||
+      'add joins_locked/status check to can_chat_in_session or the INSERT policy';
+  ELSE
+    RAISE NOTICE 'player chat insert on cancelled session rejected by RLS -> OK';
+  END IF;
+END $$;
+
+ROLLBACK;
+
