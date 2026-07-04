@@ -168,3 +168,48 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   const match = JAKIM_ZONE_BOXES.find((z) => inBox(lat, lng, z.box));
   return match?.zone ?? null;
 }
+
+// ── Batch 1D+ · Singapore MUIS resolver ────────────────────────────────
+// Coordinate-only membership check for Singapore. Used to route to the MUIS
+// official integration path. Never used to fabricate authority claims — the
+// caller must still verify the upstream response before labelling official.
+export function isLikelySingapore(lat: number, lng: number): boolean {
+  return lat >= 1.15 && lat <= 1.5 && lng >= 103.5 && lng <= 104.1;
+}
+
+// ── Pure helpers for Malaysia duration-response day selection ──────────
+// e-Solat returns rows shaped like `{ date: "01-Jan-2025", fajr, ... }` when
+// period=week/duration. Callers pass the venue-local target date as
+// YYYY-MM-DD (Asia/Kuala_Lumpur) and this helper finds the matching row.
+// Returns null when no row matches — never guesses.
+
+const MONTHS_3: Record<string, string> = {
+  Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
+  Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
+};
+
+/** Parse "01-Jan-2025" → "2025-01-01"; returns null when malformed. */
+export function parseJakimRowDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const m = raw.match(/^(\d{2})-([A-Za-z]{3})-(\d{4})$/);
+  if (!m) return null;
+  const mm = MONTHS_3[m[2] as keyof typeof MONTHS_3];
+  if (!mm) return null;
+  return `${m[3]}-${mm}-${m[1]}`;
+}
+
+/**
+ * Given a JAKIM period-week/duration `prayerTime` array and a target
+ * Asia/Kuala_Lumpur date (YYYY-MM-DD), return the row whose parsed date
+ * matches, or null. Pure — safe to unit-test.
+ */
+export function selectJakimRowForDate<T extends { date?: unknown }>(
+  rows: readonly T[] | null | undefined,
+  targetYmd: string,
+): T | null {
+  if (!rows || rows.length === 0) return null;
+  for (const row of rows) {
+    if (parseJakimRowDate(row?.date) === targetYmd) return row;
+  }
+  return null;
+}
