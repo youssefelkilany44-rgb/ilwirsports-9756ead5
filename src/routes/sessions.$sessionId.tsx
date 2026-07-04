@@ -560,8 +560,6 @@ function SessionDetailPageInner() {
         setJoinedScene("joined-free");
       }
     } catch (e: any) {
-      // Roll back optimistic update.
-      if (prev) qc.setQueryData(["session", sessionId], prev);
       if (isApprovalRequiredError(e?.message)) {
         // The host may have toggled the session to Request Approval (or
         // revoked an earlier approval) between render and tap. Pull the
