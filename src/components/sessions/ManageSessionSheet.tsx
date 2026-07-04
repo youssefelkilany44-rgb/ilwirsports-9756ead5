@@ -183,11 +183,21 @@ function MenuView({
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      // Force every surface that reads joins_locked to reconcile against the
-      // persisted server row — this is the only place local state changes.
+      // Server-truth reconcile: every surface that reads joins_locked or
+      // gates on join eligibility must refetch. Lock/unlock affects
+      //   - session detail (host + player views)
+      //   - discovery / listing (nearby + grouped)
+      //   - Join CTA eligibility (session-access-state, my-access-request)
+      //   - Change history
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["session", session.id] }),
         qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
+        qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
+        qc.invalidateQueries({ queryKey: ["my-access-request", session.id] }),
+        qc.invalidateQueries({ queryKey: ["my-access-requests"] }),
+        qc.invalidateQueries({ queryKey: ["nearby-sessions"] }),
+        qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] }),
+        qc.invalidateQueries({ queryKey: ["my-joined-session-ids"] }),
         qc.invalidateQueries({ queryKey: ["sessions"] }),
       ]);
     },
