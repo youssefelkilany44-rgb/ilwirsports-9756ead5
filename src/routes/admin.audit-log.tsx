@@ -109,12 +109,17 @@ function AdminAuditLogPage() {
 
   const fromIso = useMemo(() => zonedDayBoundaryUtc(from, tz, false)?.toISOString(), [from, tz]);
   const toIso = useMemo(() => zonedDayBoundaryUtc(to, tz, true)?.toISOString(), [to, tz]);
+  const rangeError = useMemo(() => {
+    if (fromIso && toIso && fromIso > toIso) return "From date is after To date — showing no results.";
+    return null;
+  }, [fromIso, toIso]);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-audit-log", action, fromIso, toIso],
     queryFn: () => fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
     staleTime: 0,
     refetchOnWindowFocus: true,
+    enabled: !rangeError,
   });
 
   const rows = data?.rows ?? [];
