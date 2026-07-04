@@ -200,10 +200,7 @@ export async function composeCanonicalTimings(input: {
         const t = await tryDiyanetMirror(attempt.district.id, target, signal);
         if (t) return {
           timings: t, timezone: attempt.timezone, date: target,
-          authority: {
-            kind: "calculated",
-            method: { id: 13, name: `Diyanet method · ${attempt.district.name}` },
-          },
+          authority: describeDiyanetAuthority(attempt.district),
           fetchedAt: Date.now(),
         };
       }
