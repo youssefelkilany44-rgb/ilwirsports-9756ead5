@@ -10,7 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { getPrayerTimes, type PrayerName } from "@/lib/prayer-times.functions";
+import type { PrayerName } from "@/lib/prayer-times.functions";
 
 const SetRsvpInput = z.object({
   session_id: z.string().uuid(),
