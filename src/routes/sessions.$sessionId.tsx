@@ -977,6 +977,7 @@ function SessionDetailPageInner() {
               </p>
             );
           })()}
+          </div>
         </div>
       </section>
 
