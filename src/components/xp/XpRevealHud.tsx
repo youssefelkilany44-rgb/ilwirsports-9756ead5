@@ -1,0 +1,75 @@
+/**
+ * Floating HUD that (1) tells the user when an XP/badge reveal has been
+ * queued but suppressed because they're on a critical flow (check-in,
+ * scan, payments, checkout, auth) — it auto-dismisses the moment the
+ * queue drains, and (2) exposes a hidden debug toggle for
+ * prefers-reduced-motion so QA can verify the reveal degrades correctly
+ * without changing the OS setting.
+ *
+ * The debug controls only render when `?ilwir-debug=1` is in the URL or
+ * `localStorage.ilwir.debug === "1"` — invisible for normal users.
+ */
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Sparkles, EyeOff } from "lucide-react";
+import {
+  useRevealDiagnostics,
+  useReducedMotion,
+  isReducedMotionForced,
+  setReducedMotionForced,
+  isDebugHudEnabled,
+} from "./reveal-diagnostics";
+
+export function XpRevealHud() {
+  const { depth, blocked } = useRevealDiagnostics();
+  const reduced = useReducedMotion();
+  const [debug, setDebug] = useState(false);
+  useEffect(() => { setDebug(isDebugHudEnabled()); }, []);
+
+  const showSuppression = depth > 0 && blocked;
+  const forced = isReducedMotionForced();
+
+  return (
+    <div className="pointer-events-none fixed bottom-20 right-3 z-[130] flex flex-col items-end gap-2 sm:bottom-6">
+      <AnimatePresence>
+        {showSuppression && (
+          <motion.div
+            key="suppress"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            transition={{ duration: reduced ? 0.12 : 0.24 }}
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-emerald-400/30 bg-onyx/90 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100 shadow-lg backdrop-blur-md"
+          >
+            <EyeOff className="h-3.5 w-3.5 text-emerald-300" aria-hidden />
+            <span>
+              {depth === 1 ? "Reveal paused" : `${depth} reveals paused`} · resumes after this step
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {debug && (
+        <div className="pointer-events-auto flex flex-col items-end gap-1 rounded-2xl border border-pearl/15 bg-onyx/85 p-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist shadow-lg backdrop-blur-md">
+          <div className="flex items-center gap-2 px-1 text-emerald-200">
+            <Sparkles className="h-3 w-3" aria-hidden /> ILWIR Reveal Debug
+          </div>
+          <label className="flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 hover:bg-pearl/5">
+            <input
+              type="checkbox"
+              checked={forced}
+              onChange={(e) => setReducedMotionForced(e.target.checked)}
+              className="h-3 w-3 accent-emerald-400"
+            />
+            <span>Force reduced motion</span>
+          </label>
+          <div className="px-2 text-mist/70">
+            queue: {depth} · blocked: {String(blocked)} · reduced: {String(reduced)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
