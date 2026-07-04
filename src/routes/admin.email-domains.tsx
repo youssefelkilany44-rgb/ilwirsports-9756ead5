@@ -18,18 +18,29 @@ function pct(n: number) {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-function StatusBadge({ status }: { status?: string }) {
+function SendActivityBadge({ state }: { state: "available" | "none" | "error" | "loading" }) {
   const tone =
-    status === "verified"
+    state === "available"
       ? "bg-emerald-500/15 text-emerald-300 ring-emerald-400/30"
-      : status === "pending" || status === "not_started"
-        ? "bg-amber-500/15 text-amber-200 ring-amber-400/30"
-        : status === "failed" || status === "temporary_failure"
+      : state === "none"
+        ? "bg-slate-500/15 text-slate-300 ring-slate-400/30"
+        : state === "error"
           ? "bg-rose-500/15 text-rose-200 ring-rose-400/30"
-          : "bg-slate-500/15 text-slate-300 ring-slate-400/30";
+          : "bg-amber-500/15 text-amber-200 ring-amber-400/30";
+  const label =
+    state === "available"
+      ? "Send activity: available"
+      : state === "none"
+        ? "Send activity: none"
+        : state === "error"
+          ? "Send activity: query error"
+          : "Send activity: loading";
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs ring-1 ${tone}`}>
-      {status ?? "unknown"}
+    <span
+      className={`rounded-full px-2 py-0.5 text-xs ring-1 ${tone}`}
+      title="Reflects whether send-log queries returned data. For real SPF/DKIM/DMARC status, check Cloud → Emails."
+    >
+      {label}
     </span>
   );
 }
@@ -79,8 +90,16 @@ function EmailDomainsPage() {
               announcements.
             </p>
           </div>
-          <StatusBadge
-            status={mailStatsQ.isError ? "failed" : mailStatsQ.data ? "verified" : "pending"}
+          <SendActivityBadge
+            state={
+              mailStatsQ.isLoading
+                ? "loading"
+                : mailStatsQ.isError
+                  ? "error"
+                  : (mailStatsQ.data?.total ?? 0) > 0
+                    ? "available"
+                    : "none"
+            }
           />
         </div>
 
