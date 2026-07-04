@@ -1,7 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ease, dur } from "@/lib/motion";
 import { milestoneHaptic } from "@/lib/haptics";
 import { useReducedMotion } from "@/components/xp/reveal-diagnostics";
