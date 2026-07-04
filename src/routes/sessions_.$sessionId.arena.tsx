@@ -913,14 +913,15 @@ function ArenaInner({
               background: `linear-gradient(180deg, ${themeTokens.accent}22, rgba(0,0,0,0.6))`,
               color: themeTokens.accentSoft,
             }}
-            aria-label={`Period: game ${state?.game_number ?? 1}${arenaCfg.periodLabel ? ` (${arenaCfg.periodLabel})` : ""}`}
+            aria-label={`Period: game ${state?.game_number ?? 1}`}
           >
             <span
               aria-hidden
               className={`h-1.5 w-1.5 rounded-full ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
               style={{ background: themeTokens.accent, boxShadow: `0 0 8px ${themeTokens.accent}` }}
             />
-            {(arenaCfg.periodLabel ?? "GAME").toUpperCase()} {state?.game_number ?? 1}
+            GAME {state?.game_number ?? 1}
+
           </span>
 
           <div
