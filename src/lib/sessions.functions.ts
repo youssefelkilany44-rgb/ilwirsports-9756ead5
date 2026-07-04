@@ -1205,8 +1205,11 @@ export const createSessionInvite = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     // Authorize: must be host
     const { data: sess } = await supabase
-      .from("sessions").select("host_id").eq("id", data.session_id).single();
+      .from("sessions").select("host_id, joins_locked, status").eq("id", data.session_id).single();
     if (!sess || sess.host_id !== userId) throw new Error("Only the host can create invites");
+    // Lock/cancel gate — mirrors the invite UI exactly (session-lock-copy).
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.createInvite);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.createInvite);
 
     const row: Record<string, unknown> = {
       session_id: data.session_id,
