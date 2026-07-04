@@ -418,7 +418,7 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
     queryFn: async () => {
       const { data } = await supabase
         .from("league_teams")
-        .select("id, name, status, discount_source_tier, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
+        .select("id, name, status, discount_source_tier, featured, captain_user_id, captain:profiles!league_teams_captain_user_id_fkey(display_name, avatar_url, display_tier)")
         .eq("season_id", seasonId)
         .order("created_at", { ascending: true });
       return data ?? [];
@@ -441,7 +441,7 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
           <div className="flex-1 min-w-0">
             <div className="font-medium truncate flex items-center gap-2">
               {t.name}
-              {t.discount_source_tier === "elite" && (
+              {t.featured && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
                   <Crown className="size-3" /> Featured
                 </span>

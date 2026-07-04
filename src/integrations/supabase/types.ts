@@ -3088,6 +3088,7 @@ export type Database = {
           created_at: string
           discount_pct: number
           discount_source_tier: string | null
+          featured: boolean
           id: string
           name: string
           payment_method: string | null
@@ -3105,6 +3106,7 @@ export type Database = {
           created_at?: string
           discount_pct?: number
           discount_source_tier?: string | null
+          featured?: boolean
           id?: string
           name: string
           payment_method?: string | null
@@ -3122,6 +3124,7 @@ export type Database = {
           created_at?: string
           discount_pct?: number
           discount_source_tier?: string | null
+          featured?: boolean
           id?: string
           name?: string
           payment_method?: string | null
