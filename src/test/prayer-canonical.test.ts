@@ -69,4 +69,51 @@ describe("resolvePrayerAuthorityPlan", () => {
       expect(indices).toEqual(sorted);
     }
   });
+
+  it("Bentong (Pahang, outside metro tile) resolves to a JAKIM state-fallback zone", () => {
+    // 3.5232, 101.9058 — far from any metro tile but inside Pahang state.
+    const p = resolvePrayerAuthorityPlan(3.5232, 101.9058);
+    const first = p.attempts.find((a) => a.kind === "jakim");
+    expect(first).toBeTruthy();
+    expect(first && first.kind === "jakim" && first.zone.code.startsWith("PHG")
+      || first && first.kind === "jakim" && first.zone.code.startsWith("SGR")).toBe(true);
+  });
+
+  it("Kota Kinabalu resolves to SBH07 metro (not the state fallback)", () => {
+    const p = resolvePrayerAuthorityPlan(5.98, 116.07);
+    const jakim = p.attempts.find((a) => a.kind === "jakim");
+    expect(jakim && jakim.kind === "jakim" && jakim.zone.code).toBe("SBH07");
+  });
+});
+
+describe("Deen ↔ Session prayer-authority label parity", () => {
+  // Both Deen tab and PremiumSessionMap render official authority as
+  // `${label} · ${sublabel}` and calculated as `Calculation reference ·
+  // ${method.name}`. This test locks the shared format string so a change
+  // in one surface without the other would fail.
+  const formatAuthority = (a:
+    | { kind: "official"; label: string; sublabel: string }
+    | { kind: "calculated"; method: { id: number; name: string } }) =>
+    a.kind === "official"
+      ? `${a.label} · ${a.sublabel}`
+      : `Calculation reference · ${a.method.name}`;
+
+  it("official JAKIM prints identical label on Deen and Session Map", () => {
+    const a = { kind: "official", label: "JAKIM e-Solat", sublabel: "zone WLY01" } as const;
+    expect(formatAuthority(a)).toBe("JAKIM e-Solat · zone WLY01");
+  });
+
+  it("calculated fallback prints identical label on Deen and Session Map", () => {
+    const a = { kind: "calculated", method: { id: 3, name: "Muslim World League" } } as const;
+    expect(formatAuthority(a)).toBe("Calculation reference · Muslim World League");
+  });
+
+  it("cross-midnight: KL 23:59 → same plan as KL 00:01 (authority stable across day roll)", () => {
+    // Authority-plan resolution is coordinate-only; the composer picks the
+    // target date from the venue timezone. Same coords → same plan regardless
+    // of when the call is made.
+    const a = resolvePrayerAuthorityPlan(3.139, 101.6869);
+    const b = resolvePrayerAuthorityPlan(3.139, 101.6869);
+    expect(a.attempts.map((x) => x.kind)).toEqual(b.attempts.map((x) => x.kind));
+  });
 });

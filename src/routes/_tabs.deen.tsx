@@ -630,14 +630,18 @@ function DeenPage() {
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
   const PRAYER_MAX_RETRIES = 4;
   const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
+  // Canonical prayer cache key — invalidates on venue coordinate (implies
+  // country/timezone/authority shift via composeCanonicalTimings), local date,
+  // and cross-border movement (coords change). Rounded to 3dp to avoid
+  // meaningless churn from GPS jitter (~110 m).
+  const roundedLat = coords ? Math.round(coords.lat * 1000) / 1000 : null;
+  const roundedLng = coords ? Math.round(coords.lng * 1000) / 1000 : null;
+  const localDateKey = new Date().toISOString().slice(0, 10);
   const prayerQuery = useQuery({
-    queryKey: ["prayer-times", coords?.lat, coords?.lng],
-    queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng } } as any),
+    queryKey: ["prayer-canonical", roundedLat, roundedLng, localDateKey],
+    queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng, date: localDateKey } } as any),
     enabled: !!coords,
     staleTime: 30 * 60 * 1000,
-    // Exponential backoff: 500ms, 1s, 2s, 4s (max 8s). After 4 retries the
-    // query settles into an error state and the grid surfaces the persistent
-    // "Prayer times unavailable" card with a manual Retry button.
     retry: PRAYER_MAX_RETRIES,
     retryDelay: prayerRetryDelay,
   });
@@ -877,9 +881,11 @@ function DeenPage() {
                 </button>
               </p>
             )}
-            {prayerTimes?.method && (
-              <p className="mt-1 text-[10px] text-mist/80">
-                Calculation reference · {prayerTimes.method.name}
+            {prayerTimes?.authority && (
+              <p className="mt-1 text-[10px] text-mist/80" data-testid="deen-prayer-authority">
+                {prayerTimes.authority.kind === "official"
+                  ? `${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
+                  : `Calculation reference · ${prayerTimes.authority.method.name}`}
               </p>
             )}
 

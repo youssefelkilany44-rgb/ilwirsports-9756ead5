@@ -56,10 +56,15 @@ describe("resolveJakimZone — coordinate boxes", () => {
   it("resolves Kota Kinabalu to SBH07", () => {
     expect(resolveJakimZone(5.9804, 116.0735)?.code).toBe("SBH07");
   });
-  it("returns null for unmapped rural coord in Malaysia (never guesses)", () => {
-    // Middle of Taman Negara — inside the calculated method box for MY but
-    // outside every mapped JAKIM metro box.
-    expect(resolveJakimZone(4.5, 102.5)).toBeNull();
+  it("resolves rural Pahang (Taman Negara) to a Pahang state-fallback zone", () => {
+    // Previously null (only metro tiles mapped). After Batch 1D+ state
+    // fallbacks were added, an in-state coord resolves to a valid JAKIM
+    // state zone rather than silently downgrading to calculated.
+    const z = resolveJakimZone(4.5, 102.5);
+    expect(z?.code.startsWith("PHG")).toBe(true);
+  });
+  it("returns null for a truly out-of-Malaysia coord (Bangkok)", () => {
+    expect(resolveJakimZone(13.7563, 100.5018)).toBeNull();
   });
   it("returns null for Singapore", () => {
     expect(resolveJakimZone(1.3521, 103.8198)).toBeNull();

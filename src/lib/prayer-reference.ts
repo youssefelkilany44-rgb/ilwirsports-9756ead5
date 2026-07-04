@@ -130,35 +130,60 @@ export function localDateInTz(d: Date, tz: string): string {
 export type JakimZone = { code: string; name: string };
 
 const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
+  // ── Tight metro boxes (highest priority) ──────────────────────────────
   // Wilayah Persekutuan: Kuala Lumpur, Putrajaya (tight KL/PJ metro).
   { box: { latMin: 2.95, latMax: 3.28, lngMin: 101.55, lngMax: 101.85 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya" } },
-  // Selangor: Petaling / Klang / Shah Alam / Kuala Selangor / Sepang / Hulu Langat / Hulu Selangor / Rawang.
-  { box: { latMin: 2.6, latMax: 3.9, lngMin: 100.9, lngMax: 102.05 }, zone: { code: "SGR01", name: "Selangor (Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Rawang, Shah Alam)" } },
-  // Johor Bahru / Kota Tinggi / Kulai (JHR02). latMin=1.48 to exclude
-  // Singapore (which reaches ~1.47 N) — never guess an MY zone for SG coords.
+  // WP Labuan (island).
+  { box: { latMin: 5.2, latMax: 5.42, lngMin: 115.15, lngMax: 115.32 }, zone: { code: "WLY02", name: "Labuan" } },
+  // Johor Bahru / Kota Tinggi / Kulai (JHR02). latMin=1.48 to exclude Singapore.
   { box: { latMin: 1.48, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
-  // Pulau Pinang (PNG01).
-  { box: { latMin: 5.15, latMax: 5.55, lngMin: 100.15, lngMax: 100.55 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" } },
-  // Melaka (MLK01).
+  // Melaka (metro).
   { box: { latMin: 2.05, latMax: 2.5, lngMin: 102.05, lngMax: 102.55 }, zone: { code: "MLK01", name: "Seluruh Negeri Melaka" } },
-  // Kelantan Kota Bharu (KTN01 covers most Kelantan population).
-  { box: { latMin: 5.9, latMax: 6.35, lngMin: 101.9, lngMax: 102.4 }, zone: { code: "KTN01", name: "Kota Bharu, Bachok, Pasir Puteh & near districts" } },
-  // Terengganu Kuala Terengganu (TRG01).
-  { box: { latMin: 5.15, latMax: 5.5, lngMin: 102.95, lngMax: 103.25 }, zone: { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus" } },
-  // Pahang Kuantan (PHG01).
-  { box: { latMin: 3.7, latMax: 4.05, lngMin: 103.15, lngMax: 103.5 }, zone: { code: "PHG01", name: "Pulau Tioman & Kuantan area" } },
-  // Perak Ipoh (PRK01).
-  { box: { latMin: 4.4, latMax: 4.75, lngMin: 100.95, lngMax: 101.25 }, zone: { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim" } },
-  // Kedah Alor Setar (KDH01).
-  { box: { latMin: 5.95, latMax: 6.35, lngMin: 100.2, lngMax: 100.5 }, zone: { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena" } },
-  // Perlis (PLS01).
-  { box: { latMin: 6.35, latMax: 6.75, lngMin: 100.05, lngMax: 100.35 }, zone: { code: "PLS01", name: "Kangar, Padang Besar, Arau" } },
   // N. Sembilan Seremban (NGS02).
   { box: { latMin: 2.6, latMax: 2.9, lngMin: 101.85, lngMax: 102.15 }, zone: { code: "NGS02", name: "Seremban, Kuala Pilah, Port Dickson, Rembau" } },
-  // Sabah Kota Kinabalu (SBH07).
+  // Perak Ipoh metro (PRK01/02 area).
+  { box: { latMin: 4.4, latMax: 4.75, lngMin: 100.95, lngMax: 101.25 }, zone: { code: "PRK01", name: "Tapah, Slim River, Tanjung Malim" } },
+  // Kedah Alor Setar metro.
+  { box: { latMin: 5.95, latMax: 6.35, lngMin: 100.2, lngMax: 100.5 }, zone: { code: "KDH01", name: "Kota Setar, Kubang Pasu, Pokok Sena" } },
+  // Pulau Pinang metro.
+  { box: { latMin: 5.15, latMax: 5.55, lngMin: 100.15, lngMax: 100.55 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" } },
+  // Kelantan Kota Bharu metro.
+  { box: { latMin: 5.9, latMax: 6.35, lngMin: 101.9, lngMax: 102.4 }, zone: { code: "KTN01", name: "Kota Bharu, Bachok, Pasir Puteh & near districts" } },
+  // Terengganu Kuala Terengganu metro.
+  { box: { latMin: 5.15, latMax: 5.5, lngMin: 102.95, lngMax: 103.25 }, zone: { code: "TRG01", name: "Kuala Terengganu, Marang, Kuala Nerus" } },
+  // Pahang Kuantan metro.
+  { box: { latMin: 3.7, latMax: 4.05, lngMin: 103.15, lngMax: 103.5 }, zone: { code: "PHG01", name: "Pulau Tioman & Kuantan area" } },
+  // Perlis (whole state — small).
+  { box: { latMin: 6.35, latMax: 6.75, lngMin: 100.05, lngMax: 100.35 }, zone: { code: "PLS01", name: "Kangar, Padang Besar, Arau" } },
+  // Sabah Kota Kinabalu metro.
   { box: { latMin: 5.85, latMax: 6.15, lngMin: 116.0, lngMax: 116.2 }, zone: { code: "SBH07", name: "Kota Kinabalu, Ranau, Kota Belud, Tuaran, Penampang, Papar, Putatan" } },
-  // Sarawak Kuching (SWK07).
+  // Sarawak Kuching metro.
   { box: { latMin: 1.4, latMax: 1.65, lngMin: 110.25, lngMax: 110.5 }, zone: { code: "SWK07", name: "Serian, Simunjan, Samarahan, Sebuyau, Meludam, Kuching, Bau, Lundu, Sematan" } },
+
+  // ── State-wide fallback boxes (lower priority: appended AFTER metro) ──
+  // These cover the rest of each state so far-future / out-of-metro venues
+  // still resolve to a valid JAKIM state zone. Boxes are conservative but
+  // wider than the metro tiles above; metro tiles win because .find() is
+  // first-match. Singapore is excluded by isLikelySingapore + JHR box latMin.
+  //
+  // Selangor state-wide (wider than the metro tile, so listed last).
+  { box: { latMin: 2.6, latMax: 3.9, lngMin: 100.9, lngMax: 102.05 }, zone: { code: "SGR01", name: "Selangor (Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Rawang, Shah Alam)" } },
+  // Johor state-wide (Muar/Batu Pahat/Kluang/Mersing/Segamat/Pontian).
+  { box: { latMin: 1.48, latMax: 2.9, lngMin: 102.3, lngMax: 104.5 }, zone: { code: "JHR01", name: "Pulau Aur, Pulau Pemanggil" } },
+  // Kedah state-wide (Baling/Sik/Kulim/Bandar Baharu/Padang Terap).
+  { box: { latMin: 5.1, latMax: 6.75, lngMin: 100.15, lngMax: 101.15 }, zone: { code: "KDH02", name: "Kedah — Pendang, Kuala Muda, Yan, Pokok Sena (state fallback)" } },
+  // Kelantan state-wide.
+  { box: { latMin: 4.55, latMax: 6.4, lngMin: 101.35, lngMax: 102.55 }, zone: { code: "KTN01", name: "Kelantan (state fallback)" } },
+  // Terengganu state-wide.
+  { box: { latMin: 4.05, latMax: 5.85, lngMin: 102.55, lngMax: 103.5 }, zone: { code: "TRG01", name: "Terengganu (state fallback)" } },
+  // Pahang state-wide (large state — Bentong/Raub/Temerloh/Jerantut/Rompin).
+  { box: { latMin: 2.5, latMax: 4.75, lngMin: 101.25, lngMax: 103.75 }, zone: { code: "PHG06", name: "Pahang — Cameron Highlands, Genting, Kuala Kubu, Janda Baik (state fallback)" } },
+  // Perak state-wide (Kinta/Manjung/Kerian/Kuala Kangsar/Larut).
+  { box: { latMin: 3.7, latMax: 5.85, lngMin: 100.55, lngMax: 101.75 }, zone: { code: "PRK02", name: "Perak — Ipoh, Batu Gajah, Kampar, Sungai Siput (state fallback)" } },
+  // Sabah state-wide (large — Sandakan/Tawau/Lahad Datu/Kudat/Beaufort/Keningau).
+  { box: { latMin: 4.0, latMax: 7.5, lngMin: 115.35, lngMax: 119.5 }, zone: { code: "SBH09", name: "Sabah — Sandakan, Bukit Garam, Semawang, Temanggong, Tambisan, Bandar Sahabat (state fallback)" } },
+  // Sarawak state-wide (Sibu/Bintulu/Miri/Sri Aman/Kapit/Limbang).
+  { box: { latMin: 0.85, latMax: 5.05, lngMin: 109.65, lngMax: 115.75 }, zone: { code: "SWK08", name: "Sarawak — Bukit Sadok, Bukit Melintang, Julau (state fallback)" } },
 ];
 
 /**
