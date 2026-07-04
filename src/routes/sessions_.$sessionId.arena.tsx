@@ -726,6 +726,19 @@ function ArenaInner({
   const timerColor =
     remaining <= 10 ? "#fda4af" : remaining <= 60 ? "#fde047" : themeTokens.accent;
 
+  // Buzzer moment — push a visible "FULL TIME · GAME N" chip into the
+  // moments strip whenever setFlashUntil fires. Reads existing state only.
+  const lastBuzzMomentRef = useRef<number>(0);
+  useEffect(() => {
+    if (!flashUntil || flashUntil <= lastBuzzMomentRef.current) return;
+    lastBuzzMomentRef.current = flashUntil;
+    pushMoment({
+      kind: "buzzer",
+      text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
+      color: isGolden ? "#facc15" : themeTokens.accent,
+    });
+  }, [flashUntil, state?.game_number, isGolden, themeTokens.accent, pushMoment]);
+
 
   // SR-only state announcement on transitions only.
   const srMessage =
