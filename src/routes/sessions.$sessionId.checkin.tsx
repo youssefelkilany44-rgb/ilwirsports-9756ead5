@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles, AlertTriangle } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
