@@ -57,11 +57,13 @@ export const recordAdminLoginAttempt = createServerFn({ method: "POST" })
 /** List recent admin audit entries (admin-only). */
 export const listAdminAuditLog = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { action?: string; limit?: number }) =>
+  .inputValidator((d: { action?: string; limit?: number; from?: string; to?: string }) =>
     z
       .object({
         action: z.string().max(64).optional(),
         limit: z.number().int().min(1).max(500).optional(),
+        from: z.string().datetime().optional(),
+        to: z.string().datetime().optional(),
       })
       .parse(d),
   )
@@ -83,6 +85,8 @@ export const listAdminAuditLog = createServerFn({ method: "POST" })
           .order("created_at", { ascending: false })
           .limit(data.limit ?? 200);
         if (data.action) q = q.eq("action", data.action);
+        if (data.from) q = q.gte("created_at", data.from);
+        if (data.to) q = q.lte("created_at", data.to);
         const { data: rows, error } = await q;
         if (error) throw new Error(error.message);
         return { rows: rows ?? [] };

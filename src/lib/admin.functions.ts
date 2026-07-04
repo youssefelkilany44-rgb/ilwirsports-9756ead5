@@ -122,7 +122,15 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(1000);
+    if (data.template && data.template !== "all") statsQ = statsQ.eq("template_name", data.template);
+    if (data.status && data.status !== "all") statsQ = statsQ.eq("status", data.status);
     if (data.recipient) statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+    if (data.subject) statsQ = statsQ.ilike("metadata->>subject", `%${data.subject}%`);
+    if (data.sender) {
+      statsQ = statsQ.or(
+        `metadata->>from.ilike.%${data.sender}%,metadata->>sender.ilike.%${data.sender}%,metadata->>from_email.ilike.%${data.sender}%`,
+      );
+    }
     const { data: statRows } = await statsQ;
 
     const latestByMessage = new Map<string, any>();
@@ -2237,11 +2245,12 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
       );
     }
 
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: userId, role: invite!.role as any })
-      .select()
-      .maybeSingle();
+    {
+      const { error: insErr } = await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: userId, role: invite!.role as any });
+      if (insErr) throw new Error(insErr.message);
+    }
 
     await supabaseAdmin
       .from("admin_invites")
@@ -2291,11 +2300,7 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const role = data.role ?? "admin";
-    if (role === "admin") {
-      await assertAdmin(supabase, userId);
-    } else {
-      await assertAdmin(supabase, userId);
-    }
+    await assertAdmin(supabase, userId);
     const email = data.email.trim().toLowerCase();
 
     // Find user by email via auth admin listUsers (paged)
@@ -2314,11 +2319,12 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       return { ok: false, reason: "no_account" as const };
     }
 
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: foundId, role: role as any })
-      .select()
-      .maybeSingle();
+    {
+      const { error: insErr } = await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: foundId, role: role as any });
+      if (insErr) throw new Error(insErr.message);
+    }
     return { ok: true, user_id: foundId };
   });
 
