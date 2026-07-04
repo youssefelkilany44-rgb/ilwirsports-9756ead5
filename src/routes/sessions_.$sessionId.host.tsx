@@ -847,6 +847,7 @@ function People({ data }: { data: any }) {
     ["Joined", data.grouped.joined],
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
+    ["No-show", data.grouped.noShow ?? []],
     ["Cancelled", data.grouped.cancelled],
   ];
 
