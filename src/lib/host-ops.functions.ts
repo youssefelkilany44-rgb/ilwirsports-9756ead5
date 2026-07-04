@@ -31,7 +31,7 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const session = await assertHost(supabase, userId, data.session_id);
 
-    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes] = await Promise.all([
+    const [participantsRes, paymentsRes, xpRes, pollsRes, scansRes, hostProfRes, noShowAuditRes] = await Promise.all([
       supabase
         .from("session_participants")
         .select("id, user_id, status, joined_at")
@@ -63,15 +63,30 @@ export const getHostDashboard = createServerFn({ method: "POST" })
         .eq("reason", "session_attended")
         .order("created_at", { ascending: false })
         .limit(8),
+      supabase
+        .from("profiles")
+        .select("id, display_name, username, avatar_url, display_tier, is_verified")
+        .eq("id", session.host_id)
+        .maybeSingle(),
+      supabase
+        .from("attendance_audit_log")
+        .select("participant_id, note, created_at")
+        .eq("session_id", data.session_id)
+        .eq("action", "no_show")
+        .order("created_at", { ascending: false }),
     ]);
 
     const rawParticipants = participantsRes.data ?? [];
+    // CHANGE 1: exclude the host from participant roster & counts.
+    const nonHostParticipants = rawParticipants.filter(
+      (p: any) => p.user_id !== session.host_id,
+    );
     const rawScans = scansRes.data ?? [];
     // Hydrate profiles via cached helper instead of PostgREST FK embeds.
     const profileIds = Array.from(
       new Set(
         [
-          ...rawParticipants.map((p: any) => p.user_id),
+          ...nonHostParticipants.map((p: any) => p.user_id),
           ...rawScans.map((r: any) => r.user_id),
         ].filter((x): x is string => !!x),
       ),
@@ -79,17 +94,27 @@ export const getHostDashboard = createServerFn({ method: "POST" })
     const profById = profileIds.length
       ? await fetchProfilesByIds(supabase, profileIds)
       : new Map<string, any>();
-    const participants = rawParticipants.map((p: any) => ({
+    // Attach no-show marker per participant id from audit log.
+    const noShowByPart = new Map<string, { note: string | null; at: string }>();
+    for (const a of (noShowAuditRes.data ?? []) as any[]) {
+      if (!noShowByPart.has(a.participant_id)) {
+        noShowByPart.set(a.participant_id, { note: a.note, at: a.created_at });
+      }
+    }
+    const participants = nonHostParticipants.map((p: any) => ({
       ...p,
       profiles: profById.get(p.user_id) ?? null,
+      no_show: noShowByPart.has(p.id),
+      no_show_note: noShowByPart.get(p.id)?.note ?? null,
     }));
     const payments = paymentsRes.data ?? [];
     // Sort each group so participants with complete profile data appear first.
     const grouped = {
-      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined")),
+      joined: sortByProfileCompleteness(participants.filter((p: any) => p.status === "joined" && !p.no_show)),
       attended: sortByProfileCompleteness(participants.filter((p: any) => p.status === "attended")),
       waitlist: sortByProfileCompleteness(participants.filter((p: any) => p.status === "waitlist")),
-      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled")),
+      cancelled: sortByProfileCompleteness(participants.filter((p: any) => p.status === "cancelled" || p.status === "left" || p.status === "kicked")),
+      noShow: sortByProfileCompleteness(participants.filter((p: any) => p.no_show && p.status !== "attended")),
     };
     const paymentSummary = {
       pending: payments.filter((p: any) => p.status === "pending").length,
@@ -102,17 +127,16 @@ export const getHostDashboard = createServerFn({ method: "POST" })
 
     const attendedCount = grouped.attended.length;
     const expectedCount =
-      grouped.joined.length + grouped.attended.length;
+      grouped.joined.length + grouped.attended.length + grouped.noShow.length;
     const attendanceRate = expectedCount
       ? Math.round((attendedCount / expectedCount) * 100)
       : 0;
-    const noShowCount = Math.max(
-      0,
-      grouped.joined.length, // joined never marked attended after start
-    );
+    const noShowCount = grouped.noShow.length;
 
+    const hostProfile = (hostProfRes as any).data ?? null;
     return {
       session,
+      hostProfile,
       grouped,
       paymentSummary,
       payments,
