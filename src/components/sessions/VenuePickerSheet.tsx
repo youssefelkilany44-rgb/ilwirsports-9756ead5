@@ -45,7 +45,6 @@ import {
 import {
   filterVenuesForSport,
   formatDistance,
-  formatDriveTime,
   getRecentsForSport,
   loadRecentQueries,
   loadRecentVenues,
@@ -959,7 +958,7 @@ export function VenuePickerSheet({
         side="bottom"
         className={cn(
           "p-0 border-emerald-core/30 bg-gradient-onyx",
-          "rounded-t-[28px] max-h-[88vh] overflow-hidden flex flex-col",
+          "rounded-t-[28px] max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] overflow-hidden flex flex-col",
         )}
       >
         <VisuallyHidden>
@@ -1141,7 +1140,7 @@ export function VenuePickerSheet({
             onConfirm={confirmSaveWeb}
           />
         ) : (
-        <div className="flex-1 overflow-y-auto px-3 pb-6">
+        <div className="flex-1 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
 
           {!sportId && (
             <EmptyState
