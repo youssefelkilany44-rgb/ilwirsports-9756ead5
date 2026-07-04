@@ -1264,13 +1264,15 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
 
     const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id, visibility")
+      .select("host_id, visibility, joins_locked, status")
       .eq("id", data.session_id)
       .maybeSingle();
     if (!sess) throw new Error("Session not found");
     if (sess.host_id !== userId) {
       throw new Error("Only the host can mint share invites");
     }
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.shareInvite);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.shareInvite);
 
     const nowIso = new Date().toISOString();
 
