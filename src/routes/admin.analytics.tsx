@@ -553,6 +553,23 @@ function AdminAnalyticsPage() {
         />
       </section>
 
+      <TrendChartsSection series={dailySeries} from={filterFrom} to={filterTo} />
+
+      <CompareRangeSection
+        enabled={compareEnabled}
+        setEnabled={setCompareEnabled}
+        primaryFrom={filterFrom}
+        primaryTo={filterTo}
+        compareFrom={compareFrom}
+        compareTo={compareTo}
+        setCompareFrom={setCompareFrom}
+        setCompareTo={setCompareTo}
+        primary={primarySummary}
+        compare={compareSummary}
+      />
+
+      <PerStepDropoffSection summary={primarySummary} />
+
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
