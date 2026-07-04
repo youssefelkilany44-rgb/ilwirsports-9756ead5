@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -140,21 +141,24 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     let discount_pct = 0;
     let discount_source_tier: "pro" | "elite" | null = null;
     let amount = season.entry_fee_cents ?? 0;
+    let tier: MembershipTier = "free";
     try {
       const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
-      const tier = (tierRaw as string | null) ?? "free";
-      if (tier === "elite") { discount_pct = 25; discount_source_tier = "elite"; }
-      else if (tier === "pro") { discount_pct = 10; discount_source_tier = "pro"; }
+      tier = ((tierRaw as MembershipTier | null) ?? "free");
+      if (hasPerk(tier, "fees.leagueDiscount25")) { discount_pct = 25; discount_source_tier = "elite"; }
+      else if (hasPerk(tier, "fees.leagueDiscount10")) { discount_pct = 10; discount_source_tier = "pro"; }
       if (amount > 0 && discount_pct > 0) {
         amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
       }
-    } catch { /* fail-open */ }
+    } catch { /* fail-open on discount lookup; priority-slot gate below is fail-closed */ }
 
+    // SERVER-SIDE PERK GATE — entry.prioritySlot / fees.prioritySlot (Elite).
+    // Fail-closed: only holders auto-confirm and skip the organizer approval queue.
+    const priority = hasPerk(tier, "entry.prioritySlot") && hasPerk(tier, "fees.prioritySlot");
     const isFree = amount === 0;
-    const elitePriority = discount_source_tier === "elite";
     const status: "confirmed" | "pending_payment" =
-      isFree || elitePriority ? "confirmed" : "pending_payment";
-    const stamped = isFree || elitePriority;
+      isFree || priority ? "confirmed" : "pending_payment";
+    const stamped = isFree || priority;
 
     const payment_method = isFree ? "free" : (data.payment_method ?? "duitnow_receipt");
     const payment_ref =
@@ -173,7 +177,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
     return {
       team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
-      priority_slot: elitePriority, featured: elitePriority,
+      priority_slot: priority, featured: priority,
     };
   });
 
