@@ -809,6 +809,20 @@ function VenueView({
     lng: session.lng ?? null,
     venue_type: (session.venue_type as "indoor" | "outdoor") ?? "outdoor",
   });
+  // Canonical baseline — snapshot of the last server-persisted venue truth.
+  // Confirmation card derives "Unsaved venue change" from this via
+  // deriveVenueSelectionState. Reset after every successful save.
+  const [persistedBaseline, setPersistedBaseline] = useState<VenueDraftSnapshot>(() =>
+    snapshotVenueDraft(venueDraftFromSessionValue({
+      venue_id: session.venue_id ?? null,
+      venue_name: session.venue_name ?? "",
+      venue_address: session.venue_address ?? "",
+      venue_city: session.venue_city ?? null,
+      lat: session.lat ?? null,
+      lng: session.lng ?? null,
+      venue_type: (session.venue_type as "indoor" | "outdoor") ?? null,
+    })),
+  );
   const [validity, setValidity] = useState<{ valid: boolean; ready: boolean; error: string | null; issues: string[] }>(
     { valid: true, ready: false, error: null, issues: [] },
   );
