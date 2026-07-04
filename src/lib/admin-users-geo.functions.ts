@@ -33,7 +33,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
     const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const [profilesRes, sportsRes, prefsRes, presenceRes, classRes, profilesCountRes] = await Promise.all([
+    const [profilesRes, sportsRes, prefsRes, presenceRes, classRes, profilesCountRes, realCountRes] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
       supabaseAdmin.from("sports").select("id, name"),
       supabaseAdmin.from("user_sport_prefs").select("user_id, favorite_sport_ids").limit(50000),
@@ -44,8 +44,13 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         .limit(50000),
       supabaseAdmin.from("account_classifications").select("user_id, account_kind").limit(50000),
       supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("account_classifications")
+        .select("user_id", { count: "exact", head: true })
+        .eq("account_kind", "real"),
     ]);
     const totalProfilesCount = profilesCountRes.count ?? 0;
+    const totalRealCount = realCountRes.count ?? 0;
 
 
     const rawProfiles = profilesRes.data ?? [];
@@ -168,7 +173,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     return {
       cities,
       totals: {
-        users: profiles.length,
+        users: includeInternalTest ? totalProfilesCount : totalRealCount,
         countries: countrySet.size,
         topCity,
         onlineNow,
