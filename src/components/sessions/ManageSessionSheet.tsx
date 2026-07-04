@@ -377,18 +377,39 @@ function UnifiedEditorView({
     draftFromSnapshot(snapshotFromSession(session)),
   );
 
+  // Latest server snapshot (updates every time the session prop refetches).
+  // Separate from `snapshot` (the editor baseline) so we can detect
+  // "changed elsewhere" divergence while the user is editing.
+  const [serverSnapshot, setServerSnapshot] = useState<SessionDraftSnapshot>(
+    () => snapshotFromSession(session),
+  );
+
   // If the persisted session prop changes underneath us AND the editor has
   // no local edits, adopt the new baseline. If dirty, leave draft alone —
   // the stale-session banner (below) surfaces the divergence.
   useEffect(() => {
     const nextSnap = snapshotFromSession(session);
+    setServerSnapshot(nextSnap);
     setSnapshot((prev) => {
       const noLocalEdits = Object.keys(computeSessionDraftDiff(draft, prev)).length === 0;
       if (noLocalEdits) setDraft(draftFromSnapshot(nextSnap));
-      return nextSnap;
+      return noLocalEdits ? nextSnap : prev;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.title, session.description, session.capacity, session.fee_cents, session.min_skill, session.start_at, session.end_at]);
+
+  // Server diverged from the baseline the user is editing against.
+  const serverDivergedFromBaseline = useMemo(() => {
+    return (
+      serverSnapshot.title !== snapshot.title ||
+      (serverSnapshot.description ?? null) !== (snapshot.description ?? null) ||
+      serverSnapshot.capacity !== snapshot.capacity ||
+      serverSnapshot.fee_cents !== snapshot.fee_cents ||
+      (serverSnapshot.min_skill ?? null) !== (snapshot.min_skill ?? null) ||
+      serverSnapshot.start_at !== snapshot.start_at ||
+      (serverSnapshot.end_at ?? null) !== (snapshot.end_at ?? null)
+    );
+  }, [serverSnapshot, snapshot]);
 
   // Named aliases so existing JSX bindings remain unchanged.
   const title = draft.title;
