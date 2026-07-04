@@ -19,6 +19,12 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
+import {
+  EMPTY_VENUE_DRAFT,
+  getVenueDirectionsLink,
+  toVenueCoordinates,
+  VENUE_DIRECTIONS_UNAVAILABLE_COPY,
+} from "@/lib/venue-model";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence } from "framer-motion";
