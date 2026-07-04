@@ -1,0 +1,3 @@
+REVOKE EXECUTE ON FUNCTION public.create_session_with_host_participant(text,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,text,double precision,double precision,integer,integer,text,session_visibility,text,skill_level,text,text,integer,boolean,text,text,boolean,text,boolean,jsonb) FROM service_role, PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.create_session_with_host_participant(text,text,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,text,double precision,double precision,integer,integer,text,session_visibility,text,skill_level,text,text,integer,boolean,text,text,boolean,text,boolean,jsonb) TO authenticated;
