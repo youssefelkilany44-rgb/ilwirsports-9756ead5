@@ -645,6 +645,24 @@ function ArenaInner({
   const [optimisticScore, setOptimisticScore] = useState<{ left: number; right: number } | null>(null);
   useEffect(() => { setOptimisticScore(null); }, [state?.left_score, state?.right_score]);
 
+  // Presentation-only: detect which side just scored so we can pop that
+  // column briefly. Does NOT touch scoring logic — reads the same values.
+  const prevScoresRef = useRef<{ left: number; right: number }>({ left: 0, right: 0 });
+  const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
+  useEffect(() => {
+    const L = optimisticScore?.left ?? Number(state?.left_score ?? 0);
+    const R = optimisticScore?.right ?? Number(state?.right_score ?? 0);
+    const prev = prevScoresRef.current;
+    let side: "left" | "right" | null = null;
+    if (L > prev.left) side = "left";
+    else if (R > prev.right) side = "right";
+    prevScoresRef.current = { left: L, right: R };
+    if (!side) return;
+    setPulseSide(side);
+    const t = window.setTimeout(() => setPulseSide(null), 700);
+    return () => window.clearTimeout(t);
+  }, [optimisticScore, state?.left_score, state?.right_score]);
+
   function bumpScore(side: "left" | "right", delta: number) {
     safeHaptic(15);
     const baseLeft = optimisticScore?.left ?? Number(state?.left_score ?? 0);
