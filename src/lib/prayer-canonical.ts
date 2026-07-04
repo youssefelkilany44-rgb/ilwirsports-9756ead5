@@ -123,9 +123,11 @@ export async function getCanonicalPrayerTimes(input: {
   };
   return {
     timings,
+    prayers: result.prayers,
     timezone: result.timezone,
     date: result.date,
     authority: result.authority,
     fetchedAt: result.fetchedAt,
   };
 }
+
