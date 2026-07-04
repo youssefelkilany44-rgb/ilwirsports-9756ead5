@@ -167,3 +167,157 @@ describe("extractMuisRow — defensive shape parsing", () => {
     });
   });
 });
+
+describe("chooseJakimPeriod / daysBetweenYmd — window selection", () => {
+  it("today → week", () => {
+    expect(chooseJakimPeriod("2025-06-15", "2025-06-15")).toBe("week");
+  });
+  it("today + 6 → week (boundary)", () => {
+    expect(chooseJakimPeriod("2025-06-15", "2025-06-21")).toBe("week");
+  });
+  it("today + 7 → month (just outside week)", () => {
+    expect(chooseJakimPeriod("2025-06-15", "2025-06-22")).toBe("month");
+  });
+  it("today + 30 → month", () => {
+    expect(chooseJakimPeriod("2025-06-15", "2025-07-15")).toBe("month");
+  });
+  it("past date → month (never guesses)", () => {
+    expect(chooseJakimPeriod("2025-06-15", "2025-06-01")).toBe("month");
+  });
+  it("crosses month boundary correctly", () => {
+    expect(daysBetweenYmd("2025-01-30", "2025-02-05")).toBe(6);
+    expect(chooseJakimPeriod("2025-01-30", "2025-02-05")).toBe("week");
+    expect(chooseJakimPeriod("2025-01-30", "2025-02-06")).toBe("month");
+  });
+  it("crosses year boundary correctly", () => {
+    expect(daysBetweenYmd("2025-12-30", "2026-01-05")).toBe(6);
+    expect(chooseJakimPeriod("2025-12-30", "2026-01-05")).toBe("week");
+    expect(chooseJakimPeriod("2025-12-30", "2026-01-15")).toBe("month");
+  });
+});
+
+describe("selectJakimRowForDate — far-future / beyond-window", () => {
+  it("returns null when target is beyond a week=7 payload (caller falls back to calculated)", () => {
+    const weekRows = Array.from({ length: 7 }, (_, i) => ({
+      date: `${String(15 + i).padStart(2, "0")}-Jun-2025`,
+      fajr: `05:${40 + i}:00`,
+    }));
+    // 22-Jun-2025 is day 8; not in a week payload starting 15-Jun.
+    expect(selectJakimRowForDate(weekRows, "2025-06-22")).toBeNull();
+  });
+  it("finds the target row in a month=30 payload for a far-future date", () => {
+    const monthRows = Array.from({ length: 30 }, (_, i) => ({
+      date: `${String(1 + i).padStart(2, "0")}-Jun-2025`,
+      fajr: `05:${(40 + i) % 60}:00`,
+    }));
+    const row = selectJakimRowForDate(monthRows, "2025-06-25");
+    expect(row?.fajr).toBe("05:04:00");
+  });
+});
+
+describe("resolveDiyanetDistrict — coordinate boxes", () => {
+  it("resolves Istanbul (European) coord", () => {
+    expect(resolveDiyanetDistrict(41.0082, 28.9784)?.id).toBe("9541");
+  });
+  it("resolves Kadıköy (Asian) coord", () => {
+    expect(resolveDiyanetDistrict(40.99, 29.03)?.id).toBe("9542");
+  });
+  it("resolves Ankara Çankaya coord", () => {
+    expect(resolveDiyanetDistrict(39.92, 32.85)?.id).toBe("9206");
+  });
+  it("returns null for rural Anatolia (never guesses)", () => {
+    expect(resolveDiyanetDistrict(39.0, 35.5)).toBeNull();
+  });
+  it("returns null for Athens (outside TR entirely)", () => {
+    expect(resolveDiyanetDistrict(37.98, 23.72)).toBeNull();
+  });
+});
+
+describe("Diyanet row parsing", () => {
+  it("parses ezanvakti DD.MM.YYYY dates", () => {
+    expect(parseDiyanetRowDate("15.06.2025")).toBe("2025-06-15");
+    expect(parseDiyanetRowDate("01.01.2026")).toBe("2026-01-01");
+  });
+  it("rejects malformed shapes", () => {
+    expect(parseDiyanetRowDate("2025-06-15")).toBeNull();
+    expect(parseDiyanetRowDate(null)).toBeNull();
+    expect(parseDiyanetRowDate(42)).toBeNull();
+  });
+  it("selects a Diyanet row by target date", () => {
+    const rows = [
+      { MiladiTarihKisa: "14.06.2025", Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33" },
+      { MiladiTarihKisa: "15.06.2025", Imsak: "03:23", Ogle: "13:13", Ikindi: "17:12", Aksam: "20:40", Yatsi: "22:34" },
+    ];
+    const picked = selectDiyanetRowForDate(rows, "2025-06-15");
+    expect(picked?.Ogle).toBe("13:13");
+  });
+  it("returns null when target date is outside the returned window", () => {
+    const rows = [{ MiladiTarihKisa: "14.06.2025", Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33" }];
+    expect(selectDiyanetRowForDate(rows, "2025-12-01")).toBeNull();
+    expect(selectDiyanetRowForDate(null, "2025-06-14")).toBeNull();
+  });
+  it("extracts and normalizes a valid Diyanet row", () => {
+    const row = {
+      MiladiTarihKisa: "15.06.2025",
+      Imsak: "03:23", Ogle: "13:12", Ikindi: "17:12", Aksam: "20:39", Yatsi: "22:33",
+    };
+    expect(extractDiyanetRow(row)).toEqual({
+      Fajr: "03:23", Dhuhr: "13:12", Asr: "17:12", Maghrib: "20:39", Isha: "22:33",
+    });
+  });
+  it("returns null when any field is missing (never guesses)", () => {
+    expect(extractDiyanetRow({ MiladiTarihKisa: "15.06.2025", Imsak: "03:23" })).toBeNull();
+    expect(extractDiyanetRow(null)).toBeNull();
+  });
+});
+
+describe("official-vs-calculated route selection (coordinate-only)", () => {
+  it("KL → JAKIM zone resolved, MUIS/Diyanet not", () => {
+    const lat = 3.139, lng = 101.6869;
+    expect(resolveJakimZone(lat, lng)?.code).toBe("WLY01");
+    expect(isLikelySingapore(lat, lng)).toBe(false);
+    expect(resolveDiyanetDistrict(lat, lng)).toBeNull();
+  });
+  it("Singapore → MUIS resolved, JAKIM/Diyanet not", () => {
+    const lat = 1.3521, lng = 103.8198;
+    expect(resolveJakimZone(lat, lng)).toBeNull();
+    expect(isLikelySingapore(lat, lng)).toBe(true);
+    expect(resolveDiyanetDistrict(lat, lng)).toBeNull();
+  });
+  it("Istanbul → Diyanet resolved, JAKIM/MUIS not", () => {
+    const lat = 41.0082, lng = 28.9784;
+    expect(resolveJakimZone(lat, lng)).toBeNull();
+    expect(isLikelySingapore(lat, lng)).toBe(false);
+    expect(resolveDiyanetDistrict(lat, lng)?.id).toBe("9541");
+  });
+  it("unmapped coord → calculated fallback only", () => {
+    // Middle of the Atlantic — no authority, no zone.
+    const lat = -30, lng = -20;
+    expect(resolveJakimZone(lat, lng)).toBeNull();
+    expect(isLikelySingapore(lat, lng)).toBe(false);
+    expect(resolveDiyanetDistrict(lat, lng)).toBeNull();
+    // ...and the calculated method still resolves.
+    expect(resolvePrayerMethod(lat, lng).id).toBe(3);
+  });
+});
+
+describe("midnight-boundary date selection across authorities", () => {
+  it("Asia/Kuala_Lumpur session at 23:30 UTC → next-day KL date is what we pass to JAKIM", () => {
+    const startAt = new Date("2025-06-15T23:30:00Z"); // 07:30 next day in KL
+    expect(localDateInTz(startAt, "Asia/Kuala_Lumpur")).toBe("2025-06-16");
+  });
+  it("Asia/Singapore session at 16:00 UTC → same-day SG date to MUIS", () => {
+    const startAt = new Date("2025-06-15T16:00:00Z"); // 00:00 next day SG
+    // 16:00 UTC = 00:00 SG → next day per SG local calendar.
+    expect(localDateInTz(startAt, "Asia/Singapore")).toBe("2025-06-16");
+  });
+  it("Europe/Istanbul session at 22:00 UTC → next-day TR date to Diyanet", () => {
+    // Turkey is UTC+3 year-round → 22:00 UTC = 01:00 next day.
+    const startAt = new Date("2025-06-15T22:00:00Z");
+    expect(localDateInTz(startAt, "Europe/Istanbul")).toBe("2025-06-16");
+  });
+  it("Europe/Istanbul session at 20:00 UTC → still same TR day", () => {
+    const startAt = new Date("2025-06-15T20:00:00Z"); // 23:00 TR
+    expect(localDateInTz(startAt, "Europe/Istanbul")).toBe("2025-06-15");
+  });
+});
