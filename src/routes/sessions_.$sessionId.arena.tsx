@@ -714,15 +714,18 @@ function ArenaInner({
   // First user gesture also unlocks AudioContext.
   const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
 
-  // Theme color tokens.
+  // Theme color tokens — tuned for TV/hall readability. Higher-luminance
+  // accents so scores/timer stay legible from >5m in dark, emerald, and
+  // gold themes; darker backgrounds increase contrast against columns.
   const themeTokens = {
-    obsidian: { bg: "#06090a", accent: "#10b981" },
-    emerald: { bg: "#04140d", accent: "#34d399" },
-    gold: { bg: "#0d0a04", accent: "#facc15" },
+    obsidian: { bg: "#04070a", accent: "#34d399", accentSoft: "#a7f3d0" },
+    emerald: { bg: "#02110a", accent: "#6ee7b7", accentSoft: "#d1fae5" },
+    gold: { bg: "#0a0703", accent: "#fde047", accentSoft: "#fef9c3" },
   }[effectiveTheme];
 
   const timerColor =
-    remaining <= 10 ? "#fb7185" : remaining <= 60 ? "#facc15" : themeTokens.accent;
+    remaining <= 10 ? "#fda4af" : remaining <= 60 ? "#fde047" : themeTokens.accent;
+
 
   // SR-only state announcement on transitions only.
   const srMessage =
