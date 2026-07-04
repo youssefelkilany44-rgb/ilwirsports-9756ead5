@@ -921,7 +921,7 @@ export function PremiumSessionMap(props: Props) {
           {isHost && dist != null && (
             <div className="mt-2 flex items-center gap-2 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-glow">
               <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-glow" />
-              Host view · {joinedCount}/{capacity} joined
+              Active roster · {joinedCount}/{capacity}
             </div>
           )}
         </div>
