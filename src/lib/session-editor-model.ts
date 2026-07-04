@@ -94,10 +94,12 @@ export const SessionFieldRegistry: readonly SessionFieldDescriptor[] = [
   { key: "startLocal",  section: "schedule",   label: "Kickoff",       status: "editable", column: "start_at",     mutation: "updateSessionFields", audit: "session_change_log", impact: "Time change notifies the squad (push + chat)." },
   { key: "endLocal",    section: "schedule",   label: "End time",      status: "editable", column: "end_at",       mutation: "updateSessionFields", audit: "session_change_log", impact: "Time change notifies the squad (push + chat)." },
   { key: "venue",       section: "venue",         label: "Venue",       status: "deferred", mutation: "updateSessionVenue" },
-  // Player note is a one-time broadcast (updateSessionFields.player_note),
-  // NOT a persistent sessions column. It is intentionally NOT part of
-  // SessionDraft — the Manage menu → Post player note action owns it.
-  { key: "note",        section: "communication", label: "Player note", status: "deferred", mutation: "postPlayerNote" },
+  // Player note is a one-time broadcast (sendSessionPlayerUpdate), NOT a
+  // persistent sessions column — intentionally excluded from SessionDraft
+  // and its diff. It lives in the Communication section as its own action
+  // with its own idempotency key and audit trail (session_change_log +
+  // session chat system card + per-player notification enqueue).
+  { key: "note",        section: "communication", label: "Player note", status: "editable", mutation: "postPlayerNote", audit: "session_change_log", impact: "Broadcasts a system chat card and notifies joined, attended, and waitlisted players (host excluded). Delivery via push/email depends on each player's preferences." },
 ] as const;
 
 /* -------------------------------------------------------------------------- */
