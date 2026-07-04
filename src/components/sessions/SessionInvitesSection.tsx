@@ -833,8 +833,10 @@ export function SessionInvitesSection({
         <motion.button
           whileTap={{ scale: 0.94 }}
           onClick={newLink}
-          disabled={actionBusy === "new"}
-          className="group relative flex items-center gap-1.5 overflow-hidden rounded-full border border-emerald-core/50 bg-gradient-to-r from-emerald-core/20 via-emerald-core/10 to-gold/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)] transition-all hover:shadow-[0_0_24px_-2px_rgba(16,185,129,0.8)]"
+          disabled={actionBusy === "new" || !!inviteBlockedReason}
+          title={inviteBlockedReason ?? undefined}
+          aria-disabled={!!inviteBlockedReason}
+          className="group relative flex items-center gap-1.5 overflow-hidden rounded-full border border-emerald-core/50 bg-gradient-to-r from-emerald-core/20 via-emerald-core/10 to-gold/10 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-glow shadow-[0_0_18px_-4px_rgba(16,185,129,0.55)] transition-all hover:shadow-[0_0_24px_-2px_rgba(16,185,129,0.8)] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {actionBusy === "new" ? (
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -844,6 +846,11 @@ export function SessionInvitesSection({
           New Link
         </motion.button>
       </div>
+      {inviteBlockedReason && (
+        <p className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-200">
+          {inviteBlockedReason}
+        </p>
+      )}
 
       {/* Smart guidance helper banner */}
       <div className="mb-3 overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-r from-emerald-core/10 via-card/60 to-gold/5 px-3 py-2 backdrop-blur">
