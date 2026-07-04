@@ -14,9 +14,11 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { VenueConfirmationCard } from "@/components/sessions/VenueConfirmationCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
+import { venueDraftFromSessionValue, type VenueDraftSnapshot } from "@/lib/venue-model";
 
 export type VenueFieldIssue = "venue_type" | "address" | "coords";
 
@@ -72,6 +74,7 @@ export function SessionVenueField({
   sportLabel,
   onValidityChange,
   showError = false,
+  persistedBaseline = null,
 }: {
   value: SessionVenueValue;
   onChange: (v: SessionVenueValue) => void;
@@ -80,6 +83,10 @@ export function SessionVenueField({
   sportLabel: string | null;
   onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null; issues: VenueFieldIssue[] }) => void;
   showError?: boolean;
+  /** Manage Session passes the last server-persisted venue snapshot so the
+   *  confirmation card can surface "Unsaved venue change" honestly. Create
+   *  Session leaves this null. */
+  persistedBaseline?: VenueDraftSnapshot | null;
 }) {
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
@@ -187,6 +194,13 @@ export function SessionVenueField({
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
+      )}
+
+      {(value.venue_name || value.venue_address || value.lat != null) && (
+        <VenueConfirmationCard
+          draft={venueDraftFromSessionValue(value)}
+          persisted={persistedBaseline}
+        />
       )}
 
       {(value.venue_address || hasIssue("address")) && (
