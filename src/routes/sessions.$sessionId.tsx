@@ -16,6 +16,7 @@ import { HelpCircle } from "lucide-react";
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
