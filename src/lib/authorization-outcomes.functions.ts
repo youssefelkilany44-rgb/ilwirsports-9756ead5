@@ -40,6 +40,9 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
     await assertAdmin(context);
     const limit = Math.max(1, Math.min(data.limit ?? 50, 500));
     const offset = Math.max(0, data.offset ?? 0);
+    // Fetch a wider window per source so cross-source merge+slice yields the
+    // true merged-timeline page rather than independently-paged sources.
+    const windowEnd = offset + limit - 1;
 
     let ndq = context.supabase
       .from("notification_deliveries")
@@ -48,7 +51,7 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
         { count: "exact" },
       )
       .order("sent_at", { ascending: false })
-      .range(offset, offset + limit - 1);
+      .range(0, windowEnd);
     if (data.category) ndq = ndq.eq("category", data.category as any);
     if (data.userId) ndq = ndq.eq("user_id", data.userId);
     if (data.from) ndq = ndq.gte("sent_at", data.from);
@@ -61,7 +64,8 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
+      .range(0, windowEnd);
+    if (data.category) palq = palq.eq("action", data.category);
     if (data.userId) palq = palq.eq("actor_id", data.userId);
     if (data.from) palq = palq.gte("created_at", data.from);
     if (data.to) palq = palq.lte("created_at", data.to);
