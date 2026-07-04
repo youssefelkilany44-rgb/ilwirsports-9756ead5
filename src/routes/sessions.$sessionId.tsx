@@ -847,7 +847,7 @@ function SessionDetailPageInner() {
                 <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
                   <span className="truncate">{hostProfile.display_name ?? hostProfile.username ?? "Host"}</span>
                   {(hostProfile as any).is_verified && (
-                    <VerifiedTick verified size="sm" variant={(hostProfile as any).verified_variant === "gold" ? "gold" : "blue"} />
+                    <VerifiedTick size="sm" variant={(hostProfile as any).verified_variant === "gold" ? "gold" : "blue"} />
                   )}
                 </p>
               </div>
