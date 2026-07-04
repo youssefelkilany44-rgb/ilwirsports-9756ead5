@@ -21,8 +21,8 @@ type Profile = {
   display_name: string | null;
   username: string | null;
   avatar_url: string | null;
-  display_tier: string | null;
-  is_verified: boolean | null;
+  display_tier?: string | null;
+  is_verified?: boolean | null;
 };
 
 const TTL_MS = 60_000; // 1 minute — long enough to dedupe page navigations
