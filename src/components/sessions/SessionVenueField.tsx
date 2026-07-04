@@ -74,6 +74,7 @@ export function SessionVenueField({
   sportLabel,
   onValidityChange,
   showError = false,
+  persistedBaseline = null,
 }: {
   value: SessionVenueValue;
   onChange: (v: SessionVenueValue) => void;
@@ -82,6 +83,10 @@ export function SessionVenueField({
   sportLabel: string | null;
   onValidityChange?: (state: { valid: boolean; ready: boolean; error: string | null; issues: VenueFieldIssue[] }) => void;
   showError?: boolean;
+  /** Manage Session passes the last server-persisted venue snapshot so the
+   *  confirmation card can surface "Unsaved venue change" honestly. Create
+   *  Session leaves this null. */
+  persistedBaseline?: VenueDraftSnapshot | null;
 }) {
   const barakah = useApp((s) => s.barakah);
   const sportEmoji = getSportMeta(sportLabel ?? undefined as any)?.emoji ?? null;
