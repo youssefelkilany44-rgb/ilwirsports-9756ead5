@@ -344,7 +344,7 @@ function AdminAnalyticsPage() {
       to: filterTo,
       filters: sharedFilters,
     })) return;
-    const data: (string | number)[][] = [["Sport", "Picks", "Dropped", "Drop rate %"]];
+    const data: (string | number)[][] = [...csvMeta("Drop-off CSV"), ["Sport", "Picks", "Dropped", "Drop rate %"]];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
     );
