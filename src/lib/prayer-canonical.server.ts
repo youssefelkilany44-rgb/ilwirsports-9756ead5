@@ -21,6 +21,7 @@
  */
 import {
   chooseJakimPeriod,
+  describeDiyanetAuthority,
   isValidIanaTimezone,
   localDateInTz,
   parseJakimRowDate,
