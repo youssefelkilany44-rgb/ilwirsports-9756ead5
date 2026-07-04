@@ -898,6 +898,7 @@ function VenueView({
         sportLabel={session.sport_name ?? null}
         onValidityChange={setValidity}
         showError={attemptedSave}
+        persistedBaseline={persistedBaseline}
       />
       {!validity.ready && (
         <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
