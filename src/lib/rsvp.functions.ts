@@ -397,13 +397,15 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
     }
 
     const start = new Date(sess.start_at);
-    const isoDate = start.toISOString().slice(0, 10);
 
-    let result;
+    // Batch 1D+ FINAL: use the SERVER-side canonical composer directly
+    // (import here to keep this out of client bundles). Never route through
+    // another server-fn RPC stub — that leaves the callee out of the
+    // per-request manifest and fails in production.
+    let result: Awaited<ReturnType<typeof import("@/lib/prayer-canonical.server")["composeCanonicalTimings"]>>;
     try {
-      result = await (getPrayerTimes as any)({
-        data: { lat, lng, date: isoDate },
-      });
+      const { composeCanonicalTimings } = await import("@/lib/prayer-canonical.server");
+      result = await composeCanonicalTimings({ lat, lng, at: start });
     } catch {
       return {
         prayer: null,
@@ -415,17 +417,22 @@ export const getVenuePrayerContext = createServerFn({ method: "GET" })
       };
     }
 
-    // Build absolute Date for each prayer (interpret HH:mm in venue local
-    // time via the same ISO date Aladhan returned).
+    // Build absolute Date for each prayer (interpret HH:mm in venue-local
+    // time on the canonical composer's returned date).
     const kickoff = start.getTime();
     const sixHoursMs = 6 * 60 * 60_000;
-    const candidates: Array<{
-      key: PrayerName;
-      label: string;
-      time: string;
-      dt: number;
-    }> = [];
-    for (const p of result?.prayers ?? []) {
+    const LABELS_R: Record<PrayerName, string> = {
+      fajr: "Fajr", dhuhr: "Dhuhr", asr: "Asr", maghrib: "Maghrib", isha: "Isha",
+    };
+    const prayerList: Array<{ key: PrayerName; label: string; time: string }> = [
+      { key: "fajr", label: LABELS_R.fajr, time: result.timings.Fajr },
+      { key: "dhuhr", label: LABELS_R.dhuhr, time: result.timings.Dhuhr },
+      { key: "asr", label: LABELS_R.asr, time: result.timings.Asr },
+      { key: "maghrib", label: LABELS_R.maghrib, time: result.timings.Maghrib },
+      { key: "isha", label: LABELS_R.isha, time: result.timings.Isha },
+    ];
+    const candidates: Array<{ key: PrayerName; label: string; time: string; dt: number }> = [];
+    for (const p of prayerList) {
       const [hh, mm] = (p.time ?? "").split(":").map((n: string) => parseInt(n, 10));
       if (!Number.isFinite(hh) || !Number.isFinite(mm)) continue;
       const dt = new Date(start);
