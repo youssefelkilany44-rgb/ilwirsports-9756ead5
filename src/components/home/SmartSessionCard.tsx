@@ -47,7 +47,7 @@ function SmartSessionCardImpl({
               .from("session_participants")
               .select("id", { count: "exact", head: true })
               .eq("session_id", session.id)
-              .eq("status", "joined");
+              .in("status", ["joined", "attended"]);
             if (cancelled || typeof count !== "number") return;
             const prev = lastCountRef.current;
             lastCountRef.current = count;
