@@ -109,12 +109,17 @@ function AdminAuditLogPage() {
 
   const fromIso = useMemo(() => zonedDayBoundaryUtc(from, tz, false)?.toISOString(), [from, tz]);
   const toIso = useMemo(() => zonedDayBoundaryUtc(to, tz, true)?.toISOString(), [to, tz]);
+  const rangeError = useMemo(() => {
+    if (fromIso && toIso && fromIso > toIso) return "From date is after To date — showing no results.";
+    return null;
+  }, [fromIso, toIso]);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-audit-log", action, fromIso, toIso],
     queryFn: () => fn({ data: { action: action || undefined, limit: 500, from: fromIso, to: toIso } }),
     staleTime: 0,
     refetchOnWindowFocus: true,
+    enabled: !rangeError,
   });
 
   const rows = data?.rows ?? [];
@@ -251,6 +256,11 @@ function AdminAuditLogPage() {
       {error && (
         <p className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-300">
           {(error as Error).message}
+        </p>
+      )}
+      {rangeError && (
+        <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          {rangeError}
         </p>
       )}
       {isLoading ? (
