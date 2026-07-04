@@ -1515,11 +1515,14 @@ function ParticipantsSection({
     .map((p) => p.user_id)
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
+  const activeRosterParticipants = participants.filter(
+    (p) => p.status === "joined" || p.status === "attended",
+  );
 
   // Reliability lookup — host-only, batched, derived from the same DIS signal
   // the canonical reputation engine uses. Read-only chip on each pill.
   const reliabilityFn = useServerFn(getRosterReliability);
-  const rosterIds = participants
+  const rosterIds = activeRosterParticipants
     .map((p) => p.user_id)
     .filter((id): id is string => !!id);
   const { data: reliabilityMap } = useQuery({
@@ -1554,7 +1557,7 @@ function ParticipantsSection({
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        Players ({participants.length})
+        Participants ({participants.length})
       </h3>
       {isHost && (
         <div

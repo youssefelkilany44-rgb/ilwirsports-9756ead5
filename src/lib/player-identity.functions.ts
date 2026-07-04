@@ -169,6 +169,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
         .from("session_participants")
         .select("session_id")
         .eq("user_id", targetId)
+        .in("status", ["joined", "attended"])
         .limit(500);
       const targetSessionIds = (targetSessions ?? []).map((r: any) => r.session_id);
       if (targetSessionIds.length) {
@@ -176,7 +177,8 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
           .from("session_participants")
           .select("session_id", { count: "exact", head: true })
           .eq("user_id", viewerId)
-          .in("session_id", targetSessionIds);
+          .in("session_id", targetSessionIds)
+          .in("status", ["joined", "attended"]);
         sessionsTogether = count ?? 0;
       }
 
