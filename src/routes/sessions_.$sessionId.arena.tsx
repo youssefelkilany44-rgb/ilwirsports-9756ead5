@@ -1025,6 +1025,112 @@ function ArenaInner({
         <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
       </div>
 
+      {/* Live "moments" strip — score changes + buzzer moments. Sits under
+          the top bar so it never covers the clock or scores. Auto-clears
+          entries after 5s. Reduced-motion: instant appearance, no slide. */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-[64px] z-20 flex justify-center px-3"
+        aria-live="polite"
+        aria-atomic="false"
+      >
+        <AnimatePresence initial={false}>
+          {moments.length > 0 && (
+            <motion.div
+              key="moments-wrap"
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+              className="flex max-w-[min(92vw,860px)] flex-wrap items-center justify-center gap-1.5"
+            >
+              {moments.map((m) => (
+                <motion.span
+                  key={m.id}
+                  layout={!reducedMotion}
+                  initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 12, scale: 0.9 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -12, scale: 0.95 }}
+                  transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.24em] backdrop-blur-md sm:text-[11px]"
+                  style={{
+                    borderColor: `${m.color}66`,
+                    background: `linear-gradient(180deg, ${m.color}22, rgba(0,0,0,0.65))`,
+                    color: "#ffffff",
+                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
+                  />
+                  {m.kind === "buzzer" ? "🔔 " : "⚡ "}
+                  {m.text}
+                </motion.span>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Pre-match lower-third — teams + match title + ILWIR brand. Only
+          appears before the clock has ever started (game 1 + idle) and
+          fades out the instant status flips to running. Positioned near
+          the bottom, above the /play mark and watermark. */}
+      <AnimatePresence>
+        {state?.status === "idle" && Number(state?.game_number ?? 1) === 1 && (
+          <motion.div
+            key="lower-third"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            transition={reducedMotion ? { duration: 0.15 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4 sm:bottom-20"
+            aria-hidden
+          >
+            <div
+              className="flex max-w-[min(94vw,720px)] items-center gap-3 rounded-2xl border px-4 py-2.5 backdrop-blur-md sm:gap-4 sm:px-5 sm:py-3"
+              style={{
+                borderColor: `${themeTokens.accent}55`,
+                background: "linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.75))",
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  className="h-6 w-1 rounded-full sm:h-7"
+                  style={{ background: state?.left_color ?? themeTokens.accent }}
+                />
+                <span className="truncate font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
+                  {state?.left_label ?? "Team A"}
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-col items-center">
+                <span className="font-display text-[9px] font-bold uppercase tracking-[0.32em] text-white/60 sm:text-[10px]">
+                  {(data as any)?.session?.title ?? "ILWIR Arena"}
+                </span>
+                <span
+                  className="mt-0.5 font-display text-[10px] font-black uppercase tracking-[0.3em] sm:text-[11px]"
+                  style={{ color: isGolden ? "#facc15" : themeTokens.accent }}
+                >
+                  ilwirsports.app / play
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                <span className="truncate text-right font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
+                  {state?.right_label ?? "Team B"}
+                </span>
+                <span
+                  className="h-6 w-1 rounded-full sm:h-7"
+                  style={{ background: state?.right_color ?? "#f43f5e" }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+
+
       {showProMirrorGate ? (
         <div className="flex flex-1 items-center justify-center p-8">
           <div className="max-w-md rounded-3xl border border-emerald-400/30 bg-black/40 p-8 text-center">
