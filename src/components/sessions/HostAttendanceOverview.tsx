@@ -66,7 +66,7 @@ export function HostAttendanceOverview({
   return (
     <section
       aria-label="Host attendance overview"
-      className="rounded-3xl border border-border bg-card p-4"
+      className="rounded-3xl border border-border bg-card p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
     >
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">

@@ -1768,7 +1768,7 @@ function VenueRowItem({
               {week > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <Flame className="h-3 w-3 text-orange-300" />
-                  {week} this week
+                  {week} session{week === 1 ? "" : "s"} this week
                 </span>
               )}
             </div>

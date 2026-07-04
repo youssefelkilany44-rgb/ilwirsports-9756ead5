@@ -238,7 +238,7 @@ function analyzeWindow(
   const sportLabel = (sport ?? "session").toLowerCase();
 
   // Compose message from forecast — no certainty claims, no marketing verdicts.
-  let message = `Forecast near session time for your ${sportLabel}.`;
+  let message = `Open-Meteo forecast near session time for your ${sportLabel}.`;
   let badge = "Forecast";
 
   if (tone === "storm") {
@@ -271,7 +271,7 @@ function analyzeWindow(
     const hour = start.getHours();
     if (hour >= 18 || hour < 6) message = "Cool evening conditions in the forecast window.";
     else if (maxUv >= 7) message = `High UV forecast for your ${sportLabel} — sun protection recommended.`;
-    else message = `Forecast near session time for your ${sportLabel}.`;
+    else message = `Open-Meteo forecast near session time for your ${sportLabel}.`;
   }
 
   // Comfort score (0-100) — purely heuristic, never shown as precise %

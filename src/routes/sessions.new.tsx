@@ -582,7 +582,7 @@ function NewSessionPage() {
 
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+    <div className="relative min-h-screen overflow-hidden bg-background pb-[calc(env(safe-area-inset-bottom)+var(--bottom-nav-h)+7.5rem)]">
       <Outlet />
       {/* Ambient atmosphere */}
       <div
