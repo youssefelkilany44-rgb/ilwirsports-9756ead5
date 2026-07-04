@@ -9,6 +9,12 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  EMPTY_VENUE_DRAFT,
+  getVenueDirectionsLink,
+  toVenueCoordinates,
+  VENUE_DIRECTIONS_UNAVAILABLE_COPY,
+} from "@/lib/venue-model";
+import {
   Navigation,
   ExternalLink,
   Compass,
@@ -730,12 +736,13 @@ export function PremiumSessionMap(props: Props) {
   };
   const t = toneClasses[riskTone];
 
-  const directionsHref = buildVenueDirectionsUrl({
-    latitude: lat,
-    longitude: lng,
-    venueName: venueName ?? title,
+  const directionsLink = getVenueDirectionsLink({
+    ...EMPTY_VENUE_DRAFT,
+    name: venueName ?? title ?? null,
     formattedAddress: venueAddress ?? null,
+    coordinates: toVenueCoordinates(lat, lng),
   });
+  const directionsHref = directionsLink.available ? directionsLink.href : null;
 
   return (
     <div className="relative">
@@ -910,7 +917,7 @@ export function PremiumSessionMap(props: Props) {
               ) : (
                 <span
                   className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist/60"
-                  title="Directions are available after a venue location is confirmed."
+                  title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
                 >
                   <Navigation className="h-3 w-3" />
                   Directions unavailable
