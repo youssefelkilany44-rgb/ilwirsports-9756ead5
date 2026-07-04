@@ -170,6 +170,16 @@ type SessionRisk = {
   feels: number | null;
 };
 
+/** Metric truth table for this map surface.
+ * - Distance: browser geolocation → haversine; rendered only as straight-line.
+ * - Forecast/current weather: Open-Meteo response for venue coordinates and
+ *   session window; probabilistic copy only, hidden/error-labelled if fetch fails.
+ * - Mosque/prayer/Qibla: Aladhan/Overpass + coordinate math; no attendance or
+ *   venue quality claims are derived from these signals.
+ * - Roster: joinedCount/capacity props from the session detail payload; copy
+ *   says Active roster, never attended/no-show.
+ */
+
 function analyzeWindow(
   hourly: HourlyForecast | null,
   startAt: string | null | undefined,
@@ -941,7 +951,7 @@ export function PremiumSessionMap(props: Props) {
             <Sparkles className="h-3.5 w-3.5 animate-pulse text-emerald-glow" />
           </span>
           <div>
-            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
             <div className="text-[12px] font-semibold text-pearl/90">Fetching forecast…</div>
           </div>
         </div>
@@ -952,7 +962,7 @@ export function PremiumSessionMap(props: Props) {
             <ShieldAlert className="h-3.5 w-3.5 text-amber-300" />
           </span>
           <div>
-            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+            <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
             <div className="text-[12px] font-semibold text-pearl/90">Weather forecast unavailable</div>
             <div className="text-[10.5px] text-mist">We'll retry automatically — check again shortly.</div>
           </div>
@@ -966,7 +976,7 @@ export function PremiumSessionMap(props: Props) {
                 {wxKind ? <WeatherGlyph kind={wxKind} className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
               </span>
               <div>
-                <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Outdoor session intelligence</div>
+                <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Forecast window</div>
                 <div className={`text-[12px] font-semibold ${t.text}`}>{risk.badge.toUpperCase()}</div>
               </div>
             </div>
