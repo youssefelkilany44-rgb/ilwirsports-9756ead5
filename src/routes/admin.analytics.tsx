@@ -27,12 +27,19 @@ import {
   ONBOARDING_VERSION,
 } from "@/lib/onboarding-manifest";
 
+type Row = { name: string; props: any; user_id: string | null; created_at: string };
+
 function defaultFromDate(): string {
   const d = new Date(Date.now() - 30 * 86_400_000);
   return d.toISOString().slice(0, 10);
 }
 function defaultToDate(): string {
   return new Date().toISOString().slice(0, 10);
+}
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
 }
 
 const COHORT_ENTRY_DEFINITION =
@@ -42,7 +49,9 @@ function uidOfRow(r: Row): string {
   return r.user_id ?? "anon:" + ((r.props as any)?.session_id ?? r.created_at);
 }
 
-function buildCohort(rows: Row[], fromMs: number, toMs: number): Row[] {
+type CohortBundle = { rows: Row[]; firstEntry: Map<string, number>; cohort: Set<string> };
+
+function buildCohort(rows: Row[], fromMs: number, toMs: number): CohortBundle {
   const firstEntry = new Map<string, number>();
   for (const r of rows) {
     if (r.name !== "onboarding_step_viewed") continue;
@@ -62,7 +71,7 @@ function buildCohort(rows: Row[], fromMs: number, toMs: number): Row[] {
   for (const [uid, t] of firstEntry.entries()) {
     if (t >= fromMs && t <= toMs) cohort.add(uid);
   }
-  return { rows: rows.filter((r) => cohort.has(uidOfRow(r))), firstEntry, cohort } as any;
+  return { rows: rows.filter((r) => cohort.has(uidOfRow(r))), firstEntry, cohort };
 }
 
 type CohortSummary = {
@@ -72,15 +81,11 @@ type CohortSummary = {
   stepCounts: { step: number; label: string; count: number; drop: number; dropPct: number }[];
 };
 
-function summarizeCohort(
-  filteredRows: Row[],
-  firstEntry: Map<string, number>,
-  cohort: Set<string>,
-): CohortSummary {
+function summarizeCohort(bundle: CohortBundle): CohortSummary {
   const stepUsers: Record<number, Set<string>> = {};
   for (const s of ONBOARDING_STEPS) stepUsers[s.index] = new Set();
   const completed = new Set<string>();
-  for (const r of filteredRows) {
+  for (const r of bundle.rows) {
     const uid = uidOfRow(r);
     if (r.name === "onboarding_step_viewed") {
       const s = Number((r.props as any)?.step ?? -1);
@@ -89,7 +94,7 @@ function summarizeCohort(
       completed.add(uid);
     }
   }
-  const started = stepUsers[ONBOARDING_STEPS[0]?.index ?? 0]?.size ?? cohort.size;
+  const started = stepUsers[ONBOARDING_STEPS[0]?.index ?? 0]?.size ?? bundle.cohort.size;
   const stepCounts = ONBOARDING_STEPS.map((s, i) => {
     const count = stepUsers[s.index]?.size ?? 0;
     const prev = i === 0 ? count : stepUsers[ONBOARDING_STEPS[i - 1].index]?.size ?? 0;
@@ -105,13 +110,43 @@ function summarizeCohort(
   };
 }
 
+// Per-day trend series based on FIRST-ENTRY day (Started), completion day
+// (Completed) and daily completion rate (Completed / Started that day).
+function buildDailySeries(bundle: CohortBundle, fromIso: string, toIso: string) {
+  const startedByDay = new Map<string, Set<string>>();
+  const completedByDay = new Map<string, Set<string>>();
+  for (const [uid, t] of bundle.firstEntry.entries()) {
+    if (!bundle.cohort.has(uid)) continue;
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (!startedByDay.has(day)) startedByDay.set(day, new Set());
+    startedByDay.get(day)!.add(uid);
+  }
+  for (const r of bundle.rows) {
+    if (r.name !== "onboarding_completed") continue;
+    const uid = uidOfRow(r);
+    const day = r.created_at.slice(0, 10);
+    if (!completedByDay.has(day)) completedByDay.set(day, new Set());
+    completedByDay.get(day)!.add(uid);
+  }
+  const out: { day: string; started: number; completed: number; rate: number }[] = [];
+  if (!fromIso || !toIso) return out;
+  const start = new Date(fromIso);
+  const end = new Date(toIso);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const day = d.toISOString().slice(0, 10);
+    const s = startedByDay.get(day)?.size ?? 0;
+    const c = completedByDay.get(day)?.size ?? 0;
+    out.push({ day, started: s, completed: c, rate: s ? c / s : 0 });
+  }
+  return out;
+}
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [{ title: "Onboarding Analytics · ILWIR" }] }),
   component: AdminAnalyticsPage,
 });
 
-type Row = { name: string; props: any; user_id: string | null; created_at: string };
+
 
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
