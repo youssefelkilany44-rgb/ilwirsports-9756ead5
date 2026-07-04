@@ -116,3 +116,4 @@ describe("Deen ↔ Session prayer-authority label parity", () => {
     const b = resolvePrayerAuthorityPlan(3.139, 101.6869);
     expect(a.attempts.map((x) => x.kind)).toEqual(b.attempts.map((x) => x.kind));
   });
+});
