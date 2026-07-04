@@ -68,7 +68,7 @@ import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
-import { FirstJoinMoment, FirstFillMoment } from "@/components/sessions/SessionGrowthMoments";
+import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
 import { AccessBadge } from "@/components/sessions/AccessBadge";
@@ -972,7 +972,6 @@ function SessionDetailPageInner() {
 
       {isJoinedPlayer && (
         <section className="mt-6 px-5 space-y-4">
-          <FirstJoinMoment userId={me?.id ?? null} sessionId={sessionId} />
           <RsvpCard
             sessionId={sessionId}
             sessionTitle={s.title ?? "this session"}
@@ -987,7 +986,7 @@ function SessionDetailPageInner() {
 
       {isHost && (
         <section className="mt-6 px-5">
-          <FirstFillMoment
+          <SessionFullMoment
             sessionId={sessionId}
             maxPlayers={s.capacity ?? null}
             isHost={isHost}

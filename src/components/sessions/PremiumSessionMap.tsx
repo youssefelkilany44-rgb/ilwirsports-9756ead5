@@ -9,6 +9,12 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  isValidIanaTimezone,
+  localDateInTz,
+  resolvePrayerMethod,
+  type PrayerMethod,
+} from "@/lib/prayer-reference";
+import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
   toVenueCoordinates,
@@ -419,6 +425,8 @@ export function PremiumSessionMap(props: Props) {
   const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [prayerTz, setPrayerTz] = useState<string | null>(null);
+  const [prayerMethod, setPrayerMethod] = useState<PrayerMethod | null>(null);
+  const [prayerFetchedAt, setPrayerFetchedAt] = useState<number | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
@@ -527,23 +535,65 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times — anchored to session date when available so the strip
-  // reflects the day the session actually happens, not "today".
+  // Prayer times — CALCULATION REFERENCE only. Method is picked from venue
+  // coordinates by `resolvePrayerMethod` (no free-text country inference,
+  // no browser-timezone heuristics). We invalidate stale state whenever the
+  // venue coordinates or session start change so we never render a prior
+  // venue's timings against the current venue. The upstream response is
+  // treated as calculated reference and never labelled "official".
   useEffect(() => {
+    // Invalidate immediately so a stale prayer strip from a previous venue
+    // never shows against the new coordinates.
+    setTimings(null);
+    setPrayerTz(null);
+    setPrayerFetchedAt(null);
+    const method = resolvePrayerMethod(lat, lng);
+    setPrayerMethod(method);
+
     const ctrl = new AbortController();
     (async () => {
       try {
         const ref = startAt ? new Date(startAt) : new Date();
         if (Number.isNaN(ref.getTime())) return;
-        const dd = `${String(ref.getDate()).padStart(2, "0")}-${String(ref.getMonth() + 1).padStart(2, "0")}-${ref.getFullYear()}`;
-        const r = await fetch(
-          `https://api.aladhan.com/v1/timings/${dd}?latitude=${lat}&longitude=${lng}&method=2`,
-          { signal: ctrl.signal },
-        );
+        // Fetch first with the venue's *approximate* local date (UTC-derived
+        // fallback). Once the authority returns a valid IANA timezone we
+        // refetch with the venue-local calendar date if it differs.
+        const yyyy = ref.getUTCFullYear();
+        const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
+        const dd = String(ref.getUTCDate()).padStart(2, "0");
+        const utcDate = `${dd}-${mm}-${yyyy}`;
+        const url = `https://api.aladhan.com/v1/timings/${utcDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`;
+        const r = await fetch(url, { signal: ctrl.signal });
         if (!r.ok) return;
         const j = await r.json();
+        const tz: string | null = j?.data?.meta?.timezone ?? null;
+        const validTz = isValidIanaTimezone(tz) ? tz : null;
+
+        // If we now have a real venue IANA timezone and the venue-local date
+        // differs from the UTC-derived date we used, refetch once with the
+        // correct venue-local date so midnight-crossing sessions land on the
+        // right calendar day.
+        if (validTz) {
+          const localYmd = localDateInTz(ref, validTz);
+          const [ly, lm, ld] = localYmd.split("-");
+          const localDate = `${ld}-${lm}-${ly}`;
+          if (localDate !== utcDate) {
+            const r2 = await fetch(
+              `https://api.aladhan.com/v1/timings/${localDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`,
+              { signal: ctrl.signal },
+            );
+            if (r2.ok) {
+              const j2 = await r2.json();
+              setTimings(j2?.data?.timings ?? null);
+              setPrayerTz(validTz);
+              setPrayerFetchedAt(Date.now());
+              return;
+            }
+          }
+        }
         setTimings(j?.data?.timings ?? null);
-        setPrayerTz(j?.data?.meta?.timezone ?? null);
+        setPrayerTz(validTz);
+        setPrayerFetchedAt(Date.now());
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
@@ -1054,7 +1104,7 @@ export function PremiumSessionMap(props: Props) {
       {/* ─── Deen strip: Prayer · Mosque · Qibla compass ─── */}
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {/* Premium prayer card */}
-        {prayer && (
+        {prayer && prayerTz && prayerMethod && (
           <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
             <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
             <div className="relative">
@@ -1064,7 +1114,7 @@ export function PremiumSessionMap(props: Props) {
               </div>
               <div className="mt-1 font-display text-base font-bold text-pearl">
                 {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
-                {prayerTz && tzShortName(prayerTz) && (
+                {tzShortName(prayerTz) && (
                   <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
                 )}
               </div>
@@ -1073,9 +1123,9 @@ export function PremiumSessionMap(props: Props) {
                   {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
                 </div>
               )}
-              {prayerMsg && (
-                <p className="mt-2 text-[10.5px] italic leading-relaxed text-amber-100/90">“{prayerMsg}”</p>
-              )}
+              <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
+                Calculation reference · {prayerMethod.name}
+              </p>
             </div>
           </div>
         )}
