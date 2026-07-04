@@ -214,11 +214,11 @@ export type DiyanetDistrict = {
   id: string;
   name: string;
   /**
-   * Confidence in the coordinate→district mapping. Only "high" districts
-   * are eligible to be labelled as an official Diyanet source in the UI
-   * (the underlying feed is still the ezanvakti mirror, which the sublabel
-   * MUST disclose). "low" districts fall back to the calculated Diyanet
-   * method label.
+   * Confidence in the coordinate→district mapping. Kept only for internal
+   * routing (which district ID to query on the ezanvakti mirror). It does
+   * NOT elevate the source: the ezanvakti endpoint is a third-party mirror
+   * of Diyanet data, not the official Diyanet API, so authority.kind stays
+   * `calculated` regardless of confidence. See describeDiyanetAuthority.
    */
   confidence: "high" | "low";
 };
@@ -244,24 +244,25 @@ export function resolveDiyanetDistrict(lat: number, lng: number): DiyanetDistric
 }
 
 /**
- * Pure authority descriptor for a Diyanet district. Used by both the
- * server composer and unit tests so label wording stays in one place.
- * High-confidence districts become an `official` label (sublabel discloses
- * the ezanvakti mirror); low-confidence fall back to the calculated
- * Diyanet method label.
+ * Pure authority descriptor for a Diyanet district.
+ *
+ * IMPORTANT — never returns `kind: "official"`. The ezanvakti endpoint is a
+ * community mirror of Diyanet İşleri Başkanlığı data, not the official
+ * Diyanet API. A high-confidence coordinate → district match only means we
+ * routed to the right district on the mirror; it does NOT prove the values
+ * came from the authority. The UI must render this as a calculation
+ * reference (e.g. "Calculation reference · Diyanet method · Ankara"),
+ * never as "Diyanet official" / "Government prayer time".
  */
-export function describeDiyanetAuthority(district: DiyanetDistrict):
-  | { kind: "official"; label: string; sublabel: string }
-  | { kind: "calculated"; method: { id: number; name: string } } {
-  if (district.confidence === "high") {
-    return {
-      kind: "official",
-      label: "Diyanet İşleri Başkanlığı",
-      sublabel: `${district.name} · via ezanvakti mirror`,
-    };
-  }
-  return { kind: "calculated", method: { id: 13, name: `Diyanet method · ${district.name}` } };
+export function describeDiyanetAuthority(
+  district: DiyanetDistrict,
+): { kind: "calculated"; method: { id: number; name: string } } {
+  return {
+    kind: "calculated",
+    method: { id: 13, name: `Diyanet method · ${district.name}` },
+  };
 }
+
 
 
 // ── Batch 1E · JAKIM window selection ──────────────────────────────────
