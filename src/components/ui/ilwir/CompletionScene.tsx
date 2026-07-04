@@ -224,8 +224,8 @@ export function CompletionScene({
             }}
           />
 
-          {/* Particles */}
-          {particles.map((p) => (
+          {/* Particles — skipped entirely under reduced motion */}
+          {!reduced && particles.map((p) => (
             <motion.span
               key={p.id}
               aria-hidden
