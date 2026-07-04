@@ -8,18 +8,8 @@ import {
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
-import {
-  isLikelySingapore,
-  isValidIanaTimezone,
-  localDateInTz,
-  resolveDiyanetDistrict,
-  resolveJakimZone,
-  resolvePrayerMethod,
-  type PrayerMethod,
-} from "@/lib/prayer-reference";
-import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
-import { getMuisOfficialTimes } from "@/lib/prayer-muis.functions";
-import { getDiyanetOfficialTimes } from "@/lib/prayer-diyanet.functions";
+import type { PrayerMethod } from "@/lib/prayer-reference";
+import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
