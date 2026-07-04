@@ -917,7 +917,7 @@ export function PremiumSessionMap(props: Props) {
               ) : (
                 <span
                   className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist/60"
-                  title="Directions are available after a venue location is confirmed."
+                  title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
                 >
                   <Navigation className="h-3 w-3" />
                   Directions unavailable
