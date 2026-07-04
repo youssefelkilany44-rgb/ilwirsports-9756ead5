@@ -634,16 +634,21 @@ export function VenueLiveMapCard({
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2">
-                  <SheetStat
-                    label="Upcoming roster"
-                  value={stats.data?.activePlayersNearby}
+                {/* Rostered count gated at ≥3 for privacy. */}
+                <SheetStat
+                  label="Rostered on upcoming"
+                  value={
+                    stats.data && stats.data.activePlayersNearby >= 3
+                      ? stats.data.activePlayersNearby
+                      : null
+                  }
                 />
                 <SheetStat
                   label="Sessions this month"
                   value={stats.data?.sessionsThisMonth}
                 />
                 <SheetStat
-                  label="Upcoming"
+                  label="Upcoming this month"
                   value={stats.data?.upcomingSessions}
                 />
                 <SheetStat
@@ -653,18 +658,7 @@ export function VenueLiveMapCard({
               </div>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {stats.data?.popularity && (
-                  <Chip
-                    icon={<Flame className="h-3 w-3" />}
-                    label={
-                      stats.data.popularity === "trending"
-                        ? "High session activity this month"
-                        : stats.data.popularity === "active"
-                          ? "Active venue this month"
-                          : "Calmer venue"
-                    }
-                  />
-                )}
+                {/* Popularity chip removed — same signal as sessionsThisMonth above. */}
                 {barakahMode && stats.data?.prayerFriendly && (
                   <Chip icon={<Moon className="h-3 w-3" />} label="Prayer-break friendly" tone="amber" />
                 )}
