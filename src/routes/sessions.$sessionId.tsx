@@ -770,7 +770,30 @@ function SessionDetailPageInner() {
       </section>
 
       <section className="px-5 pt-4">
-        <div className="rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant">
+        <div
+          className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-5 shadow-elegant motion-safe:animate-fade-in"
+          style={{ animationDuration: "420ms" }}
+        >
+          {/* CHANGE 1: sport-aware accent wash (obsidian → emerald/gold) */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-70"
+            style={{
+              background: (() => {
+                const key = (s.sports?.name ?? "").toLowerCase();
+                const accent =
+                  key.includes("football") || key.includes("futsal")
+                    ? "16,185,129" // emerald
+                    : key.includes("padel") || key.includes("tennis") || key.includes("badminton")
+                      ? "251,191,36" // gold
+                      : key.includes("basket") || key.includes("volley")
+                        ? "244,114,182" // rose
+                        : "16,185,129";
+                return `radial-gradient(120% 60% at 100% 0%, rgba(${accent},0.18) 0%, transparent 60%), radial-gradient(80% 50% at 0% 100%, rgba(212,175,55,0.10) 0%, transparent 55%)`;
+              })(),
+            }}
+          />
+          <div className="relative">
           <SessionChips
             session={s}
             input={{
@@ -786,7 +809,7 @@ function SessionDetailPageInner() {
             </span>
           )}
 
-          <h2 className="mt-3 font-display text-2xl font-bold text-pearl">{s.title}</h2>
+          <h2 className="mt-3 font-display text-[26px] leading-tight font-bold tracking-tight text-pearl">{s.title}</h2>
           {(() => {
             const v = (s.visibility ?? "public") as string;
             const label =
@@ -804,13 +827,34 @@ function SessionDetailPageInner() {
             );
           })()}
           {heroMotivation && (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-gold ring-1 ring-gold/20">
               <SparklesIcon className="h-3 w-3" />
               {heroMotivation}
             </p>
           )}
+          {/* CHANGE 1: Host identity row — AvatarTier ring + VerifiedTick */}
+          {hostProfile && (
+            <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-border/60 bg-background/30 px-3 py-2">
+              <AvatarTier
+                userId={s.host_id ?? null}
+                avatarUrl={(hostProfile as any).avatar_url ?? null}
+                displayName={hostProfile.display_name ?? hostProfile.username ?? null}
+                tier={asDisplayTier((hostProfile as any).display_tier)}
+                size={32}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">Hosted by</p>
+                <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
+                  <span className="truncate">{hostProfile.display_name ?? hostProfile.username ?? "Host"}</span>
+                  {(hostProfile as any).is_verified && (
+                    <VerifiedTick size="sm" variant={(hostProfile as any).verified_variant === "gold" ? "gold" : "blue"} />
+                  )}
+                </p>
+              </div>
+            </div>
+          )}
           {s.description && (
-            <p className="mt-2 text-sm leading-relaxed text-mist">{s.description}</p>
+            <p className="mt-3 text-sm leading-relaxed text-mist">{s.description}</p>
           )}
 
           <div className="mt-5 space-y-2 text-sm text-pearl">
@@ -933,6 +977,7 @@ function SessionDetailPageInner() {
               </p>
             );
           })()}
+          </div>
         </div>
       </section>
 

@@ -1,12 +1,16 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { motion, AnimatePresence } from "framer-motion";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { checkInWithQr } from "@/lib/sessions.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { HostSurfaceGuideSlot } from "@/components/host/HostSurfaceGuideSlot";
+import { Shimmer } from "@/components/ui/Shimmer";
+import { milestoneHaptic } from "@/lib/haptics";
+import { transitions } from "@/lib/motion";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/sessions/$sessionId/checkin")({
   beforeLoad: async () => requireAuthClient(),
@@ -21,6 +25,7 @@ function CheckinPage() {
   const { sessionId } = Route.useParams();
   const { token } = Route.useSearch();
   const checkin = useServerFn(checkInWithQr);
+  const { reduced } = useMotionPreference();
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
   const [msg, setMsg] = useState("");
 
@@ -32,8 +37,13 @@ function CheckinPage() {
         return;
       }
       try {
+        // CHANGE 2: celebration ONLY fires after the server confirms
+        // attended — never optimistically before this awaited call.
         await checkin({ data: { id: sessionId, token } });
         setState("ok");
+        // One stronger, milestone-grade pulse — paired with the visible
+        // check-mark scale-in below. Never fires on error.
+        milestoneHaptic();
       } catch (e: any) {
         setState("error");
         setMsg(e.message ?? "Check-in failed");
@@ -50,31 +60,111 @@ function CheckinPage() {
 
       <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/checkin" />
 
-      <div className="px-5 pt-20 text-center">
+      <div className="px-5 pt-14">
+        {/* CHANGE 3: layout-mirroring skeleton — no spinner flash */}
         {state === "loading" && (
-          <div className="flex flex-col items-center gap-3 text-mist">
-            <Loader2 className="h-8 w-8 animate-spin" />
-            <p className="text-sm">Verifying your QR…</p>
-          </div>
-        )}
-        {state === "ok" && (
-          <div className="flex flex-col items-center gap-3">
-            <div className="grid h-20 w-20 place-items-center rounded-full bg-emerald-core/15">
-              <CheckCircle2 className="h-10 w-10 text-emerald-glow" />
+          <div role="status" aria-label="Verifying your QR" className="mx-auto max-w-sm">
+            <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-onyx p-6 text-center shadow-elegant">
+              <Shimmer tint={16} />
+              <div className="relative">
+                <div className="mx-auto h-20 w-20 rounded-full bg-muted/50" />
+                <div className="mx-auto mt-5 h-5 w-40 rounded-full bg-muted/60" />
+                <div className="mx-auto mt-2 h-3 w-56 rounded-full bg-muted/50" />
+                <div className="mx-auto mt-6 h-11 w-full rounded-full bg-muted/60" />
+              </div>
             </div>
-            <h2 className="font-display text-2xl font-bold text-pearl">You're in</h2>
-            <p className="text-sm text-mist">Marked attended. Have a great game.</p>
-            <Link
-              to="/sessions/$sessionId"
-              params={{ sessionId }}
-              className="mt-4 rounded-full bg-gradient-emerald px-5 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-            >
-              Back to session
-            </Link>
+            <p className="mt-4 text-center text-xs text-mist/70">Verifying your QR…</p>
           </div>
         )}
+
+        <AnimatePresence>
+          {state === "ok" && (
+            <motion.div
+              key="celebration"
+              className="relative mx-auto max-w-sm text-center"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              transition={reduced ? { duration: 0.15 } : { duration: 0.42 }}
+              aria-live="polite"
+              role="status"
+            >
+              {/* Emerald+gold wash */}
+              {!reduced && (
+                <motion.div
+                  aria-hidden
+                  className="pointer-events-none absolute left-1/2 top-8 -z-10 h-[320px] w-[320px] -translate-x-1/2 rounded-full blur-3xl"
+                  style={{
+                    background:
+                      "radial-gradient(circle, rgba(16,185,129,0.35) 0%, rgba(212,175,55,0.18) 45%, transparent 70%)",
+                  }}
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: [0.4, 1.3, 1.05], opacity: [0, 0.9, 0.55] }}
+                  transition={{ duration: 1.2, ease: "easeOut" }}
+                />
+              )}
+
+              {/* Spring-scaled checkmark — the single celebration beat */}
+              <motion.div
+                className="mx-auto grid h-24 w-24 place-items-center rounded-full bg-emerald-core/20 ring-2 ring-emerald-glow/60"
+                initial={reduced ? { opacity: 0 } : { scale: 0, opacity: 0 }}
+                animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1 }}
+                transition={
+                  reduced
+                    ? { duration: 0.15 }
+                    : { ...transitions.spring, duration: 0.7 }
+                }
+              >
+                <CheckCircle2 className="h-12 w-12 text-emerald-glow" />
+              </motion.div>
+
+              <motion.h2
+                className="mt-5 font-display text-2xl font-bold tracking-tight text-pearl"
+                initial={reduced ? { opacity: 0 } : { y: 8, opacity: 0 }}
+                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                transition={{ delay: reduced ? 0 : 0.2, duration: reduced ? 0.15 : 0.35 }}
+              >
+                Checked in
+              </motion.h2>
+              <motion.p
+                className="mt-1.5 text-sm text-mist"
+                initial={reduced ? { opacity: 0 } : { y: 8, opacity: 0 }}
+                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                transition={{ delay: reduced ? 0 : 0.28, duration: reduced ? 0.15 : 0.35 }}
+              >
+                Marked attended. Have a great game.
+              </motion.p>
+
+              {/* Subtle reliability line — no fake XP number; server does
+                  not currently return an XP delta from check-in. */}
+              <motion.div
+                className="mx-auto mt-4 inline-flex items-center gap-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-glow"
+                initial={reduced ? { opacity: 0 } : { y: 6, opacity: 0 }}
+                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                transition={{ delay: reduced ? 0 : 0.36, duration: reduced ? 0.15 : 0.35 }}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Attendance recorded · Reliability boosted
+              </motion.div>
+
+              <motion.div
+                initial={reduced ? { opacity: 0 } : { y: 8, opacity: 0 }}
+                animate={reduced ? { opacity: 1 } : { y: 0, opacity: 1 }}
+                transition={{ delay: reduced ? 0 : 0.5, duration: reduced ? 0.15 : 0.35 }}
+              >
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId }}
+                  className="mt-6 inline-flex rounded-full bg-gradient-emerald px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft transition active:scale-[0.97]"
+                >
+                  Back to session
+                </Link>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {state === "error" && (
-          <div className="flex flex-col items-center gap-3">
+          <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
             <h2 className="font-display text-xl font-bold text-pearl">Check-in failed</h2>
             <p className="text-sm text-destructive">{msg}</p>
             <Link
