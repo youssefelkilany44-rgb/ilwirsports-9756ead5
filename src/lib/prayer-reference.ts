@@ -134,8 +134,9 @@ const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
   { box: { latMin: 2.95, latMax: 3.28, lngMin: 101.55, lngMax: 101.85 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya" } },
   // Selangor: Petaling / Klang / Shah Alam / Kuala Selangor / Sepang / Hulu Langat / Hulu Selangor / Rawang.
   { box: { latMin: 2.6, latMax: 3.9, lngMin: 100.9, lngMax: 102.05 }, zone: { code: "SGR01", name: "Selangor (Gombak, Petaling, Sepang, Hulu Langat, Hulu Selangor, Rawang, Shah Alam)" } },
-  // Johor Bahru / Kota Tinggi / Kulai (JHR02).
-  { box: { latMin: 1.25, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
+  // Johor Bahru / Kota Tinggi / Kulai (JHR02). latMin=1.48 to exclude
+  // Singapore (which reaches ~1.47 N) — never guess an MY zone for SG coords.
+  { box: { latMin: 1.48, latMax: 2.05, lngMin: 103.3, lngMax: 104.35 }, zone: { code: "JHR02", name: "Johor Bahru, Kota Tinggi, Kulai" } },
   // Pulau Pinang (PNG01).
   { box: { latMin: 5.15, latMax: 5.55, lngMin: 100.15, lngMax: 100.55 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang" } },
   // Melaka (MLK01).
@@ -175,7 +176,7 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
 // official integration path. Never used to fabricate authority claims — the
 // caller must still verify the upstream response before labelling official.
 export function isLikelySingapore(lat: number, lng: number): boolean {
-  return lat >= 1.15 && lat <= 1.5 && lng >= 103.5 && lng <= 104.1;
+  return lat >= 1.15 && lat <= 1.47 && lng >= 103.5 && lng <= 104.1;
 }
 
 // ── Pure helpers for Malaysia duration-response day selection ──────────
