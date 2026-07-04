@@ -184,6 +184,23 @@ const JAKIM_ZONE_BOXES: Array<{ box: Box; zone: JakimZone }> = [
   { box: { latMin: 4.0, latMax: 7.5, lngMin: 115.35, lngMax: 119.5 }, zone: { code: "SBH09", name: "Sabah — Sandakan, Bukit Garam, Semawang, Temanggong, Tambisan, Bandar Sahabat (state fallback)" } },
   // Sarawak state-wide (Sibu/Bintulu/Miri/Sri Aman/Kapit/Limbang).
   { box: { latMin: 0.85, latMax: 5.05, lngMin: 109.65, lngMax: 115.75 }, zone: { code: "SWK08", name: "Sarawak — Bukit Sadok, Bukit Melintang, Julau (state fallback)" } },
+  // Negeri Sembilan state-wide (Jelebu, Jempol, Tampin, Gemas).
+  { box: { latMin: 2.35, latMax: 3.15, lngMin: 101.75, lngMax: 102.75 }, zone: { code: "NGS01", name: "Negeri Sembilan — Jelebu, Jempol, Tampin (state fallback)" } },
+  // Melaka state-wide (Alor Gajah, Jasin — whole state uses MLK01).
+  { box: { latMin: 2.0, latMax: 2.55, lngMin: 102.0, lngMax: 102.75 }, zone: { code: "MLK01", name: "Seluruh Negeri Melaka (state fallback)" } },
+  // WP Kuala Lumpur / Putrajaya wider fallback (covers WPKL fringe not in metro tile).
+  { box: { latMin: 2.85, latMax: 3.35, lngMin: 101.45, lngMax: 101.95 }, zone: { code: "WLY01", name: "Kuala Lumpur & Putrajaya (state fallback)" } },
+  // Pulau Pinang state-wide (Seberang Perai — whole state under PNG01).
+  { box: { latMin: 5.1, latMax: 5.7, lngMin: 100.1, lngMax: 100.65 }, zone: { code: "PNG01", name: "Seluruh Negeri Pulau Pinang (state fallback)" } },
+  // Perlis state-wide widen (whole state PLS01).
+  { box: { latMin: 6.3, latMax: 6.8, lngMin: 99.95, lngMax: 100.45 }, zone: { code: "PLS01", name: "Kangar, Padang Besar, Arau (state fallback)" } },
+  // ── Country-wide final catch-alls (last resort — before returning null) ─
+  // Peninsular Malaysia catch-all → SGR01 (Klang Valley) as safe central proxy
+  // only when no state box matched. Excludes Singapore via JHR latMin logic +
+  // isLikelySingapore geofence in the caller.
+  { box: { latMin: 1.5, latMax: 6.8, lngMin: 99.5, lngMax: 104.6 }, zone: { code: "SGR01", name: "Malaysia Peninsular (country fallback)" } },
+  // East Malaysia catch-all → SBH01 (Kota Kinabalu) as central proxy for Sabah/Sarawak.
+  { box: { latMin: 0.8, latMax: 7.6, lngMin: 109.5, lngMax: 119.6 }, zone: { code: "SBH01", name: "Kota Kinabalu, Kudat, Kota Belud (East Malaysia fallback)" } },
 ];
 
 /**
