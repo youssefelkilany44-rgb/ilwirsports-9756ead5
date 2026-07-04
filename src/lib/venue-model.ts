@@ -222,6 +222,38 @@ export function applyPersistedVenueResult(row: PersistedSessionVenue): VenueDraf
 }
 
 /* ------------------------------------------------------------------ */
+/* SessionVenueValue adapter                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Bridge for the existing `SessionVenueField` value shape so Create/Manage
+ * can adopt the canonical model without refactoring every caller in one pass.
+ */
+export type SessionVenueValueLike = {
+  venue_id: string | null;
+  venue_name: string;
+  venue_address: string;
+  venue_city?: string | null;
+  lat: number | null;
+  lng: number | null;
+  venue_type?: "indoor" | "outdoor" | null;
+};
+
+export function venueDraftFromSessionValue(v: SessionVenueValueLike): VenueDraft {
+  return {
+    venueId: v.venue_id ?? null,
+    name: v.venue_name?.trim() ? v.venue_name : null,
+    formattedAddress: v.venue_address?.trim() ? v.venue_address : null,
+    coordinates: toVenueCoordinates(v.lat, v.lng),
+    placeIdentity: null,
+    city: v.venue_city ?? null,
+    state: null,
+    country: null,
+    indoor: v.venue_type ? v.venue_type === "indoor" : null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* VenueLocationReadiness                                              */
 /* ------------------------------------------------------------------ */
 
