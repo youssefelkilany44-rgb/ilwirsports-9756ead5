@@ -627,26 +627,25 @@ function DeenPage() {
   const duas = (data?.duas ?? []) as Dua[];
   const bookmarks = new Set<string>(data?.bookmarks ?? []);
 
-  // Real prayer times (replaces the old hardcoded mock).
-  const prayerFn = useServerFn(getPrayerTimes);
+  // Canonical prayer service — same entry point as PremiumSessionMap /
+  // PrayerContextPanel / RSVP. Do NOT reintroduce a Deen-only prayer
+  // resolver; the authority/method decision lives inside the composer.
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
   const PRAYER_MAX_RETRIES = 4;
   const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
-  // Canonical prayer cache key — invalidates on venue coordinate (implies
-  // country/timezone/authority shift via composeCanonicalTimings), local date,
-  // and cross-border movement (coords change). Rounded to 3dp to avoid
-  // meaningless churn from GPS jitter (~110 m).
-  const roundedLat = coords ? Math.round(coords.lat * 1000) / 1000 : null;
-  const roundedLng = coords ? Math.round(coords.lng * 1000) / 1000 : null;
   const localDateKey = new Date().toISOString().slice(0, 10);
   const prayerQuery = useQuery({
-    queryKey: ["prayer-canonical", roundedLat, roundedLng, localDateKey],
-    queryFn: () => prayerFn({ data: { lat: coords!.lat, lng: coords!.lng, date: localDateKey } } as any),
+    queryKey: coords
+      ? buildCanonicalPrayerCacheKey({ lat: coords.lat, lng: coords.lng, at: localDateKey })
+      : (["prayer-canonical", "no-location"] as const),
+    queryFn: ({ signal }) =>
+      getCanonicalPrayerTimes({ lat: coords!.lat, lng: coords!.lng, at: localDateKey, signal }),
     enabled: !!coords,
     staleTime: 30 * 60 * 1000,
     retry: PRAYER_MAX_RETRIES,
     retryDelay: prayerRetryDelay,
   });
+
   const {
     data: prayerTimes,
     isLoading: prayerLoading,
