@@ -425,17 +425,35 @@ export function VenueLiveMapCard({
           >
             <Crosshair className="h-4 w-4" />
           </button>
-          <a
-            href={buildVenueDirectionsUrl({ latitude: lat, longitude: lng, venueName }) ?? "#"}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => haptic(8)}
-            aria-label={`Open directions to ${venueName ?? "venue"} in Google Maps (opens in new tab)`}
-            title="Open directions in Google Maps"
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-amber-300/50 hover:text-amber-200"
-          >
-            <Navigation className="h-4 w-4" />
-          </a>
+          {(() => {
+            const link = getVenueDirectionsLink({
+              ...EMPTY_VENUE_DRAFT,
+              name: venueName,
+              formattedAddress: venueAddress ?? null,
+              coordinates: toVenueCoordinates(lat, lng),
+            });
+            return link.available ? (
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => haptic(8)}
+                aria-label={`Open directions to ${venueName ?? "venue"} in Google Maps (opens in new tab)`}
+                title="Open directions in Google Maps"
+                className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-pearl backdrop-blur-xl transition active:scale-90 hover:border-amber-300/50 hover:text-amber-200"
+              >
+                <Navigation className="h-4 w-4" />
+              </a>
+            ) : (
+              <span
+                aria-disabled="true"
+                title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
+                className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-mist/50"
+              >
+                <Navigation className="h-4 w-4" />
+              </span>
+            );
+          })()}
           <button
             type="button"
             onClick={() => {
