@@ -563,6 +563,7 @@ export function PremiumSessionMap(props: Props) {
     setPrayerMethod(method);
     const jakimZone = resolveJakimZone(lat, lng);
     const sgVenue = isLikelySingapore(lat, lng);
+    const trDistrict = resolveDiyanetDistrict(lat, lng);
 
     const ref = startAt ? new Date(startAt) : new Date();
     const validRef = !Number.isNaN(ref.getTime());
@@ -596,6 +597,21 @@ export function PremiumSessionMap(props: Props) {
             setTimings(off.timings);
             setPrayerTz(off.timezone);
             setPrayerAuthority({ kind: "official", label: off.source, sublabel: targetSg });
+            setPrayerFetchedAt(Date.now());
+            return;
+          }
+        } catch { /* fall through */ }
+      }
+
+      // Path 1c — official Diyanet (Turkey)
+      if (trDistrict && validRef) {
+        try {
+          const targetTr = localDateInTz(ref, "Europe/Istanbul");
+          const off = await getDiyanetOfficialTimes({ data: { districtId: trDistrict.id, date: targetTr } });
+          if (off?.ok) {
+            setTimings(off.timings);
+            setPrayerTz(off.timezone);
+            setPrayerAuthority({ kind: "official", label: off.source, sublabel: trDistrict.name });
             setPrayerFetchedAt(Date.now());
             return;
           }
