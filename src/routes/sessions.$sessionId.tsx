@@ -516,26 +516,9 @@ function SessionDetailPageInner() {
       __dedupe_key: `${sessionId}:${flow}`,
       __dedupe_ms: 3000,
     });
-    // Optimistic: add a synthetic participant immediately so the capacity bar
-    // and CTA flip before the network round-trip resolves.
-    const prev = qc.getQueryData<any>(["session", sessionId]);
-    if (prev && me?.id) {
-      const optimistic = {
-        id: `optimistic-${me.id}`,
-        user_id: me.id,
-        status: joinedCount < (s.capacity ?? 0) ? "joined" : "waitlist",
-        joined_at: new Date().toISOString(),
-        profiles: { display_name: "You", avatar_url: null, username: null },
-      };
-      qc.setQueryData(["session", sessionId], {
-        ...prev,
-        participants: [...(prev.participants ?? []), optimistic],
-      });
-    }
     try {
       const r: any = await join({ data: { id: sessionId } });
       if (r?.error) {
-        if (prev) qc.setQueryData(["session", sessionId], prev);
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
           toast.error("Sign in required", {
@@ -577,8 +560,6 @@ function SessionDetailPageInner() {
         setJoinedScene("joined-free");
       }
     } catch (e: any) {
-      // Roll back optimistic update.
-      if (prev) qc.setQueryData(["session", sessionId], prev);
       if (isApprovalRequiredError(e?.message)) {
         // The host may have toggled the session to Request Approval (or
         // revoked an earlier approval) between render and tap. Pull the
@@ -1534,11 +1515,14 @@ function ParticipantsSection({
     .map((p) => p.user_id)
     .filter((id): id is string => !!id && id !== meId);
   const { data: mutualMap } = useMutualContext(otherIds);
+  const activeRosterParticipants = participants.filter(
+    (p) => p.status === "joined" || p.status === "attended",
+  );
 
   // Reliability lookup — host-only, batched, derived from the same DIS signal
   // the canonical reputation engine uses. Read-only chip on each pill.
   const reliabilityFn = useServerFn(getRosterReliability);
-  const rosterIds = participants
+  const rosterIds = activeRosterParticipants
     .map((p) => p.user_id)
     .filter((id): id is string => !!id);
   const { data: reliabilityMap } = useQuery({
@@ -1573,7 +1557,7 @@ function ParticipantsSection({
   return (
     <>
       <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        Players ({participants.length})
+        Participants ({participants.length})
       </h3>
       {isHost && (
         <div

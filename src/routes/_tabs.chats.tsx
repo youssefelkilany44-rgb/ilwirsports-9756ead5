@@ -636,7 +636,7 @@ async function fetchChats(): Promise<ChatRow[]> {
       .from("session_participants")
       .select(`session_id, status, sessions!inner(${sessionCols})`)
       .eq("user_id", uid)
-      .in("status", ["joined", "kicked"])
+      .in("status", ["joined", "attended", "kicked"])
       .limit(60),
     // Club chats: not yet wired to a real messages/reads schema.
     // We deliberately do NOT seed empty "No messages yet" club rows into the

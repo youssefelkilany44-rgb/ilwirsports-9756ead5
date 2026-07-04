@@ -91,7 +91,7 @@ async function computeTotal(uid: string): Promise<number> {
       .from("session_participants")
       .select("session_id, status, sessions!inner(id, status, chat_status, end_at, start_at)")
       .eq("user_id", uid)
-      .eq("status", "joined")
+      .in("status", ["joined", "attended"])
       .limit(200),
   ]);
   const sessionIds = Array.from(
