@@ -183,41 +183,35 @@ function AdminAnalyticsPage() {
 
   // Cohort-based filter: a user belongs to the selected window based on when
   // they FIRST ENTERED the funnel (first onboarding_step_viewed) — NOT on
-  // per-event timestamps. Once a user is in-cohort, ALL of their events count
-  // (so a user who started in-window but never completed still shows up as
-  // dropped-off at their last-reached step, and a user who started in-window
-  // and completed the next day still counts as completed).
-  const filteredRows = useMemo(() => {
+  // per-event timestamps. Once a user is in-cohort, ALL of their events count.
+  const primaryBundle = useMemo(() => {
     if (!rows) return null;
     const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
     const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
-
-    const uidOf = (r: Row) =>
-      r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
-    // First entry = earliest onboarding_step_viewed per user; fallback to
-    // earliest event of any kind so partial telemetry still cohorts.
-    const firstEntryByUid = new Map<string, number>();
-    for (const r of rows) {
-      if (r.name !== "onboarding_step_viewed") continue;
-      const uid = uidOf(r);
-      const t = new Date(r.created_at).getTime();
-      const prev = firstEntryByUid.get(uid);
-      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
-    }
-    for (const r of rows) {
-      const uid = uidOf(r);
-      if (firstEntryByUid.has(uid)) continue;
-      const t = new Date(r.created_at).getTime();
-      const prev = firstEntryByUid.get(uid);
-      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
-    }
-
-    const cohortUids = new Set<string>();
-    for (const [uid, entry] of firstEntryByUid.entries()) {
-      if (entry >= fromMs && entry <= toMs) cohortUids.add(uid);
-    }
-    return rows.filter((r) => cohortUids.has(uidOf(r)));
+    return buildCohort(rows, fromMs, toMs);
   }, [rows, filterFrom, filterTo]);
+  const filteredRows = primaryBundle?.rows ?? null;
+
+  const dailySeries = useMemo(
+    () => (primaryBundle ? buildDailySeries(primaryBundle, filterFrom, filterTo) : []),
+    [primaryBundle, filterFrom, filterTo],
+  );
+
+  const compareBundle = useMemo(() => {
+    if (!rows || !compareEnabled) return null;
+    const fromMs = compareFrom ? new Date(compareFrom).getTime() : -Infinity;
+    const toMs = compareTo ? new Date(compareTo).getTime() + 86_399_000 : Infinity;
+    return buildCohort(rows, fromMs, toMs);
+  }, [rows, compareEnabled, compareFrom, compareTo]);
+
+  const primarySummary = useMemo(
+    () => (primaryBundle ? summarizeCohort(primaryBundle) : null),
+    [primaryBundle],
+  );
+  const compareSummary = useMemo(
+    () => (compareBundle ? summarizeCohort(compareBundle) : null),
+    [compareBundle],
+  );
 
   const funnel = useMemo(() => {
     if (!filteredRows) return null;
