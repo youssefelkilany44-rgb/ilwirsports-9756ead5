@@ -1094,41 +1094,113 @@ function UserDebugPanel({
             </ul>
           </div>
           <div>
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
-              <span>Events ({data.counts.total})</span>
-              <span>{data.counts.unique_names} unique names</span>
-            </div>
-            <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
-              <table className="w-full text-left font-mono text-[10px]">
-                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
-                  <tr>
-                    <th className="px-2 py-1">When</th>
-                    <th className="px-2 py-1">Event</th>
-                    <th className="px-2 py-1">Props</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.events.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
-                        No onboarding events for this user.
-                      </td>
-                    </tr>
-                  )}
-                  {data.events.map((e: any, i: number) => (
-                    <tr key={i} className="border-t border-emerald-900/30">
-                      <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
-                        {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
-                      </td>
-                      <td className="px-2 py-1 text-emerald-100">{e.name}</td>
-                      <td className="px-2 py-1 text-emerald-200/70">
-                        {JSON.stringify(e.props)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {(() => {
+              const events: any[] = data.events ?? [];
+              const hasCompleted = events.some((e) => e.name === "onboarding_completed");
+              const sportsInEvents = Array.from(
+                new Set(
+                  events
+                    .map((e) => String(e.props?.sport ?? ""))
+                    .filter(Boolean),
+                ),
+              ).sort();
+              const completionMatch =
+                qfCompletion === "all" ||
+                (qfCompletion === "completed" && hasCompleted) ||
+                (qfCompletion === "not_completed" && !hasCompleted);
+              const filtered = !completionMatch
+                ? []
+                : events.filter((e) => {
+                    if (qfStep !== "all") {
+                      const s = Number(e.props?.step ?? NaN);
+                      if (s !== Number(qfStep)) return false;
+                    }
+                    if (qfSport !== "all") {
+                      if (String(e.props?.sport ?? "") !== qfSport) return false;
+                    }
+                    return true;
+                  });
+              return (
+                <>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-widest text-emerald-200/50">Quick filters</span>
+                    <select
+                      value={qfStep}
+                      onChange={(e) => setQfStep(e.target.value)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any step</option>
+                      {ONBOARDING_STEPS.map((s) => (
+                        <option key={s.key} value={s.index}>Step {s.index + 1}. {s.founderLabel}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={qfSport}
+                      onChange={(e) => setQfSport(e.target.value)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any sport</option>
+                      {sportsInEvents.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={qfCompletion}
+                      onChange={(e) => setQfCompletion(e.target.value as any)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any completion</option>
+                      <option value="completed">Completed only</option>
+                      <option value="not_completed">Not completed only</option>
+                    </select>
+                    {(qfStep !== "all" || qfSport !== "all" || qfCompletion !== "all") && (
+                      <button
+                        type="button"
+                        onClick={() => { setQfStep("all"); setQfSport("all"); setQfCompletion("all"); }}
+                        className="rounded border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-200/70 hover:bg-emerald-900/30"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
+                    <span>Events ({filtered.length} of {data.counts.total})</span>
+                    <span>{data.counts.unique_names} unique names</span>
+                  </div>
+                  <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
+                    <table className="w-full text-left font-mono text-[10px]">
+                      <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                        <tr>
+                          <th className="px-2 py-1">When</th>
+                          <th className="px-2 py-1">Event</th>
+                          <th className="px-2 py-1">Props</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.length === 0 && (
+                          <tr>
+                            <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
+                              No events match the current filters.
+                            </td>
+                          </tr>
+                        )}
+                        {filtered.map((e: any, i: number) => (
+                          <tr key={i} className="border-t border-emerald-900/30">
+                            <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                              {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
+                            </td>
+                            <td className="px-2 py-1 text-emerald-100">{e.name}</td>
+                            <td className="px-2 py-1 text-emerald-200/70">
+                              {JSON.stringify(e.props)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
