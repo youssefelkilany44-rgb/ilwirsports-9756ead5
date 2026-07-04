@@ -516,26 +516,9 @@ function SessionDetailPageInner() {
       __dedupe_key: `${sessionId}:${flow}`,
       __dedupe_ms: 3000,
     });
-    // Optimistic: add a synthetic participant immediately so the capacity bar
-    // and CTA flip before the network round-trip resolves.
-    const prev = qc.getQueryData<any>(["session", sessionId]);
-    if (prev && me?.id) {
-      const optimistic = {
-        id: `optimistic-${me.id}`,
-        user_id: me.id,
-        status: joinedCount < (s.capacity ?? 0) ? "joined" : "waitlist",
-        joined_at: new Date().toISOString(),
-        profiles: { display_name: "You", avatar_url: null, username: null },
-      };
-      qc.setQueryData(["session", sessionId], {
-        ...prev,
-        participants: [...(prev.participants ?? []), optimistic],
-      });
-    }
     try {
       const r: any = await join({ data: { id: sessionId } });
       if (r?.error) {
-        if (prev) qc.setQueryData(["session", sessionId], prev);
         track("join_failed", { session_id: sessionId, flow, error: r.error });
         if (r.error === "UNAUTHORIZED") {
           toast.error("Sign in required", {
