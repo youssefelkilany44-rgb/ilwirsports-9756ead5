@@ -9,7 +9,9 @@ import {
   toggleDuaBookmark,
   updateDeenSettings,
 } from "@/lib/deen.functions";
-import { getPrayerTimes, type PrayerTime } from "@/lib/prayer-times.functions";
+import { type PrayerTime } from "@/lib/prayer-times.functions";
+import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
+
 import { useApp } from "@/lib/store";
 import { haptic, milestoneHaptic, setHapticEnabled } from "@/lib/haptics";
 import { Skeleton } from "@/components/ui/skeleton";
