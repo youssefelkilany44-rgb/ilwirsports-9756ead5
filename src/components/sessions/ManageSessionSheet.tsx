@@ -47,6 +47,7 @@ import {
   type VenueDraftSnapshot,
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { sessionLockCopy } from "@/lib/session-lock-copy";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import {
@@ -170,6 +171,7 @@ function MenuView({
   const qc = useQueryClient();
   const toggleLock = useServerFn(toggleSessionJoinLock);
   const locked = !!session.joins_locked;
+  const lockCopy = sessionLockCopy(session as any, "host");
 
   // Server-truth only: no optimistic flip. The persisted joins_locked value
   // stays as-is until the server confirms and we invalidate the session query.
@@ -234,8 +236,16 @@ function MenuView({
     {
       icon: MessageSquareText,
       label: "Post player note",
-      hint: "System chat card + Change History + notify joined/attended/waitlist",
-      onClick: () => openEditor("communication"),
+      hint: lockCopy.actionDisabledReason
+        ? lockCopy.actionDisabledReason
+        : "System chat card + Change History + notify joined/attended/waitlist",
+      onClick: () => {
+        if (lockCopy.actionDisabledReason) {
+          toast.message(lockCopy.actionDisabledReason);
+          return;
+        }
+        openEditor("communication");
+      },
     },
 
     {
@@ -528,7 +538,7 @@ function UnifiedEditorView({
     { key: "essentials", label: "Essentials", status: "active" },
     { key: "schedule", label: "Schedule", status: "active" },
     { key: "communication", label: "Communication", status: "active" },
-    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Venue editor · Available next update" },
+    { key: "venue", label: "Venue", status: "deferred", deferredCopy: "Open “Update venue” from the Manage menu" },
     { key: "history", label: "History", status: "deferred", deferredCopy: "Open Change History from the Manage menu" },
     { key: "danger", label: "Danger zone", status: "deferred", deferredCopy: "Cancel session lives in the Manage menu" },
   ];
