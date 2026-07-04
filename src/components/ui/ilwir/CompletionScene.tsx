@@ -269,19 +269,19 @@ export function CompletionScene({
             className="relative z-10 flex min-h-full flex-col items-center justify-start px-8 pb-8 text-center sm:justify-center"
             style={{ paddingTop: "calc(env(safe-area-inset-top) + 2rem)" }}
           >
-            {/* Icon medallion */}
+            {/* Icon medallion — spring/scale on default, opacity-only under reduced motion */}
             <motion.div
-              initial={{ scale: 0.5, opacity: 0, rotate: -8 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 18, mass: 0.7 }}
+              initial={reduced ? { opacity: 0 } : { scale: 0.5, opacity: 0, rotate: -8 }}
+              animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1, rotate: 0 }}
+              transition={reduced ? { duration: 0.18 } : { type: "spring", stiffness: 260, damping: 18, mass: 0.7 }}
               className="relative grid h-24 w-24 place-items-center rounded-full"
               style={{
                 background: `radial-gradient(circle at 30% 25%, ${t.ring}30, transparent 70%), linear-gradient(135deg, ${t.primary}, ${t.secondary})`,
                 boxShadow: `0 0 60px ${t.ring}66, 0 0 120px ${t.primary}40, inset 0 0 0 1px ${t.ring}55`,
               }}
             >
-              {/* Ripple rings */}
-              {[0, 1, 2].map((i) => (
+              {/* Ripple rings — skipped under reduced motion */}
+              {!reduced && [0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
                   aria-hidden
@@ -302,9 +302,9 @@ export function CompletionScene({
 
             {eyebrow && (
               <motion.p
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.18, duration: dur.base, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.18 } : { delay: 0.18, duration: dur.base, ease: ease.spring }}
                 className="mt-7 text-[10px] font-bold uppercase tracking-[0.36em]"
                 style={{ color: t.ring }}
               >
@@ -313,9 +313,9 @@ export function CompletionScene({
             )}
 
             <motion.h2
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.24, duration: dur.slow, ease: ease.spring }}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+              animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              transition={reduced ? { duration: 0.2 } : { delay: 0.24, duration: dur.slow, ease: ease.spring }}
               className="mt-3 max-w-[18ch] font-display text-3xl font-black leading-tight text-pearl"
               style={{ textShadow: `0 0 30px ${t.primary}55` }}
             >
@@ -324,9 +324,9 @@ export function CompletionScene({
 
             {subtitle && (
               <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.34, duration: dur.slow, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.2 } : { delay: 0.34, duration: dur.slow, ease: ease.spring }}
                 className="mt-3 max-w-[28ch] text-sm leading-relaxed text-mist"
               >
                 {subtitle}
@@ -335,9 +335,9 @@ export function CompletionScene({
 
             {children && (
               <motion.div
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.46, duration: dur.slow, ease: ease.spring }}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                transition={reduced ? { duration: 0.22 } : { delay: 0.46, duration: dur.slow, ease: ease.spring }}
                 className="mt-6 w-full max-w-sm sm:mt-8"
               >
                 {children}
