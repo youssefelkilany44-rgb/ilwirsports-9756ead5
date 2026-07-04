@@ -8,18 +8,8 @@ import {
 } from "@/lib/leaflet-resize";
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
-import {
-  isLikelySingapore,
-  isValidIanaTimezone,
-  localDateInTz,
-  resolveDiyanetDistrict,
-  resolveJakimZone,
-  resolvePrayerMethod,
-  type PrayerMethod,
-} from "@/lib/prayer-reference";
-import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
-import { getMuisOfficialTimes } from "@/lib/prayer-muis.functions";
-import { getDiyanetOfficialTimes } from "@/lib/prayer-diyanet.functions";
+import type { PrayerMethod } from "@/lib/prayer-reference";
+import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
@@ -546,122 +536,41 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times — Batch 1D+:
-  //  1. Malaysia mapped JAKIM zone → official e-Solat (period=week, target
-  //     date computed in Asia/KL from session startAt so midnight-crossing
-  //     sessions get the correct calendar day).
-  //  2. Singapore box → official MUIS (target date in Asia/Singapore).
-  //  3. Everything else / any upstream failure → deterministic AlAdhan
-  //     calculation method labelled as CALCULATED REFERENCE.
-  // Stale state is cleared on every coord/startAt change.
+  // Prayer times — Batch 1D+ FINAL: single canonical service. The composed
+  // authority plan (JAKIM → MUIS → Diyanet mirror → AlAdhan calculated) lives
+  // in `src/lib/prayer-canonical.ts` and is shared with the Deen tab and any
+  // future prayer surface. Do NOT re-introduce authority-selection logic here.
   useEffect(() => {
     setTimings(null);
     setPrayerTz(null);
     setPrayerFetchedAt(null);
     setPrayerAuthority(null);
-    const method = resolvePrayerMethod(lat, lng);
-    setPrayerMethod(method);
-    const jakimZone = resolveJakimZone(lat, lng);
-    const sgVenue = isLikelySingapore(lat, lng);
-    const trDistrict = resolveDiyanetDistrict(lat, lng);
+    setPrayerMethod(null);
 
-    const ref = startAt ? new Date(startAt) : new Date();
-    const validRef = !Number.isNaN(ref.getTime());
     const ctrl = new AbortController();
+    let cancelled = false;
     (async () => {
-      // Path 1a — official JAKIM (Malaysia)
-      if (jakimZone && validRef) {
-        try {
-          const targetKl = localDateInTz(ref, "Asia/Kuala_Lumpur");
-          const off = await getJakimOfficialTimes({ data: { zone: jakimZone.code, date: targetKl } });
-          if (off?.ok) {
-            setTimings(off.timings);
-            setPrayerTz(off.timezone);
-            setPrayerAuthority({
-              kind: "official",
-              label: off.source,
-              sublabel: `zone ${jakimZone.code}`,
-            });
-            setPrayerFetchedAt(Date.now());
-            return;
-          }
-        } catch { /* fall through */ }
-      }
-
-      // Path 1b — official MUIS (Singapore)
-      if (sgVenue && validRef) {
-        try {
-          const targetSg = localDateInTz(ref, "Asia/Singapore");
-          const off = await getMuisOfficialTimes({ data: { date: targetSg } });
-          if (off?.ok) {
-            setTimings(off.timings);
-            setPrayerTz(off.timezone);
-            setPrayerAuthority({ kind: "official", label: off.source, sublabel: targetSg });
-            setPrayerFetchedAt(Date.now());
-            return;
-          }
-        } catch { /* fall through */ }
-      }
-
-      // Path 1c — Diyanet (Turkey). Fetched from the public ezanvakti mirror
-      // (ezanvakti.emushaf.net), which is NOT the official Diyanet API. We
-      // therefore surface these timings as a calculation reference, never as
-      // "official". If the mirror fails, we fall through to AlAdhan below.
-      if (trDistrict && validRef) {
-        try {
-          const targetTr = localDateInTz(ref, "Europe/Istanbul");
-          const off = await getDiyanetOfficialTimes({ data: { districtId: trDistrict.id, date: targetTr } });
-          if (off?.ok) {
-            setTimings(off.timings);
-            setPrayerTz(off.timezone);
-            setPrayerAuthority({ kind: "calculated", method: { id: 13, name: `Diyanet method · ${trDistrict.name}` } });
-            setPrayerFetchedAt(Date.now());
-            return;
-          }
-        } catch { /* fall through */ }
-      }
-
-      // Path 2 — calculated reference via AlAdhan
       try {
-        if (!validRef) return;
-        const yyyy = ref.getUTCFullYear();
-        const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
-        const dd = String(ref.getUTCDate()).padStart(2, "0");
-        const utcDate = `${dd}-${mm}-${yyyy}`;
-        const url = `https://api.aladhan.com/v1/timings/${utcDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`;
-        const r = await fetch(url, { signal: ctrl.signal });
-        if (!r.ok) return;
-        const j = await r.json();
-        const tz: string | null = j?.data?.meta?.timezone ?? null;
-        const validTz = isValidIanaTimezone(tz) ? tz : null;
-
-        if (validTz) {
-          const localYmd = localDateInTz(ref, validTz);
-          const [ly, lm, ld] = localYmd.split("-");
-          const localDate = `${ld}-${lm}-${ly}`;
-          if (localDate !== utcDate) {
-            const r2 = await fetch(
-              `https://api.aladhan.com/v1/timings/${localDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`,
-              { signal: ctrl.signal },
-            );
-            if (r2.ok) {
-              const j2 = await r2.json();
-              setTimings(j2?.data?.timings ?? null);
-              setPrayerTz(validTz);
-              setPrayerAuthority({ kind: "calculated", method });
-              setPrayerFetchedAt(Date.now());
-              return;
-            }
-          }
-        }
-        setTimings(j?.data?.timings ?? null);
-        setPrayerTz(validTz);
-        setPrayerAuthority({ kind: "calculated", method });
-        setPrayerFetchedAt(Date.now());
-      } catch { /* silent */ }
+        const result = await getCanonicalPrayerTimes({ lat, lng, at: startAt, signal: ctrl.signal });
+        if (cancelled) return;
+        setTimings(result.timings);
+        setPrayerTz(result.timezone);
+        setPrayerFetchedAt(result.fetchedAt);
+        setPrayerAuthority(
+          result.authority.kind === "official"
+            ? { kind: "official", label: result.authority.label, sublabel: result.authority.sublabel }
+            : { kind: "calculated", method: result.authority.method },
+        );
+        setPrayerMethod(result.authority.kind === "calculated" ? result.authority.method : null);
+      } catch { /* silent — UI renders the empty prayer state */ }
     })();
-    return () => ctrl.abort();
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+    };
   }, [lat, lng, startAt]);
+
+
 
   // Nearest mosque
   useEffect(() => {
