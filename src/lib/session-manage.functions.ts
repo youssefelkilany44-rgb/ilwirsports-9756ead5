@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { LOCK_REASONS } from "@/lib/session-lock-copy";
 
 
 type Priority = "low" | "medium" | "high";
@@ -599,8 +600,8 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
     if (sessErr) throw new Error(sessErr.message);
     if (!sess) throw new Error("Session not found");
     if (sess.host_id !== userId) throw new Error("Only the host can post a player note");
-    if (sess.status === "cancelled") throw new Error("Session is cancelled");
-    if (sess.joins_locked) throw new Error("Session is locked — reopen to post a player note");
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.postNote);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.postNote);
 
     // Atomic durable writes (change log + system chat card) inside one txn.
     const { data: result, error } = await supabase.rpc(

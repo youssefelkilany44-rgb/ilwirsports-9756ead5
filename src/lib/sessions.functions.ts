@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { LOCK_REASONS } from "@/lib/session-lock-copy";
 import { sanitizePlayFormat } from "@/lib/play-format";
 import {
   sanitizeSportSettings,
@@ -1204,8 +1205,11 @@ export const createSessionInvite = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     // Authorize: must be host
     const { data: sess } = await supabase
-      .from("sessions").select("host_id").eq("id", data.session_id).single();
+      .from("sessions").select("host_id, joins_locked, status").eq("id", data.session_id).single();
     if (!sess || sess.host_id !== userId) throw new Error("Only the host can create invites");
+    // Lock/cancel gate — mirrors the invite UI exactly (session-lock-copy).
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.createInvite);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.createInvite);
 
     const row: Record<string, unknown> = {
       session_id: data.session_id,
@@ -1260,13 +1264,15 @@ export const ensureSessionShareInvite = createServerFn({ method: "POST" })
 
     const { data: sess } = await supabase
       .from("sessions")
-      .select("host_id, visibility")
+      .select("host_id, visibility, joins_locked, status")
       .eq("id", data.session_id)
       .maybeSingle();
     if (!sess) throw new Error("Session not found");
     if (sess.host_id !== userId) {
       throw new Error("Only the host can mint share invites");
     }
+    if (sess.status === "cancelled") throw new Error(LOCK_REASONS.cancelled.shareInvite);
+    if (sess.joins_locked) throw new Error(LOCK_REASONS.locked.shareInvite);
 
     const nowIso = new Date().toISOString();
 
