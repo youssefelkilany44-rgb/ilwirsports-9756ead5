@@ -44,3 +44,46 @@ describe("sessionLockCopy — unified lock/cancel messaging", () => {
     );
   });
 });
+
+describe("sessionLockCopy — invariance across venue + schedule changes", () => {
+  const base = { joins_locked: true, status: "scheduled" as const };
+
+  it("stays locked when the venue changes (venue does not unlock joins)", () => {
+    const before = sessionLockCopy({ ...base, venue_id: "v1" } as any);
+    const after = sessionLockCopy({ ...base, venue_id: "v2" } as any);
+    expect(after.badge).toBe(before.badge);
+    expect(after.description).toBe(before.description);
+    expect(after.actionDisabledReason).toBe(before.actionDisabledReason);
+  });
+
+  it("stays locked across a cross-midnight reschedule", () => {
+    const before = sessionLockCopy({
+      ...base,
+      start_at: "2026-07-04T22:00:00Z",
+      end_at: "2026-07-05T00:30:00Z",
+    } as any);
+    const after = sessionLockCopy({
+      ...base,
+      start_at: "2026-07-05T23:30:00Z",
+      end_at: "2026-07-06T01:00:00Z",
+    } as any);
+    expect(after).toEqual(before);
+  });
+
+  it("unlocking after a reschedule flips eligibility immediately", () => {
+    const locked = sessionLockCopy({
+      joins_locked: true,
+      status: "scheduled",
+      start_at: "2026-07-05T23:30:00Z",
+    } as any);
+    const unlocked = sessionLockCopy({
+      joins_locked: false,
+      status: "scheduled",
+      start_at: "2026-07-05T23:30:00Z",
+    } as any);
+    expect(locked.isBlocked).toBe(true);
+    expect(unlocked.isBlocked).toBe(false);
+    expect(unlocked.actionDisabledReason).toBeNull();
+  });
+});
+
