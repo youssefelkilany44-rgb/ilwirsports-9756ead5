@@ -543,29 +543,43 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times — CALCULATION REFERENCE only. Method is picked from venue
-  // coordinates by `resolvePrayerMethod` (no free-text country inference,
-  // no browser-timezone heuristics). We invalidate stale state whenever the
-  // venue coordinates or session start change so we never render a prior
-  // venue's timings against the current venue. The upstream response is
-  // treated as calculated reference and never labelled "official".
+  // Prayer times — Batch 1D:
+  //  1. If the venue coordinate resolves to a mapped JAKIM zone AND the
+  //     official e-Solat public API returns a valid response, use it and
+  //     label as OFFICIAL (JAKIM · zone <CODE>). Timezone is Asia/KL.
+  //  2. Otherwise fall back to the deterministic AlAdhan calculation method
+  //     picked by `resolvePrayerMethod` and label as CALCULATED REFERENCE.
+  // We invalidate stale state on every coord/startAt change so a prior
+  // venue's timings never render against the current venue.
   useEffect(() => {
-    // Invalidate immediately so a stale prayer strip from a previous venue
-    // never shows against the new coordinates.
     setTimings(null);
     setPrayerTz(null);
     setPrayerFetchedAt(null);
+    setPrayerAuthority(null);
     const method = resolvePrayerMethod(lat, lng);
     setPrayerMethod(method);
+    const jakimZone = resolveJakimZone(lat, lng);
 
     const ctrl = new AbortController();
     (async () => {
+      // Path 1 — official JAKIM
+      if (jakimZone) {
+        try {
+          const off = await getJakimOfficialTimes({ data: { zone: jakimZone.code } });
+          if (off?.ok) {
+            setTimings(off.timings);
+            setPrayerTz(off.timezone);
+            setPrayerAuthority({ kind: "official", label: off.source, zone: jakimZone });
+            setPrayerFetchedAt(Date.now());
+            return;
+          }
+        } catch { /* fall through to calculated */ }
+      }
+
+      // Path 2 — calculated reference via AlAdhan
       try {
         const ref = startAt ? new Date(startAt) : new Date();
         if (Number.isNaN(ref.getTime())) return;
-        // Fetch first with the venue's *approximate* local date (UTC-derived
-        // fallback). Once the authority returns a valid IANA timezone we
-        // refetch with the venue-local calendar date if it differs.
         const yyyy = ref.getUTCFullYear();
         const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
         const dd = String(ref.getUTCDate()).padStart(2, "0");
@@ -577,10 +591,8 @@ export function PremiumSessionMap(props: Props) {
         const tz: string | null = j?.data?.meta?.timezone ?? null;
         const validTz = isValidIanaTimezone(tz) ? tz : null;
 
-        // If we now have a real venue IANA timezone and the venue-local date
-        // differs from the UTC-derived date we used, refetch once with the
-        // correct venue-local date so midnight-crossing sessions land on the
-        // right calendar day.
+        // Refetch once against venue-local calendar date for midnight-cross
+        // sessions once we have a verified IANA tz.
         if (validTz) {
           const localYmd = localDateInTz(ref, validTz);
           const [ly, lm, ld] = localYmd.split("-");
@@ -594,6 +606,7 @@ export function PremiumSessionMap(props: Props) {
               const j2 = await r2.json();
               setTimings(j2?.data?.timings ?? null);
               setPrayerTz(validTz);
+              setPrayerAuthority({ kind: "calculated", method });
               setPrayerFetchedAt(Date.now());
               return;
             }
@@ -601,6 +614,7 @@ export function PremiumSessionMap(props: Props) {
         }
         setTimings(j?.data?.timings ?? null);
         setPrayerTz(validTz);
+        setPrayerAuthority({ kind: "calculated", method });
         setPrayerFetchedAt(Date.now());
       } catch { /* silent */ }
     })();
