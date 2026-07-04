@@ -730,12 +730,13 @@ export function PremiumSessionMap(props: Props) {
   };
   const t = toneClasses[riskTone];
 
-  const directionsHref = buildVenueDirectionsUrl({
-    latitude: lat,
-    longitude: lng,
-    venueName: venueName ?? title,
+  const directionsLink = getVenueDirectionsLink({
+    ...EMPTY_VENUE_DRAFT,
+    name: venueName ?? title ?? null,
     formattedAddress: venueAddress ?? null,
+    coordinates: toVenueCoordinates(lat, lng),
   });
+  const directionsHref = directionsLink.available ? directionsLink.href : null;
 
   return (
     <div className="relative">
