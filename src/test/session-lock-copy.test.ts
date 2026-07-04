@@ -97,3 +97,56 @@ describe("sessionLockCopy — invariance across venue + schedule changes", () =>
   });
 });
 
+describe("sessionLockCopy — server/UI parity for every communication mutation", () => {
+  const mutations: CommunicationMutation[] = ["postNote", "createInvite", "shareInvite"];
+
+  it("open session: every mutation is allowed (null reason)", () => {
+    const c = sessionLockCopy({ joins_locked: false, status: "scheduled" });
+    for (const m of mutations) expect(c.reasonFor(m)).toBeNull();
+  });
+
+  it("locked session: each mutation returns the exact server throw string", () => {
+    const c = sessionLockCopy({ joins_locked: true, status: "scheduled" });
+    for (const m of mutations) {
+      expect(c.reasonFor(m)).toBe(LOCK_REASONS.locked[m]);
+    }
+  });
+
+  it("cancelled session: each mutation returns the exact cancelled throw string", () => {
+    const c = sessionLockCopy({ joins_locked: false, status: "cancelled" });
+    for (const m of mutations) {
+      expect(c.reasonFor(m)).toBe(LOCK_REASONS.cancelled[m]);
+    }
+  });
+
+  it("parity strings are stable across venue changes", () => {
+    const a = sessionLockCopy({ joins_locked: true, status: "scheduled", venue_id: "v1" } as any);
+    const b = sessionLockCopy({ joins_locked: true, status: "scheduled", venue_id: "v2" } as any);
+    for (const m of mutations) expect(a.reasonFor(m)).toBe(b.reasonFor(m));
+  });
+
+  it("parity strings are stable across cross-midnight reschedules", () => {
+    const a = sessionLockCopy({
+      joins_locked: true, status: "scheduled",
+      start_at: "2026-07-04T22:00:00Z", end_at: "2026-07-05T00:30:00Z",
+    } as any);
+    const b = sessionLockCopy({
+      joins_locked: true, status: "scheduled",
+      start_at: "2026-07-05T23:30:00Z", end_at: "2026-07-06T01:00:00Z",
+    } as any);
+    for (const m of mutations) expect(a.reasonFor(m)).toBe(b.reasonFor(m));
+  });
+
+  it("legacy actionDisabledReason equals reasonFor('postNote')", () => {
+    for (const state of [
+      { joins_locked: true, status: "scheduled" },
+      { joins_locked: false, status: "cancelled" },
+      { joins_locked: false, status: "scheduled" },
+    ]) {
+      const c = sessionLockCopy(state);
+      expect(c.actionDisabledReason).toBe(c.reasonFor("postNote"));
+    }
+  });
+});
+
+
