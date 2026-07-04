@@ -302,6 +302,19 @@ function AdminAnalyticsPage() {
     "Step filter (events CSV only)": filterStep,
   };
 
+  const csvMeta = (label: string): (string | number)[][] => [
+    ["# ILWIR Onboarding Analytics export"],
+    ["# Export", label],
+    ["# Cohort window (from)", filterFrom || "—"],
+    ["# Cohort window (to)", filterTo || "—"],
+    ["# Cohort entry definition", COHORT_ENTRY_DEFINITION],
+    ["# Sport filter", filterSport],
+    ["# Step filter (events only)", filterStep],
+    ["# Onboarding manifest version", ONBOARDING_VERSION],
+    ["# Exported at (UTC)", new Date().toISOString()],
+    [],
+  ];
+
   const exportFunnel = () => {
     if (!confirmAdminExport({
       label: "Wizard funnel CSV",
