@@ -13,7 +13,7 @@ import {
 async function assertHost(supabase: any, userId: string, sessionId: string) {
   const { data, error } = await supabase
     .from("sessions")
-    .select("id, host_id, title, start_at, capacity, fee_cents, currency")
+    .select("id, host_id, title, start_at, capacity, fee_cents, currency, include_host")
     .eq("id", sessionId)
     .single();
   if (error || !data) throw new Error("Session not found");
