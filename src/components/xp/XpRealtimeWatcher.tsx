@@ -340,13 +340,27 @@ export function XpRealtimeWatcher() {
       autoCloseMs={4800}
       onDone={handleDone}
     >
-      <button
-        type="button"
-        onClick={() => { try { window.location.assign("/rewards/achievements"); } catch {} }}
-        className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
-      >
-        View badge
-      </button>
+      <div className="flex flex-col items-center gap-4">
+        {current.artUrl && (
+          <img
+            src={current.artUrl}
+            alt={`${current.title} badge`}
+            width={128}
+            height={128}
+            loading="eager"
+            decoding="async"
+            className="h-32 w-32 rounded-2xl border border-emerald-400/25 bg-black/40 object-contain p-2 shadow-[0_0_40px_oklch(0.62_0.16_160/0.35)]"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => { try { window.location.assign(`/rewards/achievements#${current.code}`); } catch {} }}
+          className="w-full rounded-full border border-emerald-400/40 bg-emerald-500/10 px-5 py-2.5 font-display text-xs font-bold uppercase tracking-[0.24em] text-emerald-100 transition hover:bg-emerald-500/20"
+        >
+          View badge
+        </button>
+      </div>
     </CompletionScene>
   );
 }
