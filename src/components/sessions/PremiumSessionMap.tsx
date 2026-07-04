@@ -9,6 +9,7 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  isLikelySingapore,
   isValidIanaTimezone,
   localDateInTz,
   resolveJakimZone,
@@ -17,6 +18,7 @@ import {
   type PrayerMethod,
 } from "@/lib/prayer-reference";
 import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
+import { getMuisOfficialTimes } from "@/lib/prayer-muis.functions";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
