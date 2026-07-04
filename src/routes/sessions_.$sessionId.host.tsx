@@ -1384,7 +1384,7 @@ function ParticipantRow({
             onClick={() => {
               setOpen(false);
               if (p.profiles?.username) {
-                navigate({ to: "/u/$username", params: { username: p.profiles.username } } as never);
+                navigate({ to: "/u/$handle", params: { handle: p.profiles.username } });
               } else {
                 toast.info("Profile unavailable");
               }
