@@ -105,8 +105,10 @@ export function CompletionScene({
     if (feedbackFiredRef.current) return;
     feedbackFiredRef.current = true;
 
+    // Honor OS preference OR ILWIR debug override.
     const reduced =
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false) ||
+      (typeof localStorage !== "undefined" && localStorage.getItem("ilwir.reduce-motion.override") === "1");
     const muted =
       typeof localStorage !== "undefined" &&
       localStorage.getItem("ilwir.muted") === "1";
