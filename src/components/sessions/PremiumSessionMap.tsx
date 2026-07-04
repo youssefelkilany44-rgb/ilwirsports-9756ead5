@@ -12,13 +12,14 @@ import {
   isLikelySingapore,
   isValidIanaTimezone,
   localDateInTz,
+  resolveDiyanetDistrict,
   resolveJakimZone,
   resolvePrayerMethod,
-  type JakimZone,
   type PrayerMethod,
 } from "@/lib/prayer-reference";
 import { getJakimOfficialTimes } from "@/lib/prayer-jakim.functions";
 import { getMuisOfficialTimes } from "@/lib/prayer-muis.functions";
+import { getDiyanetOfficialTimes } from "@/lib/prayer-diyanet.functions";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
