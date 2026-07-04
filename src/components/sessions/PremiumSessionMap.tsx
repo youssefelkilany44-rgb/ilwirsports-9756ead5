@@ -9,6 +9,12 @@ import {
 import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import {
+  isValidIanaTimezone,
+  localDateInTz,
+  resolvePrayerMethod,
+  type PrayerMethod,
+} from "@/lib/prayer-reference";
+import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
   toVenueCoordinates,
@@ -419,6 +425,8 @@ export function PremiumSessionMap(props: Props) {
   const [wxStatus, setWxStatus] = useState<"loading" | "ready" | "error">("loading");
   const [timings, setTimings] = useState<Record<string, string> | null>(null);
   const [prayerTz, setPrayerTz] = useState<string | null>(null);
+  const [prayerMethod, setPrayerMethod] = useState<PrayerMethod | null>(null);
+  const [prayerFetchedAt, setPrayerFetchedAt] = useState<number | null>(null);
   const [mosque, setMosque] = useState<{ name: string; lat: number; lng: number; km: number } | null>(null);
 
   // Device heading (for live compass). Falls back to bearing-from-north.
