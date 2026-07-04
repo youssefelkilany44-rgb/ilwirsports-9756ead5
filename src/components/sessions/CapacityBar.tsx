@@ -14,7 +14,7 @@ export function CapacityBar({ taken, total }: { taken: number; total: number }) 
       </div>
       <div className="flex justify-between text-[10px] uppercase tracking-[0.2em] text-mist">
         <span>
-          {taken}/{total} joined
+          Active roster · {taken}/{total}
         </span>
         <span className={full ? "text-gold" : "text-emerald-glow"}>
           {full ? "Full · waitlist" : `${total - taken} spots left`}
