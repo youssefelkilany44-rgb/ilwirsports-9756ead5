@@ -97,7 +97,7 @@ export const listAuthorizationOutcomes = createServerFn({ method: "GET" })
         payment_id: r.payment_id ?? null,
         session_id: r.session_id ?? null,
       })),
-    ].sort((a, b) => (a.at < b.at ? 1 : -1));
+    ].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(offset, offset + limit);
 
     return {
       rows,
