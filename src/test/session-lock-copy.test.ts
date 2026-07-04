@@ -71,7 +71,13 @@ describe("sessionLockCopy — invariance across venue + schedule changes", () =>
       start_at: "2026-07-05T23:30:00Z",
       end_at: "2026-07-06T01:00:00Z",
     } as any);
-    expect(after).toEqual(before);
+    // reasonFor is a closure — compare structural fields only.
+    const strip = ({ reasonFor: _r, ...rest }: any) => rest;
+    expect(strip(after)).toEqual(strip(before));
+    const mutations: CommunicationMutation[] = ["postNote", "createInvite", "shareInvite"];
+    for (const m of mutations) {
+      expect(after.reasonFor(m)).toBe(before.reasonFor(m));
+    }
   });
 
   it("unlocking after a reschedule flips eligibility immediately", () => {
