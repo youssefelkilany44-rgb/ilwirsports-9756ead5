@@ -181,7 +181,7 @@ function HostDashboard() {
   return (
     <>
     <HostSurfaceGuideSlot routePattern="/sessions/$sessionId/host" />
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-[calc(env(safe-area-inset-bottom)+6rem)]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo={`/sessions/${sessionId}`} />
         <div className="flex-1 min-w-0">
@@ -285,7 +285,7 @@ function HostDashboard() {
       <button
         type="button"
         onClick={() => setEmailOpen(true)}
-        className="fixed bottom-24 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-[#04110d] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.5)]"
+        className="fixed bottom-[calc(env(safe-area-inset-bottom)+6rem)] right-4 z-40 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-[#04110d] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-200 shadow-[0_10px_30px_-10px_rgba(16,185,129,0.5)]"
         aria-label="Email participants"
       >
         <Send className="h-3.5 w-3.5" />
@@ -445,11 +445,10 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
           />
         </div>
         <p className="mt-2 text-[11px] text-mist">
-          {data.grouped.attended.length} of{" "}
-          {data.grouped.attended.length + data.grouped.joined.length} expected
-          checked in
+          {data.grouped.attended.length} checked in from{" "}
+          {data.grouped.attended.length + data.grouped.joined.length} active roster
           {data.grouped.joined.length > 0 && (
-            <> · {data.grouped.joined.length} no-show</>
+            <> · {data.grouped.joined.length} not checked in</>
           )}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -713,7 +712,7 @@ function AuditLogDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.25 }}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background"
+              className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background pt-[env(safe-area-inset-top)]"
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
@@ -738,7 +737,7 @@ function AuditLogDrawer({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4">
+            <div className="flex-1 overflow-y-auto px-5 py-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
               {isLoading ? (
                 <div className="grid place-items-center py-10 text-mist">
                   <Loader2 className="h-5 w-5 animate-spin" />
@@ -1030,7 +1029,7 @@ function People({ data }: { data: any }) {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[85vh] w-full max-w-md flex-col gap-3 rounded-t-3xl border border-border bg-card p-4 sm:rounded-3xl"
+              className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-full max-w-md flex-col gap-3 rounded-t-3xl border border-border bg-card p-4 pb-[max(env(safe-area-inset-bottom),1rem)] sm:rounded-3xl"
             >
               <div className="flex items-center justify-between">
                 <div>

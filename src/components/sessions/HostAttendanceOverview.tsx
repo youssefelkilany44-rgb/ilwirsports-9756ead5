@@ -2,8 +2,8 @@
  * HostAttendanceOverview — host-only at-a-glance RSVP breakdown.
  *
  * Reuses getSessionRsvpSummary (the single canonical reputation/RSVP
- * compute) and highlights confirmed-not-reconfirmed players as
- * "at risk" inside the re-confirm window (≤75m to kickoff).
+ * compute) and highlights confirmed-not-reconfirmed players as needing
+ * re-confirm inside the re-confirm window (≤75m to kickoff).
  *
  * No new tables, no new analytics — pure presentation over the existing
  * server fn.
@@ -60,13 +60,13 @@ export function HostAttendanceOverview({
   }, [startAt]);
   const nearKickoff =
     minsUntilStart != null && minsUntilStart <= RECONFIRM_WINDOW_MIN && minsUntilStart >= -10;
-  const atRiskFaces: RsvpFace[] = summary?.buckets.confirmed_not_reconfirmed ?? [];
-  const atRisk = nearKickoff && atRiskFaces.length > 0;
+  const needsConfirmFaces: RsvpFace[] = summary?.buckets.confirmed_not_reconfirmed ?? [];
+  const needsConfirm = nearKickoff && needsConfirmFaces.length > 0;
 
   return (
     <section
       aria-label="Host attendance overview"
-      className="rounded-3xl border border-border bg-card p-4"
+      className="rounded-3xl border border-border bg-card p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]"
     >
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -75,7 +75,7 @@ export function HostAttendanceOverview({
         </div>
         {summary && (
           <span className="text-[10px] uppercase tracking-wider text-mist">
-            {summary.counts.total} joined
+            Roster {summary.counts.total}
             {summary.min_confirmed != null && (
               <> · min {summary.min_confirmed}{" "}
                 <span className={summary.ready ? "text-emerald-glow" : "text-amber-300"}>
@@ -114,9 +114,9 @@ export function HostAttendanceOverview({
             />
             <Stat
               icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
-              label="At risk (no re-confirm)"
+              label="Needs re-confirm"
               value={summary.counts.confirmed_not_reconfirmed}
-              tone={atRisk ? "amber-alert" : "amber"}
+              tone={needsConfirm ? "amber-alert" : "amber"}
             />
             <Stat
               icon={<Clock className="h-3.5 w-3.5" aria-hidden />}
@@ -138,20 +138,20 @@ export function HostAttendanceOverview({
             />
           </ul>
 
-          {atRisk && (
+          {needsConfirm && (
             <div
               role="alert"
               className="mt-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3"
             >
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-200">
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-                At risk near kickoff ({atRiskFaces.length})
+                Needs re-confirm near kickoff ({needsConfirmFaces.length})
               </p>
               <p className="mt-1 text-[11px] text-amber-100/90">
                 Said yes but hasn't tapped "on my way" inside the {RECONFIRM_WINDOW_MIN}m re-confirm window.
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {atRiskFaces.slice(0, 10).map((f) => (
+                {needsConfirmFaces.slice(0, 10).map((f) => (
                   <div
                     key={f.user_id}
                     className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-background/60 px-2 py-1"
@@ -169,9 +169,9 @@ export function HostAttendanceOverview({
                     </span>
                   </div>
                 ))}
-                {atRiskFaces.length > 10 && (
+                {needsConfirmFaces.length > 10 && (
                   <span className="text-[10px] text-amber-100/80">
-                    +{atRiskFaces.length - 10} more
+                    +{needsConfirmFaces.length - 10} more
                   </span>
                 )}
               </div>

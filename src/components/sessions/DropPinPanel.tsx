@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { VenueMapPicker } from "@/components/sessions/VenueMapPicker";
 import { addHostVenueFn, searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore, haversine } from "@/lib/geo";
-import { formatDistance, formatDriveTime } from "@/lib/venues-utils";
+import { formatDistance } from "@/lib/venues-utils";
 import { track } from "@/lib/analytics";
 
 /**
@@ -624,7 +624,7 @@ export function DropPinPanel({
           : `fixed inset-0 z-[80] flex flex-col bg-[hsl(var(--background))] ilwir-pin-route mode-${mapMode} overflow-hidden`
       }
     >
-      <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain"}>
+      <div className={embedded ? "" : "flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(env(safe-area-inset-bottom)+9rem)]"}>
       <style>{`
         .ilwir-pin-route.mode-dark .leaflet-tile {
           filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
@@ -1009,7 +1009,7 @@ export function DropPinPanel({
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 {distanceKm != null && (
                   <span className="text-emerald-glow font-semibold">
-                    {formatDistance(distanceKm)} · {formatDriveTime(distanceKm)}
+                    {formatDistance(distanceKm)} straight-line
                   </span>
                 )}
                 {accuracyLabel && <span>GPS {accuracyLabel}</span>}
