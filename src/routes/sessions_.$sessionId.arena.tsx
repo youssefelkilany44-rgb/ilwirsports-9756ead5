@@ -649,6 +649,15 @@ function ArenaInner({
   // column briefly. Does NOT touch scoring logic — reads the same values.
   const prevScoresRef = useRef<{ left: number; right: number }>({ left: 0, right: 0 });
   const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
+  type Moment = { id: string; kind: "score" | "buzzer"; text: string; color: string; at: number };
+  const [moments, setMoments] = useState<Moment[]>([]);
+  const pushMoment = useCallback((m: Omit<Moment, "id" | "at">) => {
+    const entry: Moment = { ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now() };
+    setMoments((prev) => [...prev.slice(-4), entry]);
+    window.setTimeout(() => {
+      setMoments((prev) => prev.filter((x) => x.id !== entry.id));
+    }, 5000);
+  }, []);
   useEffect(() => {
     const L = optimisticScore?.left ?? Number(state?.left_score ?? 0);
     const R = optimisticScore?.right ?? Number(state?.right_score ?? 0);
@@ -659,9 +668,13 @@ function ArenaInner({
     prevScoresRef.current = { left: L, right: R };
     if (!side) return;
     setPulseSide(side);
+    const label = side === "left" ? (state?.left_label ?? "Team A") : (state?.right_label ?? "Team B");
+    const color = (side === "left" ? state?.left_color : state?.right_color) ?? "#10b981";
+    pushMoment({ kind: "score", text: `${label.toUpperCase()} SCORE — ${L}–${R}`, color });
     const t = window.setTimeout(() => setPulseSide(null), 700);
     return () => window.clearTimeout(t);
-  }, [optimisticScore, state?.left_score, state?.right_score]);
+  }, [optimisticScore, state?.left_score, state?.right_score, state?.left_label, state?.right_label, state?.left_color, state?.right_color, pushMoment]);
+
 
   function bumpScore(side: "left" | "right", delta: number) {
     safeHaptic(15);
@@ -701,15 +714,31 @@ function ArenaInner({
   // First user gesture also unlocks AudioContext.
   const handleControl = (fn: () => void) => () => { ensureAC(); fn(); };
 
-  // Theme color tokens.
+  // Theme color tokens — tuned for TV/hall readability. Higher-luminance
+  // accents so scores/timer stay legible from >5m in dark, emerald, and
+  // gold themes; darker backgrounds increase contrast against columns.
   const themeTokens = {
-    obsidian: { bg: "#06090a", accent: "#10b981" },
-    emerald: { bg: "#04140d", accent: "#34d399" },
-    gold: { bg: "#0d0a04", accent: "#facc15" },
+    obsidian: { bg: "#04070a", accent: "#34d399", accentSoft: "#a7f3d0" },
+    emerald: { bg: "#02110a", accent: "#6ee7b7", accentSoft: "#d1fae5" },
+    gold: { bg: "#0a0703", accent: "#fde047", accentSoft: "#fef9c3" },
   }[effectiveTheme];
 
   const timerColor =
-    remaining <= 10 ? "#fb7185" : remaining <= 60 ? "#facc15" : themeTokens.accent;
+    remaining <= 10 ? "#fda4af" : remaining <= 60 ? "#fde047" : themeTokens.accent;
+
+  // Buzzer moment — push a visible "FULL TIME · GAME N" chip into the
+  // moments strip whenever setFlashUntil fires. Reads existing state only.
+  const lastBuzzMomentRef = useRef<number>(0);
+  useEffect(() => {
+    if (!flashUntil || flashUntil <= lastBuzzMomentRef.current) return;
+    lastBuzzMomentRef.current = flashUntil;
+    pushMoment({
+      kind: "buzzer",
+      text: `FULL TIME · GAME ${state?.game_number ?? 1}`,
+      color: isGolden ? "#facc15" : themeTokens.accent,
+    });
+  }, [flashUntil, state?.game_number, isGolden, themeTokens.accent, pushMoment]);
+
 
   // SR-only state announcement on transitions only.
   const srMessage =
@@ -877,9 +906,24 @@ function ArenaInner({
               </>
             );
           })()}
-          <span className="rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.24em] text-white/80 tabular-nums">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-display text-[11px] font-black uppercase tracking-[0.32em] tabular-nums shadow-sm"
+            style={{
+              borderColor: `${themeTokens.accent}66`,
+              background: `linear-gradient(180deg, ${themeTokens.accent}22, rgba(0,0,0,0.6))`,
+              color: themeTokens.accentSoft,
+            }}
+            aria-label={`Period: game ${state?.game_number ?? 1}`}
+          >
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 rounded-full ${reducedMotion ? "" : "motion-safe:animate-pulse"}`}
+              style={{ background: themeTokens.accent, boxShadow: `0 0 8px ${themeTokens.accent}` }}
+            />
             GAME {state?.game_number ?? 1}
+
           </span>
+
           <div
             className="flex items-center gap-2 rounded-full border border-white/15 px-2 py-1"
             role="group"
@@ -980,6 +1024,112 @@ function ArenaInner({
       <div className="pointer-events-none absolute bottom-2 right-2 z-20 sm:bottom-3 sm:right-3">
         <ArenaPlayMark variant="corner" reducedMotion={reducedMotion} />
       </div>
+
+      {/* Live "moments" strip — score changes + buzzer moments. Sits under
+          the top bar so it never covers the clock or scores. Auto-clears
+          entries after 5s. Reduced-motion: instant appearance, no slide. */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-[64px] z-20 flex justify-center px-3"
+        aria-live="polite"
+        aria-atomic="false"
+      >
+        <AnimatePresence initial={false}>
+          {moments.length > 0 && (
+            <motion.div
+              key="moments-wrap"
+              initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+              className="flex max-w-[min(92vw,860px)] flex-wrap items-center justify-center gap-1.5"
+            >
+              {moments.map((m) => (
+                <motion.span
+                  key={m.id}
+                  layout={!reducedMotion}
+                  initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 12, scale: 0.9 }}
+                  animate={{ opacity: 1, x: 0, scale: 1 }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -12, scale: 0.95 }}
+                  transition={reducedMotion ? { duration: 0.12 } : transitions.spring}
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-display text-[10px] font-bold uppercase tracking-[0.24em] backdrop-blur-md sm:text-[11px]"
+                  style={{
+                    borderColor: `${m.color}66`,
+                    background: `linear-gradient(180deg, ${m.color}22, rgba(0,0,0,0.65))`,
+                    color: "#ffffff",
+                    textShadow: "0 1px 2px rgba(0,0,0,0.7)",
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className="h-1.5 w-1.5 rounded-full"
+                    style={{ background: m.color, boxShadow: `0 0 8px ${m.color}` }}
+                  />
+                  {m.kind === "buzzer" ? "🔔 " : "⚡ "}
+                  {m.text}
+                </motion.span>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Pre-match lower-third — teams + match title + ILWIR brand. Only
+          appears before the clock has ever started (game 1 + idle) and
+          fades out the instant status flips to running. Positioned near
+          the bottom, above the /play mark and watermark. */}
+      <AnimatePresence>
+        {state?.status === "idle" && Number(state?.game_number ?? 1) === 1 && (
+          <motion.div
+            key="lower-third"
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            transition={reducedMotion ? { duration: 0.15 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-x-0 bottom-16 z-10 flex justify-center px-4 sm:bottom-20"
+            aria-hidden
+          >
+            <div
+              className="flex max-w-[min(94vw,720px)] items-center gap-3 rounded-2xl border px-4 py-2.5 backdrop-blur-md sm:gap-4 sm:px-5 sm:py-3"
+              style={{
+                borderColor: `${themeTokens.accent}55`,
+                background: "linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.75))",
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  className="h-6 w-1 rounded-full sm:h-7"
+                  style={{ background: state?.left_color ?? themeTokens.accent }}
+                />
+                <span className="truncate font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
+                  {state?.left_label ?? "Team A"}
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-col items-center">
+                <span className="font-display text-[9px] font-bold uppercase tracking-[0.32em] text-white/60 sm:text-[10px]">
+                  {(data as any)?.session?.title ?? "ILWIR Arena"}
+                </span>
+                <span
+                  className="mt-0.5 font-display text-[10px] font-black uppercase tracking-[0.3em] sm:text-[11px]"
+                  style={{ color: isGolden ? "#facc15" : themeTokens.accent }}
+                >
+                  ilwirsports.app / play
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                <span className="truncate text-right font-display text-sm font-black uppercase tracking-[0.14em] text-white sm:text-base">
+                  {state?.right_label ?? "Team B"}
+                </span>
+                <span
+                  className="h-6 w-1 rounded-full sm:h-7"
+                  style={{ background: state?.right_color ?? "#f43f5e" }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+
 
       {showProMirrorGate ? (
         <div className="flex flex-1 items-center justify-center p-8">
