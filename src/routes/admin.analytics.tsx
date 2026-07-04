@@ -27,6 +27,8 @@ import {
   ONBOARDING_VERSION,
 } from "@/lib/onboarding-manifest";
 
+type Row = { name: string; props: any; user_id: string | null; created_at: string };
+
 function defaultFromDate(): string {
   const d = new Date(Date.now() - 30 * 86_400_000);
   return d.toISOString().slice(0, 10);
@@ -34,14 +36,117 @@ function defaultFromDate(): string {
 function defaultToDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
+function shiftDate(iso: string, days: number): string {
+  const d = new Date(iso);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
+const COHORT_ENTRY_DEFINITION =
+  "A user is 'in' the window based on their FIRST onboarding_step_viewed event (fallback: earliest event of any kind). Once in-cohort, all of that user's events count regardless of when they occurred.";
+
+function uidOfRow(r: Row): string {
+  return r.user_id ?? "anon:" + ((r.props as any)?.session_id ?? r.created_at);
+}
+
+type CohortBundle = { rows: Row[]; firstEntry: Map<string, number>; cohort: Set<string> };
+
+function buildCohort(rows: Row[], fromMs: number, toMs: number): CohortBundle {
+  const firstEntry = new Map<string, number>();
+  for (const r of rows) {
+    if (r.name !== "onboarding_step_viewed") continue;
+    const uid = uidOfRow(r);
+    const t = new Date(r.created_at).getTime();
+    const prev = firstEntry.get(uid);
+    if (prev == null || t < prev) firstEntry.set(uid, t);
+  }
+  for (const r of rows) {
+    const uid = uidOfRow(r);
+    if (firstEntry.has(uid)) continue;
+    const t = new Date(r.created_at).getTime();
+    const prev = firstEntry.get(uid);
+    if (prev == null || t < prev) firstEntry.set(uid, t);
+  }
+  const cohort = new Set<string>();
+  for (const [uid, t] of firstEntry.entries()) {
+    if (t >= fromMs && t <= toMs) cohort.add(uid);
+  }
+  return { rows: rows.filter((r) => cohort.has(uidOfRow(r))), firstEntry, cohort };
+}
+
+type CohortSummary = {
+  started: number;
+  completed: number;
+  rate: number;
+  stepCounts: { step: number; label: string; count: number; drop: number; dropPct: number }[];
+};
+
+function summarizeCohort(bundle: CohortBundle): CohortSummary {
+  const stepUsers: Record<number, Set<string>> = {};
+  for (const s of ONBOARDING_STEPS) stepUsers[s.index] = new Set();
+  const completed = new Set<string>();
+  for (const r of bundle.rows) {
+    const uid = uidOfRow(r);
+    if (r.name === "onboarding_step_viewed") {
+      const s = Number((r.props as any)?.step ?? -1);
+      if (stepUsers[s]) stepUsers[s].add(uid);
+    } else if (r.name === "onboarding_completed") {
+      completed.add(uid);
+    }
+  }
+  const started = stepUsers[ONBOARDING_STEPS[0]?.index ?? 0]?.size ?? bundle.cohort.size;
+  const stepCounts = ONBOARDING_STEPS.map((s, i) => {
+    const count = stepUsers[s.index]?.size ?? 0;
+    const prev = i === 0 ? count : stepUsers[ONBOARDING_STEPS[i - 1].index]?.size ?? 0;
+    const drop = i === 0 ? 0 : Math.max(0, prev - count);
+    const dropPct = prev ? Math.round((drop / prev) * 100) : 0;
+    return { step: s.index, label: s.founderLabel, count, drop, dropPct };
+  });
+  return {
+    started,
+    completed: completed.size,
+    rate: started ? completed.size / started : 0,
+    stepCounts,
+  };
+}
+
+// Per-day trend series based on FIRST-ENTRY day (Started), completion day
+// (Completed) and daily completion rate (Completed / Started that day).
+function buildDailySeries(bundle: CohortBundle, fromIso: string, toIso: string) {
+  const startedByDay = new Map<string, Set<string>>();
+  const completedByDay = new Map<string, Set<string>>();
+  for (const [uid, t] of bundle.firstEntry.entries()) {
+    if (!bundle.cohort.has(uid)) continue;
+    const day = new Date(t).toISOString().slice(0, 10);
+    if (!startedByDay.has(day)) startedByDay.set(day, new Set());
+    startedByDay.get(day)!.add(uid);
+  }
+  for (const r of bundle.rows) {
+    if (r.name !== "onboarding_completed") continue;
+    const uid = uidOfRow(r);
+    const day = r.created_at.slice(0, 10);
+    if (!completedByDay.has(day)) completedByDay.set(day, new Set());
+    completedByDay.get(day)!.add(uid);
+  }
+  const out: { day: string; started: number; completed: number; rate: number }[] = [];
+  if (!fromIso || !toIso) return out;
+  const start = new Date(fromIso);
+  const end = new Date(toIso);
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const day = d.toISOString().slice(0, 10);
+    const s = startedByDay.get(day)?.size ?? 0;
+    const c = completedByDay.get(day)?.size ?? 0;
+    out.push({ day, started: s, completed: c, rate: s ? c / s : 0 });
+  }
+  return out;
+}
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({ meta: [{ title: "Onboarding Analytics · ILWIR" }] }),
   component: AdminAnalyticsPage,
 });
 
-type Row = { name: string; props: any; user_id: string | null; created_at: string };
+
 
 function AdminAnalyticsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -52,6 +157,9 @@ function AdminAnalyticsPage() {
   const [filterSport, setFilterSport] = useState<string>("all");
   const [debugTarget, setDebugTarget] = useState<string | null>(null);
   const [pendingInspect, setPendingInspect] = useState<string>("");
+  const [compareEnabled, setCompareEnabled] = useState<boolean>(false);
+  const [compareFrom, setCompareFrom] = useState<string>(() => shiftDate(defaultFromDate(), -30));
+  const [compareTo, setCompareTo] = useState<string>(() => shiftDate(defaultToDate(), -30));
 
 
   useEffect(() => {
@@ -75,41 +183,35 @@ function AdminAnalyticsPage() {
 
   // Cohort-based filter: a user belongs to the selected window based on when
   // they FIRST ENTERED the funnel (first onboarding_step_viewed) — NOT on
-  // per-event timestamps. Once a user is in-cohort, ALL of their events count
-  // (so a user who started in-window but never completed still shows up as
-  // dropped-off at their last-reached step, and a user who started in-window
-  // and completed the next day still counts as completed).
-  const filteredRows = useMemo(() => {
+  // per-event timestamps. Once a user is in-cohort, ALL of their events count.
+  const primaryBundle = useMemo(() => {
     if (!rows) return null;
     const fromMs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
     const toMs = filterTo ? new Date(filterTo).getTime() + 86_399_000 : Infinity;
-
-    const uidOf = (r: Row) =>
-      r.user_id ?? "anon:" + (r.props?.session_id ?? r.created_at);
-    // First entry = earliest onboarding_step_viewed per user; fallback to
-    // earliest event of any kind so partial telemetry still cohorts.
-    const firstEntryByUid = new Map<string, number>();
-    for (const r of rows) {
-      if (r.name !== "onboarding_step_viewed") continue;
-      const uid = uidOf(r);
-      const t = new Date(r.created_at).getTime();
-      const prev = firstEntryByUid.get(uid);
-      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
-    }
-    for (const r of rows) {
-      const uid = uidOf(r);
-      if (firstEntryByUid.has(uid)) continue;
-      const t = new Date(r.created_at).getTime();
-      const prev = firstEntryByUid.get(uid);
-      if (prev == null || t < prev) firstEntryByUid.set(uid, t);
-    }
-
-    const cohortUids = new Set<string>();
-    for (const [uid, entry] of firstEntryByUid.entries()) {
-      if (entry >= fromMs && entry <= toMs) cohortUids.add(uid);
-    }
-    return rows.filter((r) => cohortUids.has(uidOf(r)));
+    return buildCohort(rows, fromMs, toMs);
   }, [rows, filterFrom, filterTo]);
+  const filteredRows = primaryBundle?.rows ?? null;
+
+  const dailySeries = useMemo(
+    () => (primaryBundle ? buildDailySeries(primaryBundle, filterFrom, filterTo) : []),
+    [primaryBundle, filterFrom, filterTo],
+  );
+
+  const compareBundle = useMemo(() => {
+    if (!rows || !compareEnabled) return null;
+    const fromMs = compareFrom ? new Date(compareFrom).getTime() : -Infinity;
+    const toMs = compareTo ? new Date(compareTo).getTime() + 86_399_000 : Infinity;
+    return buildCohort(rows, fromMs, toMs);
+  }, [rows, compareEnabled, compareFrom, compareTo]);
+
+  const primarySummary = useMemo(
+    () => (primaryBundle ? summarizeCohort(primaryBundle) : null),
+    [primaryBundle],
+  );
+  const compareSummary = useMemo(
+    () => (compareBundle ? summarizeCohort(compareBundle) : null),
+    [compareBundle],
+  );
 
   const funnel = useMemo(() => {
     if (!filteredRows) return null;
@@ -200,6 +302,19 @@ function AdminAnalyticsPage() {
     "Step filter (events CSV only)": filterStep,
   };
 
+  const csvMeta = (label: string): (string | number)[][] => [
+    ["# ILWIR Onboarding Analytics export"],
+    ["# Export", label],
+    ["# Cohort window (from)", filterFrom || "—"],
+    ["# Cohort window (to)", filterTo || "—"],
+    ["# Cohort entry definition", COHORT_ENTRY_DEFINITION],
+    ["# Sport filter", filterSport],
+    ["# Step filter (events only)", filterStep],
+    ["# Onboarding manifest version", ONBOARDING_VERSION],
+    ["# Exported at (UTC)", new Date().toISOString()],
+    [],
+  ];
+
   const exportFunnel = () => {
     if (!confirmAdminExport({
       label: "Wizard funnel CSV",
@@ -209,6 +324,7 @@ function AdminAnalyticsPage() {
       filters: sharedFilters,
     })) return;
     const data: (string | number)[][] = [
+      ...csvMeta("Wizard funnel CSV"),
       ["Step", "Label", "Users", "Drop", "Drop %"],
     ];
     funnel.steps.forEach((s, i) => {
@@ -228,7 +344,7 @@ function AdminAnalyticsPage() {
       to: filterTo,
       filters: sharedFilters,
     })) return;
-    const data: (string | number)[][] = [["Sport", "Picks", "Dropped", "Drop rate %"]];
+    const data: (string | number)[][] = [...csvMeta("Drop-off CSV"), ["Sport", "Picks", "Dropped", "Drop rate %"]];
     sportRows.forEach((r) =>
       data.push([r.sport, r.picks, r.dropped, Math.round(r.dropRate * 100)]),
     );
@@ -254,6 +370,7 @@ function AdminAnalyticsPage() {
       filters: sharedFilters,
     })) return;
     const data: (string | number)[][] = [
+      ...csvMeta("Events CSV"),
       ["Created At", "Event", "Step", "User ID", "Props"],
     ];
     filtered.forEach((r) => {
@@ -435,6 +552,23 @@ function AdminAnalyticsPage() {
           value={`${stepStart ? Math.round((funnel.completed / stepStart) * 100) : 0}%`}
         />
       </section>
+
+      <TrendChartsSection series={dailySeries} from={filterFrom} to={filterTo} />
+
+      <CompareRangeSection
+        enabled={compareEnabled}
+        setEnabled={setCompareEnabled}
+        primaryFrom={filterFrom}
+        primaryTo={filterTo}
+        compareFrom={compareFrom}
+        compareTo={compareTo}
+        setCompareFrom={setCompareFrom}
+        setCompareTo={setCompareTo}
+        primary={primarySummary}
+        compare={compareSummary}
+      />
+
+      <PerStepDropoffSection summary={primarySummary} />
 
       <section>
         <div className="mb-3 flex items-center justify-between">
@@ -806,6 +940,9 @@ function UserDebugPanel({
   const debugFn = useServerFn(debugUserOnboarding);
   const [input, setInput] = useState(initialInput ?? "");
   const [highlight, setHighlight] = useState<null | "client" | "motivation">(null);
+  const [qfStep, setQfStep] = useState<string>("all");
+  const [qfSport, setQfSport] = useState<string>("all");
+  const [qfCompletion, setQfCompletion] = useState<"all" | "completed" | "not_completed">("all");
   useEffect(() => {
     if (initialInput) setInput(initialInput);
   }, [initialInput]);
@@ -957,41 +1094,113 @@ function UserDebugPanel({
             </ul>
           </div>
           <div>
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
-              <span>Events ({data.counts.total})</span>
-              <span>{data.counts.unique_names} unique names</span>
-            </div>
-            <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
-              <table className="w-full text-left font-mono text-[10px]">
-                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
-                  <tr>
-                    <th className="px-2 py-1">When</th>
-                    <th className="px-2 py-1">Event</th>
-                    <th className="px-2 py-1">Props</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.events.length === 0 && (
-                    <tr>
-                      <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
-                        No onboarding events for this user.
-                      </td>
-                    </tr>
-                  )}
-                  {data.events.map((e: any, i: number) => (
-                    <tr key={i} className="border-t border-emerald-900/30">
-                      <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
-                        {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
-                      </td>
-                      <td className="px-2 py-1 text-emerald-100">{e.name}</td>
-                      <td className="px-2 py-1 text-emerald-200/70">
-                        {JSON.stringify(e.props)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {(() => {
+              const events: any[] = data.events ?? [];
+              const hasCompleted = events.some((e) => e.name === "onboarding_completed");
+              const sportsInEvents = Array.from(
+                new Set(
+                  events
+                    .map((e) => String(e.props?.sport ?? ""))
+                    .filter(Boolean),
+                ),
+              ).sort();
+              const completionMatch =
+                qfCompletion === "all" ||
+                (qfCompletion === "completed" && hasCompleted) ||
+                (qfCompletion === "not_completed" && !hasCompleted);
+              const filtered = !completionMatch
+                ? []
+                : events.filter((e) => {
+                    if (qfStep !== "all") {
+                      const s = Number(e.props?.step ?? NaN);
+                      if (s !== Number(qfStep)) return false;
+                    }
+                    if (qfSport !== "all") {
+                      if (String(e.props?.sport ?? "") !== qfSport) return false;
+                    }
+                    return true;
+                  });
+              return (
+                <>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] uppercase tracking-widest text-emerald-200/50">Quick filters</span>
+                    <select
+                      value={qfStep}
+                      onChange={(e) => setQfStep(e.target.value)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any step</option>
+                      {ONBOARDING_STEPS.map((s) => (
+                        <option key={s.key} value={s.index}>Step {s.index + 1}. {s.founderLabel}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={qfSport}
+                      onChange={(e) => setQfSport(e.target.value)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any sport</option>
+                      {sportsInEvents.map((s) => (
+                        <option key={s} value={s}>{s}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={qfCompletion}
+                      onChange={(e) => setQfCompletion(e.target.value as any)}
+                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                    >
+                      <option value="all">Any completion</option>
+                      <option value="completed">Completed only</option>
+                      <option value="not_completed">Not completed only</option>
+                    </select>
+                    {(qfStep !== "all" || qfSport !== "all" || qfCompletion !== "all") && (
+                      <button
+                        type="button"
+                        onClick={() => { setQfStep("all"); setQfSport("all"); setQfCompletion("all"); }}
+                        className="rounded border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-200/70 hover:bg-emerald-900/30"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
+                    <span>Events ({filtered.length} of {data.counts.total})</span>
+                    <span>{data.counts.unique_names} unique names</span>
+                  </div>
+                  <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
+                    <table className="w-full text-left font-mono text-[10px]">
+                      <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                        <tr>
+                          <th className="px-2 py-1">When</th>
+                          <th className="px-2 py-1">Event</th>
+                          <th className="px-2 py-1">Props</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.length === 0 && (
+                          <tr>
+                            <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
+                              No events match the current filters.
+                            </td>
+                          </tr>
+                        )}
+                        {filtered.map((e: any, i: number) => (
+                          <tr key={i} className="border-t border-emerald-900/30">
+                            <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                              {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
+                            </td>
+                            <td className="px-2 py-1 text-emerald-100">{e.name}</td>
+                            <td className="px-2 py-1 text-emerald-200/70">
+                              {JSON.stringify(e.props)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -1070,4 +1279,250 @@ function UserDebugPanel({
     </section>
   );
 }
+
+function TrendChartsSection({
+  series,
+  from,
+  to,
+}: {
+  series: { day: string; started: number; completed: number; rate: number }[];
+  from: string;
+  to: string;
+}) {
+  if (!series.length) return null;
+  const maxStarted = Math.max(1, ...series.map((d) => d.started));
+  const maxCompleted = Math.max(1, ...series.map((d) => d.completed));
+  const chart = (
+    label: string,
+    values: number[],
+    max: number,
+    fmt: (n: number) => string,
+    tone: "emerald" | "amber" | "sky",
+  ) => {
+    const barTone =
+      tone === "amber"
+        ? "from-amber-500 to-amber-300"
+        : tone === "sky"
+        ? "from-sky-500 to-sky-300"
+        : "from-emerald-500 to-emerald-300";
+    return (
+      <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+        <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/60">
+          <span>{label}</span>
+          <span>{fmt(values[values.length - 1] ?? 0)} today</span>
+        </div>
+        <div className="flex h-24 items-end gap-[2px]">
+          {values.map((v, i) => (
+            <div
+              key={i}
+              className={`flex-1 rounded-t bg-gradient-to-t ${barTone}`}
+              style={{ height: `${(v / max) * 100}%`, minHeight: v > 0 ? "2px" : "0" }}
+              title={`${series[i].day}: ${fmt(v)}`}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          Daily trend · {from || "—"} → {to || "—"}
+        </h2>
+        <span className="text-[10px] text-emerald-200/50">
+          Started = cohort-entry day · Completed = completion day
+        </span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {chart("Started", series.map((d) => d.started), maxStarted, (n) => String(n), "emerald")}
+        {chart("Completed", series.map((d) => d.completed), maxCompleted, (n) => String(n), "sky")}
+        {chart(
+          "Completion rate",
+          series.map((d) => Math.round(d.rate * 100)),
+          100,
+          (n) => `${n}%`,
+          "amber",
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CompareRangeSection({
+  enabled,
+  setEnabled,
+  primaryFrom,
+  primaryTo,
+  compareFrom,
+  compareTo,
+  setCompareFrom,
+  setCompareTo,
+  primary,
+  compare,
+}: {
+  enabled: boolean;
+  setEnabled: (v: boolean) => void;
+  primaryFrom: string;
+  primaryTo: string;
+  compareFrom: string;
+  compareTo: string;
+  setCompareFrom: (v: string) => void;
+  setCompareTo: (v: string) => void;
+  primary: CohortSummary | null;
+  compare: CohortSummary | null;
+}) {
+  const delta = (a: number, b: number) => {
+    if (!b) return a ? "+∞" : "0";
+    const pct = Math.round(((a - b) / b) * 100);
+    return `${pct >= 0 ? "+" : ""}${pct}%`;
+  };
+  const tone = (a: number, b: number) =>
+    a === b ? "text-emerald-200/70" : a > b ? "text-emerald-300" : "text-rose-300";
+  return (
+    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-emerald-50">
+            Compare two date ranges
+          </h2>
+          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+            Same cohort-entry definition applied to both windows.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/80">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="h-3.5 w-3.5 accent-emerald-400"
+            />
+            Enable compare
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Compare from
+            <input
+              type="date"
+              value={compareFrom}
+              onChange={(e) => setCompareFrom(e.target.value)}
+              disabled={!enabled}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Compare to
+            <input
+              type="date"
+              value={compareTo}
+              onChange={(e) => setCompareTo(e.target.value)}
+              disabled={!enabled}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+            />
+          </label>
+        </div>
+      </div>
+      {!enabled ? (
+        <p className="text-[11px] text-emerald-200/50">
+          Turn on compare to see how onboarding health changed between two windows.
+        </p>
+      ) : !primary || !compare ? (
+        <p className="text-[11px] text-emerald-200/50">Computing…</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {[
+            {
+              title: `Primary · ${primaryFrom} → ${primaryTo}`,
+              s: primary,
+              ref: compare,
+            },
+            {
+              title: `Compare · ${compareFrom} → ${compareTo}`,
+              s: compare,
+              ref: primary,
+            },
+          ].map((col) => (
+            <div
+              key={col.title}
+              className="rounded-lg border border-emerald-900/40 bg-black/40 p-3"
+            >
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                {col.title}
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Started
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">{col.s.started}</div>
+                  <div className={`text-[10px] ${tone(col.s.started, col.ref.started)}`}>
+                    {delta(col.s.started, col.ref.started)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Completed
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">{col.s.completed}</div>
+                  <div className={`text-[10px] ${tone(col.s.completed, col.ref.completed)}`}>
+                    {delta(col.s.completed, col.ref.completed)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Rate
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">
+                    {Math.round(col.s.rate * 100)}%
+                  </div>
+                  <div className={`text-[10px] ${tone(col.s.rate, col.ref.rate)}`}>
+                    {delta(Math.round(col.s.rate * 100), Math.round(col.ref.rate * 100))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
+  if (!summary) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+        Per-step unique-user drop-off
+      </h2>
+      <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+        <table className="w-full text-sm">
+          <thead className="bg-emerald-950/40 text-emerald-200/60">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">Step</th>
+              <th className="px-3 py-2 text-left font-medium">Label</th>
+              <th className="px-3 py-2 text-right font-medium">Unique users</th>
+              <th className="px-3 py-2 text-right font-medium">Dropped from prev</th>
+              <th className="px-3 py-2 text-right font-medium">Drop-off rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.stepCounts.map((s) => (
+              <tr key={s.step} className="border-t border-emerald-900/30">
+                <td className="px-3 py-2 text-emerald-50">{s.step + 1}</td>
+                <td className="px-3 py-2 text-emerald-100">{s.label}</td>
+                <td className="px-3 py-2 text-right text-emerald-100">{s.count}</td>
+                <td className="px-3 py-2 text-right text-rose-300/80">{s.drop || "—"}</td>
+                <td className="px-3 py-2 text-right text-emerald-200/70">
+                  {s.dropPct ? `${s.dropPct}%` : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 
