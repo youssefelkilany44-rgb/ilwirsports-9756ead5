@@ -122,7 +122,15 @@ export const listAuthEmailSendLog = createServerFn({ method: "POST" })
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(1000);
+    if (data.template && data.template !== "all") statsQ = statsQ.eq("template_name", data.template);
+    if (data.status && data.status !== "all") statsQ = statsQ.eq("status", data.status);
     if (data.recipient) statsQ = statsQ.ilike("recipient_email", `%${data.recipient.toLowerCase()}%`);
+    if (data.subject) statsQ = statsQ.ilike("metadata->>subject", `%${data.subject}%`);
+    if (data.sender) {
+      statsQ = statsQ.or(
+        `metadata->>from.ilike.%${data.sender}%,metadata->>sender.ilike.%${data.sender}%,metadata->>from_email.ilike.%${data.sender}%`,
+      );
+    }
     const { data: statRows } = await statsQ;
 
     const latestByMessage = new Map<string, any>();
