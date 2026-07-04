@@ -63,7 +63,7 @@ export const getJakimOfficialTimes = createServerFn({ method: "GET" })
     }
     if (json?.status !== "OK!") return { ok: false, reason: "upstream_not_ok" };
     const rows = Array.isArray(json?.prayerTime) ? json.prayerTime : null;
-    const row = selectJakimRowForDate(rows, target);
+    const row = selectJakimRowForDate<any>(rows, target);
     if (!row) return { ok: false, reason: "target_date_not_in_window" };
     const fajr = toHHmm(row.fajr);
     const dhuhr = toHHmm(row.dhuhr);
