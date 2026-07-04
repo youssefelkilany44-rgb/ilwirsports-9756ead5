@@ -2237,11 +2237,12 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
       );
     }
 
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: userId, role: invite!.role as any })
-      .select()
-      .maybeSingle();
+    {
+      const { error: insErr } = await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: userId, role: invite!.role as any });
+      if (insErr) throw new Error(insErr.message);
+    }
 
     await supabaseAdmin
       .from("admin_invites")
@@ -2291,11 +2292,7 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const role = data.role ?? "admin";
-    if (role === "admin") {
-      await assertAdmin(supabase, userId);
-    } else {
-      await assertAdmin(supabase, userId);
-    }
+    await assertAdmin(supabase, userId);
     const email = data.email.trim().toLowerCase();
 
     // Find user by email via auth admin listUsers (paged)
@@ -2314,11 +2311,12 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       return { ok: false, reason: "no_account" as const };
     }
 
-    await supabaseAdmin
-      .from("user_roles")
-      .insert({ user_id: foundId, role: role as any })
-      .select()
-      .maybeSingle();
+    {
+      const { error: insErr } = await supabaseAdmin
+        .from("user_roles")
+        .insert({ user_id: foundId, role: role as any });
+      if (insErr) throw new Error(insErr.message);
+    }
     return { ok: true, user_id: foundId };
   });
 
