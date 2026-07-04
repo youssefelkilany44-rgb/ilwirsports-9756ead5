@@ -190,6 +190,65 @@ const MONTHS_3: Record<string, string> = {
   Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12",
 };
 
+// ── Batch 1E · Diyanet Turkey district resolver ────────────────────────
+// Coordinate → Diyanet ezanvakti "ilce" (district) ID. We only map districts
+// whose IDs are stable and documented in the Diyanet ezanvakti public API
+// (https://ezanvakti.emushaf.net). Any unmapped coordinate returns null and
+// the caller MUST fall back to calculated — we never guess a district.
+//
+// The IDs below are the official Diyanet district IDs used as the path
+// segment of `/vakitler/{ilceId}`. Boxes are intentionally tight around the
+// urban core so an out-of-city coordinate returns null.
+
+export type DiyanetDistrict = { id: string; name: string };
+
+const DIYANET_DISTRICT_BOXES: Array<{ box: Box; district: DiyanetDistrict }> = [
+  // Istanbul (European side) — Fatih/Beyoğlu/Şişli/Beşiktaş/Bakırköy.
+  { box: { latMin: 40.95, latMax: 41.15, lngMin: 28.6, lngMax: 29.03 }, district: { id: "9541", name: "İstanbul (Avrupa)" } },
+  // Istanbul (Asian side) — Kadıköy/Üsküdar/Ataşehir/Maltepe.
+  { box: { latMin: 40.9,  latMax: 41.12, lngMin: 29.03, lngMax: 29.35 }, district: { id: "9542", name: "İstanbul (Anadolu)" } },
+  // Ankara — Çankaya/Yenimahalle/Keçiören.
+  { box: { latMin: 39.85, latMax: 40.02, lngMin: 32.7,  lngMax: 32.95 }, district: { id: "9206", name: "Ankara" } },
+  // İzmir — Konak/Karşıyaka/Bornova.
+  { box: { latMin: 38.35, latMax: 38.5,  lngMin: 27.05, lngMax: 27.25 }, district: { id: "9560", name: "İzmir" } },
+  // Bursa — Osmangazi/Nilüfer/Yıldırım.
+  { box: { latMin: 40.15, latMax: 40.25, lngMin: 28.95, lngMax: 29.15 }, district: { id: "9335", name: "Bursa" } },
+  // Antalya — Muratpaşa/Konyaaltı.
+  { box: { latMin: 36.83, latMax: 36.95, lngMin: 30.6,  lngMax: 30.8  }, district: { id: "9225", name: "Antalya" } },
+];
+
+export function resolveDiyanetDistrict(lat: number, lng: number): DiyanetDistrict | null {
+  const match = DIYANET_DISTRICT_BOXES.find((d) => inBox(lat, lng, d.box));
+  return match?.district ?? null;
+}
+
+// ── Batch 1E · JAKIM window selection ──────────────────────────────────
+// e-Solat supports `period=week` (7 days) and `period=month`. For sessions
+// more than 7 days out, week won't contain the target date, so callers
+// should ask for month. This helper is pure so it's unit-testable.
+
+export type JakimPeriod = "week" | "month";
+
+/** Number of whole days between two YYYY-MM-DD dates (target - today), UTC. */
+export function daysBetweenYmd(todayYmd: string, targetYmd: string): number {
+  const [ty, tm, td] = todayYmd.split("-").map(Number);
+  const [gy, gm, gd] = targetYmd.split("-").map(Number);
+  const a = Date.UTC(ty, tm - 1, td);
+  const b = Date.UTC(gy, gm - 1, gd);
+  return Math.round((b - a) / 86400000);
+}
+
+/**
+ * Pick the JAKIM period that will contain the target date. `week` covers
+ * today .. today+6 (7 days). Anything outside that window uses `month`.
+ * Negative diffs (past dates) also fall through to `month` since e-Solat's
+ * month response can include earlier days of the same calendar month.
+ */
+export function chooseJakimPeriod(todayYmd: string, targetYmd: string): JakimPeriod {
+  const diff = daysBetweenYmd(todayYmd, targetYmd);
+  return diff >= 0 && diff <= 6 ? "week" : "month";
+}
+
 /** Parse "01-Jan-2025" → "2025-01-01"; returns null when malformed. */
 export function parseJakimRowDate(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
