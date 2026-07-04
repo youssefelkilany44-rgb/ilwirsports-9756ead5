@@ -170,6 +170,7 @@ function MenuView({
   const qc = useQueryClient();
   const toggleLock = useServerFn(toggleSessionJoinLock);
   const locked = !!session.joins_locked;
+  const lockCopy = sessionLockCopy(session as any, "host");
 
   // Server-truth only: no optimistic flip. The persisted joins_locked value
   // stays as-is until the server confirms and we invalidate the session query.
