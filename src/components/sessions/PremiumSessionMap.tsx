@@ -535,23 +535,65 @@ export function PremiumSessionMap(props: Props) {
     return () => ctrl.abort();
   }, [lat, lng]);
 
-  // Prayer times — anchored to session date when available so the strip
-  // reflects the day the session actually happens, not "today".
+  // Prayer times — CALCULATION REFERENCE only. Method is picked from venue
+  // coordinates by `resolvePrayerMethod` (no free-text country inference,
+  // no browser-timezone heuristics). We invalidate stale state whenever the
+  // venue coordinates or session start change so we never render a prior
+  // venue's timings against the current venue. The upstream response is
+  // treated as calculated reference and never labelled "official".
   useEffect(() => {
+    // Invalidate immediately so a stale prayer strip from a previous venue
+    // never shows against the new coordinates.
+    setTimings(null);
+    setPrayerTz(null);
+    setPrayerFetchedAt(null);
+    const method = resolvePrayerMethod(lat, lng);
+    setPrayerMethod(method);
+
     const ctrl = new AbortController();
     (async () => {
       try {
         const ref = startAt ? new Date(startAt) : new Date();
         if (Number.isNaN(ref.getTime())) return;
-        const dd = `${String(ref.getDate()).padStart(2, "0")}-${String(ref.getMonth() + 1).padStart(2, "0")}-${ref.getFullYear()}`;
-        const r = await fetch(
-          `https://api.aladhan.com/v1/timings/${dd}?latitude=${lat}&longitude=${lng}&method=2`,
-          { signal: ctrl.signal },
-        );
+        // Fetch first with the venue's *approximate* local date (UTC-derived
+        // fallback). Once the authority returns a valid IANA timezone we
+        // refetch with the venue-local calendar date if it differs.
+        const yyyy = ref.getUTCFullYear();
+        const mm = String(ref.getUTCMonth() + 1).padStart(2, "0");
+        const dd = String(ref.getUTCDate()).padStart(2, "0");
+        const utcDate = `${dd}-${mm}-${yyyy}`;
+        const url = `https://api.aladhan.com/v1/timings/${utcDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`;
+        const r = await fetch(url, { signal: ctrl.signal });
         if (!r.ok) return;
         const j = await r.json();
+        const tz: string | null = j?.data?.meta?.timezone ?? null;
+        const validTz = isValidIanaTimezone(tz) ? tz : null;
+
+        // If we now have a real venue IANA timezone and the venue-local date
+        // differs from the UTC-derived date we used, refetch once with the
+        // correct venue-local date so midnight-crossing sessions land on the
+        // right calendar day.
+        if (validTz) {
+          const localYmd = localDateInTz(ref, validTz);
+          const [ly, lm, ld] = localYmd.split("-");
+          const localDate = `${ld}-${lm}-${ly}`;
+          if (localDate !== utcDate) {
+            const r2 = await fetch(
+              `https://api.aladhan.com/v1/timings/${localDate}?latitude=${lat}&longitude=${lng}&method=${method.id}`,
+              { signal: ctrl.signal },
+            );
+            if (r2.ok) {
+              const j2 = await r2.json();
+              setTimings(j2?.data?.timings ?? null);
+              setPrayerTz(validTz);
+              setPrayerFetchedAt(Date.now());
+              return;
+            }
+          }
+        }
         setTimings(j?.data?.timings ?? null);
-        setPrayerTz(j?.data?.meta?.timezone ?? null);
+        setPrayerTz(validTz);
+        setPrayerFetchedAt(Date.now());
       } catch { /* silent */ }
     })();
     return () => ctrl.abort();
