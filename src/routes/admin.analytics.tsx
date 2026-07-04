@@ -1205,3 +1205,249 @@ function UserDebugPanel({
   );
 }
 
+function TrendChartsSection({
+  series,
+  from,
+  to,
+}: {
+  series: { day: string; started: number; completed: number; rate: number }[];
+  from: string;
+  to: string;
+}) {
+  if (!series.length) return null;
+  const maxStarted = Math.max(1, ...series.map((d) => d.started));
+  const maxCompleted = Math.max(1, ...series.map((d) => d.completed));
+  const chart = (
+    label: string,
+    values: number[],
+    max: number,
+    fmt: (n: number) => string,
+    tone: "emerald" | "amber" | "sky",
+  ) => {
+    const barTone =
+      tone === "amber"
+        ? "from-amber-500 to-amber-300"
+        : tone === "sky"
+        ? "from-sky-500 to-sky-300"
+        : "from-emerald-500 to-emerald-300";
+    return (
+      <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+        <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/60">
+          <span>{label}</span>
+          <span>{fmt(values[values.length - 1] ?? 0)} today</span>
+        </div>
+        <div className="flex h-24 items-end gap-[2px]">
+          {values.map((v, i) => (
+            <div
+              key={i}
+              className={`flex-1 rounded-t bg-gradient-to-t ${barTone}`}
+              style={{ height: `${(v / max) * 100}%`, minHeight: v > 0 ? "2px" : "0" }}
+              title={`${series[i].day}: ${fmt(v)}`}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          Daily trend · {from || "—"} → {to || "—"}
+        </h2>
+        <span className="text-[10px] text-emerald-200/50">
+          Started = cohort-entry day · Completed = completion day
+        </span>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {chart("Started", series.map((d) => d.started), maxStarted, (n) => String(n), "emerald")}
+        {chart("Completed", series.map((d) => d.completed), maxCompleted, (n) => String(n), "sky")}
+        {chart(
+          "Completion rate",
+          series.map((d) => Math.round(d.rate * 100)),
+          100,
+          (n) => `${n}%`,
+          "amber",
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CompareRangeSection({
+  enabled,
+  setEnabled,
+  primaryFrom,
+  primaryTo,
+  compareFrom,
+  compareTo,
+  setCompareFrom,
+  setCompareTo,
+  primary,
+  compare,
+}: {
+  enabled: boolean;
+  setEnabled: (v: boolean) => void;
+  primaryFrom: string;
+  primaryTo: string;
+  compareFrom: string;
+  compareTo: string;
+  setCompareFrom: (v: string) => void;
+  setCompareTo: (v: string) => void;
+  primary: CohortSummary | null;
+  compare: CohortSummary | null;
+}) {
+  const delta = (a: number, b: number) => {
+    if (!b) return a ? "+∞" : "0";
+    const pct = Math.round(((a - b) / b) * 100);
+    return `${pct >= 0 ? "+" : ""}${pct}%`;
+  };
+  const tone = (a: number, b: number) =>
+    a === b ? "text-emerald-200/70" : a > b ? "text-emerald-300" : "text-rose-300";
+  return (
+    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-sm font-semibold text-emerald-50">
+            Compare two date ranges
+          </h2>
+          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+            Same cohort-entry definition applied to both windows.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/80">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="h-3.5 w-3.5 accent-emerald-400"
+            />
+            Enable compare
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Compare from
+            <input
+              type="date"
+              value={compareFrom}
+              onChange={(e) => setCompareFrom(e.target.value)}
+              disabled={!enabled}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+            />
+          </label>
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+            Compare to
+            <input
+              type="date"
+              value={compareTo}
+              onChange={(e) => setCompareTo(e.target.value)}
+              disabled={!enabled}
+              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+            />
+          </label>
+        </div>
+      </div>
+      {!enabled ? (
+        <p className="text-[11px] text-emerald-200/50">
+          Turn on compare to see how onboarding health changed between two windows.
+        </p>
+      ) : !primary || !compare ? (
+        <p className="text-[11px] text-emerald-200/50">Computing…</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {[
+            {
+              title: `Primary · ${primaryFrom} → ${primaryTo}`,
+              s: primary,
+              ref: compare,
+            },
+            {
+              title: `Compare · ${compareFrom} → ${compareTo}`,
+              s: compare,
+              ref: primary,
+            },
+          ].map((col) => (
+            <div
+              key={col.title}
+              className="rounded-lg border border-emerald-900/40 bg-black/40 p-3"
+            >
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                {col.title}
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Started
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">{col.s.started}</div>
+                  <div className={`text-[10px] ${tone(col.s.started, col.ref.started)}`}>
+                    {delta(col.s.started, col.ref.started)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Completed
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">{col.s.completed}</div>
+                  <div className={`text-[10px] ${tone(col.s.completed, col.ref.completed)}`}>
+                    {delta(col.s.completed, col.ref.completed)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    Rate
+                  </div>
+                  <div className="font-display text-lg text-emerald-50">
+                    {Math.round(col.s.rate * 100)}%
+                  </div>
+                  <div className={`text-[10px] ${tone(col.s.rate, col.ref.rate)}`}>
+                    {delta(Math.round(col.s.rate * 100), Math.round(col.ref.rate * 100))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
+  if (!summary) return null;
+  return (
+    <section>
+      <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+        Per-step unique-user drop-off
+      </h2>
+      <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+        <table className="w-full text-sm">
+          <thead className="bg-emerald-950/40 text-emerald-200/60">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium">Step</th>
+              <th className="px-3 py-2 text-left font-medium">Label</th>
+              <th className="px-3 py-2 text-right font-medium">Unique users</th>
+              <th className="px-3 py-2 text-right font-medium">Dropped from prev</th>
+              <th className="px-3 py-2 text-right font-medium">Drop-off rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.stepCounts.map((s) => (
+              <tr key={s.step} className="border-t border-emerald-900/30">
+                <td className="px-3 py-2 text-emerald-50">{s.step + 1}</td>
+                <td className="px-3 py-2 text-emerald-100">{s.label}</td>
+                <td className="px-3 py-2 text-right text-emerald-100">{s.count}</td>
+                <td className="px-3 py-2 text-right text-rose-300/80">{s.drop || "—"}</td>
+                <td className="px-3 py-2 text-right text-emerald-200/70">
+                  {s.dropPct ? `${s.dropPct}%` : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+
