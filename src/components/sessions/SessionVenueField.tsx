@@ -14,9 +14,11 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { SportVenuePicker } from "@/components/sessions/SportVenuePicker";
 import { VenueLiveMapCard } from "@/components/sessions/VenueLiveMapCard";
+import { VenueConfirmationCard } from "@/components/sessions/VenueConfirmationCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { useApp } from "@/lib/store";
+import { venueDraftFromSessionValue, type VenueDraftSnapshot } from "@/lib/venue-model";
 
 export type VenueFieldIssue = "venue_type" | "address" | "coords";
 
