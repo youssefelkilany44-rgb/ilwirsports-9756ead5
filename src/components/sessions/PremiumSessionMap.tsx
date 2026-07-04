@@ -332,18 +332,25 @@ export function cardinalFromBearing(deg: number): string {
 }
 
 
-function nextPrayer(timings: Record<string, string> | null) {
+/**
+ * Prayer window relative to a reference time (defaults to now).
+ * When a session `startAt` is provided we anchor to session start so the
+ * card reads as "prayer around session time" rather than a floating clock.
+ */
+function nextPrayer(
+  timings: Record<string, string> | null,
+  reference: Date = new Date(),
+) {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
-  const now = new Date();
   for (const name of order) {
     const t = timings[name];
     if (!t) continue;
     const [h, m] = t.split(":").map(Number);
-    const d = new Date();
+    const d = new Date(reference);
     d.setHours(h, m, 0, 0);
-    if (d.getTime() > now.getTime()) {
-      const mins = Math.round((d.getTime() - now.getTime()) / 60000);
+    if (d.getTime() > reference.getTime()) {
+      const mins = Math.round((d.getTime() - reference.getTime()) / 60000);
       return { name: String(name), at: t, mins };
     }
   }
