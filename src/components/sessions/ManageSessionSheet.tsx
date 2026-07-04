@@ -47,6 +47,7 @@ import {
   type VenueDraftSnapshot,
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
+import { sessionLockCopy } from "@/lib/session-lock-copy";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import {
