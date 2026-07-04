@@ -60,6 +60,7 @@ import { SessionChips, toSessionChipInput } from "@/components/sessions/SessionC
 import { VenueBadgeChip } from "@/components/sessions/VenueBadgeChip";
 import { VenueSocialProof } from "@/components/sessions/VenueSocialProof";
 import { PlayerChip } from "@/components/identity/PlayerChip";
+import { sessionLockCopy } from "@/lib/session-lock-copy";
 
 export type PremiumSession = {
   id: string;
