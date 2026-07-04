@@ -258,6 +258,11 @@ function AdminAuditLogPage() {
           {(error as Error).message}
         </p>
       )}
+      {rangeError && (
+        <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-200">
+          {rangeError}
+        </p>
+      )}
       {isLoading ? (
         <div className="mt-8 h-40 rounded-xl border border-emerald-900/30 bg-emerald-500/[0.02]" />
       ) : (
