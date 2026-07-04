@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { sessionLockCopy } from "@/lib/session-lock-copy";
+import {
+  sessionLockCopy,
+  LOCK_REASONS,
+  type CommunicationMutation,
+} from "@/lib/session-lock-copy";
 
 describe("sessionLockCopy — unified lock/cancel messaging", () => {
   it("returns non-blocking copy when session is open", () => {
