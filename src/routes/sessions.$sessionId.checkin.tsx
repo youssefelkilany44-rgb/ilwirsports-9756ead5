@@ -47,6 +47,11 @@ function CheckinPage() {
       } catch (e: any) {
         setState("error");
         setMsg(e.message ?? "Check-in failed");
+        // Paired with the visible error card mounting below. Distinct
+        // short-double pattern so it never gets confused with the success
+        // milestone pulse. Forced past cooldown so the buzz always
+        // co-occurs with the state flip.
+        haptic([18, 60, 18], { force: true });
       }
     })();
   }, [sessionId, token, checkin]);
