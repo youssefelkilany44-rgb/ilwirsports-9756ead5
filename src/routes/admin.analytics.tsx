@@ -324,6 +324,7 @@ function AdminAnalyticsPage() {
       filters: sharedFilters,
     })) return;
     const data: (string | number)[][] = [
+      ...csvMeta("Wizard funnel CSV"),
       ["Step", "Label", "Users", "Drop", "Drop %"],
     ];
     funnel.steps.forEach((s, i) => {
