@@ -164,20 +164,24 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const payment_ref =
       payment_method === "duitnow_receipt" ? (data.payment_ref?.trim() || null) : null;
 
+    // SERVER-SIDE PERK GATE — team.featuredBadge (Elite). Fail-closed: only
+    // captains who hold the perk at registration time get the Featured flag.
+    const featured = hasPerk(tier, "team.featuredBadge");
+
     const { data: team, error: tErr } = await supabase
       .from("league_teams")
       .insert({
         season_id: data.season_id, name: data.team_name,
         club_id: data.club_id ?? null, captain_user_id: userId,
         discount_pct, discount_source_tier, amount_cents: amount, status,
-        payment_method, payment_ref,
+        payment_method, payment_ref, featured,
         ...(stamped ? { approved_by: userId, approved_at: new Date().toISOString() } : {}),
       })
-      .select("id, status").single();
+      .select("id, status, featured").single();
     if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
     return {
       team_id: team.id, status: team.status, amount_cents: amount, discount_pct,
-      priority_slot: priority, featured: priority,
+      priority_slot: priority, featured: team.featured ?? featured,
     };
   });
 
