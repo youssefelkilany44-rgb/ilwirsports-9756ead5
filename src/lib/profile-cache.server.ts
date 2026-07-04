@@ -99,7 +99,7 @@ export async function fetchProfilesByIds(
   if (missing.length) {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url")
+      .select("id, display_name, username, avatar_url, display_tier, is_verified")
       .in("id", missing);
     if (error) throw error;
     const byId = new Map<string, Profile>(
