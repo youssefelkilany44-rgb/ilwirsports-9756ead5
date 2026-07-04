@@ -877,6 +877,11 @@ function DeenPage() {
                 </button>
               </p>
             )}
+            {prayerTimes?.method && (
+              <p className="mt-1 text-[10px] text-mist/80">
+                Calculation reference · {prayerTimes.method.name}
+              </p>
+            )}
 
           </motion.section>
 
