@@ -339,24 +339,9 @@ export function VenueLiveMapCard({
     };
   }, []);
 
-  // ── AI-flavored emotional context (deterministic, never fabricated) ──
-  const contextLine = useMemo(() => {
-    if (!hasVenue) return null;
-    const hour = new Date().getHours();
-    const partOfDay =
-      hour < 6 ? "early morning" : hour < 12 ? "morning" : hour < 17 ? "afternoon" : hour < 21 ? "evening" : "late night";
-    const sport = sportLabel?.toLowerCase();
-
-    if (stats.data?.popularity === "trending") {
-      return sport
-        ? `One of the most active ${sport} venues this month.`
-        : "One of the most active venues this month.";
-    }
-    if (stats.data?.popularity === "active") {
-      return `Regularly booked ${partOfDay} venue${sport ? ` for ${sport}` : ""}.`;
-    }
-    return `Plan your ${partOfDay} session here${sport ? ` · ${sport}` : ""}.`;
-  }, [hasVenue, stats.data?.popularity, sportLabel]);
+  // Interpretive context copy removed: `popularity` is a threshold on
+  // sessionsThisMonth, not a mood/quality signal. Show the raw count instead.
+  const contextLine: string | null = null;
 
   // ── Empty state ──────────────────────────────────────────────────
   if (!hasVenue) {
@@ -490,23 +475,8 @@ export function VenueLiveMapCard({
           )}
         </AnimatePresence>
 
-        {/* top-left pills: popularity / trending */}
-        {stats.data?.popularity && stats.data.popularity !== "quiet" && (
-          <motion.div
-            initial={{ opacity: 0, x: -6 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-1 backdrop-blur-xl"
-          >
-            {stats.data.popularity === "trending" ? (
-              <Flame className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-            ) : (
-              <Activity className="h-3.5 w-3.5 text-amber-200" aria-hidden="true" />
-            )}
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100">
-              {stats.data.popularity === "trending" ? "High recent activity" : "Popular venue"}
-            </span>
-          </motion.div>
-        )}
+        {/* Popularity pill removed: `popularity` is a raw-count threshold
+            (12/4/1 sessions this month). The count itself is shown below. */}
 
         {/* bottom glassmorphism info card */}
         <div className="absolute inset-x-3 bottom-3">
@@ -542,18 +512,16 @@ export function VenueLiveMapCard({
                 <div className="h-6 w-40 animate-pulse rounded-full bg-white/5" />
               ) : (
                 <>
-                  {stats.data && stats.data.activePlayersNearby > 0 && (
+                  {/* Privacy threshold: only show rostered count when ≥3
+                      to avoid revealing an individual's presence at a venue. */}
+                  {stats.data && stats.data.activePlayersNearby >= 3 && (
                     <Chip
                       icon={<Users className="h-3 w-3" />}
-                      label={`${stats.data.activePlayersNearby} rostered`}
+                      label={`${stats.data.activePlayersNearby} rostered on upcoming sessions`}
                     />
                   )}
-                  {stats.data?.popularity && stats.data.popularity !== "quiet" && (
-                    <Chip
-                      icon={<Activity className="h-3 w-3" />}
-                      label={stats.data.popularity === "trending" ? "High activity" : "Popular"}
-                    />
-                  )}
+                  {/* Popularity chip removed — same signal as sessionsThisMonth,
+                      shown as raw count below. */}
                   {stats.data && stats.data.sessionsThisMonth > 0 && (
                     <Chip
                       icon={<Activity className="h-3 w-3" />}
@@ -563,7 +531,7 @@ export function VenueLiveMapCard({
                   {stats.data && stats.data.upcomingSessions > 0 && (
                     <Chip
                       icon={<Users className="h-3 w-3" />}
-                      label={`${stats.data.upcomingSessions} upcoming`}
+                      label={`${stats.data.upcomingSessions} upcoming this month`}
                     />
                   )}
                   {stats.data?.peakHourLabel && (
@@ -666,16 +634,21 @@ export function VenueLiveMapCard({
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2">
-                  <SheetStat
-                    label="Upcoming roster"
-                  value={stats.data?.activePlayersNearby}
+                {/* Rostered count gated at ≥3 for privacy. */}
+                <SheetStat
+                  label="Rostered on upcoming"
+                  value={
+                    stats.data && stats.data.activePlayersNearby >= 3
+                      ? stats.data.activePlayersNearby
+                      : null
+                  }
                 />
                 <SheetStat
                   label="Sessions this month"
                   value={stats.data?.sessionsThisMonth}
                 />
                 <SheetStat
-                  label="Upcoming"
+                  label="Upcoming this month"
                   value={stats.data?.upcomingSessions}
                 />
                 <SheetStat
@@ -685,18 +658,7 @@ export function VenueLiveMapCard({
               </div>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {stats.data?.popularity && (
-                  <Chip
-                    icon={<Flame className="h-3 w-3" />}
-                    label={
-                      stats.data.popularity === "trending"
-                        ? "High session activity this month"
-                        : stats.data.popularity === "active"
-                          ? "Active venue this month"
-                          : "Calmer venue"
-                    }
-                  />
-                )}
+                {/* Popularity chip removed — same signal as sessionsThisMonth above. */}
                 {barakahMode && stats.data?.prayerFriendly && (
                   <Chip icon={<Moon className="h-3 w-3" />} label="Prayer-break friendly" tone="amber" />
                 )}
