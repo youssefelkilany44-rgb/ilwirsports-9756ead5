@@ -511,16 +511,23 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
     const t = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => window.clearInterval(t);
   }, [endsAt]);
-  if (!endsAt) return null;
-  const end = Date.parse(normalizeIsoTz(endsAt));
-  if (Number.isNaN(end)) return null;
-  const diff = end - now;
-  if (diff <= 0) return null;
-  const totalSec = Math.floor(diff / 1000);
-  const days = Math.floor(totalSec / 86400);
-  const hours = Math.floor((totalSec % 86400) / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
+  const end = endsAt ? Date.parse(normalizeIsoTz(endsAt)) : NaN;
+  const diff = Number.isFinite(end) ? end - now : 0;
+  // Memoize segments + aria label on `diff` so re-renders (and screen-reader
+  // announcements) only fire once per whole-second bucket — never more than
+  // one aria-live update per second.
+  const parts = useMemo(() => {
+    const totalSec = Math.max(0, Math.floor(diff / 1000));
+    return {
+      days: Math.floor(totalSec / 86400),
+      hours: Math.floor((totalSec % 86400) / 3600),
+      mins: Math.floor((totalSec % 3600) / 60),
+      secs: totalSec % 60,
+    };
+  }, [Math.floor(diff / 1000)]);
+  if (!endsAt || diff <= 0) return null;
+  const { days, hours, mins, secs } = parts;
+  const ariaLabel = `Closes in ${days} days, ${hours} hours, ${mins} minutes`;
   const headline = s.headline || "Limited drop closes soon";
   const sub = s.sub || "Numbered pieces — once the timer hits zero, they're gone.";
   return (
@@ -538,7 +545,7 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
           role="timer"
           aria-live="polite"
           aria-atomic="true"
-          aria-label={`Closes in ${days} days, ${hours} hours, ${mins} minutes`}
+          aria-label={ariaLabel}
         >
           {[
             { l: "d", v: days },
