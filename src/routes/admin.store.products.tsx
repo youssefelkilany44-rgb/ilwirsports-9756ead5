@@ -808,13 +808,19 @@ function ProductDetails({ product }: { product: any }) {
                   className="aspect-square w-full bg-black object-contain"
                 />
                 <button
-                  onClick={() => saveMedia.mutate({ video_url: null })}
+                  onClick={() => {
+                    if (typeof window !== "undefined" &&
+                        !window.confirm("Remove the product video and poster? The storefront will immediately fall back to the spin/image gallery.")) return;
+                    // Clear both so the storefront hero never renders a stale poster after the video URL is gone.
+                    saveMedia.mutate({ video_url: null, video_poster_url: null });
+                  }}
                   disabled={saveMedia.isPending}
                   className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
                   title="Remove video"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
+
               </div>
             ) : (
               <StoreVideoDrop
