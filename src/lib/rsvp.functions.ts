@@ -263,7 +263,7 @@ export const getSessionRsvpSummary = createServerFn({ method: "GET" })
     if (ids.length > 0) {
       const { data: profs } = await admin
         .from("profiles")
-        .select("id, display_name, avatar_url, tier")
+        .select("id, display_name, avatar_url, display_tier")
         .in("id", ids);
       profiles = new Map((profs ?? []).map((p: any) => [p.id, p]));
     }
