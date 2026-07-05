@@ -177,7 +177,18 @@ function StagingBar() {
 
   const rollbackMut = useMutation({
     mutationFn: (id: string) => rollback({ data: { version_id: id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["staging-state"] });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      setRollbackTarget(null);
+    },
+  });
+
+  const [rollbackTarget, setRollbackTarget] = useState<string | null>(null);
+  const { data: rollbackPreview, isFetching: rbLoading } = useQuery({
+    queryKey: ["rollback-preview", rollbackTarget],
+    queryFn: () => previewRollback({ data: { version_id: rollbackTarget! } }),
+    enabled: !!rollbackTarget,
   });
 
   const publishNowMut = useMutation({
