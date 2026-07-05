@@ -3,7 +3,10 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
-const FAQS = [
+// Fallback FAQ shown only when the admin has not authored product-specific
+// Q&A yet. When they have, the product's own FAQ is used for both the
+// on-page accordion and the FAQPage JSON-LD (rich-result eligibility).
+const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: "How does the ILWIR kit fit?",
     a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
