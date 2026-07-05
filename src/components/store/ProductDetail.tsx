@@ -518,8 +518,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   }}
                 />
               )}
+
+              {/* === CH2: real low-stock nudge (never fake) === */}
+              {selected && (selected.stock ?? 0) > 0 && (selected.stock ?? 0) < LOW_STOCK_THRESHOLD && (
+                <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                  <Flame className="h-3 w-3" /> Only {selected.stock} left in {[selected.size, selected.color].filter(Boolean).join(" / ") || "this size"}
+                </p>
+              )}
             </div>
           )}
+
 
           {/* XP + reward strip — read-only */}
           {source === "live" && extras.data && (extras.data.xp_points > 0 || extras.data.reward) && (
