@@ -1032,9 +1032,70 @@ export const upsertProduct = createServerFn({ method: "POST" })
 
 
 
-/** Copy draft FAQ + pillars (staged in metadata.faq_draft / pillars_draft)
- *  into the live `faq` / `pillars` columns that the public storefront reads.
- *  Until this runs, drafts stay invisible to shoppers. */
+const draftContentSchema = z.object({
+  product_id: z.string().uuid(),
+  faq: z.array(z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(1200) })).max(12).nullable(),
+  pillars: z
+    .object({
+      iman: z.string().max(400).nullable().optional(),
+      leadership: z.string().max(400).nullable().optional(),
+      workrate: z.string().max(400).nullable().optional(),
+      ikhlas: z.string().max(400).nullable().optional(),
+      respect: z.string().max(400).nullable().optional(),
+    })
+    .strict()
+    .nullable(),
+});
+
+/** Save draft FAQ + pillars into the admin-only product_seo_drafts table
+ *  (RLS: admins only). The public storefront never sees drafts. */
+export const upsertProductDraftContent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => draftContentSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    // Empty draft → clear the row entirely (nothing pending).
+    const empty = !data.faq && !data.pillars;
+    if (empty) {
+      await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.product_id);
+      return { ok: true, cleared: true };
+    }
+    const { error } = await supabaseAdmin.from("product_seo_drafts").upsert({
+      product_id: data.product_id,
+      faq: data.faq,
+      pillars: data.pillars,
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, cleared: false };
+  });
+
+/** Read the current draft for a product (admin-only via RLS + service role). */
+export const getProductDraftContent = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { product_id: string }) => z.object({ product_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: row } = await supabaseAdmin
+      .from("product_seo_drafts").select("*").eq("product_id", data.product_id).maybeSingle();
+    return row ?? null;
+  });
+
+/** List every product with a pending draft — used for the admin filter tab. */
+export const listPendingDraftProductIds = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data } = await supabaseAdmin.from("product_seo_drafts").select("product_id");
+    return (data ?? []).map((r: any) => r.product_id as string);
+  });
+
+/** Copy the admin-only draft into the live `faq` / `pillars` columns that
+ *  the public storefront reads. Draft row is deleted on success. */
 export const publishProductContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
@@ -1044,10 +1105,11 @@ export const publishProductContent = createServerFn({ method: "POST" })
     const { data: row } = await supabaseAdmin
       .from("products").select("*").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("Product not found");
-    const meta: any = row.metadata ?? {};
-    const faqDraft = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
-    const pillarsDraft = meta.pillars_draft && typeof meta.pillars_draft === "object" ? meta.pillars_draft : null;
-    // Enforce canonical pillar keys before publishing.
+    const { data: draft } = await supabaseAdmin
+      .from("product_seo_drafts").select("*").eq("product_id", data.id).maybeSingle();
+    if (!draft) throw new Error("No draft to publish");
+    const faqDraft = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
+    const pillarsDraft = (draft as any).pillars && typeof (draft as any).pillars === "object" ? (draft as any).pillars : null;
     let cleanPillars: Record<string, string | null> | null = null;
     if (pillarsDraft) {
       cleanPillars = {};
@@ -1057,21 +1119,86 @@ export const publishProductContent = createServerFn({ method: "POST" })
       }
       if (!Object.values(cleanPillars).some(Boolean)) cleanPillars = null;
     }
-    const nextMeta = { ...meta };
-    delete nextMeta.faq_draft;
-    delete nextMeta.pillars_draft;
     const { data: updated, error } = await supabaseAdmin.from("products").update({
       faq: faqDraft,
       pillars: cleanPillars,
-      metadata: nextMeta,
     }).eq("id", data.id).select().single();
     if (error) throw new Error(error.message);
+    await supabaseAdmin.from("product_seo_drafts").delete().eq("product_id", data.id);
     await auditSafe({
       actorUserId: userId, action: "store.product_content_publish",
       targetTable: "products", targetId: data.id, before: row, after: updated,
     });
     return updated;
   });
+
+/** Server-side product-image validation. Fetches the URL, checks size and
+ *  parses PNG/JPEG headers for dimensions, then reports OG/Twitter fitness
+ *  (min 600×315 ideal 1200×630, aspect near 1.91:1, ≤ 8 MB). */
+export const validateProductImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { url: string }) => z.object({ url: z.string().url() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const warnings: string[] = [];
+    const errors: string[] = [];
+    let width = 0, height = 0, bytes = 0, contentType = "";
+    try {
+      const res = await fetch(data.url, { headers: { Range: "bytes=0-131071" } });
+      if (!res.ok && res.status !== 206) {
+        errors.push(`Image not reachable (HTTP ${res.status}).`);
+        return { ok: false, width, height, bytes, contentType, warnings, errors };
+      }
+      contentType = res.headers.get("content-type") ?? "";
+      const cl = res.headers.get("content-range")?.split("/")?.[1] ?? res.headers.get("content-length") ?? "0";
+      bytes = Number(cl) || 0;
+      const buf = new Uint8Array(await res.arrayBuffer());
+      // PNG: 89 50 4E 47 0D 0A 1A 0A ... IHDR at offset 16
+      if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+        const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+        width = dv.getUint32(16);
+        height = dv.getUint32(20);
+      }
+      // JPEG: FF D8 ... walk segments to SOFx
+      else if (buf[0] === 0xff && buf[1] === 0xd8) {
+        let i = 2;
+        while (i < buf.length - 9) {
+          if (buf[i] !== 0xff) { i++; continue; }
+          const marker = buf[i + 1];
+          const len = (buf[i + 2] << 8) | buf[i + 3];
+          // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
+          if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) ||
+              (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+            height = (buf[i + 5] << 8) | buf[i + 6];
+            width = (buf[i + 7] << 8) | buf[i + 8];
+            break;
+          }
+          i += 2 + len;
+        }
+      } else if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) {
+        // RIFF/WEBP — dims parsing is variable; skip strict check.
+        contentType = contentType || "image/webp";
+      } else {
+        errors.push("Unsupported image format — use JPEG, PNG, or WebP.");
+      }
+    } catch (e: any) {
+      errors.push(`Fetch failed: ${e?.message ?? "unknown error"}`);
+      return { ok: false, width, height, bytes, contentType, warnings, errors };
+    }
+    if (bytes > 8 * 1024 * 1024) errors.push(`Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, Facebook at 8 MB.`);
+    else if (bytes > 5 * 1024 * 1024) warnings.push(`Image is ${(bytes / 1024 / 1024).toFixed(1)} MB — Twitter caps at 5 MB, larger cards may be dropped.`);
+    if (width && height) {
+      if (width < 200 || height < 200) errors.push(`Image is ${width}×${height} — too small for social preview (min 200×200).`);
+      else if (width < 600 || height < 315) warnings.push(`Image is ${width}×${height} — below Facebook recommended 1200×630. Cards may look pixelated.`);
+      const ratio = width / height;
+      if (ratio < 1.5 || ratio > 2.4) warnings.push(`Aspect ratio ${ratio.toFixed(2)}:1 — OG/Twitter prefer 1.91:1 (e.g. 1200×630). Card may be cropped.`);
+    } else if (!errors.length) {
+      warnings.push("Could not read image dimensions — validation partial.");
+    }
+    return { ok: errors.length === 0, width, height, bytes, contentType, warnings, errors };
+  });
+
 
 /** One-click SEO audit — returns per-field issues so the admin sees exactly
  *  what to fix (title/description length, keyword count, FAQ completeness,

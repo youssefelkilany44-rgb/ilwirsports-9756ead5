@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   listProducts,
@@ -16,6 +16,10 @@ import {
   getStoreAssetUploadUrl,
   publishProductContent,
   auditProductSeo,
+  upsertProductDraftContent,
+  getProductDraftContent,
+  listPendingDraftProductIds,
+  validateProductImage,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
@@ -41,17 +45,30 @@ function ProductsPage() {
   const upsert = useServerFn(upsertProduct);
   const del = useServerFn(deleteProduct);
   const publishContent = useServerFn(publishProductContent);
+  const listDrafts = useServerFn(listPendingDraftProductIds);
+  const auditFn = useServerFn(auditProductSeo);
+  const getDraft = useServerFn(getProductDraftContent);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
+  const { data: draftIds } = useQuery({
+    queryKey: ["admin-product-draft-ids"],
+    queryFn: () => listDrafts(),
+  });
+  const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
+  const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
+  const [filter, setFilter] = useState<"all" | "pending">("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
 
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
   });
@@ -62,6 +79,56 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
   });
+
+  const rawProducts = (data ?? []) as any[];
+  const filtered = filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  async function exportAudit(format: "csv" | "json") {
+    if (selected.size === 0) { toast.error("Select at least one product first."); return; }
+    setExporting(true);
+    try {
+      const rows: Array<{ product_id: string; title: string; slug: string; ok: boolean; errors: number; warnings: number; issues: Array<{ field: string; severity: string; message: string }> }> = [];
+      for (const id of selected) {
+        const p = rawProducts.find((x) => x.id === id);
+        try {
+          const r: any = await auditFn({ data: { id } });
+          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: r.ok, errors: r.counts.errors, warnings: r.counts.warnings, issues: r.issues });
+        } catch (e: any) {
+          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: false, errors: 1, warnings: 0, issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }] });
+        }
+      }
+      let blob: Blob; let filename: string;
+      if (format === "json") {
+        blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+        filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.json`;
+      } else {
+        const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const header = ["product_id","title","slug","ok","errors","warnings","field","severity","message"].join(",");
+        const lines = [header];
+        for (const r of rows) {
+          if (r.issues.length === 0) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, "", "", ""].map(esc).join(","));
+          else for (const iss of r.issues) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, iss.field, iss.severity, iss.message].map(esc).join(","));
+        }
+        blob = new Blob([lines.join("\n")], { type: "text/csv" });
+        filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} product${rows.length === 1 ? "" : "s"} (${format.toUpperCase()})`);
+    } finally { setExporting(false); }
+  }
+
+
 
 
   return (
@@ -90,92 +157,129 @@ function ProductsPage() {
 
       <ImportSourcesPanel onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })} />
 
-      <div className="mt-8 space-y-3">
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {(["all", "pending"] as const).map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`rounded-full px-3 py-1.5 text-xs ring-1 ${filter === f ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/50" : "bg-black/40 text-emerald-200/70 ring-emerald-900/50 hover:bg-emerald-500/10"}`}
+          >
+            {f === "all" ? `All (${rawProducts.length})` : `Pending drafts (${draftSet.size})`}
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-2 text-[11px] text-emerald-200/60">
+          {selected.size > 0 && <span>{selected.size} selected</span>}
+          <button
+            onClick={() => exportAudit("csv")}
+            disabled={exporting || selected.size === 0}
+            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
+          >
+            {exporting ? "Exporting…" : "Export audit · CSV"}
+          </button>
+          <button
+            onClick={() => exportAudit("json")}
+            disabled={exporting || selected.size === 0}
+            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25 disabled:opacity-40"
+          >
+            Export · JSON
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
 
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
-        {(data ?? []).map((p: any) => (
+        {filter === "pending" && filtered.length === 0 && !isLoading && (
+          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/60">
+            No pending SEO drafts — every product's FAQ/pillars are live.
+          </p>
+        )}
+        {filtered.map((p: any) => (
           <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
-            <button
-              onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-              className="flex w-full items-center justify-between gap-3 p-4 text-left"
-            >
-              <div className="flex items-center gap-3">
-                {expanded === p.id ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
-                )}
-                <div>
-                  <p className="font-display text-base text-emerald-50">{p.title}</p>
-                  <p className="text-xs text-emerald-200/50">
-                    {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
-                    {p.product_variants?.length ?? 0} variants ·{" "}
-                    <span
-                      className={
-                        p.status === "published"
-                          ? "text-emerald-300"
-                          : p.status === "draft"
-                          ? "text-amber-300"
-                          : "text-emerald-200/40"
-                      }
-                    >
-                      {p.status ?? (p.is_active ? "active" : "inactive")}
-                    </span>
-                  </p>
-                  {(() => {
-                    const meta: any = p.metadata ?? {};
-                    const missingImage = (p.product_images?.length ?? 0) === 0;
-                    const hasDraft = !!(meta.faq_draft || meta.pillars_draft);
-                    if (!missingImage && !hasDraft) return null;
-                    return (
-                      <p className="mt-0.5 text-[10px] text-amber-300/90">
-                        {missingImage && "⚠ No image (share preview will use site logo). "}
-                        {hasDraft && "• Draft FAQ/pillars pending publish."}
-                      </p>
-                    );
-                  })()}
+            <div className="flex w-full items-start gap-2 p-4">
+              <input
+                type="checkbox"
+                checked={selected.has(p.id)}
+                onChange={() => toggleSelected(p.id)}
+                onClick={(e) => e.stopPropagation()}
+                className="mt-1.5 accent-sky-500"
+                title="Select for audit export"
+              />
+              <button
+                onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                className="flex flex-1 items-center justify-between gap-3 text-left"
+              >
+                <div className="flex items-center gap-3">
+                  {expanded === p.id ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                  <div>
+                    <p className="font-display text-base text-emerald-50">{p.title}</p>
+                    <p className="text-xs text-emerald-200/50">
+                      {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
+                      {p.product_variants?.length ?? 0} variants ·{" "}
+                      <span
+                        className={
+                          p.status === "published"
+                            ? "text-emerald-300"
+                            : p.status === "draft"
+                            ? "text-amber-300"
+                            : "text-emerald-200/40"
+                        }
+                      >
+                        {p.status ?? (p.is_active ? "active" : "inactive")}
+                      </span>
+                    </p>
+                    {(() => {
+                      const missingImage = (p.product_images?.length ?? 0) === 0;
+                      const hasDraft = draftSet.has(p.id);
+                      if (!missingImage && !hasDraft) return null;
+                      return (
+                        <p className="mt-0.5 text-[10px] text-amber-300/90">
+                          {missingImage && "⚠ No image (share preview will use site logo). "}
+                          {hasDraft && "• Draft FAQ/pillars pending publish."}
+                        </p>
+                      );
+                    })()}
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <span
-                  onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
-                  className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
-                  title="Audit SEO fields, FAQ, pillars, images"
-                >
-                  Audit SEO
-                </span>
-                {(p.metadata?.faq_draft || p.metadata?.pillars_draft) && (
+                <div className="flex flex-wrap gap-2">
                   <span
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      try {
-                        await publishContent({ data: { id: p.id } });
-                        toast.success("Draft content published");
-                        qc.invalidateQueries({ queryKey: ["admin-products"] });
-                      } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
-                    }}
-                    className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                    onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
+                    className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                    title="Audit SEO fields, FAQ, pillars, images"
                   >
-                    Publish draft
+                    Audit SEO
                   </span>
-                )}
-                <span
-                  onClick={(e) => { e.stopPropagation(); setEditing(p); }}
-                  className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                >
-                  Edit
-                </span>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
-                  }}
-                  className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </span>
-              </div>
-            </button>
+                  {draftSet.has(p.id) && (
+                    <span
+                      onClick={(e) => { e.stopPropagation(); setDiffFor({ id: p.id, title: p.title }); }}
+                      className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                      title="Review draft vs live before publishing"
+                    >
+                      Review & publish
+                    </span>
+                  )}
+                  <span
+                    onClick={(e) => { e.stopPropagation(); setEditing(p); }}
+                    className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                  >
+                    Edit
+                  </span>
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
+                    }}
+                    className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </span>
+                </div>
+              </button>
+            </div>
             {expanded === p.id && <ProductDetails product={p} />}
           </div>
         ))}
@@ -188,6 +292,25 @@ function ProductsPage() {
           onClose={() => setAuditFor(null)}
         />
       )}
+      {diffFor && (
+        <PublishDiffModal
+          productId={diffFor.id}
+          productTitle={diffFor.title}
+          getDraft={getDraft}
+          liveProduct={rawProducts.find((p) => p.id === diffFor.id)}
+          onClose={() => setDiffFor(null)}
+          onPublish={async () => {
+            try {
+              await publishContent({ data: { id: diffFor.id } });
+              toast.success("Draft content published — live on storefront.");
+              qc.invalidateQueries({ queryKey: ["admin-products"] });
+              qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+              setDiffFor(null);
+            } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
+          }}
+        />
+      )}
+
 
       {editing && (
         <ProductDialog
@@ -227,22 +350,31 @@ function ProductDialog({
   const polishFn = useServerFn(polishProductCopy);
   const genFn = useServerFn(generateProductContent);
   const addImg = useServerFn(addProductImage);
+  const upsertDraft = useServerFn(upsertProductDraftContent);
+  const validateImg = useServerFn(validateProductImage);
+  const qcInner = useQueryClient();
   const { data: collections } = useQuery({
     queryKey: ["admin-collections-options"],
     queryFn: () => listColls(),
   });
 
+  // Load the private draft (admin-only via RLS) so the editor opens with
+  // pending changes pre-filled and never leaks drafts to non-admins.
+  const getDraft = useServerFn(getProductDraftContent);
+  const { data: draftRow } = useQuery({
+    queryKey: ["product-draft", editing.id ?? "new"],
+    queryFn: () => (editing.id ? getDraft({ data: { product_id: editing.id } }) : Promise.resolve(null)),
+    enabled: !!editing.id,
+  });
   const meta = editing.metadata ?? {};
-  // Draft-first: if a draft exists in metadata prefer it in the editor so the
-  // admin sees pending edits; otherwise fall back to the published values.
-  const draftPillars = (meta.pillars_draft && typeof meta.pillars_draft === "object") ? meta.pillars_draft : null;
-  const draftFaq = Array.isArray(meta.faq_draft) ? meta.faq_draft : null;
+  const draftPillars = draftRow?.pillars && typeof draftRow.pillars === "object" ? draftRow.pillars : null;
+  const draftFaq: any = Array.isArray(draftRow?.faq) ? draftRow.faq : null;
   const initialPillars = draftPillars ?? (editing.pillars as any) ?? {
     iman: "", leadership: "", workrate: "", ikhlas: "", respect: "",
   };
   const initialFaq: Array<{ q: string; a: string }> = draftFaq ?? (Array.isArray(editing.faq) ? editing.faq : []);
   const initialKeywords: string[] = Array.isArray(meta.seo_keywords) ? meta.seo_keywords : [];
-  const hasPendingDraft = !!(draftPillars || draftFaq);
+  const hasPendingDraft = !!draftRow;
 
   const [v, setV] = useState({
     id: editing.id,
@@ -273,6 +405,23 @@ function ProductDialog({
     video_poster_url: (editing.video_poster_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
+
+  // Sync draft into the editor once it arrives (RLS-guarded, admin only).
+  useEffect(() => {
+    if (!draftRow) return;
+    setV((prev: any) => ({
+      ...prev,
+      faq: Array.isArray((draftRow as any).faq)
+        ? ((draftRow as any).faq as any[])
+            .filter((r) => r && typeof r.q === "string" && typeof r.a === "string")
+            .map((r) => ({ q: String(r.q), a: String(r.a) }))
+        : prev.faq,
+      pillars: (draftRow as any).pillars && typeof (draftRow as any).pillars === "object"
+        ? { ...prev.pillars, ...((draftRow as any).pillars as any) }
+        : prev.pillars,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftRow?.updated_at]);
 
   // Imported (not-yet-rehosted) remote image URLs. On save we rehost into
   // store-assets and attach as gallery images so they persist even if the
@@ -680,20 +829,18 @@ function ProductDialog({
                   cleanPillars[k] = val ? val : null;
                 }
                 const hasAnyPillar = Object.values(cleanPillars).some((x) => !!x);
-                const baseMeta = { ...(editing.metadata ?? {}) };
-                delete baseMeta.faq_draft;
-                delete baseMeta.pillars_draft;
                 const metadata: any = {
-                  ...baseMeta,
+                  ...(editing.metadata ?? {}),
                   benefits,
                   limited,
                   seo_title: seo_title || null,
                   seo_description: seo_description || null,
                   seo_keywords: keywords.length > 0 ? keywords : null,
                 };
-                // Draft mode: stash FAQ + pillars under metadata.*_draft only
-                // (live cols untouched → invisible to shoppers). Publish mode:
-                // clear drafts and write straight into the live columns.
+                // Base product payload never includes drafts. Publish mode
+                // additionally writes into the live `faq` / `pillars` cols;
+                // draft mode routes FAQ + pillars into product_seo_drafts
+                // (admin-only via RLS) so the public storefront never sees them.
                 const payload: any = {
                   ...rest,
                   collection_id: collection_id || null,
@@ -703,19 +850,39 @@ function ProductDialog({
                 if (mode === "publish") {
                   payload.faq = cleanFaq.length > 0 ? cleanFaq : null;
                   payload.pillars = hasAnyPillar ? cleanPillars : null;
-                } else {
-                  metadata.faq_draft = cleanFaq.length > 0 ? cleanFaq : null;
-                  metadata.pillars_draft = hasAnyPillar ? cleanPillars : null;
                 }
                 const saved: any = await onSave(payload);
-                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
                 const productId = saved?.id ?? rest.id;
+                if (mode === "draft" && productId) {
+                  try {
+                    await upsertDraft({ data: {
+                      product_id: productId,
+                      faq: cleanFaq.length > 0 ? cleanFaq : null,
+                      pillars: hasAnyPillar ? (cleanPillars as any) : null,
+                    }});
+                    qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+                    qcInner.invalidateQueries({ queryKey: ["product-draft", productId] });
+                  } catch (e: any) {
+                    toast.error(`Draft save failed: ${e?.message ?? "unknown"}`);
+                  }
+                } else if (mode === "publish" && productId) {
+                  // Clear any lingering draft so the pending badge disappears.
+                  await upsertDraft({ data: { product_id: productId, faq: null, pillars: null } }).catch(() => {});
+                  qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+                }
+                toast.success(mode === "publish" ? "Published — live on storefront" : "Draft saved (invisible to shoppers)");
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
                   let ok = 0;
                   for (const url of importedImages) {
                     try {
                       const b: any = await brandFn({ data: { url } });
+                      // Validate the plain hosted image against OG/Twitter specs.
+                      try {
+                        const check: any = await validateImg({ data: { url: b.plainUrl } });
+                        if (check.errors?.length) toast.error(`Image issue: ${check.errors[0]}`);
+                        else if (check.warnings?.length) toast.warning(`Image warning: ${check.warnings[0]}`);
+                      } catch { /* validation failure never blocks save */ }
                       await addImg({ data: { product_id: productId, url: b.plainUrl, position: pos++, alt: "original" } });
                       if (b.brandedUrl) {
                         await addImg({ data: { product_id: productId, url: b.brandedUrl, position: pos++, alt: "branded" } });
@@ -1582,4 +1749,97 @@ function AuditModal({ productId, productTitle, onClose }: { productId: string; p
     </div>
   );
 }
+
+/** Confirmation modal shown before Publish. Renders live-vs-draft diffs for
+ *  FAQ and pillars so the admin can see exactly what the public page changes
+ *  to. Publish button is disabled until the draft actually loads. */
+function PublishDiffModal({
+  productId,
+  productTitle,
+  liveProduct,
+  getDraft,
+  onClose,
+  onPublish,
+}: {
+  productId: string;
+  productTitle: string;
+  liveProduct: any;
+  getDraft: (args: { data: { product_id: string } }) => Promise<any>;
+  onClose: () => void;
+  onPublish: () => Promise<void>;
+}) {
+  const { data: draft, isLoading } = useQuery({
+    queryKey: ["product-draft-diff", productId],
+    queryFn: () => getDraft({ data: { product_id: productId } }),
+  });
+  const [publishing, setPublishing] = useState(false);
+  const liveFaq: Array<{ q: string; a: string }> = Array.isArray(liveProduct?.faq) ? liveProduct.faq : [];
+  const draftFaq: Array<{ q: string; a: string }> = Array.isArray(draft?.faq) ? draft.faq : [];
+  const livePillars: any = liveProduct?.pillars ?? {};
+  const draftPillars: any = draft?.pillars ?? {};
+  const pillarKeys = ["iman","leadership","workrate","ikhlas","respect"] as const;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-6">
+        <h3 className="font-display text-lg font-bold text-amber-100">Review before publishing — {productTitle}</h3>
+        <p className="mt-1 text-[11px] text-amber-200/70">Confirm the diff below. Publish rewrites the live storefront copy.</p>
+        {isLoading && <p className="mt-4 text-sm text-emerald-200/60">Loading draft…</p>}
+        {!isLoading && !draft && <p className="mt-4 text-sm text-rose-300">No draft found — close and refresh.</p>}
+        {draft && (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+              <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">Live (current public page)</p>
+              <p className="mt-2 text-[11px] font-semibold text-emerald-200">FAQ ({liveFaq.length})</p>
+              {liveFaq.length === 0 ? <p className="text-[11px] text-emerald-200/40">— none —</p> :
+                <ul className="mt-1 space-y-1.5 text-[11px] text-emerald-100/80">
+                  {liveFaq.map((f, i) => <li key={i}><b className="text-emerald-200">Q:</b> {f.q}<br /><b className="text-emerald-200">A:</b> {f.a}</li>)}
+                </ul>}
+              <p className="mt-3 text-[11px] font-semibold text-emerald-200">Pillars</p>
+              {pillarKeys.map((k) => (
+                <p key={k} className="mt-1 text-[11px] text-emerald-100/80">
+                  <b className="uppercase text-emerald-200/70">{k}:</b> {(livePillars as any)?.[k] || <span className="italic text-emerald-200/40">— empty —</span>}
+                </p>
+              ))}
+            </div>
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-3">
+              <p className="text-[10px] uppercase tracking-widest text-amber-200/80">Draft (will replace live)</p>
+              <p className="mt-2 text-[11px] font-semibold text-amber-100">FAQ ({draftFaq.length})</p>
+              {draftFaq.length === 0 ? <p className="text-[11px] text-amber-100/40">— none —</p> :
+                <ul className="mt-1 space-y-1.5 text-[11px] text-amber-100/90">
+                  {draftFaq.map((f, i) => {
+                    const same = liveFaq[i]?.q === f.q && liveFaq[i]?.a === f.a;
+                    return <li key={i} className={same ? "opacity-60" : ""}>
+                      <b>Q:</b> {f.q}<br /><b>A:</b> {f.a}
+                      {!same && <span className="ml-1 text-[9px] text-amber-300">● changed</span>}
+                    </li>;
+                  })}
+                </ul>}
+              <p className="mt-3 text-[11px] font-semibold text-amber-100">Pillars</p>
+              {pillarKeys.map((k) => {
+                const same = ((livePillars as any)?.[k] ?? "") === ((draftPillars as any)?.[k] ?? "");
+                return (
+                  <p key={k} className={`mt-1 text-[11px] ${same ? "text-amber-100/60" : "text-amber-50"}`}>
+                    <b className="uppercase">{k}:</b> {(draftPillars as any)?.[k] || <span className="italic opacity-50">— empty —</span>}
+                    {!same && <span className="ml-1 text-[9px] text-amber-300">● changed</span>}
+                  </p>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button onClick={onClose} className="rounded-full px-4 py-2 text-xs text-emerald-200/60">Cancel</button>
+          <button
+            disabled={!draft || publishing}
+            onClick={async () => { setPublishing(true); try { await onPublish(); } finally { setPublishing(false); } }}
+            className="rounded-full bg-amber-500 px-5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-400 disabled:opacity-50"
+          >
+            {publishing ? "Publishing…" : "Confirm & publish"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 

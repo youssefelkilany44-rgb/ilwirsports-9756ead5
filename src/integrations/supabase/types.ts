@@ -4804,6 +4804,38 @@ export type Database = {
           },
         ]
       }
+      product_seo_drafts: {
+        Row: {
+          faq: Json | null
+          pillars: Json | null
+          product_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          faq?: Json | null
+          pillars?: Json | null
+          product_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          faq?: Json | null
+          pillars?: Json | null
+          product_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_seo_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_variants: {
         Row: {
           color: string | null
