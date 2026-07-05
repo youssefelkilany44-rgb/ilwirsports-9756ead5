@@ -369,6 +369,16 @@ function ProductDialog({
               <Sparkles className="h-3.5 w-3.5" />
               {polishing ? "Polishing…" : "Improve with AI"}
             </button>
+            <button
+              type="button"
+              onClick={runGenerate}
+              disabled={generating || !v.title}
+              className="flex items-center gap-1 rounded-full bg-amber-500/25 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/50 hover:bg-amber-500/35 disabled:opacity-50"
+              title="Draft SEO, FAQ, and ILWIR pillar copy grounded on this product"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {generating ? "Generating…" : "Generate with AI"}
+            </button>
           </div>
           {importMsg && <p className="mt-2 text-[11px] text-amber-200/80">{importMsg}</p>}
           {importedImages.length > 0 && (
