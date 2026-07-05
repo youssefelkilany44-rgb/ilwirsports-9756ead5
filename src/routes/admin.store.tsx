@@ -257,7 +257,7 @@ function StagingBar() {
           {perms.rollback && previousVersion && (
             <button
               onClick={() => {
-                if (confirm(`Rollback to "${previousVersion.label}"?`)) {
+                if (confirm(`Restore the full catalog snapshot from "${previousVersion.label}" to the live store? Products, variants, images, collections, and homepage sections not in that version will be archived.`)) {
                   rollbackMut.mutate(previousVersion.id);
                 }
               }}
