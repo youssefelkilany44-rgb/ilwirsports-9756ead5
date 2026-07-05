@@ -287,8 +287,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
-  const videoUrl = (product as any).video_url as string | null | undefined;
-  const videoPoster = (product as any).video_poster_url as string | null | undefined;
+  // Cache-buster: pin video/poster URLs to the product's updated_at so a
+  // fresh upload always defeats CDN/browser cache on rapid gallery switches.
+  const mediaVer = encodeURIComponent(
+    String((product as any).updated_at ?? (product as any).id ?? ""),
+  );
+  const withVer = (u?: string | null) =>
+    u ? `${u}${u.includes("?") ? "&" : "?"}v=${mediaVer}` : u ?? null;
+  const videoUrl = withVer((product as any).video_url as string | null | undefined);
+  const videoPoster = withVer((product as any).video_poster_url as string | null | undefined);
   const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
   const showVideoHero = hasVideo && mediaFocus === "video";
 
