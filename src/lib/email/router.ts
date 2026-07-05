@@ -55,6 +55,8 @@ export const TRANSACTIONAL_TEMPLATES = new Set<string>([
   "weekly-summary",
   "admin-announcement",
   "reversal-failure-alert",
+  "order-receipt",
+  "guest-welcome",
 ]);
 
 export class EmailRoutingError extends Error {
