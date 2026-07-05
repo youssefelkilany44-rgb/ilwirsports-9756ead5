@@ -315,6 +315,43 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
     return result;
   });
 
+export const previewRollbackVersion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => z.object({ version_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPerm(supabase, userId, "rollback");
+    const { data: row, error } = await supabaseAdmin
+      .from("store_versions")
+      .select("id, label, created_at, snapshot")
+      .eq("id", data.version_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Version not found");
+    const snap: any = (row as any).snapshot ?? {};
+    const count = (k: string) => (Array.isArray(snap?.[k]) ? snap[k].length : 0);
+    const [liveP, liveC, liveH] = await Promise.all([
+      supabaseAdmin.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
+      supabaseAdmin.from("store_collections").select("id", { count: "exact", head: true }),
+      supabaseAdmin.from("store_homepage_sections").select("id", { count: "exact", head: true }),
+    ]);
+    return {
+      version: { id: row.id, label: (row as any).label, created_at: (row as any).created_at },
+      restore: {
+        products: count("products"),
+        variants: count("variants"),
+        images: count("images"),
+        collections: count("collections"),
+        homepage_sections: count("homepage_sections"),
+      },
+      live: {
+        products: liveP.count ?? 0,
+        collections: liveC.count ?? 0,
+        homepage_sections: liveH.count ?? 0,
+      },
+    };
+  });
+
 // ============ SCHEDULED PUBLISHING ============
 
 export const getScheduleInfo = createServerFn({ method: "GET" })
