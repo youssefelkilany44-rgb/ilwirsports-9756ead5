@@ -1648,9 +1648,11 @@ function FormatView({
 function AccessView({
   session,
   onBack,
+  onOpenHistory,
 }: {
   session: SessionLite;
   onBack: () => void;
+  onOpenHistory?: () => void;
 }) {
   const qc = useQueryClient();
   const editFn = useServerFn(updateSessionFields);
@@ -1685,8 +1687,13 @@ function AccessView({
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [qrVerified, setQrVerified] = useState(false);
   const [qrBusy, setQrBusy] = useState(false);
+  const [qrProgress, setQrProgress] = useState<number>(0);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastSavedFields, setLastSavedFields] = useState<string[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const qrInputRef = useRef<HTMLInputElement>(null);
+
 
   useEffect(() => {
     if (extras && !hydrated) {
