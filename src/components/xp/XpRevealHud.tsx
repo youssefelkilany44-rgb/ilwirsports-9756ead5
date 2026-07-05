@@ -64,6 +64,25 @@ export function XpRevealHud() {
         )}
       </AnimatePresence>
 
+      {showQuickToggle && (
+        <button
+          type="button"
+          onClick={toggleRm}
+          aria-pressed={rmActive}
+          aria-label={rmActive ? "Turn off reduced motion" : "Turn on reduced motion"}
+          title={rmActive ? "Reduced motion ON — tap to restore" : "Reduced motion OFF — tap to reduce"}
+          className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] shadow-md backdrop-blur-md transition ${
+            rmActive
+              ? "border-gold/40 bg-gold/15 text-gold"
+              : "border-emerald-400/30 bg-onyx/85 text-emerald-100 hover:border-emerald-300/50"
+          }`}
+        >
+          {rmActive ? <ZapOff className="h-3 w-3" aria-hidden /> : <Zap className="h-3 w-3" aria-hidden />}
+          <span>RM {rmActive ? "on" : "off"}</span>
+        </button>
+      )}
+
+
       {debug && (
         <div className="pointer-events-auto flex flex-col items-end gap-1 rounded-2xl border border-pearl/15 bg-onyx/85 p-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist shadow-lg backdrop-blur-md">
           <div className="flex items-center gap-2 px-1 text-emerald-200">
