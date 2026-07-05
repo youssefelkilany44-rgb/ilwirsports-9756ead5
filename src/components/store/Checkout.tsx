@@ -409,6 +409,7 @@ function PaymentStep({
   setMethod,
   onSandboxComplete,
   onLiveDuitNowComplete,
+  onLiveHitpayComplete,
 }: {
   mode: CheckoutMode;
   source: CheckoutSource;
@@ -421,6 +422,7 @@ function PaymentStep({
   setMethod: (m: "hitpay" | "duitnow") => void;
   onSandboxComplete: (orderId: string) => void;
   onLiveDuitNowComplete: (orderId: string) => void;
+  onLiveHitpayComplete: (orderId: string) => void;
 }) {
   if (mode === "real") {
     return (
@@ -429,6 +431,7 @@ function PaymentStep({
         method={method}
         setMethod={setMethod}
         onDuitNowComplete={onLiveDuitNowComplete}
+        onHitpayComplete={onLiveHitpayComplete}
       />
     );
   }
