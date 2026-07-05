@@ -88,7 +88,7 @@ export function AiRecommendedRail({
                 <Sparkles className="mr-1 inline h-3 w-3" />
                 {reason}
               </p>
-            </div>
+            </motion.div>
           );
         })}
       </ScrollableRail>
