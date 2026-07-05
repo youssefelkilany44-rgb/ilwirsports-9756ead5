@@ -1498,46 +1498,135 @@ function ArenaInner({
               })}
             </div>
 
-            {/* TIME STEPPER — only when idle/paused so we never edit a
-                running clock. Big tap targets, haptic on every press,
-                clamped to 0:10 minimum. */}
-            {canControl && (state?.status === "idle" || state?.status === "paused") && (
-              <div className="col-span-full flex flex-wrap items-center justify-center gap-2 [@media(min-aspect-ratio:5/4)]:col-span-3">
-                <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Game length</span>
-                {[
-                  { label: "−1:00", v: -60 },
-                  { label: "−0:10", v: -10 },
-                  { label: "+0:10", v: +10 },
-                  { label: "+1:00", v: +60 },
-                ].map((b) => (
-                  <button
-                    key={b.label}
-                    type="button"
-                    onClick={() => bumpDuration(b.v)}
-                    className="min-h-[56px] rounded-xl border border-white/15 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                    aria-label={`Adjust game length by ${b.label} seconds`}
+            {/* GAME-LENGTH CLUSTER — one tidy panel: current duration in
+                the middle, coarse (±1:00) + fine (±0:10) steppers flanking
+                it, and a single row of quick presets from 5 to 60 minutes.
+                Presentation-only wrapper around bumpDuration/setPresetDuration;
+                underlying 30s–3600s clamp is unchanged. */}
+            {canControl && (state?.status === "idle" || state?.status === "paused") && (() => {
+              const dur = Math.min(3600, Math.max(30, Number(state?.duration_seconds ?? 420)));
+              const mm = Math.floor(dur / 60);
+              const ss = dur % 60;
+              const durLabel = `${mm}:${String(ss).padStart(2, "0")}`;
+              const stepBtn =
+                "grid h-14 w-14 place-items-center rounded-2xl border border-white/15 bg-white/[0.04] text-white tabular-nums font-display font-bold active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 hover:border-white/30";
+              return (
+                <div className="col-span-full mx-auto w-full max-w-3xl [@media(min-aspect-ratio:5/4)]:col-span-3">
+                  <div
+                    className="rounded-3xl border border-white/10 bg-black/40 p-4 backdrop-blur-md sm:p-5"
+                    style={{ boxShadow: `0 0 40px ${themeTokens.accent}18 inset` }}
                   >
-                    {b.label}
-                  </button>
-                ))}
-                <span className="mx-2 hidden h-6 w-px bg-white/15 sm:inline-block" aria-hidden />
-                {[
-                  { label: "5:00", sec: 300 },
-                  { label: "7:00", sec: 420 },
-                  { label: "10:00", sec: 600 },
-                ].map((p) => (
-                  <button
-                    key={p.label}
-                    type="button"
-                    onClick={() => setPresetDuration(p.sec)}
-                    className="min-h-[56px] rounded-xl bg-white/10 px-4 text-base font-bold text-white tabular-nums active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-                    aria-label={`Set game length to ${p.label}`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            )}
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/60">
+                        Game length
+                      </span>
+                      <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-white/35">
+                        30s – 60:00
+                      </span>
+                    </div>
+
+                    {/* Stepper row: [−1:00][−0:10]  MM:SS  [+0:10][+1:00] */}
+                    <div className="flex items-center justify-center gap-2 sm:gap-3">
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => bumpDuration(-60)}
+                          className={stepBtn}
+                          aria-label="Decrease game length by one minute"
+                          title="−1:00"
+                        >
+                          <span className="flex flex-col items-center leading-none">
+                            <Minus className="h-4 w-4" aria-hidden />
+                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">1:00</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => bumpDuration(-10)}
+                          className={stepBtn}
+                          aria-label="Decrease game length by ten seconds"
+                          title="−0:10"
+                        >
+                          <span className="flex flex-col items-center leading-none">
+                            <Minus className="h-4 w-4" aria-hidden />
+                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">0:10</span>
+                          </span>
+                        </button>
+                      </div>
+
+                      <div
+                        className="mx-1 grid min-w-[8.5rem] flex-1 place-items-center rounded-2xl border border-white/10 bg-black/50 px-4 py-2 sm:min-w-[12rem]"
+                        aria-live="polite"
+                        aria-label={`Current game length ${durLabel}`}
+                      >
+                        <span
+                          className="font-mono font-black tabular-nums leading-none text-white"
+                          style={{
+                            fontSize: "clamp(30px, 6vw, 56px)",
+                            color: themeTokens.accent,
+                            textShadow: `0 0 24px ${themeTokens.accent}55`,
+                          }}
+                        >
+                          {durLabel}
+                        </span>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => bumpDuration(+10)}
+                          className={stepBtn}
+                          aria-label="Increase game length by ten seconds"
+                          title="+0:10"
+                        >
+                          <span className="flex flex-col items-center leading-none">
+                            <Plus className="h-4 w-4" aria-hidden />
+                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">0:10</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => bumpDuration(+60)}
+                          className={stepBtn}
+                          aria-label="Increase game length by one minute"
+                          title="+1:00"
+                        >
+                          <span className="flex flex-col items-center leading-none">
+                            <Plus className="h-4 w-4" aria-hidden />
+                            <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">1:00</span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Quick presets — 5 → 60 min. */}
+                    <div className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2">
+                      {[5, 7, 10, 15, 20, 30, 45, 60].map((min) => {
+                        const sec = min * 60;
+                        const active = dur === sec;
+                        return (
+                          <button
+                            key={min}
+                            type="button"
+                            onClick={() => setPresetDuration(sec)}
+                            className={`min-h-[40px] rounded-full px-3.5 text-xs font-bold tabular-nums uppercase tracking-[0.16em] transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                              active
+                                ? "text-black"
+                                : "border border-white/12 bg-white/[0.06] text-white/80 hover:border-white/25 hover:text-white"
+                            }`}
+                            style={active ? { background: themeTokens.accent, boxShadow: `0 0 20px ${themeTokens.accent}66` } : undefined}
+                            aria-label={`Set game length to ${min} minutes`}
+                            aria-pressed={active}
+                          >
+                            {min}m
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Next Up panel — teams + winner-stays rotation preview */}
             {hasProArena && (data.teams?.length ?? 0) >= 2 && (
