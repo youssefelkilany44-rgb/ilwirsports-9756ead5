@@ -651,11 +651,22 @@ function ArenaInner({
   const [pulseSide, setPulseSide] = useState<null | "left" | "right">(null);
   type Moment = { id: string; kind: "score" | "buzzer"; text: string; color: string; at: number };
   const [moments, setMoments] = useState<Moment[]>([]);
+  // Dedupe guard: identical moment payloads (same kind + text) within a
+  // short window are collapsed to a single entry. Prevents the aria-live
+  // announcer from re-speaking the same score/buzzer, and stops rapid
+  // duplicate realtime pushes from double-firing the buzzer haptic
+  // paired to a moment.
+  const lastMomentSigRef = useRef<{ sig: string; at: number } | null>(null);
   const pushMoment = useCallback((m: Omit<Moment, "id" | "at">) => {
-    const entry: Moment = { ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, at: Date.now() };
-    setMoments((prev) => [...prev.slice(-4), entry]);
+    const now = Date.now();
+    const sig = `${m.kind}::${m.text}`;
+    const prev = lastMomentSigRef.current;
+    if (prev && prev.sig === sig && now - prev.at < 1200) return;
+    lastMomentSigRef.current = { sig, at: now };
+    const entry: Moment = { ...m, id: `${now}-${Math.random().toString(36).slice(2, 6)}`, at: now };
+    setMoments((prevMoments) => [...prevMoments.slice(-4), entry]);
     window.setTimeout(() => {
-      setMoments((prev) => prev.filter((x) => x.id !== entry.id));
+      setMoments((prevMoments) => prevMoments.filter((x) => x.id !== entry.id));
     }, 5000);
   }, []);
   useEffect(() => {
