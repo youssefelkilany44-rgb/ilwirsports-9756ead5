@@ -1,18 +1,87 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
+import { getOrderByToken } from "@/lib/guest-checkout.functions";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
-    z.object({ order_id: z.string().optional() }).parse(s),
+    z
+      .object({
+        order_id: z.string().optional(),
+        token: z.string().uuid().optional(),
+      })
+      .parse(s),
   component: SuccessPage,
 });
 
 function SuccessPage() {
-  const { order_id } = Route.useSearch();
+  const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
+
+  // Guest receipt: signed-token read, no auth required.
+  const fetchByToken = useServerFn(getOrderByToken);
+  const isGuestView = !!(order_id && token);
+  const guestOrder = useQuery({
+    queryKey: ["guest-order", order_id, token],
+    enabled: isGuestView,
+    queryFn: () => fetchByToken({ data: { order_id: order_id!, token: token! } }),
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const ref = order_id ? order_id.slice(0, 8) : null;
+
+  if (isGuestView) {
+    const o: any = guestOrder.data;
+    return (
+      <CompletionScene
+        open
+        tone="gold"
+        eyebrow="Order received"
+        title={o ? `Bismillah — order #${ref} is in.` : "Order received"}
+        subtitle={
+          o
+            ? `${(o.currency ?? "MYR").toUpperCase()} ${((o.total_cents ?? 0) / 100).toFixed(2)} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
+            : guestOrder.isError
+              ? "We couldn't load this receipt. Please check the link from your email."
+              : "Loading your receipt…"
+        }
+        icon={Sparkles}
+      >
+        <div className="flex flex-col gap-3">
+          {o?.order_items?.length ? (
+            <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm">
+              {o.order_items.map((it: any) => (
+                <div key={it.id} className="flex items-center justify-between py-1">
+                  <span>
+                    {it.product_title}
+                    {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
+                  </span>
+                  <span className="tabular-nums">
+                    {(o.currency ?? "MYR").toUpperCase()}{" "}
+                    {(((it.unit_price_cents ?? 0) * it.quantity) / 100).toFixed(2)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <PremiumButton
+            variant="ghost"
+            onClick={() => nav({ to: "/store" })}
+            className="w-full"
+          >
+            Continue shopping
+          </PremiumButton>
+        </div>
+      </CompletionScene>
+    );
+  }
+
+  // Signed-in view (existing behaviour).
   return (
     <CompletionScene
       open
@@ -21,7 +90,7 @@ function SuccessPage() {
       title="Bismillah — your order is in."
       subtitle={
         order_id
-          ? `Reference · ${order_id.slice(0, 8)}. We'll notify you once it's confirmed.`
+          ? `Reference · ${ref}. We'll notify you once it's confirmed.`
           : "We've recorded your payment. We'll notify you once it's confirmed."
       }
       icon={Sparkles}
