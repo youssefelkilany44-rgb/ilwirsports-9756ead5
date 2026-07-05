@@ -1536,19 +1536,78 @@ function ReminderRow({
 }
 
 
-function PrayerDebugPanel({ coords, prayerTimes }: { coords: { lat: number; lng: number }; prayerTimes: any }) {
+function StaffPrayerDebugPanelSlot({
+  coords,
+  prayerTimes,
+  fetching,
+}: {
+  coords: { lat: number; lng: number } | null;
+  prayerTimes: any;
+  fetching: boolean;
+}) {
+  const { isStaff, isAdmin } = useStaffLens() as any;
+  const canSee = !!(isStaff || isAdmin);
+  if (!canSee || !coords) return null;
+  if (typeof window === "undefined") return null;
+  if (!new URLSearchParams(window.location.search).has("debug")) return null;
+  return <PrayerDebugPanel coords={coords} prayerTimes={prayerTimes} fetching={fetching} />;
+}
+
+function PrayerDebugPanel({
+  coords,
+  prayerTimes,
+  fetching,
+}: {
+  coords: { lat: number; lng: number };
+  prayerTimes: any;
+  fetching: boolean;
+}) {
   const detail = resolveJakimZoneDetailed(coords.lat, coords.lng);
   const auth = prayerTimes?.authority;
+  const authStr = auth
+    ? auth.kind === "official"
+      ? `${auth.label} · ${auth.sublabel}`
+      : `calculated · ${auth.method?.name}`
+    : "—";
+  const lines = [
+    `coords: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}`,
+    `in Malaysia: ${detail.inMalaysia} · in Singapore: ${detail.inSingapore}`,
+    `JAKIM zone: ${detail.zone?.code ?? "—"}${detail.zone?.name ? ` (${detail.zone.name})` : ""}`,
+    `centroid distance: ${detail.distanceKm != null ? `${detail.distanceKm.toFixed(2)} km` : "—"}`,
+    `authority: ${authStr}`,
+    `estimated: ${!!prayerTimes?.estimated}`,
+    `tz: ${prayerTimes?.timezone ?? "—"} · date: ${prayerTimes?.date ?? "—"}`,
+  ];
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      toast.success("Debug details copied.");
+    } catch {
+      toast.error("Couldn't copy — clipboard blocked.");
+    }
+  };
   return (
-    <div className="mt-2 rounded-xl border border-mist/20 bg-onyx/60 p-2 font-mono text-[10px] text-mist" data-testid="deen-prayer-debug">
-      <div className="font-semibold text-pearl">Prayer debug</div>
-      <div>coords: {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}</div>
-      <div>in Malaysia: {String(detail.inMalaysia)} · in Singapore: {String(detail.inSingapore)}</div>
-      <div>JAKIM zone: {detail.zone?.code ?? "—"} {detail.zone?.name ? `(${detail.zone.name})` : ""}</div>
-      <div>centroid distance: {detail.distanceKm != null ? `${detail.distanceKm.toFixed(2)} km` : "—"}</div>
-      <div>authority: {auth ? (auth.kind === "official" ? `${auth.label} · ${auth.sublabel}` : `calculated · ${auth.method?.name}`) : "—"}</div>
-      <div>estimated: {String(!!prayerTimes?.estimated)}</div>
-      <div>tz: {prayerTimes?.timezone ?? "—"} · date: {prayerTimes?.date ?? "—"}</div>
+    <div
+      className="mt-2 rounded-xl border border-mist/20 bg-onyx/60 p-2 font-mono text-[10px] text-mist"
+      data-testid="deen-prayer-debug"
+      aria-busy={fetching}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-semibold text-pearl">
+          Prayer debug{fetching ? " · refreshing…" : ""}
+        </div>
+        <button
+          type="button"
+          onClick={onCopy}
+          className="rounded border border-mist/30 px-2 py-0.5 text-[9px] uppercase tracking-wider text-mist hover:border-gold hover:text-gold"
+        >
+          Copy
+        </button>
+      </div>
+      {lines.map((l, i) => (
+        <div key={i}>{l}</div>
+      ))}
     </div>
   );
 }
+
