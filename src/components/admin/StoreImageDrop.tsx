@@ -19,7 +19,7 @@ export function StoreImageDrop({
   label = "Drop images or click to upload",
   compact = false,
 }: {
-  getSignedUrl: (ext: string) => Promise<SignedUpload>;
+  getSignedUrl: (ext: string, opts?: { contentType?: string; size?: number }) => Promise<SignedUpload>;
   onUploaded: (asset: UploadedAsset) => void | Promise<void>;
   multiple?: boolean;
   label?: string;
@@ -41,7 +41,10 @@ export function StoreImageDrop({
         try {
           const compressed = await compressImage(file).catch(() => file);
           const ext = ((compressed.name.split(".").pop() || "jpg").toLowerCase().match(/^[a-z0-9]{2,5}$/)?.[0]) || "jpg";
-          const { signedUrl, publicUrl } = await getSignedUrl(ext);
+          const { signedUrl, publicUrl } = await getSignedUrl(ext, {
+            contentType: compressed.type || "image/jpeg",
+            size: compressed.size,
+          });
           const res = await fetch(signedUrl, {
             method: "PUT",
             body: compressed,

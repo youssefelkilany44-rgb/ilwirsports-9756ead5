@@ -1137,19 +1137,48 @@ export const updateProductImage = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// Per-folder upload policy: enforces the same rules the admin drop-zones
+// use (mp4/webm/mov ≤ 50MB for videos, common image types ≤ 25MB for
+// everything else) *server-side*, so a tampered client can't sneak past.
+const STORE_ASSET_POLICY: Record<
+  string,
+  { mimes: readonly string[]; maxBytes: number; label: string }
+> = {
+  "products-video": {
+    mimes: ["video/mp4", "video/webm", "video/quicktime"],
+    maxBytes: 50 * 1024 * 1024,
+    label: "video (MP4/WEBM/MOV, max 50MB)",
+  },
+};
+const DEFAULT_ASSET_POLICY = {
+  mimes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"],
+  maxBytes: 25 * 1024 * 1024,
+  label: "image (JPEG/PNG/WEBP/GIF/AVIF, max 25MB)",
+} as const;
+
 export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { folder: string; ext: string }) =>
+  .inputValidator((d: { folder: string; ext: string; contentType?: string; size?: number }) =>
     z
       .object({
         folder: z.string().regex(/^[a-z0-9-]{2,40}$/),
         ext: z.string().regex(/^[a-z0-9]{2,5}$/),
+        contentType: z.string().min(1).max(120).optional(),
+        size: z.number().int().nonnegative().optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const policy = STORE_ASSET_POLICY[data.folder] ?? DEFAULT_ASSET_POLICY;
+    if (data.contentType && !policy.mimes.includes(data.contentType.toLowerCase())) {
+      throw new Error(`Unsupported format for ${policy.label}: ${data.contentType}`);
+    }
+    if (typeof data.size === "number" && data.size > policy.maxBytes) {
+      const mb = (data.size / 1024 / 1024).toFixed(1);
+      throw new Error(`File too large (${mb}MB) — max ${policy.maxBytes / 1024 / 1024}MB for ${policy.label}`);
+    }
     const path = `${data.folder}/${crypto.randomUUID()}.${data.ext}`;
     const { data: signed, error } = await supabaseAdmin.storage
       .from("store-assets")
@@ -1158,6 +1187,7 @@ export const getStoreAssetUploadUrl = createServerFn({ method: "POST" })
     const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
     return { signedUrl: signed.signedUrl, token: signed.token, path, publicUrl: pub.publicUrl };
   });
+
 
 // ============ ORDERS ============
 

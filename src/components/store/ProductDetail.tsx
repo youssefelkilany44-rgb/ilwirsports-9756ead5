@@ -240,6 +240,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     };
   }, [data?.product]);
 
+  // Guardrail: whenever the product's media set changes (video removed,
+  // images reordered/deleted), coerce the active selection back into the
+  // valid set so the thumbnail highlight and hero frame stay in sync.
+  const productVideoUrl = (data?.product as any)?.video_url as string | null | undefined;
+  const productImageUrls = useMemo(
+    () =>
+      ((data?.product?.product_images ?? []) as Array<{ url: string; position: number }>)
+        .slice()
+        .sort((a, b) => a.position - b.position)
+        .map((i) => i.url),
+    [data?.product],
+  );
+  useEffect(() => {
+    if (mediaFocus === "video" && !(typeof productVideoUrl === "string" && productVideoUrl.length > 0)) {
+      setMediaFocus(null);
+    }
+    if (activeImage && !productImageUrls.includes(activeImage)) {
+      setActiveImage(null);
+    }
+  }, [mediaFocus, activeImage, productVideoUrl, productImageUrls]);
+
+
+
 
 
   if (isLoading) {

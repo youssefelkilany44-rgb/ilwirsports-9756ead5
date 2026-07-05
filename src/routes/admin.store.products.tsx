@@ -632,15 +632,16 @@ function ProductDetails({ product }: { product: any }) {
     onSuccess: refresh,
   });
 
-  async function getProductSignedUrl(ext: string) {
-    return await getUpload({ data: { ext } });
+  async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
   }
-  async function getProductVideoSignedUrl(ext: string) {
-    return await getStoreAsset({ data: { folder: "products-video", ext } });
+  async function getProductVideoSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getStoreAsset({ data: { folder: "products-video", ext, ...(opts ?? {}) } });
   }
-  async function getProductPosterSignedUrl(ext: string) {
-    return await getStoreAsset({ data: { folder: "products-video-poster", ext } });
+  async function getProductPosterSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getStoreAsset({ data: { folder: "products-video-poster", ext, ...(opts ?? {}) } });
   }
+
 
   return (
     <div className="space-y-6 border-t border-emerald-900/30 p-4">
@@ -807,13 +808,19 @@ function ProductDetails({ product }: { product: any }) {
                   className="aspect-square w-full bg-black object-contain"
                 />
                 <button
-                  onClick={() => saveMedia.mutate({ video_url: null })}
+                  onClick={() => {
+                    if (typeof window !== "undefined" &&
+                        !window.confirm("Remove the product video and poster? The storefront will immediately fall back to the spin/image gallery.")) return;
+                    // Clear both so the storefront hero never renders a stale poster after the video URL is gone.
+                    saveMedia.mutate({ video_url: null, video_poster_url: null });
+                  }}
                   disabled={saveMedia.isPending}
                   className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
                   title="Remove video"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
+
               </div>
             ) : (
               <StoreVideoDrop
@@ -830,7 +837,11 @@ function ProductDetails({ product }: { product: any }) {
               <div className="relative h-40 w-full overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
                 <img src={product.video_poster_url} alt="poster" className="h-full w-full object-cover" />
                 <button
-                  onClick={() => saveMedia.mutate({ video_poster_url: null })}
+                  onClick={() => {
+                    if (typeof window !== "undefined" &&
+                        !window.confirm("Remove the poster frame? The video will fall back to its first frame.")) return;
+                    saveMedia.mutate({ video_poster_url: null });
+                  }}
                   disabled={saveMedia.isPending}
                   className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
                   title="Remove poster"
