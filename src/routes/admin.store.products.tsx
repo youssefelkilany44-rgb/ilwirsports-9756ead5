@@ -45,17 +45,30 @@ function ProductsPage() {
   const upsert = useServerFn(upsertProduct);
   const del = useServerFn(deleteProduct);
   const publishContent = useServerFn(publishProductContent);
+  const listDrafts = useServerFn(listPendingDraftProductIds);
+  const auditFn = useServerFn(auditProductSeo);
+  const getDraft = useServerFn(getProductDraftContent);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
+  const { data: draftIds } = useQuery({
+    queryKey: ["admin-product-draft-ids"],
+    queryFn: () => listDrafts(),
+  });
+  const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [auditFor, setAuditFor] = useState<{ id: string; title: string } | null>(null);
+  const [diffFor, setDiffFor] = useState<{ id: string; title: string } | null>(null);
+  const [filter, setFilter] = useState<"all" | "pending">("all");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
 
   const save = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
   });
@@ -66,6 +79,56 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["staging-state"] });
     },
   });
+
+  const rawProducts = (data ?? []) as any[];
+  const filtered = filter === "pending" ? rawProducts.filter((p) => draftSet.has(p.id)) : rawProducts;
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  async function exportAudit(format: "csv" | "json") {
+    if (selected.size === 0) { toast.error("Select at least one product first."); return; }
+    setExporting(true);
+    try {
+      const rows: Array<{ product_id: string; title: string; slug: string; ok: boolean; errors: number; warnings: number; issues: Array<{ field: string; severity: string; message: string }> }> = [];
+      for (const id of selected) {
+        const p = rawProducts.find((x) => x.id === id);
+        try {
+          const r: any = await auditFn({ data: { id } });
+          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: r.ok, errors: r.counts.errors, warnings: r.counts.warnings, issues: r.issues });
+        } catch (e: any) {
+          rows.push({ product_id: id, title: p?.title ?? "", slug: p?.slug ?? "", ok: false, errors: 1, warnings: 0, issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }] });
+        }
+      }
+      let blob: Blob; let filename: string;
+      if (format === "json") {
+        blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+        filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.json`;
+      } else {
+        const esc = (v: any) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const header = ["product_id","title","slug","ok","errors","warnings","field","severity","message"].join(",");
+        const lines = [header];
+        for (const r of rows) {
+          if (r.issues.length === 0) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, "", "", ""].map(esc).join(","));
+          else for (const iss of r.issues) lines.push([r.product_id, r.title, r.slug, r.ok, r.errors, r.warnings, iss.field, iss.severity, iss.message].map(esc).join(","));
+        }
+        blob = new Blob([lines.join("\n")], { type: "text/csv" });
+        filename = `ilwir-seo-audit-${new Date().toISOString().slice(0, 10)}.csv`;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename; a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${rows.length} product${rows.length === 1 ? "" : "s"} (${format.toUpperCase()})`);
+    } finally { setExporting(false); }
+  }
+
+
 
 
   return (
