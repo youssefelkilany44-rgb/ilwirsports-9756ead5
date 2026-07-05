@@ -34,7 +34,15 @@ export function StoreImageDrop({
 
   const handleFiles = useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files).filter((f) => f.type.startsWith("image/"));
+      setError(null);
+      const raw = Array.from(files);
+      const rejected = raw.filter((f) => !f.type.startsWith("image/"));
+      if (rejected.length) {
+        const msg = `Rejected ${rejected.length} file(s) — images only`;
+        setError(msg);
+        toast.error(msg);
+      }
+      const list = raw.filter((f) => f.type.startsWith("image/"));
       if (list.length === 0) return;
       setBusy(true);
       setProgress({ done: 0, total: list.length });
@@ -55,7 +63,9 @@ export function StoreImageDrop({
           if (!res.ok) throw new Error(`Upload failed (${res.status})`);
           await onUploaded({ publicUrl, name: file.name });
         } catch (e) {
-          toast.error(`Couldn't upload ${file.name}: ${e instanceof Error ? e.message : "unknown error"}`);
+          const msg = e instanceof Error ? e.message : "unknown error";
+          setError(`${file.name}: ${msg}`);
+          toast.error(`Couldn't upload ${file.name}: ${msg}`);
         }
         setProgress({ done: i + 1, total: list.length });
       }
@@ -65,6 +75,7 @@ export function StoreImageDrop({
     },
     [getSignedUrl, onUploaded],
   );
+
 
   return (
     <div
