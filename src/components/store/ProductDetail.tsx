@@ -650,23 +650,22 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           Built on the ILWIR pillars
         </h2>
-        <div className="mt-5 grid gap-3 md:grid-cols-4">
-          {[
-            { t: "Iman", d: "Worn with intention. Sport is worship in motion." },
-            { t: "Leadership", d: "Engineered for the player others follow." },
-            { t: "Brotherhood", d: "Same kit. Same standard. One side." },
-            { t: "Excellence", d: "Tested, refined, never rushed." },
-          ].map((p) => (
-            <div
-              key={p.t}
-              className="rounded-2xl border border-border bg-card/60 p-5"
-            >
-              <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
-                {p.t}
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-pearl/75">{p.d}</p>
-            </div>
-          ))}
+        <div className="mt-5 grid gap-3 md:grid-cols-5">
+          {DEFAULT_PILLARS.map((p) => {
+            const custom = (product as any)?.pillars?.[p.key] as string | undefined;
+            const description = (custom && custom.trim()) || p.description;
+            return (
+              <div
+                key={p.key}
+                className="rounded-2xl border border-border bg-card/60 p-5"
+              >
+                <p className="font-display text-sm font-bold uppercase tracking-[0.2em] text-amber-300">
+                  {p.label}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-pearl/75">{description}</p>
+              </div>
+            );
+          })}
         </div>
       </motion.section>
 
