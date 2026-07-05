@@ -2,8 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+// PUBLIC: guests must be able to browse the store without signing in
+// (ads / QR / /play deep links). Uses the admin client server-side but
+// projects only safe published columns and filters is_active=true — same
+// pattern as getProductSeo / getLiveStorefrontContent in store-public.
 export const listProducts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { q?: string; club_id?: string; sort?: string; limit?: number }) =>
     z
       .object({
@@ -14,9 +17,9 @@ export const listProducts = createServerFn({ method: "GET" })
       })
       .parse(d ?? {}),
   )
-  .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
-    let q = supabase
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = supabaseAdmin
       .from("products")
       .select("id, slug, title, description, price_cents, currency, status, metadata, spin_frames, video_url, video_poster_url, club_id, created_at, early_access_until, product_images(url, position)")
       .eq("is_active", true)
@@ -31,12 +34,12 @@ export const listProducts = createServerFn({ method: "GET" })
     return rows ?? [];
   });
 
+// PUBLIC: PDPs must load for guests (share links, ads).
 export const getProduct = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
-    const { data: product, error } = await supabase
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: product, error } = await supabaseAdmin
       .from("products")
       .select("*, product_images(*), product_variants(*), clubs(id, name, slug, logo_url)")
       .eq("slug", data.slug)
@@ -45,29 +48,29 @@ export const getProduct = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!product) throw new Error("Product not found");
 
-    const { data: reviews } = await supabase
+    const { data: reviews } = await supabaseAdmin
       .from("reviews")
       .select("id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)")
-      .eq("product_id", product.id)
+      .eq("product_id", (product as any).id)
       .order("created_at", { ascending: false })
       .limit(20);
 
     // Related — same club first, else newest — max 4, excluding current.
-    let relQ = supabase
+    let relQ = supabaseAdmin
       .from("products")
       .select("id, slug, title, price_cents, currency, product_images(url, position)")
       .eq("is_active", true)
-      .neq("id", product.id)
+      .neq("id", (product as any).id)
       .limit(4);
-    if (product.club_id) relQ = relQ.eq("club_id", product.club_id);
+    if ((product as any).club_id) relQ = relQ.eq("club_id", (product as any).club_id);
     const { data: relatedSameClub } = await relQ;
-    let related = relatedSameClub ?? [];
+    const related: any[] = relatedSameClub ?? [];
     if (related.length < 4) {
-      const { data: fillers } = await supabase
+      const { data: fillers } = await supabaseAdmin
         .from("products")
         .select("id, slug, title, price_cents, currency, product_images(url, position)")
         .eq("is_active", true)
-        .neq("id", product.id)
+        .neq("id", (product as any).id)
         .order("created_at", { ascending: false })
         .limit(4);
       const seen = new Set(related.map((r: any) => r.id));
