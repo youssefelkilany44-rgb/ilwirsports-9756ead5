@@ -1279,8 +1279,16 @@ function ProductDetails({ product }: { product: any }) {
                   onClick={() => {
                     if (typeof window !== "undefined" &&
                         !window.confirm("Remove the product video and poster? The storefront will immediately fall back to the spin/image gallery.")) return;
-                    // Clear both so the storefront hero never renders a stale poster after the video URL is gone.
-                    saveMedia.mutate({ video_url: null, video_poster_url: null });
+                    // Clear both + revert cover to image so the storefront hero
+                    // never renders a stale poster after the video URL is gone.
+                    saveMedia.mutate({
+                      video_url: null,
+                      video_poster_url: null,
+                      video_aspect: null,
+                      video_width: null,
+                      video_height: null,
+                      primary_media: "image",
+                    });
                   }}
                   disabled={saveMedia.isPending}
                   className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
@@ -1288,12 +1296,55 @@ function ProductDetails({ product }: { product: any }) {
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
-
+                {/* Set-as-cover toggle — mirrors "primary image" behavior
+                    but for the video. When ON, storefront card + PDP hero
+                    autoplay this looping video instead of the first image. */}
+                <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-emerald-950/40 px-3 py-2 text-[11px]">
+                  <div className="min-w-0">
+                    <p className="font-medium text-emerald-100">
+                      {product.primary_media === "video" ? "Video is the cover" : "Set video as cover"}
+                    </p>
+                    <p className="text-[10px] text-emerald-200/60">
+                      Shows the looping video on the storefront card + PDP hero.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      saveMedia.mutate({
+                        primary_media: product.primary_media === "video" ? "image" : "video",
+                      })
+                    }
+                    disabled={saveMedia.isPending}
+                    aria-pressed={product.primary_media === "video"}
+                    className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-widest ring-1 transition ${
+                      product.primary_media === "video"
+                        ? "bg-amber-400 text-amber-950 ring-amber-300"
+                        : "bg-transparent text-emerald-100 ring-emerald-700 hover:bg-emerald-900/40"
+                    }`}
+                  >
+                    {product.primary_media === "video" ? "Cover" : "Set as cover"}
+                  </button>
+                </div>
               </div>
             ) : (
               <StoreVideoDrop
                 getSignedUrl={getProductVideoSignedUrl}
-                onUploaded={({ publicUrl }) => saveMedia.mutate({ video_url: publicUrl })}
+                onUploaded={async ({ publicUrl }) => {
+                  // Probe dimensions client-side so the storefront frame reserves
+                  // the correct aspect (no black bars, no CLS) on first paint.
+                  const dims = await probeVideoDimensions(publicUrl);
+                  saveMedia.mutate({
+                    video_url: publicUrl,
+                    ...(dims
+                      ? {
+                          video_width: dims.width,
+                          video_height: dims.height,
+                          video_aspect: Number(dims.aspect.toFixed(4)),
+                        }
+                      : {}),
+                  });
+                }}
               />
             )}
           </div>
