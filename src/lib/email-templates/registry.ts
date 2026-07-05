@@ -2,6 +2,8 @@ import type { ComponentType } from 'react'
 import { template as eventNotificationTemplate } from './event-notification'
 import { template as membershipReceiptTemplate } from './membership-receipt'
 import { template as reversalFailureAlertTemplate } from './reversal-failure-alert'
+import { template as orderReceiptTemplate } from './order-receipt'
+import { template as guestWelcomeTemplate } from './guest-welcome'
 
 export interface TemplateEntry {
   component: ComponentType<any>
