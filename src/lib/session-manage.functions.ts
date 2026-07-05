@@ -795,3 +795,109 @@ export const sendSessionPlayerUpdate = createServerFn({ method: "POST" })
       idempotent: row.idempotent,
     };
   });
+
+// ============================================================================
+// Access editor — open ↔ private (approval-gated join).
+// Separate from visibility (public/club/unlisted) and joins_locked.
+// Server is authoritative; writes a change-history row + system chat card
+// + participant notification. Idempotent when the value already matches.
+// ============================================================================
+const AccessInput = z.object({
+  session_id: z.string().uuid(),
+  access: z.enum(["open", "private"]),
+});
+
+export const updateSessionAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: z.infer<typeof AccessInput>) => AccessInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const current = await assertHost(supabase, userId, data.session_id);
+    if (current.status === "cancelled") {
+      throw new Error("This session has been cancelled and can't be edited.");
+    }
+    if ((current as any).access === data.access) {
+      return { ok: true, unchanged: true };
+    }
+
+    const { error } = await supabase
+      .from("sessions")
+      .update({ access: data.access })
+      .eq("id", data.session_id);
+    if (error) throw new Error(error.message);
+
+    const summary =
+      data.access === "private"
+        ? "Session is now approval-only. New requests need host approval."
+        : "Session is now open — anyone can join instantly.";
+    const heading = data.access === "private" ? "ACCESS PRIVATE" : "ACCESS OPEN";
+    await postSystemMessage(
+      supabase,
+      data.session_id,
+      userId,
+      `${heading}\n${summary}`,
+    );
+
+    await supabase.from("session_change_log").insert({
+      session_id: data.session_id,
+      actor_id: userId,
+      field: "access",
+      prev_value: (current as any).access ?? null,
+      new_value: data.access,
+      summary,
+      priority: "medium",
+    });
+
+    await notifyParticipants(supabase, data.session_id, userId, {
+      type: data.access === "private" ? "session_access_private" : "session_access_open",
+      title: `${current.title}`,
+      body: summary,
+      priority: 6,
+      dedupKey: `session-access:${data.session_id}:${data.access}`,
+    });
+
+    return { ok: true };
+  });
+
+// ============================================================================
+// Read editable extras — pulls the fields ManageSessionSheet's Format +
+// Community/Access editors need but that SessionLite doesn't carry.
+// Host-only.
+// ============================================================================
+export const getSessionEditableExtras = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { session_id: string }) =>
+    z.object({ session_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const { data: row, error } = await supabase
+      .from("sessions")
+      .select(
+        "host_id, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access, visibility, club_id, sport_settings, fee_cents, currency, payment_qr_url, payment_qr_verified, payment_verification_enabled",
+      )
+      .eq("id", data.session_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Session not found");
+    if ((row as any).host_id !== userId) throw new Error("Only the host can read edit settings");
+    const { host_id: _hid, ...rest } = row as any;
+    return rest as {
+      game_template: string | null;
+      play_format: string | null;
+      min_games_per_team: number | null;
+      include_host: boolean;
+      gender: string | null;
+      photographer: boolean;
+      recurrence_rule: string | null;
+      access: string;
+      visibility: string;
+      club_id: string | null;
+      sport_settings: Record<string, unknown>;
+      fee_cents: number;
+      currency: string;
+      payment_qr_url: string | null;
+      payment_qr_verified: boolean;
+      payment_verification_enabled: boolean;
+    };
+  });
