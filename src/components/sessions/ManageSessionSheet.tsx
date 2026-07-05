@@ -97,9 +97,10 @@ export function ManageSessionSheet({ open, onClose, session }: Props) {
   const [view, setView] = useState<View>("menu");
   const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
 
-  useEffect(() => {
-    if (open) setView("menu");
-  }, [open]);
+  // Persist the last opened sub-view across open/close while the sheet
+  // stays mounted. Reopening the sheet restores the same context (e.g.
+  // Update venue) rather than snapping back to the root menu.
+
 
   const openEditor = (focus: EditorSection) => {
     setEditorFocus(focus);
