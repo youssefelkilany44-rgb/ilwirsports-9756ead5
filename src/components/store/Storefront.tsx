@@ -640,7 +640,9 @@ function ProductLink({
 }
 
 function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: StorefrontSource }) {
-  const img = pickImage(p);
+  const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
+  const img = sortedImages[0]?.url ?? "";
+  const secondImg = sortedImages[1]?.url ?? null;
   const meta: any = (p as any).metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
   const videoCover =
@@ -657,14 +659,25 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
         {videoCover ? (
           <StorefrontVideoCover src={videoCover.src} poster={videoCover.poster} alt={p.title} />
         ) : img ? (
-          <SmartImage
-            src={img}
-            alt={p.title}
-            width={320}
-            sizes="(max-width: 640px) 50vw, 320px"
-            surface="store-grid"
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06]"
-          />
+          <>
+            <SmartImage
+              src={img}
+              alt={p.title}
+              width={320}
+              sizes="(max-width: 640px) 50vw, 320px"
+              surface="store-grid"
+              className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.06] group-hover:opacity-0"
+            />
+            {secondImg && (
+              <img
+                src={secondImg}
+                alt=""
+                loading="lazy"
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100 motion-reduce:hidden"
+              />
+            )}
+          </>
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
         )}
@@ -675,6 +688,7 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
           </span>
         )}
       </div>
+
       <div className="flex items-end justify-between gap-2 p-3">
         <div className="min-w-0">
           <p className="truncate font-display text-[13px] font-semibold text-pearl">{p.title}</p>
