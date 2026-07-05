@@ -109,36 +109,42 @@ export function HostAttendanceOverview({
               label="On the way"
               value={summary.counts.en_route}
               tone="emerald"
+              hint="Tapped 'on my way' — heading to the venue now."
             />
             <Stat
               icon={<Check className="h-3.5 w-3.5" aria-hidden />}
               label="Confirmed"
               value={summary.counts.in + summary.counts.late}
               tone="emerald-soft"
+              hint="Said yes and locked in — count on them."
             />
             <Stat
               icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
               label="Needs re-confirm"
               value={summary.counts.confirmed_not_reconfirmed}
               tone={needsConfirm ? "amber-alert" : "amber"}
+              hint="Said yes earlier but hasn't tapped 'on my way' inside the 75-min window."
             />
             <Stat
               icon={<Clock className="h-3.5 w-3.5" aria-hidden />}
               label="Running late"
               value={summary.counts.late}
               tone="amber"
+              hint="Marked themselves late — still coming, just a few minutes behind."
             />
             <Stat
               icon={<Users className="h-3.5 w-3.5" aria-hidden />}
               label="Pending"
               value={summary.counts.pending}
               tone="mist"
+              hint="Haven't replied yet — reminders will nudge them automatically."
             />
             <Stat
               icon={<XIcon className="h-3.5 w-3.5" aria-hidden />}
               label="Out"
               value={summary.counts.out}
               tone="rose"
+              hint="Dropped out for this session."
             />
           </ul>
 
