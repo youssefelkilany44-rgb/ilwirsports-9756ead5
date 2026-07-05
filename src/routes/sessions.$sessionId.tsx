@@ -392,11 +392,27 @@ function SessionDetailPageInner() {
       .on(
         // Host/co-host edits to the session row (lock joins, reschedule,
         // venue change, fee, capacity, visibility…) propagate live to
-        // every viewer with the detail page open — no manual refresh.
+        // every viewer with the detail page open.
+        //
+        // ROOT-CAUSE FIX (lock ejects host to "Session not found"):
+        // previously this called `invalidateQueries(["session", …])` which
+        // triggered a background refetch. Right after a lock/unlock the
+        // server occasionally returned `{ session: null }` (RLS/replication
+        // race between the UPDATE committing and the follow-up SELECT
+        // through the fresh publishable client), which blanked the host
+        // to "Session not ready / Session not found".
+        // The realtime payload already carries `payload.new` with the
+        // fresh row — patch the cache in place. Zero refetch, zero race.
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: ["session", sessionId] });
+        (payload: any) => {
+          const fresh = payload?.new;
+          if (fresh && fresh.id === sessionId) {
+            qc.setQueryData(["session", sessionId], (prev: any) => {
+              if (!prev?.session) return prev;
+              return { ...prev, session: { ...prev.session, ...fresh } };
+            });
+          }
           qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
         },
       );
@@ -513,11 +529,18 @@ function SessionDetailPageInner() {
   }, [me?.id, sessionId, qc]);
 
 
-  if (isLoading || !data) {
+  if (isLoading && !lastGoodRef.current) {
     return <SessionDetailSkeleton />;
   }
 
   if (!s) {
+    // Only surface the unavailable screen if we have NEVER seen a good
+    // session for this route mount. A transient `{session:null}` from a
+    // refetch after an edit is masked by `lastGoodRef` above; reaching
+    // here means we truly have nothing to show.
+    if (lastGoodRef.current) {
+      return <SessionDetailSkeleton />;
+    }
     const reason = (data as any)?.error === "NOT_FOUND"
       ? "This session may be private, cancelled, or no longer available."
       : "We couldn't load this session right now. Please return to sessions and try again.";
