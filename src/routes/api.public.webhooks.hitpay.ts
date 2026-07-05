@@ -310,8 +310,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select("user_id, notes")
+            .select("user_id, notes, total_cents, currency")
             .maybeSingle();
+
+          // Decisive server-side money event (dedup by order+event).
+          try {
+            const { recordStoreEvent } = await import("@/lib/store-events.server");
+            await recordStoreEvent({
+              event: "payment_success",
+              order_id: orderId,
+              user_id: (order?.user_id as string) ?? null,
+              amount_cents: (order as any)?.total_cents ?? null,
+              currency: (order as any)?.currency ?? null,
+              mode: "live",
+              event_id: orderId,
+            });
+          } catch (e) {
+            console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
+          }
 
           // Activate flex_players row for flex-league entry orders.
           const notes = (order as any)?.notes as string | null;
