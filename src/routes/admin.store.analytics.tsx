@@ -3,21 +3,84 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
-import { LineChart, TrendingUp, ShoppingCart, CreditCard, Eye, X, CheckCircle2 } from "lucide-react";
+import { LineChart, TrendingUp, ShoppingCart, CreditCard, Eye, X, CheckCircle2, Download } from "lucide-react";
 
 export const Route = createFileRoute("/admin/store/analytics")({ component: AnalyticsPage });
 
 const fmtMoney = (cents: number) => `RM ${(cents / 100).toFixed(2)}`;
 
+type Mode = "live" | "preview";
+
 function AnalyticsPage() {
   const fetchAnalytics = useServerFn(getStoreAnalytics);
   const [days, setDays] = useState(30);
+  const [mode, setMode] = useState<Mode>("live");
+  const [versionId, setVersionId] = useState<string | "">("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["store-analytics", days],
     queryFn: () => fetchAnalytics({ data: { days } }),
     refetchInterval: 30_000,
   });
+
+  const funnel = data?.funnel?.[mode];
+  const orders = data?.orders?.[mode];
+  const versionRows: any[] = (data?.version_funnel ?? []).map((v: any) => {
+    const m = v[mode] ?? { cart_add: 0, checkout_start: 0, payment_success: 0, payment_failure: 0, conversion_pct: 0 };
+    return { id: v.id, label: v.label, ...m };
+  });
+  const filteredRows = versionId ? versionRows.filter((r) => r.id === versionId) : versionRows;
+
+  const exportCsv = () => {
+    if (!data) return;
+    const header = [
+      "version_id",
+      "version_label",
+      "mode",
+      "days",
+      "cart_add",
+      "checkout_start",
+      "payment_success",
+      "payment_failure",
+      "conversion_pct",
+      "revenue_cents",
+    ];
+    const rows = filteredRows.map((r) => [
+      r.id,
+      r.label ?? "",
+      mode,
+      String(days),
+      r.cart_add,
+      r.checkout_start,
+      r.payment_success,
+      r.payment_failure,
+      r.conversion_pct,
+      "",
+    ]);
+    // Totals / money-path row
+    rows.push([
+      "TOTAL",
+      "",
+      mode,
+      String(days),
+      funnel?.cart_add ?? 0,
+      funnel?.checkout_start ?? 0,
+      funnel?.payment_success ?? 0,
+      funnel?.payment_failure ?? 0,
+      funnel?.conversion_pct ?? 0,
+      orders?.revenue_cents ?? 0,
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `store-funnel-${mode}-${days}d-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="p-6 md:p-10">
@@ -31,37 +94,81 @@ function AnalyticsPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 p-1">
-          {[7, 30, 90].map((d) => (
-            <button
-              key={d}
-              onClick={() => setDays(d)}
-              className={`rounded-full px-3 py-1 text-xs ${
-                days === d
-                  ? "bg-emerald-500 text-emerald-950"
-                  : "text-emerald-200/70 hover:text-emerald-50"
-              }`}
-            >
-              {d}d
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 p-1">
+            {(["live", "preview"] as Mode[]).map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`rounded-full px-3 py-1 text-xs capitalize ${
+                  mode === m
+                    ? m === "live"
+                      ? "bg-emerald-500 text-emerald-950"
+                      : "bg-amber-500 text-amber-950"
+                    : "text-emerald-200/70 hover:text-emerald-50"
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <select
+            value={versionId}
+            onChange={(e) => setVersionId(e.target.value)}
+            className="rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-xs text-emerald-100"
+          >
+            <option value="">All versions</option>
+            {(data?.versions ?? []).map((v: any) => (
+              <option key={v.id} value={v.id}>
+                {v.label ?? v.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+          <div className="flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 p-1">
+            {[7, 30, 90].map((d) => (
+              <button
+                key={d}
+                onClick={() => setDays(d)}
+                className={`rounded-full px-3 py-1 text-xs ${
+                  days === d
+                    ? "bg-emerald-500 text-emerald-950"
+                    : "text-emerald-200/70 hover:text-emerald-50"
+                }`}
+              >
+                {d}d
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={exportCsv}
+            disabled={!data}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </button>
         </div>
       </div>
 
       {isLoading && <p className="text-sm text-emerald-200/50">Loading…</p>}
 
-      {data && (
+      {data && funnel && orders && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
-            <FunnelCard title="Live" tone="emerald" funnel={data.funnel.live} orders={data.orders.live} />
-            <FunnelCard title="Preview · sandbox" tone="amber" funnel={data.funnel.preview} orders={{ ...data.orders.preview, failed: data.orders.preview.failed }} />
+          <div className="grid gap-4 md:grid-cols-1">
+            <FunnelCard
+              title={mode === "live" ? "Live" : "Preview · sandbox"}
+              tone={mode === "live" ? "emerald" : "amber"}
+              funnel={funnel}
+              orders={orders}
+            />
           </div>
 
           <div className="mt-8 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30">
             <div className="border-b border-emerald-900/40 px-5 py-3">
-              <h2 className="font-display text-sm font-semibold text-emerald-50">Per-version funnel</h2>
+              <h2 className="font-display text-sm font-semibold text-emerald-50">
+                Per-version funnel · {mode}
+              </h2>
               <p className="text-[11px] text-emerald-200/50">
-                Tagged events that include a version_id roll up here.
+                store_events tagged with mode=<code className="text-emerald-200">{mode}</code> and version_id.
               </p>
             </div>
             <table className="w-full text-sm">
@@ -76,15 +183,14 @@ function AnalyticsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.version_funnel.length === 0 && (
+                {filteredRows.length === 0 && (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-xs text-emerald-200/40">
-                      No tagged events yet. Emit analytics events with{" "}
-                      <code className="text-emerald-200">props.version_id</code> to compare versions.
+                      No tagged {mode} events yet.
                     </td>
                   </tr>
                 )}
-                {data.version_funnel.map((v: any) => (
+                {filteredRows.map((v: any) => (
                   <tr key={v.id} className="border-t border-emerald-900/30">
                     <td className="px-4 py-2 text-emerald-100">{v.label ?? v.id.slice(0, 8)}</td>
                     <td className="px-4 py-2 text-right text-emerald-200/80">{v.cart_add}</td>

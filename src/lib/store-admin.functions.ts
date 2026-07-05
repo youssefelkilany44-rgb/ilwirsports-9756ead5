@@ -315,6 +315,43 @@ export const rollbackStoreVersion = createServerFn({ method: "POST" })
     return result;
   });
 
+export const previewRollbackVersion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) => z.object({ version_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertPerm(supabase, userId, "rollback");
+    const { data: row, error } = await supabaseAdmin
+      .from("store_versions")
+      .select("id, label, created_at, snapshot")
+      .eq("id", data.version_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Version not found");
+    const snap: any = (row as any).snapshot ?? {};
+    const count = (k: string) => (Array.isArray(snap?.[k]) ? snap[k].length : 0);
+    const [liveP, liveC, liveH] = await Promise.all([
+      supabaseAdmin.from("products").select("id", { count: "exact", head: true }).eq("is_active", true),
+      supabaseAdmin.from("store_collections").select("id", { count: "exact", head: true }),
+      supabaseAdmin.from("store_homepage_sections").select("id", { count: "exact", head: true }),
+    ]);
+    return {
+      version: { id: row.id, label: (row as any).label, created_at: (row as any).created_at },
+      restore: {
+        products: count("products"),
+        variants: count("variants"),
+        images: count("images"),
+        collections: count("collections"),
+        homepage_sections: count("homepage_sections"),
+      },
+      live: {
+        products: liveP.count ?? 0,
+        collections: liveC.count ?? 0,
+        homepage_sections: liveH.count ?? 0,
+      },
+    };
+  });
+
 // ============ SCHEDULED PUBLISHING ============
 
 export const getScheduleInfo = createServerFn({ method: "GET" })
@@ -526,6 +563,7 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       .object({
         days: z.number().int().min(1).max(180).default(30),
         version_id: z.string().uuid().nullable().optional(),
+        mode: z.enum(["live", "preview"]).nullable().optional(),
       })
       .parse(d ?? {}),
   )
@@ -556,30 +594,24 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
 
     const buckets: Record<string, { live: number; preview: number }> = {};
     for (const n of eventNames) buckets[n] = { live: 0, preview: 0 };
-    const versionFunnel: Record<
-      string,
-      { label?: string; cart_add: number; checkout_start: number; payment_success: number; payment_failure: number }
-    > = {};
+    type ModeCounts = { cart_add: number; checkout_start: number; payment_success: number; payment_failure: number };
+    type VFRow = { label?: string; live: ModeCounts; preview: ModeCounts };
+    const emptyCounts = (): ModeCounts => ({ cart_add: 0, checkout_start: 0, payment_success: 0, payment_failure: 0 });
+    const versionFunnel: Record<string, VFRow> = {};
+    const ensureVF = (k: string): VFRow => (versionFunnel[k] ??= { live: emptyCounts(), preview: emptyCounts() });
 
     // Directional (client-side) events from analytics_events — views + cart_add only.
     // Money-path counts are overwritten below from store_events (server-decisive).
     for (const ev of events ?? []) {
       const props: any = ev.props ?? {};
-      const mode = props.mode === "preview" ? "preview" : "live";
+      const mode: "live" | "preview" = props.mode === "preview" ? "preview" : "live";
       buckets[ev.name][mode] += 1;
       if (props.version_id) {
-        const k = props.version_id as string;
-        versionFunnel[k] ??= {
-          cart_add: 0,
-          checkout_start: 0,
-          payment_success: 0,
-          payment_failure: 0,
-        };
-        if (ev.name in versionFunnel[k]) {
-          (versionFunnel[k] as any)[ev.name] += 1;
+        const row = ensureVF(props.version_id as string);
+        if (ev.name in row[mode]) {
+          (row[mode] as any)[ev.name] += 1;
         }
       }
-      if (data.version_id && props.version_id !== data.version_id) continue;
     }
 
     // Decisive money-path from store_events (server-emitted, deduped).
@@ -594,22 +626,20 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       buckets[n] = { live: 0, preview: 0 };
     }
     for (const key of Object.keys(versionFunnel)) {
-      versionFunnel[key].checkout_start = 0;
-      versionFunnel[key].payment_success = 0;
-      versionFunnel[key].payment_failure = 0;
+      versionFunnel[key].live.checkout_start = 0;
+      versionFunnel[key].live.payment_success = 0;
+      versionFunnel[key].live.payment_failure = 0;
+      versionFunnel[key].preview.checkout_start = 0;
+      versionFunnel[key].preview.payment_success = 0;
+      versionFunnel[key].preview.payment_failure = 0;
     }
     for (const ev of moneyEvents ?? []) {
-      const mode = (ev as any).mode === "preview" ? "preview" : "live";
+      const mode: "live" | "preview" = (ev as any).mode === "preview" ? "preview" : "live";
       buckets[(ev as any).event as string][mode] += 1;
       const vid = (ev as any).version_id as string | null;
       if (vid) {
-        versionFunnel[vid] ??= {
-          cart_add: 0,
-          checkout_start: 0,
-          payment_success: 0,
-          payment_failure: 0,
-        };
-        (versionFunnel[vid] as any)[(ev as any).event] += 1;
+        const row = ensureVF(vid);
+        (row[mode] as any)[(ev as any).event] += 1;
       }
     }
 
@@ -681,7 +711,22 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       },
       orders: { live, preview },
       version_funnel: Object.entries(versionFunnel)
-        .map(([id, v]) => ({ id, ...v, conversion_pct: conv(v.payment_success, v.cart_add) }))
+        .map(([id, v]) => {
+          const combined = {
+            cart_add: v.live.cart_add + v.preview.cart_add,
+            checkout_start: v.live.checkout_start + v.preview.checkout_start,
+            payment_success: v.live.payment_success + v.preview.payment_success,
+            payment_failure: v.live.payment_failure + v.preview.payment_failure,
+          };
+          return {
+            id,
+            label: v.label,
+            live: { ...v.live, conversion_pct: conv(v.live.payment_success, v.live.cart_add) },
+            preview: { ...v.preview, conversion_pct: conv(v.preview.payment_success, v.preview.cart_add) },
+            ...combined,
+            conversion_pct: conv(combined.payment_success, combined.cart_add),
+          };
+        })
         .sort((a, b) => b.payment_success - a.payment_success),
       versions: liveVersions.data ?? [],
     };
