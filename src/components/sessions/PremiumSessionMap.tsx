@@ -10,6 +10,7 @@ import { notifyOutdoorWeatherRisk } from "@/lib/weather-alerts.functions";
 import { buildVenueDirectionsUrl } from "@/lib/venue-directions";
 import type { PrayerMethod } from "@/lib/prayer-reference";
 import { getCanonicalPrayerTimes } from "@/lib/prayer-canonical";
+import { NextPrayerLine } from "@/components/sessions/NextPrayerLine";
 import {
   EMPTY_VENUE_DRAFT,
   getVenueDirectionsLink,
@@ -333,76 +334,11 @@ export function cardinalFromBearing(deg: number): string {
   return names[Math.round(d / 45) % 8];
 }
 
+// Prayer selection + label logic is shared with PrayerContextPanel — see
+// `src/lib/prayer-next.ts` (DST-safe, mirrors the server getVenuePrayerContext).
+// The chip render itself lives in `NextPrayerLine`.
+import { selectNextPrayer, PRAYER_ENCOURAGEMENT } from "@/lib/prayer-next";
 
-/**
- * Interpret a wall-clock HH:mm on the venue-local day of `refMs` in the
- * supplied IANA `tz` (DST-safe). Falls back to browser-local when no tz.
- * Mirrors the server-side `zonedToUtcMs` used by getVenuePrayerContext.
- */
-function zonedWallToUtcMs(refMs: number, hh: number, mm: number, tz: string | null): number {
-  if (!tz) {
-    const d = new Date(refMs);
-    d.setHours(hh, mm, 0, 0);
-    return d.getTime();
-  }
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(new Date(refMs));
-    const g = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-    const y = g("year"), mo = g("month"), d = g("day");
-    const utcGuess = Date.UTC(y, mo - 1, d, hh, mm, 0);
-    const p2 = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz, hour12: false,
-      year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", second: "2-digit",
-    }).formatToParts(new Date(utcGuess));
-    const g2 = (t: string) => Number(p2.find((p) => p.type === t)?.value ?? 0);
-    const asIfLocal = Date.UTC(
-      g2("year"), g2("month") - 1, g2("day"),
-      g2("hour") === 24 ? 0 : g2("hour"), g2("minute"), g2("second"),
-    );
-    return utcGuess - (asIfLocal - utcGuess);
-  } catch {
-    const d = new Date(refMs);
-    d.setHours(hh, mm, 0, 0);
-    return d.getTime();
-  }
-}
-
-/**
- * Prayer window relative to a reference time (defaults to now). Anchors to
- * session start when supplied and interprets wall-clock HH:mm in the venue
- * IANA `tz` so early-morning kickoffs and cross-tz users compute correctly.
- */
-function nextPrayer(
-  timings: Record<string, string> | null,
-  reference: Date = new Date(),
-  tz: string | null = null,
-) {
-  if (!timings) return null;
-  const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"] as const;
-  for (const name of order) {
-    const t = timings[name];
-    if (!t) continue;
-    const [h, m] = t.split(":").map(Number);
-    const dtMs = zonedWallToUtcMs(reference.getTime(), h, m, tz);
-    if (dtMs > reference.getTime()) {
-      const mins = Math.round((dtMs - reference.getTime()) / 60000);
-      return { name: String(name), at: t, mins };
-    }
-  }
-  return { name: "Fajr", at: timings["Fajr"] ?? "", mins: null as number | null };
-}
-
-const PRAYER_ENCOURAGEMENT: Record<string, string> = {
-  Fajr: "Victory begins with intention.",
-  Dhuhr: "Pause. Reset. Pray.",
-  Asr: "Protect your salah between matches.",
-  Maghrib: "Barakah in discipline.",
-  Isha: "End the day with light.",
-};
 
 // ── Qibla guidance from arrow rotation (Δ in degrees, -180..180) ───────
 function qiblaGuidance(deltaDeg: number): string {
@@ -806,7 +742,7 @@ export function PremiumSessionMap(props: Props) {
     const d = new Date(startAt);
     return Number.isNaN(d.getTime()) ? new Date() : d;
   }, [startAt]);
-  const prayer = useMemo(() => nextPrayer(timings, prayerRef, prayerTz), [timings, prayerRef, prayerTz]);
+  const prayer = useMemo(() => selectNextPrayer(timings, prayerRef, prayerTz), [timings, prayerRef, prayerTz]);
   const prayerAnchoredToSession = !!startAt;
   const prayerNearTime = prayer?.mins != null && prayer.mins <= 30;
   const prayerMsg = prayer ? PRAYER_ENCOURAGEMENT[prayer.name] : null;
@@ -1118,21 +1054,15 @@ export function PremiumSessionMap(props: Props) {
           <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
             <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
             <div className="relative">
-              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                <MoonStar className="h-3 w-3" />
-                {prayerAnchoredToSession ? "Prayer near session" : "Next prayer"}
-              </div>
-              <div className="mt-1 font-display text-base font-bold text-pearl">
-                {prayer.name} · {prayer.at ? to12h(prayer.at) : "—"}
-                {tzShortName(prayerTz) && (
-                  <span className="ml-1 text-[10px] font-medium text-mist">{tzShortName(prayerTz)}</span>
-                )}
-              </div>
-              {prayer.mins != null && (
-                <div className="text-[11px] text-mist">
-                  {prayerAnchoredToSession ? `${prayer.mins} min after session start` : `in ${prayer.mins} min`}
-                </div>
-              )}
+              <NextPrayerLine
+                variant="chip"
+                name={prayer.name}
+                timeHHmm={prayer.at}
+                tz={prayerTz}
+                deltaMode="until"
+                deltaMinutes={prayer.mins}
+                anchoredToSession={prayerAnchoredToSession}
+              />
               <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
                 {prayerAuthority.kind === "official"
                   ? `${prayerAuthority.label} · ${prayerAuthority.sublabel}`
