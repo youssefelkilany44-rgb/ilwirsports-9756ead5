@@ -884,7 +884,9 @@ function DeenPage() {
             )}
             {prayerTimes?.authority && (
               <p className="mt-1 text-[10px] text-mist/80" data-testid="deen-prayer-authority">
-                {prayerTimes.authority.kind === "official"
+                {(prayerTimes as any).estimated
+                  ? `Estimated — official ${prayerTimes.authority.kind === "official" ? prayerTimes.authority.label : "JAKIM"} time temporarily unavailable`
+                  : prayerTimes.authority.kind === "official"
                   ? `${prayerTimes.authority.label} · ${prayerTimes.authority.sublabel}`
                   : `Calculation reference · ${prayerTimes.authority.method.name}`}
               </p>
