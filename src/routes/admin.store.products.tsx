@@ -632,15 +632,16 @@ function ProductDetails({ product }: { product: any }) {
     onSuccess: refresh,
   });
 
-  async function getProductSignedUrl(ext: string) {
-    return await getUpload({ data: { ext } });
+  async function getProductSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
   }
-  async function getProductVideoSignedUrl(ext: string) {
-    return await getStoreAsset({ data: { folder: "products-video", ext } });
+  async function getProductVideoSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getStoreAsset({ data: { folder: "products-video", ext, ...(opts ?? {}) } });
   }
-  async function getProductPosterSignedUrl(ext: string) {
-    return await getStoreAsset({ data: { folder: "products-video-poster", ext } });
+  async function getProductPosterSignedUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getStoreAsset({ data: { folder: "products-video-poster", ext, ...(opts ?? {}) } });
   }
+
 
   return (
     <div className="space-y-6 border-t border-emerald-900/30 p-4">
