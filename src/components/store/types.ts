@@ -22,6 +22,8 @@ export type StorefrontProduct = {
   product_images: StorefrontImage[];
   product_variants?: StorefrontVariant[];
   spin_frames?: string[] | null;
+  video_url?: string | null;
+  video_poster_url?: string | null;
   metadata?: Record<string, any> | null;
 };
 

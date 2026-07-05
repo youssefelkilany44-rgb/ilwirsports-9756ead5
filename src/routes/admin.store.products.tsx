@@ -25,6 +25,7 @@ import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
 import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Sparkles, Image as ImageIcon } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
+import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -204,6 +205,8 @@ function ProductDialog({
     spin_frames_text: Array.isArray(editing.spin_frames)
       ? (editing.spin_frames as string[]).join("\n")
       : "",
+    video_url: (editing.video_url as string | null) ?? null,
+    video_poster_url: (editing.video_poster_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
 
@@ -530,6 +533,7 @@ function ProductDetails({ product }: { product: any }) {
   const updImg = useServerFn(updateProductImage);
   const upsertP = useServerFn(upsertProduct);
   const getUpload = useServerFn(getProductImageUploadUrl);
+  const getStoreAsset = useServerFn(getStoreAssetUploadUrl);
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
 
@@ -609,8 +613,33 @@ function ProductDetails({ product }: { product: any }) {
     onSuccess: refresh,
   });
 
+  // Video (mp4/webm) + optional poster frame. Reuses store-assets bucket.
+  const saveMedia = useMutation({
+    mutationFn: (patch: { video_url?: string | null; video_poster_url?: string | null }) =>
+      upsertP({
+        data: {
+          id: product.id,
+          title: product.title,
+          slug: product.slug,
+          price_cents: product.price_cents,
+          currency: product.currency,
+          is_active: product.is_active,
+          video_url: "video_url" in patch ? patch.video_url : (product.video_url ?? null),
+          video_poster_url:
+            "video_poster_url" in patch ? patch.video_poster_url : (product.video_poster_url ?? null),
+        },
+      }),
+    onSuccess: refresh,
+  });
+
   async function getProductSignedUrl(ext: string) {
     return await getUpload({ data: { ext } });
+  }
+  async function getProductVideoSignedUrl(ext: string) {
+    return await getStoreAsset({ data: { folder: "products-video", ext } });
+  }
+  async function getProductPosterSignedUrl(ext: string) {
+    return await getStoreAsset({ data: { folder: "products-video-poster", ext } });
   }
 
   return (
@@ -756,6 +785,74 @@ function ProductDetails({ product }: { product: any }) {
           </div>
         </div>
       </section>
+
+      <section>
+        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+          Product video {product.video_url ? "· uploaded" : ""}
+        </h3>
+        <p className="mt-1 text-[10px] text-emerald-200/40">
+          Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
+        </p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          <div>
+            {product.video_url ? (
+              <div className="relative overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
+                <video
+                  src={product.video_url}
+                  poster={product.video_poster_url ?? undefined}
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  className="aspect-square w-full bg-black object-contain"
+                />
+                <button
+                  onClick={() => saveMedia.mutate({ video_url: null })}
+                  disabled={saveMedia.isPending}
+                  className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
+                  title="Remove video"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <StoreVideoDrop
+                getSignedUrl={getProductVideoSignedUrl}
+                onUploaded={({ publicUrl }) => saveMedia.mutate({ video_url: publicUrl })}
+              />
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+              Poster frame (shown before the video plays)
+            </p>
+            {product.video_poster_url ? (
+              <div className="relative h-40 w-full overflow-hidden rounded-xl ring-1 ring-emerald-900/40">
+                <img src={product.video_poster_url} alt="poster" className="h-full w-full object-cover" />
+                <button
+                  onClick={() => saveMedia.mutate({ video_poster_url: null })}
+                  disabled={saveMedia.isPending}
+                  className="absolute right-2 top-2 rounded-full bg-rose-500/80 p-1.5 text-white ring-1 ring-white/10"
+                  title="Remove poster"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <StoreImageDrop
+                multiple={false}
+                label="Drop poster image"
+                getSignedUrl={getProductSignedUrl}
+                onUploaded={({ publicUrl }) =>
+                  saveMedia.mutate({ video_poster_url: publicUrl })
+                }
+              />
+            )}
+          </div>
+        </div>
+      </section>
+
+
 
       <section>
         <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">

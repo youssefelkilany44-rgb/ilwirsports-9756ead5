@@ -28,6 +28,7 @@ import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
+import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
@@ -107,6 +108,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
   const [variantId, setVariantId] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
+  // 'video' → show video in hero frame; else fall through to spin/image logic.
+  const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
@@ -261,6 +264,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
+  const videoUrl = (product as any).video_url as string | null | undefined;
+  const videoPoster = (product as any).video_poster_url as string | null | undefined;
+  const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
+  const showVideoHero = hasVideo && mediaFocus === "video";
 
   // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
   const meta: any = product.metadata ?? {};
@@ -293,7 +300,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Hero: viewer + gallery + buy box === */}
       <section className="relative grid gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-12">
         <div>
-          {hasSpin ? (
+          {showVideoHero ? (
+            <ProductVideo src={videoUrl!} poster={videoPoster ?? images[0]?.url ?? null} title={product.title} />
+          ) : hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
             <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
@@ -306,14 +315,40 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
             </div>
           )}
-          {images.length > 1 && (
+          {(hasVideo || images.length > 1) && (
             <div className="mt-3 flex gap-2 overflow-x-auto">
+              {hasVideo && (
+                <button
+                  key="video-thumb"
+                  onClick={() => setMediaFocus("video")}
+                  aria-label="Play product video"
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
+                    showVideoHero ? "ring-amber-400" : "ring-border hover:ring-amber-400/40"
+                  }`}
+                >
+                  {videoPoster ? (
+                    <img src={videoPoster} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
+                  )}
+                  <span className="absolute inset-0 grid place-items-center bg-black/40">
+                    <span className="rounded-full bg-black/60 p-1.5 ring-1 ring-white/20">
+                      <svg viewBox="0 0 24 24" className="h-3 w-3 fill-pearl">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </span>
+                  </span>
+                </button>
+              )}
               {images.map((img, i) => (
                 <button
                   key={`${img.url}-${i}`}
-                  onClick={() => setActiveImage(img.url)}
+                  onClick={() => {
+                    setMediaFocus(null);
+                    setActiveImage(img.url);
+                  }}
                   className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
-                    (activeImage ?? images[0]?.url) === img.url
+                    !showVideoHero && (activeImage ?? images[0]?.url) === img.url
                       ? "ring-amber-400"
                       : "ring-border hover:ring-amber-400/40"
                   }`}
@@ -324,6 +359,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </div>
           )}
         </div>
+
 
         <div>
           <div className="flex flex-wrap items-center gap-2">
