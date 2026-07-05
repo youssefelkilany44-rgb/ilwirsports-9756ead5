@@ -352,6 +352,13 @@ export function Checkout({
               search: { order_id: orderId } as any,
             });
           }}
+          onLiveHitpayComplete={(orderId) => {
+            qc.invalidateQueries({ queryKey: ["cart"] });
+            nav({
+              to: "/checkout/success",
+              search: { order_id: orderId } as any,
+            });
+          }}
           setMethod={setMethod}
           method={method}
         />
