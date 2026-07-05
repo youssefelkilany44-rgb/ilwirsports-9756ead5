@@ -499,7 +499,7 @@ function formatTime(iso?: string | null) {
   try {
     return new Date(iso).toLocaleString(undefined, {
       hour: "numeric",
-      minute: "2-digit",
+      minute: "2-digit", hour12: true,
       weekday: "short",
     });
   } catch {
@@ -1084,7 +1084,7 @@ function SelectedSessionSheet({
     ? startDate.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
     : "";
   const timeLabel = startDate
-    ? startDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    ? startDate.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true })
     : "";
 
   const primaryLabel = isMine

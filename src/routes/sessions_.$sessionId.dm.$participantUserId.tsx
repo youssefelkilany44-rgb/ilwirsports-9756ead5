@@ -550,7 +550,7 @@ function formatDayLabel(iso: string): string {
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, {
     hour: "numeric",
-    minute: "2-digit",
+    minute: "2-digit", hour12: true,
   });
 }
 

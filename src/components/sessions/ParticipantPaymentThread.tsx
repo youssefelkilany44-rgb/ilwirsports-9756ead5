@@ -300,7 +300,7 @@ export function ParticipantPaymentThread({
                 {mine ? (m._optimistic ? "Sending…" : "You") : "Host"} ·{" "}
                 {new Date(m.created_at).toLocaleTimeString([], {
                   hour: "2-digit",
-                  minute: "2-digit",
+                  minute: "2-digit", hour12: true,
                 })}
               </p>
             </div>

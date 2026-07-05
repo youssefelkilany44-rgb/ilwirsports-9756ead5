@@ -19,8 +19,8 @@ function formatStamp(createdAt: string | null | undefined): string | null {
     d.getDate() === today.getDate();
   try {
     return sameDay
-      ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-      : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hour12: true })
+      : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true });
   } catch {
     return d.toISOString();
   }

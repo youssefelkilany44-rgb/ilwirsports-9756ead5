@@ -97,7 +97,7 @@ export function fmtWhen(iso: string) {
   const date = d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const time = d.toLocaleTimeString(undefined, {
     hour: "numeric",
-    minute: "2-digit",
+    minute: "2-digit", hour12: true,
   });
   return { day, date, time, full: `${day} • ${time}` };
 }

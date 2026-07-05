@@ -99,7 +99,7 @@ function formatTime(iso: string) {
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
   return sameDay
-    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true })
     : d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
@@ -1727,7 +1727,7 @@ function PaymentThreadSheet({
                   <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">
                     {new Date(m.created_at).toLocaleTimeString([], {
                       hour: "2-digit",
-                      minute: "2-digit",
+                      minute: "2-digit", hour12: true,
                     })}
                   </p>
                   <button
