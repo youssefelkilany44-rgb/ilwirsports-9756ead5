@@ -423,10 +423,19 @@ function SessionDetailPageInner() {
         { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
         (payload: any) => {
           const fresh = payload?.new;
+          logManageSession(sessionId, "realtime:sessions", {
+            event: payload?.eventType ?? "UPDATE",
+            joins_locked: fresh?.joins_locked ?? null,
+            status: fresh?.status ?? null,
+          });
           if (fresh && fresh.id === sessionId) {
             qc.setQueryData(["session", sessionId], (prev: any) => {
               if (!prev?.session) return prev;
               return { ...prev, session: { ...prev.session, ...fresh } };
+            });
+            logManageSession(sessionId, "cache:patch", {
+              key: ["session", sessionId],
+              joins_locked: fresh?.joins_locked ?? null,
             });
           }
           qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
