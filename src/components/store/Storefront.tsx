@@ -22,6 +22,7 @@ import {
   Clock,
 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
