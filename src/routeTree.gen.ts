@@ -330,6 +330,7 @@ import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.st
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
+import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated.admin.store.bundles'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -2012,6 +2013,12 @@ const AuthenticatedMeOrganizingPayoutsRoute =
     path: '/payouts',
     getParentRoute: () => AuthenticatedMeOrganizingRoute,
   } as any)
+const AuthenticatedAdminStoreBundlesRoute =
+  AuthenticatedAdminStoreBundlesRouteImport.update({
+    id: '/admin/store/bundles',
+    path: '/admin/store/bundles',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
   AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
     id: '/admin/notifications/hitpay-simulator',
@@ -2353,6 +2360,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -2680,6 +2688,7 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -3014,6 +3023,7 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/_authenticated/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
@@ -3347,6 +3357,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
+    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -3674,6 +3685,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
+    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -4007,6 +4019,7 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId_/register'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
+    | '/_authenticated/admin/store/bundles'
     | '/_authenticated/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
@@ -6468,6 +6481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
       parentRoute: typeof AuthenticatedMeOrganizingRoute
     }
+    '/_authenticated/admin/store/bundles': {
+      id: '/_authenticated/admin/store/bundles'
+      path: '/admin/store/bundles'
+      fullPath: '/admin/store/bundles'
+      preLoaderRoute: typeof AuthenticatedAdminStoreBundlesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/notifications/hitpay-simulator': {
       id: '/_authenticated/admin/notifications/hitpay-simulator'
       path: '/admin/notifications/hitpay-simulator'
@@ -6565,6 +6585,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUkSeoRoute: typeof AuthenticatedAdminUkSeoRoute
   AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  AuthenticatedAdminStoreBundlesRoute: typeof AuthenticatedAdminStoreBundlesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -6577,6 +6598,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
+  AuthenticatedAdminStoreBundlesRoute: AuthenticatedAdminStoreBundlesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
