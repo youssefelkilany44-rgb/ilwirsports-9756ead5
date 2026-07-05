@@ -1,0 +1,196 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { listAllBundles, upsertBundle, deleteBundle } from "@/lib/store-bundles.functions";
+import { Button } from "@/components/ui/button";
+import { Plus, Trash2, Save } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/admin/store/bundles" as any)({
+  component: BundlesAdmin,
+});
+
+type Row = {
+  id: string;
+  name: string;
+  product_ids: string[];
+  discount_pct: number;
+  active: boolean;
+};
+
+function BundlesAdmin() {
+  const qc = useQueryClient();
+  const list = useServerFn(listAllBundles);
+  const upsert = useServerFn(upsertBundle);
+  const del = useServerFn(deleteBundle);
+
+  const bundles = useQuery({
+    queryKey: ["admin-bundles"],
+    queryFn: () => list({}),
+  });
+
+  const products = useQuery({
+    queryKey: ["admin-bundle-products"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("products")
+        .select("id, title, slug")
+        .eq("is_active", true)
+        .order("title");
+      return (data ?? []) as { id: string; title: string; slug: string }[];
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: (row: Partial<Row>) => upsert({ data: row as any }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-bundles"] }),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => del({ data: { id } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-bundles"] }),
+  });
+
+  const [draft, setDraft] = useState<Partial<Row>>({
+    name: "",
+    product_ids: [],
+    discount_pct: 10,
+    active: true,
+  });
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 p-6 text-pearl">
+      <header>
+        <h1 className="font-display text-2xl font-bold">Product bundles</h1>
+        <p className="mt-1 text-sm text-mist">
+          "Complete the Kit" server-side discounts. Discount applies at checkout when a cart contains every product in a bundle.
+        </p>
+      </header>
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <h2 className="mb-3 font-semibold">New bundle</h2>
+        <BundleEditor
+          value={draft}
+          products={products.data ?? []}
+          onChange={setDraft}
+        />
+        <Button
+          className="mt-3"
+          disabled={save.isPending || !(draft.name && (draft.product_ids?.length ?? 0) >= 2)}
+          onClick={() => save.mutate(draft, {
+            onSuccess: () => setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
+          })}
+        >
+          <Plus className="mr-2 h-4 w-4" /> Create bundle
+        </Button>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="font-semibold">Existing bundles</h2>
+        {(bundles.data ?? []).map((b: any) => (
+          <BundleRow
+            key={b.id}
+            row={b}
+            products={products.data ?? []}
+            onSave={(next) => save.mutate({ ...next, id: b.id })}
+            onDelete={() => remove.mutate(b.id)}
+            saving={save.isPending}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function BundleEditor({
+  value,
+  products,
+  onChange,
+}: {
+  value: Partial<Row>;
+  products: { id: string; title: string; slug: string }[];
+  onChange: (v: Partial<Row>) => void;
+}) {
+  const selected = useMemo(() => new Set(value.product_ids ?? []), [value.product_ids]);
+  return (
+    <div className="grid gap-3">
+      <input
+        className="rounded-xl border border-border bg-onyx p-2 text-sm"
+        placeholder="Bundle name (e.g. Matchday Kit)"
+        value={value.name ?? ""}
+        onChange={(e) => onChange({ ...value, name: e.target.value })}
+      />
+      <div className="flex items-center gap-3">
+        <label className="text-xs uppercase tracking-widest text-mist">Discount %</label>
+        <input
+          type="number" min={0} max={90}
+          className="w-20 rounded-xl border border-border bg-onyx p-2 text-sm"
+          value={value.discount_pct ?? 10}
+          onChange={(e) => onChange({ ...value, discount_pct: Number(e.target.value) })}
+        />
+        <label className="ml-4 flex items-center gap-2 text-xs uppercase tracking-widest text-mist">
+          <input
+            type="checkbox"
+            checked={!!value.active}
+            onChange={(e) => onChange({ ...value, active: e.target.checked })}
+          />
+          Active
+        </label>
+      </div>
+      <div className="max-h-48 overflow-y-auto rounded-xl border border-border bg-onyx p-2">
+        {products.map((p) => {
+          const on = selected.has(p.id);
+          return (
+            <label key={p.id} className="flex items-center gap-2 p-1 text-sm hover:bg-graphite">
+              <input
+                type="checkbox"
+                checked={on}
+                onChange={(e) => {
+                  const next = new Set(selected);
+                  if (e.target.checked) next.add(p.id); else next.delete(p.id);
+                  onChange({ ...value, product_ids: Array.from(next) });
+                }}
+              />
+              <span className="line-clamp-1">{p.title}</span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="text-xs text-mist">Pick 2–10 products.</p>
+    </div>
+  );
+}
+
+function BundleRow({
+  row,
+  products,
+  onSave,
+  onDelete,
+  saving,
+}: {
+  row: Row;
+  products: { id: string; title: string; slug: string }[];
+  onSave: (v: Partial<Row>) => void;
+  onDelete: () => void;
+  saving: boolean;
+}) {
+  const [edit, setEdit] = useState<Partial<Row>>({
+    name: row.name,
+    product_ids: Array.isArray(row.product_ids) ? row.product_ids : [],
+    discount_pct: row.discount_pct,
+    active: row.active,
+  });
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <BundleEditor value={edit} products={products} onChange={setEdit} />
+      <div className="mt-3 flex gap-2">
+        <Button size="sm" onClick={() => onSave(edit)} disabled={saving}>
+          <Save className="mr-2 h-4 w-4" /> Save
+        </Button>
+        <Button size="sm" variant="destructive" onClick={onDelete}>
+          <Trash2 className="mr-2 h-4 w-4" /> Delete
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -211,6 +211,53 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       rewardPercent = res.reward.percent;
     }
 
+    // --- Bundle discount (server-computed, additive to reward code) ---
+    // Sum line-cents per product_id, then for every active bundle whose
+    // product_ids are ALL present, discount the sum of those lines by pct.
+    // Highest-value bundle wins per cart (no stacking bundles).
+    const lineByProduct = new Map<string, number>();
+    for (const it of items as any[]) {
+      const pid = it.product_variants?.products?.id as string | undefined;
+      if (!pid) continue;
+      const unit = it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0;
+      lineByProduct.set(pid, (lineByProduct.get(pid) ?? 0) + unit * it.quantity);
+    }
+    let bundleDiscount = 0;
+    const { data: bundles } = await supabaseAdmin
+      .from("product_bundles")
+      .select("id, product_ids, discount_pct, active")
+      .eq("active", true);
+    for (const b of (bundles ?? []) as any[]) {
+      const ids: string[] = Array.isArray(b.product_ids) ? b.product_ids : [];
+      if (ids.length < 2) continue;
+      if (!ids.every((id) => lineByProduct.has(id))) continue;
+      const sum = ids.reduce((a, id) => a + (lineByProduct.get(id) ?? 0), 0);
+      const disc = Math.round((sum * Number(b.discount_pct)) / 100);
+      if (disc > bundleDiscount) bundleDiscount = disc;
+    }
+
+    // --- First-purchase welcome discount (server-side, once per user ever) ---
+    // Skip if the user already has any paid/shipped/delivered order.
+    const SIGNUP_PCT = 10;
+    let signupDiscount = 0;
+    let signupPct: number | null = null;
+    const { count: paidCount } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .in("status", ["paid", "shipped", "delivered"]);
+    if ((paidCount ?? 0) === 0) {
+      const subtotalPreview = (items as any[]).reduce(
+        (a, it) =>
+          a +
+          (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) *
+            it.quantity,
+        0,
+      );
+      signupDiscount = Math.round((subtotalPreview * SIGNUP_PCT) / 100);
+      signupPct = SIGNUP_PCT;
+    }
+
     // Create draft order (reward populated up-front so the totals trigger discounts on item insert)
     const { data: order, error: orderErr } = await supabase
       .from("orders")
@@ -227,7 +274,10 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         currency: items[0].product_variants?.products?.currency ?? "MYR",
         reward_code: rewardCode,
         reward_percent: rewardPercent,
-      })
+        bundle_discount_cents: bundleDiscount,
+        signup_discount_cents: signupDiscount,
+        signup_discount_pct: signupPct,
+      } as any)
       .select("id")
       .single();
     if (orderErr) throw new Error(orderErr.message);

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import { getProductExtras, updateMySizePref } from "@/lib/store-extras.functions";
+import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
@@ -100,6 +101,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const addPreview = useServerFn(addPreviewCartItem);
   const extrasFn = useServerFn(getProductExtras);
   const saveSize = useServerFn(updateMySizePref);
+  const bundleFn = useServerFn(getBundleForProduct);
+  const addBundle = useServerFn(addBundleToCart);
   const { reduced } = useMotionPreference();
 
   const [variantId, setVariantId] = useState<string | null>(null);
@@ -108,6 +111,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [autoApplied, setAutoApplied] = useState(false);
+  const [upsell, setUpsell] = useState<{ id: string; title: string; slug: string; image_url: string | null; price_cents: number; currency: string } | null>(null);
 
   // Sideload XP, reward, size pre-fill, verified reviewer ids.
   const reviewerIds = useMemo(
@@ -122,6 +126,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
   });
 
+  // Bundles that include this product (Complete-the-Kit slot).
+  const bundle = useQuery({
+    queryKey: ["product-bundle", product?.id],
+    enabled: !!product?.id,
+    staleTime: 60_000,
+    queryFn: () => bundleFn({ data: { product_id: product!.id } }),
+  });
+
   const add = useMutation({
     mutationFn: async (vid: string) => {
       if (mode === "sandbox") {
@@ -133,6 +145,43 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       qc.invalidateQueries({ queryKey: ["preview-cart"] });
       setAdded(true);
       setTimeout(() => setAdded(false), 1600);
+      // === CHANGE 2: one post-add upsell per browsing session ===
+      try {
+        if (typeof window === "undefined") return;
+        if (sessionStorage.getItem("ilwir_upsell_seen") === "1") return;
+        const up = (product as any)?.upsell_product_id;
+        if (!up) return;
+        sessionStorage.setItem("ilwir_upsell_seen", "1");
+        // Fetch minimal upsell details via the public getProductSeo endpoint.
+        void import("@/lib/store-public.functions").then(async ({ getProductSeo }) => {
+          try {
+            // upsell_product_id references products.id — but getProductSeo takes slug.
+            // Fall back to a light DB read via bundle service instead.
+            const { data: seo } = await (await import("@/integrations/supabase/client")).supabase
+              .from("products")
+              .select("id, slug, title, price_cents, currency, product_images(url, position)")
+              .eq("id", up)
+              .eq("is_active", true)
+              .maybeSingle();
+            if (seo) {
+              const img = ((seo as any).product_images ?? [])
+                .slice()
+                .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
+              setUpsell({
+                id: seo.id, slug: seo.slug, title: seo.title,
+                image_url: img, price_cents: seo.price_cents,
+                currency: (seo.currency ?? "MYR").toUpperCase(),
+              });
+            }
+          } catch { /* silent */ }
+        });
+      } catch { /* silent */ }
+    },
+  });
+  const addBundleMut = useMutation({
+    mutationFn: (bundleId: string) => addBundle({ data: { bundle_id: bundleId } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cart"] });
     },
   });
 
@@ -426,23 +475,63 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </motion.section>
       )}
 
-      {/* === Complete the Kit (placeholder slot — wired in ST-3) === */}
-      <motion.section
-        {...reveal}
-        className="relative mx-4 mt-10 rounded-3xl border border-border bg-gradient-to-br from-graphite/80 to-card p-6 md:mx-10 md:p-8"
-      >
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold text-pearl md:text-2xl">
-            Complete the Kit
-          </h2>
-          <span className="text-[10px] uppercase tracking-[0.25em] text-amber-300/80">
-            Coming
-          </span>
-        </div>
-        <p className="mt-2 max-w-prose text-sm text-pearl/65">
-          Pair this piece with the rest of the ILWIR matchday set. Bundle-builder unlocks shortly.
-        </p>
-      </motion.section>
+      {/* === Complete the Kit === */}
+      {bundle.data && bundle.data.products.length > 1 && (
+        <motion.section
+          {...reveal}
+          className="relative mx-4 mt-10 rounded-3xl border border-amber-400/30 bg-gradient-to-br from-graphite/80 to-card p-6 md:mx-10 md:p-8"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-bold text-pearl md:text-2xl">
+              Complete the Kit
+            </h2>
+            <span className="inline-block rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-200 ring-1 ring-emerald-400/30">
+              −{bundle.data.discount_pct}% bundle
+            </span>
+          </div>
+          <p className="mt-2 max-w-prose text-sm text-pearl/65">
+            {bundle.data.name} — save {bundle.data.discount_pct}% when the whole kit ships together.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {bundle.data.products.map((p) => (
+              <div key={p.id} className="overflow-hidden rounded-2xl border border-border bg-card/50">
+                <div className="aspect-square w-full overflow-hidden bg-graphite">
+                  {p.image_url ? (
+                    <img src={p.image_url} alt={p.title} loading="lazy" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full place-items-center">
+                      <Sparkles className="h-6 w-6 text-mist" />
+                    </div>
+                  )}
+                </div>
+                <div className="p-3">
+                  <p className="line-clamp-1 text-sm font-semibold text-pearl">{p.title}</p>
+                  <p className="mt-0.5 text-xs text-amber-300">
+                    {(p.currency ?? "MYR").toUpperCase()} {(p.price_cents / 100).toFixed(2)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          {source === "live" && (
+            <button
+              onClick={() => addBundleMut.mutate(bundle.data!.id)}
+              disabled={addBundleMut.isPending}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-onyx shadow-[0_0_24px_rgba(52,211,153,0.35)] transition hover:bg-emerald-300 disabled:opacity-50"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {addBundleMut.isPending ? "Adding kit…" : "Add whole kit to cart"}
+            </button>
+          )}
+          {addBundleMut.data && (
+            <p className="mt-2 text-xs text-emerald-300">
+              Added {addBundleMut.data.added} item{addBundleMut.data.added === 1 ? "" : "s"} — discount applies at checkout.
+            </p>
+          )}
+        </motion.section>
+      )}
+
+
 
       {/* === Story / pillars === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
@@ -632,6 +721,62 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         </button>
       </div>
 
+
+      {/* === Post-add upsell (one per browsing session) === */}
+      {upsell && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 md:items-center"
+          onClick={() => setUpsell(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-t-3xl border border-amber-400/30 bg-onyx p-6 shadow-[0_-16px_60px_rgba(212,175,55,0.25)] md:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300">One-time offer</p>
+                <h3 className="mt-1 font-display text-lg font-bold text-pearl">Complete your kit</h3>
+              </div>
+              <button onClick={() => setUpsell(null)} className="text-mist">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 flex items-center gap-3">
+              {upsell.image_url ? (
+                <img src={upsell.image_url} alt={upsell.title} className="h-16 w-16 rounded-xl object-cover ring-1 ring-border" />
+              ) : (
+                <div className="grid h-16 w-16 place-items-center rounded-xl bg-graphite ring-1 ring-border">
+                  <Sparkles className="h-5 w-5 text-mist" />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="line-clamp-1 text-sm font-semibold text-pearl">{upsell.title}</p>
+                <p className="mt-0.5 text-xs text-amber-300">
+                  {upsell.currency} {(upsell.price_cents / 100).toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => {
+                  const slug = upsell.slug;
+                  setUpsell(null);
+                  navigate({ to: "/product/$slug" as any, params: { slug } as any });
+                }}
+                className="flex-1 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-semibold text-onyx hover:bg-amber-300"
+              >
+                View it
+              </button>
+              <button
+                onClick={() => setUpsell(null)}
+                className="rounded-full border border-border px-4 py-2.5 text-sm text-pearl hover:bg-amber-400/10"
+              >
+                No thanks
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* === Size-guide drawer === */}
       {showGuide && (

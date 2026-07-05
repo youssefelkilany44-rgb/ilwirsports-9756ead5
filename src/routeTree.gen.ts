@@ -323,12 +323,14 @@ import { Route as ApiPublicHooksGoldenSessionPickRouteImport } from './routes/ap
 import { Route as ApiPublicHooksGoldenSessionAwardRouteImport } from './routes/api/public/hooks/golden-session-award'
 import { Route as ApiPublicHooksFlexAutoConfirmRouteImport } from './routes/api/public/hooks/flex-auto-confirm'
 import { Route as ApiPublicHooksDispatchScheduledCampaignsRouteImport } from './routes/api.public.hooks.dispatch-scheduled-campaigns'
+import { Route as ApiPublicHooksCartAbandonmentRouteImport } from './routes/api/public/hooks/cart-abandonment'
 import { Route as ApiPublicHooksBroadcastDispatchRouteImport } from './routes/api/public/hooks/broadcast-dispatch'
 import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public/hooks/bland-call'
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
+import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated/admin.store.bundles'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -1971,6 +1973,12 @@ const ApiPublicHooksDispatchScheduledCampaignsRoute =
     path: '/api/public/hooks/dispatch-scheduled-campaigns',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksCartAbandonmentRoute =
+  ApiPublicHooksCartAbandonmentRouteImport.update({
+    id: '/api/public/hooks/cart-abandonment',
+    path: '/api/public/hooks/cart-abandonment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBroadcastDispatchRoute =
   ApiPublicHooksBroadcastDispatchRouteImport.update({
     id: '/api/public/hooks/broadcast-dispatch',
@@ -2004,6 +2012,12 @@ const AuthenticatedMeOrganizingPayoutsRoute =
     id: '/payouts',
     path: '/payouts',
     getParentRoute: () => AuthenticatedMeOrganizingRoute,
+  } as any)
+const AuthenticatedAdminStoreBundlesRoute =
+  AuthenticatedAdminStoreBundlesRouteImport.update({
+    id: '/admin/store/bundles',
+    path: '/admin/store/bundles',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
   AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
@@ -2346,12 +2360,14 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -2672,12 +2688,14 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3005,12 +3023,14 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  '/_authenticated/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
   '/api/public/hooks/bland-call': typeof ApiPublicHooksBlandCallRoute
   '/api/public/hooks/broadcast-dispatch': typeof ApiPublicHooksBroadcastDispatchRoute
+  '/api/public/hooks/cart-abandonment': typeof ApiPublicHooksCartAbandonmentRoute
   '/api/public/hooks/dispatch-scheduled-campaigns': typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   '/api/public/hooks/flex-auto-confirm': typeof ApiPublicHooksFlexAutoConfirmRoute
   '/api/public/hooks/golden-session-award': typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -3337,12 +3357,14 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
+    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -3663,12 +3685,14 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
+    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -3995,12 +4019,14 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId_/register'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
+    | '/_authenticated/admin/store/bundles'
     | '/_authenticated/me/organizing/payouts'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
     | '/api/public/hooks/bland-call'
     | '/api/public/hooks/broadcast-dispatch'
+    | '/api/public/hooks/cart-abandonment'
     | '/api/public/hooks/dispatch-scheduled-campaigns'
     | '/api/public/hooks/flex-auto-confirm'
     | '/api/public/hooks/golden-session-award'
@@ -4170,6 +4196,7 @@ export interface RootRouteChildren {
   TournamentsTournamentIdRegisterRoute: typeof TournamentsTournamentIdRegisterRoute
   ApiPublicHooksBlandCallRoute: typeof ApiPublicHooksBlandCallRoute
   ApiPublicHooksBroadcastDispatchRoute: typeof ApiPublicHooksBroadcastDispatchRoute
+  ApiPublicHooksCartAbandonmentRoute: typeof ApiPublicHooksCartAbandonmentRoute
   ApiPublicHooksDispatchScheduledCampaignsRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRoute
   ApiPublicHooksFlexAutoConfirmRoute: typeof ApiPublicHooksFlexAutoConfirmRoute
   ApiPublicHooksGoldenSessionAwardRoute: typeof ApiPublicHooksGoldenSessionAwardRoute
@@ -6405,6 +6432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksDispatchScheduledCampaignsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/cart-abandonment': {
+      id: '/api/public/hooks/cart-abandonment'
+      path: '/api/public/hooks/cart-abandonment'
+      fullPath: '/api/public/hooks/cart-abandonment'
+      preLoaderRoute: typeof ApiPublicHooksCartAbandonmentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/broadcast-dispatch': {
       id: '/api/public/hooks/broadcast-dispatch'
       path: '/api/public/hooks/broadcast-dispatch'
@@ -6446,6 +6480,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/me/organizing/payouts'
       preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
       parentRoute: typeof AuthenticatedMeOrganizingRoute
+    }
+    '/_authenticated/admin/store/bundles': {
+      id: '/_authenticated/admin/store/bundles'
+      path: '/admin/store/bundles'
+      fullPath: '/admin/store/bundles'
+      preLoaderRoute: typeof AuthenticatedAdminStoreBundlesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/admin/notifications/hitpay-simulator': {
       id: '/_authenticated/admin/notifications/hitpay-simulator'
@@ -6544,6 +6585,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUkSeoRoute: typeof AuthenticatedAdminUkSeoRoute
   AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
+  AuthenticatedAdminStoreBundlesRoute: typeof AuthenticatedAdminStoreBundlesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -6556,6 +6598,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
+  AuthenticatedAdminStoreBundlesRoute: AuthenticatedAdminStoreBundlesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -7248,6 +7291,7 @@ const rootRouteChildren: RootRouteChildren = {
   TournamentsTournamentIdRegisterRoute: TournamentsTournamentIdRegisterRoute,
   ApiPublicHooksBlandCallRoute: ApiPublicHooksBlandCallRoute,
   ApiPublicHooksBroadcastDispatchRoute: ApiPublicHooksBroadcastDispatchRoute,
+  ApiPublicHooksCartAbandonmentRoute: ApiPublicHooksCartAbandonmentRoute,
   ApiPublicHooksDispatchScheduledCampaignsRoute:
     ApiPublicHooksDispatchScheduledCampaignsRoute,
   ApiPublicHooksFlexAutoConfirmRoute: ApiPublicHooksFlexAutoConfirmRoute,
