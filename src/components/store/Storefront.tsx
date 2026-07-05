@@ -22,6 +22,7 @@ import {
   Clock,
 } from "lucide-react";
 import { SmartImage } from "@/components/SmartImage";
+import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
@@ -723,6 +724,9 @@ function StorefrontProductCard({ p, source }: { p: StorefrontProduct; source: St
             Limited
           </span>
         )}
+        <div className="absolute right-2 top-2 z-10">
+          <WishlistButton productId={p.id} variant="overlay" />
+        </div>
       </div>
 
       <div className="flex items-end justify-between gap-2 p-3">

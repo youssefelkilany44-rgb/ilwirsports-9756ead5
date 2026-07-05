@@ -72,6 +72,7 @@ import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
+import { Route as WishlistManageRouteImport } from './routes/wishlist.manage'
 import { Route as VerifyTierRouteImport } from './routes/verify.$tier'
 import { Route as VenuesSlugRouteImport } from './routes/venues.$slug'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
@@ -217,6 +218,7 @@ import { Route as TabsProfileRouteImport } from './routes/_tabs.profile'
 import { Route as TabsDeenRouteImport } from './routes/_tabs.deen'
 import { Route as TabsClubsRouteImport } from './routes/_tabs.clubs'
 import { Route as TabsChatsRouteImport } from './routes/_tabs.chats'
+import { Route as AuthenticatedWishlistRouteImport } from './routes/_authenticated/wishlist'
 import { Route as AuthenticatedBecomeOrganizerRouteImport } from './routes/_authenticated/become-organizer'
 import { Route as DotwellKnownAssetlinksDotjsonRouteImport } from './routes/[.]well-known.assetlinks[.]json'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
@@ -268,6 +270,7 @@ import { Route as ApiPublicLogErrorRouteImport } from './routes/api.public.log-e
 import { Route as ApiPublicFirebaseConfigRouteImport } from './routes/api.public.firebase-config'
 import { Route as ApiPublicDebugRuntimeRouteImport } from './routes/api/public/debug-runtime'
 import { Route as ApiAdminGenerateHeroRouteImport } from './routes/api/admin/generate-hero'
+import { Route as AdminStoreWishlistRouteImport } from './routes/admin.store.wishlist'
 import { Route as AdminStoreVersionsRouteImport } from './routes/admin.store.versions'
 import { Route as AdminStoreSettingsRouteImport } from './routes/admin.store.settings'
 import { Route as AdminStoreProductsRouteImport } from './routes/admin.store.products'
@@ -305,6 +308,7 @@ import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/em
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LeaguesLeagueIdRegisterSeasonIdRouteImport } from './routes/leagues.$leagueId.register.$seasonId'
 import { Route as ApiPublicWebhooksHitpayRouteImport } from './routes/api.public.webhooks.hitpay'
+import { Route as ApiPublicHooksWishlistAlertsRouteImport } from './routes/api/public/hooks/wishlist-alerts'
 import { Route as ApiPublicHooksWeeklyRecapRouteImport } from './routes/api/public/hooks/weekly-recap'
 import { Route as ApiPublicHooksWeatherCheckRouteImport } from './routes/api/public/hooks/weather-check'
 import { Route as ApiPublicHooksVenueCoverageSnapshotRouteImport } from './routes/api/public/hooks/venue-coverage-snapshot'
@@ -656,6 +660,11 @@ const LocaleIndexRoute = LocaleIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LocaleRoute,
+} as any)
+const WishlistManageRoute = WishlistManageRouteImport.update({
+  id: '/wishlist/manage',
+  path: '/wishlist/manage',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyTierRoute = VerifyTierRouteImport.update({
   id: '/verify/$tier',
@@ -1396,6 +1405,11 @@ const TabsChatsRoute = TabsChatsRouteImport.update({
   path: '/chats',
   getParentRoute: () => TabsRoute,
 } as any)
+const AuthenticatedWishlistRoute = AuthenticatedWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedBecomeOrganizerRoute =
   AuthenticatedBecomeOrganizerRouteImport.update({
     id: '/become-organizer',
@@ -1665,6 +1679,11 @@ const ApiAdminGenerateHeroRoute = ApiAdminGenerateHeroRouteImport.update({
   path: '/api/admin/generate-hero',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminStoreWishlistRoute = AdminStoreWishlistRouteImport.update({
+  id: '/wishlist',
+  path: '/wishlist',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreVersionsRoute = AdminStoreVersionsRouteImport.update({
   id: '/versions',
   path: '/versions',
@@ -1865,6 +1884,12 @@ const ApiPublicWebhooksHitpayRoute = ApiPublicWebhooksHitpayRouteImport.update({
   path: '/api/public/webhooks/hitpay',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksWishlistAlertsRoute =
+  ApiPublicHooksWishlistAlertsRouteImport.update({
+    id: '/api/public/hooks/wishlist-alerts',
+    path: '/api/public/hooks/wishlist-alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksWeeklyRecapRoute =
   ApiPublicHooksWeeklyRecapRouteImport.update({
     id: '/api/public/hooks/weekly-recap',
@@ -2143,6 +2168,7 @@ export interface FileRoutesByFullPath {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -2288,6 +2314,7 @@ export interface FileRoutesByFullPath {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
@@ -2319,6 +2346,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/admin/store/wishlist': typeof AdminStoreWishlistRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -2394,6 +2422,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -2474,6 +2503,7 @@ export interface FileRoutesByTo {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/wishlist': typeof AuthenticatedWishlistRoute
   '/chats': typeof TabsChatsRoute
   '/clubs': typeof TabsClubsRoute
   '/deen': typeof TabsDeenRoute
@@ -2618,6 +2648,7 @@ export interface FileRoutesByTo {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale': typeof LocaleIndexRoute
   '/admin': typeof AdminIndexRoute
   '/leagues': typeof LeaguesIndexRoute
@@ -2648,6 +2679,7 @@ export interface FileRoutesByTo {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/admin/store/wishlist': typeof AdminStoreWishlistRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -2723,6 +2755,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -2807,6 +2840,7 @@ export interface FileRoutesById {
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/assetlinks.json': typeof DotwellKnownAssetlinksDotjsonRoute
   '/_authenticated/become-organizer': typeof AuthenticatedBecomeOrganizerRoute
+  '/_authenticated/wishlist': typeof AuthenticatedWishlistRoute
   '/_tabs/chats': typeof TabsChatsRoute
   '/_tabs/clubs': typeof TabsClubsRoute
   '/_tabs/deen': typeof TabsDeenRoute
@@ -2952,6 +2986,7 @@ export interface FileRoutesById {
   '/u/$handle': typeof UHandleRoute
   '/venues/$slug': typeof VenuesSlugRoute
   '/verify/$tier': typeof VerifyTierRoute
+  '/wishlist/manage': typeof WishlistManageRoute
   '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -2984,6 +3019,7 @@ export interface FileRoutesById {
   '/admin/store/products': typeof AdminStoreProductsRoute
   '/admin/store/settings': typeof AdminStoreSettingsRoute
   '/admin/store/versions': typeof AdminStoreVersionsRoute
+  '/admin/store/wishlist': typeof AdminStoreWishlistRoute
   '/api/admin/generate-hero': typeof ApiAdminGenerateHeroRoute
   '/api/public/debug-runtime': typeof ApiPublicDebugRuntimeRoute
   '/api/public/firebase-config': typeof ApiPublicFirebaseConfigRoute
@@ -3059,6 +3095,7 @@ export interface FileRoutesById {
   '/api/public/hooks/venue-coverage-snapshot': typeof ApiPublicHooksVenueCoverageSnapshotRoute
   '/api/public/hooks/weather-check': typeof ApiPublicHooksWeatherCheckRoute
   '/api/public/hooks/weekly-recap': typeof ApiPublicHooksWeeklyRecapRoute
+  '/api/public/hooks/wishlist-alerts': typeof ApiPublicHooksWishlistAlertsRoute
   '/api/public/webhooks/hitpay': typeof ApiPublicWebhooksHitpayRoute
   '/leagues/$leagueId/register/$seasonId': typeof LeaguesLeagueIdRegisterSeasonIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
@@ -3143,6 +3180,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/become-organizer'
+    | '/wishlist'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -3288,6 +3326,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale/'
     | '/admin/'
     | '/leagues/'
@@ -3319,6 +3358,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/settings'
     | '/admin/store/versions'
+    | '/admin/store/wishlist'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -3394,6 +3434,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -3474,6 +3515,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/become-organizer'
+    | '/wishlist'
     | '/chats'
     | '/clubs'
     | '/deen'
@@ -3618,6 +3660,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale'
     | '/admin'
     | '/leagues'
@@ -3648,6 +3691,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/settings'
     | '/admin/store/versions'
+    | '/admin/store/wishlist'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -3723,6 +3767,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -3806,6 +3851,7 @@ export interface FileRouteTypes {
     | '/.well-known/apple-app-site-association'
     | '/.well-known/assetlinks.json'
     | '/_authenticated/become-organizer'
+    | '/_authenticated/wishlist'
     | '/_tabs/chats'
     | '/_tabs/clubs'
     | '/_tabs/deen'
@@ -3951,6 +3997,7 @@ export interface FileRouteTypes {
     | '/u/$handle'
     | '/venues/$slug'
     | '/verify/$tier'
+    | '/wishlist/manage'
     | '/$locale/'
     | '/_tabs/'
     | '/admin/'
@@ -3983,6 +4030,7 @@ export interface FileRouteTypes {
     | '/admin/store/products'
     | '/admin/store/settings'
     | '/admin/store/versions'
+    | '/admin/store/wishlist'
     | '/api/admin/generate-hero'
     | '/api/public/debug-runtime'
     | '/api/public/firebase-config'
@@ -4058,6 +4106,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/venue-coverage-snapshot'
     | '/api/public/hooks/weather-check'
     | '/api/public/hooks/weekly-recap'
+    | '/api/public/hooks/wishlist-alerts'
     | '/api/public/webhooks/hitpay'
     | '/leagues/$leagueId/register/$seasonId'
     | '/lovable/email/auth/preview'
@@ -4176,6 +4225,7 @@ export interface RootRouteChildren {
   UHandleRoute: typeof UHandleRoute
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
+  WishlistManageRoute: typeof WishlistManageRoute
   LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   ApiAdminGenerateHeroRoute: typeof ApiAdminGenerateHeroRoute
@@ -4228,6 +4278,7 @@ export interface RootRouteChildren {
   ApiPublicHooksVenueCoverageSnapshotRoute: typeof ApiPublicHooksVenueCoverageSnapshotRoute
   ApiPublicHooksWeatherCheckRoute: typeof ApiPublicHooksWeatherCheckRoute
   ApiPublicHooksWeeklyRecapRoute: typeof ApiPublicHooksWeeklyRecapRoute
+  ApiPublicHooksWishlistAlertsRoute: typeof ApiPublicHooksWishlistAlertsRoute
   ApiPublicWebhooksHitpayRoute: typeof ApiPublicWebhooksHitpayRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -4686,6 +4737,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$locale/'
       preLoaderRoute: typeof LocaleIndexRouteImport
       parentRoute: typeof LocaleRoute
+    }
+    '/wishlist/manage': {
+      id: '/wishlist/manage'
+      path: '/wishlist/manage'
+      fullPath: '/wishlist/manage'
+      preLoaderRoute: typeof WishlistManageRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/verify/$tier': {
       id: '/verify/$tier'
@@ -5702,6 +5760,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TabsChatsRouteImport
       parentRoute: typeof TabsRoute
     }
+    '/_authenticated/wishlist': {
+      id: '/_authenticated/wishlist'
+      path: '/wishlist'
+      fullPath: '/wishlist'
+      preLoaderRoute: typeof AuthenticatedWishlistRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/become-organizer': {
       id: '/_authenticated/become-organizer'
       path: '/become-organizer'
@@ -6059,6 +6124,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminGenerateHeroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/store/wishlist': {
+      id: '/admin/store/wishlist'
+      path: '/wishlist'
+      fullPath: '/admin/store/wishlist'
+      preLoaderRoute: typeof AdminStoreWishlistRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/versions': {
       id: '/admin/store/versions'
       path: '/versions'
@@ -6316,6 +6388,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/webhooks/hitpay'
       fullPath: '/api/public/webhooks/hitpay'
       preLoaderRoute: typeof ApiPublicWebhooksHitpayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/wishlist-alerts': {
+      id: '/api/public/hooks/wishlist-alerts'
+      path: '/api/public/hooks/wishlist-alerts'
+      fullPath: '/api/public/hooks/wishlist-alerts'
+      preLoaderRoute: typeof ApiPublicHooksWishlistAlertsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/weekly-recap': {
@@ -6597,6 +6676,7 @@ const AuthenticatedMeOrganizingRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBecomeOrganizerRoute: typeof AuthenticatedBecomeOrganizerRoute
+  AuthenticatedWishlistRoute: typeof AuthenticatedWishlistRoute
   AuthenticatedAdminDebugClubsRoute: typeof AuthenticatedAdminDebugClubsRoute
   AuthenticatedAdminDebugServerfnRoute: typeof AuthenticatedAdminDebugServerfnRoute
   AuthenticatedAdminRpcErrorsRoute: typeof AuthenticatedAdminRpcErrorsRoute
@@ -6609,6 +6689,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBecomeOrganizerRoute: AuthenticatedBecomeOrganizerRoute,
+  AuthenticatedWishlistRoute: AuthenticatedWishlistRoute,
   AuthenticatedAdminDebugClubsRoute: AuthenticatedAdminDebugClubsRoute,
   AuthenticatedAdminDebugServerfnRoute: AuthenticatedAdminDebugServerfnRoute,
   AuthenticatedAdminRpcErrorsRoute: AuthenticatedAdminRpcErrorsRoute,
@@ -6755,6 +6836,7 @@ interface AdminStoreRouteChildren {
   AdminStoreProductsRoute: typeof AdminStoreProductsRoute
   AdminStoreSettingsRoute: typeof AdminStoreSettingsRoute
   AdminStoreVersionsRoute: typeof AdminStoreVersionsRoute
+  AdminStoreWishlistRoute: typeof AdminStoreWishlistRoute
 }
 
 const AdminStoreRouteChildren: AdminStoreRouteChildren = {
@@ -6766,6 +6848,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreProductsRoute: AdminStoreProductsRoute,
   AdminStoreSettingsRoute: AdminStoreSettingsRoute,
   AdminStoreVersionsRoute: AdminStoreVersionsRoute,
+  AdminStoreWishlistRoute: AdminStoreWishlistRoute,
 }
 
 const AdminStoreRouteWithChildren = AdminStoreRoute._addFileChildren(
@@ -7280,6 +7363,7 @@ const rootRouteChildren: RootRouteChildren = {
   UHandleRoute: UHandleRoute,
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
+  WishlistManageRoute: WishlistManageRoute,
   LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   ApiAdminGenerateHeroRoute: ApiAdminGenerateHeroRoute,
@@ -7337,6 +7421,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksVenueCoverageSnapshotRoute,
   ApiPublicHooksWeatherCheckRoute: ApiPublicHooksWeatherCheckRoute,
   ApiPublicHooksWeeklyRecapRoute: ApiPublicHooksWeeklyRecapRoute,
+  ApiPublicHooksWishlistAlertsRoute: ApiPublicHooksWishlistAlertsRoute,
   ApiPublicWebhooksHitpayRoute: ApiPublicWebhooksHitpayRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
@@ -7356,13 +7441,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

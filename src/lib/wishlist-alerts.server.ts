@@ -1,0 +1,206 @@
+/**
+ * Shared wishlist alert dispatcher.
+ *
+ * Called from the /api/public/hooks/wishlist-alerts route to drain the
+ * wishlist_alert_events queue populated by DB triggers on real state
+ * changes (stock 0->>0, low stock crossing, price drop).
+ *
+ * Idempotency: wishlist_alert_log has UNIQUE (wishlist_id, event_key), so
+ * a subscriber gets each real event at most once. sendTransactionalEmailServer
+ * also uses idempotencyKey for a second layer of dedupe in email_send_log.
+ *
+ * Server-only — never import from client code.
+ */
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+
+type Kind = "back_in_stock" | "price_drop" | "low_stock";
+const TEMPLATE_BY_KIND: Record<Kind, string> = {
+  back_in_stock: "wishlist-back-in-stock",
+  price_drop: "wishlist-price-drop",
+  low_stock: "wishlist-low-stock",
+};
+
+interface EventRow {
+  id: number;
+  kind: Kind;
+  product_id: string;
+  variant_id: string | null;
+  old_value: number | null;
+  new_value: number | null;
+  event_key: string;
+}
+
+export interface DrainResult {
+  events: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+}
+
+function formatPrice(cents: number | null | undefined, currency = "MYR") {
+  if (cents == null) return "";
+  return `${currency.toUpperCase()} ${(cents / 100).toFixed(2)}`;
+}
+
+export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
+  const out: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 0 };
+
+  const { data: events } = await supabaseAdmin
+    .from("wishlist_alert_events")
+    .select("id, kind, product_id, variant_id, old_value, new_value, event_key")
+    .is("processed_at", null)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  const list = (events ?? []) as EventRow[];
+  out.events = list.length;
+  if (!list.length) return out;
+
+  for (const ev of list) {
+    try {
+      // Product context (for the email)
+      const { data: product } = await supabaseAdmin
+        .from("products")
+        .select("id, slug, title, price_cents, currency")
+        .eq("id", ev.product_id)
+        .maybeSingle();
+      if (!product) {
+        await markProcessed(ev.id);
+        continue;
+      }
+
+      // Wishlist subscribers for this product (both members + guests)
+      const { data: rows } = await supabaseAdmin
+        .from("wishlists")
+        .select("id, user_id, guest_email, alert_prefs, unsubscribe_token")
+        .eq("product_id", ev.product_id);
+
+      const subs = (rows ?? []) as Array<{
+        id: string;
+        user_id: string | null;
+        guest_email: string | null;
+        alert_prefs: Record<string, boolean> | null;
+        unsubscribe_token: string | null;
+      }>;
+
+      // Member email lookup via Supabase Auth Admin API
+      const memberIds = subs.filter((s) => s.user_id).map((s) => s.user_id!) as string[];
+      const emailByUser = new Map<string, string>();
+      for (const uid of memberIds) {
+        try {
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(uid);
+          if (u?.user?.email) emailByUser.set(uid, u.user.email);
+        } catch {
+          /* skip */
+        }
+      }
+
+      for (const sub of subs) {
+        if (!sub.alert_prefs?.[ev.kind]) {
+          out.skipped++;
+          continue;
+        }
+        const email = sub.user_id ? emailByUser.get(sub.user_id) : sub.guest_email;
+        if (!email) {
+          out.skipped++;
+          continue;
+        }
+        // Suppression
+        const { data: sup } = await supabaseAdmin
+          .from("suppressed_emails")
+          .select("email")
+          .eq("email", email.toLowerCase())
+          .maybeSingle();
+        if (sup) {
+          out.skipped++;
+          continue;
+        }
+
+        // Idempotency: try to claim the (wishlist, event) tuple first.
+        const { error: logErr } = await supabaseAdmin
+          .from("wishlist_alert_log")
+          .insert({
+            wishlist_id: sub.id,
+            product_id: ev.product_id,
+            variant_id: ev.variant_id,
+            alert_type: ev.kind,
+            event_key: ev.event_key,
+            recipient_email: email,
+            status: "pending",
+          });
+        if (logErr) {
+          // Unique violation → this subscriber already got this event.
+          out.skipped++;
+          continue;
+        }
+
+        const templateName = TEMPLATE_BY_KIND[ev.kind];
+        const templateData = {
+          productTitle: (product as any).title,
+          productSlug: (product as any).slug,
+          productUrl: `https://ilwirsports.app/store/${(product as any).slug}`,
+          currency: (product as any).currency ?? "MYR",
+          oldPrice: ev.kind === "price_drop" ? formatPrice(ev.old_value, (product as any).currency) : undefined,
+          newPrice:
+            ev.kind === "price_drop"
+              ? formatPrice(ev.new_value, (product as any).currency)
+              : formatPrice((product as any).price_cents, (product as any).currency),
+          stockLeft: ev.kind === "low_stock" ? ev.new_value : undefined,
+          unsubscribeUrl: sub.unsubscribe_token
+            ? `https://ilwirsports.app/wishlist/manage?token=${sub.unsubscribe_token}`
+            : "https://ilwirsports.app",
+        };
+
+        const result = await sendTransactionalEmailServer({
+          templateName,
+          recipientEmail: email,
+          idempotencyKey: `wishlist:${ev.kind}:${sub.id}:${ev.event_key}`,
+          templateData,
+        });
+
+        if (result.sent) {
+          out.sent++;
+          await supabaseAdmin
+            .from("wishlist_alert_log")
+            .update({ status: "sent" })
+            .eq("wishlist_id", sub.id)
+            .eq("event_key", ev.event_key);
+        } else {
+          out.failed++;
+          await supabaseAdmin
+            .from("wishlist_alert_log")
+            .update({ status: "failed", error: result.reason })
+            .eq("wishlist_id", sub.id)
+            .eq("event_key", ev.event_key);
+        }
+      }
+
+      // Analytics
+      try {
+        await supabaseAdmin.from("store_events").insert({
+          type: "wishlist_alert",
+          product_id: ev.product_id,
+          metadata: { kind: ev.kind, event_key: ev.event_key, sent: out.sent },
+        } as any);
+      } catch {
+        // store_events schema may not accept these — non-fatal
+      }
+
+      await markProcessed(ev.id);
+    } catch (err) {
+      out.failed++;
+      // Mark processed anyway so a poisoned row doesn't block the queue.
+      await markProcessed(ev.id);
+      console.error("[wishlist-alerts] event failed", ev.id, err);
+    }
+  }
+  return out;
+}
+
+async function markProcessed(id: number) {
+  await supabaseAdmin
+    .from("wishlist_alert_events")
+    .update({ processed_at: new Date().toISOString() })
+    .eq("id", id);
+}

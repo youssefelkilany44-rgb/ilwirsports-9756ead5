@@ -4,6 +4,9 @@ import { template as membershipReceiptTemplate } from './membership-receipt'
 import { template as reversalFailureAlertTemplate } from './reversal-failure-alert'
 import { template as orderReceiptTemplate } from './order-receipt'
 import { template as guestWelcomeTemplate } from './guest-welcome'
+import { template as wishlistBackInStockTemplate } from './wishlist-back-in-stock'
+import { template as wishlistPriceDropTemplate } from './wishlist-price-drop'
+import { template as wishlistLowStockTemplate } from './wishlist-low-stock'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -28,6 +31,9 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'reversal-failure-alert': reversalFailureAlertTemplate,
   'order-receipt': orderReceiptTemplate,
   'guest-welcome': guestWelcomeTemplate,
+  'wishlist-back-in-stock': wishlistBackInStockTemplate,
+  'wishlist-price-drop': wishlistPriceDropTemplate,
+  'wishlist-low-stock': wishlistLowStockTemplate,
   // Host session-email templates — render through the shared
   // event-notification shell until each gets a bespoke design.
   'session-prep': eventNotificationTemplate,
