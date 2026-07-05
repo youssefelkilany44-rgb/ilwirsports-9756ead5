@@ -90,8 +90,12 @@ export function StoreImageDrop({
         if (e.dataTransfer.files) void handleFiles(e.dataTransfer.files);
       }}
       onClick={() => inputRef.current?.click()}
-      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed text-emerald-200/60 transition ${
-        hover ? "border-emerald-400/60 bg-emerald-500/10" : "border-emerald-900/40 hover:bg-emerald-500/5"
+      className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed transition ${
+        error
+          ? "border-rose-400/60 bg-rose-500/10 text-rose-200"
+          : hover
+            ? "border-emerald-400/60 bg-emerald-500/10 text-emerald-100"
+            : "border-emerald-900/40 text-emerald-200/60 hover:bg-emerald-500/5"
       } ${compact ? "h-20 w-20 text-xs" : "min-h-[7rem] p-4 text-sm"}`}
     >
       {busy ? (
@@ -105,6 +109,9 @@ export function StoreImageDrop({
         <>
           <Upload className="h-5 w-5" />
           {!compact && <span className="mt-2 text-center">{label}</span>}
+          {!compact && error && (
+            <span className="mt-1 text-center text-[11px] text-rose-200">{error}</span>
+          )}
         </>
       )}
       <input
