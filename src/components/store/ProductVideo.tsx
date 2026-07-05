@@ -87,7 +87,7 @@ export function ProductVideo({
           className="h-full w-full object-contain"
         />
       )}
-      {mounted && (
+      {mounted && !errored && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent p-3">
           <button
             type="button"
