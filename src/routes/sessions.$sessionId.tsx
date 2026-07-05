@@ -70,6 +70,9 @@ import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
+import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
+import { logManageSession } from "@/lib/debug/manage-session-log";
+import { useStaffPermissions } from "@/hooks/use-staff-permissions";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
 import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
@@ -260,9 +263,25 @@ function SessionDetailPageInner() {
   // previous session rather than blanking the page. Only a genuine miss —
   // no prior data AND a real not-found — surfaces the unavailable view.
   const lastGoodRef = useRef<any>(null);
+  const lastGoodAtRef = useRef<number>(0);
+  const missStreakRef = useRef<number>(0);
   if (rawData && (rawData as any).session) {
     lastGoodRef.current = rawData;
+    lastGoodAtRef.current = Date.now();
+    missStreakRef.current = 0;
+  } else if (rawData && !(rawData as any).session) {
+    missStreakRef.current += 1;
   }
+  // Serving stale = we have last-good, but the freshest payload came back null.
+  const servingStale =
+    !!lastGoodRef.current && !!rawData && !(rawData as any).session;
+  // Stable 404: only surface "not found" once we have (a) no prior good data
+  // AND (b) two consecutive NOT_FOUND responses OR a hard error — a single
+  // transient null right after a mutation is never enough to eject.
+  const stable404 =
+    !lastGoodRef.current &&
+    (rawData as any)?.error === "NOT_FOUND" &&
+    missStreakRef.current >= 2;
   const data =
     rawData && (rawData as any).session
       ? rawData
@@ -407,10 +426,19 @@ function SessionDetailPageInner() {
         { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
         (payload: any) => {
           const fresh = payload?.new;
+          logManageSession(sessionId, "realtime:sessions", {
+            event: payload?.eventType ?? "UPDATE",
+            joins_locked: fresh?.joins_locked ?? null,
+            status: fresh?.status ?? null,
+          });
           if (fresh && fresh.id === sessionId) {
             qc.setQueryData(["session", sessionId], (prev: any) => {
               if (!prev?.session) return prev;
               return { ...prev, session: { ...prev.session, ...fresh } };
+            });
+            logManageSession(sessionId, "cache:patch", {
+              key: ["session", sessionId],
+              joins_locked: fresh?.joins_locked ?? null,
             });
           }
           qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
@@ -535,10 +563,11 @@ function SessionDetailPageInner() {
 
   if (!s) {
     // Only surface the unavailable screen if we have NEVER seen a good
-    // session for this route mount. A transient `{session:null}` from a
-    // refetch after an edit is masked by `lastGoodRef` above; reaching
-    // here means we truly have nothing to show.
-    if (lastGoodRef.current) {
+    // session for this route mount AND the miss is stable (two consecutive
+    // NOT_FOUND responses or a hard error). A transient `{session:null}`
+    // right after a mutation just shows a skeleton and lets the next
+    // refetch settle the state.
+    if (lastGoodRef.current || !stable404) {
       return <SessionDetailSkeleton />;
     }
     const reason = (data as any)?.error === "NOT_FOUND"
@@ -753,6 +782,16 @@ function SessionDetailPageInner() {
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      {servingStale ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 top-3 z-40 -translate-x-1/2 rounded-full border border-amber-300/40 bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-100 backdrop-blur-md"
+        >
+          Reconnecting — showing last-known session
+        </div>
+      ) : null}
+      <AdminManageSessionDebug sessionId={sessionId} />
       <JoinConfirmationScene
         open={joinedScene === "joined-free"}
         sessionTitle={s.title}
@@ -1059,6 +1098,7 @@ function SessionDetailPageInner() {
             joinedCount={joinedCount}
             capacity={s.capacity}
             isHost={isHost}
+            joinsLocked={!!s.joins_locked}
             height={320}
           />
         </section>
@@ -1811,6 +1851,18 @@ function ReliabilityLegend() {
     </Popover>
   );
 }
+
+/**
+ * Admin-only wrapper for the manage-session debug drawer. Renders nothing
+ * for non-staff (the useStaffPermissions hook returns isAdmin=false), so
+ * there is zero UI impact on regular users.
+ */
+function AdminManageSessionDebug({ sessionId }: { sessionId: string }) {
+  const { isAdmin } = useStaffPermissions();
+  if (!isAdmin) return null;
+  return <ManageSessionDebugDrawer sessionId={sessionId} />;
+}
+
 
 
 

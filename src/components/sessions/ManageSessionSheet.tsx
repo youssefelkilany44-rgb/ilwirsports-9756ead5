@@ -62,6 +62,7 @@ import {
 } from "@/lib/venue-model";
 import { useDirtyGuard } from "@/hooks/use-dirty-guard";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { logManageSession } from "@/lib/debug/manage-session-log";
 
 import type { SessionLite } from "@/components/sessions/manage-session-types";
 import {
@@ -259,12 +260,14 @@ function MenuView({
     // chip flips instantly in the sheet and on the underlying route; if the
     // server rejects, we restore the previous joins_locked value verbatim.
     onMutate: async () => {
+      logManageSession(session.id, "lock:mutate", { from: locked, to: !locked });
       await qc.cancelQueries({ queryKey: ["session", session.id] });
       const previous = qc.getQueryData<any>(["session", session.id]);
       qc.setQueryData(["session", session.id], (prev: any) => {
         if (!prev?.session) return prev;
         return { ...prev, session: { ...prev.session, joins_locked: !locked } };
       });
+      logManageSession(session.id, "cache:patch", { key: ["session", session.id], joins_locked: !locked });
       toast.loading(locked ? "Reopening joins…" : "Locking joins…", {
         id: `lock-${session.id}`,
       });
@@ -272,29 +275,34 @@ function MenuView({
     },
     onSuccess: async (res: any) => {
       const noop = !!res?.unchanged;
+      logManageSession(session.id, "lock:success", { unchanged: noop, locked: !locked });
       toast.dismiss(`lock-${session.id}`);
       if (noop) {
         toast.message(locked ? "Joins are already locked" : "Joins are already open");
       } else {
         toast.success(locked ? "Joins reopened" : "Joins locked");
       }
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] }),
-        qc.invalidateQueries({ queryKey: ["host-audit-log", session.id] }),
-        qc.invalidateQueries({ queryKey: ["session-change-history", session.id] }),
-        qc.invalidateQueries({ queryKey: ["session-access-state", session.id] }),
-        qc.invalidateQueries({ queryKey: ["my-access-request", session.id] }),
-        qc.invalidateQueries({ queryKey: ["my-access-requests"] }),
-        qc.invalidateQueries({ queryKey: ["nearby-sessions"] }),
-        qc.invalidateQueries({ queryKey: ["my-sessions-grouped"] }),
-        qc.invalidateQueries({ queryKey: ["my-joined-session-ids"] }),
-      ]);
+      const keys = [
+        ["host-dashboard", session.id],
+        ["host-audit-log", session.id],
+        ["session-change-history", session.id],
+        ["session-access-state", session.id],
+        ["my-access-request", session.id],
+        ["my-access-requests"],
+        ["nearby-sessions"],
+        ["my-sessions-grouped"],
+        ["my-joined-session-ids"],
+      ];
+      logManageSession(session.id, "cache:invalidate", { keys });
+      await Promise.all(keys.map((k) => qc.invalidateQueries({ queryKey: k as any })));
       await qc.refetchQueries({ queryKey: ["host-dashboard", session.id] });
     },
     onError: (e: any, _vars, ctx) => {
+      logManageSession(session.id, "lock:error", { message: e?.message ?? String(e) });
       // Rollback the optimistic flip to the exact prior cache snapshot.
       if (ctx?.previous !== undefined) {
         qc.setQueryData(["session", session.id], ctx.previous);
+        logManageSession(session.id, "cache:patch", { key: ["session", session.id], rollback: true });
       }
       toast.dismiss(`lock-${session.id}`);
       toast.error(e?.message ?? "Couldn't update joins — reverted");

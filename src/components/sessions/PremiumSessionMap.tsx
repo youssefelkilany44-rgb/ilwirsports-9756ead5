@@ -55,6 +55,7 @@ type Props = {
   joinedCount?: number;
   capacity?: number;
   isHost?: boolean;
+  joinsLocked?: boolean | null;
   height?: number;
 };
 
@@ -892,6 +893,16 @@ export function PremiumSessionMap(props: Props) {
               <span className="opacity-70">· straight-line</span>
             </div>
           )}
+          {props.joinsLocked ? (
+            <div
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-1 text-[11px] font-semibold text-rose-100 backdrop-blur-xl"
+              title="Joins are locked for this session"
+              aria-label="Session joins locked"
+            >
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-300" />
+              <span>LOCKED</span>
+            </div>
+          ) : null}
         </div>
 
         {/* Floating glass venue card */}
