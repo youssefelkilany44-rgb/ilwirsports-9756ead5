@@ -365,6 +365,48 @@ function extractHookStack(componentStack: string | null): string[] {
 }
 
 
+/**
+ * AboveFoldReveal — gentle staggered fade+rise for the first screenful.
+ * Reuses PROOF_MOTION_TOKENS.subtle timing (stagger 0.06s, delayChildren 0.04s,
+ * itemDuration 0.32s, ease [0.25,1,0.5,1]) so entrance motion feels consistent
+ * with GlobalProofTiles. Content is tappable immediately — the motion is
+ * decorative only (opacity/transform, no pointer-events gate). Reduced-motion
+ * → children render instantly with no y-translate.
+ */
+function AboveFoldReveal({ children }: { children: React.ReactNode }) {
+  const { reduced } = useMotionPreference();
+  const t = PROOF_MOTION_TOKENS.subtle;
+  const container: Variants = {
+    hidden: {},
+    show: {
+      transition: { staggerChildren: t.stagger, delayChildren: t.delayChildren },
+    },
+  };
+  const item: Variants = reduced
+    ? {
+        hidden: { opacity: 0 },
+        show: { opacity: 1, transition: { duration: 0.16 } },
+      }
+    : {
+        hidden: { opacity: 0, y: 8 },
+        show: {
+          opacity: 1,
+          y: 0,
+          transition: { duration: t.itemDuration, ease: t.itemEasing },
+        },
+      };
+  const kids = React.Children.toArray(children);
+  return (
+    <motion.div variants={container} initial="hidden" animate="show">
+      {kids.map((child, i) => (
+        <motion.div key={i} variants={item}>
+          {child}
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+}
+
 function HomeSkeleton() {
   // Mirrors the REAL above-the-fold order in HomePage:
   //   hero greeting → GlobalProofTiles (3-col grid) → LiveNearYou card →
