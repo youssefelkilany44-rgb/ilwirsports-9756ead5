@@ -891,6 +891,24 @@ function DeenPage() {
                   : `Calculation reference · ${prayerTimes.authority.method.name}`}
               </p>
             )}
+            {(prayerTimes as any)?.estimated && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.info("Retrying official times…");
+                  void refetchPrayer().then((r) => {
+                    if (!(r.data as any)?.estimated) toast.success("Official times restored.");
+                    else toast.error("Official source still unavailable.");
+                  });
+                }}
+                className="mt-2 rounded-full border border-gold/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold hover:bg-gold/10"
+              >
+                Try official times again
+              </button>
+            )}
+            {coords && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug") && (
+              <PrayerDebugPanel coords={coords} prayerTimes={prayerTimes} />
+            )}
 
           </motion.section>
 
