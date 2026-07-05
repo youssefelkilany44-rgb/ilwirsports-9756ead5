@@ -873,6 +873,8 @@ export const listNearbySessions = createServerFn({ method: "POST" })
           host_avatar_url: host?.avatar ?? null,
           host_id: r.host_id ?? null,
           host_tier: host?.tier ?? null,
+          host_is_verified: host?.verified ?? false,
+
           venue_badge,
           venue_social,
         };
