@@ -50,19 +50,13 @@ import { ArenaPlayMark } from "@/components/sessions/ArenaPlayMark";
 import { brandedUrl } from "@/lib/routes";
 import { ShareLinkPreviewModal } from "@/components/share/ShareLinkPreviewModal";
 import { pickArenaQuote } from "@/lib/ilwir-arena-quotes";
+import { fmt, ensureAC, fireBuzzer, ArenaDigits } from "@/lib/arena-engine";
 
 export const Route = createFileRoute("/sessions_/$sessionId/arena")({
   component: ArenaPage,
 });
 
 type ArenaState = Awaited<ReturnType<typeof getArenaState>>;
-
-function fmt(sec: number) {
-  const s = Math.max(0, sec | 0);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${r.toString().padStart(2, "0")}`;
-}
 
 /** Tennis/Padel point display: 0/15/30/40/Ad/Game from raw point taps. */
 function renderTennisPoint(mine: number, theirs: number): string {
@@ -77,89 +71,8 @@ function renderTennisPoint(mine: number, theirs: number): string {
 
 
 
-/* ─────────────────────────── Web Audio buzzer ─────────────────────────── */
-let _ac: AudioContext | null = null;
-function ensureAC(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  if (_ac) return _ac;
-  const Ctor =
-    (window as any).AudioContext || (window as any).webkitAudioContext;
-  if (!Ctor) return null;
-  _ac = new Ctor();
-  return _ac;
-}
-function fireBuzzer(kind: "horn" | "whistle" | "chime" | "siren", volume = 0.6) {
-  const ac = ensureAC();
-  if (!ac || volume <= 0) return;
-  const now = ac.currentTime;
-  const master = ac.createGain();
-  master.gain.value = Math.max(0, Math.min(1, volume));
-  master.connect(ac.destination);
-  if (kind === "siren") {
-    // ISO 8201 Temporal-Three "ILWIR siren": warble 2.8kHz↔3.5kHz,
-    // pattern 0.5s on / 0.5s off ×3, brief pause, repeat for ~5s.
-    const burst = (t0: number) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = "square";
-      o.frequency.setValueAtTime(2800, t0);
-      o.frequency.linearRampToValueAtTime(3500, t0 + 0.25);
-      o.frequency.linearRampToValueAtTime(2800, t0 + 0.5);
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(0.85, t0 + 0.02);
-      g.gain.setValueAtTime(0.85, t0 + 0.48);
-      g.gain.linearRampToValueAtTime(0, t0 + 0.5);
-      o.connect(g).connect(master);
-      o.start(t0);
-      o.stop(t0 + 0.52);
-    };
-    // pattern: 3 bursts (0,1.0,2.0) → pause → repeat (3.5,4.5) ~= 5s total.
-    [0, 1.0, 2.0, 3.5, 4.5].forEach((off) => burst(now + off));
-  } else if (kind === "horn") {
-    [
-      { type: "square" as OscillatorType, freq: 110, gain: 0.6 },
-      { type: "sawtooth" as OscillatorType, freq: 146, gain: 0.4 },
-    ].forEach(({ type, freq, gain }) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = type;
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0, now);
-      g.gain.linearRampToValueAtTime(gain, now + 0.05);
-      g.gain.setValueAtTime(gain, now + 1.6);
-      g.gain.linearRampToValueAtTime(0, now + 2.0);
-      o.connect(g).connect(master);
-      o.start(now);
-      o.stop(now + 2.05);
-    });
-  } else if (kind === "whistle") {
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(2200, now);
-    o.frequency.linearRampToValueAtTime(2600, now + 0.4);
-    g.gain.setValueAtTime(0, now);
-    g.gain.linearRampToValueAtTime(0.5, now + 0.05);
-    g.gain.linearRampToValueAtTime(0, now + 0.9);
-    o.connect(g).connect(master);
-    o.start(now);
-    o.stop(now + 1.0);
-  } else {
-    [880, 1320].forEach((freq, i) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = "triangle";
-      o.frequency.value = freq;
-      const t = now + i * 0.25;
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(0.4, t + 0.02);
-      g.gain.linearRampToValueAtTime(0, t + 0.6);
-      o.connect(g).connect(master);
-      o.start(t);
-      o.stop(t + 0.65);
-    });
-  }
-}
+/* Web Audio buzzer + AudioContext lazy singleton live in @/lib/arena-engine
+   so the standalone /staff/arena reuses the exact same code path. */
 
 const PRESTIGE_LINES = [
   "Full time. Strong finish — that's Respect. ILWIR.",
@@ -1066,7 +979,7 @@ function ArenaInner({
                   }
                 >
                   {isOnline && !queued ? <Wifi className="h-3 w-3" aria-hidden /> : <WifiOff className="h-3 w-3" aria-hidden />}
-                  {!isOnline ? "Offline" : queued ? "Syncing" : "Live sync"}
+                  {!isOnline ? "Offline — running locally" : queued ? "Syncing" : "Live sync"}
                   {queued && (
                     <span
                       className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400/30 px-1 text-[10px] font-extrabold text-amber-50 tabular-nums"
@@ -2438,21 +2351,8 @@ function ArenaLiveAnnouncer({
 }
 
 
-/* ──────────────────────────── ArenaDigits ────────────────────────────
- * Isolated, memoised timer face. Re-renders only when the visible
- * SECOND changes (parent ticks at 250ms — this component skips identical
- * frames via React.memo + identical seconds prop). Big GPU-only scale
- * via font-size clamp; no layout-affecting animation on this hot path. */
-const ArenaDigits = memo(function ArenaDigits({ seconds }: { seconds: number }) {
-  const s = Math.max(0, seconds | 0);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return (
-    <span style={{ fontSize: "clamp(56px, min(24vw, 34vh), 520px)" }}>
-      {m}:{r.toString().padStart(2, "0")}
-    </span>
-  );
-});
+/* ArenaDigits lives in @/lib/arena-engine — shared with /staff/arena. */
+
 
 /* ──────────────────────────── RecapStrip ──────────────────────────── */
 const RecapStrip = memo(function RecapStrip({
