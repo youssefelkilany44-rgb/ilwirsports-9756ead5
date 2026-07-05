@@ -1410,12 +1410,28 @@ function ProductDetails({ product }: { product: any }) {
                   const capturedPoster = shouldCapturePoster
                     ? await capturePosterFromFile(file)
                     : null;
-                  if (shouldCapturePoster && !capturedPoster) {
-                    toast.message("Couldn't auto-generate a poster frame — you can upload one below.");
+                  // Server-side fallback: if the client capture failed AND
+                  // the product already has an image, ask the server to copy
+                  // it into video_poster_url so OG previews are never empty.
+                  let serverFallbackPoster: string | null = null;
+                  if (shouldCapturePoster && !capturedPoster && product.id) {
+                    try {
+                      const res = await ensurePoster({ data: { productId: product.id } });
+                      if (res?.updated && res.url) serverFallbackPoster = res.url;
+                    } catch {
+                      /* silent — surfaced by the toast below */
+                    }
+                  }
+                  if (shouldCapturePoster && !capturedPoster && !serverFallbackPoster) {
+                    toast.message("Couldn't auto-generate a poster frame — upload one below before publishing.");
                   }
                   saveMedia.mutate({
                     video_url: publicUrl,
-                    ...(capturedPoster ? { video_poster_url: capturedPoster } : {}),
+                    ...(capturedPoster
+                      ? { video_poster_url: capturedPoster }
+                      : serverFallbackPoster
+                      ? { video_poster_url: serverFallbackPoster }
+                      : {}),
                     ...(dims
                       ? {
                           video_width: dims.width,
