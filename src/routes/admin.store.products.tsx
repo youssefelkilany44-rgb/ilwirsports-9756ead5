@@ -196,87 +196,90 @@ function ProductsPage() {
         )}
         {filtered.map((p: any) => (
           <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
-            <button
-              onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-              className="flex w-full items-center justify-between gap-3 p-4 text-left"
-            >
-              <div className="flex items-center gap-3">
-                {expanded === p.id ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
-                )}
-                <div>
-                  <p className="font-display text-base text-emerald-50">{p.title}</p>
-                  <p className="text-xs text-emerald-200/50">
-                    {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
-                    {p.product_variants?.length ?? 0} variants ·{" "}
-                    <span
-                      className={
-                        p.status === "published"
-                          ? "text-emerald-300"
-                          : p.status === "draft"
-                          ? "text-amber-300"
-                          : "text-emerald-200/40"
-                      }
-                    >
-                      {p.status ?? (p.is_active ? "active" : "inactive")}
-                    </span>
-                  </p>
-                  {(() => {
-                    const meta: any = p.metadata ?? {};
-                    const missingImage = (p.product_images?.length ?? 0) === 0;
-                    const hasDraft = !!(meta.faq_draft || meta.pillars_draft);
-                    if (!missingImage && !hasDraft) return null;
-                    return (
-                      <p className="mt-0.5 text-[10px] text-amber-300/90">
-                        {missingImage && "⚠ No image (share preview will use site logo). "}
-                        {hasDraft && "• Draft FAQ/pillars pending publish."}
-                      </p>
-                    );
-                  })()}
+            <div className="flex w-full items-start gap-2 p-4">
+              <input
+                type="checkbox"
+                checked={selected.has(p.id)}
+                onChange={() => toggleSelected(p.id)}
+                onClick={(e) => e.stopPropagation()}
+                className="mt-1.5 accent-sky-500"
+                title="Select for audit export"
+              />
+              <button
+                onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                className="flex flex-1 items-center justify-between gap-3 text-left"
+              >
+                <div className="flex items-center gap-3">
+                  {expanded === p.id ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4" />
+                  )}
+                  <div>
+                    <p className="font-display text-base text-emerald-50">{p.title}</p>
+                    <p className="text-xs text-emerald-200/50">
+                      {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
+                      {p.product_variants?.length ?? 0} variants ·{" "}
+                      <span
+                        className={
+                          p.status === "published"
+                            ? "text-emerald-300"
+                            : p.status === "draft"
+                            ? "text-amber-300"
+                            : "text-emerald-200/40"
+                        }
+                      >
+                        {p.status ?? (p.is_active ? "active" : "inactive")}
+                      </span>
+                    </p>
+                    {(() => {
+                      const missingImage = (p.product_images?.length ?? 0) === 0;
+                      const hasDraft = draftSet.has(p.id);
+                      if (!missingImage && !hasDraft) return null;
+                      return (
+                        <p className="mt-0.5 text-[10px] text-amber-300/90">
+                          {missingImage && "⚠ No image (share preview will use site logo). "}
+                          {hasDraft && "• Draft FAQ/pillars pending publish."}
+                        </p>
+                      );
+                    })()}
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <span
-                  onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
-                  className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
-                  title="Audit SEO fields, FAQ, pillars, images"
-                >
-                  Audit SEO
-                </span>
-                {(p.metadata?.faq_draft || p.metadata?.pillars_draft) && (
+                <div className="flex flex-wrap gap-2">
                   <span
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      try {
-                        await publishContent({ data: { id: p.id } });
-                        toast.success("Draft content published");
-                        qc.invalidateQueries({ queryKey: ["admin-products"] });
-                      } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
-                    }}
-                    className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                    onClick={(e) => { e.stopPropagation(); setAuditFor({ id: p.id, title: p.title }); }}
+                    className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                    title="Audit SEO fields, FAQ, pillars, images"
                   >
-                    Publish draft
+                    Audit SEO
                   </span>
-                )}
-                <span
-                  onClick={(e) => { e.stopPropagation(); setEditing(p); }}
-                  className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                >
-                  Edit
-                </span>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
-                  }}
-                  className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </span>
-              </div>
-            </button>
+                  {draftSet.has(p.id) && (
+                    <span
+                      onClick={(e) => { e.stopPropagation(); setDiffFor({ id: p.id, title: p.title }); }}
+                      className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                      title="Review draft vs live before publishing"
+                    >
+                      Review & publish
+                    </span>
+                  )}
+                  <span
+                    onClick={(e) => { e.stopPropagation(); setEditing(p); }}
+                    className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                  >
+                    Edit
+                  </span>
+                  <span
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
+                    }}
+                    className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </span>
+                </div>
+              </button>
+            </div>
             {expanded === p.id && <ProductDetails product={p} />}
           </div>
         ))}
@@ -289,6 +292,25 @@ function ProductsPage() {
           onClose={() => setAuditFor(null)}
         />
       )}
+      {diffFor && (
+        <PublishDiffModal
+          productId={diffFor.id}
+          productTitle={diffFor.title}
+          getDraft={getDraft}
+          liveProduct={rawProducts.find((p) => p.id === diffFor.id)}
+          onClose={() => setDiffFor(null)}
+          onPublish={async () => {
+            try {
+              await publishContent({ data: { id: diffFor.id } });
+              toast.success("Draft content published — live on storefront.");
+              qc.invalidateQueries({ queryKey: ["admin-products"] });
+              qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+              setDiffFor(null);
+            } catch (err: any) { toast.error(err?.message ?? "Publish failed"); }
+          }}
+        />
+      )}
+
 
       {editing && (
         <ProductDialog
