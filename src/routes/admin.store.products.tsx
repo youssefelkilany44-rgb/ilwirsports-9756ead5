@@ -20,6 +20,8 @@ import {
   getProductDraftContent,
   listPendingDraftProductIds,
   validateProductImage,
+  ensureProductPoster,
+  pingSocialScrapers,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
