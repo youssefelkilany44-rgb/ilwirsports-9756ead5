@@ -1285,38 +1285,40 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
         });
       }
       try {
-        const { notifyUsers } = await import("@/lib/notify.server");
-        const titleByStatus: Record<string, string> = {
-          paid: "Payment received ✅",
-          packed: "📦 Your order is packed",
-          shipped: "🚚 Your order has shipped",
-          delivered: "🎉 Your order was delivered",
-          cancelled: "Order cancelled",
-          refunded: "Refund processed",
-          refund_requested: "Refund requested",
-        };
-        const eventByStatus: Record<string, string | undefined> = {
-          paid: "order_paid",
-          shipped: "order_shipped",
-        };
-        const prefixByStatus: Record<string, string> = {
-          paid: "order_paid",
-          shipped: "order_shipped",
-        };
-        const prefix = prefixByStatus[data.status] ?? `order_status_${data.status}`;
-        await notifyUsers({
-          userIds: [order.user_id as string],
-          category: "general",
-          title: titleByStatus[data.status] ?? `Order ${data.status}`,
-          body:
-            data.status === "shipped" && update.tracking_number
-              ? `Tracking number: ${update.tracking_number}`
-              : `Your order status was updated to ${data.status}.`,
-          url: "/orders",
-          source: "admin.updateOrderStatus",
-          event: eventByStatus[data.status],
-          dedupeKey: `${prefix}:${data.id}`,
-        });
+        if (order.user_id) {
+          const { notifyUsers } = await import("@/lib/notify.server");
+          const titleByStatus: Record<string, string> = {
+            paid: "Payment received ✅",
+            packed: "📦 Your order is packed",
+            shipped: "🚚 Your order has shipped",
+            delivered: "🎉 Your order was delivered",
+            cancelled: "Order cancelled",
+            refunded: "Refund processed",
+            refund_requested: "Refund requested",
+          };
+          const eventByStatus: Record<string, string | undefined> = {
+            paid: "order_paid",
+            shipped: "order_shipped",
+          };
+          const prefixByStatus: Record<string, string> = {
+            paid: "order_paid",
+            shipped: "order_shipped",
+          };
+          const prefix = prefixByStatus[data.status] ?? `order_status_${data.status}`;
+          await notifyUsers({
+            userIds: [order.user_id as string],
+            category: "general",
+            title: titleByStatus[data.status] ?? `Order ${data.status}`,
+            body:
+              data.status === "shipped" && update.tracking_number
+                ? `Tracking number: ${update.tracking_number}`
+                : `Your order status was updated to ${data.status}.`,
+            url: "/orders",
+            source: "admin.updateOrderStatus",
+            event: eventByStatus[data.status],
+            dedupeKey: `${prefix}:${data.id}`,
+          });
+        }
       } catch (e) {
         console.warn("[updateOrderStatus] notify failed", (e as Error).message);
       }
