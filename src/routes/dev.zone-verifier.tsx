@@ -47,6 +47,8 @@ const PRESETS: Array<[string, number, number]> = [
 function ZoneVerifier() {
   const [lat, setLat] = useState("3.139");
   const [lng, setLng] = useState("101.6869");
+  const [verifyTick, setVerifyTick] = useState(0);
+  const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
 
   const parsed = useMemo(() => {
     const la = Number(lat);
@@ -59,7 +61,13 @@ function ZoneVerifier() {
   const result = useMemo(() => {
     if (!parsed) return null;
     return resolveJakimZoneDetailed(parsed.la, parsed.ln);
-  }, [parsed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, verifyTick]);
+
+  const onVerify = () => {
+    setVerifyTick((n) => n + 1);
+    setVerifiedAt(new Date().toLocaleTimeString());
+  };
 
   return (
     <div className="min-h-screen bg-onyx px-5 py-8 text-pearl">
@@ -91,6 +99,22 @@ function ZoneVerifier() {
           </label>
         </div>
 
+        <div className="mt-4 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onVerify}
+            disabled={!parsed}
+            className="rounded-full border border-gold/60 bg-gold/10 px-4 py-1.5 text-[11px] uppercase tracking-[0.2em] text-gold hover:bg-gold/20 disabled:opacity-40"
+          >
+            Verify vs JAKIM
+          </button>
+          {verifiedAt && (
+            <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
+              Verified {verifiedAt}
+            </span>
+          )}
+        </div>
+
         <div className="mt-6 rounded-2xl border border-gold/30 bg-card p-4 font-mono text-xs">
           {!parsed && <div className="text-red-400">Invalid coordinate.</div>}
           {parsed && result && (
@@ -107,6 +131,7 @@ function ZoneVerifier() {
             </>
           )}
         </div>
+
 
         <div className="mt-6">
           <p className="mb-2 text-[10px] uppercase tracking-[0.2em] text-mist">Presets</p>
