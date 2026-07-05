@@ -1012,8 +1012,40 @@ export const upsertProduct = createServerFn({ method: "POST" })
     if (!payload.id) delete payload.id;
     const beforeId = payload.id as string | undefined;
     const { data: before } = beforeId
-      ? await supabaseAdmin.from("products").select("*").eq("id", beforeId).maybeSingle()
+      ? await supabaseAdmin.from("products").select("*, product_images(*)").eq("id", beforeId).maybeSingle()
       : { data: null as any };
+
+    // ── Poster guard + server-side fallback ────────────────────────────────
+    // When publishing a product whose cover is a video, the OG/Twitter share
+    // preview needs a poster image or the social card renders empty. If the
+    // client-side capture failed and the admin didn't upload one manually,
+    // fall back to the first product image; if that's also missing, block
+    // the publish with a clear error rather than shipping a broken preview.
+    const willHaveVideo =
+      "video_url" in payload ? !!payload.video_url : !!before?.video_url;
+    const posterAfter =
+      "video_poster_url" in payload
+        ? payload.video_poster_url
+        : before?.video_poster_url;
+    const isPublishing =
+      ("is_active" in payload ? payload.is_active : before?.is_active) === true;
+    if (willHaveVideo && isPublishing && !posterAfter) {
+      // Server-side fallback: first product image (already same-origin CDN,
+      // no ffmpeg needed on the worker runtime).
+      const firstImage = ((before?.product_images ?? []) as any[])
+        .slice()
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url as
+        | string
+        | undefined;
+      if (firstImage) {
+        payload.video_poster_url = firstImage;
+      } else {
+        throw new Error(
+          "Can't publish: video cover has no poster frame. Upload a poster image (or add a product image) so social previews aren't empty.",
+        );
+      }
+    }
+
     const { data: row, error } = await supabaseAdmin
       .from("products")
       .upsert(payload)
@@ -1032,6 +1064,67 @@ export const upsertProduct = createServerFn({ method: "POST" })
       after: row,
     });
     return row;
+  });
+
+/**
+ * Server-side poster fallback for existing products: fills `video_poster_url`
+ * from the product's first image when it's missing. Idempotent — a no-op if
+ * a poster is already set. Use after a client-side capture fails.
+ */
+export const ensureProductPoster = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { productId: string }) =>
+    z.object({ productId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: p } = await supabaseAdmin
+      .from("products")
+      .select("id, video_url, video_poster_url, product_images(url, position)")
+      .eq("id", data.productId)
+      .maybeSingle();
+    if (!p) throw new Error("Product not found");
+    if (p.video_poster_url) return { updated: false, url: p.video_poster_url as string };
+    if (!p.video_url) return { updated: false, url: null };
+    const firstImage = ((p.product_images ?? []) as any[])
+      .slice()
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url as string | undefined;
+    if (!firstImage) return { updated: false, url: null };
+    const { error } = await supabaseAdmin
+      .from("products")
+      .update({ video_poster_url: firstImage })
+      .eq("id", data.productId);
+    if (error) throw new Error(error.message);
+    return { updated: true, url: firstImage };
+  });
+
+/**
+ * One-click OG re-scrape trigger. Facebook exposes a public scrape endpoint
+ * (`POST graph.facebook.com?id=<url>&scrape=true`) that refreshes their cache
+ * within seconds. Twitter/X has no public re-scrape API — we surface its
+ * Card Validator URL for the admin to open manually.
+ * Never throws on network failure — a re-scrape miss shouldn't break the UI.
+ */
+export const pingSocialScrapers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { url: string }) =>
+    z.object({ url: z.string().url() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const fbEndpoint = `https://graph.facebook.com/?id=${encodeURIComponent(data.url)}&scrape=true`;
+    let facebook: { ok: boolean; status: number; message?: string } = { ok: false, status: 0 };
+    try {
+      const res = await fetch(fbEndpoint, { method: "POST" });
+      const body = await res.text().catch(() => "");
+      facebook = { ok: res.ok, status: res.status, message: res.ok ? "Cache refreshed" : body.slice(0, 200) };
+    } catch (e) {
+      facebook = { ok: false, status: 0, message: (e as Error).message };
+    }
+    const twitterValidator = `https://cards-dev.twitter.com/validator?url=${encodeURIComponent(data.url)}`;
+    return { facebook, twitterValidator };
   });
 
 

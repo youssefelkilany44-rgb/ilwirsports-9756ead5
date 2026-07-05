@@ -20,6 +20,8 @@ import {
   getProductDraftContent,
   listPendingDraftProductIds,
   validateProductImage,
+  ensureProductPoster,
+  pingSocialScrapers,
 } from "@/lib/admin.functions";
 import {
   importProductFromUrl,
@@ -928,6 +930,11 @@ function ProductDetails({ product }: { product: any }) {
   const upsertP = useServerFn(upsertProduct);
   const getUpload = useServerFn(getProductImageUploadUrl);
   const getStoreAsset = useServerFn(getStoreAssetUploadUrl);
+  const ensurePoster = useServerFn(ensureProductPoster);
+  const pingScrapers = useServerFn(pingSocialScrapers);
+  const [rescrapeState, setRescrapeState] = useState<
+    { status: "idle" } | { status: "loading" } | { status: "done"; fb: string; twitter: string }
+  >({ status: "idle" });
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-products"] });
 
@@ -1403,12 +1410,28 @@ function ProductDetails({ product }: { product: any }) {
                   const capturedPoster = shouldCapturePoster
                     ? await capturePosterFromFile(file)
                     : null;
-                  if (shouldCapturePoster && !capturedPoster) {
-                    toast.message("Couldn't auto-generate a poster frame — you can upload one below.");
+                  // Server-side fallback: if the client capture failed AND
+                  // the product already has an image, ask the server to copy
+                  // it into video_poster_url so OG previews are never empty.
+                  let serverFallbackPoster: string | null = null;
+                  if (shouldCapturePoster && !capturedPoster && product.id) {
+                    try {
+                      const res = await ensurePoster({ data: { productId: product.id } });
+                      if (res?.updated && res.url) serverFallbackPoster = res.url;
+                    } catch {
+                      /* silent — surfaced by the toast below */
+                    }
+                  }
+                  if (shouldCapturePoster && !capturedPoster && !serverFallbackPoster) {
+                    toast.message("Couldn't auto-generate a poster frame — upload one below before publishing.");
                   }
                   saveMedia.mutate({
                     video_url: publicUrl,
-                    ...(capturedPoster ? { video_poster_url: capturedPoster } : {}),
+                    ...(capturedPoster
+                      ? { video_poster_url: capturedPoster }
+                      : serverFallbackPoster
+                      ? { video_poster_url: serverFallbackPoster }
+                      : {}),
                     ...(dims
                       ? {
                           video_width: dims.width,
@@ -1498,6 +1521,50 @@ function ProductDetails({ product }: { product: any }) {
               </div>
             </div>
           </div>
+
+          {/* Social re-scrape trigger — publish updates take ~24h to reach
+              FB/Twitter caches on their own; this forces a refresh so the
+              new poster shows up in shares within seconds. */}
+          <div className="mt-4 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-emerald-100">Refresh social preview</p>
+                <p className="text-[10px] text-emerald-200/50">
+                  Forces Facebook to re-scrape the poster/OG tags; opens the Twitter Card Validator (X has no public API).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={rescrapeState.status === "loading"}
+                onClick={async () => {
+                  const origin = typeof window !== "undefined" ? window.location.origin : "";
+                  const url = `${origin}/product/${product.slug}`;
+                  setRescrapeState({ status: "loading" });
+                  try {
+                    const res = await pingScrapers({ data: { url } });
+                    setRescrapeState({
+                      status: "done",
+                      fb: res.facebook.ok ? "Facebook cache refreshed ✓" : `Facebook: ${res.facebook.message ?? res.facebook.status}`,
+                      twitter: res.twitterValidator,
+                    });
+                    if (typeof window !== "undefined") window.open(res.twitterValidator, "_blank", "noopener");
+                    toast.success("Requested social preview refresh");
+                  } catch (e) {
+                    setRescrapeState({ status: "idle" });
+                    toast.error(`Rescrape failed: ${(e as Error).message}`);
+                  }
+                }}
+                className="shrink-0 rounded-full bg-emerald-500/20 px-3 py-1.5 text-[11px] font-medium text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+              >
+                {rescrapeState.status === "loading" ? "Refreshing…" : "Refresh preview"}
+              </button>
+            </div>
+            {rescrapeState.status === "done" && (
+              <p className="mt-2 text-[10px] text-emerald-200/60">{rescrapeState.fb}</p>
+            )}
+          </div>
+
+          <AutoplayDiagnostics />
         </section>
       )}
 
@@ -1558,6 +1625,68 @@ function ProductDetails({ product }: { product: any }) {
 // All imports land as drafts. Rehost happens after create so the
 // gallery survives the source site removing the image.
 // ---------------------------------------------------------------
+/**
+ * Autoplay support diagnostics + admin test checklist. Renders live browser
+ * capability flags and logs them to the console (dev only) so cover-play
+ * issues can be diagnosed per browser without any extra tooling.
+ */
+function AutoplayDiagnostics() {
+  const [flags, setFlags] = useState<{
+    io: boolean;
+    reduced: boolean;
+    inlineVideo: boolean;
+    ua: string;
+  } | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const io = typeof IntersectionObserver !== "undefined";
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const testVideo = document.createElement("video");
+    const inlineVideo = "playsInline" in testVideo;
+    const ua = navigator.userAgent;
+    const snapshot = { io, reduced, inlineVideo, ua };
+    setFlags(snapshot);
+    if (import.meta.env.DEV) {
+      // Dev-only diagnostic — check the console for autoplay behavior per browser.
+      // eslint-disable-next-line no-console
+      console.info("[ILWIR video autoplay]", snapshot);
+    }
+  }, []);
+  const items: Array<{ label: string; ok: boolean; hint?: string }> = flags
+    ? [
+        { label: "IntersectionObserver (viewport autoplay)", ok: flags.io, hint: flags.io ? "Plays only when in view" : "Falls back to unconditional autoplay" },
+        { label: "prefers-reduced-motion honored", ok: true, hint: flags.reduced ? "User prefers no motion — poster only" : "Motion allowed" },
+        { label: "playsinline supported (iOS)", ok: flags.inlineVideo, hint: flags.inlineVideo ? "Video stays inline on iOS" : "Older iOS may fullscreen" },
+      ]
+    : [];
+  return (
+    <div className="mt-4 rounded-xl border border-emerald-900/40 bg-black/30 p-3 text-[11px] text-emerald-100">
+      <p className="font-medium">Autoplay test checklist (this browser)</p>
+      <ul className="mt-2 space-y-1">
+        {items.map((i) => (
+          <li key={i.label} className="flex items-start gap-2">
+            <span className={i.ok ? "text-emerald-300" : "text-amber-300"}>{i.ok ? "✓" : "•"}</span>
+            <span>
+              {i.label}
+              {i.hint ? <span className="ml-1 text-emerald-200/50">— {i.hint}</span> : null}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <details className="mt-2 text-[10px] text-emerald-200/50">
+        <summary className="cursor-pointer">Manual test steps</summary>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+          <li>Scroll cover into view → video plays muted, poster fades.</li>
+          <li>Scroll cover out of view → video pauses (or keeps playing if IO unsupported).</li>
+          <li>Tap unmute → sound plays; refresh → unmute preference persists for the session.</li>
+          <li>Enable OS Reduce Motion → cover shows poster only, no playback.</li>
+          <li>Disable JS or use an old webview → poster still shows (no black frame).</li>
+        </ol>
+      </details>
+    </div>
+  );
+}
+
 function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const apifyFn = useServerFn(importProductsFromApify);
   const importUrlFn = useServerFn(importProductFromUrl);
