@@ -7,6 +7,7 @@ import { getPreviewStorefront, getPreviewProduct } from "@/lib/store-preview.fun
 import { getLiveStorefrontContent } from "@/lib/store-public.functions";
 import type {
   StorefrontProduct,
+  StorefrontRelated,
   StorefrontReview,
   StorefrontSource,
 } from "./types";
