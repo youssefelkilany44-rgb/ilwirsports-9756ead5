@@ -1047,30 +1047,11 @@ export function PremiumSessionMap(props: Props) {
         </div>
       )}
 
-      {/* ─── Deen strip: Prayer · Mosque · Qibla compass ─── */}
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        {/* Premium prayer card */}
-        {prayer && prayerTz && prayerAuthority && (
-          <div className={`relative overflow-hidden rounded-2xl border border-emerald-core/25 bg-gradient-to-br from-emerald-core/12 via-black/30 to-transparent p-3 ${prayerNearTime ? "psm-prayer-pulse" : ""}`}>
-            <div className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-amber-300/15 blur-2xl" />
-            <div className="relative">
-              <NextPrayerLine
-                variant="chip"
-                name={prayer.name}
-                timeHHmm={prayer.at}
-                tz={prayerTz}
-                deltaMode="until"
-                deltaMinutes={prayer.mins}
-                anchoredToSession={prayerAnchoredToSession}
-              />
-              <p className="mt-2 text-[10px] leading-relaxed text-mist/80">
-                {prayerAuthority.kind === "official"
-                  ? `${prayerAuthority.label} · ${prayerAuthority.sublabel}`
-                  : `Calculation reference · ${prayerAuthority.method.name}`}
-              </p>
-            </div>
-          </div>
-        )}
+      {/* ─── Deen strip: Mosque · Qibla compass ─── */}
+      {/* Prayer chip removed — PrayerContextPanel on the detail page is the
+          single prayer surface (avoids duplicate "next prayer" display). */}
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+
 
         {/* Mosque */}
         {mosque && (
