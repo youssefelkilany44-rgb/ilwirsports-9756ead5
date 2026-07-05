@@ -52,14 +52,20 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
       if (s.status === "cancelled" || s.status === "completed") return false;
       return now <= end;
     });
+    // Participant "dropout" set — a viewer whose row is in any of these
+    // statuses is no longer active in that session. We used to check
+    // "cancelled" only, which meant a "left" or "kicked" row kept the session
+    // stuck in My Sessions forever.
+    const DROPOUT_STATUSES = new Set(["cancelled", "left", "kicked"]);
     const joinedSessions = ((partRows ?? []) as any[])
       .map((r) => ({ ...(r.session ?? {}), _my_part_status: r.status }))
       .filter((s) => s && s.id)
       .filter((s) => {
-        // Keep user-left sessions only while they're still rejoinable
+        // Keep user-dropout sessions only while they're still rejoinable
         // (session itself isn't cancelled and end time hasn't passed).
-        // Past user-left sessions stay hidden, matching prior behavior.
-        if (s._my_part_status !== "cancelled") return true;
+        // Past user-left / user-kicked sessions stay hidden so My Sessions
+        // doesn't cling to them forever.
+        if (!DROPOUT_STATUSES.has(s._my_part_status)) return true;
         if (s.status === "cancelled") return true; // host cancelled — show in archived
         const start = new Date(s.start_at).getTime();
         const end = s.end_at ? new Date(s.end_at).getTime() : start + 3 * 60 * 60 * 1000;

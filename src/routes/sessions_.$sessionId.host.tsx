@@ -363,7 +363,7 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
     { label: "Joined", value: data.grouped.joined.length, icon: Users, tone: "emerald" },
     { label: "Attended", value: data.grouped.attended.length, icon: CheckCircle2, tone: "gold" },
     { label: "Waitlist", value: data.grouped.waitlist.length, icon: Clock, tone: "neutral" },
-    { label: "Cancelled", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
+    { label: "Left / Removed", value: data.grouped.cancelled.length, icon: XCircle, tone: "neutral" },
   ];
 
   async function handleExport() {
@@ -872,7 +872,7 @@ function People({ data }: { data: any }) {
     ["Attended", data.grouped.attended],
     ["Waitlist", data.grouped.waitlist],
     ["No-show", data.grouped.noShow ?? []],
-    ["Cancelled", data.grouped.cancelled],
+    ["Left / Removed", data.grouped.cancelled],
   ];
 
   const [filter, setFilter] = useState<RosterFilter>("all");
