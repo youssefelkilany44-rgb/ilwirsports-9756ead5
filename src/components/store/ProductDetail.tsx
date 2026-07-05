@@ -405,7 +405,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   fetchPriority="high"
                   decoding="async"
                   className="h-full w-full object-cover"
+                  onLoad={(e) => {
+                    // Dev-only PDP perf benchmark: log hero paint latency
+                    // and gallery lazy-load counts. Zero prod overhead.
+                    if (import.meta.env.DEV && typeof performance !== "undefined") {
+                      const t = performance.now();
+                      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+                      const since = nav ? Math.round(t - nav.startTime) : Math.round(t);
+                      const lazyImgs = document.querySelectorAll('img[loading="lazy"]').length;
+                      // eslint-disable-next-line no-console
+                      console.info(`[pdp-perf] hero paint ${since}ms · lazy gallery imgs: ${lazyImgs} · natural ${(e.currentTarget as HTMLImageElement).naturalWidth}px`);
+                    }
+                  }}
                 />
+
               ) : (
                 <div className="grid h-full place-items-center">
                   <Sparkles className="h-10 w-10 text-mist" />
@@ -540,9 +553,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 />
               )}
 
-              {/* === CH2: real low-stock nudge (never fake) === */}
+              {/* === CH2: real low-stock nudge (never fake) — keyed on
+                  variant id so React swaps the node the instant the
+                  shopper switches size, even if a background refetch is
+                  still in flight. === */}
               {selected && (selected.stock ?? 0) > 0 && (selected.stock ?? 0) < LOW_STOCK_THRESHOLD && (
-                <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                <p
+                  key={selected.id}
+                  aria-live="polite"
+                  className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200"
+                >
                   <Flame className="h-3 w-3" /> Only {selected.stock} left in {[selected.size, selected.color].filter(Boolean).join(" / ") || "this size"}
                 </p>
               )}
@@ -1318,9 +1338,12 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
   return (
     <p
       className="mt-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200"
+      role="timer"
       aria-live="polite"
+      aria-atomic="true"
+      aria-label={`Members shop now, public access in ${label}`}
     >
-      <Sparkles className="h-3 w-3" /> Members shop now · public in {label}
+      <Sparkles className="h-3 w-3" aria-hidden="true" /> Members shop now · public in <span>{label}</span>
     </p>
   );
 }
