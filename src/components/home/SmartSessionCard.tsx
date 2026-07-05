@@ -99,7 +99,7 @@ function SmartSessionCardImpl({
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </motion.div>
   );
 }
 
