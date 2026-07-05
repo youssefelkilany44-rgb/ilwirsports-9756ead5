@@ -86,7 +86,7 @@ export function StoreVideoDrop({
           size: file.size,
         });
         await xhrPut(signedUrl, file, file.type || "video/mp4", setPct, ac.signal);
-        await onUploaded({ publicUrl, name: file.name });
+        await onUploaded({ publicUrl, name: file.name, file });
         toast.success("Video uploaded");
       } catch (e) {
         const msg = e instanceof Error ? e.message : "unknown error";
