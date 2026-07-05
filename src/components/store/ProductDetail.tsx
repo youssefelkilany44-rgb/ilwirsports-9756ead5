@@ -261,6 +261,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // images reordered/deleted), coerce the active selection back into the
   // valid set so the thumbnail highlight and hero frame stay in sync.
   const productVideoUrl = (data?.product as any)?.video_url as string | null | undefined;
+  const productPrimaryMedia = ((data?.product as any)?.primary_media ?? "image") as
+    | "image"
+    | "video";
   const productImageUrls = useMemo(
     () =>
       ((data?.product?.product_images ?? []) as Array<{ url: string; position: number }>)
@@ -273,16 +276,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   useEffect(() => {
     if (mediaFocus === "video" && !hasProductVideo) {
       setMediaFocus(null);
-    } else if (mediaFocus === null && hasProductVideo) {
-      // Auto-focus the product video on first load so the storefront PDP
-      // shows the autoplaying hero video by default (matches admin preview).
+    } else if (mediaFocus === null && hasProductVideo && productPrimaryMedia === "video") {
+      // Video is the admin-declared cover — hero it by default.
       setMediaFocus("video");
     }
     if (activeImage && !productImageUrls.includes(activeImage)) {
       setActiveImage(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasProductVideo, activeImage, productImageUrls]);
+  }, [hasProductVideo, activeImage, productImageUrls, productPrimaryMedia]);
 
   // Commerce funnel — directional product_view (once per product per mount).
   useEffect(() => {
