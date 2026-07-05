@@ -15,8 +15,8 @@ export const Route = createFileRoute("/dev/zone-verifier")({
 });
 
 function ZoneVerifierGate() {
-  const { isStaff, isAdmin, isLoading } = useStaffLens() as any;
-  if (isLoading) {
+  const { isStaff, isAdmin, loading } = useStaffLens() as any;
+  if (loading) {
     return <div className="min-h-screen bg-onyx p-6 text-mist text-sm">Checking access…</div>;
   }
   if (!isAdmin && !isStaff) {
