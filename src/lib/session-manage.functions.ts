@@ -661,7 +661,28 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
       dedupKey: `session-cancel:${data.session_id}`,
     });
 
+    // Auto-email participants (CHANGE 1) — critical, bypasses caps + opt-outs.
+    // Wrapped so a failed email NEVER breaks the cancel (CHANGE 4).
+    try {
+      const { autoEmailSessionParticipants } = await import(
+        "@/lib/email/session-auto-email.server"
+      );
+      await autoEmailSessionParticipants({
+        sessionId: data.session_id,
+        hostId: userId,
+        templateName: "session-cancelled",
+        title: `${current.title} cancelled`,
+        body: `${current.title} on ${fmtTime(current.start_at)} has been cancelled. ${reasonCopy}`,
+        url: `/sessions/${data.session_id}`,
+        batchKey: `session:${data.session_id}:session-cancelled:${Math.floor(Date.now() / 60_000)}`,
+        critical: true,
+      });
+    } catch (e: any) {
+      console.error("[session-cancel] auto-email dispatch failed", e?.message ?? e);
+    }
+
     return { ok: true };
+
   });
 
 // ============================================================================
