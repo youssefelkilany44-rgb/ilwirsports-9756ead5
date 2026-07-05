@@ -109,42 +109,42 @@ export function HostAttendanceOverview({
               label="On the way"
               value={summary.counts.en_route}
               tone="emerald"
-              hint="Tapped 'on my way' — heading to the venue now."
+              hint="Confirmed players who tapped 'on my way' — actively travelling to the venue right now."
             />
             <Stat
               icon={<Check className="h-3.5 w-3.5" aria-hidden />}
               label="Confirmed"
               value={summary.counts.in + summary.counts.late}
               tone="emerald-soft"
-              hint="Said yes and locked in — count on them."
+              hint="Players who said yes and are locked in. Count on them to show up."
             />
             <Stat
               icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
               label="Needs re-confirm"
               value={summary.counts.confirmed_not_reconfirmed}
               tone={needsConfirm ? "amber-alert" : "amber"}
-              hint="Said yes earlier but hasn't tapped 'on my way' inside the 75-min window."
+              hint="Said yes earlier but haven't tapped 'on my way' in the last 75 minutes before kickoff — worth a nudge."
             />
             <Stat
               icon={<Clock className="h-3.5 w-3.5" aria-hidden />}
               label="Running late"
               value={summary.counts.late}
               tone="amber"
-              hint="Marked themselves late — still coming, just a few minutes behind."
+              hint="Still coming — they've flagged themselves as a few minutes behind."
             />
             <Stat
               icon={<Users className="h-3.5 w-3.5" aria-hidden />}
               label="Pending"
               value={summary.counts.pending}
               tone="mist"
-              hint="Haven't replied yet — reminders will nudge them automatically."
+              hint="Invited but haven't replied yet. Our reminders will nudge them automatically — no action needed from you."
             />
             <Stat
               icon={<XIcon className="h-3.5 w-3.5" aria-hidden />}
               label="Out"
               value={summary.counts.out}
               tone="rose"
-              hint="Dropped out for this session."
+              hint="Politely dropped out for this session. Their seat is available for the waitlist."
             />
           </ul>
 
